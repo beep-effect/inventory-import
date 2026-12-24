@@ -32,6 +32,7 @@ export interface DocReviewTarget {
 /**
  * The documentation problems that require a reader's judgment.
  *
+ * @see {@link DocFindingKind.Encoded} for the input alternatives including `"StaleProse"` and `"WeakExample"`
  * @category models
  */
 export const DocFindingKind = LiteralKit([
@@ -49,6 +50,7 @@ export declare namespace DocFindingKind {
   /**
    * A finding kind as written by a model.
    *
+   * @see {@link DocFindingKind} for the schema that distinguishes the cases including `"StaleProse"` and `"WeakExample"`
    * @category models
    */
   export type Encoded =
@@ -63,6 +65,7 @@ export declare namespace DocFindingKind {
 /**
  * A lens finding anchored to an exact excerpt in a comment supplied for review.
  *
+ * @see {@link DocFinding.Encoded} for fields such as `id` and `targetId`
  * @category models
  */
 export class DocFinding extends S.Opaque<DocFinding, { readonly brand: unique symbol }>()(
@@ -85,6 +88,7 @@ export declare namespace DocFinding {
   /**
    * A finding as written by the lens.
    *
+   * @see {@link DocFinding} for the schema that checks fields such as `id` and `targetId`
    * @category models
    */
   export interface Encoded {
@@ -99,6 +103,7 @@ export declare namespace DocFinding {
 /**
  * All the findings from a single documentation lens.
  *
+ * @see {@link DocLensReport.Encoded} for the `findings` field
  * @category models
  */
 export class DocLensReport extends S.Opaque<DocLensReport, { readonly brand: unique symbol }>()(
@@ -113,6 +118,7 @@ export declare namespace DocLensReport {
   /**
    * The lens report as received.
    *
+   * @see {@link DocLensReport} for the schema that checks the `findings` field
    * @category models
    */
   export interface Encoded {
@@ -123,6 +129,7 @@ export declare namespace DocLensReport {
 /**
  * Whether the verifier found enough evidence to act on a finding.
  *
+ * @see {@link DocVerdictDecision.Encoded} for the input alternatives `"Confirmed"` and `"Refuted"`
  * @category models
  */
 export const DocVerdictDecision = LiteralKit(["Confirmed", "Refuted"]).pipe(
@@ -137,6 +144,7 @@ export declare namespace DocVerdictDecision {
   /**
    * A verifier decision as written.
    *
+   * @see {@link DocVerdictDecision} for the schema that distinguishes the cases `"Confirmed"` and `"Refuted"`
    * @category models
    */
   export type Encoded = "Confirmed" | "Refuted"
@@ -145,6 +153,7 @@ export declare namespace DocVerdictDecision {
 /**
  * An independent judgment for a single finding.
  *
+ * @see {@link DocVerdict.Encoded} for fields such as `findingId` and `decision`
  * @category models
  */
 export class DocVerdict extends S.Opaque<DocVerdict, { readonly brand: unique symbol }>()(
@@ -159,6 +168,7 @@ export declare namespace DocVerdict {
   /**
    * The verdict as received from the verifier.
    *
+   * @see {@link DocVerdict} for the schema that checks fields such as `findingId` and `decision`
    * @category models
    */
   export interface Encoded {
@@ -171,6 +181,7 @@ export declare namespace DocVerdict {
 /**
  * All verdicts returned for one invocation of the verifier.
  *
+ * @see {@link DocVerdictReport.Encoded} for the `verdicts` field
  * @category models
  */
 export class DocVerdictReport extends S.Opaque<DocVerdictReport, { readonly brand: unique symbol }>()(
@@ -185,6 +196,7 @@ export declare namespace DocVerdictReport {
   /**
    * The verifier report as received.
    *
+   * @see {@link DocVerdictReport} for the schema that checks the `verdicts` field
    * @category models
    */
   export interface Encoded {

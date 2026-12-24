@@ -24,6 +24,7 @@ const Rows = S.Natural.annotateKey({ description: "The number of rows affected b
  *
  * A review failure as data before anyone reads it.
  *
+ * @see {@link ReviewFailure.Encoded} for cases such as `MovedDownload` and `MovedReviewDownload`
  * @category models
  */
 export const ReviewFailure = S.TaggedUnion({
@@ -621,6 +622,7 @@ export declare namespace ReviewFailure {
   /**
    * The encoded form accepted by the `ReviewFailure` schema.
    *
+   * @see {@link ReviewFailure} for the schema that checks cases such as `MovedDownload` and `MovedReviewDownload`
    * @category models
    */
   export type Encoded =

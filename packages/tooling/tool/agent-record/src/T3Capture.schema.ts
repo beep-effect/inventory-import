@@ -14,6 +14,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * A T3 Code thread identifier safe in an evidence path
  *
+ * @see {@link T3ThreadId.Encoded} for the t3 thread id supplied as a string
  * @category models
  */
 export const T3ThreadId = S.String.check(S.isPattern(/^[A-Za-z0-9_:-]+$/)).pipe(
@@ -28,6 +29,7 @@ export declare namespace T3ThreadId {
   /**
    * The T3ThreadId representation on the wire.
    *
+   * @see {@link T3ThreadId} for the schema that checks the t3 thread id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -38,6 +40,7 @@ const sqliteRow = S.Record(S.String, S.Unknown)
 /**
  * T3 Code thread identity and start time
  *
+ * @see {@link T3Thread.Encoded} for fields such as `thread_id` and `created_at`
  * @category models
  */
 export class T3Thread extends S.Opaque<T3Thread, { readonly brand: unique symbol }>()(
@@ -58,6 +61,7 @@ export declare namespace T3Thread {
   /**
    * The T3Thread representation on the wire.
    *
+   * @see {@link T3Thread} for the schema that checks fields such as `thread_id` and `created_at`
    * @category models
    */
   export interface Encoded {
@@ -81,6 +85,7 @@ class T3PageData extends S.Opaque<T3PageData, { readonly brand: unique symbol }>
 /**
  * JSON evidence for a page of T3 Code events or provider identities
  *
+ * @see {@link T3Page.Encoded} for the t3 page supplied as a string
  * @category models
  */
 export const T3Page = T3PageData.pipe(
@@ -97,6 +102,7 @@ export declare namespace T3Page {
   /**
    * The T3Page representation on the wire.
    *
+   * @see {@link T3Page} for the schema that checks the t3 page supplied as a string
    * @category models
    */
   export type Encoded = string

@@ -72,6 +72,7 @@ const scaffoldErrorWording = LibpffOperationErrorWording.make({
  * LibpffFileProcessingEngineOptions.make({ syntheticExport: true }).syntheticExport // => true
  * ```
  *
+ * @see {@link LibpffFileProcessingEngineOptions.Encoded} for the `syntheticExport` field
  * @category models
  */
 export class LibpffFileProcessingEngineOptions extends S.Opaque<
@@ -93,6 +94,7 @@ export declare namespace LibpffFileProcessingEngineOptions {
   /**
    * Encoded representation of {@link LibpffFileProcessingEngineOptions}.
    *
+   * @see {@link LibpffFileProcessingEngineOptions} for the schema that checks the `syntheticExport` field
    * @category models
    */
   export interface Encoded {

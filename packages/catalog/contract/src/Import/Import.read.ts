@@ -42,6 +42,7 @@ import { UnusedColumn } from "./values/UnusedColumn.value.ts"
  * One file on its way in, without its rows (those are fetched once from `table`, since they never change). While
  * `status` is `open` nothing has been stored as an item.
  *
+ * @see {@link ImportView.Encoded} for fields such as `id` and `fileName`
  * @category models
  */
 export class ImportView extends S.Class<ImportView, { readonly brand: unique symbol }>($I.id("ImportView"))(
@@ -134,6 +135,7 @@ export declare namespace ImportView {
   /**
    * `ImportView` on the wire.
    *
+   * @see {@link ImportView} for the schema that checks fields such as `id` and `fileName`
    * @category models
    */
   export interface Encoded {
@@ -187,6 +189,7 @@ export const openImportsShown = 5
 /**
  * The organization's imports nobody has confirmed yet, so the first screen can offer to continue or remove each
  *
+ * @see {@link OpenImports.Encoded} for the `views` and `older` fields
  * @category models
  */
 export class OpenImports extends S.Opaque<OpenImports, { readonly brand: unique symbol }>()(
@@ -212,6 +215,7 @@ export declare namespace OpenImports {
   /**
    * `OpenImports` on the wire.
    *
+   * @see {@link OpenImports} for the schema that checks the `views` and `older` fields
    * @category models
    */
   export interface Encoded {
@@ -234,6 +238,7 @@ export const pastImportsShown = 50
  *
  * What the catalog model's `PastImports` query answers: the newest confirmed imports and a count of the rest.
  *
+ * @see {@link PastImportList.Encoded} for the `imports` and `older` fields
  * @category models
  */
 export class PastImportList extends S.Opaque<PastImportList, { readonly brand: unique symbol }>()(
@@ -256,6 +261,7 @@ export declare namespace PastImportList {
   /**
    * `PastImportList` on the wire.
    *
+   * @see {@link PastImportList} for the schema that checks the `imports` and `older` fields
    * @category models
    */
   export interface Encoded {

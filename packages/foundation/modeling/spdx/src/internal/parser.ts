@@ -128,6 +128,7 @@ declare namespace RawOr {
  * parse("MIT AND Apache-2.0").pipe(O.getOrThrow, RawExpression.is) // => true
  * ```
  *
+ * @see {@link RawExpression.Encoded} for the input alternatives including `RawLicense.Encoded` and `RawLicenseRef.Encoded`
  * @category models
  */
 export const RawExpression = S.Union([RawLicense, RawLicenseRef, RawWith, RawAnd, RawOr]).pipe(
@@ -187,6 +188,7 @@ export declare namespace RawExpression {
   /**
    * `RawExpression` as it is encoded.
    *
+   * @see {@link RawExpression} for the schema that distinguishes the cases including `RawLicense.Encoded` and `RawLicenseRef.Encoded`
    * @category models
    */
   export type Encoded = RawLicense.Encoded | RawLicenseRef.Encoded | RawWith.Encoded | RawAnd.Encoded | RawOr.Encoded

@@ -40,6 +40,7 @@ import { insideScalarSpan, nonNegativeIntegerOption, walkScalars } from "./util.
  * options.max // => 1
  * ```
  *
+ * @see {@link emptyLinesOptions.Encoded} for fields such as `severity` and `max`
  * @category models
  */
 export class emptyLinesOptions extends S.Opaque<emptyLinesOptions, { readonly brand: unique symbol }>()(
@@ -76,6 +77,7 @@ export declare namespace emptyLinesOptions {
   /**
    * `emptyLinesOptions` as it is encoded.
    *
+   * @see {@link emptyLinesOptions} for the schema that checks fields such as `severity` and `max`
    * @category models
    */
   export interface Encoded {

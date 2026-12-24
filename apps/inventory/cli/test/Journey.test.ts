@@ -22,16 +22,26 @@ import * as Str from "effect/String"
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
-import { beginEvidence } from "../src/commands/Journey/Evidence.task.ts"
+import { beginEvidence, publishEvidence } from "../src/commands/Journey/Evidence.task.ts"
 import { runEvidence } from "../src/commands/Journey/ImportSample.command.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import type { JourneyFailed } from "../src/commands/Journey/Journey.errors.ts"
 import { StepThrew } from "../src/commands/Journey/Journey.errors.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
+import { onlyRecheck } from "../src/commands/Journey/OfflineBrowser.task.ts"
 import { differences } from "../src/commands/Journey/TwoReviewers.rules.ts"
 import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
 
 const journey = cliOf(journeyCommand)
+
+it("counts a permission request carrying row data as unexpected traffic", () => {
+  const handles = `"account":"${Str.repeat("a", 64)}","scope":"${Str.repeat("b", 64)}"`
+  expect(onlyRecheck(`{"_tag":"Recheck",${handles}}`)).toBe(true)
+  expect(onlyRecheck(`{"_tag":"Recheck",${handles},"quantity":3846}`)).toBe(false)
+  expect(onlyRecheck('{"_tag":"Prepare"}')).toBe(false)
+  expect(onlyRecheck('{"_tag":"Recheck"}')).toBe(false)
+  expect(onlyRecheck(null)).toBe(false)
+})
 
 /** `journey <args>` with `CHROME_PATH` as given and the real Journey service on the app's folder. */
 const played = (input: { readonly args: ReadonlyArray<string>; readonly chrome: string }) =>
@@ -86,17 +96,15 @@ describe("journey, run through its command line", () => {
     })
   )
 
-  for (const name of ["two-reviewers", "take-back-kept", "import-series", "ui-verification"]) {
+  for (const name of ["two-reviewers", "take-back-kept", "import-series", "ui-verification", "offline-import-draft"]) {
     it.effect(
       `${name} refuses a missing browser before starting a stack`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const ran = yield* played({ args: [name], chrome: "/nope" })
-        expect(ran.result).toEqual(
-          Result.fail(
-            CommandFailed.make({
-              message: `${name} FAIL  no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH. Nothing was run.`
-            })
-          )
+        const message =
+          Result.isFailure(ran.result) && CommandFailed.is(ran.result.failure) ? ran.result.failure.message : ""
+        expect(message).toBe(
+          `${name} FAIL  no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH. Nothing was run.`
         )
         expect([ran.out, ran.err]).toEqual([[], []])
       })
@@ -174,5 +182,34 @@ it.effect(
     const record = yield* fs.readFileString(`${folder}/record.json`)
     expect(record).toContain("INTERRUPTED")
     expect(record).toContain("Confirmation dialog")
+  }, built(NodeServices.layer))
+)
+
+it.effect(
+  "publishes the offline verdict only after the summary is written",
+  Effect.fnUntraced(function* (): Effect.fn.Return<
+    void,
+    PlatformError.PlatformError | JourneyFailed,
+    FileSystem.FileSystem | Scope.Scope
+  > {
+    const fs = yield* FileSystem.FileSystem
+    const folder = yield* fs.makeTempDirectoryScoped()
+    yield* beginEvidence(folder)
+    const summary = folder + "/record.txt"
+    const record = folder + "/record.json"
+    const input = { folder, json: '{"verdict":"PASS"}', report: "Private CSV rehearsal" }
+    // A directory in place of the summary forces a failure between staging and publication.
+    yield* fs.remove(summary)
+    yield* fs.makeDirectory(summary)
+    const failed = yield* Effect.isFailure(publishEvidence(input))
+    const previous = yield* fs.readFileString(record)
+    expect(failed).toBe(true)
+    expect(previous).toContain("INTERRUPTED")
+    yield* fs.remove(summary, { recursive: true })
+    yield* publishEvidence(input)
+    const published = yield* fs.readFileString(record)
+    const report = yield* fs.readFileString(summary)
+    expect(published).toBe(input.json)
+    expect(report).toBe(input.report + "\n")
   }, built(NodeServices.layer))
 )

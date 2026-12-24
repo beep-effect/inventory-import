@@ -16,6 +16,7 @@ import { $I } from "../internal/identity.ts"
  * A value said through its row in the cell's own sentence (`InSentence`: a whole number, a decimal or a day a column
  * writes with its row), else as the cell's box writes it (`InBox`).
  *
+ * @see {@link Spoken.Encoded} for the input alternatives `InSentence.Encoded` and `InBox.Encoded`
  * @category models
  */
 export const Spoken = S.TaggedUnion({
@@ -74,6 +75,7 @@ export declare namespace Spoken {
   /**
    * Encoded form of {@link Spoken}.
    *
+   * @see {@link Spoken} for the schema that distinguishes the cases `InSentence.Encoded` and `InBox.Encoded`
    * @category models
    */
   export type Encoded = InSentence.Encoded | InBox.Encoded

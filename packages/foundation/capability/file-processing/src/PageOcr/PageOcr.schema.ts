@@ -29,6 +29,7 @@ import { $I } from "../internal/identity.ts"
  * PageOcrEngineFamily.is.LlamaServer("LlamaServer") // => true
  * ```
  *
+ * @see {@link PageOcrEngineFamily.Encoded} for the input alternatives including `"Tesseract"` and `"LlamaServer"`
  * @category models
  */
 export const PageOcrEngineFamily = LiteralKit(["Tesseract", "LlamaServer", "Transformers", "Test"]).pipe(
@@ -43,6 +44,7 @@ export declare namespace PageOcrEngineFamily {
   /**
    * Encoded representation of {@link PageOcrEngineFamily}.
    *
+   * @see {@link PageOcrEngineFamily} for the schema that distinguishes the cases including `"Tesseract"` and `"LlamaServer"`
    * @category models
    */
   export type Encoded = "Tesseract" | "LlamaServer" | "Transformers" | "Test"
@@ -59,6 +61,7 @@ export declare namespace PageOcrEngineFamily {
  * PageOcrTextFormat.is.Markdown("Markdown") // => true
  * ```
  *
+ * @see {@link PageOcrTextFormat.Encoded} for the input alternatives `"PlainText"` and `"Markdown"`
  * @category models
  */
 export const PageOcrTextFormat = LiteralKit(["PlainText", "Markdown"]).pipe(
@@ -73,6 +76,7 @@ export declare namespace PageOcrTextFormat {
   /**
    * Encoded representation of {@link PageOcrTextFormat}.
    *
+   * @see {@link PageOcrTextFormat} for the schema that distinguishes the cases `"PlainText"` and `"Markdown"`
    * @category models
    */
   export type Encoded = "PlainText" | "Markdown"
@@ -89,6 +93,7 @@ export declare namespace PageOcrTextFormat {
  * PageImageMediaType.is["image/png"]("image/png") // => true
  * ```
  *
+ * @see {@link PageImageMediaType.Encoded} for the `"image/png" | "image/jpeg" | "image/tiff"` input
  * @category models
  */
 export const PageImageMediaType =
@@ -105,6 +110,7 @@ export declare namespace PageImageMediaType {
   /**
    * Encoded representation of {@link PageImageMediaType}.
    *
+   * @see {@link PageImageMediaType} for the schema that checks the `"image/png" | "image/jpeg" | "image/tiff"` input
    * @category models
    */
   export type Encoded = "image/png" | "image/jpeg" | "image/tiff"
@@ -127,6 +133,7 @@ export declare namespace PageImageMediaType {
  * PageOcrWarning.is.OutputTruncated("OutputTruncated") // => true
  * ```
  *
+ * @see {@link PageOcrWarning.Encoded} for the input alternatives including `"OutputTruncated"` and `"RepetitionSuspected"`
  * @category models
  */
 export const PageOcrWarning = LiteralKit([
@@ -146,6 +153,7 @@ export declare namespace PageOcrWarning {
   /**
    * Encoded representation of {@link PageOcrWarning}.
    *
+   * @see {@link PageOcrWarning} for the schema that distinguishes the cases including `"OutputTruncated"` and `"RepetitionSuspected"`
    * @category models
    */
   export type Encoded = "OutputTruncated" | "RepetitionSuspected" | "EmptyOutput" | "LowConfidence"
@@ -179,6 +187,7 @@ const UnitInterval = S.Finite.check(S.isBetween({ minimum: 0, maximum: 1 }))
  * model.quantization // => "Q8_0"
  * ```
  *
+ * @see {@link PageOcrModelIdentity.Encoded} for fields such as `modelId` and `projectorDigest`
  * @category models
  */
 export class PageOcrModelIdentity extends S.Opaque<PageOcrModelIdentity, { readonly brand: unique symbol }>()(
@@ -199,6 +208,7 @@ export declare namespace PageOcrModelIdentity {
   /**
    * Encoded representation of {@link PageOcrModelIdentity}.
    *
+   * @see {@link PageOcrModelIdentity} for the schema that checks fields such as `modelId` and `projectorDigest`
    * @category models
    */
   export interface Encoded {
@@ -231,6 +241,7 @@ export declare namespace PageOcrModelIdentity {
  * engine.family // => "Tesseract"
  * ```
  *
+ * @see {@link PageOcrEngineIdentity.Encoded} for fields such as `engineId` and `family`
  * @category models
  */
 export class PageOcrEngineIdentity extends S.Opaque<PageOcrEngineIdentity, { readonly brand: unique symbol }>()(
@@ -250,6 +261,7 @@ export declare namespace PageOcrEngineIdentity {
   /**
    * Encoded representation of {@link PageOcrEngineIdentity}.
    *
+   * @see {@link PageOcrEngineIdentity} for the schema that checks fields such as `engineId` and `family`
    * @category models
    */
   export interface Encoded {
@@ -284,6 +296,7 @@ export declare namespace PageOcrEngineIdentity {
  * image.dpi // => 300
  * ```
  *
+ * @see {@link PageImage.Encoded} for fields such as `bytes` and `digest`
  * @category models
  */
 export class PageImage extends S.Opaque<PageImage, { readonly brand: unique symbol }>()(
@@ -303,6 +316,7 @@ export declare namespace PageImage {
   /**
    * Encoded representation of {@link PageImage}.
    *
+   * @see {@link PageImage} for the schema that checks fields such as `bytes` and `digest`
    * @category models
    */
   export interface Encoded {
@@ -364,6 +378,7 @@ class PageOcrRequestBase extends S.Opaque<PageOcrRequestBase, { readonly brand: 
  * request.pageNumber // => 1
  * ```
  *
+ * @see {@link PageOcrRequest.Encoded} for fields such as `image` and `languages`
  * @category models
  */
 export const PageOcrRequest = PageOcrRequestBase.check(
@@ -390,6 +405,7 @@ export declare namespace PageOcrRequest {
   /**
    * Encoded representation of {@link PageOcrRequest}.
    *
+   * @see {@link PageOcrRequest} for the schema that checks fields such as `image` and `languages`
    * @category models
    */
   export interface Encoded {
@@ -416,6 +432,7 @@ export declare namespace PageOcrRequest {
  * PageOcrTiming.make({ recognizeMillis: 850 }).recognizeMillis // => 850
  * ```
  *
+ * @see {@link PageOcrTiming.Encoded} for the `recognizeMillis` and `renderMillis` fields
  * @category models
  */
 export class PageOcrTiming extends S.Opaque<PageOcrTiming, { readonly brand: unique symbol }>()(
@@ -433,6 +450,7 @@ export declare namespace PageOcrTiming {
   /**
    * Encoded representation of {@link PageOcrTiming}.
    *
+   * @see {@link PageOcrTiming} for the schema that checks the `recognizeMillis` and `renderMillis` fields
    * @category models
    */
   export interface Encoded {
@@ -473,6 +491,8 @@ export declare namespace PageOcrTiming {
  * result.engine.engineId // => "tesseract/eng"
  * ```
  *
+ * @see {@link PageOcrResult.Encoded} for fields such as `confidence` and `engine`
+ * @see {@link PageOcrRequest} for the page sent to the OCR engine
  * @category models
  */
 export class PageOcrResult extends S.Opaque<PageOcrResult, { readonly brand: unique symbol }>()(
@@ -501,6 +521,7 @@ export declare namespace PageOcrResult {
   /**
    * Encoded representation of {@link PageOcrResult}.
    *
+   * @see {@link PageOcrResult} for the schema that checks fields such as `confidence` and `engine`
    * @category models
    */
   export interface Encoded {

@@ -89,6 +89,7 @@ const parameterNamesForTool = (tool: NlpTool): ReadonlyArray<string> =>
  * The error keeps the tool name, a caller-facing message and the original cause when parameter decoding, toolkit
  * startup, stream execution or result extraction fails.
  *
+ * @see {@link ExportedToolError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class ExportedToolError extends S.TaggedError<ExportedToolError, { readonly brand: unique symbol }>(
@@ -152,6 +153,7 @@ export declare namespace ExportedToolError {
   /**
    * The ExportedToolError representation on the wire.
    *
+   * @see {@link ExportedToolError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {

@@ -16,6 +16,7 @@ import { $I } from "./internal/identity.ts"
  *
  * A group of `beep`, as the first word of a call names it.
  *
+ * @see {@link Group.Encoded} for the input alternatives including `"agents"` and `"app"`
  * @category models
  */
 // literal-case: typed on the command line: the first word of `bun run beep <group>`
@@ -71,6 +72,7 @@ export declare namespace Group {
   /**
    * The encoded form accepted by the `Group` schema.
    *
+   * @see {@link Group} for the schema that distinguishes the cases including `"agents"` and `"app"`
    * @category models
    */
   export type Encoded =

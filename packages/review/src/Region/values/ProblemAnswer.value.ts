@@ -23,6 +23,7 @@ import { Fix } from "./Fix.value.ts"
  * What would settle a problem: a fix to accept, a pick between equal choices, a value to type, or nothing on this
  * screen (the person leaves the row out).
  *
+ * @see {@link AnswerKind.Encoded} for the input alternatives including `"Fix"` and `"Pick"`
  * @category models
  */
 export const AnswerKind = LiteralKit(["Fix", "Pick", "Type", "None"]).pipe(
@@ -36,6 +37,7 @@ export declare namespace AnswerKind {
   /**
    * The encoded value of `AnswerKind`, written out.
    *
+   * @see {@link AnswerKind} for the schema that distinguishes the cases including `"Fix"` and `"Pick"`
    * @category models
    */
   export type Encoded = "Fix" | "Pick" | "Type" | "None"
@@ -51,6 +53,7 @@ export declare namespace AnswerKind {
  * the person's own value for `column`. `Type`: a value to type into `column`. `None`: nothing on this screen; the
  * person leaves the row out. Branch with `ProblemAnswer.match`.
  *
+ * @see {@link ProblemAnswer.Encoded} for the input alternatives including `Proposal.Encoded` and `Pick.Encoded`
  * @category models
  */
 export const ProblemAnswer = AnswerKind.toTaggedUnion("kind")({
@@ -110,6 +113,7 @@ export declare namespace ProblemAnswer {
   /**
    * The encoded form accepted by the `ProblemAnswer` schema.
    *
+   * @see {@link ProblemAnswer} for the schema that distinguishes the cases including `Proposal.Encoded` and `Pick.Encoded`
    * @category models
    */
   export type Encoded = Proposal.Encoded | Pick.Encoded | Type.Encoded | None.Encoded

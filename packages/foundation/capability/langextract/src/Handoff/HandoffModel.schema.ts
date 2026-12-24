@@ -36,6 +36,7 @@ import { $I } from "../internal/identity.ts"
  * ResidualReason.is.Unaligned("Unaligned") // => true
  * ```
  *
+ * @see {@link ResidualReason.Encoded} for the input alternatives including `"Unaligned"` and `"UnmappedLabel"`
  * @category models
  */
 export const ResidualReason = LiteralKit([
@@ -54,6 +55,7 @@ export declare namespace ResidualReason {
   /**
    * Encoded representation of {@link ResidualReason}.
    *
+   * @see {@link ResidualReason} for the schema that distinguishes the cases including `"Unaligned"` and `"UnmappedLabel"`
    * @category models
    */
   export type Encoded =
@@ -87,6 +89,7 @@ interface CandidateEncoded extends ExtractionCandidate.Encoded {
  * reading.candidate // => 0
  * ```
  *
+ * @see {@link ExtractionReading.Encoded} for the candidate fields and their alignment
  * @category models
  */
 export class ExtractionReading extends S.Opaque<ExtractionReading, { readonly brand: unique symbol }>()(
@@ -100,6 +103,7 @@ export declare namespace ExtractionReading {
   /**
    * Encoded representation of {@link ExtractionReading}.
    *
+   * @see {@link ExtractionReading} for how the schema checks the candidate fields and their alignment
    * @category models
    */
   export interface Encoded extends CandidateEncoded {
@@ -131,6 +135,8 @@ export declare namespace ExtractionReading {
  * residual.reason // => "Unaligned"
  * ```
  *
+ * @see {@link ResidualCandidate.Encoded} for fields such as `alignment` and `anchor`
+ * @see {@link ResidualReason} for the reasons a candidate can remain unresolved
  * @category models
  */
 export class ResidualCandidate extends S.Opaque<ResidualCandidate, { readonly brand: unique symbol }>()(
@@ -157,6 +163,7 @@ export declare namespace ResidualCandidate {
   /**
    * Encoded representation of {@link ResidualCandidate}.
    *
+   * @see {@link ResidualCandidate} for the schema that checks fields such as `alignment` and `anchor`
    * @category models
    */
   export interface Encoded extends CandidateEncoded {
@@ -178,6 +185,7 @@ export declare namespace ResidualCandidate {
  * typeof idOf // => "function"
  * ```
  *
+ * @see {@link ExtractionActivity.Encoded} for the `id` and `start` fields
  * @category models
  */
 export class ExtractionActivity extends S.Opaque<ExtractionActivity, { readonly brand: unique symbol }>()(
@@ -190,6 +198,7 @@ export declare namespace ExtractionActivity {
   /**
    * Encoded representation of {@link ExtractionActivity}.
    *
+   * @see {@link ExtractionActivity} for the schema that checks the `id` and `start` fields
    * @category models
    */
   export interface Encoded {
@@ -233,6 +242,7 @@ const keepsCandidates = (handoff: CandidateAccount): boolean => {
  * typeof count // => "function"
  * ```
  *
+ * @see {@link ExtractionHandoff.Encoded} for fields such as `document` and `activity`
  * @category models
  */
 export class ExtractionHandoff extends S.Opaque<ExtractionHandoff, { readonly brand: unique symbol }>()(
@@ -287,6 +297,7 @@ export declare namespace ExtractionHandoff {
   /**
    * Encoded representation of {@link ExtractionHandoff}.
    *
+   * @see {@link ExtractionHandoff} for the schema that checks fields such as `document` and `activity`
    * @category models
    */
   export interface Encoded {
@@ -312,6 +323,7 @@ export declare namespace ExtractionHandoff {
  * HandoffRefusal.literals // => ["ActivityIdMismatch", "ReadingsKeyRepeated"]
  * ```
  *
+ * @see {@link HandoffRefusal.Encoded} for the input alternatives `"ActivityIdMismatch"` and `"ReadingsKeyRepeated"`
  * @category models
  */
 export const HandoffRefusal = LiteralKit(["ActivityIdMismatch", "ReadingsKeyRepeated"]).pipe(
@@ -324,6 +336,7 @@ export declare namespace HandoffRefusal {
   /**
    * Encoded representation of {@link HandoffRefusal}.
    *
+   * @see {@link HandoffRefusal} for the schema that distinguishes the cases `"ActivityIdMismatch"` and `"ReadingsKeyRepeated"`
    * @category models
    */
   export type Encoded = "ActivityIdMismatch" | "ReadingsKeyRepeated"
@@ -340,6 +353,7 @@ export declare namespace HandoffRefusal {
  * HandoffRefused.make({ reason: "ReadingsKeyRepeated", key: "duplicate" }).reason // => "ReadingsKeyRepeated"
  * ```
  *
+ * @see {@link HandoffRefused.Encoded} for fields such as `_tag` and `reason`
  * @category errors
  */
 export class HandoffRefused extends S.TaggedError<HandoffRefused, { readonly brand: unique symbol }>(
@@ -354,6 +368,7 @@ export declare namespace HandoffRefused {
   /**
    * Encoded representation of {@link HandoffRefused}.
    *
+   * @see {@link HandoffRefused} for the schema that checks fields such as `_tag` and `reason`
    * @category models
    */
   export interface Encoded {

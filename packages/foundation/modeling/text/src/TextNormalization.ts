@@ -34,8 +34,6 @@ import { $I } from "./internal/identity.ts"
  * The normalizations a text can go through: Unicode NFKC, and the removal of
  * a hyphen and line break inside a word.
  *
- * Type for {@link TextNormalization}.
- *
  * **Example** (Check a normalization)
  *
  * ```ts
@@ -53,6 +51,7 @@ import { $I } from "./internal/identity.ts"
  * normalization // => "Nfkc"
  * ```
  *
+ * @see {@link TextNormalization.Encoded} for the input alternatives `"Nfkc"` and `"Dehyphenate"`
  * @category models
  */
 export const TextNormalization = LiteralKit(["Nfkc", "Dehyphenate"]).pipe(
@@ -67,6 +66,7 @@ export declare namespace TextNormalization {
   /**
    * Encoded representation of {@link TextNormalization}.
    *
+   * @see {@link TextNormalization} for the schema that distinguishes the cases `"Nfkc"` and `"Dehyphenate"`
    * @category models
    */
   export type Encoded = "Nfkc" | "Dehyphenate"
@@ -91,6 +91,7 @@ export declare namespace TextNormalization {
  * A.map(normalized.segments, (segment) => segment._tag) // => ["Rewritten", "Kept"]
  * ```
  *
+ * @see {@link NormalizedText.Encoded} for the `text` and `segments` fields
  * @category models
  */
 export class NormalizedText extends S.Opaque<NormalizedText, { readonly brand: unique symbol }>()(
@@ -110,6 +111,7 @@ export declare namespace NormalizedText {
   /**
    * Encoded representation of {@link NormalizedText}.
    *
+   * @see {@link NormalizedText} for the schema that checks the `text` and `segments` fields
    * @category models
    */
   export interface Encoded {

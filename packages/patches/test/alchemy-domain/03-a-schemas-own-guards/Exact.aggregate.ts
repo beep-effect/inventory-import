@@ -10,16 +10,34 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-/** A whole number as `Schema.isInt` means it: `Number.isSafeInteger`. */
+/**
+ * A safe integer
+ *
+ * **Details**
+ *
+ * The fixture checks `Number.isSafeInteger`.
+ *
+ * @see {@link Whole.Encoded} for the whole supplied as a number
+ */
 export const Whole = S.Finite.check(S.isInt()).annotate({ identifier: "Whole", description: "A safe integer" })
 /** A whole number, as code holds it. */
 export type Whole = typeof Whole.Type
 /** `Whole` on the wire. */
 export declare namespace Whole {
+  /**
+   * The input representation of `Whole`.
+   *
+   * @see {@link Whole} for the schema that checks the whole supplied as a number
+   * @category models
+   */
   export type Encoded = number
 }
 
-/** A pair whose second part may be `undefined` and must still be written. */
+/**
+ * A pair whose required second part may be undefined
+ *
+ * @see {@link Pair.Encoded} for the input fields `first` and `second`
+ */
 export const Pair = S.Struct({
   first: S.Int.pipe(S.annotateKey({ description: "The first part of the pair" })),
   second: S.UndefinedOr(S.String).pipe(
@@ -33,10 +51,21 @@ export const Pair = S.Struct({
 export type Pair = typeof Pair.Type
 /** `Pair` on the wire. */
 export declare namespace Pair {
+  /**
+   * The input representation of `Pair`.
+   *
+   * @see {@link Pair} for the schema that checks the input fields `first` and `second`
+   * @category models
+   */
   export type Encoded = { readonly first: number; readonly second: string | undefined }
 }
 
-/** A pair whose second part may be left out. */
+/**
+ * A pair whose second part may be omitted
+ *
+ * @see {@link OptionalPair.Encoded} for the input fields `first` and `second`
+ * @see {@link Pair} for the version that requires the second key even when its value is undefined
+ */
 export class OptionalPair extends S.Opaque<OptionalPair, { readonly brand: unique symbol }>()(
   S.Struct({
     first: Pair.fields.first,
@@ -45,18 +74,34 @@ export class OptionalPair extends S.Opaque<OptionalPair, { readonly brand: uniqu
 ) {}
 /** `OptionalPair` on the wire. */
 export declare namespace OptionalPair {
+  /**
+   * The input representation of `OptionalPair`.
+   *
+   * @see {@link OptionalPair} for the schema that checks the input fields `first` and `second`
+   * @category models
+   */
   export interface Encoded {
     readonly first: number
     readonly second?: string
   }
 }
 
-/** Anything at all. */
+/**
+ * Anything at all
+ *
+ * @see {@link Whatever.Encoded} for the `void` input
+ */
 export const Whatever = S.Void.annotate({ identifier: "Whatever", description: "Anything at all" })
 /** Anything at all, as code holds it. */
 export type Whatever = typeof Whatever.Type
 /** `Whatever` on the wire. */
 export declare namespace Whatever {
+  /**
+   * The input representation of `Whatever`.
+   *
+   * @see {@link Whatever} for the schema that checks the `void` input
+   * @category models
+   */
   export type Encoded = void
 }
 
@@ -72,7 +117,15 @@ export class NotCopied extends Domain.Rejection("Copied", { of: S.String }) {}
 /** The guard said no. */
 export class NotMarked extends Domain.Rejection("NotMarked", {}) {}
 
-/** The events of a mark, told by their `_tag`. */
+/**
+ * An event of a mark
+ *
+ * **Details**
+ *
+ * The `_tag` field distinguishes the events.
+ *
+ * @see {@link MarkEvent.Encoded} for the cases tagged `Marked` and `Copied`
+ */
 export const MarkEvent = S.Union([Marked, Copied]).pipe(
   S.annotate({ identifier: "MarkEvent", description: "An event of a mark" }),
   S.toTaggedUnion("_tag")
@@ -81,6 +134,12 @@ export const MarkEvent = S.Union([Marked, Copied]).pipe(
 export type MarkEvent = typeof MarkEvent.Type
 /** `MarkEvent` on the wire. */
 export declare namespace MarkEvent {
+  /**
+   * The input representation of `MarkEvent`.
+   *
+   * @see {@link MarkEvent} for the schema that checks the cases tagged `Marked` and `Copied`
+   * @category models
+   */
   export type Encoded =
     | { readonly _tag: "Marked"; readonly which: string }
     | { readonly _tag: "Copied"; readonly of: string }

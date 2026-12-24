@@ -24,6 +24,7 @@ import { builtText, readPatches } from "./PatchesRead.task.ts"
  *
  * What `patches build` did: each file it wrote, or that every file already was what its patches say.
  *
+ * @see {@link PatchesBuildFinding.Encoded} for the input alternatives `Built.Encoded` and `Unchanged.Encoded`
  * @category models
  */
 export const PatchesBuildFinding = S.TaggedUnion({
@@ -100,6 +101,7 @@ export declare namespace PatchesBuildFinding {
   /**
    * The encoded form accepted by the `PatchesBuildFinding` schema.
    *
+   * @see {@link PatchesBuildFinding} for the schema that distinguishes the cases `Built.Encoded` and `Unchanged.Encoded`
    * @category models
    */
   export type Encoded = Built.Encoded | Unchanged.Encoded

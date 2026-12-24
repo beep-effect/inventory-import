@@ -70,6 +70,7 @@ export type TomlPath = ReadonlyArray<TomlSegment>
  * range.length // => 8
  * ```
  *
+ * @see {@link TomlRange.Encoded} for the `offset` and `length` fields
  * @category models
  */
 export class TomlRange extends S.Opaque<TomlRange, { readonly brand: unique symbol }>()(
@@ -91,6 +92,7 @@ export declare namespace TomlRange {
   /**
    * `TomlRange` as it is encoded.
    *
+   * @see {@link TomlRange} for the schema that checks the `offset` and `length` fields
    * @category models
    */
   export interface Encoded {
@@ -118,6 +120,7 @@ export declare namespace TomlRange {
  * TomlEdit.applyAll("count = 2", [edit]) // => "# note\ncount = 2"
  * ```
  *
+ * @see {@link TomlEdit.Encoded} for fields such as `offset` and `length`
  * @category models
  */
 export class TomlEdit extends S.Opaque<TomlEdit, { readonly brand: unique symbol }>()(
@@ -215,6 +218,7 @@ export declare namespace TomlEdit {
   /**
    * `TomlEdit` as it is encoded.
    *
+   * @see {@link TomlEdit} for the schema that checks fields such as `offset` and `length`
    * @category models
    */
   export interface Encoded {

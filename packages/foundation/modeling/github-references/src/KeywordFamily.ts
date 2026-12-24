@@ -31,6 +31,7 @@ import { $I } from "./internal/identity.ts"
  * S.is(KeywordFamily)("ref") // => true
  * ```
  *
+ * @see {@link KeywordFamily.Encoded} for the input alternatives including `"close"` and `"fix"`
  * @category models
  */
 // literal-case: the keyword stems as GitHub spells the keywords
@@ -44,6 +45,7 @@ export declare namespace KeywordFamily {
   /**
    * A keyword family as it is written.
    *
+   * @see {@link KeywordFamily} for the schema that distinguishes the cases including `"close"` and `"fix"`
    * @category models
    */
   export type Encoded = "close" | "fix" | "resolve" | "ref"

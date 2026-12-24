@@ -47,6 +47,7 @@ import { codecEffectStatics } from "./internal/statics.ts"
  * NtiaElementId.is("supplierName") // => true
  * ```
  *
+ * @see {@link NtiaElementId.Encoded} for the input alternatives including `"supplierName"` and `"componentName"`
  * @category models
  */
 // literal-case: NTIA minimum element identifiers kept as camelCase keys across the wire contract
@@ -69,6 +70,7 @@ export declare namespace NtiaElementId {
   /**
    * `NtiaElementId` as it is encoded.
    *
+   * @see {@link NtiaElementId} for the schema that distinguishes the cases including `"supplierName"` and `"componentName"`
    * @category models
    */
   export type Encoded =
@@ -93,6 +95,7 @@ export declare namespace NtiaElementId {
  * verdict.value // => "lib"
  * ```
  *
+ * @see {@link NtiaElement.Encoded} for fields such as `id` and `satisfied`
  * @category models
  */
 export class NtiaElement extends S.Opaque<NtiaElement, { readonly brand: unique symbol }>()(
@@ -115,6 +118,7 @@ export declare namespace NtiaElement {
   /**
    * `NtiaElement` as it is encoded.
    *
+   * @see {@link NtiaElement} for the schema that checks fields such as `id` and `satisfied`
    * @category models
    */
   export interface Encoded {
@@ -224,6 +228,7 @@ const timestamp = (document: SbomDocument): NtiaElement.Encoded =>
  * A.join(report.missing, ", ") // => "supplierName, uniqueIdentifier, sbomAuthor, timestamp"
  * ```
  *
+ * @see {@link NtiaReport.Encoded} for the `elements` field
  * @category models
  */
 export class NtiaReport extends S.Class<NtiaReport, { readonly brand: unique symbol }>($I.id("NtiaReport"))(
@@ -335,6 +340,7 @@ export declare namespace NtiaReport {
   /**
    * `NtiaReport` as it is encoded.
    *
+   * @see {@link NtiaReport} for the schema that checks the `elements` field
    * @category models
    */
   export interface Encoded {

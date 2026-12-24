@@ -30,6 +30,7 @@ import { $I } from "./internal/identity.ts"
  *
  * EmptyCacheError.make().message // => "Version cache is empty"
  * ```
+ * @see {@link EmptyCacheError.Encoded} for the `_tag` field
  * @category errors
  */
 export class EmptyCacheError extends S.TaggedError<EmptyCacheError, { readonly brand: unique symbol }>(
@@ -62,6 +63,7 @@ export declare namespace EmptyCacheError {
   /**
    * `EmptyCacheError` as it is encoded.
    *
+   * @see {@link EmptyCacheError} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {
@@ -81,6 +83,7 @@ export declare namespace EmptyCacheError {
  * const error = VersionNotFoundError.make({ version: SemVer.of(1, 2, 3) });
  * error.message // => "Version not found in cache: 1.2.3"
  * ```
+ * @see {@link VersionNotFoundError.Encoded} for the `_tag` and `version` fields
  * @category errors
  */
 export class VersionNotFoundError extends S.TaggedError<VersionNotFoundError, { readonly brand: unique symbol }>(
@@ -119,6 +122,7 @@ export declare namespace VersionNotFoundError {
   /**
    * `VersionNotFoundError` as it is encoded.
    *
+   * @see {@link VersionNotFoundError} for the schema that checks the `_tag` and `version` fields
    * @category models
    */
   export interface Encoded {
@@ -147,6 +151,7 @@ export declare namespace VersionNotFoundError {
  * const error = UnsatisfiedRangeError.make({ range, available: [] });
  * error.message // => "No version satisfies range >=1.0.0 <2.0.0-0 (0 versions available)"
  * ```
+ * @see {@link UnsatisfiedRangeError.Encoded} for fields such as `_tag` and `range`
  * @category errors
  */
 export class UnsatisfiedRangeError extends S.TaggedError<UnsatisfiedRangeError, { readonly brand: unique symbol }>(
@@ -190,6 +195,7 @@ export declare namespace UnsatisfiedRangeError {
   /**
    * `UnsatisfiedRangeError` as it is encoded.
    *
+   * @see {@link UnsatisfiedRangeError} for the schema that checks fields such as `_tag` and `range`
    * @category models
    */
   export interface Encoded {

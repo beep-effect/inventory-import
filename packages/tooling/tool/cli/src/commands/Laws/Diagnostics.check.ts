@@ -94,6 +94,7 @@ const notRead = `${A.join(diagnosticsLeftOut, ", ")} are not read; the files in 
  *
  * A finding can also report a file that still has a ledger entry after its last directive was removed.
  *
+ * @see {@link DiagnosticsFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const DiagnosticsFinding = S.TaggedUnion({
@@ -273,6 +274,7 @@ export declare namespace DiagnosticsFinding {
   /**
    * The encoded form accepted by the `DiagnosticsFinding` schema.
    *
+   * @see {@link DiagnosticsFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded =

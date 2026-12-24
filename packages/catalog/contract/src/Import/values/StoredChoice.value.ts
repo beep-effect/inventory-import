@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * What to do with a row whose SKU is stored with other values.
  *
+ * @see {@link StoredChoiceKind.Encoded} for the input alternatives including `"Undecided"` and `"Keep"`
  * @category models
  */
 export const StoredChoiceKind = LiteralKit(["Undecided", "Keep", "Replace"]).pipe(
@@ -32,6 +33,7 @@ export declare namespace StoredChoiceKind {
   /**
    * The encoded value of `StoredChoiceKind`, written out.
    *
+   * @see {@link StoredChoiceKind} for the schema that distinguishes the cases including `"Undecided"` and `"Keep"`
    * @category models
    */
   export type Encoded = "Undecided" | "Keep" | "Replace"
@@ -68,6 +70,7 @@ class StoredReplace extends S.Opaque<StoredReplace, { readonly brand: unique sym
  *
  * For a row whose SKU is stored with other values: keep the stored item, replace it, or not said yet.
  *
+ * @see {@link StoredChoice.Encoded} for the cases tagged `Undecided` and `Keep` among others
  * @category models
  */
 export const StoredChoice = StoredChoiceKind.mapMembers(() =>
@@ -83,6 +86,7 @@ export declare namespace StoredChoice {
   /**
    * The choice as it is encoded, discriminated by kind.
    *
+   * @see {@link StoredChoice} for the schema that checks the cases tagged `Undecided` and `Keep` among others
    * @category models
    */
   export type Encoded = { readonly kind: "Undecided" } | { readonly kind: "Keep" } | { readonly kind: "Replace" }

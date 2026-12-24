@@ -30,6 +30,7 @@ import { RegionControl, regionControls } from "./RegionControls.catalog.ts"
  *
  * The writer's chunk did not load: a newer version of the page is out. Review cannot use the client's adapter.
  *
+ * @see {@link HeldWriterNotLoaded.Encoded} for the `_tag` and `cause` fields
  * @category errors
  */
 export class HeldWriterNotLoaded extends S.TaggedError<HeldWriterNotLoaded, { readonly brand: unique symbol }>(
@@ -46,6 +47,7 @@ export declare namespace HeldWriterNotLoaded {
   /**
    * `HeldWriterNotLoaded` as it is encoded.
    *
+   * @see {@link HeldWriterNotLoaded} for the schema that checks the `_tag` and `cause` fields
    * @category models
    */
   export interface Encoded {

@@ -29,6 +29,7 @@ import { Step } from "./Step.value.ts"
  *
  * A press is handed on as one row's decision, or as one act on a group of rows.
  *
+ * @see {@link ActType.Encoded} for the input alternatives `"Row"` and `"Group"`
  * @category models
  */
 export const ActType = LiteralKit(["Row", "Group"]).pipe(
@@ -40,6 +41,7 @@ export declare namespace ActType {
   /**
    * The encoded value of `ActType`, written out.
    *
+   * @see {@link ActType} for the schema that distinguishes the cases `"Row"` and `"Group"`
    * @category models
    */
   export type Encoded = "Row" | "Group"
@@ -134,6 +136,7 @@ const GroupAct = GroupActData.pipe(
  * back, and an accept or a leave-out that wrote more than one row). Undo and redo hand on no act. Branch with
  * `Act.match`.
  *
+ * @see {@link Act.Encoded} for the input alternatives `Row.Encoded` and `Group.Encoded`
  * @category models
  */
 export const Act = S.Union([ActShape.cases.Row, GroupAct]).pipe(
@@ -174,6 +177,7 @@ export declare namespace Act {
   /**
    * The encoded form accepted by the `Act` schema.
    *
+   * @see {@link Act} for the schema that distinguishes the cases `Row.Encoded` and `Group.Encoded`
    * @category models
    */
   export type Encoded = Row.Encoded | Group.Encoded

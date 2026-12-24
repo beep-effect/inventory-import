@@ -17,6 +17,7 @@ const emptyStringsEffect = Effect.succeed<ReadonlyArray<string>>([])
 /**
  * Regional, subscription plan and company configuration prerequisites for a QuickBooks Online operation
  *
+ * @see {@link OperationPrerequisites.Encoded} for fields such as `regions` and `plans`
  * @category models
  */
 export class OperationPrerequisites extends S.Opaque<OperationPrerequisites, { readonly brand: unique symbol }>()(
@@ -55,6 +56,7 @@ export declare namespace OperationPrerequisites {
   /**
    * Encoded operation prerequisites.
    *
+   * @see {@link OperationPrerequisites} for the schema that checks fields such as `regions` and `plans`
    * @category models
    */
   export interface Encoded {
@@ -68,6 +70,7 @@ export declare namespace OperationPrerequisites {
 /**
  * Logical grouping of a QuickBooks Online Accounting API operation
  *
+ * @see {@link InventoryOperationGroup.Encoded} for the input alternatives including `"Entity"` and `"Report"`
  * @category models
  */
 export const InventoryOperationGroup = LiteralKit([
@@ -90,6 +93,7 @@ export declare namespace InventoryOperationGroup {
   /**
    * Encoded operation group literal.
    *
+   * @see {@link InventoryOperationGroup} for the schema that distinguishes the cases including `"Entity"` and `"Report"`
    * @category models
    */
   export type Encoded = "Entity" | "Report" | "Batch" | "ChangeDataCapture" | "Query" | "Attachment" | "System"
@@ -98,6 +102,7 @@ export declare namespace InventoryOperationGroup {
 /**
  * HTTP method recorded on an inventoried QuickBooks Online operation
  *
+ * @see {@link InventoryHttpMethod.Encoded} for the input alternatives `"GET"` and `"POST"`
  * @category models
  */
 // literal-case: HTTP methods defined by RFC 9110 and Intuit REST API
@@ -113,6 +118,7 @@ export declare namespace InventoryHttpMethod {
   /**
    * Encoded HTTP method literal.
    *
+   * @see {@link InventoryHttpMethod} for the schema that distinguishes the cases `"GET"` and `"POST"`
    * @category models
    */
   export type Encoded = "GET" | "POST"
@@ -121,6 +127,7 @@ export declare namespace InventoryHttpMethod {
 /**
  * Request body encoding recorded on an inventoried operation
  *
+ * @see {@link InventoryRequestEncoding.Encoded} for the input alternatives including `"None"` and `"Json"`
  * @category models
  */
 export const InventoryRequestEncoding = LiteralKit(["None", "Json", "Text", "Multipart", "OctetStream"]).pipe(
@@ -135,6 +142,7 @@ export declare namespace InventoryRequestEncoding {
   /**
    * Encoded request encoding literal.
    *
+   * @see {@link InventoryRequestEncoding} for the schema that distinguishes the cases including `"None"` and `"Json"`
    * @category models
    */
   export type Encoded = "None" | "Json" | "Text" | "Multipart" | "OctetStream"
@@ -143,6 +151,7 @@ export declare namespace InventoryRequestEncoding {
 /**
  * Response envelope encoding recorded on an inventoried operation
  *
+ * @see {@link InventoryResponseEncoding.Encoded} for the input alternatives including `"JsonEntity"` and `"JsonQuery"`
  * @category models
  */
 export const InventoryResponseEncoding = LiteralKit([
@@ -168,6 +177,7 @@ export declare namespace InventoryResponseEncoding {
   /**
    * Encoded response encoding literal.
    *
+   * @see {@link InventoryResponseEncoding} for the schema that distinguishes the cases including `"JsonEntity"` and `"JsonQuery"`
    * @category models
    */
   export type Encoded =
@@ -216,6 +226,7 @@ const sharedOperationWireFields = {
 /**
  * One canonical QuickBooks Online Accounting API operation in the pinned inventory
  *
+ * @see {@link InventoryOperation.Encoded} for fields such as `operationId` and `resource`
  * @category models
  */
 export class InventoryOperation extends S.Opaque<InventoryOperation, { readonly brand: unique symbol }>()(
@@ -255,6 +266,7 @@ export declare namespace InventoryOperation {
   /**
    * Encoded inventoried operation entry.
    *
+   * @see {@link InventoryOperation} for the schema that checks fields such as `operationId` and `resource`
    * @category models
    */
   export interface Encoded {
@@ -287,6 +299,7 @@ export declare namespace InventoryOperation {
 /**
  * Complete generated QuickBooks Online Accounting API operation inventory
  *
+ * @see {@link OperationInventory.Encoded} for fields such as `minorVersion` and `reviewDate`
  * @category models
  */
 export class OperationInventory extends S.Opaque<OperationInventory, { readonly brand: unique symbol }>()(
@@ -318,6 +331,7 @@ export declare namespace OperationInventory {
   /**
    * Encoded complete operation inventory.
    *
+   * @see {@link OperationInventory} for the schema that checks fields such as `minorVersion` and `reviewDate`
    * @category models
    */
   export interface Encoded {
@@ -332,6 +346,8 @@ export declare namespace OperationInventory {
 /**
  * Extra curated operation specification declared in a `CurationsFile`
  *
+ * @see {@link CuratedExtraOperation.Encoded} for fields such as `operationId` and `resource`
+ * @see {@link CurationsFile} for the file containing the extra operations
  * @category models
  */
 export class CuratedExtraOperation extends S.Opaque<CuratedExtraOperation, { readonly brand: unique symbol }>()(
@@ -346,6 +362,7 @@ export declare namespace CuratedExtraOperation {
   /**
    * Encoded curated extra operation.
    *
+   * @see {@link CuratedExtraOperation} for the schema that checks fields such as `operationId` and `resource`
    * @category models
    */
   export interface Encoded {
@@ -372,6 +389,7 @@ export declare namespace CuratedExtraOperation {
 /**
  * Documented curated corrections and prerequisites layered over Intuit's upstream reference JSON
  *
+ * @see {@link CurationsFile.Encoded} for fields such as `minorVersion` and `reviewDate`
  * @category models
  */
 export class CurationsFile extends S.Opaque<CurationsFile, { readonly brand: unique symbol }>()(
@@ -416,6 +434,7 @@ export declare namespace CurationsFile {
   /**
    * Encoded curations file.
    *
+   * @see {@link CurationsFile} for the schema that checks fields such as `minorVersion` and `reviewDate`
    * @category models
    */
   export interface Encoded {
@@ -435,6 +454,7 @@ export declare namespace CurationsFile {
 /**
  * Finding emitted by QuickBooks Online coverage or drift checks
  *
+ * @see {@link QuickBooksCheckFinding.Encoded} for the `code` and `message` fields
  * @category models
  */
 export class QuickBooksCheckFinding extends S.Opaque<QuickBooksCheckFinding, { readonly brand: unique symbol }>()(
@@ -452,6 +472,7 @@ export declare namespace QuickBooksCheckFinding {
   /**
    * Encoded check finding.
    *
+   * @see {@link QuickBooksCheckFinding} for the schema that checks the `code` and `message` fields
    * @category models
    */
   export interface Encoded {

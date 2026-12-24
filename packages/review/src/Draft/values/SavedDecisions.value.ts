@@ -19,6 +19,7 @@ import { RowKey } from "./RowKey.value.ts"
  *
  * The person's decisions as plain data: safe to keep in a draft and hand back as `savedDecisions`.
  *
+ * @see {@link SavedDecisions.Encoded} for the decisions indexed by row
  * @category models
  */
 export const SavedDecisions = S.Record(RowKey, ReviewDecision).pipe(
@@ -35,6 +36,7 @@ export declare namespace SavedDecisions {
   /**
    * `SavedDecisions` as it is encoded.
    *
+   * @see {@link SavedDecisions} for the schema that checks the decisions indexed by row
    * @category models
    */
   export type Encoded = { readonly [row: string]: ReviewDecision.Encoded }

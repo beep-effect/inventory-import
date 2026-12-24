@@ -50,6 +50,7 @@ import { Seconds, stopwatch } from "../../internal/time.ts"
  *
  * The file path is absolute, and the line and column count from 1. `Finding.equivalence` compares two findings field by field.
  *
+ * @see {@link Finding.Encoded} for fields such as `file` and `line`
  * @category models
  */
 export class Finding extends S.Class<Finding, { readonly brand: unique symbol }>($I.id("Finding"))(
@@ -67,6 +68,7 @@ export declare namespace Finding {
   /**
    * `Finding` on the wire.
    *
+   * @see {@link Finding} for the schema that checks fields such as `file` and `line`
    * @category models
    */
   export interface Encoded {
@@ -85,6 +87,7 @@ export declare namespace Finding {
  * What `quality strict` finds: the ledger's counts by rule with where each finding is, and the total against the
  * ceiling; or a refusal.
  *
+ * @see {@link StrictFinding.Encoded} for the input alternatives including `NoPlugin.Encoded` and `Drift.Encoded`
  * @category models
  */
 export const StrictFinding = S.TaggedUnion({
@@ -369,6 +372,7 @@ export declare namespace StrictFinding {
   /**
    * The encoded form accepted by the `StrictFinding` schema.
    *
+   * @see {@link StrictFinding} for the schema that distinguishes the cases including `NoPlugin.Encoded` and `Drift.Encoded`
    * @category models
    */
   export type Encoded =

@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  * A person names the goal by its slug or by its folder, a closing slash dropped; either reads as the slug, of
  * lower-case letters, digits and hyphens.
  *
+ * @see {@link GoalSlug.Encoded} for the goal slug supplied as a string
  * @category models
  */
 export const GoalSlug = S.String.pipe(
@@ -36,6 +37,7 @@ export declare namespace GoalSlug {
   /**
    * A goal's folder name, with or without the goals folder before it
    *
+   * @see {@link GoalSlug} for the schema that checks the goal slug supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -51,6 +53,7 @@ const saidKey = S.String.pipe(S.annotateKey({ description: "What the tool said o
  *
  * `goals done` finds each thing left, in order, and closes the list with one verdict.
  *
+ * @see {@link GoalDoneFinding.Encoded} for the cases tagged `FetchFailed` and `NotOnMain` among others
  * @category models
  */
 export const GoalDoneFinding = S.TaggedUnion({
@@ -91,6 +94,7 @@ export declare namespace GoalDoneFinding {
   /**
    * A thing left before a goal is complete on main, or the verdict on the goal
    *
+   * @see {@link GoalDoneFinding} for the schema that checks the cases tagged `FetchFailed` and `NotOnMain` among others
    * @category models
    */
   export type Encoded =

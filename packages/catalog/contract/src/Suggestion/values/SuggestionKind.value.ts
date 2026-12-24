@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The three things a suggestion can be for.
  *
+ * @see {@link SuggestionKind.Encoded} for the input alternatives including `"Name"` and `"Category"`
  * @category models
  */
 export const SuggestionKind = LiteralKit(["Name", "Category", "Column"]).pipe(
@@ -28,6 +29,7 @@ export declare namespace SuggestionKind {
   /**
    * The encoded value of `SuggestionKind`, written out.
    *
+   * @see {@link SuggestionKind} for the schema that distinguishes the cases including `"Name"` and `"Category"`
    * @category models
    */
   export type Encoded = "Name" | "Category" | "Column"

@@ -17,6 +17,7 @@ import { ReviewActionNotice, reviewActionNoticeField } from "./ReviewActionNotic
  *
  * One recorded step that can be taken back or brought back.
  *
+ * @see {@link HistoryStep.Encoded} for fields such as `step` and `change`
  * @category models
  */
 export class HistoryStep extends S.Opaque<HistoryStep, { readonly brand: unique symbol }>()(
@@ -34,6 +35,7 @@ export declare namespace HistoryStep {
   /**
    * The encoded form accepted by the `HistoryStep` schema.
    *
+   * @see {@link HistoryStep} for the schema that checks fields such as `step` and `change`
    * @category models
    */
   export interface Encoded {

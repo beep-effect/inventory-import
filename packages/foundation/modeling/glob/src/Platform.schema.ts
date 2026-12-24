@@ -23,6 +23,7 @@ import { $I } from "./internal/identity.ts"
  * S.is(Platform)("unknown") // => false
  * ```
  *
+ * @see {@link Platform.Encoded} for the input alternatives including `"posix"` and `"aix"`
  * @category models
  */
 // literal-case: the platform names Node's process.platform reports, read as written
@@ -50,6 +51,7 @@ export declare namespace Platform {
   /**
    * `Platform` as it is encoded.
    *
+   * @see {@link Platform} for the schema that distinguishes the cases including `"posix"` and `"aix"`
    * @category models
    */
   export type Encoded =

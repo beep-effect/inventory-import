@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * An item an import created that someone changed afterwards: what it is, who changed it last and when.
  *
+ * @see {@link ChangedItem.Encoded} for fields such as `sku` and `name`
  * @category models
  */
 export class ChangedItem extends S.Opaque<ChangedItem, { readonly brand: unique symbol }>()(
@@ -39,6 +40,7 @@ export declare namespace ChangedItem {
   /**
    * `ChangedItem` on the wire.
    *
+   * @see {@link ChangedItem} for the schema that checks fields such as `sku` and `name`
    * @category models
    */
   export interface Encoded {

@@ -17,6 +17,7 @@ import { $I } from "./internal/identity.ts"
  *
  * A completed press and the member key it was sent under.
  *
+ * @see {@link SavedPress.Encoded} for the `press` and `member` fields
  * @category models
  */
 export class SavedPress extends S.Opaque<SavedPress, { readonly brand: unique symbol }>()(
@@ -32,6 +33,7 @@ export declare namespace SavedPress {
   /**
    * The encoded form accepted by the `SavedPress` schema, with `press`, `member`.
    *
+   * @see {@link SavedPress} for the schema that checks the `press` and `member` fields
    * @category models
    */
   export interface Encoded {

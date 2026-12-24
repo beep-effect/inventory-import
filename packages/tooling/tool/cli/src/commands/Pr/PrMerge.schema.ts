@@ -33,6 +33,7 @@ const runId = S.Int.pipe(S.annotateKey({ description: "The run's id on GitHub" }
  *
  * Where a job of a run stands: passed (a success, a skip or a neutral end), red (any other end) or still running.
  *
+ * @see {@link JobState.Encoded} for the input alternatives including `"Passed"` and `"Red"`
  * @category models
  */
 export const JobState = LiteralKit(["Passed", "Red", "Running"]).pipe(
@@ -44,6 +45,7 @@ export declare namespace JobState {
   /**
    * `JobState` on the wire.
    *
+   * @see {@link JobState} for the schema that distinguishes the cases including `"Passed"` and `"Red"`
    * @category models
    */
   export type Encoded = "Passed" | "Red" | "Running"
@@ -56,6 +58,7 @@ export declare namespace JobState {
  *
  * A job of a CI run, by the name GitHub shows.
  *
+ * @see {@link CiJob.Encoded} for the `name` and `state` fields
  * @category models
  */
 export class CiJob extends S.Opaque<CiJob, { readonly brand: unique symbol }>()(
@@ -69,6 +72,7 @@ export declare namespace CiJob {
   /**
    * `CiJob` on the wire.
    *
+   * @see {@link CiJob} for the schema that checks the `name` and `state` fields
    * @category models
    */
   export interface Encoded {
@@ -106,6 +110,7 @@ class FoundRun extends S.Opaque<FoundRun, { readonly brand: unique symbol }>()(
  *
  * The pull request's own run of CI on its head, or none.
  *
+ * @see {@link PrRun.Encoded} for the input alternatives `None.Encoded` and `Found.Encoded`
  * @category models
  */
 export const PrRun = RunKind.mapMembers(() => Tuple.make(NoRun, FoundRun)).pipe(
@@ -163,6 +168,7 @@ export declare namespace PrRun {
   /**
    * The encoded form accepted by the `PrRun` schema.
    *
+   * @see {@link PrRun} for the schema that distinguishes the cases `None.Encoded` and `Found.Encoded`
    * @category models
    */
   export type Encoded = None.Encoded | Found.Encoded
@@ -190,6 +196,7 @@ class FoundMainRun extends S.Opaque<FoundMainRun, { readonly brand: unique symbo
  *
  * `main`'s last finished push run of CI (a cancelled one passed over), or none.
  *
+ * @see {@link MainRun.Encoded} for the input alternatives `None.Encoded` and `Found.Encoded`
  * @category models
  */
 export const MainRun = RunKind.mapMembers(() => Tuple.make(NoMainRun, FoundMainRun)).pipe(
@@ -247,6 +254,7 @@ export declare namespace MainRun {
   /**
    * The encoded form accepted by the `MainRun` schema.
    *
+   * @see {@link MainRun} for the schema that distinguishes the cases `None.Encoded` and `Found.Encoded`
    * @category models
    */
   export type Encoded = None.Encoded | Found.Encoded
@@ -255,6 +263,7 @@ export declare namespace MainRun {
 /**
  * How main takes a pull request's merge: through its merge queue, which runs CI on the merge first, or directly.
  *
+ * @see {@link MainLanding.Encoded} for the input alternatives `"Queue"` and `"Direct"`
  * @category models
  */
 export const MainLanding = LiteralKit(["Queue", "Direct"]).pipe(
@@ -270,6 +279,7 @@ export declare namespace MainLanding {
   /**
    * `MainLanding` on the wire.
    *
+   * @see {@link MainLanding} for the schema that distinguishes the cases `"Queue"` and `"Direct"`
    * @category models
    */
   export type Encoded = "Queue" | "Direct"
@@ -282,6 +292,7 @@ export declare namespace MainLanding {
  *
  * `id` is the GitHub node id that the merge queue's enqueue names. `open`, `draft` and `base` are what admission checks.
  *
+ * @see {@link MergeTarget.Encoded} for fields such as `number` and `id`
  * @category models
  */
 export class MergeTarget extends S.Opaque<MergeTarget, { readonly brand: unique symbol }>()(
@@ -300,6 +311,7 @@ export declare namespace MergeTarget {
   /**
    * `MergeTarget` on the wire.
    *
+   * @see {@link MergeTarget} for the schema that checks fields such as `number` and `id`
    * @category models
    */
   export interface Encoded {
@@ -320,6 +332,8 @@ export declare namespace MergeTarget {
  *
  * Everything the gate weighs for one pull request at one moment.
  *
+ * @see {@link MergeInput.Encoded} for fields such as `number` and `head`
+ * @see {@link MergeVerdict} for the decisions the gate can return
  * @category models
  */
 export class MergeInput extends S.Opaque<MergeInput, { readonly brand: unique symbol }>()(
@@ -347,6 +361,7 @@ export declare namespace MergeInput {
   /**
    * `MergeInput` on the wire.
    *
+   * @see {@link MergeInput} for the schema that checks fields such as `number` and `head`
    * @category models
    */
   export interface Encoded {
@@ -423,6 +438,8 @@ class Refuse extends S.Opaque<Refuse, { readonly brand: unique symbol }>()(
  *
  * The gate's answer for one pull request at one moment.
  *
+ * @see {@link MergeVerdict.Encoded} for the input alternatives including `Merge.Encoded` and `Wait.Encoded`
+ * @see {@link MergeInput} for the pull request facts the gate considers
  * @category models
  */
 export const MergeVerdict = VerdictKind.mapMembers(() => Tuple.make(Merge, Wait, Recheck, Queue, Refuse)).pipe(
@@ -550,6 +567,7 @@ export declare namespace MergeVerdict {
   /**
    * The encoded form accepted by the `MergeVerdict` schema.
    *
+   * @see {@link MergeVerdict} for the schema that distinguishes the cases including `Merge.Encoded` and `Wait.Encoded`
    * @category models
    */
   export type Encoded = Merge.Encoded | Wait.Encoded | Recheck.Encoded | Queue.Encoded | Refuse.Encoded
@@ -585,6 +603,7 @@ class RecheckRed extends S.Opaque<RecheckRed, { readonly brand: unique symbol }>
  *
  * What the check of the head merged with the current `main` found.
  *
+ * @see {@link RecheckOutcome.Encoded} for the input alternatives including `Passed.Encoded` and `Conflict.Encoded`
  * @category models
  */
 export const RecheckOutcome = RecheckKind.mapMembers(() => Tuple.make(RecheckPassed, RecheckConflict, RecheckRed)).pipe(
@@ -662,6 +681,7 @@ export declare namespace RecheckOutcome {
   /**
    * The encoded form accepted by the `RecheckOutcome` schema.
    *
+   * @see {@link RecheckOutcome} for the schema that distinguishes the cases including `Passed.Encoded` and `Conflict.Encoded`
    * @category models
    */
   export type Encoded = Passed.Encoded | Conflict.Encoded | Red.Encoded
@@ -693,6 +713,7 @@ class HoldRed extends S.Opaque<HoldRed, { readonly brand: unique symbol }>()(
  * request, which queues it later without the gate. So the gate waits while one is running and refuses while one is red,
  * and submits nothing until every one has passed.
  *
+ * @see {@link RequiredHold.Encoded} for the input alternatives `Running.Encoded` and `Red.Encoded`
  * @category models
  */
 export const RequiredHold = HoldKind.mapMembers(() => Tuple.make(HoldRunning, HoldRed)).pipe(
@@ -749,6 +770,7 @@ export declare namespace RequiredHold {
   /**
    * `RequiredHold` on the wire.
    *
+   * @see {@link RequiredHold} for the schema that distinguishes the cases `Running.Encoded` and `Red.Encoded`
    * @category models
    */
   export type Encoded = Running.Encoded | Red.Encoded
@@ -766,6 +788,7 @@ const place = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(1)).
  * GitHub makes an enqueue an auto-merge request while a check it requires has not passed, and that request queues the
  * pull request later without the gate.
  *
+ * @see {@link QueueStanding.Encoded} for fields such as `head` and `position`
  * @category models
  */
 export class QueueStanding extends S.Opaque<QueueStanding, { readonly brand: unique symbol }>()(
@@ -791,6 +814,7 @@ export declare namespace QueueStanding {
   /**
    * `QueueStanding` on the wire.
    *
+   * @see {@link QueueStanding} for the schema that checks fields such as `head` and `position`
    * @category models
    */
   export interface Encoded {
@@ -805,6 +829,7 @@ export declare namespace QueueStanding {
  * it is, whether it has finished and how it ended. A rerun keeps its run's id and adds an attempt, so a run that is
  * running again, or whose rerun was cancelled, still has the attempt before it.
  *
+ * @see {@link RunAttempt.Encoded} for fields such as `runId` and `head`
  * @category models
  */
 export class RunAttempt extends S.Opaque<RunAttempt, { readonly brand: unique symbol }>()(
@@ -829,6 +854,7 @@ export declare namespace RunAttempt {
   /**
    * `RunAttempt` on the wire.
    *
+   * @see {@link RunAttempt} for the schema that checks fields such as `runId` and `head`
    * @category models
    */
   export interface Encoded {
@@ -882,6 +908,7 @@ class HeadMoved extends S.Opaque<HeadMoved, { readonly brand: unique symbol }>()
 /**
  * What GitHub said to the merge request: merged, in the merge queue, or refused because the head moved.
  *
+ * @see {@link MergeSubmission.Encoded} for the input alternatives including `Merged.Encoded` and `Queued.Encoded`
  * @category models
  */
 export const MergeSubmission = SubmissionKind.mapMembers(() => Tuple.make(Merged, Queued, HeadMoved)).pipe(
@@ -963,6 +990,7 @@ export declare namespace MergeSubmission {
   /**
    * `MergeSubmission` on the wire.
    *
+   * @see {@link MergeSubmission} for the schema that distinguishes the cases including `Merged.Encoded` and `Queued.Encoded`
    * @category models
    */
   export type Encoded = Merged.Encoded | Queued.Encoded | HeadMoved.Encoded

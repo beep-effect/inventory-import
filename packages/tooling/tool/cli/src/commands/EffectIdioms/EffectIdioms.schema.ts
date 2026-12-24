@@ -23,6 +23,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * A need a program has that an installed Effect module answers, such as scheduling, resilience or storage; each need is one slice of the module index.
  *
+ * @see {@link EffectNeed.Encoded} for the input alternatives including `"time"` and `"resilience"`
  * @category models
  */
 // literal-case: typed on the command line (`beep effect-idioms lookup <need>`) and the names of the generated slice files
@@ -61,6 +62,7 @@ export declare namespace EffectNeed {
   /**
    * The encoded form accepted by the `EffectNeed` schema.
    *
+   * @see {@link EffectNeed} for the schema that distinguishes the cases including `"time"` and `"resilience"`
    * @category models
    */
   export type Encoded =
@@ -91,6 +93,7 @@ export declare namespace EffectNeed {
 /**
  * One public module of an installed Effect package: its import specifier, owning package and version, and the first sentence of its module documentation when it ships one.
  *
+ * @see {@link EffectInstalledModule.Encoded} for fields such as `specifier` and `packageName`
  * @category models
  */
 export class EffectInstalledModule extends S.Opaque<EffectInstalledModule, { readonly brand: unique symbol }>()(
@@ -111,6 +114,7 @@ export declare namespace EffectInstalledModule {
   /**
    * EffectInstalledModule in its encoded form.
    *
+   * @see {@link EffectInstalledModule} for the schema that checks fields such as `specifier` and `packageName`
    * @category models
    */
   export interface Encoded {
@@ -124,6 +128,8 @@ export declare namespace EffectInstalledModule {
 /**
  * One row of the Effect module index: an installed module, the needs it answers, and the `@beep/*` workspace package that is the repo's chosen home for that need, when one is.
  *
+ * @see {@link EffectModuleEntry.Encoded} for fields such as `specifier` and `packageName`
+ * @see {@link EffectNeed} for the needs assigned to a module
  * @category models
  */
 export class EffectModuleEntry extends S.Opaque<EffectModuleEntry, { readonly brand: unique symbol }>()(
@@ -150,6 +156,7 @@ export declare namespace EffectModuleEntry {
   /**
    * EffectModuleEntry in its encoded form.
    *
+   * @see {@link EffectModuleEntry} for the schema that checks fields such as `specifier` and `packageName`
    * @category models
    */
   export interface Encoded {
@@ -165,6 +172,7 @@ export declare namespace EffectModuleEntry {
 /**
  * An installed module the index leaves out on purpose, with the one-line reason.
  *
+ * @see {@link EffectModuleExclusion.Encoded} for the `specifier` and `reason` fields
  * @category models
  */
 export class EffectModuleExclusion extends S.Opaque<EffectModuleExclusion, { readonly brand: unique symbol }>()(
@@ -182,6 +190,7 @@ export declare namespace EffectModuleExclusion {
   /**
    * EffectModuleExclusion in its encoded form.
    *
+   * @see {@link EffectModuleExclusion} for the schema that checks the `specifier` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -193,6 +202,9 @@ export declare namespace EffectModuleExclusion {
 /**
  * Every installed Effect module the index lists, sorted by specifier, the modules it excludes, and the effect version they came from.
  *
+ * @see {@link EffectModuleIndex.Encoded} for fields such as `effectVersion` and `modules`
+ * @see {@link EffectModuleExclusion} for why a module can be omitted
+ * @see {@link EffectModuleEntry} for the fields of a listed module
  * @category models
  */
 export class EffectModuleIndex extends S.Opaque<EffectModuleIndex, { readonly brand: unique symbol }>()(
@@ -212,6 +224,7 @@ export declare namespace EffectModuleIndex {
   /**
    * EffectModuleIndex in its encoded form.
    *
+   * @see {@link EffectModuleIndex} for the schema that checks fields such as `effectVersion` and `modules`
    * @category models
    */
   export interface Encoded {
@@ -224,6 +237,8 @@ export declare namespace EffectModuleIndex {
 /**
  * Every public leaf module of the installed effect package and one entry per installed `@effect/*` catalog package, sorted by specifier, before any need is assigned.
  *
+ * @see {@link EffectInstalledModules.Encoded} for the `effectVersion` and `modules` fields
+ * @see {@link EffectInstalledModule} for the details recorded for each installed module
  * @category models
  */
 export class EffectInstalledModules extends S.Opaque<EffectInstalledModules, { readonly brand: unique symbol }>()(
@@ -242,6 +257,7 @@ export declare namespace EffectInstalledModules {
   /**
    * EffectInstalledModules in its encoded form.
    *
+   * @see {@link EffectInstalledModules} for the schema that checks the `effectVersion` and `modules` fields
    * @category models
    */
   export interface Encoded {
@@ -253,6 +269,9 @@ export declare namespace EffectInstalledModules {
 /**
  * The curated tables the module index joins with what is installed: the needs of each listed module, the excluded modules with their reasons, and the `@beep/*` overlay of a listed module.
  *
+ * @see {@link EffectModuleTables.Encoded} for fields such as `needs` and `exclusions`
+ * @see {@link EffectInstalledModules} for the installed modules the tables must cover
+ * @see {@link EffectModuleIndex} for the index built from the tables
  * @category models
  */
 export class EffectModuleTables extends S.Opaque<EffectModuleTables, { readonly brand: unique symbol }>()(
@@ -283,6 +302,7 @@ export declare namespace EffectModuleTables {
   /**
    * EffectModuleTables in its encoded form.
    *
+   * @see {@link EffectModuleTables} for the schema that checks fields such as `needs` and `exclusions`
    * @category models
    */
   export interface Encoded {
@@ -307,6 +327,7 @@ const ExportTarget = S.Union([S.String, S.Null, S.Record(S.String, S.String)]).p
 /**
  * The installed effect version and public export map.
  *
+ * @see {@link EffectRootManifest.Encoded} for the `version` and `exports` fields
  * @category models
  */
 export class EffectRootManifest extends S.Opaque<EffectRootManifest, { readonly brand: unique symbol }>()(
@@ -328,6 +349,7 @@ export declare namespace EffectRootManifest {
   /**
    * The encoded form accepted by the `EffectRootManifest` schema, with `version`, `exports`.
    *
+   * @see {@link EffectRootManifest} for the schema that checks the `version` and `exports` fields
    * @category models
    */
   export interface Encoded {
@@ -343,6 +365,7 @@ export declare namespace EffectRootManifest {
  *
  * The installed scoped package manifest fields used for its index entry.
  *
+ * @see {@link EffectPackageManifest.Encoded} for fields such as `version` and `description`
  * @category models
  */
 export class EffectPackageManifest extends S.Opaque<EffectPackageManifest, { readonly brand: unique symbol }>()(
@@ -371,6 +394,7 @@ export declare namespace EffectPackageManifest {
   /**
    * The encoded form accepted by the `EffectPackageManifest` schema.
    *
+   * @see {@link EffectPackageManifest} for the schema that checks fields such as `version` and `description`
    * @category models
    */
   export interface Encoded {
@@ -388,6 +412,8 @@ export declare namespace EffectPackageManifest {
  *
  * An exports-map key with one `*`, taken apart: what comes before the star and what after.
  *
+ * @see {@link ExportPatternParts.Encoded} for the `base` and `trailer` fields
+ * @see {@link ExportPattern} for how the schema splits an export key
  * @category models
  */
 export class ExportPatternParts extends S.Opaque<ExportPatternParts, { readonly brand: unique symbol }>()(
@@ -401,6 +427,7 @@ export declare namespace ExportPatternParts {
   /**
    * The encoded value of `ExportPatternParts`, written out.
    *
+   * @see {@link ExportPatternParts} for the schema that checks the `base` and `trailer` fields
    * @category models
    */
   export interface Encoded {
@@ -436,6 +463,8 @@ const patternPartsOf = (key: string): ExportPatternParts.Encoded => {
  * // => ["./", ".js"]
  * ```
  *
+ * @see {@link ExportPattern.Encoded} for the export pattern supplied as a string
+ * @see {@link ExportPatternParts} for the parts returned by the decoder
  * @category models
  */
 export const ExportPattern = S.String.check(
@@ -457,6 +486,7 @@ export declare namespace ExportPattern {
   /**
    * The encoded value of `ExportPattern`, written out.
    *
+   * @see {@link ExportPattern} for the schema that checks the export pattern supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -472,6 +502,9 @@ const tableSpecifier = S.String.pipe(S.annotateKey({ description: "The import sp
  * One way the curated tables disagree with the installed modules: a module neither table places, a module both do, a
  * needs or exclusion key that is not installed, or an overlay key the index does not list.
  *
+ * @see {@link TableProblem.Encoded} for the input alternatives including `Unplaced.Encoded` and `Doubled.Encoded`
+ * @see {@link EffectInstalledModules} for the set of modules used for comparison
+ * @see {@link EffectModuleTables} for the tables being checked
  * @category models
  */
 export const TableProblem = S.TaggedUnion({
@@ -599,6 +632,7 @@ export declare namespace TableProblem {
   /**
    * The encoded form accepted by the `TableProblem` schema.
    *
+   * @see {@link TableProblem} for the schema that distinguishes the cases including `Unplaced.Encoded` and `Doubled.Encoded`
    * @category models
    */
   export type Encoded = Unplaced.Encoded | Doubled.Encoded | Stale.Encoded | StaleOverlay.Encoded

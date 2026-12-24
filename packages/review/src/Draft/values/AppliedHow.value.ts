@@ -21,6 +21,7 @@ import { MarkSource } from "./MarkSource.value.ts"
  * How a value in force came to be there: the person typed or picked it, the person accepted a fix, or a rule put a
  * fix in force by itself.
  *
+ * @see {@link AppliedHowKind.Encoded} for the input alternatives including `"Typed"` and `"Accepted"`
  * @category models
  */
 export const AppliedHowKind = LiteralKit(["Typed", "Accepted", "Ruled"]).pipe(
@@ -34,6 +35,7 @@ export declare namespace AppliedHowKind {
   /**
    * The encoded value of `AppliedHowKind`, written out.
    *
+   * @see {@link AppliedHowKind} for the schema that distinguishes the cases including `"Typed"` and `"Accepted"`
    * @category models
    */
   export type Encoded = "Typed" | "Accepted" | "Ruled"
@@ -47,6 +49,7 @@ export declare namespace AppliedHowKind {
  * How a value in force came there. `Typed`: the person typed or picked it. `Accepted`: the person took a fix.
  * `Ruled`: a rule put its fix in force by itself. Branch with `AppliedHow.match`.
  *
+ * @see {@link AppliedHow.Encoded} for the input alternatives including `Typed.Encoded` and `Accepted.Encoded`
  * @category models
  */
 export const AppliedHow = AppliedHowKind.toTaggedUnion("kind")({
@@ -84,6 +87,7 @@ export declare namespace AppliedHow {
   /**
    * The encoded form accepted by the `AppliedHow` schema.
    *
+   * @see {@link AppliedHow} for the schema that distinguishes the cases including `Typed.Encoded` and `Accepted.Encoded`
    * @category models
    */
   export type Encoded = Typed.Encoded | Accepted.Encoded | Ruled.Encoded

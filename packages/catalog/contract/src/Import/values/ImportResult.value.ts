@@ -146,6 +146,7 @@ const CountedResult = S.declare(
  * reload. The five counts are the Result screen's numbers, so they must be the rows of each outcome and add up to the
  * rows of the file (the import rules: "the outcomes add up"); a result that says otherwise is refused, never shown.
  *
+ * @see {@link ImportResult.Encoded} for fields such as `importedBy` and `importedAt`
  * @category models
  */
 export const ImportResult = ImportResultWire.pipe(
@@ -164,6 +165,7 @@ export declare namespace ImportResult {
   /**
    * `ImportResult` on the wire.
    *
+   * @see {@link ImportResult} for the schema that checks fields such as `importedBy` and `importedAt`
    * @category models
    */
   export interface Encoded {

@@ -25,6 +25,7 @@ import { $I } from "../internal/identity.ts"
  * FileProcessingOperationErrorReason.is.EngineUnavailable("EngineUnavailable") // => true
  * ```
  *
+ * @see {@link FileProcessingOperationErrorReason.Encoded} for the input alternatives including `"FileDetectionFailed"` and `"UnsupportedFileFormat"`
  * @category models
  */
 export const FileProcessingOperationErrorReason = LiteralKit([
@@ -48,6 +49,7 @@ export declare namespace FileProcessingOperationErrorReason {
   /**
    * Encoded representation of {@link FileProcessingOperationErrorReason}.
    *
+   * @see {@link FileProcessingOperationErrorReason} for the schema that distinguishes the cases including `"FileDetectionFailed"` and `"UnsupportedFileFormat"`
    * @category models
    */
   export type Encoded =
@@ -74,6 +76,7 @@ export declare namespace FileProcessingOperationErrorReason {
  * error.reason // => "EngineUnavailable"
  * ```
  *
+ * @see {@link FileProcessingOperationError.Encoded} for fields such as `_tag` and `artifactId`
  * @category errors
  */
 export class FileProcessingOperationError extends S.TaggedError<
@@ -162,6 +165,7 @@ export declare namespace FileProcessingOperationError {
   /**
    * Encoded representation of {@link FileProcessingOperationError}.
    *
+   * @see {@link FileProcessingOperationError} for the schema that checks fields such as `_tag` and `artifactId`
    * @category models
    */
   export interface Encoded {

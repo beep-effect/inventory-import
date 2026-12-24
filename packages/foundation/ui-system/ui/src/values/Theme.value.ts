@@ -16,6 +16,7 @@ import { $I } from "../internal/identity.ts"
  *
  * What the person chose: light, dark, or whatever their device is set to.
  *
+ * @see {@link Theme.Encoded} for the input alternatives including `"Light"` and `"Dark"`
  * @category models
  */
 export const Theme = LiteralKit(["Light", "Dark", "System"]).pipe(
@@ -30,6 +31,7 @@ export declare namespace Theme {
   /**
    * A theme preference as stored by the browser.
    *
+   * @see {@link Theme} for the schema that distinguishes the cases including `"Light"` and `"Dark"`
    * @category models
    */
   export type Encoded = "Light" | "Dark" | "System"

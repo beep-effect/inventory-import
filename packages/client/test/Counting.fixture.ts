@@ -29,9 +29,21 @@ import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 
 import { answersAfter } from "./TestWorld.fixture"
 
+/**
+ * The counter one row is about
+ *
+ * @see {@link CounterId.Encoded} for the counter id supplied as a string
+ * @category models
+ */
 export const CounterId = S.String.pipe(S.brand("CounterId")).annotate({ description: "The counter one row is about" })
 export type CounterId = typeof CounterId.Type
 export declare namespace CounterId {
+  /**
+   * The input representation of `CounterId`.
+   *
+   * @see {@link CounterId} for the schema that checks the counter id supplied as a string
+   * @category models
+   */
   export type Encoded = string
 }
 
@@ -156,6 +168,12 @@ export const CounterTotalLive = CounterTotal.toLayer(
   )
 )
 
+/**
+ * The counter row written by the projection
+ *
+ * @see {@link CounterRowValue.Encoded} for input fields such as `counterId` and `total`
+ * @category models
+ */
 export class CounterRowValue extends S.Opaque<CounterRowValue, { readonly brand: unique symbol }>()(
   S.Struct({
     counterId: CounterId.annotateKey({ description: "The counter whose total is stored" }),
@@ -164,6 +182,12 @@ export class CounterRowValue extends S.Opaque<CounterRowValue, { readonly brand:
 ) {}
 
 export declare namespace CounterRowValue {
+  /**
+   * The input representation of `CounterRowValue`.
+   *
+   * @see {@link CounterRowValue} for the schema that checks input fields such as `counterId` and `total`
+   * @category models
+   */
   export interface Encoded {
     readonly counterId: string
     readonly total: number

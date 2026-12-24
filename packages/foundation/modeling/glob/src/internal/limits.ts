@@ -26,6 +26,7 @@ import { $I } from "./identity.ts"
  * error.message // => "The expansion cap must be a positive safe integer."
  * ```
  *
+ * @see {@link InvalidCap.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class InvalidCap extends S.TaggedError<InvalidCap, { readonly brand: unique symbol }>($I.id("InvalidCap"))(
@@ -42,6 +43,7 @@ export declare namespace InvalidCap {
   /**
    * `InvalidCap` as it is encoded.
    *
+   * @see {@link InvalidCap} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -166,6 +168,7 @@ export const MAX_NESTING_DEPTH = 256
  * error.message // => "ExpansionBudgetExceeded: limit 100000, actual Infinity"
  * ```
  *
+ * @see {@link GuardExceeded.Encoded} for fields such as `_tag` and `reason`
  * @category errors
  */
 export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand: unique symbol }>(
@@ -259,6 +262,7 @@ export declare namespace GuardExceeded {
   /**
    * `GuardExceeded` as it is encoded.
    *
+   * @see {@link GuardExceeded} for the schema that checks fields such as `_tag` and `reason`
    * @category models
    */
   export interface Encoded {

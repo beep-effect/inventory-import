@@ -13,6 +13,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * A GitHub push URL for beep-effect/inventory-import
  *
+ * @see {@link PushUrl.Encoded} for the push url supplied as a string
  * @category models
  */
 export const PushUrl = S.String.check(
@@ -35,6 +36,7 @@ export declare namespace PushUrl {
   /**
    * The URL spelling taken from Git's push URL list.
    *
+   * @see {@link PushUrl} for the schema that checks the push url supplied as a string
    * @category models
    */
   export type Encoded = string

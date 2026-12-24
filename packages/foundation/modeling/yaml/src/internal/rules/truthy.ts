@@ -39,6 +39,7 @@ import { positionAt, walkScalars } from "./util.ts"
  * S.is(truthyOptions)({ allowed: ["true", "false"], checkKeys: false }) // => true
  * ```
  *
+ * @see {@link truthyOptions.Encoded} for fields such as `severity` and `allowed`
  * @category models
  */
 export class truthyOptions extends S.Opaque<truthyOptions, { readonly brand: unique symbol }>()(
@@ -73,6 +74,7 @@ export declare namespace truthyOptions {
   /**
    * `truthyOptions` as it is encoded.
    *
+   * @see {@link truthyOptions} for the schema that checks fields such as `severity` and `allowed`
    * @category models
    */
   export interface Encoded {

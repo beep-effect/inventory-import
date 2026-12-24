@@ -9,8 +9,9 @@ import * as S from "effect/Schema"
 import { $I } from "../../src/internal/identity.ts"
 
 /**
- * A failure raised by a test, carrying a stack like any thrown error.
+ * A failure raised by a test, carrying a stack.
  *
+ * @see {@link FixtureFailure.Encoded} for the `_tag` and `detail` fields
  * @category errors
  */
 export class FixtureFailure extends S.TaggedError<FixtureFailure, { readonly brand: unique symbol }>(
@@ -21,6 +22,7 @@ export declare namespace FixtureFailure {
   /**
    * `FixtureFailure` as it is encoded.
    *
+   * @see {@link FixtureFailure} for the schema that checks the `_tag` and `detail` fields
    * @category models
    */
   export interface Encoded {

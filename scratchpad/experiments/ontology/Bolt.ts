@@ -20,6 +20,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * A server reached over Bolt, and the database the graph is kept in.
  *
+ * @see {@link BoltServer.Encoded} for the `url` and `database` fields
  * @category models
  */
 export class BoltServer extends S.Opaque<BoltServer, { readonly brand: unique symbol }>()(
@@ -43,6 +44,7 @@ export declare namespace BoltServer {
   /**
    * A server as it is encoded.
    *
+   * @see {@link BoltServer} for the schema that checks the `url` and `database` fields
    * @category models
    */
   export interface Encoded {

@@ -42,6 +42,7 @@ const JsxRuntime = LiteralKit(["automatic", "classic"]).pipe(
  * JsxConfig.make({ runtime: "automatic", importSource: "react" })
  * ```
  *
+ * @see {@link JsxConfig.Encoded} for the input fields `runtime` and `importSource`
  * @category models
  */
 export const JsxConfig = JsxRuntime.toTaggedUnion("runtime")({
@@ -102,6 +103,7 @@ export declare namespace JsxConfig {
   /**
    * `JsxConfig` as it is encoded.
    *
+   * @see {@link JsxConfig} for the schema that checks the input fields `runtime` and `importSource`
    * @category models
    */
   export type Encoded =

@@ -16,6 +16,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The step a screen was on, as in `?step=`.
  *
+ * @see {@link ProgressStep.Encoded} for the progress step supplied as a string
  * @category models
  */
 export const ProgressStep = S.String.check(S.isMinLength(1), S.isMaxLength(32), S.isPattern(/^[a-z-]+$/)).pipe(
@@ -26,6 +27,7 @@ export declare namespace ProgressStep {
   /**
    * `ProgressStep` as it is stored.
    *
+   * @see {@link ProgressStep} for the schema that checks the progress step supplied as a string
    * @category models
    */
   export type Encoded = string

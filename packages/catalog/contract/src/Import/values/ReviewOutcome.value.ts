@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The decoded outcome of a reviewed row.
  *
+ * @see {@link ReviewOutcome.Encoded} for the input alternatives including `"Ready"` and `"Decision"`
  * @category models
  */
 export const ReviewOutcome = LiteralKit(["Ready", "Decision", "Cannot", "Out", "Already"]).pipe(
@@ -32,6 +33,7 @@ export declare namespace ReviewOutcome {
   /**
    * A reviewed row's outcome on the wire.
    *
+   * @see {@link ReviewOutcome} for the schema that distinguishes the cases including `"Ready"` and `"Decision"`
    * @category models
    */
   export type Encoded = "Ready" | "Decision" | "Cannot" | "Out" | "Already"

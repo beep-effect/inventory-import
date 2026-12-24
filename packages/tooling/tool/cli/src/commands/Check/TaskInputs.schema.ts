@@ -20,6 +20,7 @@ import { globFits } from "../Laws/ModelInputs.check.ts"
 /**
  * Whether a turbo input rule includes or excludes matching paths
  *
+ * @see {@link TaskInputMode.Encoded} for the input alternatives `"Include"` and `"Exclude"`
  * @category models
  */
 export const TaskInputMode = LiteralKit(["Include", "Exclude"]).pipe(
@@ -32,6 +33,7 @@ export declare namespace TaskInputMode {
   /**
    * The encoded value of `TaskInputMode`, written out.
    *
+   * @see {@link TaskInputMode} for the schema that distinguishes the cases `"Include"` and `"Exclude"`
    * @category models
    */
   export type Encoded = "Include" | "Exclude"
@@ -40,6 +42,7 @@ export declare namespace TaskInputMode {
 /**
  * The folder a turbo input glob resolves from
  *
+ * @see {@link TaskInputScope.Encoded} for the input alternatives including `"Default"` and `"Package"`
  * @category models
  */
 export const TaskInputScope = LiteralKit(["Default", "Package", "Root"]).pipe(
@@ -52,6 +55,7 @@ export declare namespace TaskInputScope {
   /**
    * The encoded value of `TaskInputScope`, written out.
    *
+   * @see {@link TaskInputScope} for the schema that distinguishes the cases including `"Default"` and `"Package"`
    * @category models
    */
   export type Encoded = "Default" | "Package" | "Root"
@@ -60,6 +64,7 @@ export declare namespace TaskInputScope {
 /**
  * One ordered include or exclude input rule of a turbo task definition
  *
+ * @see {@link TaskInputRule.Encoded} for fields such as `mode` and `scope`
  * @category models
  */
 export class TaskInputRule extends S.Opaque<TaskInputRule, { readonly brand: unique symbol }>()(
@@ -78,6 +83,7 @@ export declare namespace TaskInputRule {
   /**
    * The encoded value of `TaskInputRule`, written out.
    *
+   * @see {@link TaskInputRule} for the schema that checks fields such as `mode` and `scope`
    * @category models
    */
   export interface Encoded {
@@ -90,6 +96,7 @@ export declare namespace TaskInputRule {
 /**
  * A dependency edge declared in a turbo task's `dependsOn` array
  *
+ * @see {@link TaskDep.Encoded} for the input alternatives including `Local.Encoded` and `Dependencies.Encoded`
  * @category models
  */
 export const TaskDep = S.TaggedUnion({
@@ -176,6 +183,7 @@ export declare namespace TaskDep {
   /**
    * The encoded form accepted by the `TaskDep` schema.
    *
+   * @see {@link TaskDep} for the schema that distinguishes the cases including `Local.Encoded` and `Dependencies.Encoded`
    * @category models
    */
   export type Encoded = Local.Encoded | Dependencies.Encoded | Package.Encoded
@@ -184,6 +192,7 @@ export declare namespace TaskDep {
 /**
  * Declared inputs and upstream dependencies of one turbo task definition
  *
+ * @see {@link TaskSpec.Encoded} for fields such as `owner` and `task`
  * @category models
  */
 export class TaskSpec extends S.Opaque<TaskSpec, { readonly brand: unique symbol }>()(
@@ -215,6 +224,7 @@ export declare namespace TaskSpec {
   /**
    * The encoded value of `TaskSpec`, written out.
    *
+   * @see {@link TaskSpec} for the schema that checks fields such as `owner` and `task`
    * @category models
    */
   export interface Encoded {

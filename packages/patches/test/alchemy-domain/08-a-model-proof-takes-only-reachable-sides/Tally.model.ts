@@ -21,10 +21,20 @@ export class Counted extends Domain.Event("Counted", {
   note: S.NonEmptyString
 }) {}
 
-/** The tally's state: the last count, never below 0, and who gave it. */
+/**
+ * The tally's state: the last count, never below 0, and who gave it.
+ *
+ * @see {@link Last.Encoded} for the input fields `n` and `by`
+ */
 export class Last extends S.Opaque<Last, { readonly brand: unique symbol }>()(S.Struct({ n: S.Natural, by: Name })) {}
 /** `Last` on the wire. */
 export declare namespace Last {
+  /**
+   * The input representation of `Last`.
+   *
+   * @see {@link Last} for the schema that checks the input fields `n` and `by`
+   * @category models
+   */
   export interface Encoded {
     readonly n: number
     readonly by: string

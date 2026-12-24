@@ -23,6 +23,7 @@ const sentence = S.NonEmptyString.check(S.isTrimmed())
  *
  * One counterexample, its executable test case and the inputs that can invalidate it.
  *
+ * @see {@link VerificationObligation.Encoded} for fields such as `example` and `test`
  * @category models
  */
 export class VerificationObligation extends S.Opaque<VerificationObligation, { readonly brand: unique symbol }>()(
@@ -42,6 +43,7 @@ export declare namespace VerificationObligation {
   /**
    * A requirement in a package's verification file.
    *
+   * @see {@link VerificationObligation} for the schema that checks fields such as `example` and `test`
    * @category models
    */
   export interface Encoded {
@@ -59,6 +61,7 @@ export declare namespace VerificationObligation {
  *
  * The obligations every enrolled domain supplies. Omitting a field fails decoding before any test runs.
  *
+ * @see {@link VerificationDomain.Encoded} for fields such as `invariant` and `refusal`
  * @category models
  */
 export class VerificationDomain extends S.Opaque<VerificationDomain, { readonly brand: unique symbol }>()(
@@ -78,6 +81,7 @@ export declare namespace VerificationDomain {
   /**
    * The package's verification declaration.
    *
+   * @see {@link VerificationDomain} for the schema that checks fields such as `invariant` and `refusal`
    * @category models
    */
   export interface Encoded {
@@ -95,6 +99,7 @@ export declare namespace VerificationDomain {
  *
  * The independent list of packages to inventory, so deleting a package's requirements cannot silently drop coverage.
  *
+ * @see {@link VerificationFolders.Encoded} for the nonempty list of folder paths
  * @category models
  */
 export const VerificationFolders = S.NonEmptyArray(
@@ -113,6 +118,7 @@ export declare namespace VerificationFolders {
   /**
    * The enrolled workspace folders.
    *
+   * @see {@link VerificationFolders} for the schema that checks the nonempty list of folder paths
    * @category models
    */
   export type Encoded = A.NonEmptyReadonlyArray<string>

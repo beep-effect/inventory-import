@@ -57,6 +57,7 @@ import { identifierName, isNode, memberProperty, readProgram } from "./tryCode.t
  * The kinds of place the law refuses: a real wait in a test (`Effect.sleep`), a real timer in a test (`setTimeout`),
  * and a read of the wall clock in source (`DateTime.nowUnsafe`).
  *
+ * @see {@link WaitKind.Encoded} for the input alternatives including `"Sleep"` and `"Timer"`
  * @category models
  */
 export const WaitKind = LiteralKit(["Sleep", "Timer", "WallClock"]).pipe(
@@ -69,6 +70,7 @@ export declare namespace WaitKind {
   /**
    * `WaitKind` encodes as `"Sleep"`, `"Timer"`, or `"WallClock"`.
    *
+   * @see {@link WaitKind} for the schema that distinguishes the cases including `"Sleep"` and `"Timer"`
    * @category models
    */
   export type Encoded = "Sleep" | "Timer" | "WallClock"

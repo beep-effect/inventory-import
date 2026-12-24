@@ -26,6 +26,7 @@ import { CacheEnrollment } from "./CacheEnrollment.schema.ts"
  * Bun loads a checkout's `.env` into it, so `api`, `team` and `token` are the checkout's when its `.env` names them.
  * A blank value counts as unset.
  *
+ * @see {@link CacheEnvironment.Encoded} for fields such as `ci` and `turboCache`
  * @category models
  */
 export class CacheEnvironment extends S.Opaque<CacheEnvironment, { readonly brand: unique symbol }>()(
@@ -49,6 +50,7 @@ export declare namespace CacheEnvironment {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link CacheEnvironment} for the schema that checks input fields such as `ci` and `turboCache`
    * @category models
    */
   export interface Encoded {
@@ -71,6 +73,7 @@ export declare namespace CacheEnvironment {
  * `Absent` when there is none, or no path for one (neither `XDG_CONFIG_HOME` nor `HOME` set); `Malformed` when it
  * could not be read or decoded, with why; `Enrolled` with what it holds.
  *
+ * @see {@link MachineFile.Encoded} for the input alternatives including `Absent.Encoded` and `Malformed.Encoded`
  * @category models
  */
 export const MachineFile = S.TaggedUnion({
@@ -160,6 +163,7 @@ export declare namespace MachineFile {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link MachineFile} for the schema that checks the `Absent.Encoded | Malformed.Encoded | Enrolled.Encoded` input
    * @category models
    */
   export type Encoded = Absent.Encoded | Malformed.Encoded | Enrolled.Encoded
@@ -168,6 +172,7 @@ export declare namespace MachineFile {
 /**
  * A runtime the tasks run on, whose version is pinned
  *
+ * @see {@link Runtime.Encoded} for the input alternatives `"Node"` and `"Bun"`
  * @category models
  */
 export const Runtime = LiteralKit(["Node", "Bun"]).pipe(
@@ -179,6 +184,7 @@ export declare namespace Runtime {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link Runtime} for the schema that checks the `"Node" | "Bun"` input
    * @category models
    */
   export type Encoded = "Node" | "Bun"
@@ -192,6 +198,7 @@ export declare namespace Runtime {
  * `pinned` is what `.tool-versions` (Node) or `.bun-version` (Bun) says, `found` what the `node` or `bun` the tasks
  * would start answers to `--version`; either is none when it could not be read.
  *
+ * @see {@link RuntimePin.Encoded} for fields such as `runtime` and `pinned`
  * @category models
  */
 export class RuntimePin extends S.Opaque<RuntimePin, { readonly brand: unique symbol }>()(
@@ -206,6 +213,7 @@ export declare namespace RuntimePin {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link RuntimePin} for the schema that checks input fields such as `runtime` and `pinned`
    * @category models
    */
   export interface Encoded {
@@ -231,6 +239,7 @@ export const onPin = (pin: RuntimePin): boolean =>
  * `NotAsked` when no reference was read: there was no token, it was a value, or the run needed none (CI, no
  * settings). `Read` with the token; `Unread` with why (`op` missing, `op read` failed, or it answered nothing).
  *
+ * @see {@link TokenReading.Encoded} for the input alternatives including `NotAsked.Encoded` and `Read.Encoded`
  * @category models
  */
 export const TokenReading = S.TaggedUnion({
@@ -313,6 +322,7 @@ export declare namespace TokenReading {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link TokenReading} for the schema that checks the `NotAsked.Encoded | Read.Encoded | Unread.Encoded` input
    * @category models
    */
   export type Encoded = NotAsked.Encoded | Read.Encoded | Unread.Encoded
@@ -321,6 +331,8 @@ export declare namespace TokenReading {
 /**
  * Everything the rule that decides a run's cache reads
  *
+ * @see {@link CacheInputs.Encoded} for fields such as `environment` and `machine`
+ * @see {@link CachePlan} for the cache decision produced from these inputs
  * @category models
  */
 export class CacheInputs extends S.Opaque<CacheInputs, { readonly brand: unique symbol }>()(
@@ -337,6 +349,7 @@ export declare namespace CacheInputs {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link CacheInputs} for the schema that checks input fields such as `environment` and `machine`
    * @category models
    */
   export interface Encoded {
@@ -356,6 +369,7 @@ export declare namespace CacheInputs {
  * `file` is the machine's file they came from, none when the checkout's environment gave them; `principal` is the
  * enrollment's, none from an environment.
  *
+ * @see {@link RemoteSettings.Encoded} for fields such as `file` and `api`
  * @category models
  */
 export class RemoteSettings extends S.Opaque<RemoteSettings, { readonly brand: unique symbol }>()(
@@ -372,6 +386,7 @@ export declare namespace RemoteSettings {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link RemoteSettings} for the schema that checks input fields such as `file` and `api`
    * @category models
    */
   export interface Encoded {
@@ -392,6 +407,7 @@ export declare namespace RemoteSettings {
  * machine's `~/.cache/beep/turbo`, which the runner names with `--cache-dir`; `Unnamed` when there is no `HOME` to
  * find it from, and turbo keeps the checkout's own `.turbo/cache`.
  *
+ * @see {@link LocalFolder.Encoded} for the input alternatives including `Named.Encoded` and `Shared.Encoded`
  * @category models
  */
 export const LocalFolder = S.TaggedUnion({
@@ -470,6 +486,7 @@ export declare namespace LocalFolder {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link LocalFolder} for the schema that checks the `Named.Encoded | Shared.Encoded | Unnamed.Encoded` input
    * @category models
    */
   export type Encoded = Named.Encoded | Shared.Encoded | Unnamed.Encoded
@@ -485,6 +502,7 @@ export declare namespace LocalFolder {
  * caller's mode names no remote cache. `CallerWritesOffPins`: the caller's mode writes the remote cache and a runtime
  * is off its pin, so no credentials are given.
  *
+ * @see {@link LocalWhy.Encoded} for the input alternatives including `NotEnrolled.Encoded` and `Malformed.Encoded`
  * @category models
  */
 export const LocalWhy = S.TaggedUnion({
@@ -619,6 +637,7 @@ export declare namespace LocalWhy {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link LocalWhy} for the schema that checks the possible reasons for a local decision
    * @category models
    */
   export type Encoded =
@@ -640,6 +659,7 @@ export declare namespace LocalWhy {
  * (`TURBO_CACHE=…`, `--cache=…`, `--force`, …), in which case the runner sets no `TURBO_CACHE`; none when the runner
  * sets it.
  *
+ * @see {@link CachePlan.Encoded} for the input alternatives including `Workflow.Encoded` and `ReadWrite.Encoded`
  * @category models
  */
 export const CachePlan = S.TaggedUnion({
@@ -761,6 +781,7 @@ export declare namespace CachePlan {
   /**
    * The value as it is written, encoded.
    *
+   * @see {@link CachePlan} for the schema that distinguishes the cases including `Workflow.Encoded` and `ReadWrite.Encoded`
    * @category models
    */
   export type Encoded = Workflow.Encoded | ReadWrite.Encoded | ReadOnly.Encoded | Local.Encoded

@@ -27,6 +27,7 @@ import { SchemaWireType } from "./SchemaIdioms.schema.ts"
  * S.is(HintablePath)("test/A.test.ts") // => false
  * ```
  *
+ * @see {@link HintablePath.Encoded} for the hintable path supplied as a string
  * @category models
  */
 export const HintablePath = S.String.check(
@@ -51,6 +52,7 @@ export declare namespace HintablePath {
   /**
    * The encoded value of `HintablePath`, written out.
    *
+   * @see {@link HintablePath} for the schema that checks the hintable path supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -63,6 +65,7 @@ export declare namespace HintablePath {
  *
  * `schemaIdiomKindKey` gives the kebab-case word each kind had in the idiom hook's state keys.
  *
+ * @see {@link SchemaIdiomKind.Encoded} for the input alternatives including `"CalendarDay"` and `"Instant"`
  * @category models
  */
 export const SchemaIdiomKind = LiteralKit([
@@ -114,6 +117,7 @@ export declare namespace SchemaIdiomKind {
   /**
    * `SchemaIdiomKind` as it is written.
    *
+   * @see {@link SchemaIdiomKind} for the schema that distinguishes the cases including `"CalendarDay"` and `"Instant"`
    * @category models
    */
   export type Encoded =
@@ -130,6 +134,7 @@ export declare namespace SchemaIdiomKind {
 /**
  * A shipped effect/Schema value that decodes to a primitive string, number or Date, with the wire type it reads.
  *
+ * @see {@link SchemaPrimitiveHead.Encoded} for fields such as `name` and `decodes`
  * @category models
  */
 export class SchemaPrimitiveHead extends S.Opaque<SchemaPrimitiveHead, { readonly brand: unique symbol }>()(
@@ -149,6 +154,7 @@ export declare namespace SchemaPrimitiveHead {
   /**
    * `SchemaPrimitiveHead` as it is written.
    *
+   * @see {@link SchemaPrimitiveHead} for the schema that checks fields such as `name` and `decodes`
    * @category models
    */
   export interface Encoded {
@@ -176,6 +182,7 @@ const shippedSchemas = S.NonEmptyArray(
  *
  * A row fires only when the field's name matches `namePattern` and its decoded type is one of `decodes`.
  *
+ * @see {@link SchemaIdiomTell.Encoded} for fields such as `kind` and `readsAs`
  * @category models
  */
 export class SchemaIdiomTell extends S.Opaque<SchemaIdiomTell, { readonly brand: unique symbol }>()(
@@ -198,6 +205,7 @@ export declare namespace SchemaIdiomTell {
   /**
    * `SchemaIdiomTell` as it is written.
    *
+   * @see {@link SchemaIdiomTell} for the schema that checks fields such as `kind` and `readsAs`
    * @category models
    */
   export interface Encoded {
@@ -216,6 +224,7 @@ export declare namespace SchemaIdiomTell {
  *
  * `schemaIdentifier` is none when the field does not use a named local constant.
  *
+ * @see {@link SchemaIdiomHint.Encoded} for fields such as `line` and `field`
  * @category models
  */
 export class SchemaIdiomHint extends S.Opaque<SchemaIdiomHint, { readonly brand: unique symbol }>()(
@@ -242,6 +251,7 @@ export declare namespace SchemaIdiomHint {
   /**
    * `SchemaIdiomHint` as it is written.
    *
+   * @see {@link SchemaIdiomHint} for the schema that checks fields such as `line` and `field`
    * @category models
    */
   export interface Encoded {
@@ -262,6 +272,7 @@ export declare namespace SchemaIdiomHint {
  *
  * The source and optional written fragments to scan.
  *
+ * @see {@link SchemaIdiomHintInput.Encoded} for fields such as `file` and `text`
  * @category models
  */
 export class SchemaIdiomHintInput extends S.Opaque<SchemaIdiomHintInput, { readonly brand: unique symbol }>()(
@@ -286,6 +297,7 @@ export declare namespace SchemaIdiomHintInput {
   /**
    * `SchemaIdiomHintInput` as it is written.
    *
+   * @see {@link SchemaIdiomHintInput} for the schema that checks fields such as `file` and `text`
    * @category models
    */
   export interface Encoded {

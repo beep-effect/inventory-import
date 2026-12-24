@@ -200,6 +200,7 @@ export const largeAfterFiles = 200
  * S.is(GraduationPath)("scratchpad/y") // => false
  * ```
  *
+ * @see {@link GraduationPath.Encoded} for the graduation path supplied as a string
  * @category models
  */
 export const GraduationPath = S.String.check(
@@ -221,6 +222,7 @@ export declare namespace GraduationPath {
   /**
    * The encoded value of `GraduationPath`, written out.
    *
+   * @see {@link GraduationPath} for the schema that checks the graduation path supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -234,6 +236,7 @@ export declare namespace GraduationPath {
  * Where an experiment stands. Only `open` is ever in a note: an experiment that graduated or was dropped has no
  * folder, and its line in the log says which.
  *
+ * @see {@link Status.Encoded} for the input alternatives including `"open"` and `"graduated"`
  * @category models
  */
 // literal-case: the status words people write in an experiment note
@@ -245,6 +248,7 @@ export declare namespace Status {
   /**
    * `Status` encodes as `"open"`, `"graduated"`, or `"dropped"`.
    *
+   * @see {@link Status} for the schema that distinguishes the cases including `"open"` and `"graduated"`
    * @category models
    */
   export type Encoded = "open" | "graduated" | "dropped"
@@ -264,6 +268,7 @@ const day = CivilDay.pipe(
  *
  * The head of an experiment's `NOTE.md`: what it is, since when, and what it needs that nothing else does.
  *
+ * @see {@link Note.Encoded} for fields such as `status` and `started`
  * @category models
  */
 export class Note extends S.Class<Note, { readonly brand: unique symbol }>($I.id("Note"))(
@@ -284,6 +289,7 @@ export declare namespace Note {
   /**
    * `Note` on the wire.
    *
+   * @see {@link Note} for the schema that checks fields such as `status` and `started`
    * @category models
    */
   export interface Encoded {
@@ -330,6 +336,7 @@ const NoteFromFrontmatter = NoteFrontmatter.pipe(
  *
  * How an experiment ended.
  *
+ * @see {@link Ending.Encoded} for the input alternatives `Graduated.Encoded` and `Dropped.Encoded`
  * @category models
  */
 export const Ending = S.TaggedUnion({
@@ -393,6 +400,7 @@ export declare namespace Ending {
   /**
    * The encoded form accepted by the `Ending` schema.
    *
+   * @see {@link Ending} for the schema that distinguishes the cases `Graduated.Encoded` and `Dropped.Encoded`
    * @category models
    */
   export type Encoded = Graduated.Encoded | Dropped.Encoded
@@ -405,6 +413,7 @@ export declare namespace Ending {
  *
  * One line of the log: an experiment that ended, and what was learned.
  *
+ * @see {@link Ended.Encoded} for fields such as `day` and `name`
  * @category models
  */
 export class Ended extends S.Class<Ended, { readonly brand: unique symbol }>($I.id("Ended"))(
@@ -420,6 +429,7 @@ export declare namespace Ended {
   /**
    * `Ended` on the wire.
    *
+   * @see {@link Ended} for the schema that checks fields such as `day` and `name`
    * @category models
    */
   export interface Encoded {
@@ -437,6 +447,7 @@ export declare namespace Ended {
  *
  * The parts of the scratchpad's `package.json` its rules read.
  *
+ * @see {@link ScratchPackage.Encoded} for fields such as `name` and `dependencies`
  * @category models
  */
 export class ScratchPackage extends S.Class<ScratchPackage, { readonly brand: unique symbol }>($I.id("ScratchPackage"))(
@@ -467,6 +478,7 @@ export declare namespace ScratchPackage {
   /**
    * `ScratchPackage` on the wire.
    *
+   * @see {@link ScratchPackage} for the schema that checks fields such as `name` and `dependencies`
    * @category models
    */
   export interface Encoded {
@@ -486,6 +498,7 @@ const name = S.String.pipe(S.annotateKey({ description: "The experiment's name" 
  *
  * What the scratch commands say.
  *
+ * @see {@link ScratchFinding.Encoded} for the input alternatives including `Created.Encoded` and `Next.Encoded`
  * @category models
  */
 export const ScratchFinding = S.TaggedUnion({
@@ -964,6 +977,7 @@ export declare namespace ScratchFinding {
   /**
    * The encoded form accepted by the `ScratchFinding` schema.
    *
+   * @see {@link ScratchFinding} for the schema that distinguishes the cases including `Created.Encoded` and `Next.Encoded`
    * @category models
    */
   export type Encoded =
@@ -1004,6 +1018,8 @@ const logLinePattern = /^- (\d{4}-\d{2}-\d{2}) ([a-z][a-z0-9-]*): (?:graduated t
  * An ended experiment as its line of the log (`logLine`), read back: a line that is not one (the heading, the
  * paragraph under it) does not decode.
  *
+ * @see {@link EndedLogLine.Encoded} for the ended log line supplied as a string
+ * @see {@link Ended} for the experiment record decoded from the log line
  * @category models
  */
 export const EndedLogLine = S.String.pipe(
@@ -1048,6 +1064,7 @@ export declare namespace EndedLogLine {
   /**
    * The encoded value of `EndedLogLine`, written out.
    *
+   * @see {@link EndedLogLine} for the schema that checks the ended log line supplied as a string
    * @category models
    */
   export type Encoded = string

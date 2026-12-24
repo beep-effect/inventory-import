@@ -13,7 +13,15 @@ import * as Domain from "@alchemy.run/domain"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-/** A whole number, said as a check on a union: a check the prover applies to a number only, not to a union. */
+/**
+ * A numeric union with an integer check on the union itself
+ *
+ * **Details**
+ *
+ * A whole number, said as a check on a union: a check the prover applies to a number only, not to a union.
+ *
+ * @see {@link WholeOrOne.Encoded} for the whole or one supplied as a number
+ */
 export const WholeOrOne = S.Union([S.Finite, S.Literal(1)])
   .check(S.isInt())
   .annotate({ identifier: "WholeOrOne", description: "A numeric union with an integer check on the union itself" })
@@ -21,12 +29,27 @@ export const WholeOrOne = S.Union([S.Finite, S.Literal(1)])
 export type WholeOrOne = typeof WholeOrOne.Type
 /** `WholeOrOne` on the wire. */
 export declare namespace WholeOrOne {
+  /**
+   * The input representation of `WholeOrOne`.
+   *
+   * @see {@link WholeOrOne} for the schema that checks the whole or one supplied as a number
+   * @category models
+   */
   export type Encoded = number
 }
 
 const Size = LiteralKit([1, 2]).annotate({ identifier: "Size", description: "The numeric size discriminator" })
 
-/** A union told by a number. The library finds a case by the text the number turns into; the prover reads text only. */
+/**
+ * A held value with a numeric size discriminator
+ *
+ * **Details**
+ *
+ * A union told by a number. The library finds a case by the text the number turns into; the prover reads
+ * text only.
+ *
+ * @see {@link Sized.Encoded} for the `One.Encoded | Two.Encoded` input
+ */
 export const Sized = Size.mapMembers(([one, two]) =>
   Tuple.make(S.Struct({ size: one, held: S.Int }), S.Struct({ size: two, held: S.Int }))
 ).pipe(
@@ -39,6 +62,12 @@ export type Sized = typeof Sized.Type
 export declare namespace Sized {
   export type One = Extract<Sized, { readonly size: 1 }>
   export type Two = Extract<Sized, { readonly size: 2 }>
+  /**
+   * The input representation of `Sized`.
+   *
+   * @see {@link Sized} for the schema that checks the `One.Encoded | Two.Encoded` input
+   * @category models
+   */
   export type Encoded = One.Encoded | Two.Encoded
   export namespace One {
     export type Encoded = { readonly size: 1; readonly held: number }
@@ -48,7 +77,15 @@ export declare namespace Sized {
   }
 }
 
-/** The largest number below one. A division JavaScript rounds can be it where the exact quotient is not. */
+/**
+ * The largest number below one
+ *
+ * **Details**
+ *
+ * The largest number below one. A division JavaScript rounds can be it where the exact quotient is not.
+ *
+ * @see {@link JustBelowOne.Encoded} for the `0.9999999999999999` input
+ */
 export const JustBelowOne = S.Literal(0.9999999999999999).annotate({
   identifier: "JustBelowOne",
   description: "The largest number below one"
@@ -57,15 +94,35 @@ export const JustBelowOne = S.Literal(0.9999999999999999).annotate({
 export type JustBelowOne = typeof JustBelowOne.Type
 /** `JustBelowOne` on the wire. */
 export declare namespace JustBelowOne {
+  /**
+   * The input representation of `JustBelowOne`.
+   *
+   * @see {@link JustBelowOne} for the schema that checks the `0.9999999999999999` input
+   * @category models
+   */
   export type Encoded = 0.9999999999999999
 }
 
-/** A struct with no key: it allows a list, as it allows everything but `null` and `undefined`. */
+/**
+ * A struct with no required keys
+ *
+ * **Details**
+ *
+ * A struct with no key: it allows a list, as it allows everything but `null` and `undefined`.
+ *
+ * @see {@link Anything.Encoded} for the input shape with no required keys
+ */
 export const Anything = S.Struct({}).annotate({ identifier: "Anything", description: "A struct with no required keys" })
 /** Anything but `null` and `undefined`, as code holds it. */
 export type Anything = typeof Anything.Type
 /** `Anything` on the wire. */
 export declare namespace Anything {
+  /**
+   * The input representation of `Anything`.
+   *
+   * @see {@link Anything} for the schema that checks the input shape with no required keys
+   * @category models
+   */
   export type Encoded = {}
 }
 

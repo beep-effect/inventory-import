@@ -25,6 +25,7 @@ import { $I } from "./internal/identity.ts"
  * S.is(ScanFailureReason)("OrphanedEnd") // => true
  * ```
  *
+ * @see {@link ScanFailureReason.Encoded} for the input alternatives including `"UnterminatedSection"` and `"OrphanedEnd"`
  * @category models
  */
 export const ScanFailureReason = LiteralKit([
@@ -40,6 +41,7 @@ export declare namespace ScanFailureReason {
   /**
    * `ScanFailureReason` as it is encoded.
    *
+   * @see {@link ScanFailureReason} for the schema that distinguishes the cases including `"UnterminatedSection"` and `"OrphanedEnd"`
    * @category models
    */
   export type Encoded = "UnterminatedSection" | "OrphanedEnd" | "OverlappingSections" | "DuplicateSection"
@@ -55,7 +57,7 @@ type SyncOutcomeCases =
  *
  * **Details**
  *
- * `Updated` carries both sides rather than a diff. Callers can compare
+ * `Updated` carries both {@link Section} values. Callers can compare
  * `before.content` and `after.content` with their preferred diff library.
  *
  * **Example** (Guarding an updated outcome)
@@ -67,6 +69,7 @@ type SyncOutcomeCases =
  * isUpdated(undefined) // => false
  * ```
  *
+ * @see {@link SyncOutcome.Encoded} for the cases tagged `Created` and `Updated` among others
  * @category models
  */
 export const SyncOutcome = S.Union([
@@ -103,6 +106,7 @@ export declare namespace SyncOutcome {
   /**
    * `SyncOutcome` as it is encoded.
    *
+   * @see {@link SyncOutcome} for the schema that checks the cases tagged `Created` and `Updated` among others
    * @category models
    */
   export type Encoded =
@@ -133,6 +137,7 @@ type CheckOutcomeCases =
  * isDrifted(undefined) // => false
  * ```
  *
+ * @see {@link CheckOutcome.Encoded} for the cases tagged `Absent` and `UpToDate` among others
  * @category models
  */
 export const CheckOutcome = S.Union([
@@ -169,6 +174,7 @@ export declare namespace CheckOutcome {
   /**
    * `CheckOutcome` as it is encoded.
    *
+   * @see {@link CheckOutcome} for the schema that checks the cases tagged `Absent` and `UpToDate` among others
    * @category models
    */
   export type Encoded =
@@ -189,6 +195,7 @@ export declare namespace CheckOutcome {
  * result.changed // => false
  * ```
  *
+ * @see {@link SectionReconciliation.Encoded} for fields such as `text` and `outcomes`
  * @category models
  */
 export class SectionReconciliation extends S.Opaque<SectionReconciliation, { readonly brand: unique symbol }>()(
@@ -211,6 +218,7 @@ export declare namespace SectionReconciliation {
   /**
    * `SectionReconciliation` as it is encoded.
    *
+   * @see {@link SectionReconciliation} for the schema that checks fields such as `text` and `outcomes`
    * @category models
    */
   export interface Encoded {

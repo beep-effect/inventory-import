@@ -48,6 +48,7 @@ import { child, childString, children, isNode, syntaxNodeTypes, writtenName, wri
  * library (a model, an aggregate, a decision, a command, an event, a rejection, a request context, a relation), and a
  * hand-written `Context.Service` port (which takes `.port.ts`).
  *
+ * @see {@link BlockKind.Encoded} for the input alternatives including `"view"` and `"query"`
  * @category models
  */
 // literal-case: each is the file ending that holds the block (`X.view.ts`), compared with KindEnding as written
@@ -80,6 +81,7 @@ export declare namespace BlockKind {
   /**
    * The block kind's spelling in a file name or declaration.
    *
+   * @see {@link BlockKind} for the schema that distinguishes the cases including `"view"` and `"query"`
    * @category models
    */
   // literal-case: these are the spellings read by the block-files law.
@@ -136,6 +138,7 @@ class PickedAt extends S.Opaque<PickedAt, { readonly brand: unique symbol }>()(
  * What reading one file gives: its blocks, whether they are all it holds, the names it exports and those it picks, or
  * the parser's first complaint when it could not read the file.
  *
+ * @see {@link BlocksRead.Encoded} for the input alternatives `Read.Encoded` and `Unread.Encoded`
  * @category models
  */
 export const BlocksRead = S.TaggedUnion({
@@ -210,6 +213,7 @@ export declare namespace BlocksRead {
   /**
    * The encoded form accepted by the `BlocksRead` schema.
    *
+   * @see {@link BlocksRead} for the schema that distinguishes the cases `Read.Encoded` and `Unread.Encoded`
    * @category models
    */
   export type Encoded = Read.Encoded | Unread.Encoded
