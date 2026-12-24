@@ -35,6 +35,7 @@ export const cap = 0
  *
  * What `quality ceilings` finds: each package's ceiling, their sum, and the sum above the cap.
  *
+ * @see {@link CeilingsFinding.Encoded} for the input alternatives including `Ceiling.Encoded` and `Sum.Encoded`
  * @category models
  */
 export const CeilingsFinding = S.TaggedUnion({
@@ -141,6 +142,7 @@ export declare namespace CeilingsFinding {
   /**
    * The encoded form accepted by the `CeilingsFinding` schema.
    *
+   * @see {@link CeilingsFinding} for the schema that distinguishes the cases including `Ceiling.Encoded` and `Sum.Encoded`
    * @category models
    */
   export type Encoded = Ceiling.Encoded | Sum.Encoded | AboveCap.Encoded

@@ -34,6 +34,7 @@ import { identityOf } from "./scan.ts"
  * void S.is(ReconcileInput)(input)
  * ```
  *
+ * @see {@link ReconcileInput.Encoded} for fields such as `text` and `placed`
  * @category models
  */
 export class ReconcileInput extends S.Opaque<ReconcileInput, { readonly brand: unique symbol }>()(
@@ -56,6 +57,7 @@ export declare namespace ReconcileInput {
   /**
    * `ReconcileInput` as it is encoded.
    *
+   * @see {@link ReconcileInput} for the schema that checks fields such as `text` and `placed`
    * @category models
    */
   export interface Encoded {

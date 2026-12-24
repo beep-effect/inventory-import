@@ -29,6 +29,7 @@ import { $I } from "./internal/identity.ts"
  * Result.isFailure(read) && Str.includes("is never closed")(read.failure.message) // => true
  * ```
  *
+ * @see {@link CsvParseError.Encoded} for the `_tag` and `diagnostics` fields
  * @category errors
  */
 export class CsvParseError extends S.TaggedError<CsvParseError, { readonly brand: unique symbol }>(
@@ -52,6 +53,7 @@ export declare namespace CsvParseError {
   /**
    * `CsvParseError` on the wire.
    *
+   * @see {@link CsvParseError} for the schema that checks the `_tag` and `diagnostics` fields
    * @category models
    */
   export interface Encoded {

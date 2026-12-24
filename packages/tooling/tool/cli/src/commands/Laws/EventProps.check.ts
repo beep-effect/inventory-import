@@ -73,6 +73,7 @@ export const eventPropsRead: (packages: ReadonlyArray<UiPackage>) => (file: stri
  * What `laws event-props` finds: nothing; a refusal and each prop, with what it is; a listed file whose number moved;
  * what the ledger says; and a file it could not read.
  *
+ * @see {@link EventPropsFinding.Encoded} for the Clean and At cases alongside ledger and file errors
  * @category models
  */
 export const EventPropsFinding = S.TaggedUnion({
@@ -117,6 +118,7 @@ export declare namespace EventPropsFinding {
   /**
    * The encoded form accepted by the `EventPropsFinding` schema.
    *
+   * @see {@link EventPropsFinding} for how the schema checks event props, ledger findings and unread files
    * @category models
    */
   export type Encoded =

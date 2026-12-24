@@ -34,6 +34,7 @@ import { kitVendored } from "./internal/uiPackages.ts"
  *
  * What `laws exports` finds: the package's exports are exact, or it is refused and each problem follows.
  *
+ * @see {@link ExportsFinding.Encoded} for the input alternatives including `Exact.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const ExportsFinding = S.TaggedUnion({
@@ -182,6 +183,7 @@ export declare namespace ExportsFinding {
   /**
    * The encoded form accepted by the `ExportsFinding` schema.
    *
+   * @see {@link ExportsFinding} for the schema that distinguishes the cases including `Exact.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded = Exact.Encoded | Refused.Encoded | Wildcard.Encoded | NamesNoFile.Encoded | Unlisted.Encoded

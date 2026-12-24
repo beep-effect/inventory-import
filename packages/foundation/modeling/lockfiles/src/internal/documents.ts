@@ -28,6 +28,7 @@ import { framingFailure, syntaxFailure } from "./shared.ts"
  * SelectedDocument.is({ document: { lockfileVersion: "9.0" }, documents: 1 }) // => true
  * ```
  *
+ * @see {@link SelectedDocument.Encoded} for the `document` and `documents` fields
  * @category models
  */
 export class SelectedDocument extends S.Opaque<SelectedDocument, { readonly brand: unique symbol }>()(
@@ -79,6 +80,7 @@ export declare namespace SelectedDocument {
   /**
    * `SelectedDocument` as it is encoded.
    *
+   * @see {@link SelectedDocument} for the schema that checks the `document` and `documents` fields
    * @category models
    */
   export interface Encoded {
@@ -102,6 +104,7 @@ const MAX_PNPM_DOCUMENTS = 2
  * PnpmStream.is({ preamble: undefined, main: { lockfileVersion: "9.0" }, documents: 1 }) // => true
  * ```
  *
+ * @see {@link PnpmStream.Encoded} for fields such as `preamble` and `main`
  * @category models
  */
 export class PnpmStream extends S.Opaque<PnpmStream, { readonly brand: unique symbol }>()(
@@ -158,6 +161,7 @@ export declare namespace PnpmStream {
   /**
    * `PnpmStream` as it is encoded.
    *
+   * @see {@link PnpmStream} for the schema that checks fields such as `preamble` and `main`
    * @category models
    */
   export interface Encoded {

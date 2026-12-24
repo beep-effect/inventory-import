@@ -28,6 +28,7 @@ import { changeHowBook } from "./Change.value.ts"
  *
  * The reader language and catalog hash recorded when an import or download is issued.
  *
+ * @see {@link CatalogStamp.Encoded} for the `locale` and `catalogHash` fields
  * @category models
  */
 export class CatalogStamp extends S.Opaque<CatalogStamp, { readonly brand: unique symbol }>()(
@@ -42,6 +43,7 @@ export declare namespace CatalogStamp {
   /**
    * The language tag and catalog hash written to an import receipt.
    *
+   * @see {@link CatalogStamp} for the schema that checks the `locale` and `catalogHash` fields
    * @category models
    */
   export interface Encoded {

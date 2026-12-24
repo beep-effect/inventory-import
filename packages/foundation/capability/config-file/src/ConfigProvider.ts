@@ -85,6 +85,7 @@ export const asConfigProvider = <A>(
  * LayerConfigProviderOptions.make({ asPrimary: true }).asPrimary // => true
  * ```
  *
+ * @see {@link LayerConfigProviderOptions.Encoded} for the `asPrimary` field
  * @category models
  */
 export class LayerConfigProviderOptions extends S.Opaque<
@@ -106,6 +107,7 @@ export declare namespace LayerConfigProviderOptions {
   /**
    * `LayerConfigProviderOptions` as it is encoded.
    *
+   * @see {@link LayerConfigProviderOptions} for the schema that checks the `asPrimary` field
    * @category models
    */
   export interface Encoded {

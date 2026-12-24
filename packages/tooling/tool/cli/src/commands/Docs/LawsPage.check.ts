@@ -44,6 +44,7 @@ export const lawsPage = "docs/laws.md"
  *
  * What `docs check` finds in the lists on the laws page.
  *
+ * @see {@link LawsPageFinding.Encoded} for the input alternatives `OutOfOrder.Encoded` and `Held.Encoded`
  * @category models
  */
 export const LawsPageFinding = S.TaggedUnion({
@@ -132,6 +133,7 @@ export declare namespace LawsPageFinding {
   /**
    * The encoded form accepted by the `LawsPageFinding` schema.
    *
+   * @see {@link LawsPageFinding} for the schema that distinguishes the cases `OutOfOrder.Encoded` and `Held.Encoded`
    * @category models
    */
   export type Encoded = OutOfOrder.Encoded | Held.Encoded

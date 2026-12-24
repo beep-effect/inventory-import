@@ -22,6 +22,7 @@ import { ImportStatus } from "./ImportStatus.value.ts"
  * One import that was confirmed at least once, as a list shows it so the person can open its result again: the file,
  * who confirmed it last and when, and how many of its items are stored now, counted from the items themselves.
  *
+ * @see {@link PastImport.Encoded} for fields such as `id` and `fileName`
  * @category models
  */
 export class PastImport extends S.Opaque<PastImport, { readonly brand: unique symbol }>()(
@@ -52,6 +53,7 @@ export declare namespace PastImport {
   /**
    * `PastImport` on the wire.
    *
+   * @see {@link PastImport} for the schema that checks fields such as `id` and `fileName`
    * @category models
    */
   export interface Encoded {

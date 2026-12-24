@@ -38,6 +38,7 @@ import { JobsPage } from "./Census.schema.ts"
 /**
  * An attempt of a run of a repository
  *
+ * @see {@link AttemptRef.Encoded} for fields such as `repository` and `id`
  * @category models
  */
 export class AttemptRef extends S.Opaque<AttemptRef, { readonly brand: unique symbol }>()(
@@ -54,6 +55,7 @@ export declare namespace AttemptRef {
   /**
    * `AttemptRef` on the wire.
    *
+   * @see {@link AttemptRef} for the schema that checks fields such as `repository` and `id`
    * @category models
    */
   export interface Encoded {

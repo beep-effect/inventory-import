@@ -19,6 +19,7 @@ import { $I } from "./internal/identity.ts"
  *
  * Each tag is an exact BCP 47 string. Nothing here folds case or negotiates between tags.
  *
+ * @see {@link LocaleTag.Encoded} for the input alternatives including `"en"` and `"es"`
  * @category models
  */
 // literal-case: BCP 47 language tags
@@ -38,6 +39,7 @@ export declare namespace LocaleTag {
   /**
    * A reader's supported language tag, including the development preview tag.
    *
+   * @see {@link LocaleTag} for the schema that distinguishes the cases including `"en"` and `"es"`
    * @category models
    */
   export type Encoded = "en" | "es" | "es-MX" | "en-XA"
@@ -47,6 +49,8 @@ export declare namespace LocaleTag {
  * A language a person can choose to read the app in: every language but the pseudo-locale, which only the development
  * switch offers
  *
+ * @see {@link Shipped.Encoded} for the input alternatives including `"en"` and `"es"`
+ * @see {@link LocaleTag} for the full set of tags, including the development pseudo-locale
  * @category models
  */
 export const Shipped = LocaleTag.pick(["en", "es", "es-MX"]).pipe(
@@ -63,6 +67,7 @@ export declare namespace Shipped {
   /**
    * The reader language tags available outside the development preview.
    *
+   * @see {@link Shipped} for the schema that distinguishes the cases including `"en"` and `"es"`
    * @category models
    */
   export type Encoded = "en" | "es" | "es-MX"
@@ -71,6 +76,7 @@ export declare namespace Shipped {
 /**
  * A language whose words are translated from the English and kept in a catalog of its own
  *
+ * @see {@link Translated.Encoded} for the input alternatives `"es"` and `"es-MX"`
  * @category models
  */
 export const Translated = LocaleTag.pick(["es", "es-MX"]).pipe(
@@ -83,6 +89,7 @@ export declare namespace Translated {
   /**
    * The language tags that have translations from English.
    *
+   * @see {@link Translated} for the schema that distinguishes the cases `"es"` and `"es-MX"`
    * @category models
    */
   export type Encoded = "es" | "es-MX"

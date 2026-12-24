@@ -63,6 +63,7 @@ import { child, declarationOf, isNode, nameOf, nodes, readParsed, specifierName 
  *
  * How deep a module is read for components: its top-level statements only, or every function's body too.
  *
+ * @see {@link ComponentDepth.Encoded} for the input alternatives `"Top"` and `"Any"`
  * @category models
  */
 export const ComponentDepth = LiteralKit(["Top", "Any"]).pipe(
@@ -75,6 +76,7 @@ export declare namespace ComponentDepth {
   /**
    * The encoded value of `ComponentDepth`, written out.
    *
+   * @see {@link ComponentDepth} for the schema that distinguishes the cases `"Top"` and `"Any"`
    * @category models
    */
   export type Encoded = "Top" | "Any"
@@ -93,6 +95,7 @@ type Wrapper = typeof Wrapper.Type
  * How a component is declared: a function declaration, a `const` bound to a function, a `const` bound to `memo(…)`
  * or `forwardRef(…)` around one, or a `const` bound to another value the file draws as JSX (`lazyScreen(…)`).
  *
+ * @see {@link ComponentDeclared.Encoded} for the input alternatives including `"memo"` and `"forwardRef"`
  * @category models
  */
 export const ComponentDeclared = LiteralKit([...Wrapper.literals, "Function", "Const", "Value"]).pipe(
@@ -105,6 +108,7 @@ export declare namespace ComponentDeclared {
   /**
    * The encoded value of `ComponentDeclared`, written out.
    *
+   * @see {@link ComponentDeclared} for the schema that distinguishes the cases including `"memo"` and `"forwardRef"`
    * @category models
    */
   export type Encoded = "memo" | "forwardRef" | "Function" | "Const" | "Value"
@@ -117,6 +121,7 @@ export declare namespace ComponentDeclared {
  *
  * One way a component leaves its file: as a named export, under the name it is exported as, or as the default.
  *
+ * @see {@link ComponentExport.Encoded} for the input alternatives `Named.Encoded` and `Default.Encoded`
  * @category models
  */
 export const ComponentExport = S.TaggedUnion({
@@ -173,6 +178,7 @@ export declare namespace ComponentExport {
   /**
    * The encoded form accepted by the `ComponentExport` schema.
    *
+   * @see {@link ComponentExport} for the schema that distinguishes the cases `Named.Encoded` and `Default.Encoded`
    * @category models
    */
   export type Encoded = Named.Encoded | Default.Encoded
@@ -185,6 +191,7 @@ export declare namespace ComponentExport {
  *
  * A component's first parameter's type, as written.
  *
+ * @see {@link PropsType.Encoded} for the input alternatives including `Named.Encoded` and `Inline.Encoded`
  * @category models
  */
 export const PropsType = S.TaggedUnion({
@@ -295,6 +302,7 @@ export declare namespace PropsType {
   /**
    * The encoded form accepted by the `PropsType` schema.
    *
+   * @see {@link PropsType} for the schema that distinguishes the cases including `Named.Encoded` and `Inline.Encoded`
    * @category models
    */
   export type Encoded = Named.Encoded | Inline.Encoded | Other.Encoded | None.Encoded
@@ -307,6 +315,10 @@ export declare namespace PropsType {
  *
  * One component a `.tsx` file declares.
  *
+ * @see {@link UiComponent.Encoded} for fields such as `name` and `declared`
+ * @see {@link PropsType} for the component's props type
+ * @see {@link ComponentExport} for how the file exports the component
+ * @see {@link ComponentDeclared} for how the component is declared
  * @category models
  */
 export class UiComponent extends S.Opaque<UiComponent, { readonly brand: unique symbol }>()(
@@ -325,6 +337,7 @@ export declare namespace UiComponent {
   /**
    * The encoded value of `UiComponent`, written out.
    *
+   * @see {@link UiComponent} for the schema that checks fields such as `name` and `declared`
    * @category models
    */
   export interface Encoded {
@@ -346,6 +359,7 @@ const wrappers = Wrapper.literals
  *
  * A name that starts with a capital letter: a component's, or a schema's member (`Struct`, `String`, `Class`).
  *
+ * @see {@link CapitalName.Encoded} for the capital name supplied as a string
  * @category models
  */
 export const CapitalName = S.String.check(S.isPattern(/^[A-Z]/)).pipe(
@@ -359,6 +373,7 @@ export declare namespace CapitalName {
   /**
    * The encoded form accepted by the `CapitalName` schema.
    *
+   * @see {@link CapitalName} for the schema that checks the capital name supplied as a string
    * @category models
    */
   export type Encoded = string

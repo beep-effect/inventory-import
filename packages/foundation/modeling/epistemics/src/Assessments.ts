@@ -135,6 +135,7 @@ export interface Gate<Coords extends R.ReadonlyRecord<string, S.Top>> {
  * // => "score"
  * ```
  *
+ * @see {@link InvalidAssessment.Encoded} for fields such as `_tag` and `coordinate`
  * @category models
  */
 export class InvalidAssessment extends S.Opaque<InvalidAssessment, { readonly brand: unique symbol }>()(
@@ -152,6 +153,7 @@ export declare namespace InvalidAssessment {
   /**
    * Encoded representation of {@link InvalidAssessment}.
    *
+   * @see {@link InvalidAssessment} for the schema that checks fields such as `_tag` and `coordinate`
    * @category models
    */
   export interface Encoded {

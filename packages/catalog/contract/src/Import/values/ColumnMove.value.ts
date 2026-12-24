@@ -69,6 +69,7 @@ const movesItsField = S.makeFilter(
  * move.at // => 12
  * ```
  *
+ * @see {@link ColumnMove.Encoded} for fields such as `field` and `at`
  * @category models
  */
 export class ColumnMove extends S.Opaque<ColumnMove, { readonly brand: unique symbol }>()(
@@ -108,6 +109,7 @@ export declare namespace ColumnMove {
   /**
    * `ColumnMove` on the wire.
    *
+   * @see {@link ColumnMove} for the schema that checks fields such as `field` and `at`
    * @category models
    */
   export interface Encoded {

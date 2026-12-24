@@ -22,6 +22,8 @@ import { IsoDate } from "./IsoDate.value.ts"
  *
  * The three ways an item stands in the stock list.
  *
+ * @see {@link StockingKind.Encoded} for the input alternatives including `"Active"` and `"Inactive"`
+ * @see {@link Stocking} for the stocking states these tags distinguish
  * @category models
  */
 export const StockingKind = LiteralKit(["Active", "Inactive", "Discontinued"]).pipe(
@@ -34,6 +36,7 @@ export declare namespace StockingKind {
   /**
    * The encoded value of `StockingKind`, written out.
    *
+   * @see {@link StockingKind} for the schema that distinguishes the cases including `"Active"` and `"Inactive"`
    * @category models
    */
   export type Encoded = "Active" | "Inactive" | "Discontinued"
@@ -72,6 +75,7 @@ class Discontinued extends S.Opaque<Discontinued, { readonly brand: unique symbo
  * active flag beside a discontinued date), so "discontinued and active" cannot be said: an item with a
  * discontinued date is not active. Stored as the two columns it replaces; `stockingOf` reads them.
  *
+ * @see {@link Stocking.Encoded} for the cases tagged `Active` and `Inactive` among others
  * @category models
  */
 export const Stocking = StockingKind.mapMembers(() => Tuple.make(Active, Inactive, Discontinued)).pipe(
@@ -94,6 +98,7 @@ export declare namespace Stocking {
   /**
    * `Stocking` on the wire.
    *
+   * @see {@link Stocking} for the schema that checks the cases tagged `Active` and `Inactive` among others
    * @category models
    */
   export type Encoded =

@@ -50,8 +50,6 @@ import { coveringSegments, fromSide } from "./internal/segments.ts"
  * range is outside every segment, the target range is not a scalar range of
  * the target text, or a kept part of the target differs from the quote.
  *
- * Type for {@link UnmappedReason}.
- *
  * **Example** (Check a reason)
  *
  * ```ts
@@ -69,6 +67,8 @@ import { coveringSegments, fromSide } from "./internal/segments.ts"
  * reason // => "CaptureMismatch"
  * ```
  *
+ * @see {@link UnmappedReason.Encoded} for the input alternatives including `"CaptureMismatch"` and `"OutsideMap"`
+ * @see {@link Reanchoring} for the unmapped result that carries this reason
  * @category models
  */
 export const UnmappedReason = LiteralKit(["CaptureMismatch", "OutsideMap", "SplitBoundary", "QuoteMismatch"]).pipe(
@@ -83,6 +83,7 @@ export declare namespace UnmappedReason {
   /**
    * Encoded representation of {@link UnmappedReason}.
    *
+   * @see {@link UnmappedReason} for the schema that distinguishes the cases including `"CaptureMismatch"` and `"OutsideMap"`
    * @category models
    */
   export type Encoded = "CaptureMismatch" | "OutsideMap" | "SplitBoundary" | "QuoteMismatch"
@@ -96,8 +97,6 @@ export declare namespace UnmappedReason {
  * The outcome of re-anchoring one occurrence: `Exact` or `Widened` with the
  * target receipt, or `Unmapped` with its reason. Each names the source
  * occurrence by id.
- *
- * Type for {@link Reanchoring}.
  *
  * **Example** (Match on an outcome)
  *
@@ -125,6 +124,8 @@ export declare namespace UnmappedReason {
  * typeof isMapped // => "function"
  * ```
  *
+ * @see {@link Reanchoring.Encoded} for the cases tagged `Exact` and `Widened` among others
+ * @see {@link UnmappedReason} for the reasons an occurrence may remain unmapped
  * @category models
  */
 export const Reanchoring = S.TaggedUnion({
@@ -143,6 +144,7 @@ export declare namespace Reanchoring {
   /**
    * Encoded representation of {@link Reanchoring}.
    *
+   * @see {@link Reanchoring} for the schema that checks the cases tagged `Exact` and `Widened` among others
    * @category models
    */
   export type Encoded =

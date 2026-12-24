@@ -40,6 +40,7 @@ const sourceEventFields = {
  * The thirteen CST visitor events as one tagged union, each case built with `CstVisitorEvent.cases.<Case>.make`
  * and told apart with `CstVisitorEvent.guards`.
  *
+ * @see {@link CstVisitorEvent.Encoded} for the input alternatives including `CstDocumentStartEvent.Encoded` and `CstDocumentEndEvent.Encoded`
  * @category models
  */
 export const CstVisitorEvent = S.TaggedUnion({
@@ -404,6 +405,7 @@ export declare namespace CstVisitorEvent {
   /**
    * `CstVisitorEvent` as it is encoded.
    *
+   * @see {@link CstVisitorEvent} for the schema that distinguishes the cases including `CstDocumentStartEvent.Encoded` and `CstDocumentEndEvent.Encoded`
    * @category models
    */
   export type Encoded =

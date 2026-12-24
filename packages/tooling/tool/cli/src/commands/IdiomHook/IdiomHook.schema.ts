@@ -29,6 +29,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The fields the hook reads from an Edit payload.
  *
+ * @see {@link IdiomEditHookInput.Encoded} for fields such as `session_id` and `tool_name`
  * @category models
  */
 export class IdiomEditHookInput extends S.Opaque<IdiomEditHookInput, { readonly brand: unique symbol }>()(
@@ -50,6 +51,7 @@ export declare namespace IdiomEditHookInput {
   /**
    * The encoded form accepted by the `IdiomEditHookInput` schema.
    *
+   * @see {@link IdiomEditHookInput} for the schema that checks fields such as `session_id` and `tool_name`
    * @category models
    */
   export interface Encoded {
@@ -66,6 +68,7 @@ export declare namespace IdiomEditHookInput {
  *
  * The fields the hook reads from a Write payload.
  *
+ * @see {@link IdiomWriteHookInput.Encoded} for fields such as `session_id` and `tool_name`
  * @category models
  */
 export class IdiomWriteHookInput extends S.Opaque<IdiomWriteHookInput, { readonly brand: unique symbol }>()(
@@ -87,6 +90,7 @@ export declare namespace IdiomWriteHookInput {
   /**
    * The encoded form accepted by the `IdiomWriteHookInput` schema.
    *
+   * @see {@link IdiomWriteHookInput} for the schema that checks fields such as `session_id` and `tool_name`
    * @category models
    */
   export interface Encoded {
@@ -105,6 +109,9 @@ const HookToolName = LiteralKit(["Edit", "Write"])
  *
  * Nothing else is accepted: a `MultiEdit` or any other tool does not decode.
  *
+ * @see {@link IdiomHookInput.Encoded} for the input alternatives `IdiomEditHookInput.Encoded` and `IdiomWriteHookInput.Encoded`
+ * @see {@link IdiomWriteHookInput} for the fields sent for a write
+ * @see {@link IdiomEditHookInput} for the fields sent for an edit
  * @category models
  */
 export const IdiomHookInput = HookToolName.mapMembers(() =>
@@ -124,6 +131,7 @@ export declare namespace IdiomHookInput {
   /**
    * The encoded form accepted by the `IdiomHookInput` schema.
    *
+   * @see {@link IdiomHookInput} for the schema that distinguishes the cases `IdiomEditHookInput.Encoded` and `IdiomWriteHookInput.Encoded`
    * @category models
    */
   export type Encoded = IdiomEditHookInput.Encoded | IdiomWriteHookInput.Encoded
@@ -137,6 +145,7 @@ export declare namespace IdiomHookInput {
  * `hookSpecificOutput` wraps the message and fixes `hookEventName` to `PostToolUse`; `FromJson` reads and writes the
  * output as JSON text.
  *
+ * @see {@link IdiomHookOutput.Encoded} for the `hookSpecificOutput` field
  * @category models
  */
 export class IdiomHookOutput extends S.Opaque<IdiomHookOutput, { readonly brand: unique symbol }>()(
@@ -166,6 +175,7 @@ export declare namespace IdiomHookOutput {
   /**
    * The encoded form accepted by the `IdiomHookOutput` schema, with `hookSpecificOutput`, `hookEventName`, `additionalContext`.
    *
+   * @see {@link IdiomHookOutput} for the schema that checks the `hookSpecificOutput` field
    * @category models
    */
   export interface Encoded {
@@ -180,6 +190,7 @@ export declare namespace IdiomHookOutput {
  *
  * What every idiom scanner reads of one edited file.
  *
+ * @see {@link IdiomScanSource.Encoded} for fields such as `file` and `text`
  * @category models
  */
 export class IdiomScanSource extends S.Opaque<IdiomScanSource, { readonly brand: unique symbol }>()(
@@ -204,6 +215,7 @@ export declare namespace IdiomScanSource {
   /**
    * The encoded form accepted by the `IdiomScanSource` schema, with `file`, `text`, `written`.
    *
+   * @see {@link IdiomScanSource} for the schema that checks fields such as `file` and `text`
    * @category models
    */
   export interface Encoded {
@@ -221,6 +233,8 @@ export declare namespace IdiomScanSource {
  * Its JSON text is
  * what the digest is taken of, so its encoding is the state's compatibility.
  *
+ * @see {@link IdiomHintKey.Encoded} for the nonempty sequence of key parts
+ * @see {@link IdiomSeenHints} for the collection used to suppress repeated hints
  * @category models
  */
 export const IdiomHintKey = S.NonEmptyArray(S.String.pipe(S.annotateKey({ description: "One part of the key" }))).pipe(
@@ -234,6 +248,7 @@ export declare namespace IdiomHintKey {
   /**
    * The encoded form accepted by the `IdiomHintKey` schema.
    *
+   * @see {@link IdiomHintKey} for the schema that checks the nonempty sequence of key parts
    * @category models
    */
   export type Encoded = A.NonEmptyReadonlyArray<string>
@@ -253,6 +268,8 @@ const Sha256Hex = S.String.check(S.isPattern(/^[0-9a-f]{64}$/)).pipe(
  * The entries of the hint state file, oldest first: only SHA-256 digests in lowercase hexadecimal are kept when it is
  * read, and any other entry is dropped.
  *
+ * @see {@link IdiomSeenHints.Encoded} for the stored strings before decoding discards invalid digests
+ * @see {@link IdiomHintKey} for the key whose JSON text is hashed
  * @category models
  */
 export const IdiomSeenHints = S.Array(S.String.pipe(S.annotateKey({ description: "A stored state entry" }))).pipe(
@@ -273,6 +290,7 @@ export declare namespace IdiomSeenHints {
   /**
    * The encoded form accepted by the `IdiomSeenHints` schema.
    *
+   * @see {@link IdiomSeenHints} for the schema that checks the list of previously seen hints
    * @category models
    */
   export type Encoded = ReadonlyArray<string>
@@ -286,6 +304,7 @@ export declare namespace IdiomSeenHints {
  * The state file's path, as the hook's environment names it: none when the variable is empty, as when it is missing.
  * Read one way, from the environment.
  *
+ * @see {@link StatePath.Encoded} for the state path supplied as a string
  * @category models
  */
 export const StatePath = S.String.pipe(
@@ -302,6 +321,7 @@ export declare namespace StatePath {
   /**
    * The encoded value of `StatePath`, written out.
    *
+   * @see {@link StatePath} for the schema that checks the state path supplied as a string
    * @category models
    */
   export type Encoded = string

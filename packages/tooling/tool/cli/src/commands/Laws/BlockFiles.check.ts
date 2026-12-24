@@ -167,6 +167,7 @@ export const blockFilesRules: A.NonEmptyReadonlyArray<string> = ["internal", "st
  *
  * What `laws block-files` finds: every block in the file its ending names, or a refusal and each file to change.
  *
+ * @see {@link BlockFilesFinding.Encoded} for the input alternatives including `Held.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const BlockFilesFinding = S.TaggedUnion({
@@ -550,6 +551,7 @@ export declare namespace BlockFilesFinding {
   /**
    * The encoded form accepted by the `BlockFilesFinding` schema.
    *
+   * @see {@link BlockFilesFinding} for the schema that distinguishes the cases including `Held.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded =

@@ -75,6 +75,7 @@ export const IN_TOTO_PAYLOAD_TYPE = "application/vnd.in-toto+json" as const
  * bundle.mediaType // => "application/vnd.dev.sigstore.bundle.v0.3+json"
  * ```
  *
+ * @see {@link SigstoreBundle.Encoded} for fields such as `mediaType` and `verificationMaterial`
  * @category models
  */
 export class SigstoreBundle extends S.Opaque<SigstoreBundle, { readonly brand: unique symbol }>()(
@@ -105,6 +106,7 @@ export declare namespace SigstoreBundle {
   /**
    * `SigstoreBundle` as it is encoded.
    *
+   * @see {@link SigstoreBundle} for the schema that checks fields such as `mediaType` and `verificationMaterial`
    * @category models
    */
   export interface Encoded {

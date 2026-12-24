@@ -35,6 +35,7 @@ export const namesEachColumnOnce = S.makeFilter(
  *
  * Every column of one table the assistant may use. A second table adopts the assistant by giving its own.
  *
+ * @see {@link ColumnCatalog.Encoded} for the list of catalog columns
  * @category models
  */
 export const ColumnCatalog = S.Array(CatalogColumn)
@@ -50,6 +51,7 @@ export declare namespace ColumnCatalog {
   /**
    * The encoded value of `ColumnCatalog`, written out.
    *
+   * @see {@link ColumnCatalog} for the schema that checks the list of catalog columns
    * @category models
    */
   export type Encoded = ReadonlyArray<CatalogColumn.Encoded>

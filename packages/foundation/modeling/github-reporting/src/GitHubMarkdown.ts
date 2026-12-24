@@ -48,6 +48,7 @@ import { $I } from "./internal/identity.ts"
  * GitHubHeadingDepth.is(2) // => true
  * ```
  *
+ * @see {@link GitHubHeadingDepth.Encoded} for heading levels 1 through 6
  * @category models
  */
 export const GitHubHeadingDepth = LiteralKit([1, 2, 3, 4, 5, 6]).pipe(
@@ -60,6 +61,7 @@ export declare namespace GitHubHeadingDepth {
   /**
    * `GitHubHeadingDepth` as it is encoded.
    *
+   * @see {@link GitHubHeadingDepth} for the schema that checks heading levels 1 through 6
    * @category models
    */
   export type Encoded = 1 | 2 | 3 | 4 | 5 | 6
@@ -76,6 +78,7 @@ export declare namespace GitHubHeadingDepth {
  * GitHubListOptions.is({ ordered: true }) // => true
  * ```
  *
+ * @see {@link GitHubListOptions.Encoded} for the `ordered` field
  * @category models
  */
 export class GitHubListOptions extends S.Opaque<GitHubListOptions, { readonly brand: unique symbol }>()(
@@ -112,6 +115,7 @@ export declare namespace GitHubListOptions {
   /**
    * The plain options shape {@link GitHubMarkdown.list} accepts, so a caller can pass an object literal.
    *
+   * @see {@link GitHubListOptions} for the schema that checks the `ordered` field
    * @category models
    */
   export interface Encoded {

@@ -24,8 +24,13 @@ import type { ConformanceHost } from "@beep/mcp-kit/test/ConformanceTestKit"
 import { $I } from "../../src/internal/identity.ts"
 
 /**
- * The fixture's config could not be read: a defect of the fixture.
+ * The fixture's config could not be read.
  *
+ * **Details**
+ *
+ * This failure indicates a defect in the fixture.
+ *
+ * @see {@link FixtureConfigUnreadable.Encoded} for the `_tag` and `cause` fields
  * @category errors
  */
 export class FixtureConfigUnreadable extends S.TaggedError<FixtureConfigUnreadable, { readonly brand: unique symbol }>(
@@ -36,6 +41,7 @@ export declare namespace FixtureConfigUnreadable {
   /**
    * Encoded representation of {@link FixtureConfigUnreadable}.
    *
+   * @see {@link FixtureConfigUnreadable} for the schema that checks the `_tag` and `cause` fields
    * @category models
    */
   export interface Encoded {
@@ -58,6 +64,7 @@ export const softRegistration = SourceAuthRegistration.make({
 /**
  * Parameters of the echo tool.
  *
+ * @see {@link EchoParameters.Encoded} for the `text` field
  * @category models
  */
 export class EchoParameters extends S.Opaque<EchoParameters, { readonly brand: unique symbol }>()(
@@ -70,6 +77,7 @@ export declare namespace EchoParameters {
   /**
    * Encoded representation of {@link EchoParameters}.
    *
+   * @see {@link EchoParameters} for the schema that checks the `text` field
    * @category models
    */
   export interface Encoded {
@@ -80,6 +88,7 @@ export declare namespace EchoParameters {
 /**
  * Result of the echo tool.
  *
+ * @see {@link EchoResult.Encoded} for the `echoed` field
  * @category models
  */
 export class EchoResult extends S.Opaque<EchoResult, { readonly brand: unique symbol }>()(
@@ -92,6 +101,7 @@ export declare namespace EchoResult {
   /**
    * Encoded representation of {@link EchoResult}.
    *
+   * @see {@link EchoResult} for the schema that checks the `echoed` field
    * @category models
    */
   export interface Encoded {

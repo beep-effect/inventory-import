@@ -67,6 +67,7 @@ import { encodeAttachableMultipart } from "./internal/multipart.ts"
 /**
  * Supported HTTP methods for QuickBooks Online Accounting API operations
  *
+ * @see {@link QuickBooksHttpMethod.Encoded} for the input alternatives `"GET"` and `"POST"`
  * @category models
  */
 // literal-case: HTTP methods defined by RFC 9110 and Intuit REST API
@@ -82,6 +83,7 @@ export declare namespace QuickBooksHttpMethod {
   /**
    * Encoded HTTP method literal.
    *
+   * @see {@link QuickBooksHttpMethod} for the schema that distinguishes the cases `"GET"` and `"POST"`
    * @category models
    */
   export type Encoded = "GET" | "POST"
@@ -90,6 +92,7 @@ export declare namespace QuickBooksHttpMethod {
 /**
  * Wire encoding for outgoing QuickBooks Online request bodies
  *
+ * @see {@link QuickBooksRequestEncoding.Encoded} for the input alternatives including `"None"` and `"Json"`
  * @category models
  */
 export const QuickBooksRequestEncoding = LiteralKit(["None", "Json", "Text", "Multipart", "OctetStream"]).pipe(
@@ -104,6 +107,7 @@ export declare namespace QuickBooksRequestEncoding {
   /**
    * Encoded request body encoding literal.
    *
+   * @see {@link QuickBooksRequestEncoding} for the schema that distinguishes the cases including `"None"` and `"Json"`
    * @category models
    */
   export type Encoded = "None" | "Json" | "Text" | "Multipart" | "OctetStream"
@@ -112,6 +116,7 @@ export declare namespace QuickBooksRequestEncoding {
 /**
  * Wire encoding for incoming QuickBooks Online response envelopes
  *
+ * @see {@link QuickBooksResponseEncoding.Encoded} for the input alternatives including `"JsonEntity"` and `"JsonQuery"`
  * @category models
  */
 export const QuickBooksResponseEncoding = LiteralKit([
@@ -137,6 +142,7 @@ export declare namespace QuickBooksResponseEncoding {
   /**
    * Encoded response envelope encoding literal.
    *
+   * @see {@link QuickBooksResponseEncoding} for the schema that distinguishes the cases including `"JsonEntity"` and `"JsonQuery"`
    * @category models
    */
   export type Encoded =

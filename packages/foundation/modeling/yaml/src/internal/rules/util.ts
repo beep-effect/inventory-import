@@ -44,6 +44,7 @@ const isSeq = S.is(YamlSeq)
  * S.is(nonNegativeIntegerOption)(-1) // => false
  * ```
  *
+ * @see {@link nonNegativeIntegerOption.Encoded} for the non negative integer option supplied as a number
  * @category models
  */
 export const nonNegativeIntegerOption = S.Number.pipe(
@@ -68,6 +69,7 @@ export declare namespace nonNegativeIntegerOption {
   /**
    * `nonNegativeIntegerOption` as it is encoded.
    *
+   * @see {@link nonNegativeIntegerOption} for the schema that checks the non negative integer option supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -98,6 +100,7 @@ export declare namespace nonNegativeIntegerOption {
  * S.is(positiveIntegerOption)(0) // => false
  * ```
  *
+ * @see {@link positiveIntegerOption.Encoded} for the positive integer option supplied as a number
  * @category models
  */
 export const positiveIntegerOption = S.Number.pipe(
@@ -122,6 +125,7 @@ export declare namespace positiveIntegerOption {
   /**
    * `positiveIntegerOption` as it is encoded.
    *
+   * @see {@link positiveIntegerOption} for the schema that checks the positive integer option supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -144,6 +148,7 @@ export declare namespace positiveIntegerOption {
  * await S.decodeEffect(ScalarRole)("Key").pipe(Effect.runPromise) // => "Key"
  * ```
  *
+ * @see {@link ScalarRole.Encoded} for the input alternatives including `"Value"` and `"Key"`
  * @category models
  */
 export const ScalarRole = LiteralKit(["Key", "Value", "Item", "Root"]).pipe(
@@ -158,6 +163,7 @@ export declare namespace ScalarRole {
   /**
    * `ScalarRole` as it is encoded.
    *
+   * @see {@link ScalarRole} for the schema that distinguishes the cases including `"Value"` and `"Key"`
    * @category models
    */
   export type Encoded = "Value" | "Key" | "Item" | "Root"

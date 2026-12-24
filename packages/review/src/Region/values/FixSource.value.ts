@@ -11,6 +11,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * Who prepared a fix: a fixed rule or a model.
  *
+ * @see {@link FixSource.Encoded} for the input alternatives `"Rule"` and `"Model"`
  * @category models
  */
 export const FixSource = LiteralKit(["Rule", "Model"]).pipe(
@@ -22,6 +23,7 @@ export declare namespace FixSource {
   /**
    * The encoded value of `FixSource`, written out.
    *
+   * @see {@link FixSource} for the schema that distinguishes the cases `"Rule"` and `"Model"`
    * @category models
    */
   export type Encoded = "Rule" | "Model"

@@ -43,6 +43,7 @@ import { $I } from "./internal/identity.ts"
  * S.is(PosInt)(0) // => false
  * ```
  *
+ * @see {@link PosInt.Encoded} for the pos int supplied as a number
  * @category models
  */
 export const PosInt = S.Int.check(S.isGreaterThan(0, { expected: "a positive integer" })).pipe(
@@ -55,6 +56,7 @@ export declare namespace PosInt {
   /**
    * Encoded representation of {@link PosInt}.
    *
+   * @see {@link PosInt} for the schema that checks the pos int supplied as a number
    * @category models
    */
   export type Encoded = number

@@ -42,6 +42,8 @@ import {
 
 import { planOf } from "./planOf.ts"
 
+const discord = { from: "Environment", id: "DISCORD_CLIENT_ID", secret: "DISCORD_CLIENT_SECRET" }
+
 const collector = {
   to: "Collector",
   address: "TELEMETRY_COLLECTOR_URL",
@@ -67,12 +69,21 @@ describe("the plan of a stage", () => {
       seeds: [],
       modelKey: { from: "Environment", variable: "OPENROUTER_API_KEY" },
       scoreKey: { from: "Environment", variable: "TYPESAFE_AI_API_KEY" },
+      discord,
       channelToken: { from: "Environment", variable: "DISCORD_BOT_TOKEN" },
       signUp: { from: "Environment", variable: "SIGN_UP" },
       access: { from: "Nowhere" },
       telemetry: collector,
       deployed: true
     })
+  })
+
+  it("only production and pull request previews read both Discord sign-in settings", () => {
+    expect(planOf("prod").discord).toEqual(discord)
+    expect(planOf("pr-42").discord).toEqual(discord)
+    for (const stage of ["staging", "test_ben", "dev_ben", "auth-integration", "auth-access"]) {
+      expect(planOf(stage).discord).toEqual({ from: "Nowhere" })
+    }
   })
 
   it("only staging and production name a collector for Cloudflare's telemetry", () => {

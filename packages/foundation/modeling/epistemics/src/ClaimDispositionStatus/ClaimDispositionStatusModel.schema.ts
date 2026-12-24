@@ -28,6 +28,7 @@ import { $I } from "../internal/identity.ts"
  * ClaimDispositionStatus.is.Rejected("Rejected") // => true
  * ```
  *
+ * @see {@link ClaimDispositionStatus.Encoded} for the input alternatives including `"Active"` and `"Rejected"`
  * @category models
  */
 export const ClaimDispositionStatus = LiteralKit(["Active", "Rejected", "Superseded"]).pipe(
@@ -42,6 +43,7 @@ export declare namespace ClaimDispositionStatus {
   /**
    * Encoded representation of {@link ClaimDispositionStatus}.
    *
+   * @see {@link ClaimDispositionStatus} for the schema that distinguishes the cases including `"Active"` and `"Rejected"`
    * @category models
    */
   export type Encoded = "Active" | "Rejected" | "Superseded"

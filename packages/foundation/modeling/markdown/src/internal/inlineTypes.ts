@@ -18,6 +18,7 @@ import type { InlineNode } from "./inlineNode.ts"
 /**
  * Plain inline parser input with source provenance for absolute positions.
  *
+ * @see {@link InlineSource.Encoded} for fields such as `segments` and `startOffset`
  * @category models
  
  */
@@ -39,6 +40,7 @@ export declare namespace InlineSource {
   /**
    * The plain encoded fields of {@link InlineSource}.
    *
+   * @see {@link InlineSource} for the schema that checks fields such as `segments` and `startOffset`
    * @category models
    */
   export interface Encoded {

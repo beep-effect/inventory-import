@@ -60,6 +60,7 @@ export const formFolder = "packages/foundation/ui-system/form"
  *
  * decision: 2026-11-30-each-ui-package-opens-the-kinds-others-read-of-it
  *
+ * @see {@link PackageOpens.Encoded} for the `dir` and `kinds` fields
  * @category models
  */
 export class PackageOpens extends S.Opaque<PackageOpens, { readonly brand: unique symbol }>()(
@@ -73,6 +74,7 @@ export declare namespace PackageOpens {
   /**
    * The encoded value of `PackageOpens`, written out.
    *
+   * @see {@link PackageOpens} for the schema that checks the `dir` and `kinds` fields
    * @category models
    */
   export interface Encoded {
@@ -216,6 +218,7 @@ const appWeb = "src/web/"
  *
  * A UI package: the workspace, its layer, and the folder its UI files are in.
  *
+ * @see {@link UiPackage.Encoded} for fields such as `dir` and `layer`
  * @category models
  */
 export class UiPackage extends S.Opaque<UiPackage, { readonly brand: unique symbol }>()(
@@ -235,6 +238,7 @@ export declare namespace UiPackage {
   /**
    * The encoded value of `UiPackage`, written out.
    *
+   * @see {@link UiPackage} for the schema that checks fields such as `dir` and `layer`
    * @category models
    */
   export interface Encoded {

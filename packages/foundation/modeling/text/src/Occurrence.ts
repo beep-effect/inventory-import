@@ -78,6 +78,7 @@ export type { PreimageMintError } from "@beep/jsonc/Mint"
  * Anchored.source(anchored).scopeRef // => "memory"
  * ```
  *
+ * @see {@link Anchored.Encoded} for the `receipt` field
  * @category models
  */
 export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol }>()(
@@ -165,6 +166,7 @@ export declare namespace Anchored {
   /**
    * Encoded representation of {@link Anchored}.
    *
+   * @see {@link Anchored} for the schema that checks the `receipt` field
    * @category models
    */
   export interface Encoded {
@@ -179,8 +181,6 @@ export declare namespace Anchored {
  *
  * The only occurrence identity: the content hash of the `occurrence/v1`
  * preimage, encoded `sha256:<64 hex>`.
- *
- * Type for {@link OccurrenceId}.
  *
  * **Example** (Check an occurrence id)
  *
@@ -204,6 +204,7 @@ export declare namespace Anchored {
  * Str.startsWith("sha256:")(id) // => true
  * ```
  *
+ * @see {@link OccurrenceId.Encoded} for the digest string with its `sha256:` prefix
  * @category models
  */
 export const OccurrenceId = ContentHash.pipe(
@@ -219,6 +220,7 @@ export declare namespace OccurrenceId {
   /**
    * Encoded representation of {@link OccurrenceId}.
    *
+   * @see {@link OccurrenceId} for the schema that checks the digest string with its `sha256:` prefix
    * @category models
    */
   export type Encoded = `sha256:${string}`

@@ -31,6 +31,7 @@ import { $I } from "./internal/identity.ts"
  * It wrote the candidate, found one already stored under its key and left it as it was, or kept nothing because an
  * erase removed the candidate's session or one of its segments.
  *
+ * @see {@link PutResult.Encoded} for the accepted put result values
  * @category models
  */
 export const PutResult = LiteralKit(["Written", "AlreadyStored", "Erased"]).pipe(
@@ -41,6 +42,7 @@ export declare namespace PutResult {
   /**
    * What a put did, as stored.
    *
+   * @see {@link PutResult} for the schema that checks the accepted put result values
    * @category models
    */
   export type Encoded = PutResult

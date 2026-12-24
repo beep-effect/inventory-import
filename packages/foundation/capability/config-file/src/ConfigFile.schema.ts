@@ -61,6 +61,7 @@ import { $I } from "./internal/identity.ts"
  * error.message // => "No config file found (searched: explicitPath; candidate paths checked: 1)"
  * ```
  *
+ * @see {@link ConfigFileNotFoundError.Encoded} for fields such as `_tag` and `searched`
  * @category errors
  */
 export class ConfigFileNotFoundError extends S.TaggedError<ConfigFileNotFoundError, { readonly brand: unique symbol }>(
@@ -106,6 +107,7 @@ export declare namespace ConfigFileNotFoundError {
   /**
    * `ConfigFileNotFoundError` as it is encoded.
    *
+   * @see {@link ConfigFileNotFoundError} for the schema that checks fields such as `_tag` and `searched`
    * @category models
    */
   export interface Encoded {
@@ -131,6 +133,7 @@ export declare namespace ConfigFileNotFoundError {
  * error.message // => 'Failed to read config file at "./app.json"'
  * ```
  *
+ * @see {@link ConfigFileReadError.Encoded} for fields such as `_tag` and `path`
  * @category errors
  */
 export class ConfigFileReadError extends S.TaggedError<ConfigFileReadError, { readonly brand: unique symbol }>(
@@ -159,6 +162,7 @@ export declare namespace ConfigFileReadError {
   /**
    * `ConfigFileReadError` as it is encoded.
    *
+   * @see {@link ConfigFileReadError} for the schema that checks fields such as `_tag` and `path`
    * @category models
    */
   export interface Encoded {
@@ -180,6 +184,7 @@ export declare namespace ConfigFileReadError {
  * error.message // => 'Failed to write config file at "./app.json"'
  * ```
  *
+ * @see {@link ConfigFileWriteError.Encoded} for fields such as `_tag` and `path`
  * @category errors
  */
 export class ConfigFileWriteError extends S.TaggedError<ConfigFileWriteError, { readonly brand: unique symbol }>(
@@ -208,6 +213,7 @@ export declare namespace ConfigFileWriteError {
   /**
    * `ConfigFileWriteError` as it is encoded.
    *
+   * @see {@link ConfigFileWriteError} for the schema that checks fields such as `_tag` and `path`
    * @category models
    */
   export interface Encoded {
@@ -235,6 +241,7 @@ export declare namespace ConfigFileWriteError {
  * // => "No `defaultPath` configured: `save` and `update` require ConfigFileOptions.defaultPath"
  * ```
  *
+ * @see {@link ConfigDefaultPathMissingError.Encoded} for the `_tag` field
  * @category errors
  */
 export class ConfigDefaultPathMissingError extends S.TaggedError<
@@ -261,6 +268,7 @@ export declare namespace ConfigDefaultPathMissingError {
   /**
    * `ConfigDefaultPathMissingError` as it is encoded.
    *
+   * @see {@link ConfigDefaultPathMissingError} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {
@@ -289,6 +297,7 @@ export declare namespace ConfigDefaultPathMissingError {
  * // => 'Config validation failed at "/app.json"'
  * ```
  *
+ * @see {@link ConfigValidationError.Encoded} for fields such as `_tag` and `path`
  * @category errors
  */
 export class ConfigValidationError extends S.TaggedError<ConfigValidationError, { readonly brand: unique symbol }>(
@@ -348,6 +357,7 @@ export declare namespace ConfigValidationError {
   /**
    * `ConfigValidationError` as it is encoded.
    *
+   * @see {@link ConfigValidationError} for the schema that checks fields such as `_tag` and `path`
    * @category models
    */
   export interface Encoded {
@@ -423,6 +433,7 @@ export type ConfigEncodeError = ConfigCodecError | ConfigValidationError
  * ConfigEncodeOptions.make({ header: "#:schema ./config.schema.json" }).header // => "#:schema ./config.schema.json"
  * ```
  *
+ * @see {@link ConfigEncodeOptions.Encoded} for the `header` field
  * @category models
  */
 export class ConfigEncodeOptions extends S.Opaque<ConfigEncodeOptions, { readonly brand: unique symbol }>()(
@@ -441,6 +452,7 @@ export declare namespace ConfigEncodeOptions {
   /**
    * `ConfigEncodeOptions` as it is encoded.
    *
+   * @see {@link ConfigEncodeOptions} for the schema that checks the `header` field
    * @category models
    */
   export interface Encoded {

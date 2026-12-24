@@ -42,6 +42,7 @@ const Pid = S.Int.check(S.isGreaterThanOrEqualTo(1))
  * worktree merged into `origin/main`, a worktree's turbo run records older than a week, or an orphaned package folder:
  * a folder under one of the root's `workspaces` globs that holds no tracked file and no `package.json`.
  *
+ * @see {@link LeftoverKind.Encoded} for the input alternatives including `"DevStack"` and `"Worktree"`
  * @category models
  */
 export const LeftoverKind = LiteralKit(["DevStack", "Worktree", "RunRecords", "OrphanFolder"]).pipe(
@@ -54,6 +55,7 @@ export declare namespace LeftoverKind {
   /**
    * `LeftoverKind` as it is written.
    *
+   * @see {@link LeftoverKind} for the schema that distinguishes the cases including `"DevStack"` and `"Worktree"`
    * @category models
    */
   export type Encoded = "DevStack" | "Worktree" | "RunRecords" | "OrphanFolder"
@@ -67,6 +69,7 @@ export declare namespace LeftoverKind {
  * One process of a leftover: its pid, its start in clock ticks after boot, which tells a reused pid apart, and the
  * program it runs as a record names it (`bun Sidecar.js`, `workerd`).
  *
+ * @see {@link LeftoverProcess.Encoded} for fields such as `pid` and `startTicks`
  * @category models
  */
 export class LeftoverProcess extends S.Opaque<LeftoverProcess, { readonly brand: unique symbol }>()(
@@ -83,6 +86,7 @@ export declare namespace LeftoverProcess {
   /**
    * `LeftoverProcess` as it is written.
    *
+   * @see {@link LeftoverProcess} for the schema that checks fields such as `pid` and `startTicks`
    * @category models
    */
   export interface Encoded {
@@ -101,6 +105,8 @@ export declare namespace LeftoverProcess {
  * worktree remove` takes without force; files, which it deletes one by one; or a folder of a worktree, which it
  * deletes whole once the folder is read again and still holds only build outputs.
  *
+ * @see {@link LeftoverTarget.Encoded} for the input alternatives including `Processes.Encoded` and `Worktree.Encoded`
+ * @see {@link LeftoverProcess} for the details recorded for each process
  * @category models
  */
 export const LeftoverTarget = S.TaggedUnion({
@@ -214,6 +220,7 @@ export declare namespace LeftoverTarget {
   /**
    * `LeftoverTarget` as it is written.
    *
+   * @see {@link LeftoverTarget} for the schema that distinguishes the cases including `Processes.Encoded` and `Worktree.Encoded`
    * @category models
    */
   export type Encoded = Processes.Encoded | Worktree.Encoded | Files.Encoded | Folder.Encoded
@@ -229,6 +236,7 @@ export declare namespace LeftoverTarget {
  * when asked, and git's hooks take the last without being asked. `Kept`: it may be in use or be another session's work,
  * so it is only listed, for a person to decide. The reason is a sentence either way.
  *
+ * @see {@link LeftoverVerdict.Encoded} for the input alternatives `Removable.Encoded` and `Kept.Encoded`
  * @category models
  */
 export const LeftoverVerdict = S.TaggedUnion({
@@ -286,6 +294,7 @@ export declare namespace LeftoverVerdict {
   /**
    * `LeftoverVerdict` as it is written.
    *
+   * @see {@link LeftoverVerdict} for the schema that distinguishes the cases `Removable.Encoded` and `Kept.Encoded`
    * @category models
    */
   export type Encoded = Removable.Encoded | Kept.Encoded
@@ -301,6 +310,10 @@ export declare namespace LeftoverVerdict {
  * stack's first process started, since a worktree was last touched, of the oldest run record), what a removal would
  * take and whether removal on request may take it. A size or an age that was not read is none, never a zero.
  *
+ * @see {@link Leftover.Encoded} for fields such as `kind` and `where`
+ * @see {@link LeftoverVerdict} for what the tool can do with the resource
+ * @see {@link LeftoverTarget} for the resource identified by the finding
+ * @see {@link LeftoverKind} for the categories of leftover resources
  * @category models
  */
 export class Leftover extends S.Opaque<Leftover, { readonly brand: unique symbol }>()(
@@ -334,6 +347,7 @@ export declare namespace Leftover {
   /**
    * `Leftover` as it is written.
    *
+   * @see {@link Leftover} for the schema that checks fields such as `kind` and `where`
    * @category models
    */
   export interface Encoded {

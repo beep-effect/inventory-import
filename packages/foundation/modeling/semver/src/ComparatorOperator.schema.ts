@@ -21,6 +21,7 @@ import { $I } from "./internal/identity.ts"
  * S.is(ComparatorOperator)("~") // => false
  * ```
  *
+ * @see {@link ComparatorOperator.Encoded} for the equality and ordering symbols
  * @category models
  */
 // literal-case: the relational operators as SemVer ranges write them
@@ -34,6 +35,7 @@ export declare namespace ComparatorOperator {
   /**
    * `ComparatorOperator` as it is encoded.
    *
+   * @see {@link ComparatorOperator} for the schema that checks the equality and ordering symbols
    * @category models
    */
   export type Encoded = "=" | ">" | ">=" | "<" | "<="

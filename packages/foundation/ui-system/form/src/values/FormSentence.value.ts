@@ -18,6 +18,7 @@ import { $I } from "../internal/identity.ts"
  * What is said of a form as a whole: the sentence, and the reference of a failure on our side, the id a person quotes
  * when reporting the failure. The form draws the reference below the sentence. A routine refusal carries no reference.
  *
+ * @see {@link FormSentence.Encoded} for the `sentence` and `reference` fields
  * @category models
  */
 export class FormSentence extends S.Opaque<FormSentence, { readonly brand: unique symbol }>()(
@@ -42,6 +43,7 @@ export declare namespace FormSentence {
   /**
    * The form-level sentence and its optional reference.
    *
+   * @see {@link FormSentence} for the schema that checks the `sentence` and `reference` fields
    * @category models
    */
   export interface Encoded {

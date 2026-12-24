@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Who made a suggestion: a language model, or a fixed rule.
  *
+ * @see {@link SuggestionByKind.Encoded} for the input alternatives `"Model"` and `"Rule"`
  * @category models
  */
 export const SuggestionByKind = LiteralKit(["Model", "Rule"]).pipe(
@@ -31,6 +32,7 @@ export declare namespace SuggestionByKind {
   /**
    * The encoded value of `SuggestionByKind`, written out.
    *
+   * @see {@link SuggestionByKind} for the schema that distinguishes the cases `"Model"` and `"Rule"`
    * @category models
    */
   export type Encoded = "Model" | "Rule"
@@ -67,6 +69,7 @@ class SuggestedByRule extends S.Opaque<SuggestedByRule, { readonly brand: unique
  *
  * Who made a suggestion: a model, named, or a rule.
  *
+ * @see {@link SuggestionBy.Encoded} for the cases tagged `Model` and `Rule`
  * @category models
  */
 export const SuggestionBy = SuggestionByKind.mapMembers(() => Tuple.make(SuggestedByModel, SuggestedByRule)).pipe(
@@ -78,6 +81,7 @@ export declare namespace SuggestionBy {
   /**
    * `SuggestionBy` on the wire.
    *
+   * @see {@link SuggestionBy} for the schema that checks the cases tagged `Model` and `Rule`
    * @category models
    */
   export type Encoded = { readonly kind: "Model"; readonly model: string } | { readonly kind: "Rule" }

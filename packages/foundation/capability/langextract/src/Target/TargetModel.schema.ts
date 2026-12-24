@@ -24,6 +24,7 @@ import { $I } from "../internal/identity.ts"
  * ExtractionTargetKind.is.Entity("Entity") // => true
  * ```
  *
+ * @see {@link ExtractionTargetKind.Encoded} for the input alternatives including `"Entity"` and `"Relation"`
  * @category models
  */
 export const ExtractionTargetKind = LiteralKit(["Entity", "Relation", "Attribute", "Event", "Custom"]).pipe(
@@ -38,6 +39,7 @@ export declare namespace ExtractionTargetKind {
   /**
    * Encoded representation of {@link ExtractionTargetKind}.
    *
+   * @see {@link ExtractionTargetKind} for the schema that distinguishes the cases including `"Entity"` and `"Relation"`
    * @category models
    */
   export type Encoded = "Entity" | "Relation" | "Attribute" | "Event" | "Custom"
@@ -70,6 +72,7 @@ export declare namespace ExtractionTargetKind {
  * TargetAnnotation.guards.Mention(annotates) // => true
  * ```
  *
+ * @see {@link TargetAnnotation.Encoded} for the cases tagged `Mention` and `Relation`
  * @category models
  */
 export const TargetAnnotation = S.TaggedUnion({
@@ -103,6 +106,7 @@ export declare namespace TargetAnnotation {
   /**
    * Encoded representation of {@link TargetAnnotation}.
    *
+   * @see {@link TargetAnnotation} for the schema that checks the cases tagged `Mention` and `Relation`
    * @category models
    */
   export type Encoded =
@@ -144,6 +148,7 @@ export declare namespace TargetAnnotation {
  * target.attributes // => []
  * ```
  *
+ * @see {@link ExtractionTarget.Encoded} for fields such as `annotates` and `attributes`
  * @category models
  */
 export class ExtractionTarget extends S.Opaque<ExtractionTarget, { readonly brand: unique symbol }>()(
@@ -172,6 +177,7 @@ export declare namespace ExtractionTarget {
   /**
    * Encoded representation of {@link ExtractionTarget}.
    *
+   * @see {@link ExtractionTarget} for the schema that checks fields such as `annotates` and `attributes`
    * @category models
    */
   export interface Encoded {
@@ -195,6 +201,7 @@ export declare namespace ExtractionTarget {
  * item.label // => "person"
  * ```
  *
+ * @see {@link ExtractionExampleItem.Encoded} for fields such as `attributes` and `label`
  * @category models
  */
 export class ExtractionExampleItem extends S.Opaque<ExtractionExampleItem, { readonly brand: unique symbol }>()(
@@ -217,6 +224,7 @@ export declare namespace ExtractionExampleItem {
   /**
    * Encoded representation of {@link ExtractionExampleItem}.
    *
+   * @see {@link ExtractionExampleItem} for the schema that checks fields such as `attributes` and `label`
    * @category models
    */
   export interface Encoded {
@@ -241,6 +249,7 @@ export declare namespace ExtractionExampleItem {
  * example.extractions.length // => 1
  * ```
  *
+ * @see {@link ExtractionExample.Encoded} for the `extractions` and `text` fields
  * @category models
  */
 export class ExtractionExample extends S.Opaque<ExtractionExample, { readonly brand: unique symbol }>()(
@@ -258,6 +267,7 @@ export declare namespace ExtractionExample {
   /**
    * Encoded representation of {@link ExtractionExample}.
    *
+   * @see {@link ExtractionExample} for the schema that checks the `extractions` and `text` fields
    * @category models
    */
   export interface Encoded {

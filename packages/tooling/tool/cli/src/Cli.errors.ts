@@ -24,6 +24,7 @@ import { $I } from "./internal/identity.ts"
  * A rule found problems. Its sentences are already printed; this only makes the process exit with 1, and is never
  * reported again.
  *
+ * @see {@link CheckFailed.Encoded} for the `_tag` field
  * @category errors
  */
 export class CheckFailed extends S.TaggedError<CheckFailed, { readonly brand: unique symbol }>($I.id("CheckFailed"))(
@@ -38,6 +39,7 @@ export declare namespace CheckFailed {
   /**
    * The encoded value of `CheckFailed`, written out.
    *
+   * @see {@link CheckFailed} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {
@@ -54,6 +56,7 @@ export declare namespace CheckFailed {
  * The CLI uses its own tag where the kernel's `Invariant` is unavailable. The message names the value
  * that failed to encode without disclosing its contents.
  *
+ * @see {@link Unencodable.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class Unencodable extends S.TaggedError<Unencodable, { readonly brand: unique symbol }>($I.id("Unencodable"))(
@@ -68,6 +71,7 @@ export declare namespace Unencodable {
   /**
    * The encoded value of `Unencodable`, written out.
    *
+   * @see {@link Unencodable} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -85,6 +89,7 @@ export declare namespace Unencodable {
  * line): those codecs accept every string, so this is a broken invariant, a defect. `message` names the codec, never
  * the text.
  *
+ * @see {@link Undecodable.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class Undecodable extends S.TaggedError<Undecodable, { readonly brand: unique symbol }>($I.id("Undecodable"))(
@@ -101,6 +106,7 @@ export declare namespace Undecodable {
   /**
    * The encoded value of `Undecodable`, written out.
    *
+   * @see {@link Undecodable} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -117,6 +123,7 @@ export declare namespace Undecodable {
  * A rule stopped before it could judge anything, and said why: its sentence is already printed; this only makes the
  * process exit with 2 (`mutants patches` when an unchanged copy does not pass, as the script it replaces did).
  *
+ * @see {@link CheckStopped.Encoded} for the `_tag` field
  * @category errors
  */
 export class CheckStopped extends S.TaggedError<CheckStopped, { readonly brand: unique symbol }>($I.id("CheckStopped"))(
@@ -131,6 +138,7 @@ export declare namespace CheckStopped {
   /**
    * The encoded value of `CheckStopped`, written out.
    *
+   * @see {@link CheckStopped} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {
@@ -146,6 +154,7 @@ export declare namespace CheckStopped {
  * The command could not do its work: a file it needs cannot be read or does not decode, or a tool it runs is not
  * installed. `message` is the whole sentence for the person, naming the path.
  *
+ * @see {@link RepoError.Encoded} for fields such as `_tag` and `path`
  * @category errors
  */
 export class RepoError extends S.TaggedError<RepoError, { readonly brand: unique symbol }>($I.id("RepoError"))(
@@ -242,6 +251,7 @@ export declare namespace RepoError {
   /**
    * The encoded value of `RepoError`, written out.
    *
+   * @see {@link RepoError} for the schema that checks fields such as `_tag` and `path`
    * @category models
    */
   export interface Encoded {
@@ -259,6 +269,7 @@ export declare namespace RepoError {
  * An edit hook refused the tool call. Its words are already printed on standard error; this only makes the process
  * exit with 2, which Claude Code reads as "do not make this call" and hands the words back to the agent.
  *
+ * @see {@link HookRefused.Encoded} for the `_tag` field
  * @category errors
  */
 export class HookRefused extends S.TaggedError<HookRefused, { readonly brand: unique symbol }>($I.id("HookRefused"))(
@@ -273,6 +284,7 @@ export declare namespace HookRefused {
   /**
    * The encoded form accepted by the `HookRefused` schema.
    *
+   * @see {@link HookRefused} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {

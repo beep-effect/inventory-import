@@ -22,6 +22,7 @@ const { rows: _rows, ...headFields } = StagedTable.fields
  * A staged file without its rows: name, sheet, columns and the reader's notes. An upload sends it first and the rows
  * after it in chunks, and the server stores it beside the rows, so the rows never travel with it.
  *
+ * @see {@link StagedHead.Encoded} for fields such as `fileName` and `kind`
  * @category models
  */
 export class StagedHead extends S.Opaque<StagedHead, { readonly brand: unique symbol }>()(
@@ -38,6 +39,7 @@ export declare namespace StagedHead {
   /**
    * `StagedHead` on the wire.
    *
+   * @see {@link StagedHead} for the schema that checks fields such as `fileName` and `kind`
    * @category models
    */
   export interface Encoded {

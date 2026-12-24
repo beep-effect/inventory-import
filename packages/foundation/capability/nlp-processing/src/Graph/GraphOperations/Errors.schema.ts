@@ -30,6 +30,7 @@ import { NodeId } from "../EffectGraph.ts"
  * // => ["empty text"]
  * ```
  *
+ * @see {@link ValidationError.Encoded} for fields such as `_tag` and `errors`
  * @category errors
  */
 export class ValidationError extends S.TaggedError<ValidationError, { readonly brand: unique symbol }>(
@@ -50,6 +51,7 @@ export declare namespace ValidationError {
   /**
    * Encoded representation of {@link ValidationError}.
    *
+   * @see {@link ValidationError} for the schema that checks fields such as `_tag` and `errors`
    * @category models
    */
   export interface Encoded {
@@ -74,6 +76,7 @@ export declare namespace ValidationError {
  * // => 1000
  * ```
  *
+ * @see {@link TimeoutError.Encoded} for fields such as `_tag` and `nodeId`
  * @category errors
  */
 export class TimeoutError extends S.TaggedError<TimeoutError, { readonly brand: unique symbol }>($I.id("TimeoutError"))(
@@ -92,6 +95,7 @@ export declare namespace TimeoutError {
   /**
    * Encoded representation of {@link TimeoutError}.
    *
+   * @see {@link TimeoutError} for the schema that checks fields such as `_tag` and `nodeId`
    * @category models
    */
   export interface Encoded {
@@ -120,6 +124,7 @@ export declare namespace TimeoutError {
  * // => "trim"
  * ```
  *
+ * @see {@link OperationError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class OperationError extends S.TaggedError<OperationError, { readonly brand: unique symbol }>(
@@ -143,6 +148,7 @@ export declare namespace OperationError {
   /**
    * Encoded representation of {@link OperationError}.
    *
+   * @see {@link OperationError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {
@@ -167,6 +173,7 @@ export declare namespace OperationError {
  * // => "cycle found"
  * ```
  *
+ * @see {@link GraphError.Encoded} for fields such as `_tag` and `message`
  * @category errors
  */
 export class GraphError extends S.TaggedError<GraphError, { readonly brand: unique symbol }>($I.id("GraphError"))(
@@ -184,6 +191,7 @@ export declare namespace GraphError {
   /**
    * Encoded representation of {@link GraphError}.
    *
+   * @see {@link GraphError} for the schema that checks fields such as `_tag` and `message`
    * @category models
    */
   export interface Encoded {
@@ -205,6 +213,7 @@ export declare namespace GraphError {
  * // => true
  * ```
  *
+ * @see {@link StorageOperation.Encoded} for the input alternatives including `"Store"` and `"Retrieve"`
  * @category models
  */
 export const StorageOperation = LiteralKit(["Store", "Retrieve", "Delete", "Query"]).pipe(
@@ -217,6 +226,7 @@ export declare namespace StorageOperation {
   /**
    * Encoded representation of {@link StorageOperation}.
    *
+   * @see {@link StorageOperation} for the schema that distinguishes the cases including `"Store"` and `"Retrieve"`
    * @category models
    */
   export type Encoded = "Store" | "Retrieve" | "Delete" | "Query"
@@ -235,6 +245,7 @@ export declare namespace StorageOperation {
  * // => "Store"
  * ```
  *
+ * @see {@link StorageError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class StorageError extends S.TaggedError<StorageError, { readonly brand: unique symbol }>($I.id("StorageError"))(
@@ -255,6 +266,7 @@ export declare namespace StorageError {
   /**
    * Encoded representation of {@link StorageError}.
    *
+   * @see {@link StorageError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {
@@ -278,6 +290,7 @@ export declare namespace StorageError {
  * // => "Storage store failed"
  * ```
  *
+ * @see {@link ExecutionError.Encoded} for fields such as `_tag` and `cause`
  * @category errors
  */
 export class ExecutionError extends S.TaggedError<ExecutionError, { readonly brand: unique symbol }>(
@@ -301,6 +314,7 @@ export declare namespace ExecutionError {
   /**
    * Encoded representation of {@link ExecutionError}.
    *
+   * @see {@link ExecutionError} for the schema that checks fields such as `_tag` and `cause`
    * @category models
    */
   export interface Encoded {
@@ -326,6 +340,7 @@ export declare namespace ExecutionError {
  * CatalogInvariant.make({ operation: "Catalog.trim" }).operation // => "Catalog.trim"
  * ```
  *
+ * @see {@link CatalogInvariant.Encoded} for the `_tag` and `operation` fields
  * @category errors
  */
 export class CatalogInvariant extends S.TaggedError<CatalogInvariant, { readonly brand: unique symbol }>(
@@ -343,6 +358,7 @@ export declare namespace CatalogInvariant {
   /**
    * Encoded representation of {@link CatalogInvariant}.
    *
+   * @see {@link CatalogInvariant} for the schema that checks the `_tag` and `operation` fields
    * @category models
    */
   export interface Encoded {
@@ -364,6 +380,7 @@ export declare namespace CatalogInvariant {
  * // => true
  * ```
  *
+ * @see {@link GraphOperationError.Encoded} for the input alternatives including `ValidationError.Encoded` and `TimeoutError.Encoded`
  * @category models
  */
 export const GraphOperationError = S.Union([
@@ -384,6 +401,7 @@ export declare namespace GraphOperationError {
   /**
    * Encoded representation of {@link GraphOperationError}.
    *
+   * @see {@link GraphOperationError} for the schema that distinguishes the cases including `ValidationError.Encoded` and `TimeoutError.Encoded`
    * @category models
    */
   export type Encoded =

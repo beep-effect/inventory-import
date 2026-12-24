@@ -103,6 +103,7 @@ const silences = silencedBy(new RegExp(`(?:^|/)(?:${A.join(A.map(typedLintRules,
  *
  * What `laws typed-lint` finds: nothing, or a refusal and each site a typed rule finds; and what keeps it from being sure.
  *
+ * @see {@link TypedLintFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const TypedLintFinding = S.TaggedUnion({
@@ -309,6 +310,7 @@ export declare namespace TypedLintFinding {
   /**
    * The encoded form accepted by the `TypedLintFinding` schema.
    *
+   * @see {@link TypedLintFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded =

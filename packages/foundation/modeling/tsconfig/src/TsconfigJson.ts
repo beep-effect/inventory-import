@@ -63,6 +63,7 @@ const FallbackPollingKit = LiteralKit(["fixedinterval", "priorityinterval", "dyn
  * S.decodeResult(WatchFile)("UseFsEvents")
  * ```
  *
+ * @see {@link WatchFile.Encoded} for the watch file supplied as a string
  * @category models
  */
 export const WatchFile = caseInsensitiveLiterals(WatchFileKit).pipe(
@@ -74,6 +75,7 @@ export declare namespace WatchFile {
   /**
    * `WatchFile` as it is encoded.
    *
+   * @see {@link WatchFile} for the schema that checks the watch file supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -95,6 +97,7 @@ export declare namespace WatchFile {
  * S.decodeResult(WatchDirectory)("FixedPollingInterval")
  * ```
  *
+ * @see {@link WatchDirectory.Encoded} for the watch directory supplied as a string
  * @category models
  */
 export const WatchDirectory = caseInsensitiveLiterals(WatchDirectoryKit).pipe(
@@ -106,6 +109,7 @@ export declare namespace WatchDirectory {
   /**
    * `WatchDirectory` as it is encoded.
    *
+   * @see {@link WatchDirectory} for the schema that checks the watch directory supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -127,6 +131,7 @@ export declare namespace WatchDirectory {
  * S.decodeResult(FallbackPolling)("DynamicPriority")
  * ```
  *
+ * @see {@link FallbackPolling.Encoded} for the fallback polling supplied as a string
  * @category models
  */
 export const FallbackPolling = caseInsensitiveLiterals(FallbackPollingKit).pipe(
@@ -140,6 +145,7 @@ export declare namespace FallbackPolling {
   /**
    * `FallbackPolling` as it is encoded.
    *
+   * @see {@link FallbackPolling} for the schema that checks the fallback polling supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -167,6 +173,7 @@ const referenceFields = {
  * S.decodeResult(Reference)({ path: "./core", custom: true })
  * ```
  *
+ * @see {@link Reference.Encoded} for the input field `path`
  * @category models
  */
 export const Reference = S.StructWithRest(S.Struct(referenceFields), [S.Record(S.String, S.Unknown)]).pipe(
@@ -186,6 +193,7 @@ export declare namespace Reference {
   /**
    * The encoded (on-disk JSON) `references[]` entry shape.
    *
+   * @see {@link Reference} for the schema that checks the input field `path`
    * @category models
    */
   export type Encoded = Types.Simplify<{ readonly path: string } & { readonly [x: string]: unknown }>
@@ -225,7 +233,7 @@ const watchOptionsFields = {
  *
  * **Details**
  *
- * Models `watchOptions` with its three enum fields, booleans, string arrays, and a passthrough record.
+ * Models `watchOptions` with {@link WatchFile}, {@link WatchDirectory}, {@link FallbackPolling}, booleans, string arrays, and a passthrough record.
  *
  * **Example** (Normalize watch settings and preserve unknown keys)
  *
@@ -236,6 +244,7 @@ const watchOptionsFields = {
  * S.decodeResult(WatchOptions)({ watchFile: "UseFsEvents", force: true })
  * ```
  *
+ * @see {@link WatchOptions.Encoded} for the input fields `watchFile` and `watchDirectory`
  * @category models
  */
 export const WatchOptions = S.StructWithRest(S.Struct(watchOptionsFields), [S.Record(S.String, S.Unknown)]).pipe(
@@ -253,6 +262,7 @@ export declare namespace WatchOptions {
   /**
    * The encoded (on-disk JSON) `watchOptions` shape.
    *
+   * @see {@link WatchOptions} for the schema that checks the input fields `watchFile` and `watchDirectory`
    * @category models
    */
   export type Encoded = Types.Simplify<
@@ -298,6 +308,7 @@ const typeAcquisitionFields = {
  * S.decodeResult(TypeAcquisition)({ enable: true, include: ["node"], custom: "retained" })
  * ```
  *
+ * @see {@link TypeAcquisition.Encoded} for the input fields `enable` and `include`
  * @category models
  */
 export const TypeAcquisition = S.StructWithRest(S.Struct(typeAcquisitionFields), [S.Record(S.String, S.Unknown)]).pipe(
@@ -317,6 +328,7 @@ export declare namespace TypeAcquisition {
   /**
    * The encoded (on-disk JSON) `typeAcquisition` shape.
    *
+   * @see {@link TypeAcquisition} for the schema that checks the input fields `enable` and `include`
    * @category models
    */
   export type Encoded = Types.Simplify<
@@ -387,6 +399,7 @@ const tsconfigJsonFields = {
  * S.decodeResult(TsconfigJson)({ compileOnSave: true, "ts-node": { transpileOnly: true } })
  * ```
  *
+ * @see {@link TsconfigJson.Encoded} for the input fields `compilerOptions` and `extends`
  * @category models
  */
 export const TsconfigJson = S.StructWithRest(S.Struct(tsconfigJsonFields), [S.Record(S.String, S.Unknown)]).pipe(
@@ -422,6 +435,7 @@ export declare namespace TsconfigJson {
   /**
    * The encoded (on-disk JSON) `tsconfig.json` shape.
    *
+   * @see {@link TsconfigJson} for the schema that checks the input fields `compilerOptions` and `extends`
    * @category models
    */
   export type Encoded = Types.Simplify<
@@ -458,6 +472,7 @@ export declare namespace TsconfigJson {
  * S.decodeResult(ClosedTsconfigJson)({ compileOnSave: true }, { onExcessProperty: "error" })
  * ```
  *
+ * @see {@link ClosedTsconfigJson.Encoded} for fields such as `compilerOptions` and `extends`
  * @category models
  */
 export class ClosedTsconfigJson extends S.Opaque<ClosedTsconfigJson, { readonly brand: unique symbol }>()(
@@ -518,6 +533,7 @@ export declare namespace ClosedTsconfigJson {
   /**
    * The encoded (on-disk JSON) closed `tsconfig.json` shape.
    *
+   * @see {@link ClosedTsconfigJson} for the schema that checks fields such as `compilerOptions` and `extends`
    * @category models
    */
   export interface Encoded {
@@ -562,6 +578,8 @@ export declare namespace ClosedTsconfigJson {
  * S.decodeResult(TsconfigJsonFromString)('{ // editor configuration\n "compileOnSave": true, }')
  * ```
  *
+ * @see {@link TsconfigJsonFromString.Encoded} for the JSONC text accepted as input
+ * @see {@link TsconfigJson} for the validated document returned by decoding
  * @category models
  */
 export const TsconfigJsonFromString: S.Codec<TsconfigJson, string> = Jsonc.fromString().pipe(
@@ -576,6 +594,7 @@ export declare namespace TsconfigJsonFromString {
   /**
    * `TsconfigJsonFromString` as it is encoded.
    *
+   * @see {@link TsconfigJsonFromString} for the codec that decodes JSONC text into a validated document
    * @category models
    */
   export type Encoded = string
@@ -598,6 +617,7 @@ export declare namespace TsconfigJsonFromString {
  * void [fileError.message, memoryError.message]
  * ```
  *
+ * @see {@link TsconfigParseError.Encoded} for fields such as `_tag` and `path`
  * @category errors
  */
 export class TsconfigParseError extends S.TaggedError<TsconfigParseError, { readonly brand: unique symbol }>(
@@ -674,6 +694,7 @@ export declare namespace TsconfigParseError {
   /**
    * `TsconfigParseError` as it is encoded.
    *
+   * @see {@link TsconfigParseError} for the schema that checks fields such as `_tag` and `path`
    * @category models
    */
   export interface Encoded {

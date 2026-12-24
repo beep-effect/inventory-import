@@ -26,6 +26,7 @@ import { $I } from "./internal/identity.ts"
  *
  * What SQLite's `typeof()` answers for a stored value a column may hold: text, an integer or a real.
  *
+ * @see {@link StoredType.Encoded} for the input alternatives including `"text"` and `"integer"`
  * @category models
  */
 // literal-case: SQLite storage classes.
@@ -39,6 +40,7 @@ export declare namespace StoredType {
   /**
    * SQLite's storage-class name for a supported column value.
    *
+   * @see {@link StoredType} for the schema that distinguishes the cases including `"text"` and `"integer"`
    * @category models
    */
   export type Encoded = "text" | "integer" | "real"
@@ -53,6 +55,7 @@ export declare namespace StoredType {
  * INTEGER or NUMERIC column stores a whole real as an integer, a REAL column stores an integer as a real, a TEXT column
  * stores a number as text, a BLOB column keeps a value as it was bound.
  *
+ * @see {@link Affinity.Encoded} for the input alternatives including `"integer"` and `"text"`
  * @category models
  */
 // literal-case: SQLite column affinities.
@@ -66,6 +69,7 @@ export declare namespace Affinity {
   /**
    * The SQLite affinity assigned to a column declaration.
    *
+   * @see {@link Affinity} for the schema that distinguishes the cases including `"integer"` and `"text"`
    * @category models
    */
   export type Encoded = "integer" | "text" | "blob" | "real" | "numeric"
@@ -78,6 +82,7 @@ export declare namespace Affinity {
  *
  * One value a list of literals may hold: text, a finite number, or a boolean, which SQLite stores as 1 or 0.
  *
+ * @see {@link CheckLiteral.Encoded} for the input alternatives including `string` and `number`
  * @category models
  */
 export const CheckLiteral = S.Union([
@@ -92,6 +97,7 @@ export declare namespace CheckLiteral {
   /**
    * A literal value accepted by a derived column predicate.
    *
+   * @see {@link CheckLiteral} for the schema that distinguishes the cases including `string` and `number`
    * @category models
    */
   export type Encoded = string | number | boolean
@@ -104,6 +110,7 @@ export declare namespace CheckLiteral {
  *
  * One end of a range: a finite number, and whether the range stops short of it.
  *
+ * @see {@link Bound.Encoded} for the `value` and `exclusive` fields
  * @category models
  */
 export class Bound extends S.Opaque<Bound, { readonly brand: unique symbol }>()(
@@ -117,6 +124,7 @@ export declare namespace Bound {
   /**
    * A limit and whether the check includes the limit itself.
    *
+   * @see {@link Bound} for the schema that checks the `value` and `exclusive` fields
    * @category models
    */
   export interface Encoded {
@@ -133,6 +141,7 @@ export declare namespace Bound {
  * One kind of value a column may hold: its stored types, and the literals, the range and the length that bound it.
  * A length counts what JavaScript counts (UTF-16 code units), as the schema's `isMinLength` and `isMaxLength` do.
  *
+ * @see {@link ValueRule.Encoded} for fields such as `types` and `oneOf`
  * @category models
  */
 export class ValueRule extends S.Opaque<ValueRule, { readonly brand: unique symbol }>()(
@@ -161,6 +170,7 @@ export declare namespace ValueRule {
   /**
    * The stored type, literals and bounds one branch of a column check accepts.
    *
+   * @see {@link ValueRule} for the schema that checks fields such as `types` and `oneOf`
    * @category models
    */
   export interface Encoded {
@@ -181,6 +191,7 @@ export declare namespace ValueRule {
  * What a column's check holds: whether NULL is allowed, and the kinds of value that are. A value is accepted when it
  * is NULL and `nullable` is true, or when one of `values` holds it; with no `values` only NULL is.
  *
+ * @see {@link ColumnRule.Encoded} for the `nullable` and `values` fields
  * @category models
  */
 export class ColumnRule extends S.Opaque<ColumnRule, { readonly brand: unique symbol }>()(
@@ -196,6 +207,7 @@ export declare namespace ColumnRule {
   /**
    * The column's allowed stored alternatives and whether they include null.
    *
+   * @see {@link ColumnRule} for the schema that checks the `nullable` and `values` fields
    * @category models
    */
   export interface Encoded {

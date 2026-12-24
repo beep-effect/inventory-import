@@ -192,6 +192,7 @@ export const cursorContextLimit = 10_000
  * Cursor gives the agent a `postToolUse` hook's `additional_context` and nothing of its standard error, and drops the
  * whole text past `cursorContextLimit` characters. A refusal is therefore said here, with exit 0.
  *
+ * @see {@link CursorEditReply.Encoded} for the `additional_context` field
  * @category models
  */
 export class CursorEditReply extends S.Opaque<CursorEditReply, { readonly brand: unique symbol }>()(
@@ -215,6 +216,7 @@ export declare namespace CursorEditReply {
   /**
    * The encoded form accepted by the `CursorEditReply` schema, with `additional_context`.
    *
+   * @see {@link CursorEditReply} for the schema that checks the `additional_context` field
    * @category models
    */
   export interface Encoded {

@@ -29,6 +29,7 @@ import { $I } from "../internal/identity.ts"
  * PageOcrErrorReason.is.RecognitionTimedOut("RecognitionTimedOut") // => true
  * ```
  *
+ * @see {@link PageOcrErrorReason.Encoded} for the input alternatives including `"EngineNotFound"` and `"EngineUnavailable"`
  * @category models
  */
 export const PageOcrErrorReason = LiteralKit([
@@ -50,6 +51,7 @@ export declare namespace PageOcrErrorReason {
   /**
    * Encoded representation of {@link PageOcrErrorReason}.
    *
+   * @see {@link PageOcrErrorReason} for the schema that distinguishes the cases including `"EngineNotFound"` and `"EngineUnavailable"`
    * @category models
    */
   export type Encoded =
@@ -76,6 +78,7 @@ export declare namespace PageOcrErrorReason {
  * error.reason // => "EngineUnavailable"
  * ```
  *
+ * @see {@link PageOcrError.Encoded} for fields such as `_tag` and `engineId`
  * @category errors
  */
 export class PageOcrError extends S.TaggedError<PageOcrError, { readonly brand: unique symbol }>($I.id("PageOcrError"))(
@@ -143,6 +146,7 @@ export declare namespace PageOcrError {
   /**
    * Encoded representation of {@link PageOcrError}.
    *
+   * @see {@link PageOcrError} for the schema that checks fields such as `_tag` and `engineId`
    * @category models
    */
   export interface Encoded {

@@ -62,6 +62,7 @@ const DEFAULT_VERSION_PATTERN = /(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)/
  * // => true
  * ```
  *
+ * @see {@link ResolvedSource.Encoded} for the input alternatives `"Global"` and `"Local"`
  * @category models
  */
 export const ResolvedSource = LiteralKit(["Global", "Local"]).pipe(
@@ -76,6 +77,7 @@ export declare namespace ResolvedSource {
   /**
    * {@link ResolvedSource} as it is encoded.
    *
+   * @see {@link ResolvedSource} for the schema that distinguishes the cases `"Global"` and `"Local"`
    * @category models
    */
   export type Encoded = "Global" | "Local"
@@ -105,6 +107,7 @@ export declare namespace ResolvedSource {
  * // => "biome"
  * ```
  *
+ * @see {@link ResolvedTool.Encoded} for fields such as `name` and `source`
  * @category models
  */
 export class ResolvedTool extends S.Class<ResolvedTool, { readonly brand: unique symbol }>($I.id("ResolvedTool"))(
@@ -175,6 +178,7 @@ export declare namespace ResolvedTool {
   /**
    * {@link ResolvedTool} as it is encoded.
    *
+   * @see {@link ResolvedTool} for the schema that checks fields such as `name` and `source`
    * @category models
    */
   export interface Encoded {
@@ -200,6 +204,7 @@ export declare namespace ResolvedTool {
  * // => "Tool not found: biome (required Global and Local)"
  * ```
  *
+ * @see {@link ToolNotFoundError.Encoded} for fields such as `_tag` and `tool`
  * @category errors
  */
 export class ToolNotFoundError extends S.TaggedError<ToolNotFoundError, { readonly brand: unique symbol }>(
@@ -238,6 +243,7 @@ export declare namespace ToolNotFoundError {
   /**
    * {@link ToolNotFoundError} as it is encoded.
    *
+   * @see {@link ToolNotFoundError} for the schema that checks fields such as `_tag` and `tool`
    * @category models
    */
   export interface Encoded {
@@ -259,6 +265,7 @@ export declare namespace ToolNotFoundError {
  * // => "Version mismatch for biome: global 1.0.0 vs local 2.0.0"
  * ```
  *
+ * @see {@link ToolVersionMismatchError.Encoded} for fields such as `_tag` and `tool`
  * @category errors
  */
 export class ToolVersionMismatchError extends S.TaggedError<
@@ -301,6 +308,7 @@ export declare namespace ToolVersionMismatchError {
   /**
    * {@link ToolVersionMismatchError} as it is encoded.
    *
+   * @see {@link ToolVersionMismatchError} for the schema that checks fields such as `_tag` and `tool`
    * @category models
    */
   export interface Encoded {
@@ -323,6 +331,7 @@ export declare namespace ToolVersionMismatchError {
  * // => 'Refused the tool name "-rf": a leading "-" would be read as a flag'
  * ```
  *
+ * @see {@link ToolRefusedError.Encoded} for the `_tag` and `tool` fields
  * @category errors
  */
 export class ToolRefusedError extends S.TaggedError<ToolRefusedError, { readonly brand: unique symbol }>(
@@ -358,6 +367,7 @@ export declare namespace ToolRefusedError {
   /**
    * {@link ToolRefusedError} as it is encoded.
    *
+   * @see {@link ToolRefusedError} for the schema that checks the `_tag` and `tool` fields
    * @category models
    */
   export interface Encoded {
@@ -378,6 +388,7 @@ export declare namespace ToolRefusedError {
  * // => true
  * ```
  *
+ * @see {@link ToolResolutionFailure.Encoded} for the input alternatives including `ToolNotFoundError.Encoded` and `ToolVersionMismatchError.Encoded`
  * @category models
  */
 export const ToolResolutionFailure = S.Union([
@@ -396,6 +407,7 @@ export declare namespace ToolResolutionFailure {
   /**
    * {@link ToolResolutionFailure} as it is encoded.
    *
+   * @see {@link ToolResolutionFailure} for the schema that distinguishes the cases including `ToolNotFoundError.Encoded` and `ToolVersionMismatchError.Encoded`
    * @category models
    */
   export type Encoded =

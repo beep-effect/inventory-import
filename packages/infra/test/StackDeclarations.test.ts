@@ -24,6 +24,7 @@ import * as Str from "effect/String"
 import * as Terminal from "effect/Terminal"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as GitHub from "@alchemy.run/github"
 import * as Alchemy from "alchemy"
 import { LoggingCli, formatPlanLines } from "alchemy/Cli/LoggingCli"
@@ -64,6 +65,32 @@ import { declarationLayer, workerProvider } from "./declarationLayer.ts"
 const githubForStage = github.pipe(InfraStage.provided, refusalsAsConfig)
 const declarations = githubForStage.pipe(Effect.andThen(Alchemy.Stack))
 
+const websitePlan = Effect.gen(function* () {
+  const stack = yield* Alchemy.Stack
+  const website = stack.resources.Website
+  assertDefined(website)
+  const empty = yield* Plan.make({ ...stack, resources: {}, bindings: {}, output: undefined })
+  const provider = yield* workerProvider
+  const plan: Plan.Plan = {
+    ...empty,
+    resources: {
+      Website: {
+        action: "create",
+        resource: website,
+        provider,
+        mode: undefined,
+        state: undefined,
+        downstream: [],
+        bindings: [],
+        props: website.Props
+      }
+    }
+  }
+  const plain = A.join(formatPlanLines(plan), "\n")
+  const detailed = A.join(formatPlanLines(plan, { detailed: true }), "\n")
+  return { website, plan, plain, detailed }
+})
+
 const previewEmailList = "  Ben@Example.test, qa@example.test "
 const reviewMail =
   '{"origin":"https://inventory.beep-effect.com","from":"review@example.test","key":"synthetic","recipients":["reader@example.test"]}'
@@ -73,6 +100,17 @@ const signUpList = "invite@example.test"
 const modelKeyValue = "synthetic-model-key"
 const scoreKeyValue = "synthetic-score-key"
 const channelTokenValue = "synthetic-channel-token"
+
+const discordSettings = {
+  DISCORD_CLIENT_ID: "synthetic-discord-id",
+  DISCORD_CLIENT_SECRET: "synthetic-discord-secret"
+}
+const repositoryDiscord = {
+  PRODUCTION_DISCORD_CLIENT_ID: "synthetic-production-id",
+  PRODUCTION_DISCORD_CLIENT_SECRET: "synthetic-production-secret",
+  PREVIEW_DISCORD_CLIENT_ID: "synthetic-preview-id",
+  PREVIEW_DISCORD_CLIENT_SECRET: "synthetic-preview-secret"
+}
 
 const senderSettings = {
   AUTH_PREVIEW_RESEND_KEY: "synthetic-preview-key",
@@ -152,7 +190,13 @@ const adminBypass = [{ actorType: "RepositoryRole", actorId: 5, bypassMode: "alw
 layer(
   declarationLayer({
     stage: "prod",
-    env: { ...repoSettings, ...senderSettings, ...cacheSettings, OPENROUTER_API_KEY: modelKeyValue }
+    env: {
+      ...repoSettings,
+      ...senderSettings,
+      ...repositoryDiscord,
+      ...cacheSettings,
+      OPENROUTER_API_KEY: modelKeyValue
+    }
   }),
   {
     buildPerTest: true
@@ -172,6 +216,8 @@ layer(
       expect(resourceProps(stack, "Staging")).toMatchObject({ name: "staging", deploymentBranchPolicy: mainOnly })
       expect(resourceProps(stack, "Preview")).toMatchObject({ name: "preview" })
       expect(environmentsOfSecrets(stack)).toEqual([
+        ["DISCORD_CLIENT_SECRET", "Production"],
+        ["DISCORD_CLIENT_SECRET", "Preview"],
         ["CLOUDFLARE_API_TOKEN", "Production"],
         ["SIGN_UP", "Production"],
         ["OPENROUTER_API_KEY", "Production"],
@@ -192,6 +238,8 @@ layer(
         ["TURBO_CACHE_WRITE_TOKEN", "TurboCacheWrite"]
       ])
       const supplied = [
+        ["ProductionDiscordClientSecret", repositoryDiscord.PRODUCTION_DISCORD_CLIENT_SECRET],
+        ["PreviewDiscordClientSecret", repositoryDiscord.PREVIEW_DISCORD_CLIENT_SECRET],
         ["ProductionCloudflareToken", repoSettings.PRODUCTION_CLOUDFLARE_API_TOKEN],
         ["PreviewCloudflareToken", repoSettings.PREVIEW_CLOUDFLARE_API_TOKEN],
         ["StagingCloudflareToken", repoSettings.STAGING_CLOUDFLARE_API_TOKEN],
@@ -221,6 +269,8 @@ layer(
       })
       // No email is ever written as a variable, and each environment holds its own account.
       expect(environmentsOfVariables(stack)).toEqual([
+        ["DISCORD_CLIENT_ID", "Production", repositoryDiscord.PRODUCTION_DISCORD_CLIENT_ID],
+        ["DISCORD_CLIENT_ID", "Preview", repositoryDiscord.PREVIEW_DISCORD_CLIENT_ID],
         ["CLOUDFLARE_ACCOUNT_ID", "Production", "0123456789abcdef0123456789abcdef"],
         ["DEPLOY_WITHOUT_MODEL_KEY", "Production", "false"],
         ["CLOUDFLARE_ACCOUNT_ID", "Preview", "fedcba9876543210fedcba9876543210"],
@@ -436,7 +486,13 @@ layer(declarationLayer({ stage: "prod", env: { ...repoSettings, DEPLOY_WITHOUT_M
 layer(
   declarationLayer({
     stage: "prod",
-    env: { ...repoSettings, OPENROUTER_API_KEY: modelKeyValue, DEPLOY_WITHOUT_MODEL_KEY: "true" }
+    env: {
+      ...repoSettings,
+      OPENROUTER_API_KEY: modelKeyValue,
+      DEPLOY_WITHOUT_MODEL_KEY: "true",
+      PRODUCTION_DISCORD_CLIENT_ID: repositoryDiscord.PRODUCTION_DISCORD_CLIENT_ID,
+      PREVIEW_DISCORD_CLIENT_SECRET: repositoryDiscord.PREVIEW_DISCORD_CLIENT_SECRET
+    }
   })
 )("GitHub declarations with a model key and the flag", (it) => {
   it.effect(
@@ -445,6 +501,10 @@ layer(
       const result = yield* githubForStage
       const stack = yield* Alchemy.Stack
       expect(result).toMatchObject({ modelKey: "written to production" })
+      for (const scope of ["Production", "Preview"]) {
+        expect(stack.resources).not.toHaveProperty(`${scope}DiscordClientId`)
+        expect(stack.resources).not.toHaveProperty(`${scope}DiscordClientSecret`)
+      }
       const key = stack.resources.ProductionModelKey
       assertDefined(key)
       const written = yield* readSecret(key.Props.value)
@@ -903,6 +963,7 @@ layer(
       AUTH_INTEGRATION_RESEND_SEND_KEY: "synthetic-sender-key",
       AUTH_INTEGRATION_SCIM_TOKEN: "synthetic-directory-credential",
       AUTH_INTEGRATION_NEON_ORG: "org-synthetic",
+      ...discordSettings,
       GOOGLE_CLIENT_ID: "google-client.example.test",
       GOOGLE_CLIENT_SECRET: "synthetic-google-secret",
       MICROSOFT_CLIENT_ID: "microsoft-client-id",
@@ -947,6 +1008,8 @@ layer(
         GOOGLE_CLIENT_ID: "google-client.example.test",
         MICROSOFT_CLIENT_ID: "microsoft-client-id"
       })
+      expect(bindings).not.toHaveProperty("DISCORD_CLIENT_ID")
+      expect(bindings).not.toHaveProperty("DISCORD_CLIENT_SECRET")
       assertTrue(Redacted.isRedacted(bindings.GOOGLE_CLIENT_SECRET))
       assertTrue(Redacted.isRedacted(bindings.MICROSOFT_CLIENT_SECRET))
     })
@@ -1148,6 +1211,7 @@ layer(
     env: {
       OPENROUTER_API_KEY: modelKeyValue,
       TYPESAFE_AI_API_KEY: scoreKeyValue,
+      ...discordSettings,
       DISCORD_BOT_TOKEN: channelTokenValue,
       SIGN_UP: signUpList,
       SEED_OPERATOR_EMAIL: "operator@example.test",
@@ -1189,6 +1253,7 @@ layer(
       const scoreKey = yield* readSecret(modelEnv(stack).TYPESAFE_AI_API_KEY)
       expect(scoreKey).toBe(scoreKeyValue)
       expect(env).not.toHaveProperty("TYPESAFE_AI_API_KEY")
+      yield* expectDiscordSignIn(stack)
       // The model Worker tells the team channel; the website never holds the bot's token.
       const channelToken = yield* readSecret(modelEnv(stack).DISCORD_BOT_TOKEN)
       expect(channelToken).toBe(channelTokenValue)
@@ -1268,7 +1333,9 @@ for (const [scenario, settings, active] of [
   )
 }
 
-layer(declarationLayer({ stage: "prod", env: R.singleton("DEPLOY_WITHOUT_MODEL_KEY", "true") }))(
+const withoutKeys = { DEPLOY_WITHOUT_MODEL_KEY: "true", ...discordSettings, DISCORD_CLIENT_SECRET: " " }
+
+layer(declarationLayer({ stage: "prod", env: withoutKeys }))(
   "production inventory without a model key, on purpose",
   (it) => {
     it.effect(
@@ -1281,6 +1348,8 @@ layer(declarationLayer({ stage: "prod", env: R.singleton("DEPLOY_WITHOUT_MODEL_K
         const result = yield* inventoryForStage
         const stack = yield* Alchemy.Stack
         expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
+        expect(websiteEnv(stack)).not.toHaveProperty("DISCORD_CLIENT_ID")
+        expect(websiteEnv(stack)).not.toHaveProperty("DISCORD_CLIENT_SECRET")
         // No scoring key in the environment: no model fix is scored, and the deploy goes on.
         expect(modelEnv(stack)).not.toHaveProperty("TYPESAFE_AI_API_KEY")
         expect(modelEnv(stack)).not.toHaveProperty("DISCORD_BOT_TOKEN")
@@ -1304,6 +1373,8 @@ layer(
       PREVIEW_TEST_ACCOUNT_PASSWORD: sharedPassword,
       ...senderSettings,
       AUTH_PREVIEW_FROM: " ",
+      ...discordSettings,
+      DISCORD_CLIENT_ID: " ",
       GITHUB_HEAD_REF: "feat/demo-invitations"
     }
   })
@@ -1326,6 +1397,8 @@ layer(
       )
       expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
       expect(websiteEnv(stack)).not.toHaveProperty("DEMO_MAIL")
+      expect(websiteEnv(stack)).not.toHaveProperty("DISCORD_CLIENT_ID")
+      expect(websiteEnv(stack)).not.toHaveProperty("DISCORD_CLIENT_SECRET")
       for (const name of [...R.keys(senderSettings), "AUTH_PREVIEW_RECIPIENTS"])
         expect(websiteEnv(stack)).not.toHaveProperty(name)
       expect(resourceProps(stack, "Website")).toMatchObject({
@@ -1346,6 +1419,7 @@ layer(
       GITHUB_HEAD_REF: "feat/purchasing-demo",
       OPENROUTER_API_KEY: modelKeyValue,
       TYPESAFE_AI_API_KEY: scoreKeyValue,
+      ...discordSettings,
       DISCORD_BOT_TOKEN: channelTokenValue,
       SIGN_UP: signUpList
     }
@@ -1415,6 +1489,7 @@ layer(
       yield* expectWebsitePassword(sharedPassword)(stack)
       const shown = yield* Output.evaluate(result.testAccountPassword, upstream)
       expect(shown).toBe("the one every preview shares; never shown")
+      yield* expectDiscordSignIn(stack)
       // A preview's plan names no key and no sign-up list: what the environment holds never reaches it.
       expect(websiteEnv(stack)).not.toHaveProperty("OPENROUTER_API_KEY")
       expect(modelEnv(stack)).not.toHaveProperty("TYPESAFE_AI_API_KEY")
@@ -1441,28 +1516,11 @@ layer(
       | TestConsole.TestConsole
     > {
       yield* inventoryForStage
-      const stack = yield* Alchemy.Stack
-      const website = stack.resources.Website
-      assertDefined(website)
-      const empty = yield* Plan.make({ ...stack, resources: {}, bindings: {}, output: undefined })
-      const provider = yield* workerProvider
-      const plan: Plan.Plan = {
-        ...empty,
-        resources: {
-          Website: {
-            action: "create",
-            resource: website,
-            provider,
-            mode: undefined,
-            state: undefined,
-            downstream: [],
-            bindings: [],
-            props: website.Props
-          }
-        }
-      }
-      const plain = A.join(formatPlanLines(plan), "\n")
-      const detailed = A.join(formatPlanLines(plan, { detailed: true }), "\n")
+      const { website, plan, plain, detailed } = yield* websitePlan
+      expect(detailed).toContain("DISCORD_CLIENT_ID")
+      expect(detailed).toContain("DISCORD_CLIENT_SECRET")
+      expect(detailed).not.toContain(discordSettings.DISCORD_CLIENT_SECRET)
+      expect(plain).not.toContain(discordSettings.DISCORD_CLIENT_SECRET)
       expect(plain).toContain("Website")
       expect(plain).not.toContain("@example.test")
       expect(detailed).toContain("ben@example.test")
@@ -1507,7 +1565,11 @@ const collectorSettings = {
 layer(
   declarationLayer({
     stage: "staging",
-    env: { STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD, ...collectorSettings }
+    env: {
+      STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD,
+      ...collectorSettings,
+      ...discordSettings
+    }
   })
 )("staging inventory with a collector", (it) => {
   it.effect(
@@ -1515,10 +1577,13 @@ layer(
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       RenderError,
-      Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack | State | Effect.Services<typeof websitePlan>
     > {
       const result = yield* inventoryForStage
       const stack = yield* Alchemy.Stack
+      const { detailed } = yield* websitePlan
+      expect(detailed).not.toContain("DISCORD_CLIENT_ID")
+      expect(detailed).not.toContain("DISCORD_CLIENT_SECRET")
       expect(resourceProps(stack, "TelemetryTraces")).toMatchObject({
         url: "https://otel.example.test/otlp/v1/traces",
         logpushDataset: "opentelemetry-traces"
@@ -1709,6 +1774,17 @@ const envOf = ({
 const websiteEnv = (stack: Alchemy.Stack["Service"]) => envOf({ stack, worker: "Website" })
 
 const modelEnv = (stack: Alchemy.Stack["Service"]) => envOf({ stack, worker: "ModelWorker" })
+
+const expectDiscordSignIn = Effect.fnUntraced(function* (
+  stack: Alchemy.Stack["Service"]
+): Effect.fn.Return<void, RenderError, State> {
+  expect(websiteEnv(stack).BETTER_AUTH_URL).toBe(Cloudflare.Worker.URL)
+  expect(websiteEnv(stack).DISCORD_CLIENT_ID).toBe(discordSettings.DISCORD_CLIENT_ID)
+  const discordSecret = yield* readSecret(websiteEnv(stack).DISCORD_CLIENT_SECRET)
+  expect(discordSecret).toBe(discordSettings.DISCORD_CLIENT_SECRET)
+  expect(modelEnv(stack)).not.toHaveProperty("DISCORD_CLIENT_ID")
+  expect(modelEnv(stack)).not.toHaveProperty("DISCORD_CLIENT_SECRET")
+})
 
 const expectWebsitePassword = (expected: string) =>
   Effect.fnUntraced(function* (stack: Alchemy.Stack["Service"]): Effect.fn.Return<void, RenderError, State> {

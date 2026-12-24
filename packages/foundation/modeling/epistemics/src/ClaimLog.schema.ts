@@ -35,6 +35,7 @@ import { $I } from "./internal/identity.ts"
  * "knowledgeStart" in ClaimLogEntry.fields // => true
  * ```
  *
+ * @see {@link ClaimLogEntry.Encoded} for fields such as `claim` and `scope`
  * @category models
  */
 export class ClaimLogEntry extends S.Opaque<ClaimLogEntry, { readonly brand: unique symbol }>()(
@@ -57,6 +58,7 @@ export declare namespace ClaimLogEntry {
   /**
    * Encoded representation of {@link ClaimLogEntry}.
    *
+   * @see {@link ClaimLogEntry} for the schema that checks fields such as `claim` and `scope`
    * @category models
    */
   export interface Encoded {
@@ -89,6 +91,7 @@ export declare namespace ClaimLogEntry {
  * ClaimLogViolation.cases.DuplicateId.make({ claim })._tag // => "DuplicateId"
  * ```
  *
+ * @see {@link ClaimLogViolation.Encoded} for the input alternatives including `DuplicateId.Encoded` and `CoreKeyMismatch.Encoded`
  * @category models
  */
 export const ClaimLogViolation = S.TaggedUnion({
@@ -389,6 +392,7 @@ export declare namespace ClaimLogViolation {
   /**
    * Encoded representation of {@link ClaimLogViolation}.
    *
+   * @see {@link ClaimLogViolation} for the schema that distinguishes the cases including `DuplicateId.Encoded` and `CoreKeyMismatch.Encoded`
    * @category models
    */
   export type Encoded =
@@ -421,6 +425,8 @@ export declare namespace ClaimLogViolation {
  * AppendResult.cases.Appended.make({ log: [] })._tag // => "Appended"
  * ```
  *
+ * @see {@link AppendResult.Encoded} for the input alternatives `Appended.Encoded` and `Refused.Encoded`
+ * @see {@link ClaimLogViolation} for the reasons an append can be refused
  * @category models
  */
 export const AppendResult = S.TaggedUnion({
@@ -479,6 +485,7 @@ export declare namespace AppendResult {
   /**
    * Encoded representation of {@link AppendResult}.
    *
+   * @see {@link AppendResult} for the schema that distinguishes the cases `Appended.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded = Appended.Encoded | Refused.Encoded
@@ -507,6 +514,7 @@ const knowledgeOrdered = (interval: { readonly start: DateTime.Utc; readonly end
  * O.isNone(interval.end) // => true
  * ```
  *
+ * @see {@link ClaimKnowledgeInterval.Encoded} for the `start` and `end` fields
  * @category models
  */
 export class ClaimKnowledgeInterval extends S.Opaque<ClaimKnowledgeInterval, { readonly brand: unique symbol }>()(
@@ -533,6 +541,7 @@ export declare namespace ClaimKnowledgeInterval {
   /**
    * Encoded representation of {@link ClaimKnowledgeInterval}.
    *
+   * @see {@link ClaimKnowledgeInterval} for the schema that checks the `start` and `end` fields
    * @category models
    */
   export interface Encoded {

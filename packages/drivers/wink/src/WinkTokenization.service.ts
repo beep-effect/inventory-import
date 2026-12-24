@@ -37,6 +37,7 @@ import { itemsOf } from "./internal/items.ts"
 /**
  * Failure raised when wink sentence spans cannot be derived from token positions.
  *
+ * @see {@link SentenceSpanFailure.Encoded} for fields such as `_tag` and `reason`
  * @category models
  */
 export class SentenceSpanFailure extends S.Opaque<SentenceSpanFailure, { readonly brand: unique symbol }>()(
@@ -55,6 +56,7 @@ export declare namespace SentenceSpanFailure {
   /**
    * Encoded representation of {@link SentenceSpanFailure}.
    *
+   * @see {@link SentenceSpanFailure} for the schema that checks fields such as `_tag` and `reason`
    * @category models
    */
   export interface Encoded {

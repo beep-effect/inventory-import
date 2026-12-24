@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * One of the `AiProvider` names.
  *
+ * @see {@link AiProvider.Encoded} for the `"OpenRouter"` input for AiProvider
  * @category models
  */
 export const AiProvider = LiteralKit(["OpenRouter"]).pipe(
@@ -29,6 +30,7 @@ export declare namespace AiProvider {
   /**
    * The encoded value of `AiProvider`, written out.
    *
+   * @see {@link AiProvider} for the schema that checks the `"OpenRouter"` input for AiProvider
    * @category models
    */
   export type Encoded = "OpenRouter"

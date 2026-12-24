@@ -26,6 +26,7 @@ type NotImportedRow = Extract<RowOutcome, { readonly outcome: "NotImported" }>
  * left out; Changed is a row ready at Confirm whose stored item changed before it was written; Unsplit is a row nobody
  * settled whose import was confirmed before a confirm kept the outcome, so it cannot be put in either part.
  *
+ * @see {@link NotImportedPart.Encoded} for the input alternatives including `"Decision"` and `"Cannot"`
  * @category models
  */
 export const NotImportedPart = LiteralKit(["Decision", "Cannot", "Out", "Changed", "Unsplit"]).pipe(
@@ -38,6 +39,7 @@ export declare namespace NotImportedPart {
   /**
    * The encoded value of `NotImportedPart`, written out.
    *
+   * @see {@link NotImportedPart} for the schema that distinguishes the cases including `"Decision"` and `"Cannot"`
    * @category models
    */
   export type Encoded = "Decision" | "Cannot" | "Out" | "Changed" | "Unsplit"
