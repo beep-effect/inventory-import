@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:21e4a4094f2ed584a349e240fe7d1a5c639f5df282c3af9c93899a6c47d7c35f",
+  "review_key": "similar-code:review:v1:6c57ae109852107a58a0f9b0b6f0ca6e30cebc9880c5f7c3bd8541e350bd2f84",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ceilingWidths applies the host ceilings to Turbo and Vitest and leaves caller concurrency alone. runWidths calls it and then enforces a law partition limit on Turbo alone, even for a caller override. Both already use capped for the comparison."
+}

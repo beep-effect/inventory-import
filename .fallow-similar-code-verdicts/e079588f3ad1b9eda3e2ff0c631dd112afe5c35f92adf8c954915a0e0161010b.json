@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e079588f3ad1b9eda3e2ff0c631dd112afe5c35f92adf8c954915a0e0161010b",
+  "review_key": "similar-code:review:v1:61ca56705aaceb70df64528ec7f059e2987d5916346ebf99529fac563a8545e3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "checkWidths resolves initial settings from arguments, environment, host file and derived defaults. runWidths calls it once, then applies sharing, host ceilings, available memory and finally the law partition limit. Replacing the sequence with the initial choice would lose those limits."
+}

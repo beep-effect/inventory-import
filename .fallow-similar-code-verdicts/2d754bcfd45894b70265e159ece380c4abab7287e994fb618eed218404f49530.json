@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2d754bcfd45894b70265e159ece380c4abab7287e994fb618eed218404f49530",
+  "review_key": "similar-code:review:v1:3b4e3dea8925b4d10e8d6ce6d2947137ce973989b6d9489dcd4000959f338767",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "memoryWidths converts available memory above a floor into tasks per lane and preserves caller concurrency. runWidths calls it only when a reading exists. The subsequent law partition limit applies even without a reading and can bound a caller override."
+}

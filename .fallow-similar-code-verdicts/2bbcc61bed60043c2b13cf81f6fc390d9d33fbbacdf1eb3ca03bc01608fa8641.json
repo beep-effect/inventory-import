@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2bbcc61bed60043c2b13cf81f6fc390d9d33fbbacdf1eb3ca03bc01608fa8641",
+  "review_key": "similar-code:review:v1:385fc3354bbf2d9758f552636d0ade65b584bd77b56df7687f486e370a9c5215",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sharedWidths divides the worker budget among simultaneous runs and lanes and can reduce both Turbo and Vitest. runWidths delegates that arithmetic to it before applying the host and memory limits. The final partition cap changes only Turbo and also applies to a lone run."
+}
