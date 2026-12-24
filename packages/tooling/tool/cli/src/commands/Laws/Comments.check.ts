@@ -69,10 +69,10 @@ import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import {
   ListedFinding,
   committedFiles,
+  listPresentFiles,
   listedFiles,
   listedLawOf,
   listedSentence,
-  listPresentFiles,
   readListed
 } from "./internal/listed.ts"
 import type { Node } from "./internal/tryCode.ts"
