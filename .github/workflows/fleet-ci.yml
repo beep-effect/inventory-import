@@ -737,6 +737,8 @@ jobs:
         run: bun run beep ci night-red
       # Only the deliberate failure rehearsal is normally skipped on a forced run.
       - name: Close the issue if every required job passed
+        # The merge gate reads individual jobs. Keep a failed issue write visible in the step.
+        continue-on-error: true
         if: needs.rehearsal.result == 'skipped' && !inputs.rehearse_red
         env:
           GH_TOKEN: ${{ github.token }}

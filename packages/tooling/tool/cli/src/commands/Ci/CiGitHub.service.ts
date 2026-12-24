@@ -336,7 +336,7 @@ export interface CiGitHubShape {
   readonly editComment: (edit: CommentEdit) => Effect.Effect<void, RepoError>
   /** Adds a comment to an issue or a pull request. */
   readonly addComment: (comment: NewComment) => Effect.Effect<void, RepoError>
-  /** The first hundred open issues and pull requests with a label, as GitHub lists them. */
+  /** Every page of open issues and pull requests with a label, in the order GitHub returns them. */
   readonly openWithLabel: (query: LabelQuery) => Effect.Effect<ReadonlyArray<OpenIssue>, RepoError>
   /** Closes an issue after recording its passing run. */
   readonly closeIssue: (issue: IssueRef) => Effect.Effect<void, RepoError>
@@ -728,13 +728,22 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
           "-f",
           "state=open",
           "-f",
-          "per_page=100"
+          "per_page=100",
+          "--paginate",
+          "--jq",
+          "tojson"
         ],
         stdin: ""
       })
-      return yield* OpenIssueFromWire.Collection.FromJson.decodeEffect(said).pipe(
-        Effect.mapError(RepoError.fromGhCodecError(step))
+      const pages = yield* Effect.forEach(
+        pageLines(said),
+        (line) =>
+          OpenIssueFromWire.Collection.FromJson.decodeEffect(line).pipe(
+            Effect.mapError(RepoError.fromGhCodecError(step))
+          ),
+        { concurrency: 1 }
       )
+      return A.flatten(pages)
     })
 
     const closeIssue: CiGitHubShape["closeIssue"] = Effect.fn("CiGitHub.closeIssue")(function* (
