@@ -239,6 +239,34 @@ const readDoc = (doc: ts.JSDoc) => readScopedBlock({ raw: doc.getText(), doc, mo
 
 const blockOf = (node: ts.Node) => O.map(A.last(A.filter(ts.getJSDocCommentsAndTags(node), ts.isJSDoc)), readDoc)
 
+/** A property written with a value in an object or a class: no other node can bind a member. */
+type WrittenProperty = ts.PropertyAssignment | ts.ShorthandPropertyAssignment | ts.PropertyDeclaration
+
+const isWrittenProperty = (node: ts.Node): node is WrittenProperty =>
+  ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node) || ts.isPropertyDeclaration(node)
+
+/** A node's children in visit order, its tokens left out: a token has no children and is no property. */
+const branchesOf = (node: ts.Node): ReadonlyArray<ts.Node> => {
+  const branches: Array<ts.Node> = []
+  ts.forEachChild(node, (child) => {
+    if (!ts.isToken(child)) branches.push(child)
+  })
+  return branches
+}
+
+// Many programs hold the same parsed file, and which properties it writes is a fact of its tree alone, so each tree is
+// walked once. The key is the tree, never its path: one path can be parsed in two modes. Whether a property binds a
+// dual depends on the files it imports, so that answer is kept by program and never here.
+const writtenProperties = new WeakMap<ts.SourceFile, ReadonlyArray<WrittenProperty>>()
+
+const propertiesIn = (source: ts.SourceFile): ReadonlyArray<WrittenProperty> => {
+  const known = writtenProperties.get(source)
+  if (known !== undefined) return known
+  const found = A.fromIterable(Iterable.filter(preorder<ts.Node>([source], branchesOf), isWrittenProperty))
+  writtenProperties.set(source, found)
+  return found
+}
+
 const programBindings = new WeakMap<ts.Program, ReturnType<typeof memberBindings>>()
 
 const memberBindings = ({
@@ -297,31 +325,13 @@ const memberBindings = ({
       declared({ type: checker.getTypeAtLocation(type), name: name.text, call: call.value })
     )
   }
-  const declarationsOf = (node: ts.Node): Iterable<readonly [ts.Declaration, ts.CallExpression]> => {
-    if (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) return objectDeclarations(node)
-    if (ts.isPropertyDeclaration(node)) return classDeclarations(node)
-    return Iterable.empty()
-  }
-  const childrenOf = (node: ts.Node): Iterable<ts.Node> => {
-    // TypeScript exposes child fields through callbacks. Keep its child arrays intact and in visit order.
-    const fields: Array<ReadonlyArray<ts.Node>> = []
-    ts.forEachChild(
-      node,
-      (child) => {
-        fields.push([child])
-      },
-      (children) => {
-        fields.push(children)
-      }
-    )
-    return Iterable.flatten(fields)
-  }
+  const declarationsOf = (node: WrittenProperty): Iterable<readonly [ts.Declaration, ts.CallExpression]> =>
+    ts.isPropertyDeclaration(node) ? classDeclarations(node) : objectDeclarations(node)
   const owned = Iterable.filter(
     sources,
     (source) => !source.isDeclarationFile && !Str.includes("/node_modules/")(source.fileName)
   )
-  const nodes = preorder<ts.Node>(owned, childrenOf)
-  return new WeakMap(Iterable.flatMap(nodes, declarationsOf))
+  return new WeakMap(Iterable.flatMap(Iterable.flatMap(owned, propertiesIn), declarationsOf))
 }
 
 /**
