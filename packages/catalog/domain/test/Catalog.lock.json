@@ -88,7 +88,7 @@
       },
       "Import.OnlyAnImportWithNothingInForceIsRemoved": {
         "kind": "transition",
-        "source": "({ before, after }) =>\n        !ImportState.guards.Removed(after) ||\n        ImportState.guards.Removed(before) ||\n        (ImportState.guards.Open(before) && before.inForce === 0 && before.standing === 0)"
+        "source": "({ before, after }) =>\n  !ImportState.guards.Removed(after)\n  || ImportState.guards.Removed(before)\n  || (ImportState.guards.Open(before)\n    && before.inForce === 0\n    && before.standing === 0\n    && before.tookBackAt === before.walkedAt)"
       },
       "Import.AnImportNeverChangesOrganization": {
         "kind": "transition",

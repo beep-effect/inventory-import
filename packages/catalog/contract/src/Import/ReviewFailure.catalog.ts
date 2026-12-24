@@ -95,6 +95,7 @@ export const reviewFailures = {
       "{$fileName} changed since your screen read it, so nothing was taken back. Look at it again, then take it back.",
     MovedRemove:
       "{$fileName} changed since your screen read it, so nothing was removed. Look at it again, then remove it.",
+    KeptDuringTakeBack: "This import is still being taken back. Remove it once that finishes.",
     KeptOpen: "{$fileName} has items in the system, so it stays with them. Nothing was removed.",
     KeptConfirmed: "{$fileName} was confirmed, so it stays with the items and results it wrote. Nothing was removed.",
     ChangedItem:
@@ -220,6 +221,13 @@ export const reviewFailures = {
       sourceHash: "c70d444bf240494680edf4c4737bdb8ebbf9e85f3c84b69c836a7a551ff05e2c",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
+      reviewed: false
+    }),
+    KeptDuringTakeBack: modelEntry({
+      text: "Esta importación todavía se está retirando. Elimínala cuando termine.",
+      sourceHash: "6b124092f0139b4cd33c1ee20c4998773a0cca3fdebdc5090fdd6b7f980325e5",
+      model: "openai/gpt-6.3-astra",
+      on: "2026-12-23",
       reviewed: false
     }),
     KeptOpen: modelEntry({

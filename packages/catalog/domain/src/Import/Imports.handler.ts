@@ -1725,6 +1725,7 @@ export const importsEndpoints = Effect.gen(function* () {
                 ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": payload.commandId })),
                 false
               ),
+            StillBeingTakenBack: () => Effect.fail(ImportKept.make({ detail: failure.KeptDuringTakeBack.make({}) })),
             // Logged with both where it was sent; D1's removal goes ahead.
             NotOpen: () => Effect.succeed(false),
             HasItemsInForce: () => Effect.succeed(false),

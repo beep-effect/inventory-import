@@ -371,14 +371,17 @@ export const ARemovedImportStaysRemoved: Rule = ({ before, after }) =>
   !ImportState.guards.Removed(before) || ImportState.guards.Removed(after)
 
 /**
- * An import is removed only while it is open, with no item in force and no confirm standing.
+ * An import is removed only while open, with no item in force, no confirm standing and no unfinished take-back.
  *
  * @category properties
  */
 export const OnlyAnImportWithNothingInForceIsRemoved: Rule = ({ before, after }) =>
   !ImportState.guards.Removed(after)
   || ImportState.guards.Removed(before)
-  || (ImportState.guards.Open(before) && before.inForce === 0 && before.standing === 0)
+  || (ImportState.guards.Open(before)
+    && before.inForce === 0
+    && before.standing === 0
+    && before.tookBackAt === before.walkedAt)
 
 /**
  * A staged import keeps the organization it was staged in.

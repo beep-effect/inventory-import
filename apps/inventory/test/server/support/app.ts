@@ -85,6 +85,8 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { TeamChannelWriterShape } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { TeamChannelSettingEmpty, TeamChannelWriter } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
+import type { HeldItemsShape } from "@inventory/catalog-domain/Item/HeldItems.port"
+import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemOriginsNone } from "@inventory/catalog-domain/Item/ItemOrigins.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
@@ -667,12 +669,15 @@ export const testAppAround = (around: Layer.Layer<ImportStore, never, StoreNeeds
  * the next `n` writes of `DraftRows` die once they are written, as a host that loses the answer of a batch D1 took
  * would, so the host hands the batch again. `groupRows` holds only `DraftRows`' batches that carry an act on a group's
  * rows (`GroupDecided`, in the group's stream); `draftWrites` counts every write `DraftRows` asked for. Everything else is
- * delivered as `ModelsInMemory` delivers it. Each call makes new gates, open.
+ * delivered as `ModelsInMemory` delivers it. A take-back signals `readingItems` on reaching its first read and waits
+ * at `takeBackRead` before reading the items to restore or remove. Each call makes new gates, open.
  */
 export const heldStores = () => {
   const draftRows = Latch.makeUnsafe(true)
   const groupRows = Latch.makeUnsafe(true)
   const batchesWritten = Latch.makeUnsafe(true)
+  const readingItems = Latch.makeUnsafe(false)
+  const takeBackRead = Latch.makeUnsafe(true)
   const failures = MutableRef.make(0)
   const lostAnswers = MutableRef.make(0)
   const asked = MutableRef.make(0)
@@ -743,7 +748,18 @@ export const heldStores = () => {
       return ImportBatchStore.of({ staged, confirmed, written, tookBack, walked })
     })
   )
-  const gated = Layer.merge(gatedDraftRows, gatedBatches).pipe(Layer.provide(CatalogStoresD1))
+  const gatedItems = Layer.effect(
+    HeldItems,
+    Effect.gen(function* () {
+      const real = yield* HeldItems
+      const ofImport: HeldItemsShape["ofImport"] = Effect.fn("HeldItems.ofImport")(
+        (key: Parameters<HeldItemsShape["ofImport"]>[0]) =>
+          readingItems.open.pipe(Effect.andThen(takeBackRead.await), Effect.andThen(real.ofImport(key)))
+      )
+      return HeldItems.of({ ofImport })
+    })
+  )
+  const gated = Layer.mergeAll(gatedDraftRows, gatedBatches, gatedItems).pipe(Layer.provide(CatalogStoresD1))
   const failWritten = (n: number): Effect.Effect<void> => Effect.sync(() => MutableRef.set(failures, n))
   const failDraftAfter = (n: number): Effect.Effect<void> => Effect.sync(() => MutableRef.set(lostAnswers, n))
   const draftWrites: Effect.Effect<number> = Effect.sync(() => MutableRef.get(asked))
@@ -752,6 +768,8 @@ export const heldStores = () => {
     draftRows,
     groupRows,
     batchesWritten,
+    readingItems,
+    takeBackRead,
     failWritten,
     failDraftAfter,
     draftWrites

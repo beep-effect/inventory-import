@@ -421,6 +421,7 @@ describe("ReopenImport and RemoveImport through their Apis", () => {
       | ConsistencyTimeout
       | NotOpen
       | ReviewMovedOn
+      | StillBeingTakenBack
       | HasItemsInForce
       | RpcClientError.RpcClientError
       | StorageUnavailable

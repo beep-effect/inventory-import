@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b03b8974d4c9d03dc517f2f328bb32561fdae76c94a50893ee81354fac9fc8b7",
+  "review_key": "similar-code:review:v1:c81b11a291df27ba45ea76dd9025715c93683c4f23da2d83dee007e5e3f1aa61",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "A group decision advances the change counter by one while the import stays open. Removal leaves Open, so that counter rule cannot establish the conditions for deletion."
+}
