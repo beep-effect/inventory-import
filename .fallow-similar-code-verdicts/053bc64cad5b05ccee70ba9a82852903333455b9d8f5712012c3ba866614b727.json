@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:053bc64cad5b05ccee70ba9a82852903333455b9d8f5712012c3ba866614b727",
+  "review_key": "similar-code:review:v1:462e40470b950ec64efc0a2c08a10cf155d794bc9e3da3546dbb0a9692e9e707",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "counted dispatches confirmations to confirmedCounts, which reconciles Created and Updated actions. A take-back instead reconciles Removed and Restored actions and splits Kept by the reason the item changed. Matching only a combined total would hide a wrong reason."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:66db899e0fa910d4b286bd4805524160c662dbf9be24df2a113a2e6b08887573",
+  "review_key": "similar-code:review:v1:3c3caa2011ab06fb5fc4d7f1ade4ac2e3e54060633799c9e188422c308e8c8ef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "signIn calls authRules with the site's settings, installs the D1 database and plugins, and guards the resulting request handler. authRules returns shared Better Auth options including account admission and cookie policy. It has no database binding or handler to guard."
+}
