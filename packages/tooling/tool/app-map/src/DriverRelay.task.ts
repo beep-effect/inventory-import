@@ -24,6 +24,7 @@ import { JsonValue } from "@beep/schema/Wire"
 import { DriverCommand } from "./DriverCommand.schema.ts"
 import { DriverEndpoint } from "./DriverEndpoint.schema.ts"
 import { driverPipe } from "./DriverPipe.task.ts"
+import type { DriverRelayShape } from "./DriverRelay.service.ts"
 import { DriverRelay } from "./DriverRelay.service.ts"
 
 const failure = "The capture stopped because the driver relay failed."
@@ -131,7 +132,7 @@ export const DriverRelayLive = Layer.effect(
   Effect.gen(function* () {
     const server = yield* HttpServer.HttpServer
     const origin = new URL(HttpServer.formatAddress(server.address))
-    const open = Effect.fn("DriverRelay.open")(function* (
+    const open: DriverRelayShape["open"] = Effect.fn("DriverRelay.open")(function* (
       context: BrowserContext
     ): Effect.fn.Return<
       { readonly endpoint: DriverEndpoint; readonly refused: Effect.Effect<never, string> },

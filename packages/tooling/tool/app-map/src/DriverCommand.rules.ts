@@ -8,6 +8,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { DriverCommand } from "./DriverCommand.schema.ts"
 
@@ -59,10 +60,11 @@ const contextArguments = (input: {
   if (method === "Target.disposeBrowserContext") return context
   // Downloads and new tabs may use the default context. Disposing it is never permitted.
   const destination: O.Option<S.JsonObject> = id === undefined ? O.some({}) : context
-  if (method === "Browser.setDownloadBehavior") return O.map(destination, (fields) => ({ ...fields, behavior: "deny" }))
+  if (method === "Browser.setDownloadBehavior")
+    return O.map(destination, (fields) => Struct.assign(fields, { behavior: "deny" }))
   if (method !== "Target.createTarget") return walkArguments(input.command)
   if (params["url"] !== "about:blank") return O.none()
-  return O.map(destination, (fields) => ({ ...fields, url: "about:blank" }))
+  return O.map(destination, (fields) => Struct.assign(fields, { url: "about:blank" }))
 }
 
 const drag = S.decodeUnknownOption(
@@ -84,5 +86,5 @@ const navigation = (params: S.JsonObject): O.Option<S.JsonObject> => {
   if (!P.isString(url)) return O.none()
   const parsed = URL.parse(url)
   if (parsed === null || !A.contains(["http:", "https:"], parsed.protocol)) return O.none()
-  return O.some({ ...params, url: parsed.href })
+  return O.some(Struct.assign(params, { url: parsed.href }))
 }
