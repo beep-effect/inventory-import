@@ -194,6 +194,7 @@
         "$TURBO_ROOT$/apps/**/package.json",
         "$TURBO_ROOT$/packages/**/package.json",
         "$TURBO_ROOT$/scratchpad/package.json",
+        "$TURBO_ROOT$/apps/inventory/cli/src/commands/Journey/*.command.ts",
         "src/**",
         "!$TURBO_ROOT$/**/node_modules/**"
       ],

@@ -191,6 +191,16 @@ const namedByTable = A.flatMap(partitions, (partition) =>
 const unnamed = ["//#format:check", "@beep/repo-cli#words:check"]
 const documentationLaw = "@beep/repo-cli#doc-ledgers:check"
 const laws: ReadonlyArray<string> = [...unnamed, ...namedByTable, documentationLaw]
+const journeys: ReadonlyArray<string> = [
+  "TwoReviewers",
+  "ApiReference",
+  "BrowserAccounts",
+  "Username",
+  "BrowserHandoff",
+  "ImportSeries",
+  "GridKeys",
+  "UiVerification"
+]
 
 const changeOf = (changedFiles: ReadonlyArray<string>) =>
   ChangeRead.cases.Read.make({ base: "0123456789abcdef", packages, taskReads: [], changedFiles })
@@ -251,14 +261,14 @@ describe("the partition table", () => {
   })
 
   it("holds each unit of work of the fixture repository once", () => {
-    const findings = partitionFindings({ packages, laws, table: partitions })
+    const findings = partitionFindings({ packages, laws, journeys, table: partitions })
     expect(findings).toHaveLength(1)
     expect(A.every(findings, CiPartitionsFinding.guards.Held)).toBe(true)
   })
 
   it("refuses a table with a package's partition removed, naming its tasks", () => {
     const table = A.filter(partitions, (partition) => partition.id !== "web")
-    const findings = partitionFindings({ packages, laws, table })
+    const findings = partitionFindings({ packages, laws, journeys, table })
     expect(A.head(findings).pipe(O.exists(CiPartitionsFinding.guards.Refused))).toBe(true)
     const missing = A.filter(findings, CiPartitionsFinding.guards.Missing)
     expect(A.map(missing, (finding) => finding.unit)).toEqual([
@@ -283,7 +293,7 @@ describe("the partition table", () => {
           )
         : partition
     )
-    const twice = A.filter(partitionFindings({ packages, laws, table }), CiPartitionsFinding.guards.Twice)
+    const twice = A.filter(partitionFindings({ packages, laws, journeys, table }), CiPartitionsFinding.guards.Twice)
     expect(A.map(twice, (finding) => finding.unit)).toEqual([
       "@inventory/catalog-web#check",
       "@inventory/catalog-web#lint",
@@ -294,7 +304,7 @@ describe("the partition table", () => {
 
   it("refuses a set of the app's slow tests left out, and a name no workspace has", () => {
     const table = A.filter(partitions, (partition) => partition.id !== "slow-app-first")
-    const missing = A.filter(partitionFindings({ packages, laws, table }), CiPartitionsFinding.guards.Missing)
+    const missing = A.filter(partitionFindings({ packages, laws, journeys, table }), CiPartitionsFinding.guards.Missing)
     expect(missing).toEqual([
       CiPartitionsFinding.cases.Missing.make({
         unit: "@inventory/app#test:slow",
@@ -305,12 +315,101 @@ describe("the partition table", () => {
       partitionFindings({
         packages: A.filter(packages, (one) => one.name !== "@inventory/ontology"),
         laws,
+        journeys,
         table: partitions
       }),
       CiPartitionsFinding.guards.UnknownName
     )
     expect(unknown).toEqual([
       CiPartitionsFinding.cases.UnknownName.make({ partition: "reason", name: "@inventory/ontology" })
+    ])
+  })
+
+  it("refuses a browser journey held by no partition, held by two, or absent from disk, and ignores local-only ones", () => {
+    const withLocalOnly = partitionFindings({
+      packages,
+      laws,
+      journeys: [...journeys, "ImportSample"],
+      table: partitions
+    })
+    expect(withLocalOnly).toHaveLength(1)
+    expect(A.every(withLocalOnly, CiPartitionsFinding.guards.Held)).toBe(true)
+
+    const unassigned = A.filter(
+      partitionFindings({ packages, laws, journeys: [...journeys, "UnheldJourney"], table: partitions }),
+      CiPartitionsFinding.guards.Missing
+    )
+    expect(unassigned).toEqual([CiPartitionsFinding.cases.Missing.make({ unit: "journey:UnheldJourney", held: [] })])
+
+    const droppedTable = A.map(partitions, (partition) =>
+      partition.id === "two-reviewers"
+        ? Partition.make(
+            Struct.assign(partition, {
+              work: PartitionWork.cases.Journeys.make({ journeys: ["TwoReviewers"], extras: [] })
+            })
+          )
+        : partition
+    )
+    const dropped = A.filter(
+      partitionFindings({ packages, laws, journeys, table: droppedTable }),
+      CiPartitionsFinding.guards.Missing
+    )
+    expect(dropped).toEqual([CiPartitionsFinding.cases.Missing.make({ unit: "journey:Username", held: [] })])
+
+    const duplicatedTable = A.map(partitions, (partition) =>
+      partition.id === "journeys-second"
+        ? Partition.make(
+            Struct.assign(partition, {
+              work: PartitionWork.cases.Journeys.make({
+                journeys: ["ImportSeries", "ApiReference", "Username"],
+                extras: []
+              })
+            })
+          )
+        : partition
+    )
+    const duplicated = A.filter(
+      partitionFindings({ packages, laws, journeys, table: duplicatedTable }),
+      CiPartitionsFinding.guards.Twice
+    )
+    expect(duplicated).toEqual([
+      CiPartitionsFinding.cases.Twice.make({
+        unit: "journey:Username",
+        held: ["two-reviewers", "journeys-second"]
+      })
+    ])
+
+    const doubleGridTable = A.map(partitions, (partition) =>
+      partition.id === "slow-grid" && PartitionWork.guards.Turbo(partition.work)
+        ? Partition.make(
+            Struct.assign(partition, {
+              work: PartitionWork.cases.Turbo.make(Struct.assign(partition.work, { extras: ["DataGrid"] as const }))
+            })
+          )
+        : partition
+    )
+    const doubleGrid = A.filter(
+      partitionFindings({ packages, laws, journeys, table: doubleGridTable }),
+      CiPartitionsFinding.guards.Twice
+    )
+    expect(doubleGrid).toEqual([
+      CiPartitionsFinding.cases.Twice.make({
+        unit: "journey:GridKeys",
+        held: ["slow-grid", "journeys-third"]
+      })
+    ])
+
+    const missingOnDisk = A.filter(
+      partitionFindings({
+        packages,
+        laws,
+        journeys: A.filter(journeys, (name) => name !== "Username"),
+        table: partitions
+      }),
+      CiPartitionsFinding.guards.UnknownName
+    )
+    expect(missingOnDisk).toEqual([
+      CiPartitionsFinding.cases.UnknownName.make({ partition: "two-reviewers", name: "Username" })
     ])
   })
 })
@@ -402,6 +501,7 @@ describe("the root laws' partitions", () => {
       partitionFindings({
         packages,
         laws,
+        journeys,
         table: named({
           id: "laws-heavy",
           names: [
@@ -424,12 +524,15 @@ describe("the root laws' partitions", () => {
     ])
     const withoutRest = A.filter(partitions, (partition) => partition.id !== "laws-root")
     const missing = A.filter(
-      partitionFindings({ packages, laws, table: withoutRest }),
+      partitionFindings({ packages, laws, journeys, table: withoutRest }),
       CiPartitionsFinding.guards.Missing
     )
     expect(A.map(missing, (finding) => finding.unit)).toEqual(unnamed)
     const gone = named({ id: "laws-ledgers", names: ["@beep/repo-cli#ledger-laws:check", "@beep/repo-cli#gone:check"] })
-    const unknown = A.filter(partitionFindings({ packages, laws, table: gone }), CiPartitionsFinding.guards.UnknownName)
+    const unknown = A.filter(
+      partitionFindings({ packages, laws, journeys, table: gone }),
+      CiPartitionsFinding.guards.UnknownName
+    )
     expect(unknown).toEqual([
       CiPartitionsFinding.cases.UnknownName.make({ partition: "laws-ledgers", name: "@beep/repo-cli#gone:check" })
     ])
