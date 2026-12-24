@@ -39,7 +39,7 @@ export const confirmTwice = Effect.fn("confirmTwice")(function* <R = never>(inpu
   readonly client: Client
   readonly table: StagedTable
   readonly acting: Acting
-  /** Hosted tests wait for model completion between presses. The twins expose no model client. */
+  /** The D1 tests wait for model completion between presses. The twin test passes neither callback. */
   readonly wait?: {
     readonly written: (importId: ImportId) => Effect.Effect<void, never, R>
     readonly takenBack: (importId: ImportId) => Effect.Effect<unknown, never, R>
