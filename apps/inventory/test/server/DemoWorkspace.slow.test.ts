@@ -136,52 +136,47 @@ const reviewSite = Effect.gen(function* () {
 
 it.live(
   "founds distinct reviewer workspaces and reopens the first one through its real session",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-    const services = yield* TestDatabase.pipe(
-      Layer.merge(
-        settingsLayer({
-          ...testSettings,
-          BETTER_AUTH_URL: site.origin,
-          PWNED_PASSWORD_CHECK: "false"
-        })
-      ),
-      Layer.build
-    )
-    const { invitations, open, spend, auth } = yield* reviewSite.pipe(Effect.provideContext(services))
-    const first = yield* AccountEmail.decodeEffect("delivered+amber@resend.dev")
-    const second = yield* AccountEmail.decodeEffect("delivered+blue@resend.dev")
-    const issuerId = UserId.make("user_demo_operator")
-    yield* invitations.issue({ email: first, issuerId })
-    const amber = yield* open(true)
-    yield* invitations.issue({ email: second, issuerId })
-    const blue = yield* open(true)
-    expect(blue.organizationId).not.toBe(amber.organizationId)
-    expect(blue.id).not.toBe(amber.id)
-    yield* invitations.request(first)
-    const returning = yield* open(false)
-    expect(Member.key(returning)).toBe(Member.key(amber))
+  Effect.fnUntraced(
+    function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const services = yield* Layer.build(TestDatabase)
+      const { invitations, open, spend, auth } = yield* reviewSite.pipe(Effect.provideContext(services))
+      const first = yield* AccountEmail.decodeEffect("delivered+amber@resend.dev")
+      const second = yield* AccountEmail.decodeEffect("delivered+blue@resend.dev")
+      const issuerId = UserId.make("user_demo_operator")
+      yield* invitations.issue({ email: first, issuerId })
+      const amber = yield* open(true)
+      yield* invitations.issue({ email: second, issuerId })
+      const blue = yield* open(true)
+      expect(blue.organizationId).not.toBe(amber.organizationId)
+      expect(blue.id).not.toBe(amber.id)
+      yield* invitations.request(first)
+      const returning = yield* open(false)
+      expect(Member.key(returning)).toBe(Member.key(amber))
 
-    const request = DepartureRequest.make({ organizationId: blue.organizationId, slug: blue.organizationId })
-    const stores = yield* Drizzle.layer.pipe(
-      Layer.merge(OrganizationRecordsD1),
-      Layer.build,
-      Effect.provideContext(services)
-    )
-    const closed = yield* Context.get(stores, OrganizationRecords).close(request)
-    expect(closed).toBe(true)
-    const context = Context.merge(services, stores)
-    const sweep = yield* accessDeparture.pipe(Effect.provideContext(context))
-    const claim = yield* departureRun.pipe(Effect.provideContext(context))
-    const swept = yield* claim({ request, execute: ({ holder }) => sweep({ request, holder, children: [] }) })
-    assertSome(swept, 0)
-    yield* invitations.request(second)
-    const signedIn = yield* spend
-    expect(signedIn.status).toBe(200)
-    const receipt: unknown = yield* Effect.promise(() => signedIn.json())
-    expect(receipt).toEqual({ accountOnly: true })
-    const cookie = Cookies.toCookieHeader(Cookies.fromSetCookie(signedIn.headers.getSetCookie()))
-    const account = yield* auth.session(new globalThis.Headers({ cookie })).pipe(Effect.flatMap(Effect.fromOption))
-    assertNone(account.activeOrganizationId)
-  }),
+      const request = DepartureRequest.make({ organizationId: blue.organizationId, slug: blue.organizationId })
+      const stores = yield* Drizzle.layer.pipe(
+        Layer.merge(OrganizationRecordsD1),
+        Layer.build,
+        Effect.provideContext(services)
+      )
+      const closed = yield* Context.get(stores, OrganizationRecords).close(request)
+      expect(closed).toBe(true)
+      const context = Context.merge(services, stores)
+      const sweep = yield* accessDeparture.pipe(Effect.provideContext(context))
+      const claim = yield* departureRun.pipe(Effect.provideContext(context))
+      const swept = yield* claim({ request, execute: ({ holder }) => sweep({ request, holder, children: [] }) })
+      assertSome(swept, 0)
+      yield* invitations.request(second)
+      const signedIn = yield* spend
+      expect(signedIn.status).toBe(200)
+      const receipt: unknown = yield* Effect.promise(() => signedIn.json())
+      expect(receipt).toEqual({ accountOnly: true })
+      const cookie = Cookies.toCookieHeader(Cookies.fromSetCookie(signedIn.headers.getSetCookie()))
+      const account = yield* auth.session(new globalThis.Headers({ cookie })).pipe(Effect.flatMap(Effect.fromOption))
+      assertNone(account.activeOrganizationId)
+    },
+    // The model reads the site's signing secret when verdictOf checks each cookie.
+    Effect.provide(settingsLayer({ ...testSettings, BETTER_AUTH_URL: site.origin, PWNED_PASSWORD_CHECK: "false" }))
+  ),
   120_000
 )

@@ -20,8 +20,10 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -40,17 +42,20 @@ import type * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as Socket from "effect/socket/Socket"
 
-import { isCaughtUp, isEvent } from "@alchemy.run/domain/Read"
+import * as Aggregate from "@alchemy.run/domain/Aggregate"
+import { isCaughtUp } from "@alchemy.run/domain/Read"
 import { createTestHarness } from "wrangler"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ActCounted from "@inventory/catalog-domain/Import/events/ActCounted.event"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { App } from "../../cli/src/App.service.ts"
 import { Journey } from "../../cli/src/commands/Journey/Journey.service.ts"
@@ -188,26 +193,47 @@ const following = Effect.fn("following")(function* (input: {
 }): Effect.fn.Return<Following, never, Scope.Scope | HttpClient.HttpClient> {
   const { origin, person, importId } = input
   const reads = yield* liveReads({ origin, ...person })
-  const opened = yield* Queue.unbounded<string>()
+  const opened = yield* Deferred.make<string>()
+  const caughtUp = yield* Deferred.make<void>()
   const acts = yield* Queue.unbounded<string>()
-  yield* reads.ImportStatus.watch(importId).pipe(
-    Stream.runForEach(({ state }) => (P.isNotNull(state) ? Queue.offer(opened, state.status) : Effect.void)),
+  const statusReader = yield* reads.ImportStatus.watch(importId).pipe(
+    Stream.runForEach(({ state }) => (P.isNotNull(state) ? Deferred.succeed(opened, state.status) : Effect.void)),
     Effect.forkScoped
   )
-  yield* reads.ImportActs.events(importId).pipe(
-    Stream.runForEach((frame) =>
-      isEvent(frame)
-        ? Effect.when(
-            Queue.offer(acts, ActCounted.Event.is(frame.event) ? frame.event.step : ""),
-            Effect.succeed(ActCounted.Event.is(frame.event))
-          )
-        : Effect.when(Queue.offer(opened, "caught up"), Effect.succeed(isCaughtUp(frame)))
-    ),
+  const actsReader = yield* reads.ImportActs.events(importId).pipe(
+    Stream.runForEach((frame) => {
+      if (isCaughtUp(frame)) return Deferred.succeed(caughtUp, undefined)
+      if (ActCounted.Event.is(frame.event)) return Queue.offer(acts, frame.event.step)
+      return Effect.void
+    }),
     Effect.forkScoped
   )
-  const first = yield* Queue.takeN(opened, 2).pipe(Effect.timeout("20 seconds"), Effect.orDie)
-  expect(A.contains(first, "Open") && A.contains(first, "caught up")).toBe(true)
-  const steps: Following["steps"] = (count) => Queue.takeN(acts, count).pipe(Effect.timeout("20 seconds"), Effect.orDie)
+  // A refused or closed read cannot offer another frame. Surface its exit even if the other socket stays open.
+  const ended = Effect.raceFirst(
+    Fiber.join(statusReader).pipe(Effect.as("ImportStatus")),
+    Fiber.join(actsReader).pipe(Effect.as("ImportActs"))
+  ).pipe(Effect.flatMap((read) => Effect.die(Invariant.make({ message: `${person.id}'s ${read} closed early` }))))
+  const waitingFor =
+    (frame: string) =>
+    <A>(take: Effect.Effect<A>) =>
+      take.pipe(
+        Effect.raceFirst(ended),
+        Effect.timeoutOrElse({
+          duration: "20 seconds",
+          orElse: () =>
+            Effect.die(Invariant.make({ message: `${person.id} did not receive ${frame} within 20 seconds` }))
+        }),
+        Effect.orDie
+      )
+  const [first] = yield* Effect.all(
+    [
+      Deferred.await(opened).pipe(waitingFor("the initial ImportStatus")),
+      Deferred.await(caughtUp).pipe(waitingFor("ImportActs caught up"))
+    ],
+    { concurrency: 2 }
+  )
+  expect(first).toBe("Open")
+  const steps: Following["steps"] = (count) => Queue.takeN(acts, count).pipe(waitingFor(`${count} ActCounted events`))
   return { steps }
 })
 
@@ -222,7 +248,7 @@ const decided = Effect.fn("decided")(function* (input: {
   const member = yield* CatalogMemberApi.clientHttp(`${origin}/api/model/catalog/member`)
   const flags = yield* FlagsText.encodeEffect(RowDecision.fromFlags({ accepted: ["unitCost"] })).pipe(Effect.orDie)
   const step = `accept-${row}`
-  yield* member
+  const receipt = yield* member
     .DecideRow(
       {
         importId,
@@ -243,6 +269,12 @@ const decided = Effect.fn("decided")(function* (input: {
       { headers: person.headers }
     )
     .pipe(Effect.orDie)
+  // Staging is the first commit. A later commit on that same stream must reach DraftRows and both sockets.
+  const stream = Aggregate.streamOf(Import.ref(importId))
+  expect(
+    A.some(receipt.commits, (commit) => commit.stream === stream && commit.version > 1),
+    step
+  ).toBe(true)
   return step
 })
 
