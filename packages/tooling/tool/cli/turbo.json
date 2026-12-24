@@ -26,20 +26,6 @@
       ],
       "outputs": []
     },
-    "companion-links:check": {
-      "dependsOn": ["@inventory/patches#patches:installed"],
-      "cache": false,
-      "inputs": [
-        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
-        "$TURBO_ROOT$/**/tsconfig*.json",
-        "$TURBO_ROOT$/**/package.json",
-        "$TURBO_ROOT$/bun.lock",
-        "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/.claude/worktrees/**",
-        "src/**"
-      ],
-      "outputs": []
-    },
     // No type assertion is written (oxlint, `.oxlintrc.assertions.jsonc`, from the root), and its lists only shrink
     // (`beep laws assertions`).
     "assertions:check": {
@@ -284,6 +270,20 @@
         "src/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
+      ],
+      "outputs": []
+    },
+    "companion-links:check": {
+      "dependsOn": ["@inventory/patches#patches:installed"],
+      "cache": false,
+      "inputs": [
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/**/tsconfig*.json",
+        "$TURBO_ROOT$/**/package.json",
+        "$TURBO_ROOT$/bun.lock",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "src/**"
       ],
       "outputs": []
     },

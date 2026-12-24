@@ -100,6 +100,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `clones` | fallow dupes finds no clone group in the repository | own |
 | `collections` | Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set | offered to beep-effect |
 | `comment-paths` | No comment names a repository path: code is named in backticks or linked with {@link} | offered to beep-effect |
+| `companion-links` | Checks both directions of every workspace companion pair | offered to beep-effect |
 | `component-names` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem | own |
 | `configs` | Type-check the root configuration files, verify Effect diagnostics across the repository and keep the DOM library out of the Workers | own |
 | `conflict-markers` | No line of a merge conflict is left in any file git would commit | offered to the kit |

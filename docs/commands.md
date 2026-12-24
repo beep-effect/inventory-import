@@ -450,6 +450,7 @@ The repository's rules over its own source
 | `bun run beep laws clones` | fallow dupes finds no clone group in the repository: each group is consolidated into one shared implementation, or, where a trace shows the copies must stay apart, given a reasoned duplicates.ignore entry in .fallowrc.jsonc |
 | `bun run beep laws collections` | Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set, as a value or as a type, in any code file |
 | `bun run beep laws comment-paths` | No comment names a repository path, ours or upstream: code is named in backticks or linked with `{@link}` (`docs/laws.md`) |
+| `bun run beep laws companion-links` | Reads the current workspace and rejects missing links between schemas and their Encoded types, including unchanged pairs |
 | `bun run beep laws component-names` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem (`docs/standards/building-screens.md`) |
 | `bun run beep laws configs` | Type-check the root configuration files and verify Effect diagnostics across the repository. It also lists what each project compiles and refuses a Worker's project (one that reads `@cloudflare/workers-types`) that loads the browser's DOM library without declaring it, naming the file that brings it in: `document` would pass its type-check and fail when the Worker runs. `tsconfig.config.json`, the configuration files Node runs, is the one exemption. |
 | `bun run beep laws conflict-markers` | No line of a merge conflict is left in any file git would commit, a Markdown code block excepted |
@@ -466,7 +467,6 @@ The repository's rules over its own source
 | `bun run beep laws doc-categories` | Checks written and generated roles and twins with additional prose, with no place allowed |
 | `bun run beep laws doc-findings` | Reads the package's cached documentation model once and writes each documentation law's findings beside it (`.data/docs/<law>.json`), as `laws <law> --local` does for one law; each law prints under its own name, and the run fails when any of them could not extract. It is each package's `doc-findings` task, which `laws doc-ledgers` checks, with no place allowed |
 | `bun run beep laws doc-layout` | Each doc block orders its sections and gives each example one titled TypeScript fence, with no place allowed |
-| `bun run beep laws companion-links` | Reads the current workspace and rejects missing links between schemas and their Encoded types, including unchanged pairs |
 | `bun run beep laws doc-ledgers` | Checks the cached package findings of the selected documentation laws: no documentation law has a ledger, so any place found fails the check |
 | `bun run beep laws doc-links` | Every documentation link resolves and each see tag says why to follow it, with no place allowed |
 | `bun run beep laws doc-overloads` | A dual documents its shared behavior and each calling form, with no place allowed |
