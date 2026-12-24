@@ -7,11 +7,18 @@
 import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
 import * as SqlClient from "effect/sql/SqlClient"
+import * as TestClock from "effect/testing/TestClock"
 
-import type { D1 } from "@beep/d1/D1"
+import type { D1Shape } from "@beep/d1/D1"
+import { D1 } from "@beep/d1/D1"
+import { D1Error } from "@beep/d1/D1Error"
 import type { Drizzle } from "@beep/d1/Drizzle"
 
 import { OrganizationRecordsD1, departureRun } from "@inventory/access-host/OrganizationRecordsD1"
@@ -25,6 +32,61 @@ const prairie = OrganizationId.make("org_prairie")
 const north = OrganizationId.make("org_northline")
 const request = DepartureRequest.make({ organizationId: prairie, slug: prairie })
 const wrong = DepartureRequest.make({ organizationId: prairie, slug: north })
+
+layer(database, { timeout: "60 seconds" })("Unconfirmed directory write", (it) => {
+  it.effect(
+    "returns the stored result but keeps its stream when all three attempts to remember it fail",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      Layer.Success<typeof database> | Scope.Scope
+    > {
+      const db = yield* D1
+      const started = yield* Deferred.make<void>()
+      let attempts = 0
+      const run: D1Shape["run"] = (query) =>
+        Effect.suspend(() => {
+          attempts += 1
+          if (attempts === 1) return db.run(query)
+          return Deferred.succeed(started, undefined).pipe(
+            Effect.andThen(
+              Effect.fail(D1Error.make({ stage: "Execute", statement: 0, cause: "Directory unavailable" }))
+            )
+          )
+        })
+      const directory = yield* Layer.build(OrganizationRecordsD1).pipe(
+        Effect.provideService(D1, { run, batch: db.batch })
+      )
+      const records = Context.get(directory, OrganizationRecords)
+      const key = OrganizationRecordKey.make({ organizationId: prairie, aggregate: "Allowance", instance: prairie })
+      const stream = `Allowance/${prairie}`
+      const writing = yield* records
+        .write({
+          organizationId: prairie,
+          reads: [stream],
+          run: Effect.succeed("stored"),
+          addresses: () => [key]
+        })
+        .pipe(Effect.forkChild)
+      yield* Deferred.await(started)
+      yield* TestClock.adjust("1 second")
+      const stored = yield* Fiber.join(writing)
+      assertSome(stored, "stored")
+      expect(attempts).toBe(4)
+      const sql = yield* SqlClient.SqlClient
+      const tickets = yield* sql`SELECT stream FROM organizationWriter WHERE organizationId=${prairie}`.pipe(
+        Effect.orDie
+      )
+      const addresses = yield* sql`SELECT instance FROM organizationRecord WHERE organizationId=${prairie}`.pipe(
+        Effect.orDie
+      )
+      expect(tickets).toEqual([{ stream }])
+      expect(addresses).toEqual([])
+      const closed = yield* records.close(request)
+      expect(closed).toBe(false)
+    })
+  )
+})
 
 layer(OrganizationRecordsD1.pipe(Layer.provideMerge(database)), { timeout: "60 seconds" })(
   "OrganizationRecords",
