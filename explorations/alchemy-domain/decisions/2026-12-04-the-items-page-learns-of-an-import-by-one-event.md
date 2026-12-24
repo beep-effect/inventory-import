@@ -12,6 +12,8 @@ options:
 recommended: "One event per import"
 answer: "One event per import"
 decides: goals/alchemy-domain-uptake#4
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-24-every-open-items-page-reads-again-after-an-import#no view keyed by organization is built"
 ---
 
 **Decision:** web-32, in move 4. An import can add or remove items over several minutes. How does the Items page stay
