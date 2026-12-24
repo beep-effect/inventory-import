@@ -14,6 +14,7 @@ answer: "Build docs:model in one shared TypeScript pass"
 decides: goals/ci-plan#4
 superseded_by:
   - "explorations/ci-sharding/decisions/2026-12-24-companion-runner#declining a second runner for the companion comparison"
+  - "explorations/ci-sharding/decisions/2026-12-24-one-process-checks-every-packages-documentation#a cache entry for each package"
 ---
 
 Benjamin chose "Build docs:model in one shared TypeScript pass"; the agent recommended the same.
