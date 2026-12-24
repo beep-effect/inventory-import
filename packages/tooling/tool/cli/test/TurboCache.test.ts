@@ -553,6 +553,31 @@ layer(here)("turbo's results, shared between machines", (it) => {
     })
   )
 
+  it.effect(
+    "keeps the inputs that can break a law beside ignored examples and scratch dependencies",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      const cli = A.findFirst(files, (config) => config.file === "packages/tooling/tool/cli/turbo.json").pipe(
+        O.getOrThrow
+      ).decoded
+      const inputs = (task: string) => cli.tasks[task]?.inputs.pipe(O.getOrThrow)
+      for (const task of ["patches:prove", "lockfile:check"]) {
+        expect(inputs(task)).toContain("$TURBO_ROOT$/packages/patches/**")
+        expect(inputs(task)).toContain("!$TURBO_ROOT$/packages/patches/test/doc-examples/empty.txt")
+      }
+      expect(inputs("lockfile:check")).toContain("$TURBO_ROOT$/packages/**/package.json")
+      for (const task of ["tags:check", "fallow-projects:check"]) {
+        expect(inputs(task)).toContain("!$TURBO_ROOT$/scratchpad/**/node_modules/**")
+        expect(inputs(task)).toContain("$TURBO_ROOT$/**/.gitignore")
+      }
+      expect(inputs("tags:check")).toContain("$TURBO_ROOT$/packages/**/test/**/*.{ts,tsx}")
+      expect(inputs("fallow-projects:check")).toContain("$TURBO_ROOT$/**/tsconfig.*.json")
+      for (const task of ["tags:check", "process-exits:check", "conflict-markers:check", "keys:check"]) {
+        expect(inputs(task)).toContain("!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts")
+      }
+    })
+  )
+
   // The cached laws keep their own inputs for direct runs. A code law reads the code git would commit, the kit's
   // manifests and the ignore files that decide what git lists; a law that reads any file's name or existence names
   // every file. Each waits for the CLI's `transit`, which folds in the kit and libraries it imports.
@@ -608,6 +633,8 @@ layer(here)("turbo's results, shared between machines", (it) => {
             : ["$TURBO_ROOT$/**"]
         )
       )
+      if (reads === "code" || law === "scripts")
+        expect(inputs).toContain("!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts")
       // Only the twenty identical tasks move into the shared run.
       expect(LedgerLaw.literals).not.toContain(law)
       const run = yield* lawTasks()

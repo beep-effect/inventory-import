@@ -557,6 +557,7 @@ describe("patches prove", () => {
       const lines = yield* inTree(
         two(header("1.0.0", {}) + otherDiff("x", "y"), {
           "node_modules/left/other.js": otherSays("y"),
+          "packages/patches/test/doc-examples/empty.txt": "",
           "packages/patches/test/left/SaysB.test.ts": expects("b", {})
         }),
         proved

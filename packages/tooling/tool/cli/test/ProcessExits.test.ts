@@ -187,6 +187,8 @@ process.exitCode = 2
       const exits = `${header}process.exit(1)\n`
       const said = yield* inTree(
         {
+          ".gitignore": "**/test/doc-examples/\n",
+          "packages/x/test/doc-examples/Example.1.ts": exits,
           ".agents/skills/shadcn/scripts/coverage.mjs": exits,
           ".agents/skills/design-taste-frontend/scripts/draw.mjs": exits,
           ".agents/skills/extract-taste/measure.mjs": exits,
@@ -200,6 +202,7 @@ process.exitCode = 2
           return A.join(printed(render(processExitsSentence)(found)), "\n")
         })
       )
+      expect(said).not.toContain("doc-examples")
       expect(said).toContain("err: .agents/skills/our-own/scripts/run.ts:6")
       expect(
         A.filter(

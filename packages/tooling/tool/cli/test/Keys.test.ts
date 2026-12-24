@@ -32,7 +32,11 @@ describe("laws keys", () => {
     "names the file and line of a new file that holds one, and never the string",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
-        { "src/a.ts": `export const one = 1\nexport const k = "${keyShaped}"\n` },
+        {
+          ".gitignore": "**/test/doc-examples/\n",
+          "packages/x/test/doc-examples/Example.1.ts": keyShaped,
+          "src/a.ts": `export const one = 1\nexport const k = "${keyShaped}"\n`
+        },
         inRepository
       )
       expect(report.failed).toBe(true)
