@@ -13,7 +13,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { and, asc, eq, exists, notExists, sql } from "drizzle-orm"
+import { and, asc, eq, exists, isNull, notExists, sql } from "drizzle-orm"
 
 import { D1, NoRows } from "@beep/d1/D1"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
@@ -27,7 +27,7 @@ import {
   OrganizationRecords,
   OwnedAggregate
 } from "@inventory/kernel/OrganizationRecords"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { organization } from "./Organization.table.ts"
 import { organizationDeparture } from "./OrganizationDeparture.table.ts"
@@ -60,6 +60,7 @@ const beginAt = (trial: boolean) =>
               organizationId: organization.id,
               slug: sql<string>`${request.slug}`.as("slug"),
               running: sql<number>`0`.as("running"),
+              repositoryId: sql<null>`NULL`.as("repositoryId"),
               recorded: sql<number>`0`.as("recorded")
             })
             .from(organization)
@@ -104,13 +105,13 @@ export const departureRun = Effect.gen(function* () {
     and(eq(organizationDeparture.organizationId, request.organizationId), eq(organizationDeparture.slug, request.slug))
   const take = yield* Drizzle.statement({
     Request: DepartureRequest,
-    Result: S.Array(S.Struct({ recorded: S.Literals([0, 1]) })),
+    Result: S.Array(S.Struct({ recorded: S.Literals([0, 1]), repositoryId: S.OptionFromNullOr(S.NonEmptyString) })),
     build: ({ db, request }) =>
       db
         .update(organizationDeparture)
         .set({ running: 1 })
         .where(and(matches(request), eq(organizationDeparture.running, 0)))
-        .returning({ recorded: organizationDeparture.recorded })
+        .returning({ recorded: organizationDeparture.recorded, repositoryId: organizationDeparture.repositoryId })
   })
   const update = (fields: { readonly running: 0 } | { readonly recorded: 1 }) =>
     Drizzle.statement({
@@ -122,6 +123,16 @@ export const departureRun = Effect.gen(function* () {
           .set(fields)
           .where(and(matches(request), eq(organizationDeparture.running, 1)))
     })
+  const pin = yield* Drizzle.statement({
+    Request: S.Struct({ request: DepartureRequest, repositoryId: S.NonEmptyString }),
+    Result: S.Array(S.Struct({ repositoryId: S.NonEmptyString })),
+    build: ({ db, request: { request, repositoryId } }) =>
+      db
+        .update(organizationDeparture)
+        .set({ repositoryId })
+        .where(and(matches(request), eq(organizationDeparture.running, 1), isNull(organizationDeparture.repositoryId)))
+        .returning({ repositoryId: organizationDeparture.repositoryId })
+  })
   const save = yield* update({ recorded: 1 })
   const release = yield* update({ running: 0 })
   return <Value, E, R>({
@@ -131,6 +142,8 @@ export const departureRun = Effect.gen(function* () {
     readonly request: DepartureRequest
     readonly execute: (step: {
       readonly recorded: boolean
+      readonly repositoryId: O.Option<string>
+      readonly saveRepository: (repositoryId: string) => Effect.Effect<void, StorageUnavailable>
       readonly checkpoint: Effect.Effect<void, StorageUnavailable>
     }) => Effect.Effect<Value, E, R>
   }): Effect.Effect<O.Option<Value>, E | StorageUnavailable, R> =>
@@ -142,6 +155,16 @@ export const departureRun = Effect.gen(function* () {
           : Effect.asSome(
               execute({
                 recorded: claimed.value.recorded === 1,
+                repositoryId: claimed.value.repositoryId,
+                saveRepository: (repositoryId) =>
+                  run(pin({ request, repositoryId })).pipe(
+                    writeRefused("OrganizationRecords.pin"),
+                    Effect.flatMap((rows) =>
+                      A.isReadonlyArrayNonEmpty(rows) && rows[0].repositoryId === repositoryId
+                        ? Effect.void
+                        : Effect.fail(StorageUnavailable.make({ during: "Write" }))
+                    )
+                  ),
                 checkpoint: run(save(request)).pipe(writeRefused("OrganizationRecords.save"), Effect.asVoid)
               })
             ),

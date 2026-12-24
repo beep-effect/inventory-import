@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "a7e63dbe-e2fd-4254-bd64-030e0d5ff911",
+  "id": "b5c3dabf-575a-4d34-a02e-08ed942aee11",
   "prevIds": [
     "d2691ec6-a922-4678-87e2-e717a1555792"
   ],
@@ -2431,6 +2431,16 @@
       "name": "running",
       "type": "integer",
       "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "organizationDeparture",
+      "name": "repositoryId",
+      "type": "text",
+      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -10934,6 +10944,12 @@
       "table": "organizationDeparture",
       "name": "organizationDeparture_running_encoded",
       "value": "typeof(\"running\") = 'integer' AND \"running\" IN (0, 1)",
+      "entityType": "checks"
+    },
+    {
+      "table": "organizationDeparture",
+      "name": "organizationDeparture_repositoryId_encoded",
+      "value": "\"repositoryId\" IS NULL OR (typeof(\"repositoryId\") = 'text' AND \"repositoryId\" <> '')",
       "entityType": "checks"
     },
     {

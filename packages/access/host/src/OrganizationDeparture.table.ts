@@ -19,6 +19,9 @@ const checks = checksForRow({
   row: S.Struct({
     ...DepartureRequest.fields,
     running: S.Literals([0, 1]).pipe(S.annotateKey({ description: "One coordinator holds the departure" })),
+    repositoryId: S.NullOr(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The private Git repository to purge" })
+    ),
     recorded: S.Literals([0, 1]).pipe(S.annotateKey({ description: "The operator command has committed" }))
   })
 })
@@ -36,6 +39,7 @@ export const organizationDeparture = sqliteTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     slug: text("slug").notNull(),
     running: integer("running").notNull(),
+    repositoryId: text("repositoryId"),
     recorded: integer("recorded").notNull()
   },
   (t) => [...checks(t), primaryKey({ columns: [t.organizationId] })]
