@@ -34,6 +34,7 @@ import { staticLateJobs } from "../Laws/LateChecks.check.ts"
 import type { ToldEntry } from "../Orchestrator/Tell.schema.ts"
 import { ToldOutcome } from "../Orchestrator/Tell.schema.ts"
 import { bareJobName } from "./CiPartition.schema.ts"
+import { previousPartitionNames } from "./CiPartitions.data.ts"
 import { ByFileLaw } from "./LawsByFile.schema.ts"
 import {
   DiagnosticTiming,
@@ -64,6 +65,7 @@ export const lateNamesOf = (input: {
     A.flatten([
       input.listed,
       input.partitions,
+      A.map(previousPartitionNames, (previous) => previous.name),
       ByFileLaw.literals,
       baselineGraduatedLaws,
       staticLateJobs(input.workflow)

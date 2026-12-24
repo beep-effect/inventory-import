@@ -33,6 +33,7 @@ import type { ProfilePackage, TaskRead } from "../Check/CheckProfile.schema.ts"
 import { ChangeRead, unmappedRootFiles } from "../Check/CheckProfile.schema.ts"
 import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
 import { bareJobName } from "../Check/CiPartition.schema.ts"
+import { previousPartitionNames } from "../Check/CiPartitions.data.ts"
 import { planFor } from "../Check/CiPlan.rules.ts"
 import type { TaskSpec } from "../Check/TaskInputs.schema.ts"
 import { WholeTreeLaw } from "../Check/WholeTreeLaws.schema.ts"
@@ -186,13 +187,11 @@ export const runsOfPull = (input: {
 /** The partitions a job's name holds: a matrix row names its partitions joined by " + ". */
 const partitionsNamed = (input: { readonly name: string; readonly table: ReadonlyArray<Partition> }) =>
   A.map(Str.split(" + ")(bareJobName(input.name)), (part) =>
-    // A window can straddle a job rename. The partition ids and artifact names stayed the same.
     A.findFirst(
       input.table,
       (partition) =>
         partition.name === part ||
-        (partition.id === "laws-ledgers" && part === "The root laws, the three longest") ||
-        (partition.id === "laws-scratch" && part === "The root laws, the scratchpad's tests")
+        A.some(previousPartitionNames, (previous) => previous.id === partition.id && previous.name === part)
     )
   )
 

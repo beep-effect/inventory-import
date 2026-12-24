@@ -19,6 +19,7 @@ import * as Struct from "effect/Struct"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import { lateChecks } from "../src/commands/Check/LateChecks.data.ts"
 import { ByFileLaw } from "../src/commands/Check/LawsByFile.schema.ts"
 import type { PressureHarness } from "../src/commands/Check/Pressure.schema.ts"
@@ -363,16 +364,40 @@ describe("a window's refusals", () => {
     expect(report.byCheck).toEqual([])
   })
 
+  const ended = at("2026-12-10T12:14:00.000Z")
+  const failedJob = (name: string) =>
+    WorkflowJob.make({
+      name,
+      conclusion: O.some("failure"),
+      created_at: at("2026-12-10T12:10:00.000Z"),
+      started_at: O.some(at("2026-12-10T12:12:00.000Z")),
+      completed_at: O.some(ended)
+    })
+
+  it("counts failures under both former root law names as late even without a write time", () => {
+    const late = lateNamesOf({
+      workflow,
+      listed: A.map(lateChecks, (row) => row.check),
+      partitions: A.map(partitions, (partition) => partition.name)
+    })
+    const ledgers = "The root laws, the three longest"
+    const scratch = "The root laws, the scratchpad's tests"
+    const report = reportOf({
+      records: [],
+      jobs: [failedJob(ledgers), failedJob(`Fleet / ${scratch}`), failedJob("Unlisted job")],
+      told: [],
+      late: (check) => HashSet.has(late, check)
+    })
+    expect(report.lateIncomplete).toBe(2)
+    expect(report.lateMedian).toEqual(O.none())
+    expect(report.lateP90).toEqual(O.none())
+    expect(report.shares).toHaveLength(2)
+    for (const check of [ledgers, scratch]) {
+      expect(report.shares).toContainEqual(expect.objectContaining({ check, count: 1, of: 2 }))
+    }
+  })
+
   it("groups Fleet and earlier refusals by check but keeps each job's first delivery and unknown write", () => {
-    const ended = at("2026-12-10T12:14:00.000Z")
-    const job = (name: string) =>
-      WorkflowJob.make({
-        name,
-        conclusion: O.some("failure"),
-        created_at: at("2026-12-10T12:10:00.000Z"),
-        started_at: O.some(at("2026-12-10T12:12:00.000Z")),
-        completed_at: O.some(ended)
-      })
     const told = (input: { readonly job: string; readonly toldAt: string; readonly outcome: "Sent" | "Unreachable" }) =>
       ToldEntry.make({
         jobId: 1,
@@ -384,7 +409,12 @@ describe("a window's refusals", () => {
       })
     const report = reportOf({
       records: [],
-      jobs: [job("The root laws"), job("Fleet / The root laws"), job("Fallow audit"), job("Check, test and build")],
+      jobs: [
+        failedJob("The root laws"),
+        failedJob("Fleet / The root laws"),
+        failedJob("Fallow audit"),
+        failedJob("Check, test and build")
+      ],
       told: [
         told({ job: "The root laws", toldAt: "2026-12-10T12:15:00.000Z", outcome: "Sent" }),
         told({ job: "The root laws", toldAt: "2026-12-10T12:14:40.000Z", outcome: "Sent" }),
