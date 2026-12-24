@@ -20,6 +20,7 @@ import * as UploadFinished from "./UploadFinished.event.ts"
  * The cases are told apart by `_tag`: `UploadEvent.guards.UploadBegun`, `UploadEvent.guards.UploadFinished`,
  * `UploadEvent.guards.UploadDiscarded` and `UploadEvent.guards.UploadExpired`.
  *
+ * @see {@link UploadEvent.Encoded} for the cases tagged `UploadBegun` and `UploadFinished` among others
  * @category models
  */
 export const UploadEvent = S.Union([
@@ -38,6 +39,7 @@ export declare namespace UploadEvent {
   /**
    * The `UploadEvent` shape as it is encoded.
    *
+   * @see {@link UploadEvent} for the schema that checks the cases tagged `UploadBegun` and `UploadFinished` among others
    * @category models
    */
   export type Encoded =

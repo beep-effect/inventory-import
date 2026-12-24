@@ -115,6 +115,7 @@ const Release = S.String.check(
  *
  * decision: 2026-11-23-reasoner-pins-the-java-major
  *
+ * @see {@link RobotLock.Encoded} for fields such as `tool` and `release`
  * @category models
  */
 export class RobotLock extends S.Class<RobotLock, { readonly brand: unique symbol }>($I.id("RobotLock"))(
@@ -150,6 +151,7 @@ export declare namespace RobotLock {
   /**
    * `RobotLock` on the wire.
    *
+   * @see {@link RobotLock} for the schema that checks fields such as `tool` and `release`
    * @category models
    */
   export interface Encoded {
@@ -212,6 +214,7 @@ export const majorOf = (version: string): O.Option<number> =>
  *
  * The version a Java probe reports and the major it names, when readable.
  *
+ * @see {@link JavaVersion.Encoded} for the `text` and `major` fields
  * @category models
  */
 export class JavaVersion extends S.Opaque<JavaVersion, { readonly brand: unique symbol }>()(
@@ -223,8 +226,9 @@ export class JavaVersion extends S.Opaque<JavaVersion, { readonly brand: unique 
 
 export declare namespace JavaVersion {
   /**
-   * `JavaVersion` before the version text codec is applied.
+   * `JavaVersion` on the wire.
    *
+   * @see {@link JavaVersion} for the schema that checks the `text` and `major` fields
    * @category models
    */
   export interface Encoded {
@@ -264,6 +268,7 @@ const JavaVersionFromString = S.String.pipe(
  * await Effect.runPromise(decode("Java unavailable")) // => O.none()
  * ```
  *
+ * @see {@link JavaVersionFromProbe.Encoded} for the full error output of `java -version`
  * @category models
  */
 export const JavaVersionFromProbe = S.String.pipe(
@@ -279,8 +284,9 @@ export const JavaVersionFromProbe = S.String.pipe(
 export type JavaVersionFromProbe = typeof JavaVersionFromProbe.Type
 export declare namespace JavaVersionFromProbe {
   /**
-   * `JavaVersionFromProbe` on the wire.
+   * The text `java -version` prints to its error stream.
    *
+   * @see {@link JavaVersionFromProbe} for the decoder that extracts the version text when present
    * @category models
    */
   export type Encoded = string
@@ -293,6 +299,7 @@ export declare namespace JavaVersionFromProbe {
  *
  * One place the machine may keep a Java, and the version found there: none when no Java answers there.
  *
+ * @see {@link JavaFound.Encoded} for the `where` and `version` fields
  * @category models
  */
 export class JavaFound extends S.Opaque<JavaFound, { readonly brand: unique symbol }>()(
@@ -309,6 +316,7 @@ export declare namespace JavaFound {
   /**
    * `JavaFound` on the wire.
    *
+   * @see {@link JavaFound} for the schema that checks the `where` and `version` fields
    * @category models
    */
   export interface Encoded {
@@ -324,6 +332,7 @@ export declare namespace JavaFound {
  *
  * The jar as the machine holds it: the sha256 and the size of its bytes.
  *
+ * @see {@link JarFound.Encoded} for the `sha256` and `bytes` fields
  * @category models
  */
 export class JarFound extends S.Opaque<JarFound, { readonly brand: unique symbol }>()(
@@ -338,6 +347,7 @@ export declare namespace JarFound {
   /**
    * `JarFound` on the wire.
    *
+   * @see {@link JarFound} for the schema that checks the `sha256` and `bytes` fields
    * @category models
    */
   export interface Encoded {
@@ -371,6 +381,7 @@ class RobotStopped extends S.Opaque<RobotStopped, { readonly brand: unique symbo
  *
  * What a command of ROBOT came to: an exit with its code and output, or a stop with no exit code.
  *
+ * @see {@link RobotResult.Encoded} for the cases tagged `Exited` and `Stopped`
  * @category models
  */
 export const RobotResult = S.Union([
@@ -385,6 +396,7 @@ export declare namespace RobotResult {
   /**
    * `RobotResult` on the wire.
    *
+   * @see {@link RobotResult} for the schema that checks the cases tagged `Exited` and `Stopped`
    * @category models
    */
   export type Encoded =
@@ -399,6 +411,7 @@ export declare namespace RobotResult {
  *
  * No Java of the pinned major version is on the machine. `found` is each place looked at with what answered there.
  *
+ * @see {@link JavaNotPinned.Encoded} for fields such as `_tag` and `major`
  * @category errors
  */
 export class JavaNotPinned extends S.TaggedError<JavaNotPinned, { readonly brand: unique symbol }>(
@@ -420,6 +433,7 @@ export declare namespace JavaNotPinned {
   /**
    * `JavaNotPinned` on the wire.
    *
+   * @see {@link JavaNotPinned} for the schema that checks fields such as `_tag` and `major`
    * @category models
    */
   export interface Encoded {
@@ -437,6 +451,7 @@ export declare namespace JavaNotPinned {
  * The gate failed, or stopped, and its lines are already printed: the `reason` command fails with it, and the CLI
  * prints nothing more and exits with 1.
  *
+ * @see {@link GateFailed.Encoded} for the `_tag` and `gate` fields
  * @category errors
  */
 export class GateFailed extends S.TaggedError<GateFailed, { readonly brand: unique symbol }>($I.id("GateFailed"))(
@@ -450,6 +465,7 @@ export declare namespace GateFailed {
   /**
    * `GateFailed` on the wire.
    *
+   * @see {@link GateFailed} for the schema that checks the `_tag` and `gate` fields
    * @category models
    */
   export interface Encoded {
@@ -465,6 +481,7 @@ export declare namespace GateFailed {
  *
  * The jar is not on the machine and could not be fetched from the pinned address.
  *
+ * @see {@link JarNotFetched.Encoded} for fields such as `_tag` and `url`
  * @category errors
  */
 export class JarNotFetched extends S.TaggedError<JarNotFetched, { readonly brand: unique symbol }>(
@@ -487,6 +504,7 @@ export declare namespace JarNotFetched {
   /**
    * `JarNotFetched` on the wire.
    *
+   * @see {@link JarNotFetched} for the schema that checks fields such as `_tag` and `url`
    * @category models
    */
   export interface Encoded {
@@ -503,6 +521,7 @@ export declare namespace JarNotFetched {
  *
  * The jar on the machine is not the one approved: its bytes do not hash to the pin.
  *
+ * @see {@link JarNotPinned.Encoded} for fields such as `_tag` and `expected`
  * @category errors
  */
 export class JarNotPinned extends S.TaggedError<JarNotPinned, { readonly brand: unique symbol }>($I.id("JarNotPinned"))(
@@ -522,6 +541,7 @@ export declare namespace JarNotPinned {
   /**
    * `JarNotPinned` on the wire.
    *
+   * @see {@link JarNotPinned} for the schema that checks fields such as `_tag` and `expected`
    * @category models
    */
   export interface Encoded {
@@ -539,6 +559,7 @@ export declare namespace JarNotPinned {
  *
  * A run did not come to what it must. `output` is what ROBOT printed.
  *
+ * @see {@link RunRefused.Encoded} for fields such as `_tag` and `run`
  * @category errors
  */
 export class RunRefused extends S.TaggedError<RunRefused, { readonly brand: unique symbol }>($I.id("RunRefused"))(
@@ -556,6 +577,7 @@ export declare namespace RunRefused {
   /**
    * `RunRefused` on the wire.
    *
+   * @see {@link RunRefused} for the schema that checks fields such as `_tag` and `run`
    * @category models
    */
   export interface Encoded {
@@ -574,6 +596,7 @@ export declare namespace RunRefused {
  * Neither `XDG_CACHE_HOME` nor `HOME` is set, so the machine has no folder to keep the jar in. `cause` is the
  * setting's own refusal.
  *
+ * @see {@link CacheFolderUnset.Encoded} for the `_tag` and `cause` fields
  * @category errors
  */
 export class CacheFolderUnset extends S.TaggedError<CacheFolderUnset, { readonly brand: unique symbol }>(
@@ -592,6 +615,7 @@ export declare namespace CacheFolderUnset {
   /**
    * `CacheFolderUnset` on the wire.
    *
+   * @see {@link CacheFolderUnset} for the schema that checks the `_tag` and `cause` fields
    * @category models
    */
   export interface Encoded {
@@ -607,6 +631,7 @@ export declare namespace CacheFolderUnset {
  *
  * The step of a run that writes a file before ROBOT is started.
  *
+ * @see {@link WorkStep.Encoded} for the input alternatives `"MakeWorkFolder"` and `"WriteDocument"`
  * @category models
  */
 export const WorkStep = LiteralKit(["MakeWorkFolder", "WriteDocument"]).pipe(
@@ -617,6 +642,7 @@ export declare namespace WorkStep {
   /**
    * `WorkStep` on the wire.
    *
+   * @see {@link WorkStep} for the schema that distinguishes the cases `"MakeWorkFolder"` and `"WriteDocument"`
    * @category models
    */
   export type Encoded = "MakeWorkFolder" | "WriteDocument"
@@ -630,6 +656,7 @@ export declare namespace WorkStep {
  * A run's temporary folder, or the document in it, could not be written, so ROBOT was not started. `cause` is the
  * file system's own failure.
  *
+ * @see {@link WorkFileNotWritten.Encoded} for fields such as `_tag` and `step`
  * @category errors
  */
 export class WorkFileNotWritten extends S.TaggedError<WorkFileNotWritten, { readonly brand: unique symbol }>(
@@ -652,6 +679,7 @@ export declare namespace WorkFileNotWritten {
   /**
    * `WorkFileNotWritten` on the wire.
    *
+   * @see {@link WorkFileNotWritten} for the schema that checks fields such as `_tag` and `step`
    * @category models
    */
   export interface Encoded {
@@ -668,6 +696,7 @@ export declare namespace WorkFileNotWritten {
  *
  * A read of the machine's own files that gate 9 makes before ROBOT runs.
  *
+ * @see {@link MachineRead.Encoded} for the input alternatives including `"ReadJar"` and `"ListJavaInstallations"`
  * @category models
  */
 export const MachineRead = LiteralKit(["ReadJar", "ListJavaInstallations", "ReadProfileReport"]).pipe(
@@ -678,6 +707,7 @@ export declare namespace MachineRead {
   /**
    * `MachineRead` on the wire.
    *
+   * @see {@link MachineRead} for the schema that distinguishes the cases including `"ReadJar"` and `"ListJavaInstallations"`
    * @category models
    */
   export type Encoded = "ReadJar" | "ListJavaInstallations" | "ReadProfileReport"
@@ -691,6 +721,7 @@ export declare namespace MachineRead {
  * A file or folder of the machine is there and could not be read: a permission or an I/O error, never its absence,
  * which is a miss (the jar is fetched, the folder holds no Java). `cause` is the file system's own failure.
  *
+ * @see {@link MachineNotRead.Encoded} for fields such as `_tag` and `step`
  * @category errors
  */
 export class MachineNotRead extends S.TaggedError<MachineNotRead, { readonly brand: unique symbol }>(
@@ -713,6 +744,7 @@ export declare namespace MachineNotRead {
   /**
    * `MachineNotRead` on the wire.
    *
+   * @see {@link MachineNotRead} for the schema that checks fields such as `_tag` and `step`
    * @category models
    */
   export interface Encoded {
@@ -729,6 +761,7 @@ export declare namespace MachineNotRead {
  *
  * The two commands gate 9 runs in order.
  *
+ * @see {@link RobotCommand.Encoded} for the input alternatives `"validate-profile"` and `"reason"`
  * @category models
  */
 // literal-case: ROBOT subcommands passed as command-line arguments
@@ -738,8 +771,9 @@ export const RobotCommand = LiteralKit(["validate-profile", "reason"]).pipe(
 export type RobotCommand = typeof RobotCommand.Type
 export declare namespace RobotCommand {
   /**
-   * The ROBOT subcommand passed to the reasoner process.
+   * `RobotCommand` on the wire.
    *
+   * @see {@link RobotCommand} for the schema that distinguishes the cases `"validate-profile"` and `"reason"`
    * @category models
    */
   // literal-case: ROBOT subcommands passed as command-line arguments
@@ -753,6 +787,7 @@ export declare namespace RobotCommand {
  *
  * One command to run with the chosen Java and the joined Turtle document.
  *
+ * @see {@link RobotRequest.Encoded} for fields such as `java` and `command`
  * @category models
  */
 export class RobotRequest extends S.Opaque<RobotRequest, { readonly brand: unique symbol }>()(
@@ -766,6 +801,7 @@ export declare namespace RobotRequest {
   /**
    * `RobotRequest` on the wire.
    *
+   * @see {@link RobotRequest} for the schema that checks fields such as `java` and `command`
    * @category models
    */
   export interface Encoded {
@@ -807,6 +843,7 @@ export class Machine extends Context.Service<Machine, MachineShape>()($I.id("Mac
  *
  * What a reasoner run must come to.
  *
+ * @see {@link Verdict.Encoded} for the input alternatives `"Consistent"` and `"Inconsistent"`
  * @category models
  */
 export const Verdict = LiteralKit(["Consistent", "Inconsistent"]).pipe(
@@ -817,6 +854,7 @@ export declare namespace Verdict {
   /**
    * `Verdict` on the wire.
    *
+   * @see {@link Verdict} for the schema that distinguishes the cases `"Consistent"` and `"Inconsistent"`
    * @category models
    */
   export type Encoded = "Consistent" | "Inconsistent"
@@ -829,6 +867,7 @@ export declare namespace Verdict {
  *
  * What the reasoner came to: the files consistent, an inconsistency reported, or a stop for another reason.
  *
+ * @see {@link ReasonOutcome.Encoded} for the input alternatives including `"Consistent"` and `"Inconsistent"`
  * @category models
  */
 export const ReasonOutcome = LiteralKit(["Consistent", "Inconsistent", "Stopped"]).pipe(
@@ -839,6 +878,7 @@ export declare namespace ReasonOutcome {
   /**
    * `ReasonOutcome` on the wire.
    *
+   * @see {@link ReasonOutcome} for the schema that distinguishes the cases including `"Consistent"` and `"Inconsistent"`
    * @category models
    */
   export type Encoded = "Consistent" | "Inconsistent" | "Stopped"
@@ -849,10 +889,12 @@ export declare namespace ReasonOutcome {
  *
  * **Details**
  *
- * A reasoner's result read as its outcome: an exit of 0 is consistent; another exit is an inconsistency when ROBOT
+ * The decoded {@link ReasonOutcome} is consistent for exit 0. Another exit means inconsistency when ROBOT
  * says so, and a stop for another reason when it does not. A run that never reached an exit is a stop, whatever it
  * printed: only the reasoner's own exit can establish an inconsistency. The outcome is not written back as a result.
  *
+ * @see {@link ReasonOutcomeFromResult.Encoded} for the encoded reasoner result before decoding
+ * @see {@link RobotResult} for the Exited and Stopped cases the decoder reads
  * @category models
  */
 export const ReasonOutcomeFromResult = RobotResult.pipe(
@@ -880,6 +922,7 @@ export declare namespace ReasonOutcomeFromResult {
   /**
    * `ReasonOutcomeFromResult` on the wire.
    *
+   * @see {@link ReasonOutcomeFromResult} for the schema that checks the `RobotResult.Encoded` input for ReasonOutcomeFromResult
    * @category models
    */
   export type Encoded = RobotResult.Encoded
@@ -892,6 +935,7 @@ export declare namespace ReasonOutcomeFromResult {
  *
  * One run: the files it joins, what the reasoner must find, and the forbidden conclusion it stands for.
  *
+ * @see {@link Run.Encoded} for fields such as `name` and `ban`
  * @category models
  */
 export class Run extends S.Opaque<Run, { readonly brand: unique symbol }>()(
@@ -935,6 +979,7 @@ export declare namespace Run {
   /**
    * `Run` on the wire.
    *
+   * @see {@link Run} for the schema that checks fields such as `name` and `ban`
    * @category models
    */
   export interface Encoded {

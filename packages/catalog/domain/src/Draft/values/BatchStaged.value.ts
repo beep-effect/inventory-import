@@ -22,6 +22,7 @@ const organizationId = S.String.check(S.isMinLength(1)).pipe(
  *
  * `ImportStaged` as the store keeps it: the import's organization and its file's name, which a confirm's line names.
  *
+ * @see {@link BatchStaged.Encoded} for fields such as `place` and `importId`
  * @category models
  */
 export class BatchStaged extends S.Opaque<BatchStaged, { readonly brand: unique symbol }>()(
@@ -38,6 +39,7 @@ export declare namespace BatchStaged {
   /**
    * The `BatchStaged` shape as it is encoded.
    *
+   * @see {@link BatchStaged} for the schema that checks fields such as `place` and `importId`
    * @category models
    */
   export interface Encoded {

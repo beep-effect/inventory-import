@@ -213,6 +213,7 @@ const DiscontinuedField = fieldCodec(IsoDate.pipe(S.toType, S.Option))({
  *
  * Optional boxes stay blank for none, and a new item starts active and not lot-tracked.
  *
+ * @see {@link ItemBoxes.Encoded} for fields such as `name` and `category`
  * @category models
  */
 export class ItemBoxes extends S.Opaque<ItemBoxes, { readonly brand: unique symbol }>()(
@@ -244,6 +245,7 @@ export declare namespace ItemBoxes {
   /**
    * What the item editor holds as typed: the text of each box and the choices as they are.
    *
+   * @see {@link ItemBoxes} for the schema that checks fields such as `name` and `category`
    * @category models
    */
   export interface Encoded {
@@ -270,6 +272,7 @@ export declare namespace ItemBoxes {
  * The values an item has after an edit, without the revision it is made on and the SKU it names: what the editor's
  * boxes read into.
  *
+ * @see {@link EditedItem.Encoded} for the edit fields without the revision and SKU
  * @category models
  */
 export class EditedItem extends S.Opaque<EditedItem, { readonly brand: unique symbol }>()(
@@ -284,6 +287,7 @@ export declare namespace EditedItem {
   /**
    * `EditedItem` as it is encoded: the edit on the wire, without its revision and its SKU.
    *
+   * @see {@link EditedItem} for the schema that checks the edit fields without the revision and SKU
    * @category models
    */
   export interface Encoded extends Omit<ItemEdit.Encoded, "revision" | "sku"> {}
@@ -310,8 +314,9 @@ const editValues = {
  *
  * **Details**
  *
- * The values the item editor's boxes read into.
+ * The form decodes {@link ItemBoxes} into an {@link EditedItem}.
  *
+ * @see {@link ItemEditForm.Encoded} for the `ItemBoxes.Encoded` input for ItemEditForm
  * @category models
  */
 export const ItemEditForm = ItemBoxes.pipe(
@@ -326,8 +331,9 @@ export type ItemEditForm = typeof ItemEditForm.Type
 
 export declare namespace ItemEditForm {
   /**
-   * What the item editor holds as typed.
+   * The values as typed in the editor, with the fields of {@link ItemBoxes.Encoded}.
    *
+   * @see {@link ItemEditForm} for the schema that checks the `ItemBoxes.Encoded` input for ItemEditForm
    * @category models
    */
   export type Encoded = ItemBoxes.Encoded
@@ -449,6 +455,7 @@ export type ItemSaveFailure =
  *
  * What the item editor's Save hands on: the values read, and what was typed, for "Edit again" if it is refused.
  *
+ * @see {@link ItemSaving.Encoded} for the `edited` and `typed` fields
  * @category models
  */
 export class ItemSaving extends S.Opaque<ItemSaving, { readonly brand: unique symbol }>()(
@@ -463,6 +470,7 @@ export declare namespace ItemSaving {
   /**
    * The encoded form accepted by the `ItemSaving` schema, with `edited`, `typed`.
    *
+   * @see {@link ItemSaving} for the schema that checks the `edited` and `typed` fields
    * @category models
    */
   export interface Encoded {

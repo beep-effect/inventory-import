@@ -44,6 +44,7 @@ import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
  * CheckConclusion.is.neutral("neutral") // => true
  * ```
  *
+ * @see {@link CheckConclusion.Encoded} for the input alternatives including `"success"` and `"failure"`
  * @category models
  */
 // literal-case: GitHub's check-run conclusion values, as its Checks API spells them
@@ -63,6 +64,7 @@ export declare namespace CheckConclusion {
   /**
    * {@link CheckConclusion} as it is encoded.
    *
+   * @see {@link CheckConclusion} for the schema that distinguishes the cases including `"success"` and `"failure"`
    * @category models
    */
   export type Encoded = "success" | "failure" | "neutral" | "cancelled" | "timed_out" | "action_required" | "skipped"
@@ -79,6 +81,7 @@ export declare namespace CheckConclusion {
  * AnnotationLevel.is.warning("warning") // => true
  * ```
  *
+ * @see {@link AnnotationLevel.Encoded} for the input alternatives including `"notice"` and `"warning"`
  * @category models
  */
 // literal-case: GitHub's check-run annotation levels, as its Checks API spells them
@@ -92,6 +95,7 @@ export declare namespace AnnotationLevel {
   /**
    * {@link AnnotationLevel} as it is encoded.
    *
+   * @see {@link AnnotationLevel} for the schema that distinguishes the cases including `"notice"` and `"warning"`
    * @category models
    */
   export type Encoded = "notice" | "warning" | "failure"
@@ -115,6 +119,8 @@ export declare namespace AnnotationLevel {
  * annotation.level // => "warning"
  * ```
  *
+ * @see {@link Annotation.Encoded} for fields such as `path` and `startLine`
+ * @see {@link AnnotationLevel} for the notice, warning and failure levels for a finding
  * @category models
  */
 export class Annotation extends S.Opaque<Annotation, { readonly brand: unique symbol }>()(
@@ -148,6 +154,7 @@ export declare namespace Annotation {
   /**
    * {@link Annotation} as it is encoded.
    *
+   * @see {@link Annotation} for the schema that checks fields such as `path` and `startLine`
    * @category models
    */
   export interface Encoded {
@@ -179,6 +186,7 @@ export declare namespace Annotation {
  * output.truncated().summary // => "No findings."
  * ```
  *
+ * @see {@link CheckRunOutput.Encoded} for the `title`, `summary`, `text` and `annotations` fields
  * @category models
  */
 export class CheckRunOutput extends S.Class<CheckRunOutput, { readonly brand: unique symbol }>($I.id("CheckRunOutput"))(
@@ -286,6 +294,7 @@ export declare namespace CheckRunOutput {
   /**
    * {@link CheckRunOutput} as it is encoded.
    *
+   * @see {@link CheckRunOutput} for the schema that checks the `title`, `summary`, `text` and `annotations` fields
    * @category models
    */
   export interface Encoded {
@@ -318,8 +327,9 @@ const capBytes = (value: string): string => {
  *
  * **Details**
  *
- * Selected from the same authenticated check-run response. This metadata is not authentication by itself: a trusted
- * consumer verifies the client authority, the exact App, the head and the publication binding before acting.
+ * The authenticated response supplies the native identity on {@link CheckRunRef}. This metadata is not
+ * authentication by itself: a trusted consumer verifies the client authority, the exact App, the head and the
+ * publication binding before acting.
  *
  * **Example** (Describe a native identity)
  *
@@ -335,6 +345,7 @@ const capBytes = (value: string): string => {
  * identity.applicationId // => 456
  * ```
  *
+ * @see {@link CheckRunNativeIdentity.Encoded} for fields such as `applicationId` and `headSha`
  * @category models
  */
 export class CheckRunNativeIdentity extends S.Opaque<CheckRunNativeIdentity, { readonly brand: unique symbol }>()(
@@ -370,6 +381,7 @@ export declare namespace CheckRunNativeIdentity {
   /**
    * {@link CheckRunNativeIdentity} as it is encoded.
    *
+   * @see {@link CheckRunNativeIdentity} for the schema that checks fields such as `applicationId` and `headSha`
    * @category models
    */
   export interface Encoded {
@@ -386,7 +398,8 @@ export declare namespace CheckRunNativeIdentity {
  * **Details**
  *
  * Supplied when creating or concluding an owned check run. GitHub's external id is a correlation field, not a
- * uniqueness or retry fence: an ambiguous publication still needs durable local fencing and a native read back.
+ * uniqueness or retry fence: an ambiguous publication still needs durable local fencing and a read back through
+ * {@link CheckRunNativeIdentity}.
  *
  * **Example** (Bind a publication reference)
  *
@@ -396,6 +409,7 @@ export declare namespace CheckRunNativeIdentity {
  * CheckRunCorrelationOptions.make({ externalId: "owned-release-1" }).externalId // => "owned-release-1"
  * ```
  *
+ * @see {@link CheckRunCorrelationOptions.Encoded} for the `externalId` field
  * @category models
  */
 export class CheckRunCorrelationOptions extends S.Opaque<
@@ -437,6 +451,7 @@ export declare namespace CheckRunCorrelationOptions {
   /**
    * {@link CheckRunCorrelationOptions} as it is encoded.
    *
+   * @see {@link CheckRunCorrelationOptions} for the schema that checks the `externalId` field
    * @category models
    */
   export interface Encoded {
@@ -456,6 +471,7 @@ export declare namespace CheckRunCorrelationOptions {
  * run.id // => 42
  * ```
  *
+ * @see {@link CheckRunRef.Encoded} for fields such as `id` and `name`
  * @category models
  */
 export class CheckRunRef extends S.Opaque<CheckRunRef, { readonly brand: unique symbol }>()(
@@ -487,6 +503,7 @@ export declare namespace CheckRunRef {
   /**
    * {@link CheckRunRef} as it is encoded.
    *
+   * @see {@link CheckRunRef} for the schema that checks fields such as `id` and `name`
    * @category models
    */
   export interface Encoded {
@@ -518,6 +535,7 @@ export declare namespace CheckRunRef {
  * verdict.conclusion // => "neutral"
  * ```
  *
+ * @see {@link CheckRunVerdict.Encoded} for the `conclusion` and `output` fields
  * @category models
  */
 export class CheckRunVerdict extends S.Opaque<CheckRunVerdict, { readonly brand: unique symbol }>()(
@@ -545,6 +563,7 @@ export declare namespace CheckRunVerdict {
   /**
    * {@link CheckRunVerdict} as it is encoded.
    *
+   * @see {@link CheckRunVerdict} for the schema that checks the `conclusion` and `output` fields
    * @category models
    */
   export interface Encoded {

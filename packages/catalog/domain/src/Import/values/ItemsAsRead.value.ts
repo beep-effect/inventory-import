@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * One stored item the review compared with, at the revision it read
  *
+ * @see {@link ItemAsRead.Encoded} for the `id` and `revision` fields
  * @category models
  */
 export class ItemAsRead extends S.Opaque<ItemAsRead, { readonly brand: unique symbol }>()(
@@ -33,6 +34,7 @@ export declare namespace ItemAsRead {
   /**
    * The `ItemAsRead` shape as it is encoded.
    *
+   * @see {@link ItemAsRead} for the schema that checks the `id` and `revision` fields
    * @category models
    */
   export interface Encoded {
@@ -44,6 +46,7 @@ export declare namespace ItemAsRead {
 /**
  * One row of the file an earlier confirm of this import created an item from, as the review read it
  *
+ * @see {@link CreatedAsRead.Encoded} for the `rowNumber` and `part` fields
  * @category models
  */
 export class CreatedAsRead extends S.Opaque<CreatedAsRead, { readonly brand: unique symbol }>()(
@@ -62,6 +65,7 @@ export declare namespace CreatedAsRead {
   /**
    * The `CreatedAsRead` shape as it is encoded.
    *
+   * @see {@link CreatedAsRead} for the schema that checks the `rowNumber` and `part` fields
    * @category models
    */
   export interface Encoded {
@@ -130,6 +134,7 @@ class PerformedComparison extends S.Opaque<PerformedComparison, { readonly brand
  * read.items[0]?.revision // => 1
  * ```
  *
+ * @see {@link ItemsAsRead.Encoded} for the input alternatives `Skipped` and `Performed`
  * @category models
  */
 export const ItemsAsRead = S.Union([SkippedComparison, PerformedComparison]).pipe(
@@ -164,6 +169,7 @@ export declare namespace ItemsAsRead {
   /**
    * The `ItemsAsRead` shape as it is encoded.
    *
+   * @see {@link ItemsAsRead} for the schema that distinguishes the cases `Skipped` and `Performed`
    * @category models
    */
   export type Encoded = Skipped | Performed

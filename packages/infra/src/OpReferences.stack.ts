@@ -41,6 +41,7 @@ import { $I } from "./internal/identity.ts"
  *
  * A refusal from the vault provider, retained as the cause when stack construction stops.
  *
+ * @see {@link SecretReferencesError.Encoded} for the `_tag` and `cause` fields
  * @category errors
  */
 export class SecretReferencesError extends S.TaggedError<SecretReferencesError, { readonly brand: unique symbol }>(
@@ -64,6 +65,7 @@ export declare namespace SecretReferencesError {
   /**
    * The encoded form accepted by the `SecretReferencesError` schema, with `cause`.
    *
+   * @see {@link SecretReferencesError} for the schema that checks the `_tag` and `cause` fields
    * @category models
    */
   export interface Encoded {
@@ -80,6 +82,7 @@ export declare namespace SecretReferencesError {
  * A references file that is there but could not be read. Only a file that is not there counts as absent: one that
  * cannot be read would let a committed reference stand in for the owner's own.
  *
+ * @see {@link ReferenceFileUnreadable.Encoded} for fields such as `_tag` and `file`
  * @category errors
  */
 export class ReferenceFileUnreadable extends S.TaggedError<ReferenceFileUnreadable, { readonly brand: unique symbol }>(
@@ -109,6 +112,7 @@ export declare namespace ReferenceFileUnreadable {
   /**
    * The encoded form accepted by the `ReferenceFileUnreadable` schema, with `file`, `cause`.
    *
+   * @see {@link ReferenceFileUnreadable} for the schema that checks fields such as `_tag` and `file`
    * @category models
    */
   export interface Encoded {

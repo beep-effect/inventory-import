@@ -21,6 +21,7 @@ import { $I } from "../internal/identity.ts"
  * more than that is no valid command and gets no named refusal: its screen has to send it as more than one act. No
  * rule reads inside it: a group names the same rows as another when its text is the same.
  *
+ * @see {@link Rows.Encoded} for the rows supplied as a string
  * @category models
  */
 export const Rows = S.String.check(S.isMinLength(1), S.isMaxLength(1_000_000)).pipe(
@@ -36,6 +37,7 @@ export declare namespace Rows {
   /**
    * The `Rows` shape as it is encoded.
    *
+   * @see {@link Rows} for the schema that checks the rows supplied as a string
    * @category models
    */
   export type Encoded = string

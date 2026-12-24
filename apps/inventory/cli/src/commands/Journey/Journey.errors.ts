@@ -12,9 +12,14 @@ import { mapToError } from "@beep/utils/Errors"
 import { $I } from "../../../../src/internal/identity.ts"
 
 /**
- * A step of the journey threw or rejected: the browser could not be launched, a page did not do what was asked, the
- * system gave no port. `thrown` is what it threw, as it threw it; each journey words it on its last line.
+ * A step of the journey threw or rejected: the browser could not be launched, a page did not do what was asked,
+ * the system gave no port.
  *
+ * **Details**
+ *
+ * `thrown` is what it threw, as it threw it; each journey words it on its last line.
+ *
+ * @see {@link StepThrew.Encoded} for the `_tag` and `thrown` fields
  * @category errors
  */
 export class StepThrew extends S.TaggedError<StepThrew, { readonly brand: unique symbol }>($I.id("StepThrew"))(
@@ -40,6 +45,12 @@ export class StepThrew extends S.TaggedError<StepThrew, { readonly brand: unique
  * @category models
  */
 export declare namespace StepThrew {
+  /**
+   * The input representation of `StepThrew`.
+   *
+   * @see {@link StepThrew} for the schema that checks the `_tag` and `thrown` fields
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "StepThrew"
     readonly thrown: unknown
@@ -47,8 +58,13 @@ export declare namespace StepThrew {
 }
 
 /**
- * No browser is at any of the places looked at. `places` are those places, in order; each journey says what to set.
+ * No browser is at any of the places looked at.
  *
+ * **Details**
+ *
+ * `places` are those places, in order; each journey says what to set.
+ *
+ * @see {@link BrowserMissing.Encoded} for the `_tag` and `places` fields
  * @category errors
  */
 export class BrowserMissing extends S.TaggedError<BrowserMissing, { readonly brand: unique symbol }>(
@@ -72,6 +88,12 @@ export class BrowserMissing extends S.TaggedError<BrowserMissing, { readonly bra
  * @category models
  */
 export declare namespace BrowserMissing {
+  /**
+   * The input representation of `BrowserMissing`.
+   *
+   * @see {@link BrowserMissing} for the schema that checks the `_tag` and `places` fields
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "BrowserMissing"
     readonly places: ReadonlyArray<string>
@@ -79,9 +101,13 @@ export declare namespace BrowserMissing {
 }
 
 /**
- * The development server ended before it said it serves its port. `said` is everything it printed, without colour
- * and trimmed.
+ * The development server ended before it said it serves its port.
  *
+ * **Details**
+ *
+ * `said` is everything it printed, without colour and trimmed.
+ *
+ * @see {@link ServerStopped.Encoded} for the `_tag`, `code` and `said` fields
  * @category errors
  */
 export class ServerStopped extends S.TaggedError<ServerStopped, { readonly brand: unique symbol }>(
@@ -101,6 +127,12 @@ export class ServerStopped extends S.TaggedError<ServerStopped, { readonly brand
  * @category models
  */
 export declare namespace ServerStopped {
+  /**
+   * The input representation of `ServerStopped`.
+   *
+   * @see {@link ServerStopped} for the schema that checks the `_tag`, `code` and `said` fields
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ServerStopped"
     readonly code: number
@@ -109,9 +141,13 @@ export declare namespace ServerStopped {
 }
 
 /**
- * The development server did not say it serves its port within the limit. `said` is everything it printed, without
- * colour and trimmed.
+ * The development server did not say it serves its port within the limit.
  *
+ * **Details**
+ *
+ * `said` is everything it printed, without colour and trimmed.
+ *
+ * @see {@link ServerLate.Encoded} for the `_tag`, `port` and `said` fields
  * @category errors
  */
 export class ServerLate extends S.TaggedError<ServerLate, { readonly brand: unique symbol }>($I.id("ServerLate"))(
@@ -129,6 +165,12 @@ export class ServerLate extends S.TaggedError<ServerLate, { readonly brand: uniq
  * @category models
  */
 export declare namespace ServerLate {
+  /**
+   * The input representation of `ServerLate`.
+   *
+   * @see {@link ServerLate} for the schema that checks the `_tag`, `port` and `said` fields
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "ServerLate"
     readonly port: number
@@ -137,8 +179,13 @@ export declare namespace ServerLate {
 }
 
 /**
- * The journey stopped. `message` is its sentence, which the last line prints after the journey's name and `FAIL`.
+ * The journey stopped.
  *
+ * **Details**
+ *
+ * `message` is its sentence, which the last line prints after the journey's name and `FAIL`.
+ *
+ * @see {@link JourneyFailed.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class JourneyFailed extends S.TaggedError<JourneyFailed, { readonly brand: unique symbol }>(
@@ -162,6 +209,12 @@ export class JourneyFailed extends S.TaggedError<JourneyFailed, { readonly brand
  * @category models
  */
 export declare namespace JourneyFailed {
+  /**
+   * The input representation of `JourneyFailed`.
+   *
+   * @see {@link JourneyFailed} for the schema that checks the `_tag` and `message` fields
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "JourneyFailed"
     readonly message: string

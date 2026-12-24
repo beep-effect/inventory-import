@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  * `Kept` is the model's own answer for an item changed since the version the removal named. `Refused` is any
  * other answer: a rejection, or a send that did not reach the model. Both leave the item in the model.
  *
+ * @see {@link SeededRemoval.Encoded} for the input alternatives including `"Removed"` and `"Kept"`
  * @category models
  */
 export const SeededRemoval = LiteralKit(["Removed", "Kept", "Refused"]).pipe(
@@ -32,6 +33,7 @@ export declare namespace SeededRemoval {
   /**
    * The `SeededRemoval` shape as it is encoded.
    *
+   * @see {@link SeededRemoval} for the schema that distinguishes the cases including `"Removed"` and `"Kept"`
    * @category models
    */
   export type Encoded = "Removed" | "Kept" | "Refused"
@@ -45,6 +47,8 @@ export declare namespace SeededRemoval {
  * How many of the import's items the model held it removed, how many the model kept (changed since) or refused, and
  * how many it left because the stored records still hold them.
  *
+ * @see {@link SeededTakeBack.Encoded} for fields such as `removed` and `kept`
+ * @see {@link SeededRemoval} for the per-item results counted here
  * @category models
  */
 export class SeededTakeBack extends S.Opaque<SeededTakeBack, { readonly brand: unique symbol }>()(
@@ -65,6 +69,7 @@ export declare namespace SeededTakeBack {
   /**
    * The `SeededTakeBack` shape as it is encoded.
    *
+   * @see {@link SeededTakeBack} for the schema that checks fields such as `removed` and `kept`
    * @category models
    */
   export interface Encoded {

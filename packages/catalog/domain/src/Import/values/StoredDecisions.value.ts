@@ -25,6 +25,7 @@ import { $I } from "../../internal/identity.ts"
  * was saved at, and who last saved the row and on which revision. A row stored before who last saved it was kept has
  * no one: it cannot say, and is never the sender's.
  *
+ * @see {@link SavedDecisionRow.Encoded} for fields such as `rowId` and `decision`
  * @category models
  */
 export class SavedDecisionRow extends S.Opaque<SavedDecisionRow, { readonly brand: unique symbol }>()(
@@ -42,6 +43,7 @@ export declare namespace SavedDecisionRow {
   /**
    * The `SavedDecisionRow` shape as it is encoded.
    *
+   * @see {@link SavedDecisionRow} for the schema that checks fields such as `rowId` and `decision`
    * @category models
    */
   export interface Encoded {
@@ -65,6 +67,7 @@ export declare namespace SavedDecisionRow {
  * `authors` holds names, for the screen and the confirm's words; `deciders` holds the members' ids, which tell people
  * apart: a row that waited is judged by whose decision is stored, and a name is not unique.
  *
+ * @see {@link StoredDecisions.Encoded} for fields such as `decisions` and `authors`
  * @category models
  */
 export class StoredDecisions extends S.Opaque<StoredDecisions, { readonly brand: unique symbol }>()(
@@ -133,6 +136,7 @@ export declare namespace StoredDecisions {
   /**
    * The `StoredDecisions` shape as it is encoded.
    *
+   * @see {@link StoredDecisions} for the schema that checks fields such as `decisions` and `authors`
    * @category models
    */
   export interface Encoded {

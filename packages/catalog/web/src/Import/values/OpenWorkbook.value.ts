@@ -15,8 +15,10 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * A workbook chosen in this tab, kept so the person can read another of its sheets without choosing it again.
+ * The tab keeps the file and its {@link WorkbookDetails} so the person can read another sheet without choosing
+ * the file again.
  *
+ * @see {@link OpenWorkbook.Encoded} for the file and inherited workbook details
  * @category models
  */
 export class OpenWorkbook extends S.Opaque<OpenWorkbook, { readonly brand: unique symbol }>()(
@@ -27,8 +29,9 @@ export class OpenWorkbook extends S.Opaque<OpenWorkbook, { readonly brand: uniqu
 ) {}
 export declare namespace OpenWorkbook {
   /**
-   * The encoded form accepted by the `OpenWorkbook` schema, with `file`.
+   * The file and the sheet fields inherited from {@link WorkbookDetails.Encoded}.
    *
+   * @see {@link OpenWorkbook} for the schema that checks the file and inherited workbook details
    * @category models
    */
   export interface Encoded extends WorkbookDetails.Encoded {

@@ -20,6 +20,7 @@ const CatalogCsvEncoding = CsvEncodingName.pick(["utf-8", "windows-1252"])
  *
  * `encoding` is windows-1252 only when the bytes are not valid UTF-8; a Note then asks the person to check accents.
  *
+ * @see {@link CsvFormat.Encoded} for fields such as `_tag` and `delimiter`
  * @category models
  */
 export class CsvFormat extends S.Opaque<CsvFormat, { readonly brand: unique symbol }>()(
@@ -34,6 +35,7 @@ export declare namespace CsvFormat {
   /**
    * The `CsvFormat` shape as it is encoded.
    *
+   * @see {@link CsvFormat} for the schema that checks fields such as `_tag` and `delimiter`
    * @category models
    */
   export interface Encoded {

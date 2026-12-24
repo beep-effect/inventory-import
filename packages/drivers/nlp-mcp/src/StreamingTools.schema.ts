@@ -56,6 +56,7 @@ const utf8: TextEncoding = "utf-8"
 /**
  * Lines returned from a streaming file operation with a truncation flag.
  *
+ * @see {@link LinesOutput.Encoded} for fields such as `count` and `lines`
  * @category models
  */
 export class LinesOutput extends S.Opaque<LinesOutput, { readonly brand: unique symbol }>()(
@@ -80,6 +81,7 @@ export declare namespace LinesOutput {
   /**
    * Encoded representation of {@link LinesOutput}.
    *
+   * @see {@link LinesOutput} for the schema that checks fields such as `count` and `lines`
    * @category models
    */
   export interface Encoded {
@@ -92,6 +94,7 @@ export declare namespace LinesOutput {
 /**
  * File existence with optional line count and byte size.
  *
+ * @see {@link FileInfoOutput.Encoded} for fields such as `exists` and `lineCount`
  * @category models
  */
 export class FileInfoOutput extends S.Opaque<FileInfoOutput, { readonly brand: unique symbol }>()(
@@ -116,6 +119,7 @@ export declare namespace FileInfoOutput {
   /**
    * Encoded representation of {@link FileInfoOutput}.
    *
+   * @see {@link FileInfoOutput} for the schema that checks fields such as `exists` and `lineCount`
    * @category models
    */
   export interface Encoded {
@@ -128,6 +132,8 @@ export declare namespace FileInfoOutput {
 /**
  * Aggregate line-length and byte statistics for a text file.
  *
+ * @see {@link TextStatsOutput.Encoded} for fields such as `avgLineLength` and `maxLineLength`
+ * @see {@link TextStreamStats} for the definitions of the statistics in this result
  * @category models
  */
 export class TextStatsOutput extends S.Opaque<TextStatsOutput, { readonly brand: unique symbol }>()(
@@ -142,6 +148,7 @@ export declare namespace TextStatsOutput {
   /**
    * Encoded representation of {@link TextStatsOutput}.
    *
+   * @see {@link TextStatsOutput} for the schema that checks fields such as `avgLineLength` and `maxLineLength`
    * @category models
    */
   export interface Encoded {
@@ -157,6 +164,7 @@ export declare namespace TextStatsOutput {
 /**
  * JSONL records returned from a streaming operation with optional parse errors.
  *
+ * @see {@link JsonlOutput.Encoded} for fields such as `count` and `errors`
  * @category models
  */
 export class JsonlOutput extends S.Opaque<JsonlOutput, { readonly brand: unique symbol }>()(
@@ -184,6 +192,7 @@ export declare namespace JsonlOutput {
   /**
    * Encoded representation of {@link JsonlOutput}.
    *
+   * @see {@link JsonlOutput} for the schema that checks fields such as `count` and `errors`
    * @category models
    */
   export interface Encoded {
@@ -197,6 +206,7 @@ export declare namespace JsonlOutput {
 /**
  * Aggregate parse statistics reported for a JSONL file.
  *
+ * @see {@link JsonlStatsOutput.Encoded} for fields such as `errorCount` and `skippedCount`
  * @category models
  */
 export class JsonlStatsOutput extends S.Opaque<JsonlStatsOutput, { readonly brand: unique symbol }>()(
@@ -211,6 +221,7 @@ export declare namespace JsonlStatsOutput {
   /**
    * Encoded representation of {@link JsonlStatsOutput}.
    *
+   * @see {@link JsonlStatsOutput} for the schema that checks fields such as `errorCount` and `skippedCount`
    * @category models
    */
   export interface Encoded {
@@ -224,6 +235,7 @@ export declare namespace JsonlStatsOutput {
 /**
  * Provenance metadata describing a loaded dataset.
  *
+ * @see {@link DatasetMetaOutput.Encoded} for fields such as `format` and `loadedAt`
  * @category models
  */
 export class DatasetMetaOutput extends S.Opaque<DatasetMetaOutput, { readonly brand: unique symbol }>()(
@@ -238,6 +250,7 @@ export declare namespace DatasetMetaOutput {
   /**
    * Encoded representation of {@link DatasetMetaOutput}.
    *
+   * @see {@link DatasetMetaOutput} for the schema that checks fields such as `format` and `loadedAt`
    * @category models
    */
   export interface Encoded {
@@ -252,6 +265,8 @@ export declare namespace DatasetMetaOutput {
 /**
  * A loaded dataset payload returned with its provenance metadata.
  *
+ * @see {@link DataOutput.Encoded} for the `data` and `meta` fields
+ * @see {@link DatasetMetaOutput} for the provenance metadata returned with the dataset
  * @category models
  */
 export class DataOutput extends S.Opaque<DataOutput, { readonly brand: unique symbol }>()(
@@ -273,6 +288,7 @@ export declare namespace DataOutput {
   /**
    * Encoded representation of {@link DataOutput}.
    *
+   * @see {@link DataOutput} for the schema that checks the `data` and `meta` fields
    * @category models
    */
   export interface Encoded {
@@ -284,6 +300,7 @@ export declare namespace DataOutput {
 /**
  * Result of running a line-transform pipeline over a file.
  *
+ * @see {@link PipelineOutput.Encoded} for fields such as `durationMs` and `errors`
  * @category models
  */
 export class PipelineOutput extends S.Opaque<PipelineOutput, { readonly brand: unique symbol }>()(
@@ -303,6 +320,7 @@ export declare namespace PipelineOutput {
   /**
    * Encoded representation of {@link PipelineOutput}.
    *
+   * @see {@link PipelineOutput} for the schema that checks fields such as `durationMs` and `errors`
    * @category models
    */
   export interface Encoded {
@@ -318,6 +336,7 @@ export declare namespace PipelineOutput {
 /**
  * A single non-negative count.
  *
+ * @see {@link CountOutput.Encoded} for the `count` field
  * @category models
  */
 export class CountOutput extends S.Opaque<CountOutput, { readonly brand: unique symbol }>()(
@@ -336,6 +355,7 @@ export declare namespace CountOutput {
   /**
    * Encoded representation of {@link CountOutput}.
    *
+   * @see {@link CountOutput} for the schema that checks the `count` field
    * @category models
    */
   export interface Encoded {
@@ -346,6 +366,7 @@ export declare namespace CountOutput {
 /**
  * A count with an optional companion error count.
  *
+ * @see {@link CountWithErrorsOutput.Encoded} for the `count` and `errors` fields
  * @category models
  */
 export class CountWithErrorsOutput extends S.Opaque<CountWithErrorsOutput, { readonly brand: unique symbol }>()(
@@ -367,6 +388,7 @@ export declare namespace CountWithErrorsOutput {
   /**
    * Encoded representation of {@link CountWithErrorsOutput}.
    *
+   * @see {@link CountWithErrorsOutput} for the schema that checks the `count` and `errors` fields
    * @category models
    */
   export interface Encoded {
@@ -378,6 +400,7 @@ export declare namespace CountWithErrorsOutput {
 /**
  * Optional windowing, encoding, and trimming controls for reading lines.
  *
+ * @see {@link ReadLinesOptions.Encoded} for fields such as `encoding` and `maxLines`
  * @category models
  */
 export class ReadLinesOptions extends S.Opaque<ReadLinesOptions, { readonly brand: unique symbol }>()(
@@ -407,6 +430,7 @@ export declare namespace ReadLinesOptions {
   /**
    * Encoded representation of {@link ReadLinesOptions}.
    *
+   * @see {@link ReadLinesOptions} for the schema that checks fields such as `encoding` and `maxLines`
    * @category models
    */
   export interface Encoded {
@@ -422,6 +446,7 @@ export declare namespace ReadLinesOptions {
 /**
  * Optional line-normalization controls for computing text statistics.
  *
+ * @see {@link TextStatsOptions.Encoded} for the `skipEmpty` and `trim` fields
  * @category models
  */
 export class TextStatsOptions extends S.Opaque<TextStatsOptions, { readonly brand: unique symbol }>()(
@@ -439,6 +464,7 @@ export declare namespace TextStatsOptions {
   /**
    * Encoded representation of {@link TextStatsOptions}.
    *
+   * @see {@link TextStatsOptions} for the schema that checks the `skipEmpty` and `trim` fields
    * @category models
    */
   export interface Encoded {
@@ -450,6 +476,7 @@ export declare namespace TextStatsOptions {
 /**
  * Optional line-normalization controls for sampling text lines.
  *
+ * @see {@link SampleLinesOptions.Encoded} for the `skipEmpty` and `trim` fields
  * @category models
  */
 export class SampleLinesOptions extends S.Opaque<SampleLinesOptions, { readonly brand: unique symbol }>()(
@@ -467,6 +494,7 @@ export declare namespace SampleLinesOptions {
   /**
    * Encoded representation of {@link SampleLinesOptions}.
    *
+   * @see {@link SampleLinesOptions} for the schema that checks the `skipEmpty` and `trim` fields
    * @category models
    */
   export interface Encoded {
@@ -478,6 +506,7 @@ export declare namespace SampleLinesOptions {
 /**
  * Optional controls for reading JSONL records.
  *
+ * @see {@link ReadJsonlOptions.Encoded} for fields such as `collectErrors` and `maxRecords`
  * @category models
  */
 export class ReadJsonlOptions extends S.Opaque<ReadJsonlOptions, { readonly brand: unique symbol }>()(
@@ -500,6 +529,7 @@ export declare namespace ReadJsonlOptions {
   /**
    * Encoded representation of {@link ReadJsonlOptions}.
    *
+   * @see {@link ReadJsonlOptions} for the schema that checks fields such as `collectErrors` and `maxRecords`
    * @category models
    */
   export interface Encoded {
@@ -512,6 +542,7 @@ export declare namespace ReadJsonlOptions {
 /**
  * Optional caps for validating a JSONL file.
  *
+ * @see {@link ValidateJsonlOptions.Encoded} for the `maxErrors` and `maxRecords` fields
  * @category models
  */
 export class ValidateJsonlOptions extends S.Opaque<ValidateJsonlOptions, { readonly brand: unique symbol }>()(
@@ -529,6 +560,7 @@ export declare namespace ValidateJsonlOptions {
   /**
    * Encoded representation of {@link ValidateJsonlOptions}.
    *
+   * @see {@link ValidateJsonlOptions} for the schema that checks the `maxErrors` and `maxRecords` fields
    * @category models
    */
   export interface Encoded {
@@ -540,6 +572,7 @@ export declare namespace ValidateJsonlOptions {
 /**
  * Optional controls for sampling JSONL records.
  *
+ * @see {@link SampleJsonlOptions.Encoded} for the `skipInvalid` field
  * @category models
  */
 export class SampleJsonlOptions extends S.Opaque<SampleJsonlOptions, { readonly brand: unique symbol }>()(
@@ -558,6 +591,7 @@ export declare namespace SampleJsonlOptions {
   /**
    * Encoded representation of {@link SampleJsonlOptions}.
    *
+   * @see {@link SampleJsonlOptions} for the schema that checks the `skipInvalid` field
    * @category models
    */
   export interface Encoded {
@@ -568,6 +602,7 @@ export declare namespace SampleJsonlOptions {
 /**
  * Optional controls for loading text from a file or URL.
  *
+ * @see {@link LoadTextOptions.Encoded} for the `encoding` and `timeout` fields
  * @category models
  */
 export class LoadTextOptions extends S.Opaque<LoadTextOptions, { readonly brand: unique symbol }>()(
@@ -582,6 +617,7 @@ export declare namespace LoadTextOptions {
   /**
    * Encoded representation of {@link LoadTextOptions}.
    *
+   * @see {@link LoadTextOptions} for the schema that checks the `encoding` and `timeout` fields
    * @category models
    */
   export interface Encoded {
@@ -593,6 +629,7 @@ export declare namespace LoadTextOptions {
 /**
  * Optional controls for loading lines from a file or URL.
  *
+ * @see {@link LoadLinesOptions.Encoded} for fields such as `maxLines` and `skipEmpty`
  * @category models
  */
 export class LoadLinesOptions extends S.Opaque<LoadLinesOptions, { readonly brand: unique symbol }>()(
@@ -610,6 +647,7 @@ export declare namespace LoadLinesOptions {
   /**
    * Encoded representation of {@link LoadLinesOptions}.
    *
+   * @see {@link LoadLinesOptions} for the schema that checks fields such as `maxLines` and `skipEmpty`
    * @category models
    */
   export interface Encoded {
@@ -623,6 +661,7 @@ export declare namespace LoadLinesOptions {
 /**
  * Optional controls for loading JSONL from a file or URL.
  *
+ * @see {@link LoadJsonlOptions.Encoded} for fields such as `maxRecords` and `skipInvalid`
  * @category models
  */
 export class LoadJsonlOptions extends S.Opaque<LoadJsonlOptions, { readonly brand: unique symbol }>()(
@@ -640,6 +679,7 @@ export declare namespace LoadJsonlOptions {
   /**
    * Encoded representation of {@link LoadJsonlOptions}.
    *
+   * @see {@link LoadJsonlOptions} for the schema that checks fields such as `maxRecords` and `skipInvalid`
    * @category models
    */
   export interface Encoded {
@@ -652,6 +692,7 @@ export declare namespace LoadJsonlOptions {
 /**
  * Optional controls for loading JSON from a file or URL.
  *
+ * @see {@link LoadJsonOptions.Encoded} for the `timeout` field
  * @category models
  */
 export class LoadJsonOptions extends S.Opaque<LoadJsonOptions, { readonly brand: unique symbol }>()(
@@ -666,6 +707,7 @@ export declare namespace LoadJsonOptions {
   /**
    * Encoded representation of {@link LoadJsonOptions}.
    *
+   * @see {@link LoadJsonOptions} for the schema that checks the `timeout` field
    * @category models
    */
   export interface Encoded {
@@ -676,6 +718,7 @@ export declare namespace LoadJsonOptions {
 /**
  * Optional controls for running a line-transform pipeline.
  *
+ * @see {@link ProcessFileOptions.Encoded} for fields such as `maxLines` and `skipEmpty`
  * @category models
  */
 export class ProcessFileOptions extends S.Opaque<ProcessFileOptions, { readonly brand: unique symbol }>()(
@@ -690,6 +733,7 @@ export declare namespace ProcessFileOptions {
   /**
    * Encoded representation of {@link ProcessFileOptions}.
    *
+   * @see {@link ProcessFileOptions} for the schema that checks fields such as `maxLines` and `skipEmpty`
    * @category models
    */
   export interface Encoded {
@@ -702,6 +746,7 @@ export declare namespace ProcessFileOptions {
 /**
  * Optional controls for filtering lines by a regex pattern.
  *
+ * @see {@link FilterLinesOptions.Encoded} for fields such as `caseInsensitive` and `invert`
  * @category models
  */
 export class FilterLinesOptions extends S.Opaque<FilterLinesOptions, { readonly brand: unique symbol }>()(
@@ -724,6 +769,7 @@ export declare namespace FilterLinesOptions {
   /**
    * Encoded representation of {@link FilterLinesOptions}.
    *
+   * @see {@link FilterLinesOptions} for the schema that checks fields such as `caseInsensitive` and `invert`
    * @category models
    */
   export interface Encoded {
@@ -736,6 +782,7 @@ export declare namespace FilterLinesOptions {
 /**
  * Optional controls for extracting regex matches from a file.
  *
+ * @see {@link ExtractMatchesOptions.Encoded} for fields such as `caseInsensitive` and `fullLines`
  * @category models
  */
 export class ExtractMatchesOptions extends S.Opaque<ExtractMatchesOptions, { readonly brand: unique symbol }>()(
@@ -758,6 +805,7 @@ export declare namespace ExtractMatchesOptions {
   /**
    * Encoded representation of {@link ExtractMatchesOptions}.
    *
+   * @see {@link ExtractMatchesOptions} for the schema that checks fields such as `caseInsensitive` and `fullLines`
    * @category models
    */
   export interface Encoded {
@@ -770,6 +818,7 @@ export declare namespace ExtractMatchesOptions {
 /**
  * Optional controls for counting lines in a file.
  *
+ * @see {@link CountLinesOptions.Encoded} for the `skipEmpty` field
  * @category models
  */
 export class CountLinesOptions extends S.Opaque<CountLinesOptions, { readonly brand: unique symbol }>()(
@@ -786,6 +835,7 @@ export declare namespace CountLinesOptions {
   /**
    * Encoded representation of {@link CountLinesOptions}.
    *
+   * @see {@link CountLinesOptions} for the schema that checks the `skipEmpty` field
    * @category models
    */
   export interface Encoded {
@@ -796,6 +846,7 @@ export declare namespace CountLinesOptions {
 /**
  * Optional controls for counting JSONL records in a file.
  *
+ * @see {@link CountJsonlOptions.Encoded} for the `skipInvalid` field
  * @category models
  */
 export class CountJsonlOptions extends S.Opaque<CountJsonlOptions, { readonly brand: unique symbol }>()(
@@ -814,6 +865,7 @@ export declare namespace CountJsonlOptions {
   /**
    * Encoded representation of {@link CountJsonlOptions}.
    *
+   * @see {@link CountJsonlOptions} for the schema that checks the `skipInvalid` field
    * @category models
    */
   export interface Encoded {

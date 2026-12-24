@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A drawing of one table's assistant: another number each time the assistant comes on screen.
  *
+ * @see {@link AssistantScreen.Encoded} for the `table` and `drawing` fields
  * @category models
  */
 export class AssistantScreen extends S.Opaque<AssistantScreen, { readonly brand: unique symbol }>()(
@@ -30,6 +31,7 @@ export declare namespace AssistantScreen {
   /**
    * The encoded form accepted by the `AssistantScreen` schema, with `table`, `drawing`.
    *
+   * @see {@link AssistantScreen} for the schema that checks the `table` and `drawing` fields
    * @category models
    */
   export interface Encoded {

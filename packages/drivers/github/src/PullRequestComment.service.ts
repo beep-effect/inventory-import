@@ -45,6 +45,7 @@ import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
  * CommentMarker.make({ namespace: "ci", key: "report" }).html // => "<!-- ci:report -->"
  * ```
  *
+ * @see {@link CommentMarker.Encoded} for the `namespace` and `key` fields
  * @category models
  */
 export class CommentMarker extends S.Class<CommentMarker, { readonly brand: unique symbol }>($I.id("CommentMarker"))(
@@ -102,6 +103,7 @@ export declare namespace CommentMarker {
   /**
    * {@link CommentMarker} as it is encoded.
    *
+   * @see {@link CommentMarker} for the schema that checks the `namespace` and `key` fields
    * @category models
    */
   export interface Encoded {
@@ -122,6 +124,7 @@ export declare namespace CommentMarker {
  * comment.body // => "Build passed"
  * ```
  *
+ * @see {@link CommentRecord.Encoded} for the `id`, `body` and `url` fields
  * @category models
  */
 export class CommentRecord extends S.Opaque<CommentRecord, { readonly brand: unique symbol }>()(
@@ -148,6 +151,7 @@ export declare namespace CommentRecord {
   /**
    * {@link CommentRecord} as it is encoded.
    *
+   * @see {@link CommentRecord} for the schema that checks the `id`, `body` and `url` fields
    * @category models
    */
   export interface Encoded {

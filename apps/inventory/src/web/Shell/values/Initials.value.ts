@@ -22,6 +22,7 @@ import { $I } from "../../../internal/identity.ts"
  *
  * Takes the first letter of each word, keeps up to two letters and capitalizes them.
  *
+ * @see {@link Initials.Encoded} for the name from which the avatar letters are taken
  * @category models
  */
 export const Initials = S.String.pipe(
@@ -42,6 +43,7 @@ export declare namespace Initials {
   /**
    * The name from which the avatar initials are decoded.
    *
+   * @see {@link Initials} for the decoder that takes up to two initials from the name
    * @category models
    */
   export type Encoded = string

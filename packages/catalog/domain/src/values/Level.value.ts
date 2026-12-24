@@ -84,6 +84,7 @@ export const decision = {
  * O.isNone(Level.Level.makeOption({ ...fields, madeOn: 1.5 })) // => true
  * ```
  *
+ * @see {@link Level.Encoded} for fields such as `change` and `by`
  * @category models
  */
 export class Level extends S.Opaque<Level, { readonly brand: unique symbol }>()(
@@ -101,6 +102,7 @@ export declare namespace Level {
   /**
    * The `Level` shape as it is encoded.
    *
+   * @see {@link Level} for the schema that checks fields such as `change` and `by`
    * @category models
    */
   export interface Encoded {

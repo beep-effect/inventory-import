@@ -42,6 +42,7 @@ export class AlreadyBegun extends Domain.Rejection(
  * The command names no organization and no member: the upload takes the ones of the person beginning it. `uploadId`
  * is the id the import will have once the upload is finished.
  *
+ * @see {@link Command.Encoded} for fields such as `_tag` and `uploadId`
  * @category models
  */
 export class Command extends Domain.Command(
@@ -66,6 +67,7 @@ export declare namespace Command {
   /**
    * The `Command` shape as it is encoded.
    *
+   * @see {@link Command} for the schema that checks fields such as `_tag` and `uploadId`
    * @category models
    */
   export interface Encoded {

@@ -17,6 +17,7 @@ import { SheetChoiceReason } from "./SheetChoiceReason.value.ts"
  * `position` is 1-based and never exceeds `sheetCount`, which counts hidden sheets too. `explanation` is one sentence
  * for the screen that says the `reason` in words.
  *
+ * @see {@link SheetChoice.Encoded} for fields such as `name` and `position`
  * @category models
  */
 export class SheetChoice extends S.Opaque<SheetChoice, { readonly brand: unique symbol }>()(
@@ -50,6 +51,7 @@ export declare namespace SheetChoice {
   /**
    * The `SheetChoice` shape as it is encoded.
    *
+   * @see {@link SheetChoice} for the schema that checks fields such as `name` and `position`
    * @category models
    */
   export interface Encoded {

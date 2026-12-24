@@ -22,10 +22,11 @@ import { ConfirmReplacement } from "./ConfirmReplacement.value.ts"
  *
  * **Details**
  *
- * The row, the stored item and its legacy revision as `ConfirmReplacement` has them, and `version`: the id of the
+ * The row, the stored item and its legacy revision as {@link ConfirmReplacement} has them, and `version`: the id of the
  * change that made the item's record when the plan was staged, as the `Item` aggregate holds it. None when no `Item`
  * instance held the item then (an item stored only by the legacy path).
  *
+ * @see {@link StagedReplacement.Encoded} for fields such as `row` and `itemId`
  * @category models
  */
 export class StagedReplacement extends S.Opaque<StagedReplacement, { readonly brand: unique symbol }>()(
@@ -50,6 +51,7 @@ export declare namespace StagedReplacement {
   /**
    * The `StagedReplacement` shape as it is encoded.
    *
+   * @see {@link StagedReplacement} for the schema that checks fields such as `row` and `itemId`
    * @category models
    */
   export interface Encoded {

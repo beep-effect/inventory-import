@@ -26,6 +26,7 @@ import * as SuggestionPassEnded from "../events/SuggestionPassEnded.event.ts"
  * Sent by the pass itself, as the member who asked. It names the suggestion whose pass it was and the opening that
  * asked for it, and carries what the pass did.
  *
+ * @see {@link Command.Encoded} for fields such as `_tag` and `importId`
  * @category models
  */
 export class Command extends Domain.Command(
@@ -50,6 +51,7 @@ export declare namespace Command {
   /**
    * The `Command` shape as it is encoded.
    *
+   * @see {@link Command} for the schema that checks fields such as `_tag` and `importId`
    * @category models
    */
   export interface Encoded {

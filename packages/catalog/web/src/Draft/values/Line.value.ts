@@ -21,6 +21,7 @@ import { Side } from "./Side.value.ts"
  * One row's line above the review: the person's decisions of it that are alive, each once, and what the server holds
  * of it when that is none of them and somebody decided it since (`theirs`).
  *
+ * @see {@link Line.Encoded} for the `sides` and `theirs` fields
  * @category models
  */
 export class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
@@ -35,6 +36,7 @@ export declare namespace Line {
   /**
    * The encoded form accepted by the `Line` schema, with `sides`, `theirs`.
    *
+   * @see {@link Line} for the schema that checks the `sides` and `theirs` fields
    * @category models
    */
   export interface Encoded {

@@ -48,6 +48,7 @@ const ScheduledInstant = S.Natural.pipe(S.decodeTo(S.DateTimeUtcFromMillis))
  * Decodes the cron expression and scheduled fire time from Cloudflare's `ScheduledController` so each hourly fire
  * derives a deterministic workflow instance id.
  *
+ * @see {@link ScheduledSweepFire.Encoded} for the `cron` and `scheduledTime` fields
  * @category models
  */
 export class ScheduledSweepFire extends S.Opaque<ScheduledSweepFire, { readonly brand: unique symbol }>()(
@@ -69,6 +70,7 @@ export declare namespace ScheduledSweepFire {
   /**
    * The scheduled controller fields before they are decoded into a sweep fire.
    *
+   * @see {@link ScheduledSweepFire} for the schema that checks the `cron` and `scheduledTime` fields
    * @category models
    */
   export interface Encoded {
@@ -144,10 +146,10 @@ const stoppedD1 = "Confirm plan sweep stopped: D1 kept failing through the step'
  *
  * **Details**
  *
- * The step's attempt fails with it, where Alchemy's
- * workflow retries it; a defect is never retried. It holds text only, because the workflow engine keeps a step's
- * failure as data; the whole cause is logged where it is made.
+ * The step's attempt fails with it, where Alchemy's workflow retries it; a defect is never retried. It holds text
+ * only, because the workflow engine keeps a step's failure as data; the whole cause is logged where it is made.
  *
+ * @see {@link SweepStepFailed.Encoded} for fields such as `_tag` and `step`
  * @category errors
  */
 export class SweepStepFailed extends S.TaggedError<SweepStepFailed, { readonly brand: unique symbol }>(
@@ -165,6 +167,7 @@ export declare namespace SweepStepFailed {
   /**
    * The workflow persists the step name and failure text with the error tag.
    *
+   * @see {@link SweepStepFailed} for the schema that checks fields such as `_tag` and `step`
    * @category models
    */
   export interface Encoded {

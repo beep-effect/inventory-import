@@ -60,6 +60,7 @@ const decimal = (n: number) => {
 /**
  * The first confirmed catalog read with its tenant and batch
  *
+ * @see {@link ConfirmedRead.Encoded} for fields such as `organizationId` and `importId`
  * @category models
  */
 export class ConfirmedRead extends S.Opaque<ConfirmedRead, { readonly brand: unique symbol }>()(
@@ -78,6 +79,7 @@ export declare namespace ConfirmedRead {
   /**
    * The encoded handoff.
    *
+   * @see {@link ConfirmedRead} for the schema that checks fields such as `organizationId` and `importId`
    * @category models
    */
   export interface Encoded {

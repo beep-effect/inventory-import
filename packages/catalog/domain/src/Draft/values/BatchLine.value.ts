@@ -22,8 +22,9 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * The titles of the lines `ImportBatches` writes.
+ * Each {@link BatchLine} that `ImportBatches` writes carries one of these titles.
  *
+ * @see {@link BatchAction.Encoded} for the input alternatives `"ImportedItems"` and `"TookBackAnImport"`
  * @category models
  */
 export const BatchAction = LiteralKit(["ImportedItems", "TookBackAnImport"]).pipe(
@@ -36,6 +37,7 @@ export declare namespace BatchAction {
   /**
    * The `BatchAction` shape as it is encoded.
    *
+   * @see {@link BatchAction} for the schema that distinguishes the cases `"ImportedItems"` and `"TookBackAnImport"`
    * @category models
    */
   export type Encoded = "ImportedItems" | "TookBackAnImport"
@@ -49,6 +51,7 @@ export declare namespace BatchAction {
  * One line of Activity a confirm or a take-back writes: today's `activity` row, with the press it says (`press`), so
  * Activity can leave out a line whose press today's tables refused.
  *
+ * @see {@link BatchLine.Encoded} for fields such as `fact` and `id`
  * @category models
  */
 export class BatchLine extends S.Opaque<BatchLine, { readonly brand: unique symbol }>()(
@@ -88,6 +91,7 @@ export declare namespace BatchLine {
   /**
    * The `BatchLine` shape as it is encoded.
    *
+   * @see {@link BatchLine} for the schema that checks fields such as `fact` and `id`
    * @category models
    */
   export interface Encoded {

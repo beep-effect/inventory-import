@@ -22,6 +22,7 @@ import * as RestoreItem from "./RestoreItem.command.ts"
  * The cases are told by `_tag`. Only the server sends them: the model's own sagas for an import's confirm and
  * take-back, and the server's endpoint for a person's edit.
  *
+ * @see {@link ItemCommand.Encoded} for the cases tagged `ReplaceItem` and `RestoreItem` among others
  * @category models
  */
 export const ItemCommand = S.Union([
@@ -36,6 +37,7 @@ export declare namespace ItemCommand {
   /**
    * The `ItemCommand` shape as it is encoded.
    *
+   * @see {@link ItemCommand} for the schema that checks the cases tagged `ReplaceItem` and `RestoreItem` among others
    * @category models
    */
   export type Encoded =

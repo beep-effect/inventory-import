@@ -49,6 +49,7 @@ class StockingColumnValues extends S.Opaque<StockingColumnValues, { readonly bra
 /**
  * The stocking flag and date read as one stocking value
  *
+ * @see {@link StockingColumns.Encoded} for the `isActive` and `discontinuedOn` fields
  * @category models
  */
 export const StockingColumns = StockingColumnValues.pipe(
@@ -68,6 +69,7 @@ export declare namespace StockingColumns {
   /**
    * The database row's stocking fields before decoding.
    *
+   * @see {@link StockingColumns} for the schema that checks the `isActive` and `discontinuedOn` fields
    * @category models
    */
   export interface Encoded {

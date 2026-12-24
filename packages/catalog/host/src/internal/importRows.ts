@@ -55,6 +55,7 @@ import { storedFormat } from "./storedFormat.ts"
  *
  * Who is acting and where: every write is scoped to the actor's organization and names them in the audit line.
  *
+ * @see {@link Acting.Encoded} for fields such as `org` and `actor`
  * @category models
  */
 export class Acting extends S.Opaque<Acting, { readonly brand: unique symbol }>()(
@@ -72,6 +73,7 @@ export declare namespace Acting {
   /**
    * The organization, member ID, and member name that a write binds to its audit entry.
    *
+   * @see {@link Acting} for the schema that checks fields such as `org` and `actor`
    * @category models
    */
   export interface Encoded {
@@ -88,7 +90,9 @@ export declare namespace Acting {
  *
  * A new upload as `importUpload` stores it: the id it is given, the browser's key for the file (a begin sent again
  * with the same key is the same upload), its head, how many rows and pieces will follow, and when it began.
+ * The organization and actor come from {@link Acting}.
  *
+ * @see {@link UploadInsert.Encoded} for fields such as `org` and `actor`
  * @category models
  */
 export class UploadInsert extends S.Opaque<UploadInsert, { readonly brand: unique symbol }>()(
@@ -110,6 +114,7 @@ export declare namespace UploadInsert {
   /**
    * The upload metadata and expected row and piece counts bound when an upload starts.
    *
+   * @see {@link UploadInsert} for the schema that checks fields such as `org` and `actor`
    * @category models
    */
   export interface Encoded {
@@ -133,6 +138,7 @@ export declare namespace UploadInsert {
  *
  * The number of a row of the file, from 1: the range `RowId` names.
  *
+ * @see {@link RowNumber.Encoded} for the row number supplied as a number
  * @category models
  */
 export const RowNumber = ContractRowNumber.pipe(
@@ -146,6 +152,7 @@ export declare namespace RowNumber {
   /**
    * The file row number as stored in an import table.
    *
+   * @see {@link RowNumber} for the schema that checks the row number supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -158,6 +165,7 @@ export declare namespace RowNumber {
  *
  * Which item of its row an item is: 0 for a row that is one item, else its part from 1, the range `RowId` names.
  *
+ * @see {@link Part.Encoded} for the part supplied as a number
  * @category models
  */
 export const Part = PlannedRow.cases.Ready.fields.part.pipe(
@@ -171,6 +179,7 @@ export declare namespace Part {
   /**
    * Zero for a single item, or the one-based item position within a split row.
    *
+   * @see {@link Part} for the schema that checks the part supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -194,6 +203,7 @@ const itemInsertFields = {
  * An item a confirm writes, as the JSON one statement reads with json_each. Its `skuKey` is never given: it is
  * worked out from the SKU as the row is written, so the unique index compares the key the import compared.
  *
+ * @see {@link ItemInsert.Encoded} for fields such as `sku` and `name`
  * @category models
  */
 export class ItemInsert extends S.Opaque<ItemInsert, { readonly brand: unique symbol }>()(
@@ -221,6 +231,7 @@ export declare namespace ItemInsert {
   /**
    * The item fields and SKU key bound when a confirmation writes an item.
    *
+   * @see {@link ItemInsert} for the schema that checks fields such as `sku` and `name`
    * @category models
    */
   export interface Encoded {
@@ -251,8 +262,9 @@ export declare namespace ItemInsert {
  *
  * **Details**
  *
- * The items one confirm statement writes: a JSON array of one item or more, each with its key.
+ * The items one confirm statement writes: a JSON array of one or more {@link ItemInsert} records, each with its key.
  *
+ * @see {@link ItemsPiece.Encoded} for the items piece supplied as a string
  * @category models
  */
 export const ItemsPiece = piece(ItemInsert).pipe(
@@ -264,6 +276,7 @@ export declare namespace ItemsPiece {
   /**
    * The JSON text storing a piece of the confirmed item list.
    *
+   * @see {@link ItemsPiece} for the schema that checks the items piece supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -272,9 +285,10 @@ export declare namespace ItemsPiece {
 /**
  * Why a row was left out or found already there, as a confirm writes it: the plan's own reason, so the write asks
  * exactly what the plan holds (never empty, and within the model's bound on a reason) and no plan the review can make
- * is refused at the write. The result and the download of left-out rows read it back as `StoredReason` does: as
+ * is refused at the write. The result and the download of left-out rows read it back as {@link StoredReason} does: as
  * written when it fits, else with its long quoted values shortened.
  *
+ * @see {@link OutcomeReason.Encoded} for the reason carried by a planned row before storage
  * @category models
  */
 export const OutcomeReason = PlannedRow.cases.NotImported.fields.reason
@@ -283,6 +297,7 @@ export declare namespace OutcomeReason {
   /**
    * The reason carried by an already-imported planned row before storage.
    *
+   * @see {@link OutcomeReason} for the schema that checks the reason carried by a planned row before storage
    * @category models
    */
   export type Encoded = Extract<PlannedRow.Encoded, { readonly status: "Already" }>["reason"]
@@ -475,6 +490,7 @@ export const pastReasonShortened = (reason: string): string => {
  * still too long, losing the problems past the cut: a past import's Result and download still answer. Encoding writes
  * it as it is.
  *
+ * @see {@link StoredReason.Encoded} for the stored reason supplied as a string
  * @category models
  */
 export const StoredReason = S.String.pipe(
@@ -498,6 +514,7 @@ export declare namespace StoredReason {
   /**
    * The reason text persisted with an import outcome.
    *
+   * @see {@link StoredReason} for the schema that checks the stored reason supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -560,6 +577,7 @@ const notImportedColumns = S.Union([
  * The review's verdict before the confirm knows whether the item landed. Its write codec supplies the flat columns
  * for each status, including the empty reason and null attribution on items the confirm will write.
  *
+ * @see {@link OutcomeInsert.Encoded} for input fields such as `rowNumber` and `part`
  * @category models
  */
 export const OutcomeInsert = outcomeStatuses
@@ -628,6 +646,7 @@ export declare namespace OutcomeInsert {
   /**
    * The outcome fields bound when recording what happened to an import row.
    *
+   * @see {@link OutcomeInsert} for the schema that checks input fields such as `rowNumber` and `part`
    * @category models
    */
   export type Encoded =
@@ -759,6 +778,7 @@ export const currentOutcomeFields = {
 /**
  * A D1 outcome distinguished by the storage format of its reason.
  *
+ * @see {@link OutcomeRow.Encoded} for input fields such as `rowNumber` and `part`
  * @category models
  */
 export const OutcomeRow = S.Union([S.Struct(currentOutcomeFields), S.Struct(earlierOutcomeFields)]).pipe(
@@ -773,6 +793,7 @@ export declare namespace OutcomeRow {
   /**
    * The stored representation of an outcome for one row or split part.
    *
+   * @see {@link OutcomeRow} for the schema that checks input fields such as `rowNumber` and `part`
    * @category models
    */
   export type Encoded =
@@ -818,8 +839,9 @@ const outcomeWithPart = (row: OutcomeRow): RowOutcome =>
  *
  * **Details**
  *
- * The outcome projection used by SQL, from the same permissive columns as OutcomeRow.
+ * The outcome projection used by SQL, from the same permissive columns as {@link OutcomeRow}.
  *
+ * @see {@link OutcomeRead.Encoded} for the `OutcomeRow.Encoded` input for OutcomeRead
  * @category models
  */
 export const OutcomeRead = OutcomeRow.pipe(
@@ -839,6 +861,8 @@ export declare namespace OutcomeRead {
   /**
    * The outcome columns used by the result screen and download.
    *
+   * @see {@link OutcomeRead} for the schema that checks the `OutcomeRow.Encoded` input for OutcomeRead
+   * @see {@link OutcomeRow.Encoded} for the stored outcome columns this alias reuses
    * @category models
    */
   export type Encoded = OutcomeRow.Encoded

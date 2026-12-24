@@ -242,6 +242,7 @@ const memberForwardPath = ({ model, request }: Pick<MemberCall, "model" | "reque
 /**
  * The model's Worker did not answer over the binding: a fault of the platform, said as a 502.
  *
+ * @see {@link ModelsUnreachable.Encoded} for the `_tag` and `cause` fields
  * @category errors
  */
 export class ModelsUnreachable extends S.TaggedError<ModelsUnreachable, { readonly brand: unique symbol }>(
@@ -257,6 +258,7 @@ export declare namespace ModelsUnreachable {
   /**
    * The encoded form of `ModelsUnreachable`.
    *
+   * @see {@link ModelsUnreachable} for the schema that checks the `_tag` and `cause` fields
    * @category models
    */
   export interface Encoded {

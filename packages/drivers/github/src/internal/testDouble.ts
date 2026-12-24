@@ -25,6 +25,7 @@ import { $I } from "./identity.ts"
  * // => "Repo.makeTest: get() was called but not stubbed — pass an override."
  * ```
  *
+ * @see {@link UnstubbedMemberError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class UnstubbedMemberError extends S.TaggedError<UnstubbedMemberError, { readonly brand: unique symbol }>(
@@ -41,6 +42,7 @@ export declare namespace UnstubbedMemberError {
   /**
    * {@link UnstubbedMemberError} as it is encoded.
    *
+   * @see {@link UnstubbedMemberError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
@@ -52,6 +54,7 @@ export declare namespace UnstubbedMemberError {
 /**
  * How a test double's unstubbed member was used: called as a function, or read as a value.
  *
+ * @see {@link UnstubbedAccess.Encoded} for the input alternatives `"Called"` and `"Read"`
  * @category models
  */
 export const UnstubbedAccess = LiteralKit(["Called", "Read"]).pipe(
@@ -66,6 +69,7 @@ export declare namespace UnstubbedAccess {
   /**
    * {@link UnstubbedAccess} as it is encoded.
    *
+   * @see {@link UnstubbedAccess} for the schema that distinguishes the cases `"Called"` and `"Read"`
    * @category models
    */
   export type Encoded = "Called" | "Read"
@@ -74,6 +78,7 @@ export declare namespace UnstubbedAccess {
 /**
  * The test double an unstubbed member reports for.
  *
+ * @see {@link UnstubbedTarget.Encoded} for the `service`, `hint` and `access` fields
  * @category models
  */
 export class UnstubbedTarget extends S.Opaque<UnstubbedTarget, { readonly brand: unique symbol }>()(
@@ -94,6 +99,7 @@ export declare namespace UnstubbedTarget {
   /**
    * {@link UnstubbedTarget} as it is encoded.
    *
+   * @see {@link UnstubbedTarget} for the schema that checks the `service`, `hint` and `access` fields
    * @category models
    */
   export interface Encoded {

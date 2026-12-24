@@ -25,6 +25,7 @@ const value = S.String.check(S.isMaxLength(120)).annotateKey({
 /**
  * The message case and plain parameters recorded with a new row or group decision.
  *
+ * @see {@link ActionNotice.Encoded} for the cases tagged `ActionAccepted` and `ActionKept` among others
  * @category models
  */
 export const ActionNotice = S.TaggedUnion({
@@ -52,6 +53,7 @@ export declare namespace ActionNotice {
   /**
    * The case and parameters stored with an action.
    *
+   * @see {@link ActionNotice} for the schema that checks the cases tagged `ActionAccepted` and `ActionKept` among others
    * @category models
    */
   export type Encoded =
@@ -82,6 +84,7 @@ export const noActionNotice = ""
  *
  * The bound includes up to six JSON characters per value character, plus the tag and count.
  *
+ * @see {@link ActionNoticeText.Encoded} for the `ActionNotice.Encoded` input for ActionNoticeText
  * @category models
  */
 export const ActionNoticeText = boundedNoticeText.pipe(
@@ -100,6 +103,7 @@ export declare namespace ActionNoticeText {
   /**
    * The existing tagged object decoded at the transport boundary.
    *
+   * @see {@link ActionNoticeText} for the schema that checks the `ActionNotice.Encoded` input for ActionNoticeText
    * @category models
    */
   export type Encoded = ActionNotice.Encoded
@@ -108,6 +112,7 @@ export declare namespace ActionNoticeText {
 /**
  * A notice omitted from the wire is empty in the model. Historical records keep their saved label.
  *
+ * @see {@link actionNoticeField.Encoded} for the `ActionNoticeText.Encoded` input for actionNoticeField
  * @category models
  */
 export const actionNoticeField = ActionNoticeText.pipe(
@@ -124,6 +129,7 @@ export declare namespace actionNoticeField {
   /**
    * The tagged notice object when a decision includes its label.
    *
+   * @see {@link actionNoticeField} for the schema that checks the `ActionNoticeText.Encoded` input for actionNoticeField
    * @category models
    */
   export type Encoded = ActionNoticeText.Encoded

@@ -30,8 +30,9 @@ export { Version }
  * **Details**
  *
  * The key a SKU is compared by, as the item's commands take it: the text the contract's `skuKey` gives (no spaces,
- * upper case), bounded and not matched against the SKU's pattern, for the reason `ImportKey` gives.
+ * upper case), bounded and not matched against the SKU's pattern, for the reason {@link ImportKey} gives.
  *
+ * @see {@link SkuKey.Encoded} for the sku key supplied as a string
  * @category models
  */
 export const SkuKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
@@ -44,6 +45,7 @@ export declare namespace SkuKey {
   /**
    * The `SkuKey` shape as it is encoded.
    *
+   * @see {@link SkuKey} for the schema that checks the sku key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -57,6 +59,7 @@ export declare namespace SkuKey {
  * An organization's id as the item's commands take it: the text of the kernel's `OrganizationId`, never empty, so the
  * instance a command names is always one organization's.
  *
+ * @see {@link OrganizationKey.Encoded} for the organization key supplied as a string
  * @category models
  */
 export const OrganizationKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
@@ -69,6 +72,7 @@ export declare namespace OrganizationKey {
   /**
    * The `OrganizationKey` shape as it is encoded.
    *
+   * @see {@link OrganizationKey} for the schema that checks the organization key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -93,14 +97,15 @@ export const itemKeyOf = (item: { readonly organizationId: string; readonly sku:
  * **Details**
  *
  * An item's whole record as the one text an encoder writes for it: its SKU, name, category, unit, cost as digits,
- * stock numbers, switches, tags, dates, dimensions and vendors. Bounded as a row's decision is (`Flags`): what one
- * row's fifteen fields may hold.
+ * stock numbers, switches, tags, dates, dimensions and vendors. The limit of 600,000 characters covers all fifteen
+ * fields in a row.
  *
  * **Gotchas**
  *
- * This bound alone is not an edit schema. EditItem reads the editable values through ItemValues and the stored
- * record through ItemFields. The prover treats the merge as pure; its property test checks the fields.
+ * The limit checks length only. An edit validates the editable values and the stored record separately.
+ * The prover treats the merge as pure. Its property test checks the fields.
  *
+ * @see {@link Fields.Encoded} for the fields supplied as a string
  * @category models
  */
 export const Fields = S.String.check(S.isMaxLength(600_000)).pipe(
@@ -113,6 +118,7 @@ export declare namespace Fields {
   /**
    * The `Fields` shape as it is encoded.
    *
+   * @see {@link Fields} for the schema that checks the fields supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -132,6 +138,7 @@ export declare namespace Fields {
  *
  * The edit command trims the label before applying this bound.
  *
+ * @see {@link Aisle.Encoded} for the aisle supplied as a string
  * @category models
  */
 export const Aisle = S.String.check(S.isMaxLength(64)).pipe(
@@ -144,6 +151,7 @@ export declare namespace Aisle {
   /**
    * The `Aisle` shape as it is encoded.
    *
+   * @see {@link Aisle} for the schema that checks the aisle supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -170,6 +178,7 @@ export const heldAisle = () => ({
  *
  * One confirm of an import, as its sender names it: what a take-back names. Bounded, and compared only.
  *
+ * @see {@link ConfirmKey.Encoded} for the confirm key supplied as a string
  * @category models
  */
 export const ConfirmKey = S.String.check(S.isMinLength(1), S.isMaxLength(64)).pipe(
@@ -182,6 +191,7 @@ export declare namespace ConfirmKey {
   /**
    * The `ConfirmKey` shape as it is encoded.
    *
+   * @see {@link ConfirmKey} for the schema that checks the confirm key supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -190,10 +200,7 @@ export declare namespace ConfirmKey {
 /**
  * The number of the file's row an item came from
  *
- * **Details**
- *
- *
- *
+ * @see {@link SourceRow.Encoded} for the source row supplied as a number
  * @category models
  */
 export const SourceRow = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
@@ -206,6 +213,7 @@ export declare namespace SourceRow {
   /**
    * The `SourceRow` shape as it is encoded.
    *
+   * @see {@link SourceRow} for the schema that checks the source row supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -218,6 +226,7 @@ export declare namespace SourceRow {
  *
  * Which item of its row an item is, when the row holds several: 0 for a row that holds one.
  *
+ * @see {@link SourcePart.Encoded} for the source part supplied as a number
  * @category models
  */
 export const SourcePart = S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
@@ -230,6 +239,7 @@ export declare namespace SourcePart {
   /**
    * The `SourcePart` shape as it is encoded.
    *
+   * @see {@link SourcePart} for the schema that checks the source part supplied as a number
    * @category models
    */
   export type Encoded = number

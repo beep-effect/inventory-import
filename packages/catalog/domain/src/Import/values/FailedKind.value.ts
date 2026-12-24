@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The `kind` tag of `FailedWrite`, whose members are mapped from these literals.
  *
+ * @see {@link FailedKind.Encoded} for the input alternatives `"Confirm"` and `"TakeBack"`
  * @category models
  */
 export const FailedKind = LiteralKit(["Confirm", "TakeBack"]).pipe(
@@ -30,6 +31,7 @@ export declare namespace FailedKind {
   /**
    * The `FailedKind` shape as it is encoded.
    *
+   * @see {@link FailedKind} for the schema that distinguishes the cases `"Confirm"` and `"TakeBack"`
    * @category models
    */
   export type Encoded = "Confirm" | "TakeBack"

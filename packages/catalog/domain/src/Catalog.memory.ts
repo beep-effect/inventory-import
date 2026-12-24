@@ -91,6 +91,7 @@ import { FlagsText } from "./values/FlagsText.value.ts"
  *
  * Everything the catalog keeps, as the twins hold it.
  *
+ * @see {@link CatalogState.Encoded} for fields such as `uploads` and `drafts`
  * @category models
  */
 export class CatalogState extends S.Opaque<CatalogState, { readonly brand: unique symbol }>()(
@@ -113,6 +114,7 @@ export declare namespace CatalogState {
   /**
    * The `CatalogState` shape as it is encoded.
    *
+   * @see {@link CatalogState} for the schema that checks fields such as `uploads` and `drafts`
    * @category models
    */
   export interface Encoded {

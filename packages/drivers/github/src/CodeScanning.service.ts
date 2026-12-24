@@ -49,6 +49,7 @@ const CodeScanningSetupState = LiteralKit(["configured", "not-configured"]).pipe
  * CodeScanningSetup.make({ state: "configured" }).state // => "configured"
  * ```
  *
+ * @see {@link CodeScanningSetup.Encoded} for fields such as `state` and `languages`
  * @category models
  */
 export class CodeScanningSetup extends S.Opaque<CodeScanningSetup, { readonly brand: unique symbol }>()(
@@ -99,6 +100,7 @@ export declare namespace CodeScanningSetup {
    * The service takes this structural shape rather than the branded decoded type, so a caller can pass an object
    * literal without decoding it first. A decoded {@link CodeScanningSetup} is assignable to it.
    *
+   * @see {@link CodeScanningSetup} for the schema that checks fields such as `state` and `languages`
    * @category models
    */
   export interface Encoded {

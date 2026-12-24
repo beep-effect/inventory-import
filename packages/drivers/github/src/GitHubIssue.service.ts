@@ -66,6 +66,7 @@ const CrossReferenceSource = LiteralKit(["PullRequest"]).pipe(
  * issue.state // => "open"
  * ```
  *
+ * @see {@link IssueInfo.Encoded} for fields such as `number` and `title`
  * @category models
  */
 export class IssueInfo extends S.Opaque<IssueInfo, { readonly brand: unique symbol }>()(
@@ -93,6 +94,7 @@ export declare namespace IssueInfo {
   /**
    * {@link IssueInfo} as it is encoded.
    *
+   * @see {@link IssueInfo} for the schema that checks fields such as `number` and `title`
    * @category models
    */
   export interface Encoded {
@@ -124,6 +126,7 @@ export declare namespace IssueInfo {
  * issue.userLinked // => true
  * ```
  *
+ * @see {@link LinkedIssue.Encoded} for fields such as `number` and `title`
  * @category models
  */
 export class LinkedIssue extends S.Opaque<LinkedIssue, { readonly brand: unique symbol }>()(
@@ -169,6 +172,7 @@ export declare namespace LinkedIssue {
   /**
    * {@link LinkedIssue} as it is encoded.
    *
+   * @see {@link LinkedIssue} for the schema that checks fields such as `number` and `title`
    * @category models
    */
   export interface Encoded {
@@ -187,7 +191,7 @@ export declare namespace LinkedIssue {
  * **Details**
  *
  * `wrote` is the field the caller branches on: `true` means this call created the comment, `false` means the marker
- * was already on the issue and nothing was posted. Either way `comment` is the marked comment itself.
+ * was already on the issue and nothing was posted. Either way `comment` is the marked {@link CommentRecord}.
  *
  * **Example** (Inspect a skipped marked comment)
  *
@@ -206,6 +210,8 @@ export declare namespace LinkedIssue {
  * result.wrote // => false
  * ```
  *
+ * @see {@link CommentOnceResult.Encoded} for the `wrote` and `comment` fields
+ * @see {@link GitHubIssueShape.commentOnce} for the operation that creates or finds the marked comment
  * @category models
  */
 export class CommentOnceResult extends S.Opaque<CommentOnceResult, { readonly brand: unique symbol }>()(
@@ -227,6 +233,7 @@ export declare namespace CommentOnceResult {
   /**
    * {@link CommentOnceResult} as it is encoded.
    *
+   * @see {@link CommentOnceResult} for the schema that checks the `wrote` and `comment` fields
    * @category models
    */
   export interface Encoded {

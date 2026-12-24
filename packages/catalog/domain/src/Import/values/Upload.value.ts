@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * An upload that has not finished: its id, what file, and how many rows in how many pieces will follow.
  *
+ * @see {@link Upload.Encoded} for fields such as `id` and `fileName`
  * @category models
  */
 export class Upload extends S.Opaque<Upload, { readonly brand: unique symbol }>()(
@@ -32,6 +33,7 @@ export declare namespace Upload {
   /**
    * The `Upload` shape as it is encoded.
    *
+   * @see {@link Upload} for the schema that checks fields such as `id` and `fileName`
    * @category models
    */
   export interface Encoded {

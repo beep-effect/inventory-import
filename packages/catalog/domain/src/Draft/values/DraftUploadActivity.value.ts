@@ -22,6 +22,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The line written when the file is staged. The adapter looks up the member's name when writing it.
  *
+ * @see {@link DraftUploadActivity.Encoded} for fields such as `fact` and `kind`
  * @category models
  */
 export class DraftUploadActivity extends S.Opaque<DraftUploadActivity, { readonly brand: unique symbol }>()(
@@ -43,6 +44,7 @@ export declare namespace DraftUploadActivity {
   /**
    * The `DraftUploadActivity` shape as it is encoded.
    *
+   * @see {@link DraftUploadActivity} for the schema that checks fields such as `fact` and `kind`
    * @category models
    */
   export interface Encoded {

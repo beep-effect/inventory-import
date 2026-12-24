@@ -18,6 +18,7 @@ import { RowKey } from "../../values/RowKey.id.ts"
  *
  * The level that goes under the restored decision and the history sealed below it.
  *
+ * @see {@link UndoLevel.Encoded} for fields such as `row` and `next`
  * @category models
  */
 export class UndoLevel extends S.Opaque<UndoLevel, { readonly brand: unique symbol }>()(
@@ -32,6 +33,7 @@ export declare namespace UndoLevel {
   /**
    * The `UndoLevel` shape as it is encoded.
    *
+   * @see {@link UndoLevel} for the schema that checks fields such as `row` and `next`
    * @category models
    */
   export interface Encoded {

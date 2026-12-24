@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A text that is not a whole number from 0 was never handed out: the query reads it as past the end.
  *
+ * @see {@link PageCursor.Encoded} for the page cursor supplied as a string
  * @category models
  */
 export const PageCursor = S.FiniteFromString.check(S.isInt(), S.isGreaterThanOrEqualTo(0)).pipe(
@@ -30,6 +31,7 @@ export declare namespace PageCursor {
   /**
    * The cursor as the query hands it out.
    *
+   * @see {@link PageCursor} for the schema that checks the page cursor supplied as a string
    * @category models
    */
   export type Encoded = string

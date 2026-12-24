@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * What a confirm's write did.
  *
+ * @see {@link ConfirmedKind.Encoded} for the input alternatives including `"Confirmed"` and `"Closed"`
  * @category models
  */
 export const ConfirmedKind = LiteralKit(["Confirmed", "Closed", "Moved", "ItemsChanged"]).pipe(
@@ -31,6 +32,7 @@ export declare namespace ConfirmedKind {
   /**
    * The `ConfirmedKind` shape as it is encoded.
    *
+   * @see {@link ConfirmedKind} for the schema that distinguishes the cases including `"Confirmed"` and `"Closed"`
    * @category models
    */
   export type Encoded = "Confirmed" | "Closed" | "Moved" | "ItemsChanged"
@@ -80,6 +82,7 @@ class ConfirmItemsChanged extends S.Opaque<ConfirmItemsChanged, { readonly brand
  * Whether a confirm's write was the one that confirmed the import. Told apart with `Confirmed.match` or its `guards`:
  * the description is given before `S.toTaggedUnion`, since annotating after it rebuilds the union without them.
  *
+ * @see {@link Confirmed.Encoded} for the cases tagged `Confirmed` and `Closed` among others
  * @category models
  */
 export const Confirmed = ConfirmedKind.mapMembers(() =>
@@ -93,6 +96,7 @@ export declare namespace Confirmed {
   /**
    * The `Confirmed` shape as it is encoded.
    *
+   * @see {@link Confirmed} for the schema that checks the cases tagged `Confirmed` and `Closed` among others
    * @category models
    */
   export type Encoded =

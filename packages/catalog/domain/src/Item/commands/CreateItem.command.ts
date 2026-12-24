@@ -43,6 +43,7 @@ import { createdOnField } from "../values/CreatedOn.value.ts"
  *
  * What a create answers: the item was created, or one was stored under the SKU already and nothing changed.
  *
+ * @see {@link Outcome.Encoded} for the input alternatives `"Created"` and `"AlreadyThere"`
  * @category models
  */
 export const Outcome = LiteralKit(["Created", "AlreadyThere"]).pipe(
@@ -55,6 +56,7 @@ export declare namespace Outcome {
   /**
    * The `Outcome` shape as it is encoded.
    *
+   * @see {@link Outcome} for the schema that distinguishes the cases `"Created"` and `"AlreadyThere"`
    * @category models
    */
   export type Encoded = "Created" | "AlreadyThere"

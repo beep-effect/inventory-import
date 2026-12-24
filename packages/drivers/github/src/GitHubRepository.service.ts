@@ -122,6 +122,7 @@ export const repositoryPatch = (draft: RepositoryPatchDraft): RepositoryPatch =>
  * OwnerType.is.Organization("Organization") // => true
  * ```
  *
+ * @see {@link OwnerType.Encoded} for the input alternatives `"User"` and `"Organization"`
  * @category models
  */
 export const OwnerType = LiteralKit(["User", "Organization"]).pipe(
@@ -134,6 +135,7 @@ export declare namespace OwnerType {
   /**
    * {@link OwnerType} as it is encoded.
    *
+   * @see {@link OwnerType} for the schema that distinguishes the cases `"User"` and `"Organization"`
    * @category models
    */
   export type Encoded = "User" | "Organization"
@@ -352,6 +354,7 @@ const preparePatch = (patch: Record<string, unknown>): Record<string, unknown> =
  * applied.graphql // => ["has_discussions"]
  * ```
  *
+ * @see {@link AppliedSettings.Encoded} for the `rest` and `graphql` fields
  * @category models
  */
 export class AppliedSettings extends S.Opaque<AppliedSettings, { readonly brand: unique symbol }>()(
@@ -380,6 +383,7 @@ export declare namespace AppliedSettings {
   /**
    * {@link AppliedSettings} as it is encoded.
    *
+   * @see {@link AppliedSettings} for the schema that checks the `rest` and `graphql` fields
    * @category models
    */
   export interface Encoded {

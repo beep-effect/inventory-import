@@ -47,6 +47,7 @@ import * as TakeBackImport from "./TakeBackImport.command.ts"
  * Import.definition.keyOf?.(command) // => importId
  * ```
  *
+ * @see {@link ImportCommand.Encoded} for the cases tagged `MatchColumn` and `RecordSuggestion` among others
  * @category models
  */
 export const ImportCommand = S.Union([
@@ -67,6 +68,7 @@ export declare namespace ImportCommand {
   /**
    * The `ImportCommand` shape as it is encoded.
    *
+   * @see {@link ImportCommand} for the schema that checks the cases tagged `MatchColumn` and `RecordSuggestion` among others
    * @category models
    */
   export type Encoded =

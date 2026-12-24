@@ -42,6 +42,8 @@ const quoted = (text: string): string =>
  * InvalidRepoRefError.make({ input: "app" }).message // => "not an owner/repo slug: \"app\""
  * ```
  *
+ * @see {@link InvalidRepoRefError.Encoded} for the `_tag` and `input` fields
+ * @see {@link RepoRef.parse} for the slug parser that reports this error
  * @category errors
  */
 export class InvalidRepoRefError extends S.TaggedError<InvalidRepoRefError, { readonly brand: unique symbol }>(
@@ -79,6 +81,7 @@ export declare namespace InvalidRepoRefError {
   /**
    * {@link InvalidRepoRefError} as it is encoded.
    *
+   * @see {@link InvalidRepoRefError} for the schema that checks the `_tag` and `input` fields
    * @category models
    */
   export interface Encoded {
@@ -100,6 +103,7 @@ const Segment = S.NonEmptyString.check(S.isPattern(/^[^/]+$/u))
  * RepoRef.make({ owner: "acme", repo: "app" }).slug // => "acme/app"
  * ```
  *
+ * @see {@link RepoRef.Encoded} for the `owner` and `repo` fields
  * @category models
  */
 export class RepoRef extends S.Class<RepoRef, { readonly brand: unique symbol }>($I.id("RepoRef"))(
@@ -186,6 +190,7 @@ export declare namespace RepoRef {
   /**
    * {@link RepoRef} as it is encoded.
    *
+   * @see {@link RepoRef} for the schema that checks the `owner` and `repo` fields
    * @category models
    */
   export interface Encoded {

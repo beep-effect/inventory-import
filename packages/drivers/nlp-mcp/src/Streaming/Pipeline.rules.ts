@@ -38,6 +38,7 @@ type FileServices = FileSystem.FileSystem | Path.Path
 /**
  * Identifier of a supported, pure line transform stage.
  *
+ * @see {@link PipelineStage.Encoded} for the input alternatives including `"lowercase"` and `"normalizeWhitespace"`
  * @category models
  */
 // literal-case: the stage names an AI tool caller sends in `stream_pipeline`'s parameters
@@ -59,6 +60,7 @@ export declare namespace PipelineStage {
   /**
    * Encoded representation of {@link PipelineStage}.
    *
+   * @see {@link PipelineStage} for the schema that distinguishes the cases including `"lowercase"` and `"normalizeWhitespace"`
    * @category models
    */
   export type Encoded = "lowercase" | "normalizeWhitespace" | "removePunctuation" | "trim" | "uppercase"
@@ -67,6 +69,7 @@ export declare namespace PipelineStage {
 /**
  * A single pipeline failure entry describing the item, message, and stage.
  *
+ * @see {@link PipelineError.Encoded} for fields such as `error` and `item`
  * @category models
  */
 export class PipelineError extends S.Opaque<PipelineError, { readonly brand: unique symbol }>()(
@@ -91,6 +94,7 @@ export declare namespace PipelineError {
   /**
    * Encoded representation of {@link PipelineError}.
    *
+   * @see {@link PipelineError} for the schema that checks fields such as `error` and `item`
    * @category models
    */
   export interface Encoded {
@@ -103,6 +107,7 @@ export declare namespace PipelineError {
 /**
  * Outcome of running a line-transform pipeline over a file.
  *
+ * @see {@link PipelineResult.Encoded} for fields such as `durationMs` and `errors`
  * @category models
  */
 export class PipelineResult extends S.Opaque<PipelineResult, { readonly brand: unique symbol }>()(
@@ -136,6 +141,7 @@ export declare namespace PipelineResult {
   /**
    * Encoded representation of {@link PipelineResult}.
    *
+   * @see {@link PipelineResult} for the schema that checks fields such as `durationMs` and `errors`
    * @category models
    */
   export interface Encoded {
@@ -151,6 +157,7 @@ export declare namespace PipelineResult {
 /**
  * Options for running a line-transform pipeline.
  *
+ * @see {@link PipelineProcessOptions.Encoded} for fields such as `maxLines` and `skipEmpty`
  * @category models
  */
 export class PipelineProcessOptions extends S.Opaque<PipelineProcessOptions, { readonly brand: unique symbol }>()(
@@ -180,6 +187,7 @@ export declare namespace PipelineProcessOptions {
   /**
    * Encoded representation of {@link PipelineProcessOptions}.
    *
+   * @see {@link PipelineProcessOptions} for the schema that checks fields such as `maxLines` and `skipEmpty`
    * @category models
    */
   export interface Encoded {

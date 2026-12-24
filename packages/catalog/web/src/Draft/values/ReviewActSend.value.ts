@@ -17,6 +17,7 @@ import { ReviewActEntry } from "./ReviewActEntry.value.ts"
  *
  * The act to send and the queue with that act marked sent. Persist the latter before sending the former.
  *
+ * @see {@link ReviewActSend.Encoded} for the `act` and `queue` fields
  * @category models
  */
 export class ReviewActSend extends S.Opaque<ReviewActSend, { readonly brand: unique symbol }>()(
@@ -31,6 +32,7 @@ export declare namespace ReviewActSend {
   /**
    * The encoded form accepted by the `ReviewActSend` schema, with `act`, `queue`.
    *
+   * @see {@link ReviewActSend} for the schema that checks the `act` and `queue` fields
    * @category models
    */
   export interface Encoded {

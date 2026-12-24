@@ -21,6 +21,7 @@ import { Side } from "./Side.value.ts"
  * closed picture held as sent (`owed`, with that picture's revision `closedAt`); a row she decides again since is
  * accounted for by that decision. Its answer accounts for an owed row only: a decision is named or on a line once.
  *
+ * @see {@link Stray.Encoded} for fields such as `rows` and `owed`
  * @category models
  */
 export class Stray extends S.Opaque<Stray, { readonly brand: unique symbol }>()(
@@ -34,6 +35,7 @@ export declare namespace Stray {
   /**
    * The encoded form accepted by the `Stray` schema, with `rows`, `owed`, `closedAt`.
    *
+   * @see {@link Stray} for the schema that checks fields such as `rows` and `owed`
    * @category models
    */
   export interface Encoded {

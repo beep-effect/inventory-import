@@ -32,6 +32,7 @@ export const otlpStatusPath = `${otlpPrefix}/status`
  *
  * The OTLP signals the page posts, each at `${otlpPrefix}/v1/<signal>`.
  *
+ * @see {@link OtlpSignal.Encoded} for the input alternatives including `"traces"` and `"logs"`
  * @category models
  */
 // literal-case: OTLP signal path segments.
@@ -47,6 +48,7 @@ export declare namespace OtlpSignal {
   /**
    * The OTLP signal name used as the final segment of the collector URL.
    *
+   * @see {@link OtlpSignal} for the schema that distinguishes the cases including `"traces"` and `"logs"`
    * @category models
    */
   // literal-case: OTLP signal path segments.
@@ -67,6 +69,7 @@ export const otlpSignalPath = (signal: OtlpSignal) => `${otlpPrefix}/v1/${signal
  *
  * Whether the server forwards the browser's telemetry to a collector.
  *
+ * @see {@link OtlpStatus.Encoded} for the `on` field
  * @category models
  */
 export class OtlpStatus extends S.Opaque<OtlpStatus, { readonly brand: unique symbol }>()(
@@ -79,6 +82,7 @@ export declare namespace OtlpStatus {
   /**
    * The encoded form of `OtlpStatus`.
    *
+   * @see {@link OtlpStatus} for the schema that checks the `on` field
    * @category models
    */
   export interface Encoded {
