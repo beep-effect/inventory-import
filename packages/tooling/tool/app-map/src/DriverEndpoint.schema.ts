@@ -1,5 +1,5 @@
 /**
- * The loopback debugging address of the recording browser, published so one driver can act inside the guarded
+ * The filtered loopback address of the recording driver, published so one driver can act inside the guarded
  * browser instead of opening its own.
  *
  * @packageDocumentation
@@ -8,43 +8,6 @@
 import * as S from "effect/Schema"
 
 import { $I } from "./internal/identity.ts"
-
-/**
- * The port and path Chrome wrote to its profile
- *
- * **Details**
- *
- * They are the two lines Chrome writes to `DevToolsActivePort` in its profile once its debugging port is open. The
- * first line is the port Chrome chose for `--remote-debugging-port=0`, the second the path of the browser's
- * WebSocket. Nothing else is read from the profile.
- *
- * @see {@link DevToolsActivePort.Encoded} for the `port` and `path` fields
- * @category models
- */
-export class DevToolsActivePort extends S.Opaque<DevToolsActivePort, { readonly brand: unique symbol }>()(
-  S.Struct({
-    port: S.FiniteFromString.pipe(
-      S.decodeTo(S.Int.check(S.isBetween({ minimum: 1, maximum: 65535 }, { expected: "a port Chrome opened" }))),
-      S.annotateKey({ description: "The port Chrome chose" })
-    ),
-    path: S.String.check(
-      S.isPattern(/^\/devtools\/browser\/[0-9a-f-]+$/, { expected: "the browser's DevTools WebSocket path" })
-    ).pipe(S.annotateKey({ description: "The path of the browser's DevTools WebSocket" }))
-  }).pipe($I.annotate("DevToolsActivePort", { description: "The port and path Chrome wrote to its profile" }))
-) {}
-
-export declare namespace DevToolsActivePort {
-  /**
-   * Fields carried by the encoded representation.
-   *
-   * @see {@link DevToolsActivePort} for the schema that checks input fields such as `port` and `path`
-   * @category models
-   */
-  export interface Encoded {
-    readonly port: string
-    readonly path: string
-  }
-}
 
 /**
  * Where a driver attaches to the recording browser
@@ -61,7 +24,7 @@ export class DriverEndpoint extends S.Opaque<DriverEndpoint, { readonly brand: u
     cdpUrl: S.URLFromString.pipe(
       S.annotateKey({ description: "The loopback address a CDP client attaches to, such as attach --cdp=<cdpUrl>" })
     ),
-    webSocketUrl: S.URLFromString.pipe(S.annotateKey({ description: "The browser's own DevTools WebSocket" }))
+    webSocketUrl: S.URLFromString.pipe(S.annotateKey({ description: "The filtered relay's WebSocket" }))
   }).pipe($I.annotate("DriverEndpoint", { description: "Where a driver attaches to the recording browser" }))
 ) {}
 

@@ -21,8 +21,10 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { serveCleanup } from "./CleanupControl.task.ts"
 import type { DriverEndpoint } from "./DriverEndpoint.schema.ts"
+import { DriverRelayLive } from "./DriverRelay.layer.ts"
+import { DriverRelay } from "./DriverRelay.service.ts"
 import { cleanupHttpRecords } from "./HttpCleanup.task.ts"
-import { driverEndpoint, launchSettings, openOwnedBrowser, resumeProfile } from "./OwnedBrowser.task.ts"
+import { launchSettings, openOwnedBrowser, resumeProfile } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
 import type { RecordJournalError, RecordJournalShape } from "./RecordJournal.service.ts"
 import { RecordJournal } from "./RecordJournal.service.ts"
@@ -61,6 +63,21 @@ interface Landing {
   readonly landingSurface: string
 }
 
+// Keep the Bun listener in the recording scope. Tests give the same relay a Node HTTP layer.
+const startDriver = Effect.fnUntraced(function* (
+  context: BrowserContext
+): Effect.fn.Return<
+  { readonly endpoint: DriverEndpoint; readonly refused: Effect.Effect<never, string> },
+  string,
+  Scope.Scope
+> {
+  const BunHttpServer = yield* Effect.promise(() => import("@effect/platform-bun/BunHttpServer"))
+  const services = yield* Layer.build(
+    DriverRelayLive.pipe(Layer.provide(BunHttpServer.layerServer({ hostname: "127.0.0.1", port: 0 })))
+  ).pipe(Effect.mapError(() => "Could not start the loopback driver relay."))
+  return yield* DriverRelay.use((relay) => relay.open(context)).pipe(Effect.provideContext(services))
+})
+
 /**
  * Run a session that the person signs in to in one browser and that records in a second, verified on its landing page
  *
@@ -80,7 +97,7 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   readonly targetDirectory: string
   readonly headless: boolean
   readonly signInOnScreen?: boolean
-  /** Open a loopback debugging port on the recording launch only; the sign-in launch never has one. */
+  /** Publish a loopback relay only after the recording browser passes the landing check. */
   readonly driverEndpoint?: boolean
   readonly onDirectory?: (directory: string) => void
   /** An earlier run of the same target whose browser profile, and the session it holds, this run starts from. */
@@ -105,10 +122,8 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   // Under the lock: no other run of this target has the earlier profile open while it is copied.
   if (input.resume !== undefined) yield* resumeProfile({ run: input.resume, directory })
   const open = Effect.fnUntraced(function* ({
-    recording,
     onScreen
   }: {
-    readonly recording: boolean
     readonly onScreen: boolean
   }): Effect.fn.Return<
     JournaledSession,
@@ -116,7 +131,6 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope | R
   > {
     const context = yield* openOwnedBrowser({
-      driverEndpoint: recording && input.driverEndpoint === true,
       raw: directory,
       targetDirectory: input.targetDirectory,
       lease,
@@ -140,13 +154,13 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
     return { context, pace, journal }
   })
   // Only the sign-in browser may open on the person's own screen, and only when they asked for it.
-  yield* open({ recording: false, onScreen: input.signInOnScreen ?? false }).pipe(
+  yield* open({ onScreen: input.signInOnScreen ?? false }).pipe(
     Effect.flatMap(({ context }) => input.signIn({ context, pace })),
     Effect.scoped
   )
   return yield* Effect.scoped(
     Effect.gen(function* () {
-      const { context, journal } = yield* open({ recording: true, onScreen: false })
+      const { context, journal } = yield* open({ onScreen: false })
       const landing = yield* input.inspect({ context, pace })
       const now = yield* DateTime.now
       const encoded = yield* SessionCheckFromJson.encodeEffect({
@@ -167,9 +181,18 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
           )
         })
       }
-      const endpoint =
-        input.driverEndpoint === true ? yield* driverEndpoint(directory).pipe(Effect.asSome) : O.none<DriverEndpoint>()
-      const result = yield* input.record({ context, directory, pace, journal, driverEndpoint: endpoint })
+      const driver = input.driverEndpoint === true ? yield* startDriver(context).pipe(Effect.asSome) : O.none()
+      const record = input.record({
+        context,
+        directory,
+        pace,
+        journal,
+        driverEndpoint: O.map(driver, (live) => live.endpoint)
+      })
+      const result = yield* O.match(driver, {
+        onNone: () => record,
+        onSome: (live) => Effect.raceFirst(record, live.refused)
+      })
       return { receipt, result }
     })
   )
