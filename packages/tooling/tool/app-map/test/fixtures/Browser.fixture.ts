@@ -34,7 +34,6 @@ const fixtureRawFolder = Effect.gen(function* () {
 export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (
   options: {
     readonly offline?: boolean
-    readonly driverEndpoint?: boolean
     readonly ownerTransport?: boolean
     readonly probeHost?: boolean
   } = {}
@@ -56,8 +55,7 @@ export const fixtureBrowser = Effect.fn("Fixture.browser")(function* (
     raw,
     targetDirectory: homedir(),
     ownerTransport: options.ownerTransport === true,
-    offline: options.offline ?? false,
-    ...(options.driverEndpoint === undefined ? {} : { driverEndpoint: options.driverEndpoint })
+    offline: options.offline ?? false
   })
   return { context, raw }
 })

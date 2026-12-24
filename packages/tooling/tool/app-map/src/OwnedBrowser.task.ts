@@ -14,10 +14,8 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
-import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { BrowserContext, CDPSession, Page } from "playwright-core"
@@ -27,7 +25,6 @@ import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
 import { nameOfflineContext, nameStartupPage, refuseWorkerSockets, sealBrowser } from "./BrowserGuard.task.ts"
 import { DisplayServer } from "./DisplayServer.service.ts"
-import { DevToolsActivePort, DriverEndpoint } from "./DriverEndpoint.schema.ts"
 import type { XDisplay } from "./HiddenDisplay.schema.ts"
 import { DisplayOwner, VirtualXServer, XDisplayFromName } from "./HiddenDisplay.schema.ts"
 import { externalDirectory } from "./RawFolder.task.ts"
@@ -515,8 +512,6 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   readonly offline: boolean
   readonly headless?: boolean
   readonly onScreen?: boolean
-  /** Open a debugging port on 127.0.0.1 beside Playwright's pipe, so one driver can attach; read it with `driverEndpoint`. */
-  readonly driverEndpoint?: boolean
   /** Capture delegates all admitted traffic to the owner process. */
   readonly ownerTransport?: boolean
   /** Launch settings read before this process's display was pinned (`recordDisplays`), in place of reading them now. */
@@ -539,6 +534,7 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   const lease = input.lease ?? (yield* sessionLock(input))
   yield* lease.beforeLaunch
   const restrictions = input.ownerTransport === true ? yield* denyBrowserTraffic() : []
+  const launchArgs = [...display.args, ...restrictions]
   const context = yield* Effect.acquireRelease(
     Effect.tryPromise({
       try: () =>
@@ -546,7 +542,7 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
           headless: input.headless ?? true,
           executablePath,
           env: display.env,
-          args: launchArgs({ args: [...display.args, ...restrictions], driverEndpoint: input.driverEndpoint === true }),
+          args: launchArgs,
           artifactsDir: raw,
           tracesDir: raw,
           serviceWorkers: "block",
@@ -562,11 +558,6 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
   if (input.offline) yield* sealBrowser(context)
   return context
 })
-
-// Chrome's flags: the display's, and a debugging port on 127.0.0.1 when a driver is to attach. Port 0: Chrome picks a
-// free port and writes it to the profile's DevToolsActivePort.
-const launchArgs = (input: { readonly args: ReadonlyArray<string>; readonly driverEndpoint: boolean }) =>
-  input.driverEndpoint ? [...input.args, "--remote-debugging-port=0"] : [...input.args]
 
 // The blank page a persistent context opens with has run nothing. Launched offline, its sockets and peer connections
 // are refused at once and it is named to the guard, which replaces it (a headed Chrome quits when its last window
@@ -599,28 +590,4 @@ const browserProcess = Effect.fnUntraced(function* (
   const chrome = A.findFirst(info.processInfo, (entry) => isBrowserProcess(entry))
   if (O.isNone(chrome)) return yield* Effect.fail("Could not identify the owned browser.")
   return chrome.value
-})
-
-const decodeActivePort = S.decodeUnknownEffect(DevToolsActivePort)
-
-/** Read where a driver attaches to a browser opened with `driverEndpoint`, waiting up to five seconds for Chrome to write it.
- * @category programs
- */
-export const driverEndpoint = Effect.fn("Map.driverEndpoint")(function* (
-  raw: string
-): Effect.fn.Return<DriverEndpoint, string, FileSystem.FileSystem | Path.Path> {
-  const fs = yield* FileSystem.FileSystem
-  const paths = yield* Path.Path
-  const unread = "The recording browser did not publish its debugging port."
-  const text = yield* fs.readFileString(paths.join(raw, profileFolder, "DevToolsActivePort")).pipe(
-    Effect.retry({ schedule: Schedule.spaced("100 millis"), times: 50 }),
-    Effect.mapError(() => unread)
-  )
-  const [port, path] = A.filter(Str.split(text, "\n"), Str.isNonEmpty)
-  const active = yield* decodeActivePort({ port, path }).pipe(Effect.mapError(() => unread))
-  const origin = "127.0.0.1:" + String(active.port)
-  return DriverEndpoint.make({
-    cdpUrl: new URL("http://" + origin),
-    webSocketUrl: new URL("ws://" + origin + active.path)
-  })
 })

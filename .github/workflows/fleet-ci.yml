@@ -272,16 +272,11 @@ jobs:
         run: bun run beep check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=10 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
-      # Pass LEDGER_BASE directly to the documentation laws step so `@beep/repo-cli#doc-ledgers:check` (uncached;
-      # `LEDGER_BASE` is in turbo's `passThroughEnv`) compares `workspaceCompanions` against the last passing push in a
-      # single pass instead of running the ~11-minute full-workspace companion scan twice. `laws-documentation` runs no
-      # tests, and an empty `LEDGER_BASE` falls back to the usual merge base or `HEAD^1`.
       - name: The documentation laws
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'laws-documentation') }}
         run: bun run beep check laws --shard documentation -- --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
-          LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       # The laws with a ledger that this step names, again, against the base the step above named: in the check above they compared
       # with their own default (where this commit left main; on main, the commit before), which misses a number raised
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
@@ -318,11 +313,11 @@ jobs:
   #   test, and every other workspace's slow tests share a runner with the browser grid.
   # - Two reviewers on one draft, in a real browser (the app CLI's `journey two-reviewers`; goals/repository-acceptance,
   #   step 4): Dana accepts a group, Marcus changes one of its rows, Dana undoes the group, and both screens are read
-  #   after a reload, then the other journeys. It runs when the change reaches what those journeys go through
+  #   after a reload. Username and import-series share a second runner. Both runners follow the same profile
   #   (Benjamin, 2026-11-29: "On relevant pull requests"); `--expect chosen` holds the review on the model, played on
   #   the local two-Worker stack (`bun run beep infra dev`).
   # Turbo would start ten tasks at once and each test run a worker per core, which made tests several times slower
-  # than they are on four cores; two tasks at a time with one test worker each (two for the slow tests) is what four
+  # than they are on four cores; two tasks at a time with one test worker each (two for slow tests and rest-longest) is what four
   # cores carry (docs/standards/engineering.md, "The check on CI"). `--continue` runs every task even after one fails.
   # A merge group runs every task again with `--force`, and so does the nightly run of everything on main (which writes
   # nothing to the shared cache); the group writes its results over what was there: a result a pull request replayed
@@ -659,7 +654,13 @@ jobs:
         run: bunx turbo run fold --concurrency=2 --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }}
       - name: A sample of the models' mutants
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'mutants') }}
-        run: bunx turbo run mutants:sample --concurrency=2 --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }}
+        run: |
+          # Start the longest sample immediately. The other slot takes the remaining domains in turn.
+          bunx turbo run mutants:sample --filter=@inventory/catalog-domain --concurrency=1 --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }} &
+          catalog=$!
+          status=0
+          bunx turbo run mutants:sample --filter='!@inventory/catalog-domain' --concurrency=1 --continue --summarize ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--force' || '' }} || status=$?
+          wait "$catalog" && exit "$status"
         env:
           VITEST_MAX_WORKERS: 2
       # The search of the catalog's model walks everything on every event, a pull request included: its test reads
