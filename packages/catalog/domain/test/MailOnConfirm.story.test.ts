@@ -119,16 +119,17 @@ const notice = [
   Story.succeed(ImportMailer.send, accepted)
 ] as const
 const address = (member: MemberId) => (member === by ? editor : member === taker ? otherEditor : O.none())
-const recipients = Layer.sync(NoticeRecipients, () => {
-  const recipientOf: NoticeRecipientsShape["recipientOf"] = (asked) =>
-    Effect.succeed(
-      asked.organizationId === organizationId
-        ? O.map(address(asked.memberId), (email) => ({ email, organizationName }))
-        : O.none()
-    )
-  return NoticeRecipients.of({ recipientOf })
-})
-const mailed = MailOnConfirmLive.pipe(Layer.provide(recipients))
+const recipientsBy = (addressOf: typeof address) =>
+  Layer.sync(NoticeRecipients, () => {
+    const recipientOf: NoticeRecipientsShape["recipientOf"] = (asked) =>
+      Effect.succeed(
+        asked.organizationId === organizationId
+          ? O.map(addressOf(asked.memberId), (email) => ({ email, organizationName }))
+          : O.none()
+      )
+    return NoticeRecipients.of({ recipientOf })
+  })
+const mailed = MailOnConfirmLive.pipe(Layer.provide(recipientsBy(address)))
 const imports = Story.make(ImportNotices, { layer: mailed, stub: [ImportMailer] })
 const correction = [
   Story.provide(
@@ -331,6 +332,21 @@ const forBo = Story.call(ImportMailer.send, {
 it.effect("corrects both Ana's and Bo's results when one take-back reverses their two plans", () =>
   imports(...bothPlans, forAna, sent, forBo, sent)
 )
+
+it.effect("mails Ana nothing once she has left, sends nobody her copy, and still corrects Bo's result", () => {
+  // The lookup finds nobody for a member who left, as the access host's own test shows for a removed member.
+  const withoutAna = recipientsBy((member) => O.filter(address(member), () => member !== by))
+  return Story.make(ImportNotices, {
+    layer: MailOnConfirmLive.pipe(Layer.provide(withoutAna)),
+    stub: [ImportMailer]
+  })(
+    ...confirmation,
+    ...confirmAgain({ member: taker, seen: 1, sequence: 2 }),
+    ...reverseAll({ seen: 3, since: 0, removed: 146, restored: 2 }),
+    forBo,
+    sent
+  )
+})
 
 it.effect("sends Ana only one correction for two plans she confirmed", () =>
   imports(

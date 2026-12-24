@@ -238,9 +238,9 @@ export class Catalog extends Domain.Model(
  * and `ItemsBySku` ask (`ItemPages`), the lists of confirmed imports and of the values imports wrote, which
  * `PastImports` and `ImportChanges` read (`ImportListStore`), and what a suggestion pass calls: where suggestions are
  * kept (`SuggestionStore`), the model that suggests (`Suggester`), whether it can be asked (`SuggesterStatus`),
- * the scorer (`Decider`), whether it can be asked (`DeciderStatus`), the day's allowance of calls (`CallAllowance`), and what the import mail needs: who receives it (`NoticeRecipients`)
- * and its sender (`ImportMailer`). A host gives these
- * dependencies. The model supplies its own aggregates, views and streams.
+ * the scorer (`Decider`), whether it can be asked (`DeciderStatus`), the day's allowance of calls (`CallAllowance`),
+ * and what the import mail needs: who receives it (`NoticeRecipients`) and its sender (`ImportMailer`). A host gives
+ * these dependencies. The model supplies its own aggregates, views and streams.
  * The HTTP handlers that stay have their own ports, `CatalogPorts` in `Catalog.ports.ts`, checked by `handlersOf`.
  *
  * @category services

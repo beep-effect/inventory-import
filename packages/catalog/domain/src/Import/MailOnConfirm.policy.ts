@@ -33,6 +33,7 @@ import { ImportNotice } from "./values/ImportNotice.value.ts"
  * correction key includes the member id as well as the stream and sequence. A retry keeps each key.
  *
  * decision: 2026-12-23-the-confirmer-receives-the-import-correction
+ * decision: 2026-12-24-a-departed-member-gets-no-import-mail
  *
  * @category models
  */

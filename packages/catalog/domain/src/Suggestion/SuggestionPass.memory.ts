@@ -154,7 +154,8 @@ export const SuggestionStoreOnDrafts: Layer.Layer<SuggestionStore, never, DraftR
  *
  * **Details**
  *
- * The suggester and scorer have no key, a call is always available, suggestions are kept with the draft, and import notices are off.
+ * The suggester and scorer have no key, a call is always available, suggestions are kept with the draft, and
+ * import notices are off.
  *
  * @category layers
  */

@@ -56,7 +56,8 @@ class ImportNoticeRecipientState extends S.Opaque<ImportNoticeRecipientState, { 
  *
  * The view emits only finished writes and walks. Each delivery has the state at that event, so a later
  * confirmation cannot redirect a retry. A reopen keeps the standing confirmations. Each take-back moves
- * their distinct members, each with the time they first confirmed, to that walk and starts a fresh list for the next one. No address is kept here.
+ * their distinct members, each with the time they first confirmed, to that walk and starts a fresh list for
+ * the next one. No address is kept here.
  *
  * decision: 2026-12-23-the-confirmer-receives-the-import-correction
  *
