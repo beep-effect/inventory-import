@@ -118,7 +118,7 @@ export const lawsOfParts = Effect.fn("Check.lawsOfParts")(function* (input: {
  * Runs the root laws alone; the words after `--` go to each turbo run. With partitions given (`--part`), only the laws
  * the partition table gives them (`lawsOfParts`), as CI's laws job runs one partition a runner. The longest laws
  * (`longestLaws`) start at once in a run of their own, beside one of the rest, so the longest no longer starts last;
- * when configs is selected too, schema-operations waits for both runs to end. Collect failures across phases so
+ * schema-operations waits for both runs to end. Check available memory at each phase and collect failures so
  * every selected law runs. The whole command joins the host once and splits its width among concurrent runs.
  *
  * @category programs
@@ -141,19 +141,22 @@ export const checkLaws = Effect.fn("Check.laws")(function* ({
   const laws = shard === "all" ? all : A.filter(all, (law) => isDocLedgerTask(law) === (shard === "documentation"))
   const budget = yield* HostBudget
   const readings = yield* budget.readings
-  const memory = yield* memoryGate(readings)
+  const initial = yield* memoryGate(readings)
   const run = yield* budget.joined
   const ended = yield* Effect.forEach(
     lawPhases(laws),
-    (phase) => {
+    (phase, index) => {
       const first = A.filter(phase, (law) => A.contains(longestLaws, law))
       const rest = A.filter(phase, (law) => !A.contains(longestLaws, law))
       const runs = A.filter([first, rest], A.isReadonlyArrayNonEmpty)
-      return Effect.forEach(
-        runs,
-        (group) =>
-          Effect.result(checkRunIn({ args: ["turbo", "run", ...group, ...args], run, lanes: runs.length, memory })),
-        { concurrency: "unbounded" }
+      const gate = index === 0 ? Effect.succeed(initial) : Effect.flatMap(budget.readings, memoryGate)
+      return Effect.flatMap(gate, (memory) =>
+        Effect.forEach(
+          runs,
+          (group) =>
+            Effect.result(checkRunIn({ args: ["turbo", "run", ...group, ...args], run, lanes: runs.length, memory })),
+          { concurrency: "unbounded" }
+        )
       )
     },
     { concurrency: 1 }

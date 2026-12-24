@@ -153,10 +153,11 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   three longest (`promises`, `ledger-laws`, `dual`), the scratchpad's three laws with configs, the
   schema laws, and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
   the bans' ledgers again with the last passing push). Each runs `check laws --shard root --part <partition>`.
-  The schema partition runs alone to keep `schema-operations` and `configs` on separate runners. When a pull request
-  selects both in the first stage, `schema-operations` runs after the other root laws finish. Those laws are the exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
-  most read every code file on one core, and turbo's own ten at once keeps the four cores busy (109 to 169 s for
-  all of them on CI, from the documents-only runs that ran them alone). On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
+  The schema partition runs up to four scans at once on four cores. With ten scans together the runner had
+  just 1.1 GiB available at its lowest in run 51472294207. The TypeScript program for `schema-operations`
+  stays in memory for the whole scan, so that law runs alone after the others finish. The same ordering applies
+  when the first stage combines partitions, keeping it apart from `configs`. Other root partitions run up to
+  ten tasks at once. On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
   `vitest.shared.ts` and hashed by the `test` task); a merge group, a push and the nightly leave it unset and run
   today's counts. The search of the catalog's model (`verify`) runs today's counts on every event, a pull request
   included. Every job reads turbo's results from beep-effect's cache Worker, team `inventory`, once the repository's

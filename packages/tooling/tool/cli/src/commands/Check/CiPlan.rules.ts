@@ -890,16 +890,14 @@ export const lawsHeldBy = (input: {
 }
 
 /**
- * A pull request runs its selected partitions on one runner. When both memory-intensive checks are selected,
- * let the other laws finish before schema-operations starts. A matrix runner already has only one of the two.
+ * Schema operations keeps the TypeScript program for the whole scan. Let every other selected law finish
+ * before it starts, both on the schema runner and when the first stage combines partitions.
  *
  * @category getters
  */
 export const lawPhases = (laws: ReadonlyArray<string>): ReadonlyArray<ReadonlyArray<string>> => {
   const schema = `${lawPackage}#schema-operations:check`
-  return A.contains(laws, `${lawPackage}#configs:check`) && A.contains(laws, schema)
-    ? [A.filter(laws, (law) => law !== schema), [schema]]
-    : [laws]
+  return laws.length > 1 && A.contains(laws, schema) ? [A.filter(laws, (law) => law !== schema), [schema]] : [laws]
 }
 
 /**

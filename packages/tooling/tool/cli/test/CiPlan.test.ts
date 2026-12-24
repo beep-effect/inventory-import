@@ -257,15 +257,21 @@ describe("the root laws' partitions", () => {
     const configs = "@beep/repo-cli#configs:check"
     const schema = "@beep/repo-cli#schema-operations:check"
     expect(heldBy("laws-scratch")).toEqual(O.some(expect.arrayContaining([configs])))
+    expect(
+      A.findFirst(partitions, (partition) => partition.id === "laws-heavy").pipe(
+        O.flatMap((partition) => partition.runner.concurrency)
+      )
+    ).toEqual(O.some(4))
     expect(heldBy("laws-heavy")).toEqual(O.some(expect.arrayContaining([schema])))
     expect(A.some(byRunner, (group) => A.contains(group, configs) && A.contains(group, schema))).toBe(false)
   })
 
-  it("runs schema-operations alone after configs on a shared first-stage runner, without adding either law", () => {
+  it("runs schema-operations alone on its matrix runner and in the combined first stage", () => {
     const configs = "@beep/repo-cli#configs:check"
     const schema = "@beep/repo-cli#schema-operations:check"
     expect(lawPhases([schema, ...unnamed, configs])).toEqual([[...unnamed, configs], [schema]])
-    expect(lawPhases([schema, ...unnamed])).toEqual([[schema, ...unnamed]])
+    expect(lawPhases([schema, ...unnamed])).toEqual([unnamed, [schema]])
+    expect(lawPhases([schema])).toEqual([[schema]])
     expect(lawPhases([configs, ...unnamed])).toEqual([[configs, ...unnamed]])
   })
 

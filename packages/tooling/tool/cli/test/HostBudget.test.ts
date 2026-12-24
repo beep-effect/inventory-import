@@ -946,16 +946,19 @@ describe("the check runner's widths", () => {
   )
 
   it.effect(
-    "counts check laws once, and splits its part between its two turbo runs",
+    "joins once, shares width across parallel laws and reads memory again for schema operations",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       RepoError | CheckRunFailed | Config.ConfigError | PlatformError
     > {
       const joins = yield* Ref.make(0)
+      const gates = yield* Ref.make(0)
       const written = yield* inTree(
         {
           "turbo.json": json({ tasks: { "//#defaults:check": {}, check: {} } }),
-          [`${lawPackageDir}/turbo.json`]: json({ tasks: { "promises:check": {}, "words:check": {} } }),
+          [`${lawPackageDir}/turbo.json`]: json({
+            tasks: { "promises:check": {}, "words:check": {}, "schema-operations:check": {} }
+          }),
           "bin/turbo": A.join(
             [
               "#!/bin/sh",
@@ -984,7 +987,7 @@ describe("the check runner's widths", () => {
                     readings: Effect.succeed(twelve),
                     joined: joins.pipe(Ref.update(Num.increment), Effect.as(HostRun.make({ runs: 1, file: O.none() }))),
                     others: Effect.succeed(0),
-                    memory: Effect.succeedNone
+                    memory: gates.pipe(Ref.update(Num.increment), Effect.as(O.none()))
                   })
                 ),
                 Effect.scoped
@@ -1003,12 +1006,16 @@ describe("the check runner's widths", () => {
       )
       const joined = yield* Ref.get(joins)
       expect(joined).toBe(1)
-      expect(written.words).toHaveLength(2)
-      expect(A.map(written.words, (text) => A.filter(Str.split("\n")(text), Str.startsWith("--concurrency")))).toEqual([
-        ["--concurrency=2"],
-        ["--concurrency=2"]
-      ])
-      expect(written.workers).toEqual(["2", "2"])
+      const readings = yield* Ref.get(gates)
+      expect(readings).toBe(2)
+      expect(written.words).toHaveLength(3)
+      for (const text of written.words) {
+        const schema = Str.includes("#schema-operations:check")(text)
+        expect(A.filter(Str.split("\n")(text), Str.startsWith("--concurrency"))).toEqual([
+          schema ? "--concurrency=3" : "--concurrency=2"
+        ])
+      }
+      expect(A.sort(written.workers, Str.Order)).toEqual(["2", "2", "3"])
     })
   )
 })
@@ -1039,6 +1046,10 @@ layer(here)("CI's check", (it) => {
       )
       // The seven parts of the package checks, the two of the laws matrix, and the two first-stage laws in `plan`.
       expect(runs.length).toBe(11)
+      const rootMatrix = A.findFirst(runs, (step) => Str.includes("check laws --shard root --part")(step.run ?? ""))
+      expect(O.map(rootMatrix, (step) => step.run)).toEqual(
+        O.some(expect.stringContaining("--concurrency=${{ contains(matrix.partitions, 'laws-heavy') && 4 || 10 }}"))
+      )
       // A host whose every source says something else: CI's own words and variables still win.
       const host = HostReadings.make({
         turboVariable: O.some("9"),
