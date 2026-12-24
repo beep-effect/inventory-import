@@ -949,6 +949,7 @@ class BlockParser implements BlockScanner {
 /**
  * Engine parse options that distinguish curried configuration from document text.
  *
+ * @see {@link BlockParseOptions.Encoded} for the `dialect` and `frontmatter` fields
  * @category models
  
  */
@@ -974,6 +975,7 @@ export declare namespace BlockParseOptions {
    * The plain options object the block pass accepts: a constructed
    * {@link BlockParseOptions} or an object literal with the same fields.
    *
+   * @see {@link BlockParseOptions} for the schema that checks the `dialect` and `frontmatter` fields
    * @category models
    */
   export interface Encoded {

@@ -22,7 +22,11 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../src/internal/identity.ts"
 
-/** Units, one with a quote in it and one written to break out of its quotes. */
+/**
+ * A unit the fixture table knows, two of them awkward to quote
+ *
+ * @see {@link Unit.Encoded} for the permitted unit literals, including quoted text
+ */
 // literal-case: raw unit codes and SQL quoting specimens for the D1 round-trip.
 export const Unit = LiteralKit(["EA", "BX", "it's", "'); DROP TABLE helpedUnit; --"]).pipe(
   $I.annotate("HelpedUnit", { description: "A unit the fixture table knows, two of them awkward to quote" })
@@ -33,10 +37,20 @@ export type Unit = typeof Unit.Type
 
 /** `Unit` as it is stored. */
 export declare namespace Unit {
+  /**
+   * The input representation of `Unit`.
+   *
+   * @see {@link Unit} for the schema that checks the permitted unit literals, including quoted text
+   * @category models
+   */
   export type Encoded = "EA" | "BX" | "it's" | "'); DROP TABLE helpedUnit; --"
 }
 
-/** A count from 0 to 1000. */
+/**
+ * A count from 0 to 1000
+ *
+ * @see {@link Count.Encoded} for the count supplied as a number
+ */
 export const Count = S.Int.check(S.isBetween({ minimum: 0, maximum: 1000 })).pipe(
   $I.annotate("HelpedCount", { description: "A count from 0 to 1000" }),
   withStatics((schema) => ({
@@ -49,10 +63,24 @@ export type Count = typeof Count.Type
 
 /** `Count` as it is stored. */
 export declare namespace Count {
+  /**
+   * The input representation of `Count`.
+   *
+   * @see {@link Count} for the schema that checks the count supplied as a number
+   * @category models
+   */
   export type Encoded = number
 }
 
-/** A position from 1, or none: stored in a column named `order`, a word of SQL. */
+/**
+ * A position from 1, or none
+ *
+ * **Details**
+ *
+ * The column name `order` must be quoted in SQL.
+ *
+ * @see {@link Position.Encoded} for the `number | null` input
+ */
 export const Position = S.OptionFromNullOr(S.Int.check(S.isGreaterThanOrEqualTo(1))).pipe(
   $I.annotate("HelpedPosition", { description: "A position from 1, or none" })
 )
@@ -62,10 +90,20 @@ export type Position = typeof Position.Type
 
 /** `Position` as it is stored. */
 export declare namespace Position {
+  /**
+   * The input representation of `Position`.
+   *
+   * @see {@link Position} for the schema that checks the `number | null` input
+   * @category models
+   */
   export type Encoded = number | null
 }
 
-/** A ratio above one half and up to two and a half. */
+/**
+ * A ratio above 0.5, at most 2.5
+ *
+ * @see {@link Ratio.Encoded} for the ratio supplied as a number
+ */
 export const Ratio = S.Finite.check(S.isGreaterThan(0.5), S.isLessThanOrEqualTo(2.5)).pipe(
   $I.annotate("HelpedRatio", { description: "A ratio above 0.5, at most 2.5" }),
   withStatics((schema) => ({
@@ -78,10 +116,20 @@ export type Ratio = typeof Ratio.Type
 
 /** `Ratio` as it is stored. */
 export declare namespace Ratio {
+  /**
+   * The input representation of `Ratio`.
+   *
+   * @see {@link Ratio} for the schema that checks the ratio supplied as a number
+   * @category models
+   */
   export type Encoded = number
 }
 
-/** A label of two to five code units. */
+/**
+ * A label of 2 to 5 UTF-16 code units
+ *
+ * @see {@link Label.Encoded} for the label supplied as a string
+ */
 export const Label = S.String.check(S.isBetweenLength(2, 5)).pipe(
   $I.annotate("HelpedLabel", { description: "A label of 2 to 5 UTF-16 code units" }),
   withStatics((schema) => ({
@@ -94,13 +142,31 @@ export type Label = typeof Label.Type
 
 /** `Label` as it is stored. */
 export declare namespace Label {
+  /**
+   * The input representation of `Label`.
+   *
+   * @see {@link Label} for the schema that checks the label supplied as a string
+   * @category models
+   */
   export type Encoded = string
 }
 
-/** A flag, stored as 0 or 1. */
+/**
+ * A flag stored as 0 or 1
+ *
+ * @see {@link Flag.Encoded} for the `0 | 1` input
+ */
 export const Flag = S.BooleanFromBit.pipe($I.annotate("HelpedFlag", { description: "A flag stored as 0 or 1" }))
 
-/** Literals with quotes, in a column whose name has a double quote in it. */
+/**
+ * Literals with single quotes in them
+ *
+ * **Details**
+ *
+ * The column name also contains a double quote.
+ *
+ * @see {@link Quoted.Encoded} for the two strings containing single quotes
+ */
 // literal-case: raw text used to check SQLite quote handling.
 export const Quoted = LiteralKit(["a'b", "''"]).pipe(
   $I.annotate("HelpedQuoted", { description: "Literals with single quotes in them" })
@@ -111,6 +177,12 @@ export type Quoted = typeof Quoted.Type
 
 /** `Quoted` as it is stored. */
 export declare namespace Quoted {
+  /**
+   * The input representation of `Quoted`.
+   *
+   * @see {@link Quoted} for the schema that checks the two strings containing single quotes
+   * @category models
+   */
   export type Encoded = "a'b" | "''"
 }
 
@@ -119,10 +191,24 @@ export type Flag = typeof Flag.Type
 
 /** `Flag` as it is stored. */
 export declare namespace Flag {
+  /**
+   * The input representation of `Flag`.
+   *
+   * @see {@link Flag} for the schema that checks the `0 | 1` input
+   * @category models
+   */
   export type Encoded = 0 | 1
 }
 
-/** A whole number from -1000 to 1000, for a REAL column: stored as a real, still whole. */
+/**
+ * A whole number from -1000 to 1000
+ *
+ * **Details**
+ *
+ * The REAL column stores the value as a real number while the schema requires an integer.
+ *
+ * @see {@link Whole.Encoded} for the whole supplied as a number
+ */
 export const Whole = S.Int.check(S.isBetween({ minimum: -1000, maximum: 1000 })).pipe(
   $I.annotate("HelpedWhole", { description: "A whole number from -1000 to 1000" }),
   withStatics((schema) => ({
@@ -135,10 +221,24 @@ export type Whole = typeof Whole.Type
 
 /** `Whole` as it is stored. */
 export declare namespace Whole {
+  /**
+   * The input representation of `Whole`.
+   *
+   * @see {@link Whole} for the schema that checks the whole supplied as a number
+   * @category models
+   */
   export type Encoded = number
 }
 
-/** A list of a text and a number: the number 1 is in it, the text "1" is not. */
+/**
+ * The text a or the number 1
+ *
+ * **Details**
+ *
+ * The number 1 is allowed. The string "1" is excluded.
+ *
+ * @see {@link Mixed.Encoded} for the string and numeric alternatives
+ */
 // literal-case: the text constant distinguished from a number in the SQLite fixture.
 export const Mixed = LiteralKit(["a", 1]).pipe(
   $I.annotate("HelpedMixed", { description: "The text a or the number 1" })
@@ -149,12 +249,24 @@ export type Mixed = typeof Mixed.Type
 
 /** `Mixed` as it is stored. */
 export declare namespace Mixed {
+  /**
+   * The input representation of `Mixed`.
+   *
+   * @see {@link Mixed} for the schema that checks the string and numeric alternatives
+   * @category models
+   */
   export type Encoded = "a" | 1
 }
 
 /**
- * Whole numbers beyond JavaScript's safe integers: 2^62 within SQLite's 64-bit integers, which JavaScript writes with
- * its last digits rounded, and 1e21 and -2^63 beyond them, which SQLite stores as reals.
+ * 1e21, -2^63, 2^62 or 2
+ *
+ * **Details**
+ *
+ * Whole numbers beyond JavaScript's safe integers: 2^62 within SQLite's 64-bit integers, which JavaScript
+ * writes with its last digits rounded, and 1e21 and -2^63 beyond them, which SQLite stores as reals.
+ *
+ * @see {@link Huge.Encoded} for the large numeric literals
  */
 export const Huge = LiteralKit([1e21, -9223372036854775808, 4611686018427387904, 2]).pipe(
   $I.annotate("HelpedHuge", { description: "1e21, -2^63, 2^62 or 2" })
@@ -165,10 +277,24 @@ export type Huge = typeof Huge.Type
 
 /** `Huge` as it is stored. */
 export declare namespace Huge {
+  /**
+   * The input representation of `Huge`.
+   *
+   * @see {@link Huge} for the schema that checks the large numeric literals
+   * @category models
+   */
   export type Encoded = 1e21 | -9223372036854775808 | 4611686018427387904 | 2
 }
 
-/** A number from 2^62: an end JavaScript writes with its last digits rounded. */
+/**
+ * A number of at least 2^62
+ *
+ * **Details**
+ *
+ * JavaScript rounds the last digits when printing the lower bound.
+ *
+ * @see {@link Far.Encoded} for the numeric input before the lower bound is checked
+ */
 export const Far = S.Finite.check(S.isGreaterThanOrEqualTo(4611686018427387904)).pipe(
   $I.annotate("HelpedFar", { description: "A number of at least 2^62" }),
   withStatics((schema) => ({
@@ -181,6 +307,12 @@ export type Far = typeof Far.Type
 
 /** `Far` as it is stored. */
 export declare namespace Far {
+  /**
+   * The input representation of `Far`.
+   *
+   * @see {@link Far} for the schema that requires a number of at least 2^62
+   * @category models
+   */
   export type Encoded = number
 }
 

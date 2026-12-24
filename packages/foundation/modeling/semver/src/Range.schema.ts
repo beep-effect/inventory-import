@@ -42,6 +42,7 @@ import { normalizeSets } from "./internal/normalize.ts"
  * error.message // => "Invalid range expression: \"bad\" at position 0"
  * ```
  *
+ * @see {@link InvalidRangeError.Encoded} for fields such as `input` and `_tag`
  * @category errors
  */
 export class InvalidRangeError extends S.TaggedError<
@@ -95,6 +96,7 @@ export declare namespace InvalidRangeError {
   /**
    * `InvalidRangeError` as it is encoded.
    *
+   * @see {@link InvalidRangeError} for the schema that checks fields such as `input` and `_tag`
    * @category models
    */
   export interface Encoded {
@@ -132,7 +134,7 @@ const pickSatisfying =
  *
  * Supports node-semver syntax — hyphen ranges (`1.0.0 - 2.0.0`), X-ranges
  * (`1.x`, `*`), tilde (`~1.2.3`), caret (`^1.2.3`) and `||` unions — which
- * parsing desugars into primitive comparators and normalizes.
+ * {@link Range.FromString} reduces to normalized sets of {@link Comparator} values.
  *
  * **Example** (Test a version against a caret range)
  *
@@ -150,6 +152,7 @@ const pickSatisfying =
  * Effect.runSync(program) // => true
  * ```
  *
+ * @see {@link Range.Encoded} for the `sets` field
  * @category models
  */
 export class Range extends S.Class<
@@ -867,6 +870,7 @@ export declare namespace Range {
   /**
    * `Range` as it is encoded.
    *
+   * @see {@link Range} for the schema that checks the `sets` field
    * @category models
    */
   export interface Encoded {
@@ -905,6 +909,7 @@ export declare namespace Range {
  * error.message // => "No version satisfies all 2 constraints"
  * ```
  *
+ * @see {@link UnsatisfiableConstraintError.Encoded} for the `_tag` and `constraints` fields
  * @category errors
  */
 export class UnsatisfiableConstraintError extends S.TaggedError<
@@ -954,6 +959,7 @@ export declare namespace UnsatisfiableConstraintError {
   /**
    * `UnsatisfiableConstraintError` as it is encoded.
    *
+   * @see {@link UnsatisfiableConstraintError} for the schema that checks the `_tag` and `constraints` fields
    * @category models
    */
   export interface Encoded {

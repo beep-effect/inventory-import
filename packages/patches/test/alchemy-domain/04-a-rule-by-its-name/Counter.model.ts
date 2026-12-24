@@ -12,7 +12,11 @@ export class Incremented extends Domain.Event("Incremented", {}) {}
 /** Increase the count. */
 export class Increment extends Domain.Command("Increment", { input: { counterId: S.String }, events: [Incremented] }) {}
 
-/** The count held by a counter. */
+/**
+ * The count held by a counter
+ *
+ * @see {@link CounterState.Encoded} for the input field `count`
+ */
 export class CounterState extends S.Opaque<CounterState, { readonly brand: unique symbol }>()(
   S.Struct({
     count: S.Int.pipe(S.annotateKey({ description: "The current count" }))
@@ -20,6 +24,12 @@ export class CounterState extends S.Opaque<CounterState, { readonly brand: uniqu
 ) {}
 /** `CounterState` on the wire. */
 export declare namespace CounterState {
+  /**
+   * The input representation of `CounterState`.
+   *
+   * @see {@link CounterState} for the schema that checks the input field `count`
+   * @category models
+   */
   export interface Encoded {
     readonly count: number
   }

@@ -85,6 +85,7 @@ type CatalogAssemblyFailureValue =
  * void error.message
  * ```
  *
+ * @see {@link CatalogAssemblyError.Encoded} for fields such as `_tag` and `source`
  * @category errors
  */
 export class CatalogAssemblyError extends S.TaggedError<CatalogAssemblyError, { readonly brand: unique symbol }>(
@@ -212,6 +213,7 @@ export declare namespace CatalogAssemblyError {
   /**
    * `CatalogAssemblyError` as it is encoded.
    *
+   * @see {@link CatalogAssemblyError} for the schema that checks fields such as `_tag` and `source`
    * @category models
    */
   export interface Encoded {

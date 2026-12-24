@@ -27,6 +27,7 @@ import { $I } from "./internal/identity.ts"
  * digest // => "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
  * ```
  *
+ * @see {@link SourceTextDigest.Encoded} for the digest string with its `sha256:` prefix
  * @category models
  */
 export const SourceTextDigest = Sha256PrefixedDigest.pipe(
@@ -42,6 +43,7 @@ export declare namespace SourceTextDigest {
   /**
    * Wire shape of a {@link SourceTextDigest}.
    *
+   * @see {@link SourceTextDigest} for the schema that checks the digest string with its `sha256:` prefix
    * @category models
    */
   export type Encoded = `sha256:${string}`
@@ -52,9 +54,9 @@ export declare namespace SourceTextDigest {
  *
  * **Details**
  *
- * The decoded value is a `PosixPath`; the encoded shape is the same string. A
- * locator with a lone surrogate cannot be written as canonical JSON, so it is
- * refused on construction and on decode.
+ * {@link SourceTextIdentity} uses this path to distinguish sources within a scope. The path uses `/` as its
+ * separator. Backslashes fail the path check, and lone surrogates fail because canonical JSON cannot
+ * represent them. Both checks apply on construction and decoding.
  *
  * **Example** (Refuse an ill-formed locator)
  *
@@ -65,6 +67,7 @@ export declare namespace SourceTextDigest {
  * SourceTextLocator.is("documents/\uD800.pdf") // => false
  * ```
  *
+ * @see {@link SourceTextLocator.Encoded} for the source text locator supplied as a string
  * @category models
  */
 export const SourceTextLocator = PosixPath.check(
@@ -91,6 +94,7 @@ export declare namespace SourceTextLocator {
   /**
    * Wire shape of a {@link SourceTextLocator}.
    *
+   * @see {@link SourceTextLocator} for the schema that checks the source text locator supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -108,6 +112,7 @@ export declare namespace SourceTextLocator {
  * extractor.name // => "doc-text"
  * ```
  *
+ * @see {@link SourceTextExtractor.Encoded} for the `name` and `version` fields
  * @category models
  */
 export class SourceTextExtractor extends S.Opaque<SourceTextExtractor, { readonly brand: unique symbol }>()(
@@ -131,6 +136,7 @@ export declare namespace SourceTextExtractor {
   /**
    * Wire shape of a {@link SourceTextExtractor}.
    *
+   * @see {@link SourceTextExtractor} for the schema that checks the `name` and `version` fields
    * @category models
    */
   export interface Encoded {
@@ -177,6 +183,8 @@ export declare namespace SourceTextExtractor {
  * identity.scopeRef // => "matter:example"
  * ```
  *
+ * @see {@link SourceTextIdentity.Encoded} for fields such as `scopeRef` and `sourceRef`
+ * @see {@link SourceTextLocator} for the path and Unicode restrictions on `locator`
  * @category models
  */
 export class SourceTextIdentity extends S.Opaque<SourceTextIdentity, { readonly brand: unique symbol }>()(
@@ -222,6 +230,7 @@ export declare namespace SourceTextIdentity {
   /**
    * Wire shape of a {@link SourceTextIdentity}.
    *
+   * @see {@link SourceTextIdentity} for the schema that checks fields such as `scopeRef` and `sourceRef`
    * @category models
    */
   export interface Encoded {

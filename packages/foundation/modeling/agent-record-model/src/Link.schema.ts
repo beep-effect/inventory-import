@@ -29,6 +29,8 @@ const TargetKind = LiteralKit(["Merge", "Unit"]).pipe(
  *
  * A merge, by its commit.
  *
+ * @see {@link ToMerge.Encoded} for fields such as `kind` and `repository`
+ * @see {@link LinkTarget} for the choice between a merge and a unit of work
  * @category models
  */
 export class ToMerge extends S.Opaque<ToMerge, { readonly brand: unique symbol }>()(
@@ -43,6 +45,7 @@ export declare namespace ToMerge {
   /**
    * `ToMerge` on the wire.
    *
+   * @see {@link ToMerge} for the schema that checks fields such as `kind` and `repository`
    * @category models
    */
   export interface Encoded {
@@ -59,6 +62,8 @@ export declare namespace ToMerge {
  *
  * A unit of work, by the kind and id the repository gives it.
  *
+ * @see {@link ToUnit.Encoded} for fields such as `kind` and `repository`
+ * @see {@link LinkTarget} for the choice between a merge and a unit of work
  * @category models
  */
 export class ToUnit extends S.Opaque<ToUnit, { readonly brand: unique symbol }>()(
@@ -74,6 +79,7 @@ export declare namespace ToUnit {
   /**
    * `ToUnit` on the wire.
    *
+   * @see {@link ToUnit} for the schema that checks fields such as `kind` and `repository`
    * @category models
    */
   export interface Encoded {
@@ -87,6 +93,7 @@ export declare namespace ToUnit {
 /**
  * What a session is linked to
  *
+ * @see {@link LinkTarget.Encoded} for the input alternatives `ToMerge.Encoded` and `ToUnit.Encoded`
  * @category models
  */
 export const LinkTarget = TargetKind.mapMembers(() => Tuple.make(ToMerge, ToUnit)).pipe(
@@ -98,6 +105,7 @@ export declare namespace LinkTarget {
   /**
    * The encoded form accepted by the `LinkTarget` schema.
    *
+   * @see {@link LinkTarget} for the schema that distinguishes the cases `ToMerge.Encoded` and `ToUnit.Encoded`
    * @category models
    */
   export type Encoded = ToMerge.Encoded | ToUnit.Encoded
@@ -111,6 +119,7 @@ export declare namespace LinkTarget {
  * Where a piece of evidence for a link came from: the session's own git facts, the pull request's footer, or another
  * harness's crosswalk.
  *
+ * @see {@link EvidenceKind.Encoded} for the accepted evidence kind values
  * @category models
  */
 export const EvidenceKind = LiteralKit(["GitFact", "Footer", "Crosswalk"]).pipe(
@@ -121,6 +130,7 @@ export declare namespace EvidenceKind {
   /**
    * The encoded form accepted by the `EvidenceKind` schema.
    *
+   * @see {@link EvidenceKind} for the schema that checks the accepted evidence kind values
    * @category models
    */
   export type Encoded = EvidenceKind
@@ -133,6 +143,7 @@ export declare namespace EvidenceKind {
  *
  * One piece of evidence for a link, said in words.
  *
+ * @see {@link LinkEvidence.Encoded} for the `kind` and `detail` fields
  * @category models
  */
 export class LinkEvidence extends S.Opaque<LinkEvidence, { readonly brand: unique symbol }>()(
@@ -146,6 +157,7 @@ export declare namespace LinkEvidence {
   /**
    * `LinkEvidence` on the wire.
    *
+   * @see {@link LinkEvidence} for the schema that checks the `kind` and `detail` fields
    * @category models
    */
   export interface Encoded {
@@ -157,6 +169,7 @@ export declare namespace LinkEvidence {
 /**
  * A confidence from 0 to 1
  *
+ * @see {@link Confidence.Encoded} for the confidence supplied as a number
  * @category models
  */
 export const Confidence = S.Finite.check(
@@ -167,6 +180,7 @@ export declare namespace Confidence {
   /**
    * The encoded form accepted by the `Confidence` schema.
    *
+   * @see {@link Confidence} for the schema that checks the confidence supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -177,8 +191,11 @@ export declare namespace Confidence {
  *
  * **Details**
  *
- * A session belongs to a merge or a unit of work, by the evidence listed, with a confidence the rule gave it.
+ * The {@link LinkTarget} identifies the merge or unit of work.
  *
+ * Each {@link LinkEvidence} entry supports the link. {@link Confidence} gives the range of scores.
+ *
+ * @see {@link Link.Encoded} for fields such as `session` and `target`
  * @category models
  */
 export class Link extends S.Opaque<Link, { readonly brand: unique symbol }>()(
@@ -201,6 +218,7 @@ export declare namespace Link {
   /**
    * `Link` on the wire.
    *
+   * @see {@link Link} for the schema that checks fields such as `session` and `target`
    * @category models
    */
   export interface Encoded {

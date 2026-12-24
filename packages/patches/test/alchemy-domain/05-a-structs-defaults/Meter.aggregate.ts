@@ -13,7 +13,11 @@ import * as Domain from "@alchemy.run/domain"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-/** Where a meter is: a room, and the floor it is on. */
+/**
+ * The room and floor where the meter is installed
+ *
+ * @see {@link Place.Encoded} for the input fields `room` and `floor`
+ */
 export const Place = S.Struct({
   room: S.String.pipe(S.annotateKey({ description: "The room where the meter is installed" })),
   floor: S.Int.pipe(
@@ -25,6 +29,12 @@ export const Place = S.Struct({
 export type Place = typeof Place.Type
 /** `Place` on the wire. */
 export declare namespace Place {
+  /**
+   * The input representation of `Place`.
+   *
+   * @see {@link Place} for the schema that checks the input fields `room` and `floor`
+   * @category models
+   */
   export type Encoded = { readonly room: string; readonly floor: number }
 }
 
@@ -33,7 +43,11 @@ const MeterStatus = LiteralKit(["Idle", "Running"]).annotate({
   description: "Whether the meter has started"
 })
 
-/** A meter that was never started. */
+/**
+ * A meter that was never started
+ *
+ * @see {@link Idle.Encoded} for the input field `status`
+ */
 export const Idle = S.Struct({
   status: S.tag(MeterStatus.Enum.Idle).pipe(S.annotateKey({ description: "The idle status" }))
 }).annotate({ identifier: "Idle", description: "A meter that was never started" })
@@ -41,10 +55,24 @@ export const Idle = S.Struct({
 export type Idle = typeof Idle.Type
 /** `Idle` on the wire. */
 export declare namespace Idle {
+  /**
+   * The input representation of `Idle`.
+   *
+   * @see {@link Idle} for the schema that checks the input field `status`
+   * @category models
+   */
   export type Encoded = { readonly status: "Idle" }
 }
 
-/** A meter that runs: what it reads, in which unit, and how many steps it was started with. */
+/**
+ * A running meter and its readings
+ *
+ * **Details**
+ *
+ * A meter that runs: what it reads, in which unit, and how many steps it was started with.
+ *
+ * @see {@link Running.Encoded} for input fields such as `status` and `reading`
+ */
 export const Running = S.Struct({
   status: S.tag(MeterStatus.Enum.Running).pipe(S.annotateKey({ description: "The running status" })),
   reading: S.Int.pipe(S.annotateKey({ description: "The meter reading" }), S.withConstructorDefault(Effect.succeed(0))),
@@ -71,6 +99,12 @@ export const Running = S.Struct({
 export type Running = typeof Running.Type
 /** `Running` on the wire. */
 export declare namespace Running {
+  /**
+   * The input representation of `Running`.
+   *
+   * @see {@link Running} for the schema that checks input fields such as `status` and `reading`
+   * @category models
+   */
   export type Encoded = {
     readonly status: "Running"
     readonly reading: number
@@ -83,7 +117,11 @@ export declare namespace Running {
   }
 }
 
-/** A meter, idle or running. */
+/**
+ * An idle or running meter
+ *
+ * @see {@link MeterState.Encoded} for the `Idle.Encoded | Running.Encoded` input
+ */
 export const MeterState = MeterStatus.mapMembers(() => Tuple.make(Idle, Running)).pipe(
   S.annotate({ identifier: "MeterState", description: "An idle or running meter" }),
   S.toTaggedUnion("status")
@@ -92,6 +130,12 @@ export const MeterState = MeterStatus.mapMembers(() => Tuple.make(Idle, Running)
 export type MeterState = typeof MeterState.Type
 /** `MeterState` on the wire. */
 export declare namespace MeterState {
+  /**
+   * The input representation of `MeterState`.
+   *
+   * @see {@link MeterState} for the schema that checks the `Idle.Encoded | Running.Encoded` input
+   * @category models
+   */
   export type Encoded = Idle.Encoded | Running.Encoded
 }
 

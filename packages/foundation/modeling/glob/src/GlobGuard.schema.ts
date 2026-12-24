@@ -44,6 +44,7 @@ export const EXPANSION_MAX = 100_000
  * S.is(GuardReason)("PatternTooLong") // => true
  * ```
  *
+ * @see {@link GuardReason.Encoded} for the input alternatives including `"PatternTooLong"` and `"ExpansionBudgetExceeded"`
  * @category models
  */
 export const GuardReason = LiteralKit(["PatternTooLong", "ExpansionBudgetExceeded", "NestingDepthExceeded"]).pipe(
@@ -57,6 +58,7 @@ export declare namespace GuardReason {
   /**
    * `GuardReason` as it is encoded.
    *
+   * @see {@link GuardReason} for the schema that distinguishes the cases including `"PatternTooLong"` and `"ExpansionBudgetExceeded"`
    * @category models
    */
   export type Encoded = "PatternTooLong" | "ExpansionBudgetExceeded" | "NestingDepthExceeded"
@@ -74,6 +76,7 @@ export declare namespace GuardReason {
  * S.is(GuardMeasurement)(Infinity) // => true
  * ```
  *
+ * @see {@link GuardMeasurement.Encoded} for the guard measurement supplied as a number
  * @category models
  */
 export const GuardMeasurement = S.Union([
@@ -98,6 +101,7 @@ export declare namespace GuardMeasurement {
   /**
    * `GuardMeasurement` as it is encoded.
    *
+   * @see {@link GuardMeasurement} for the schema that checks the guard measurement supplied as a number
    * @category models
    */
   export type Encoded = number

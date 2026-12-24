@@ -16,6 +16,7 @@ import { $I } from "../internal/identity.ts"
  *
  * How a change shown in place stands.
  *
+ * @see {@link ChangeState.Encoded} for the input alternatives including `"Proposed"` and `"Applied"`
  * @category models
  */
 export const ChangeState = LiteralKit(["Proposed", "Applied", "Accepted"]).pipe(
@@ -30,6 +31,7 @@ export declare namespace ChangeState {
   /**
    * A change's state, written as itself.
    *
+   * @see {@link ChangeState} for the schema that distinguishes the cases including `"Proposed"` and `"Applied"`
    * @category models
    */
   export type Encoded = "Proposed" | "Applied" | "Accepted"

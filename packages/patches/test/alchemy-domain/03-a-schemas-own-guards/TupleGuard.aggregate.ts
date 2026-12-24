@@ -6,7 +6,11 @@ import * as Domain from "@alchemy.run/domain"
 
 import { Marked, NotMarked } from "./Exact.aggregate.ts"
 
-/** Two integers, in order. */
+/**
+ * A tuple of two integers
+ *
+ * @see {@link IntegerTuple.Encoded} for the pair of numeric inputs
+ */
 export const IntegerTuple = S.Tuple([
   S.Int.pipe(S.annotateKey({ description: "The first integer" })),
   S.Int.pipe(S.annotateKey({ description: "The second integer" }))
@@ -15,6 +19,12 @@ export const IntegerTuple = S.Tuple([
 export type IntegerTuple = typeof IntegerTuple.Type
 /** The tuple on the wire. */
 export declare namespace IntegerTuple {
+  /**
+   * The input representation of `IntegerTuple`.
+   *
+   * @see {@link IntegerTuple} for the schema that checks the pair of numeric inputs
+   * @category models
+   */
   export type Encoded = readonly [number, number]
 }
 

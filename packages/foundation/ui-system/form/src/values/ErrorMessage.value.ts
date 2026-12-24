@@ -33,6 +33,7 @@ const MessageError = S.declare(
  *
  * An error TanStack can show as a sentence: text given as it is, or the text of its `message`.
  *
+ * @see {@link ErrorMessage.Encoded} for a string or a record with a `message` field
  * @category models
  */
 export const ErrorMessage = S.Union([
@@ -58,6 +59,7 @@ export declare namespace ErrorMessage {
   /**
    * The error representation as TanStack Form keeps it.
    *
+   * @see {@link ErrorMessage} for the schema that checks a string or a record with a `message` field
    * @category models
    */
   export type Encoded = string | { readonly message: string }

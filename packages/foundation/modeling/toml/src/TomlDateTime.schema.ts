@@ -175,6 +175,7 @@ function formatOffset(offsetMinutes: number): string {
  * value.toString() // => "2024-02-29"
  * ```
  *
+ * @see {@link TomlLocalDate.Encoded} for fields such as `year` and `month`
  * @category models
  */
 export class TomlLocalDate extends S.Class<TomlLocalDate, { readonly brand: unique symbol }>($I.id("TomlLocalDate"))(
@@ -210,6 +211,7 @@ export declare namespace TomlLocalDate {
   /**
    * `TomlLocalDate` as it is encoded.
    *
+   * @see {@link TomlLocalDate} for the schema that checks fields such as `year` and `month`
    * @category models
    */
   export interface Encoded {
@@ -231,6 +233,7 @@ export declare namespace TomlLocalDate {
  * value.toString() // => "07:32:00.12"
  * ```
  *
+ * @see {@link TomlLocalTime.Encoded} for fields such as `hour` and `minute`
  * @category models
  */
 export class TomlLocalTime extends S.Class<TomlLocalTime, { readonly brand: unique symbol }>($I.id("TomlLocalTime"))(
@@ -264,6 +267,7 @@ export declare namespace TomlLocalTime {
   /**
    * `TomlLocalTime` as it is encoded.
    *
+   * @see {@link TomlLocalTime} for the schema that checks fields such as `hour` and `minute`
    * @category models
    */
   export interface Encoded {
@@ -286,6 +290,9 @@ export declare namespace TomlLocalTime {
  * value.toString() // => "1979-05-27T07:32:00"
  * ```
  *
+ * @see {@link TomlLocalDateTime.Encoded} for fields such as `year` and `month`
+ * @see {@link TomlLocalTime} for the time of day
+ * @see {@link TomlLocalDate} for the calendar date
  * @category models
  */
 export class TomlLocalDateTime extends S.Class<TomlLocalDateTime, { readonly brand: unique symbol }>(
@@ -317,6 +324,7 @@ export declare namespace TomlLocalDateTime {
   /**
    * `TomlLocalDateTime` as it is encoded.
    *
+   * @see {@link TomlLocalDateTime} for the schema that checks fields such as `year` and `month`
    * @category models
    */
   export interface Encoded {
@@ -342,6 +350,8 @@ export declare namespace TomlLocalDateTime {
  * value.toString() // => "1979-05-27T07:32:00-07:00"
  * ```
  *
+ * @see {@link TomlOffsetDateTime.Encoded} for fields such as `year` and `month`
+ * @see {@link TomlLocalDateTime} for the date and time before adding an offset
  * @category models
  */
 export class TomlOffsetDateTime extends S.Class<TomlOffsetDateTime, { readonly brand: unique symbol }>(
@@ -386,6 +396,7 @@ export declare namespace TomlOffsetDateTime {
   /**
    * `TomlOffsetDateTime` as it is encoded.
    *
+   * @see {@link TomlOffsetDateTime} for the schema that checks fields such as `year` and `month`
    * @category models
    */
   export interface Encoded {

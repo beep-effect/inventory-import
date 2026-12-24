@@ -15,6 +15,7 @@ import { $I } from "../internal/identity.ts"
  *
  * A refusal put on a box by its path: the shape a definition's mapped failure is read into.
  *
+ * @see {@link NormalizedFieldProblem.Encoded} for the `path` and `message` fields
  * @category models
  */
 export class NormalizedFieldProblem extends S.Opaque<NormalizedFieldProblem, { readonly brand: unique symbol }>()(
@@ -28,6 +29,7 @@ export declare namespace NormalizedFieldProblem {
   /**
    * The field path and the message that repairs it.
    *
+   * @see {@link NormalizedFieldProblem} for the schema that checks the `path` and `message` fields
    * @category models
    */
   export interface Encoded {

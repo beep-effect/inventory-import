@@ -33,6 +33,7 @@ import { nonNegativeIntegerOption } from "./util.ts"
  * options.minSpacesBefore // => 2
  * ```
  *
+ * @see {@link commentsSpacingOptions.Encoded} for fields such as `severity` and `minSpacesBefore`
  * @category models
  */
 export class commentsSpacingOptions extends S.Opaque<commentsSpacingOptions, { readonly brand: unique symbol }>()(
@@ -65,6 +66,7 @@ export declare namespace commentsSpacingOptions {
   /**
    * `commentsSpacingOptions` as it is encoded.
    *
+   * @see {@link commentsSpacingOptions} for the schema that checks fields such as `severity` and `minSpacesBefore`
    * @category models
    */
   export interface Encoded {

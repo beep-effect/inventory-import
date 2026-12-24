@@ -15,6 +15,7 @@ const row = S.Record(S.String, S.Unknown)
 /**
  * A Codex thread identifier safe in an evidence path
  *
+ * @see {@link CodexThreadId.Encoded} for the codex thread id supplied as a string
  * @category models
  */
 export const CodexThreadId = S.String.check(S.isPattern(/^[A-Za-z0-9_-]+$/)).pipe(
@@ -29,6 +30,7 @@ export declare namespace CodexThreadId {
   /**
    * The CodexThreadId representation on the wire.
    *
+   * @see {@link CodexThreadId} for the schema that checks the codex thread id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -37,6 +39,7 @@ export declare namespace CodexThreadId {
 /**
  * Codex thread identity and its recorded settings
  *
+ * @see {@link CodexThread.Encoded} for fields such as `id` and `created_at_ms`
  * @category models
  */
 export class CodexThread extends S.Opaque<CodexThread, { readonly brand: unique symbol }>()(
@@ -61,6 +64,7 @@ export declare namespace CodexThread {
   /**
    * The CodexThread representation on the wire.
    *
+   * @see {@link CodexThread} for the schema that checks fields such as `id` and `created_at_ms`
    * @category models
    */
   export interface Encoded {
@@ -85,6 +89,7 @@ class CodexPageData extends S.Opaque<CodexPageData, { readonly brand: unique sym
 /**
  * JSON evidence for native Codex data
  *
+ * @see {@link CodexPage.Encoded} for the codex page supplied as a string
  * @category models
  */
 export const CodexPage = CodexPageData.pipe(
@@ -101,6 +106,7 @@ export declare namespace CodexPage {
   /**
    * The CodexPage representation on the wire.
    *
+   * @see {@link CodexPage} for the schema that checks the codex page supplied as a string
    * @category models
    */
   export type Encoded = string

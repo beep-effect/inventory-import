@@ -34,7 +34,7 @@ const optionalPositiveIntCapLikeAssertCap = (description: string) =>
  *
  * The schema states the option domain. Engine entry points take the plain
  * encoded bag ({@link EngineOptionsInput}) without decoding it: validation
- * lives in the facade's GlobPatternOptions schema, and the engine only
+ * lives in the facade's {@link GlobPatternOptions} schema, and the engine only
  * hard-validates the numeric caps (assertCap) because a bad cap is a wiring
  * bug wherever it comes from — a NaN or fractional cap still dies as
  * InvalidCap at the engine rather than as a schema error.
@@ -49,6 +49,7 @@ const optionalPositiveIntCapLikeAssertCap = (description: string) =>
  * options.partial // => true
  * ```
  *
+ * @see {@link EngineOptions.Encoded} for the fields inherited from `GlobPatternOptions.Encoded`
  * @category models
  */
 export class EngineOptions extends S.Opaque<EngineOptions, { readonly brand: unique symbol }>()(
@@ -101,6 +102,7 @@ export declare namespace EngineOptions {
   /**
    * `EngineOptions` as it is encoded.
    *
+   * @see {@link EngineOptions} for the schema that checks the fields inherited from `GlobPatternOptions.Encoded`
    * @category models
    */
   export interface Encoded extends GlobPatternOptions.Encoded {}

@@ -67,6 +67,7 @@ export const PRODUCTION_API_BASE_URL = "https://quickbooks.api.intuit.com"
 /**
  * QuickBooks Online target environment
  *
+ * @see {@link QuickBooksEnvironment.Encoded} for the input alternatives `"Sandbox"` and `"Production"`
  * @category models
  */
 export const QuickBooksEnvironment = LiteralKit(["Sandbox", "Production"]).pipe(
@@ -86,6 +87,7 @@ export declare namespace QuickBooksEnvironment {
   /**
    * Encoded QuickBooks Online target environment.
    *
+   * @see {@link QuickBooksEnvironment} for the schema that distinguishes the cases `"Sandbox"` and `"Production"`
    * @category models
    */
   export type Encoded = "Sandbox" | "Production"
@@ -94,6 +96,7 @@ export declare namespace QuickBooksEnvironment {
 /**
  * QuickBooks Online company realm identifier
  *
+ * @see {@link RealmId.Encoded} for the realm id supplied as a string
  * @category models
  */
 export const RealmId = S.String.check(S.isPattern(/^[0-9]{1,32}$/)).pipe(
@@ -111,6 +114,7 @@ export declare namespace RealmId {
   /**
    * Numeric QuickBooks Online realm identifier text.
    *
+   * @see {@link RealmId} for the schema that checks the realm id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -119,6 +123,7 @@ export declare namespace RealmId {
 /**
  * Caller tenant identifier isolating stored connections
  *
+ * @see {@link TenantId.Encoded} for the tenant id supplied as a string
  * @category models
  */
 export const TenantId = S.String.check(S.isMinLength(1), S.isMaxLength(128), S.isPattern(/^\S+$/)).pipe(
@@ -136,6 +141,7 @@ export declare namespace TenantId {
   /**
    * Encoded caller tenant identifier.
    *
+   * @see {@link TenantId} for the schema that checks the tenant id supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -144,6 +150,7 @@ export declare namespace TenantId {
 /**
  * QuickBooks Online Accounting API minor version number
  *
+ * @see {@link MinorVersion.Encoded} for the minor version supplied as a number
  * @category models
  */
 export const MinorVersion = S.Int.check(S.isBetween({ minimum: 75, maximum: 999 })).pipe(
@@ -160,6 +167,7 @@ export declare namespace MinorVersion {
   /**
    * Encoded QuickBooks Online minor version integer.
    *
+   * @see {@link MinorVersion} for the schema that checks the minor version supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -168,6 +176,7 @@ export declare namespace MinorVersion {
 /**
  * QuickBooks Online optimistic-concurrency version counter (`SyncToken`), non-secret revision marker
  *
+ * @see {@link SyncRevision.Encoded} for the sync revision supplied as a string
  * @category models
  */
 export const SyncRevision = S.NonEmptyString.pipe(
@@ -182,6 +191,7 @@ export declare namespace SyncRevision {
   /**
    * Encoded QuickBooks Online optimistic-concurrency version counter.
    *
+   * @see {@link SyncRevision} for the schema that checks the sync revision supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -190,6 +200,7 @@ export declare namespace SyncRevision {
 /**
  * Lifecycle state of an authorized QuickBooks Online connection
  *
+ * @see {@link ConnectionStatus.Encoded} for the input alternatives including `"Active"` and `"ReconnectRequired"`
  * @category models
  */
 export const ConnectionStatus = LiteralKit(["Active", "ReconnectRequired", "Revoked"]).pipe(
@@ -202,6 +213,7 @@ export declare namespace ConnectionStatus {
   /**
    * Encoded connection status literal.
    *
+   * @see {@link ConnectionStatus} for the schema that distinguishes the cases including `"Active"` and `"ReconnectRequired"`
    * @category models
    */
   export type Encoded = "Active" | "ReconnectRequired" | "Revoked"
@@ -210,6 +222,7 @@ export declare namespace ConnectionStatus {
 /**
  * Composite key isolating a connection by environment, tenant and realm
  *
+ * @see {@link ConnectionKey.Encoded} for fields such as `environment` and `tenantId`
  * @category models
  */
 export class ConnectionKey extends S.Opaque<ConnectionKey, { readonly brand: unique symbol }>()(
@@ -234,6 +247,7 @@ export declare namespace ConnectionKey {
   /**
    * Encoded connection isolation key.
    *
+   * @see {@link ConnectionKey} for the schema that checks fields such as `environment` and `tenantId`
    * @category models
    */
   export interface Encoded {
@@ -253,6 +267,7 @@ const defaultRefreshMarginSecondsEffect = Effect.succeed(120)
 /**
  * OAuth 2.0 application configuration for QuickBooks Online
  *
+ * @see {@link QuickBooksOAuthConfig.Encoded} for fields such as `environment` and `clientId`
  * @category models
  */
 export class QuickBooksOAuthConfig extends S.Opaque<QuickBooksOAuthConfig, { readonly brand: unique symbol }>()(
@@ -303,6 +318,7 @@ export declare namespace QuickBooksOAuthConfig {
   /**
    * Encoded OAuth 2.0 application configuration.
    *
+   * @see {@link QuickBooksOAuthConfig} for the schema that checks fields such as `environment` and `clientId`
    * @category models
    */
   export interface Encoded {
@@ -324,6 +340,7 @@ const defaultVersionEffect = Effect.succeed(1)
 /**
  * Stored QuickBooks Online OAuth token pair and metadata for one environment, tenant and realm
  *
+ * @see {@link QuickBooksConnection.Encoded} for fields such as `key` and `accessToken`
  * @category models
  */
 export class QuickBooksConnection extends S.Opaque<QuickBooksConnection, { readonly brand: unique symbol }>()(
@@ -399,6 +416,7 @@ export declare namespace QuickBooksConnection {
   /**
    * Encoded stored QuickBooks Online connection.
    *
+   * @see {@link QuickBooksConnection} for the schema that checks fields such as `key` and `accessToken`
    * @category models
    */
   export interface Encoded {
@@ -418,6 +436,7 @@ export declare namespace QuickBooksConnection {
 /**
  * Resolved per-request QuickBooks Online credentials materialized on the calling fiber
  *
+ * @see {@link ResolvedCredentials.Encoded} for fields such as `environment` and `tenantId`
  * @category models
  */
 export class ResolvedCredentials extends S.Opaque<ResolvedCredentials, { readonly brand: unique symbol }>()(
@@ -455,6 +474,7 @@ export declare namespace ResolvedCredentials {
   /**
    * Encoded resolved per-request credentials.
    *
+   * @see {@link ResolvedCredentials} for the schema that checks fields such as `environment` and `tenantId`
    * @category models
    */
   export interface Encoded {
