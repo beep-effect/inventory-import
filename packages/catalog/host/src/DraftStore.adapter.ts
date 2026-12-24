@@ -193,7 +193,7 @@ declare namespace DecisionColumns {
 const storedDecision = DecisionColumns.pipe(
   S.decodeTo(S.toType(DecisionRow), {
     decode: SchemaGetter.transform((row) => DecisionRow.make(row, { disableChecks: true })),
-    encode: SchemaGetter.transform((row) => DecisionColumns.make(row, { disableChecks: true }))
+    encode: SchemaGetter.transform((row) => DecisionColumns.make(row))
   })
 )
 
