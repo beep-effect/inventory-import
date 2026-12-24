@@ -26,6 +26,7 @@ import { $I } from "../../internal/identity.ts"
  */
 // literal-case: the names of turbo tasks, as the tooling package's turbo.json keys them
 export const WholeTreeLaw = LiteralKit([
+  "configs-tests:check",
   "configs:check",
   "ledger-laws:check",
   "patches:check",
@@ -44,6 +45,7 @@ export declare namespace WholeTreeLaw {
    * @category models
    */
   export type Encoded =
+    | "configs-tests:check"
     | "configs:check"
     | "ledger-laws:check"
     | "patches:check"
@@ -58,6 +60,8 @@ export declare namespace WholeTreeLaw {
  * @category constants
  */
 export const wholeTreeReasons: R.ReadonlyRecord<WholeTreeLaw, string> = {
+  "configs-tests:check":
+    "a type-aware program over the tests' projects: every committed tsconfig and code file, tsconfig.base.json and the installed types and tools",
   "configs:check":
     "a type-aware program: every committed tsconfig and code file, tsconfig.base.json and the installed types and tools",
   "ledger-laws:check":

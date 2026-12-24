@@ -41,9 +41,12 @@ all but the five documented settings for API stability and competing import styl
 sources inherits the profile with its diagnostics enabled and its override list empty.
 
 `bun run beep laws configs` type-checks the root configuration, scratchpad and agent skill projects and runs
-Effect diagnostics for the whole repository. It compares the files each project actually checked with the TypeScript paths visible to Git, including
-scratch experiments, agent skill scripts, tests and new packages. It also keeps the browser's DOM library out of the
-Workers' projects ("A Worker's project loads no DOM library it does not declare", below). The CI root laws run it on every change, including
+Effect diagnostics for every project but the tests'; `bun run beep laws configs --tests` runs them for the tests'
+projects, every `tsconfig.test.json`. They are two tasks, `configs:check` and `configs-tests:check`, and a project's
+file name alone puts it in one of them. Together they compare the files each project actually checked with the TypeScript paths visible to Git, including
+scratch experiments, agent skill scripts, tests and new packages: the tests' half answers for each file a project of
+the tests names, and the other half for every other file, so a file no project checks is refused by one of the two. Each half also keeps the browser's DOM library out of the
+Workers' projects ("A Worker's project loads no DOM library it does not declare", below). The CI root laws run both on every change, including
 a change to a project file alone. Add a project with a relative `extends` path to the shared profile or an existing
 project that already inherits it when adding TypeScript in a new folder.
 
@@ -232,7 +235,8 @@ copied tests included, with no override.
   header of `Laws/internal/unionsCode.ts`. Its ledger (`ledgers/unions.json`, in each package) held 229 places in 88
   files on 2026-12-01, and 164 in 75 once step 4 had cleared review's. It is compared with main's as the bans' ledgers are, and only falls: each package's lane takes its
   lines off. A hidden sum and a sentinel are no parser's: the census of goals/schema-and-unions holds them.
-- **A Worker's project loads no DOM library it does not declare** (`configs:check`, `bun run beep laws configs`). A
+- **A Worker's project loads no DOM library it does not declare** (`configs:check`, `bun run beep laws configs`, and
+  `configs-tests:check`, `bun run beep laws configs --tests`, for a project of the tests). A
   dependency's typing that opens with `/// <reference lib="dom" />` gives the whole project the browser's globals,
   whatever its `lib` says, so `document` passes the type-check and fails when the Worker runs. The law lists what each
   project compiles: one that reads `@cloudflare/workers-types` and loads `lib.dom.d.ts` is refused, with the project and
@@ -446,7 +450,7 @@ copied tests included, with no override.
   ledgers' task the root declares for it), and refuses a law task with no `inputs` (or an empty list) that is not
   listed by name in `WholeTreeLaw` (`packages/tooling/tool/cli/src/commands/Check/WholeTreeLaws.schema.ts`), a listed
   task that names inputs, and a listed name that is no law task. Each listed law carries its reason there: a
-  type-aware program (`configs`, `scratch`), git's index against the ignore rules (`tracked-ignored`), any text file
+  type-aware program (`configs`, `configs-tests`, `scratch`), git's index against the ignore rules (`tracked-ignored`), any text file
   (`private-paths`), what is installed (`patches:check`), or a container (`ledger-laws:check`). Whether a law's inputs
   are the files it really reads is not held: that is the review of its task. It reads nothing else, so turbo replays
   it. Its tests are `packages/tooling/tool/cli/test/LawInputs.test.ts`.

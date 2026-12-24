@@ -357,17 +357,25 @@ layer(here)("turbo's results, shared between machines", (it) => {
     })
   )
 
-  it.effect(
-    "runs Effect project coverage as an uncached root law",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+  it.effect.each([
+    { half: "every project but the tests'", name: "configs:check", script: "bun src/bin.main.ts laws configs" },
+    { half: "the tests' projects", name: "configs-tests:check", script: "bun src/bin.main.ts laws configs --tests" }
+  ])(
+    "runs Effect project coverage of $half as an uncached root law of its own",
+    Effect.fnUntraced(function* ({ name, script }): Effect.fn.Return<void, RepoError, Repo> {
+      const repo = yield* Repo
       const files = yield* turboFiles
       const task = A.flatMap(files, ({ file, decoded }) =>
-        file === "packages/tooling/tool/cli/turbo.json" ? O.toArray(R.get(decoded.tasks, "configs:check")) : []
+        file === "packages/tooling/tool/cli/turbo.json" ? O.toArray(R.get(decoded.tasks, name)) : []
       )
       expect(task).toHaveLength(1)
       expect(A.flatMap(task, (entry) => O.toArray(entry.cache))).toEqual([false])
+      // Two tasks that ran the same half would both pass and leave the other half's projects unread.
+      const source = yield* repo.text(repo.join(repo.root, "packages/tooling/tool/cli/package.json"))
+      const cli = yield* decodeJsonc(Manifest)("packages/tooling/tool/cli/package.json", source)
+      expect(cli.scripts.pipe(O.flatMap(R.get(name)), O.getOrUndefined)).toBe(script)
       const laws = yield* rootLaws()
-      expect(laws).toContain("@beep/repo-cli#configs:check")
+      expect(laws).toContain(`@beep/repo-cli#${name}`)
     })
   )
 

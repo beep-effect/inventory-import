@@ -20,28 +20,47 @@ const fix = Flag.Boolean("fix").pipe(
   Flag.withDefault(false)
 )
 
+/** `--tests`: the half of `laws configs` that reads the projects of the tests. */
+const tests = Flag.Boolean("tests").pipe(
+  Flag.withDescription("Check the tests' projects, every tsconfig.test.json, instead of every other project"),
+  Flag.withDefault(false)
+)
+
 /**
  * `laws configs`: type-check the repository configuration, verify Effect diagnostics cover its TypeScript files and
  * refuse a Worker's project that loads the browser's DOM library without declaring it.
- * The Effect pass runs even when the configuration's type-check fails, so one compiler error never hides the rest.
+ *
+ * **Details**
+ *
+ * It runs in two halves, a task each: `--tests` reads every `tsconfig.test.json`, and the plain command every other
+ * project. The root's configuration files are type-checked by the plain command alone. Its Effect pass runs even when
+ * that type-check fails, so one compiler error never hides the rest.
  *
  * @category programs
  */
-export const configsCommand = Command.make("configs", {}, () =>
-  runTool(tools.configsCheck).pipe(
-    Effect.exit,
-    Effect.flatMap((configs) => checkEffectProjects().pipe(Effect.andThen(configs)))
-  )
+export const configsCommand = Command.make("configs", { tests }, ({ tests }) =>
+  tests
+    ? checkEffectProjects({ tests })
+    : runTool(tools.configsCheck).pipe(
+        Effect.exit,
+        Effect.flatMap((configs) => checkEffectProjects({ tests }).pipe(Effect.andThen(configs)))
+      )
 ).pipe(
   Command.withShortDescription(
     "Type-check the root configuration files, verify Effect diagnostics across the repository and keep the DOM library out of the Workers"
   ),
   Command.withDescription(
-    "Type-check the root configuration files and verify Effect diagnostics across the repository. It also lists what each project compiles and refuses a Worker's project (one that reads `@cloudflare/workers-types`) that loads the browser's DOM library without declaring it, naming the file that brings it in: `document` would pass its type-check and fail when the Worker runs. `tsconfig.config.json`, the configuration files Node runs, is the one exemption."
+    "Type-check the root configuration files and verify Effect diagnostics across the repository. It also lists what each project compiles and refuses a Worker's project (one that reads `@cloudflare/workers-types`) that loads the browser's DOM library without declaring it, naming the file that brings it in: `document` would pass its type-check and fail when the Worker runs. `tsconfig.config.json`, the configuration files Node runs, is the one exemption. The law runs in two halves: `--tests` checks the projects of the tests, every `tsconfig.test.json`, and without it the command checks every other project and the root configuration files. A TypeScript file no project checks is refused by one of the two."
   ),
-  example({
-    does: "Type-checks the root configuration files, verifies Effect diagnostics across the repository and names any file that gives a Worker's project the DOM library"
-  })
+  examples([
+    {
+      does: "Type-checks the root configuration files, verifies Effect diagnostics in every project but the tests' and names any file that gives a Worker's project the DOM library"
+    },
+    {
+      words: "--tests",
+      does: "Verifies Effect diagnostics in the tests' projects and names any file that gives a Worker's test project the DOM library"
+    }
+  ])
 )
 
 /**
