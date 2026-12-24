@@ -272,8 +272,9 @@ export const kept = (input: {
   )
 
 /**
- * Better Auth's refusal: its code and the words it said.
+ * A refusal Better Auth answered with
  *
+ * @see {@link Refusal.Encoded} for the `code` and `message` fields
  * @category models
  */
 export class Refusal extends S.Opaque<Refusal, { readonly brand: unique symbol }>()(
@@ -287,6 +288,7 @@ export declare namespace Refusal {
   /**
    * The refusal as Better Auth writes it.
    *
+   * @see {@link Refusal} for the schema that checks the `code` and `message` fields
    * @category models
    */
   export interface Encoded {
