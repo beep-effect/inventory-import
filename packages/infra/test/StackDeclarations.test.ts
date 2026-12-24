@@ -1038,7 +1038,8 @@ for (const phase of ["D1", "Standby", "Postgres"]) {
         Effect.Services<typeof inventoryForStage> | Alchemy.Stack
       > {
         yield* inventoryForStage
-        const bindings = modelEnv(yield* Alchemy.Stack)
+        const stack = yield* Alchemy.Stack
+        const bindings = modelEnv(stack)
         if (phase === "Standby") expect(bindings).toHaveProperty("AUTH_RETAINED_COPY", "true")
         else expect(bindings).not.toHaveProperty("AUTH_RETAINED_COPY")
         if (phase === "Postgres") expect(bindings).toHaveProperty("AUTH_DATABASE")

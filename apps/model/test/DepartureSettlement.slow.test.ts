@@ -184,7 +184,8 @@ layer(services, { timeout: "60 seconds" })("Lost aggregate reply", (it) => {
       const lost = yield* client
         .send(TakeCall.Command.make({ organizationId, purpose: "View" }))
         .pipe(Effect.provideService(CurrentActor, actor), Effect.exit)
-      assertTrue(Exit.hasDies(lost))
+      const died = Exit.hasDies(lost)
+      assertTrue(died)
       const stored = yield* client.get(organizationId)
       expect(stored).toMatchObject({ status: "Counting", taken: 1 })
       const held = yield* tickets

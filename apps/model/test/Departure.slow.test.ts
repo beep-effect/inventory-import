@@ -247,9 +247,12 @@ layer(hosted, { timeout: "60 seconds" })("Operator departure", (it) => {
       const checkpoint = sql`SELECT * FROM organizationDeparture WHERE organizationId=${organizationId}`.pipe(
         Effect.orDie
       )
-      expect((yield* refused).status).toBe(409)
-      expect(yield* checkpoint).toEqual([])
-      expect(yield* rows(organizationId)).toEqual(present)
+      const denial = yield* refused
+      const untouched = yield* checkpoint
+      const retained = yield* rows(organizationId)
+      expect(denial.status).toBe(409)
+      expect(untouched).toEqual([])
+      expect(retained).toEqual(present)
       const send = depart({ models, headers, request })
       const busy = yield* records.write({ organizationId, run: send.pipe(Effect.map((reply) => reply.status)) })
       assertSome(busy, 409)
@@ -257,9 +260,12 @@ layer(hosted, { timeout: "60 seconds" })("Operator departure", (it) => {
       expect(first.status).toBe(503)
       const saved = yield* checkpoint
       expect(saved).toHaveLength(1)
-      expect((yield* refused).status).toBe(409)
-      expect(yield* checkpoint).toEqual(saved)
-      expect((yield* rows(organizationId)).anchor).toEqual(present.anchor)
+      const resumed = yield* refused
+      const preserved = yield* checkpoint
+      const stillHere = yield* rows(organizationId)
+      expect(resumed.status).toBe(409)
+      expect(preserved).toEqual(saved)
+      expect(stillHere.anchor).toEqual(present.anchor)
       const closed = yield* records.closed(request)
       const page = yield* records.page({ request, aggregate: "Organization" })
       const blocked = yield* records.write({ organizationId, run: Effect.succeed(true) })

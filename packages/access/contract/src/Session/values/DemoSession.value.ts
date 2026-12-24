@@ -39,7 +39,7 @@ export declare namespace DemoSession {
 }
 
 /**
- * A fresh link after departure opens the account with no member or workspace.
+ * A returning reviewer signed in without a workspace
  *
  * @see {@link AccountOnlySession.Encoded} for the response sent to the browser
  * @category models
