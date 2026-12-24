@@ -14,6 +14,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -323,12 +324,62 @@ export const censusOf = (input: {
 }
 
 /**
+ * A time in whole seconds.
+ *
+ * @category formatting
+ */
+export const secondsWord = (time: Duration.Duration): string => time.pipe(Duration.toSeconds, groupedCount)
+
+/**
  * A time in whole seconds, or a dash for none measured.
  *
  * @category formatting
  */
 export const secondsCell = (time: O.Option<Duration.Duration>): string =>
-  O.match(time, { onNone: () => "-", onSome: (some) => some.pipe(Duration.toSeconds, groupedCount) })
+  O.match(time, { onNone: () => "-", onSome: secondsWord })
+
+/**
+ * The fewest answered runs of an event whose p95 is judged: by nearest rank, the first count that lets one run be slow.
+ *
+ * @category constants
+ */
+export const answeredFloor = 20
+
+/**
+ * What keeps a census from passing a ceiling on each job's work, one sentence for each reason.
+ *
+ * **Details**
+ *
+ * A job is over when the p95 of its work on one event is longer than the ceiling. A job at the ceiling passes. An event
+ * with fewer than {@link answeredFloor} runs that ended in success or failure is a reason too, so a window
+ * that saw no merge group cannot pass.
+ *
+ * @category getters
+ */
+export const ceilingProblems = (input: {
+  readonly census: Census
+  readonly ceiling: Duration.Duration
+}): ReadonlyArray<string> => {
+  const { census, ceiling } = input
+  const tooFew = (tally: EventTally): O.Option<string> => {
+    const answered = tally.success + tally.failure
+    return answered < answeredFloor
+      ? O.some(`${tally.event}: ${groupedCount(answered)} answered runs in this window; a p95 needs ${answeredFloor}.`)
+      : O.none()
+  }
+  const over = (tally: JobTally): O.Option<string> =>
+    tally.work.p95.pipe(
+      O.filter(Duration.isGreaterThan(ceiling)),
+      O.map(
+        (p95) =>
+          `${tally.event}: ${tally.name} takes ${secondsWord(p95)} s at p95 over ${groupedCount(tally.runs - tally.leftOut)} runs, more than ${secondsWord(ceiling)} s.`
+      )
+    )
+  return [
+    ...A.filterMap(census.events, Filter.fromPredicateOption(tooFew)),
+    ...A.filterMap(census.jobs, Filter.fromPredicateOption(over))
+  ]
+}
 
 /** The line on main's pushes, which names a window in which main was red. */
 const mainLine = (main: MainTally): string =>

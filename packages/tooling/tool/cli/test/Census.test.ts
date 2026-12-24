@@ -6,9 +6,10 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
@@ -18,9 +19,12 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestConsole from "effect/testing/TestConsole"
 
-import type { RepoError } from "../src/Cli.errors.ts"
+import type { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import {
+  answeredFloor,
+  ceilingProblems,
   censusLines,
   censusOf,
   firstAttempts,
@@ -32,7 +36,7 @@ import {
   toMeasure
 } from "../src/commands/Ci/Census.rules.ts"
 import { Census, CensusSpan, RunRead, SpanListing, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
-import { censusIn, ghAtOnce, runsWithJobs } from "../src/commands/Ci/Census.task.ts"
+import { census, censusIn, ghAtOnce, runsWithJobs } from "../src/commands/Ci/Census.task.ts"
 import type { AttemptRef, CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
 import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
 import type { CensusTake } from "../src/commands/Ci/CensusQuota.schema.ts"
@@ -330,6 +334,91 @@ describe("the census", () => {
     const laws = A.findFirst(mixed.jobs, (tally) => tally.event === "pull_request" && tally.name === "The root laws")
     expect(O.map(laws, (tally) => tally.runs)).toEqual(O.some(2))
   })
+})
+
+// One day of runs of one job on every event, with the job's work in seconds for each run of a merge group.
+const dayOf = (input: { readonly merges: ReadonlyArray<number>; readonly answered: number }) => {
+  const runs = (event: string) => (work: ReadonlyArray<number>) =>
+    A.map(work, (took, index) =>
+      RunRead.make({
+        run: runOf({ id: Str.length(event) * 1000 + index, made: "2026-12-01T01:00:00Z", event, branch: "main" }),
+        jobs: [
+          jobOf({
+            name: "Fleet / The root laws",
+            started: "2026-12-01T01:00:00Z",
+            completed: at("2026-12-01T01:00:00Z").pipe(DateTime.add({ seconds: took }), DateTime.formatIso)
+          })
+        ]
+      })
+    )
+  const steady = A.makeBy(input.answered, () => 60)
+  const reads = [...runs("pull_request")(steady), ...runs("push")(steady), ...runs("merge_group")(input.merges)]
+  return { reads, listed: A.map(reads, (read) => read.run) }
+}
+
+describe("the ceiling on a job's work", () => {
+  const problems = (day: ReturnType<typeof dayOf>) =>
+    ceilingProblems({ census: censusOf({ span, ...day }), ceiling: Duration.seconds(300) })
+  const merges = (slow: ReadonlyArray<number>) => [...A.makeBy(answeredFloor - slow.length, () => 200), ...slow]
+
+  it("lets one run in twenty be slow, and a job take exactly the ceiling", () => {
+    expect(problems(dayOf({ merges: merges([300, 900]), answered: answeredFloor }))).toEqual([])
+  })
+
+  it("names the job and the event over it", () => {
+    expect(problems(dayOf({ merges: merges([301, 900]), answered: answeredFloor }))).toEqual([
+      "merge_group: The root laws takes 301 s at p95 over 20 runs, more than 300 s."
+    ])
+  })
+
+  it("does not judge an event on too few answered runs, or on none", () => {
+    expect(problems(dayOf({ merges: [], answered: answeredFloor - 1 }))).toEqual([
+      "pull_request: 19 answered runs in this window; a p95 needs 20.",
+      "merge_group: 0 answered runs in this window; a p95 needs 20.",
+      "push: 19 answered runs in this window; a p95 needs 20."
+    ])
+  })
+})
+
+layer(TestConsole.layer)("the ceiling through the command's program", (it) => {
+  const judged = (day: ReturnType<typeof dayOf>) => (budget: O.Option<number>) => {
+    const runsIn: CiGitHubShape["runsIn"] = (query) =>
+      Effect.succeed(SpanListing.make({ span: query.span, total: day.listed.length, runs: day.listed }))
+    const attemptJobs: CiGitHubShape["attemptJobs"] = (attempt) =>
+      Effect.succeed(
+        A.flatMap(
+          A.filter(day.reads, (read) => read.run.id === attempt.id),
+          (read: RunRead) => read.jobs
+        )
+      )
+    return census({
+      since: O.some(span.since),
+      until: O.some(span.until),
+      repo: O.some("owner/name"),
+      budget,
+      json: false,
+      ceiling: O.some(Duration.seconds(300))
+    }).pipe(
+      Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsIn, attemptJobs }, kept: O.none() })),
+      Effect.provideService(CensusCache, emptyCache)
+    )
+  }
+  const twenty = (took: number) => dayOf({ merges: A.makeBy(answeredFloor, () => took), answered: answeredFloor })
+
+  it.effect(
+    "passes, fails after printing the job over it, and gives no verdict on a window read in part",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CheckFailed | RepoError | void> {
+      yield* judged(twenty(299))(O.none())
+      const passed = yield* TestConsole.logLines
+      expect(A.last(passed)).toEqual(O.some("Every job's work is at or under 300 s at p95 on each event."))
+      const failed = yield* O.none().pipe(judged(twenty(420)), Effect.flip)
+      expect(failed).toMatchObject({ _tag: "CheckFailed" })
+      const said = yield* TestConsole.errorLines
+      expect(A.join(A.map(said, String), "\n")).toContain("merge_group: The root laws takes 420 s at p95")
+      const part = yield* O.some(5).pipe(judged(twenty(299)), Effect.flip)
+      expect(part).toMatchObject({ _tag: "RepoError", message: expect.stringContaining("No verdict") })
+    })
+  )
 })
 
 describe("the census program, against a stand-in GitHub", () => {
