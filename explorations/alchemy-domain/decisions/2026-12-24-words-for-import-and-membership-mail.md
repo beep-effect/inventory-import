@@ -6,6 +6,10 @@ state: answered
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#8
+governs:
+  - apps/model/src/NoticeWords.rules.ts#importWords
+  - apps/model/src/NoticeWords.rules.ts#membershipWords
+  - packages/kernel/src/Notice.catalog.ts#noticeTexts
 options:
   - "Approve as shown"
   - "Approve, and add the file name"

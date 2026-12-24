@@ -40,6 +40,37 @@ addresses. D1 retains the acknowledged IDs and pass number so a late delivery ca
   Sign-in accounts and their operator history remain. The organization's own activity and identifiable
   keys go. A fresh [demo sign-in](../../../docs/auth.md) can open the account without refounding the workspace.
 
+## Stored notices
+
+The [rewrite test](../../../packages/catalog/domain/test/DepartureViews.test.ts) interrupts the wait for
+an import deletion, retries the same rewrite and checks that the recipient view clears. The settled count
+falls from two to one and then clears as the second import goes. The other organization's views stay intact.
+
+The [host](../../../apps/model/src/OrganizationWrites.host.ts) admits each mail attempt before looking up
+any address and holds the ticket through the last send. A closed or missing organization skips the attempt.
+The [delivery test](../../../apps/model/test/DepartureNotices.slow.test.ts) tries to close the organization
+during lookup and sending. It loses a provider reply, retries with the same key and checks delayed delivery
+after closure on both routes.
+
+Removal cannot erase a delivery already in a policy inbox on Alchemy `06c177d`. The inbox ignores
+rewrite revisions. A successful attempt or a skip lets the queue delete that copy. A failure leaves it
+for retry. The platform can retain the source stream and last sequence for duplicate detection.
+
+- `MailOnAdd` carries `JoinCounted` with `memberId`, `userId`, `role` and `by` (the adding admin's member ID).
+  The organization ID is in the envelope.
+- `MailOnConfirm` carries `ItemsWritten` with `plan`, `created`, `updated` and `skipped` entries of `row` and
+  `why`, or `ItemsTakenBack` with `takeBack`, `by`, `removed`, `restored`, `kept`, `keptReplaced` and `keptRows`
+  entries of `row` and `why`. Its copy of `ImportNoticeRecipient` holds `organizationId`, optional
+  `confirmation` (`plan`, `by`, `created`, `updated`, `already`, `notImported`), `standing` and optional
+  `correction` (`takeBack`, `confirmers`). Both lists hold member IDs (`by`) and confirmation times (`at`).
+- Both carry the target kind and name, optional generation and in-place flag, key, optional routes, source,
+  sequence, optional previous sequence, origin, tag, event `_tag` and envelope (`id`, `stream`, `seq`, `at`,
+  `commandId` and optional `correlationId`, `trace` with `traceId`, `spanId` and `sampled`, and `rollup`).
+  A view delivery also names the root source and sequence. History can be marked and is ignored.
+
+These two notice copies contain no operator name, recipient email or organization display name.
+Other policies can carry different fields. Removal cannot recall mail a provider has already accepted.
+
 ## Private import history
 
 For ops-10 Benjamin chose [staging first](../../../explorations/alchemy-domain/decisions/2026-12-24-start-import-history-on-staging.md)

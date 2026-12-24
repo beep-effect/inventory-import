@@ -12,7 +12,8 @@ import type { DrizzleBuilders } from "@beep/d1/Drizzle"
 import { member } from "@inventory/access-host/Member.table"
 
 /**
- * The name the member record of `by` in `organizationId` holds now, as a subquery a write reads as it commits.
+ * The name the member record of `by` in `organizationId` holds now, as a subquery a write reads as it commits. `by` is
+ * an id, or the SQL that reads one from the row being written.
  *
  * **Gotchas**
  *
@@ -28,7 +29,7 @@ export const memberNameOf = ({
 }: {
   readonly db: DrizzleBuilders
   readonly organizationId: string
-  readonly by: string
+  readonly by: string | SQL
 }): SQL =>
   sql`(${db
     .select({ name: member.name })

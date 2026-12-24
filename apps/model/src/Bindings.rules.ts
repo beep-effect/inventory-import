@@ -103,6 +103,7 @@ export const modelWorkerEnv = (bound: {
   readonly catalogue?: Cloudflare.WorkerBindingResource
   readonly scoreKey?: Cloudflare.WorkerBindingResource
   readonly channelToken?: Cloudflare.WorkerBindingResource
+  readonly noticeKey?: Cloudflare.WorkerBindingResource
   readonly knowledge?: {
     readonly token: Cloudflare.WorkerBindingResource
     readonly organization: string
@@ -134,6 +135,8 @@ export const modelWorkerEnv = (bound: {
   // The token the team channel's notice is posted with, read by `TeamChannelFromSettings`; none, and no channel is told.
   ...R.getSomes({ DISCORD_BOT_TOKEN: O.fromUndefinedOr(bound.channelToken) }),
   ...(bound.retainedCopy === true ? { AUTH_RETAINED_COPY: "true" } : {}),
+  // The key import and membership notices are sent with, read by `NoticeMailersFromSettings`; none, and none is sent.
+  ...R.getSomes({ NOTICE_RESEND_KEY: O.fromUndefinedOr(bound.noticeKey) }),
   ...R.getSomes({ AUTH_DATABASE: O.fromUndefinedOr(bound.authDatabase) }),
   ...R.getSomes({ [operatorsBinding]: O.fromUndefinedOr(bound.operators) }),
   ...O.match(O.fromUndefinedOr(bound.localTelemetry), {

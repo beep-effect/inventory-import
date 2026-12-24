@@ -146,27 +146,27 @@ export const catalogClientWith = (endpoints: EndpointStandIns): CatalogApiClient
 }
 
 /**
- * What the Items page asks the catalog's model, the import's status a confirm or a take-back follows, and the lists of
- * confirmed imports and of the values imports wrote.
+ * What the Items page asks the catalog's model, the count of finished imports and take-backs it follows, and the lists
+ * of confirmed imports and of the values imports wrote.
  */
 type ItemsReads = {
   readonly edit: MemberClient["EditItem"]
   readonly page: MemberClient["ItemsPage"]
   readonly facets: MemberClient["ItemFacets"]
-  readonly status: MemberClient["ImportStatus"]["watch"]
+  readonly settled: MemberClient["ItemsSettled"]["watch"]
   readonly past: MemberClient["PastImports"]
   readonly changes: MemberClient["ImportChanges"]
 }
 
 /**
  * The reads of a model no test asked anything of: the page dies as never provided, the filters offer what an empty
- * organization has, an import's status never says anything, and no import was confirmed or changed a value.
+ * organization has, the count of finished imports is never told, and no import was confirmed or changed a value.
  */
 export const itemsModelStart: ItemsReads = {
   edit: () => Effect.die(Invariant.make({ message: "The test sent EditItem, which it did not provide" })),
   page: () => Effect.die(Invariant.make({ message: "The test asked ItemsPage, which it did not provide" })),
   facets: () => Effect.succeed(emptyFacets),
-  status: () => Stream.never,
+  settled: () => Stream.never,
   past: () => Effect.succeed(PastImportList.make({ imports: [], older: 0 })),
   changes: () => Effect.succeed([])
 }
@@ -182,7 +182,8 @@ const modelOwner = Member.make({
 
 /**
  * A member client of the catalog's model that answers the Items page's two reads, the two lists of imports and the
- * import status a confirm or a take-back follows with `reads`; every other read and command is the model's own, over an empty import.
+ * count of finished imports and take-backs with `reads`; every other read and command is the model's own, over an empty
+ * import.
  */
 export const itemsModelWith = Effect.fnUntraced(function* (
   reads: ItemsReads
@@ -196,7 +197,7 @@ export const itemsModelWith = Effect.fnUntraced(function* (
     ItemFacets: reads.facets,
     PastImports: reads.past,
     ImportChanges: reads.changes,
-    ImportStatus: { ...member.ImportStatus, watch: reads.status }
+    ItemsSettled: { ...member.ItemsSettled, watch: reads.settled }
   }
   return client
 })

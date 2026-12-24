@@ -279,6 +279,13 @@ An OAuth token exchange already in progress when removal finishes can leave a to
 removed organization. The token grants no access because each use checks consent and membership again.
 The row goes away when the token expires or the account is deleted.
 
+An active membership or import notice holds a writer ticket through address lookup and sending.
+After closure a queued attempt finishes without reading an address or sending mail. The model cannot
+erase a stored policy delivery on demand. It can retain account, member and organization IDs, roles,
+import counts, row references, times and routing data until the queue processes it. See the
+[fields held by the two notice policies](../goals/alchemy-domain-uptake/history/2026-12-24-departure-and-history.md#stored-notices).
+Removal cannot recall a message the mail provider has already accepted.
+
 The final counts distinguish abandoned writes from historical addresses and personal keys whose owners
 could not be identified. The latter two counts cover the stores searched, since those records cannot
 be attributed to one organization. They remain in storage. If a final response was lost, the command

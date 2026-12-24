@@ -119,11 +119,14 @@ const countsOf = (
   takenBack: ReadonlyArray<TakenBack>
 ): ReadonlyArray<{ readonly kind: TakenBackKind; readonly count: number }> =>
   A.map(
-    A.dedupeWith(
-      A.filter(takenBack, (part) => RowId.is(part.rowId)),
-      (a: TakenBack, b: TakenBack) => a.rowId === b.rowId && a.field === b.field && a.kind === b.kind
+    // Told apart by their hash: a match may take back a part of every row of a file.
+    A.dedupe(
+      A.map(
+        A.filter(takenBack, (part) => RowId.is(part.rowId)),
+        ({ rowId, field, kind }) => ({ rowId, field, kind })
+      )
     ),
-    (part) => ({ kind: part.kind, count: 1 })
+    ({ kind }) => ({ kind, count: 1 })
   )
 
 /**

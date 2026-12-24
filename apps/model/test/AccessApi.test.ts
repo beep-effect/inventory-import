@@ -354,6 +354,9 @@ const casesOf = ({ member, admin, server }: Hosted): Cases => {
     ],
     "Admin.RemoveOrganization": [
       refusedWith(NotAnOperator.make({}))(
+        admin.RemoveOrganization(RemoveOrganization.Command.make({ organizationId }))
+      ),
+      refusedWith(NotAnOperator.make({}))(
         admin.RemoveOrganization(RemoveOrganization.Command.make({ organizationId }), as(hal))
       )
     ]

@@ -39,6 +39,8 @@ import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewS
 import { TeamChannelFromSettings } from "@inventory/catalog-host/TeamChannel"
 import { TeamChannelSettingD1 } from "@inventory/catalog-host/TeamChannelSettingD1"
 
+import { NoticeMailersFromSettings } from "./Notices.layer.ts"
+
 /**
  * How the Worker hosts the catalog's model, apart from its handlers.
  *
@@ -47,6 +49,7 @@ import { TeamChannelSettingD1 } from "@inventory/catalog-host/TeamChannelSetting
  * - `legacyData: false`: the catalog starts without an earlier Durable Object class to adopt.
  * - `lazy`: `ImportStatus` reads one aggregate, the import, and is keyed by it, so each import's status is folded from
  *   its own history the first time it is read, and a deploy that bumps its `version` waits on no backfill for it.
+ *   `ItemsSettled` is keyed by the organization, so it cannot be lazy, and a deploy that adds it fills it.
  *   `ImportActs` is a stream, which a deploy does not fill. `ImportHistory` is a stream too, and its writer
  *   `ImportHistoryWriter` is a projection: the deploy that first carries it waits on the backfill that hands it every
  *   import's earlier events (`backfillWait`), and nothing is listed here for it.
@@ -133,7 +136,8 @@ export const CatalogStoresD1 = Layer.mergeAll(
   ImportBatchStoreD1.pipe(Layer.provideMerge(ConfirmPlanStoreD1)),
   CatalogSuggester,
   CatalogDecider,
-  CatalogTeamChannel
+  CatalogTeamChannel,
+  NoticeMailersFromSettings
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
 /**

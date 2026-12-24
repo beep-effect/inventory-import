@@ -6,10 +6,12 @@
 
 import { expect, layer } from "@effect/vitest"
 import { assertSuccess, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
@@ -19,6 +21,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
@@ -38,6 +41,7 @@ import { ActedWrite, DraftWrite, StagedWrite } from "@inventory/catalog-domain/D
 import { HistoryRow } from "@inventory/catalog-domain/Draft/values/HistoryRow.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { TakenBack } from "@inventory/catalog-domain/Import/values/TakenBack.value"
 import { ActionNotice } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
@@ -200,6 +204,82 @@ layer(fixture)("D1 draft comparison", (it) => {
       expect(facts).toEqual([first, second, recorded])
       const steps = yield* drafts.mySteps(importId, editor.id, 2, 10)
       expect(steps).toEqual([entry])
+    })
+  )
+  it.effect(
+    "writes, clears and takes back more rows than one piece holds, each under its own maker, and once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | StorageUnavailable,
+      DraftStore | SqlClient.SqlClient
+    > {
+      const drafts = yield* DraftStore
+      const sql = yield* SqlClient.SqlClient
+      const organizationId = editor.organizationId
+      const importId = ImportId.make("10000000-0000-4000-8000-000000000010")
+      const stream = `Import/${importId}`
+      // Two more than a piece holds: each list is cut in two, the rows cleared too, which are all but the first. Every
+      // row has four digits, so their order as text is the file's.
+      const rows = A.makeBy(chunkRows + 2, (n) => RowId.make(`row-${1000 + n}`))
+      const decisions = A.map(rows, (row, n) =>
+        DecisionRow.make({
+          row,
+          decision: RowDecision.fromFlags(n % 2 === 0 ? { out: true } : { edits: { name: `Équerre "${n}"` } }),
+          by: n % 2 === 0 ? editor.id : "mem_dana",
+          holds: n + 1
+        })
+      )
+      // Handed in the reverse of their rows' order, which is the order they must be read back in.
+      const takenBack = A.map(A.reverse(rows), (rowId) =>
+        TakenBack.make({ rowId, field: "unitCost", kind: "Accept", matching: 1, group: O.none() })
+      )
+      const activity = DraftUploadActivity.make({ by: editor.id, action: "UploadedAFile", detail: "Fixture pieces" })
+      const start = DraftStart.make({ organizationId, fileName: head.fileName, needsAtStart: 0, activity })
+      const emptyLists = { decisions: [], history: [], cleared: [], decisionHistory: [], takenBack: [], facts: [] }
+      const acted = { ...emptyLists, importId, kind: ActedWrite.make({}) }
+      const decided = DraftWrite.make({
+        ...acted,
+        place: InputPlace.make({ stream, seq: 2 }),
+        at: DraftPlace.make({ change: 1, standing: "Open" }),
+        decisions
+      })
+      const cleared = DraftWrite.make({
+        ...acted,
+        place: InputPlace.make({ stream, seq: 3 }),
+        at: DraftPlace.make({ change: 2, standing: "Open" }),
+        cleared: A.drop(rows, 1),
+        takenBack
+      })
+      yield* drafts.write([
+        DraftWrite.make({
+          ...emptyLists,
+          importId,
+          place: InputPlace.make({ stream, seq: 1 }),
+          at: DraftPlace.make({ change: 0, standing: "Open" }),
+          kind: StagedWrite.make({ start, fromUpload: false })
+        }),
+        decided
+      ])
+      const byRow = A.sort(Order.mapInput(Order.String, (one: DecisionRow) => one.row))
+      const written = yield* drafts.read(importId)
+      expect(byRow(written.decisions)).toEqual(decisions)
+      // Each row is named from the member record of whoever decided it.
+      const names = yield* sql`SELECT decidedById, decidedByName, COUNT(*) AS n FROM importDecision
+        WHERE organizationId = ${organizationId} AND importId = ${importId}
+        GROUP BY decidedById, decidedByName ORDER BY decidedById`
+      expect(names).toEqual([
+        { decidedById: "mem_dana", decidedByName: "Dana Whitfield", n: chunkRows / 2 + 1 },
+        { decidedById: "mem_marcus", decidedByName: "Marcus Oyelaran", n: chunkRows / 2 + 1 }
+      ])
+
+      yield* drafts.write([cleared])
+      const after = yield* drafts.read(importId)
+      expect(after.decisions).toEqual(A.take(decisions, 1))
+      expect(after.takenBack).toEqual(takenBack)
+      // Handed again, neither write does anything: the rows cleared since do not come back.
+      yield* drafts.write([decided, cleared])
+      const again = yield* drafts.read(importId)
+      expect(again).toEqual(after)
     })
   )
 })

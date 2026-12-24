@@ -15,10 +15,13 @@
  * @packageDocumentation
  */
 
+import type * as Context from "effect/Context"
 import * as Layer from "effect/Layer"
 
 import * as Domain from "@alchemy.run/domain"
 import type * as Model from "@alchemy.run/domain/Model"
+
+import type { NoticeRecipients } from "@inventory/kernel/NoticeRecipients"
 
 import {
   AMemberCanBeRemoved,
@@ -42,6 +45,8 @@ import { AccessRecords } from "./People/AccessRecords.view.ts"
 import { AddingMember } from "./People/AddingMember.decision.ts"
 import { ChangingRole } from "./People/ChangingRole.decision.ts"
 import { Founding } from "./People/Founding.decision.ts"
+import { MailOnAdd, MailOnAddLive } from "./People/MailOnAdd.policy.ts"
+import type { Mailer } from "./People/Mailer.external.ts"
 import type { MemberRowStore } from "./People/MemberRowStore.port.ts"
 import { MemberRows, MemberRowsLive } from "./People/MemberRows.projection.ts"
 import { People, PeopleLive } from "./People/People.query.ts"
@@ -74,6 +79,7 @@ export class Access extends Domain.Model(
     views: [AccessRecords, OrganizationRecord],
     projections: [MemberRows],
     queries: [People, AuditTrail],
+    policies: [MailOnAdd],
     relations: {
       AMemberWhoIsInIsCounted: Domain.Relation({
         over: { organization: Organization, member: Member },
@@ -98,17 +104,24 @@ export class Access extends Domain.Model(
 ) {}
 
 /**
- * The host supplies three ports. {@link MemberRows} writes through {@link MemberRowStore}, {@link People} reads
- * through {@link PeopleList}, and {@link AuditTrail} reads through {@link AuditTrailStore}. The model supplies
- * its own aggregates and decisions. The site provides the stores for unfounded organizations at its HTTP endpoints.
+ * The host supplies five ports. {@link MemberRows} writes through {@link MemberRowStore}, {@link People} reads
+ * through {@link PeopleList}, and {@link AuditTrail} reads through {@link AuditTrailStore}.
+ * {@link MailOnAdd} finds the added person through {@link NoticeRecipients} and sends through {@link Mailer}.
+ * The model supplies its own aggregates and decisions. The site provides the stores for unfounded organizations
+ * at its HTTP endpoints.
  *
  * @category services
  */
-export type AccessModelPorts = MemberRowStore | PeopleList | AuditTrailStore
+export type AccessModelPorts =
+  | MemberRowStore
+  | PeopleList
+  | AuditTrailStore
+  | NoticeRecipients
+  | Context.Service.Identifier<typeof Mailer>
 
 /**
- * What `Access.layer` asks of its handlers: the `toLayer` of its projection and of each query, read from the model
- * itself. Adding a block to {@link Access} without updating {@link AccessHandlers} causes a type error.
+ * What `Access.layer` asks of its handlers: the `toLayer` of its projection, its policy and of each query, read
+ * from the model itself. Adding a block to {@link Access} without updating {@link AccessHandlers} causes a type error.
  *
  * @category services
  */
@@ -126,7 +139,8 @@ export type AccessHosted =
   typeof Access extends Model.ModelClass<string, infer Provided, infer _Handled, infer _Parts> ? Provided : never
 
 /**
- * Combines the {@link MemberRows} projection writer with the handlers for {@link People} and {@link AuditTrail}.
+ * Combines the {@link MemberRows} projection writer with the handlers for {@link People}, {@link AuditTrail} and
+ * {@link MailOnAdd}.
  *
  * **Details**
  *
@@ -141,5 +155,6 @@ export type AccessHosted =
 export const AccessHandlers: Layer.Layer<AccessHandled, never, AccessModelPorts | AccessHosted> = Layer.mergeAll(
   MemberRowsLive,
   PeopleLive,
-  AuditTrailLive
+  AuditTrailLive,
+  MailOnAddLive
 )

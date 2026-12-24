@@ -248,7 +248,7 @@ const standingAuthStore = Effect.gen(function* () {
           )
       })
     : O.none()
-  return { phase, store, bound }
+  return { phase, store, bound, retainedCopy: O.isSome(store) && O.isNone(bound) }
 })
 
 /**
@@ -631,7 +631,7 @@ export const inventory = Effect.gen(function* () {
       ModelWorkerEnv,
       modelWorkerEnv({
         database,
-        retainedCopy: O.isSome(standing.store) && O.isNone(standing.bound),
+        retainedCopy: standing.retainedCopy,
         secret: signInSecret,
         receiptKey,
         secureCookies: site.secureCookies,

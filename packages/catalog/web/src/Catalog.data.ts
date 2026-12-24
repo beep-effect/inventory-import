@@ -26,7 +26,7 @@ export const catalogKeys = {
   importTable: (id: string | undefined) => ["import-table", id] as const,
   /**
    * Everything about items, read from the catalog's model (`ItemsPage`): the prefix a confirm, a take-back or an edit
-   * invalidates, and once more when a confirm's items are all written or a take-back's all gone.
+   * invalidates, and once more for every import and take-back of the organization that finished, whoever made it.
    */
   items: ["items"],
   /**

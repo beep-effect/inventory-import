@@ -51,7 +51,7 @@ import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/Confir
 import { DraftRowsMemory, DraftStoreMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-import { TeamChannelUnset } from "@inventory/catalog-domain/Import/TeamChannel.memory"
+import { ImportNoticesOff } from "@inventory/catalog-domain/Import/TeamChannel.memory"
 import { SuggestionsStillRunning } from "@inventory/catalog-domain/Import/commands/RecordSuggestion.command"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -179,7 +179,7 @@ const hosted = Effect.fnUntraced(function* (input: {
   const built = yield* Layer.build(
     platform.pipe(
       Layer.provide(memory.layer),
-      Layer.provide(Layer.mergeAll(suggester, status, allowance, DeciderOff, TeamChannelUnset)),
+      Layer.provide(Layer.mergeAll(suggester, status, allowance, DeciderOff, ImportNoticesOff)),
       Layer.provide(SuggestionStoreOnDrafts),
       Layer.provide(EveryoneStillIn),
       Layer.provide(Layer.provideMerge(importResultsMemory, ConfirmPlanStoreMemory)),

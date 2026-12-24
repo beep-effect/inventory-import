@@ -93,6 +93,7 @@ import type {
 } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import type { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStore.port"
+import type { ImportMailer } from "@inventory/catalog-domain/Import/ImportMailer.external"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { StageUploadShape } from "@inventory/catalog-domain/Import/StageUpload.port"
 import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
@@ -378,6 +379,7 @@ type MemoryHost<A, E, R, E2, R2> = {
     | Context.Service.Identifier<typeof DeciderStatus>
     | Context.Service.Identifier<typeof TeamChannel>
     | TeamChannelSetting
+    | Context.Service.Identifier<typeof ImportMailer>
     | ImportListStore,
     E2,
     R2

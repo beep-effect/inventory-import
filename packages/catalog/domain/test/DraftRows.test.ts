@@ -19,13 +19,14 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
@@ -546,6 +547,115 @@ describe("DraftRows, through the handler its Layer builds", () => {
       )
     })
   )
+
+  describe("groups that overlap, with a row's own decision between two of them", () => {
+    // Each act by its change: who made it and the rows it is on. Changes 1, 3, 4 and 7 are a row's own.
+    const own = [
+      { change: 1, row: "row-3", by: "dana" },
+      { change: 3, row: "row-4", by: "dana" },
+      { change: 4, row: "row-8", by: "dana" },
+      { change: 7, row: "row-6", by: "dana" }
+    ]
+    const groups = A.make(
+      { change: 2, step: "g1", by: "ana", rows: ["row-3", "row-4", "row-5", "row-8"] },
+      { change: 5, step: "g2", by: "marcus", rows: ["row-4", "row-5", "row-6"] },
+      { change: 6, step: "g3", by: "ana", rows: ["row-5", "row-6", "row-7", "row-8"] }
+    )
+    type GroupAct = (typeof groups)[number]
+    const groupCount = (input: { readonly group: GroupAct; readonly change: number; readonly top: number }) =>
+      GroupCounted.Event.make({
+        change: input.change,
+        step: input.group.step,
+        rows: input.group.rows.length,
+        label: "Some rows",
+        by: input.group.by,
+        top: input.top
+      })
+    const groupRows = (group: GroupAct): DraftRowsInput => ({
+      key: Import.ref(id),
+      route: undefined,
+      source: Group.ref(`${id}/${group.step}`),
+      event: GroupDecided.Event.make({
+        importId: id,
+        organizationId: "org_prairie",
+        change: group.change,
+        by: group.by,
+        step: group.step,
+        patch: leaveOutPatch,
+        rows: `[["${A.join(group.rows, '","')}"]]`,
+        count: group.rows.length,
+        madeOn: 0,
+        label: "Some rows",
+        under: 0
+      }),
+      envelope: envelopeAt(`Group/${id}/${group.step}`, 1),
+      state: undefined,
+      position: 1
+    })
+    const acts = [
+      ofImport(staged, 1),
+      ...A.map(own, (act) => ofImport(counted(Struct.assign(act, { flags: leftOut })), act.change + 1)),
+      ...A.map(groups, (group) =>
+        ofImport(groupCount({ group, change: group.change, top: group.change }), group.change + 1)
+      )
+    ]
+    // The groups' own streams arrive latest change first, so the order they are laid in is not the order they came in.
+    const theirRows = A.map(A.reverse(groups), groupRows)
+    const undoOfLatest = ofImport(groupCount({ group: A.lastNonEmpty(groups), change: 8, top: 5 }), 9)
+
+    const byActChange = Order.mapInput(Order.Number, (act: { readonly change: number }) => act.change)
+    /** Who last shaped each row, by looking through every act for every row: the rule as it is said. */
+    const plainly = (inForce: ReadonlyArray<GroupAct>) =>
+      A.filterMap(["row-3", "row-4", "row-5", "row-6", "row-7", "row-8"], (row) => {
+        const mine = A.filter(own, (act) => act.row === row)
+        const over = A.filter(inForce, (group) => A.contains(group.rows, row))
+        return pipe(
+          [...mine, ...over],
+          A.sort(byActChange),
+          A.last,
+          O.map((act) => [row, act.change, act.by] as const),
+          Result.fromOption(() => row)
+        )
+      })
+    const shaped = (state: DraftRowsState) =>
+      O.map(
+        rowsOf(state),
+        A.map((row) => [row.row, row.holds, row.by] as const)
+      )
+
+    it.effect(
+      "each row is held by the latest act in force on it, its own or a group's",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const state = yield* handed(acts, theirRows)
+        const expected = [
+          ["row-3", 2, "ana"],
+          ["row-4", 5, "marcus"],
+          ["row-5", 6, "ana"],
+          ["row-6", 7, "dana"],
+          ["row-7", 6, "ana"],
+          ["row-8", 6, "ana"]
+        ] as const
+        expect(shaped(state)).toEqual(O.some(expected))
+        expect(plainly(groups)).toEqual(expected)
+      })
+    )
+
+    it.effect(
+      "the latest group undone gives each row back to the act before it, and a row it alone held to none",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const state = yield* handed(acts, theirRows, [undoOfLatest])
+        const expected = [
+          ["row-3", 2, "ana"],
+          ["row-4", 5, "marcus"],
+          ["row-5", 5, "marcus"],
+          ["row-6", 7, "dana"],
+          ["row-8", 4, "dana"]
+        ] as const
+        expect(shaped(state)).toEqual(O.some(expected))
+        expect(plainly(A.take(groups, 2))).toEqual(expected)
+      })
+    )
+  })
 
   describe("a match that moves a field", () => {
     // The file the review compares against: the columns `columnTexts.ts` names, unit cost in "unit_cost" and then in

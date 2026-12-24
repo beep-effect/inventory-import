@@ -54,6 +54,7 @@ import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { WritePlace } from "@inventory/kernel/EventPlace"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { NoticeRecipientsEmpty } from "@inventory/kernel/NoticeRecipients"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -107,7 +108,9 @@ const catalogOn = ({
   readonly raise: number
 }) =>
   Catalog.layer(handlersRaisedBy(raise), catalogLayerOptions).pipe(
-    Layer.provide(Layer.mergeAll(platform.layer, CatalogStoresD1, CallAllowanceTaken, NobodySignedIn)),
+    Layer.provide(
+      Layer.mergeAll(platform.layer, CatalogStoresD1, CallAllowanceTaken, NobodySignedIn, NoticeRecipientsEmpty)
+    ),
     Layer.orDie
   )
 

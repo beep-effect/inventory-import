@@ -25,8 +25,7 @@ import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/S
 import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import type { InvitationMessage } from "@inventory/access-domain/Session/values/InvitationMessage.value"
 import type { CodeKind, SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
-
-import { sendThroughResend } from "./Resend.service.ts"
+import { sendThroughResend } from "@inventory/model-app/Resend"
 
 const codeMail = {
   "sign-in": "Your Inventory sign-in code",

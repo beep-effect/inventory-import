@@ -86,7 +86,9 @@ layer(NodeServices.layer)("Access", (it) => {
         source: new URL("../src/Access.model.ts", import.meta.url),
         depth: DEPTH,
         lock: "./Access.lock.json",
-        require: { proved: mustStayProved }
+        require: { proved: mustStayProved },
+        // MailOnAdd reads its recipient through a port the search cannot follow. MailOnAdd.story.test.ts runs it.
+        allow: { skipped: ["MailOnAdd"] }
       })
       const said = Verify.render(report)
       expect(Verify.verified(report), said).toBe(true)

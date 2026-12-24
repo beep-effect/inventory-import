@@ -276,8 +276,9 @@ const firstOf = <A, E>(frames: Stream.Stream<A, E>): Effect.Effect<unknown> =>
 type Calls = (client: Client) => A.NonEmptyReadonlyArray<Effect.Effect<unknown>>
 
 /**
- * Every way a client asks for each read the Api serves, on the import `ana` staged: a view's five, a stream's four and
- * a query's one. What a signed-in member is answered is each read's own file (`ImportReview.api.test.ts` and the like).
+ * Every way a client asks for each read the Api serves, on the import `ana` staged, or on its organization where that
+ * is the read's key: a view's five, a stream's four and a query's one. What a signed-in member is answered is each read's
+ * own file (`ImportReview.api.test.ts` and the like).
  */
 const readCases: R.ReadonlyRecord<string, Calls> = {
   ImportStatus: ({ ImportStatus: view }) => [
@@ -286,6 +287,14 @@ const readCases: R.ReadonlyRecord<string, Calls> = {
     answer(view.list(importId)),
     firstOf(view.watch(importId)),
     firstOf(view.events(importId))
+  ],
+  // Nothing has settled there yet: `events` still says first that it is caught up, so no read here waits.
+  ItemsSettled: ({ ItemsSettled: view }) => [
+    answer(view.get(ana.organizationId)),
+    answer(view.snapshot(ana.organizationId)),
+    answer(view.list(ana.organizationId)),
+    firstOf(view.watch(ana.organizationId)),
+    firstOf(view.events(ana.organizationId))
   ],
   ImportActs: ({ ImportActs: stream }) => [
     answer(stream.peek(importId)),
@@ -437,9 +446,10 @@ const answeredTo = Effect.fnUntraced(function* ({
 })
 
 /**
- * CatalogRecords indexes ownership for the model host. It asks for no session and neither client Api may serve it.
+ * Only the host indexes ownership through CatalogRecords. MailOnConfirm reads ImportNoticeRecipient.
+ * Neither view has a session check, so neither may be exposed to a client.
  */
-const viewsNoClientReads = ["CatalogRecords"]
+const viewsNoClientReads = ["CatalogRecords", "ImportNoticeRecipient"]
 
 describe("CatalogApi, served in process through Session", () => {
   it("has a case for every entry it serves, and no case for one it does not", () => {
@@ -448,7 +458,7 @@ describe("CatalogApi, served in process through Session", () => {
     )
   })
 
-  it("gives no client a view that only the host reads", () => {
+  it("gives no client a view that only the host or a policy reads", () => {
     const given = A.map([...CatalogMemberApi.serves, ...CatalogServerApi.serves], nameOf)
     expect(A.intersection(viewsNoClientReads, given)).toEqual([])
   })
@@ -607,7 +617,7 @@ describe("CatalogApi, served in process through Session", () => {
   // Nothing is staged or begun first: a block without `Session` in front of it answers by its own rules, never this.
   // The views no client reads are left out: they ask for no session, and the test above holds that no client is given one.
   it.effect(
-    "with no session every entry the Api serves is refused NotSignedIn, but an upload's deadline and the views only the host reads",
+    "with no session every entry the Api serves is refused NotSignedIn, but an upload's deadline and the views only the host or a policy reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { clientAs, control } = yield* hosted
       const nobody = yield* clientAs(noSession)

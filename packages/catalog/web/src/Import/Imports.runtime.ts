@@ -12,7 +12,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { invalidate } from "@inventory/client/Api.runtime"
 
 import { catalogKeys } from "../Catalog.data.ts"
-import { followItemsArriving } from "../Items/ItemsArrival.atoms.ts"
+import { expectItemsSettled } from "../Items/ItemsSettled.atoms.ts"
 import { importViewOf } from "./ImportView.atoms.ts"
 import { afterImportChange } from "./Imports.data.ts"
 
@@ -31,8 +31,8 @@ export const putView = (input: { readonly registry: AtomRegistry.AtomRegistry; r
 
 /**
  * A confirm the server made (the review's draft sends it): the import's new view, with the result, is put in place at
- * once, and what the confirm wrote is asked for again, and the Items page once more when the import's last item is
- * written (`followItemsArriving`).
+ * once, and what the confirm wrote is asked for again. The items are written over the following moments: an open Items
+ * page asks once more when the last one is (`itemsSettledFollowed`).
  *
  * @category programs
  */
@@ -42,5 +42,5 @@ export const putConfirmed = (input: {
 }): void => {
   input.registry.set(importViewOf(input.view.id), input.view)
   invalidate([...afterImportChange, ...catalogKeys.items, ...catalogKeys.itemFacets, ...catalogKeys.changes])
-  followItemsArriving(input)
+  expectItemsSettled(input)
 }

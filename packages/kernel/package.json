@@ -18,6 +18,8 @@
     "./Role": "./src/Role.schema.ts",
     "./Text": "./src/Text.schema.ts",
     "./Notice": "./src/Notice.schema.ts",
+    "./NoticeCatalog": "./src/Notice.catalog.ts",
+    "./NoticeRecipients": "./src/NoticeRecipients.port.ts",
     "./Member": "./src/Member.schema.ts",
     "./AgentRun": "./src/AgentRun.schema.ts",
     "./McpCall": "./src/McpCall.schema.ts",

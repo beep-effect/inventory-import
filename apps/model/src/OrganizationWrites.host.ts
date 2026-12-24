@@ -30,6 +30,7 @@ import type {
   ImportResult,
   ModelHost,
   Platform,
+  PolicyKit,
   SendResult
 } from "@alchemy.run/domain/Platform"
 
@@ -289,6 +290,34 @@ const guardedStore = ({
 
 type WasRemoved = (id: string) => Effect.Effect<boolean>
 
+// The platform persists the delivery before running it. Admit each attempt here, including all lookups
+// and sends for a correction. A closed or missing owner consumes the delivery without calling the handler.
+const guardedNotices = ({
+  kit,
+  records
+}: {
+  readonly kit: PolicyKit
+  readonly records: OrganizationRecordsShape
+}): PolicyKit => {
+  if (kit.name !== "MailOnAdd" && kit.name !== "MailOnConfirm") return kit
+  return {
+    ...kit,
+    run: (delivery) => {
+      if (delivery.history === true || P.isNotUndefined(delivery.revision)) return Effect.void
+      const owner =
+        kit.name === "MailOnAdd" ? OrganizationId.decodeOption(delivery.envelope.id) : ownerOf(delivery.state)
+      if (O.isNone(owner)) return Effect.void
+      // Return a failed attempt to the inbox only after the writer has released its ticket.
+      return records
+        .write({ organizationId: owner.value, run: Effect.exit(Effect.suspend(() => kit.run(delivery))) })
+        .pipe(
+          storageInBackground,
+          Effect.flatMap((attempt) => (O.isSome(attempt) ? attempt.value : Effect.void))
+        )
+    }
+  }
+}
+
 const protect = Effect.fn("OrganizationWrites.protect")(function* ({
   records,
   stores,
@@ -342,8 +371,9 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
   })
   const aggregate: ModelHost["aggregate"] = (model, kit) => buildAggregate({ model, kit })
   const view = withDirectory({ host, records })
+  const policy: ModelHost["policy"] = (definition, kit) => host.policy(definition, guardedNotices({ kit, records }))
   const build = O.fromUndefinedOr(host.decision)
-  if (O.isNone(build)) return { ...host, aggregate, view }
+  if (O.isNone(build)) return { ...host, aggregate, view, policy }
   const decision: NonNullable<ModelHost["decision"]> = (definition, kit) =>
     build.value(definition, guardDecision(kit)).pipe(
       Effect.map((store) => {
@@ -403,7 +433,7 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
         return { send }
       })
     )
-  return { ...host, aggregate, view, decision }
+  return { ...host, aggregate, view, policy, decision }
 })
 
 /**
