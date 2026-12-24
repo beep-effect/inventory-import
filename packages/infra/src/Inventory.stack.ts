@@ -44,6 +44,7 @@ import ModelWorker, {
   traceSamplingRate
 } from "@inventory/model-app/Worker"
 
+import GitWorker, { MirrorCredential } from "./GitWorker.main.ts"
 import { InfraStage } from "./InfraStage.service.ts"
 import { secretNamesOf } from "./OpReferences.rules.ts"
 import { opEnvReferences } from "./OpReferences.stack.ts"
@@ -658,6 +659,10 @@ export const inventory = Effect.gen(function* () {
 
   // decision: 2026-12-09-pin-the-integration-worker-name
   const websiteName = O.orElse(integration.pinnedName, () => named("website"))
+  if (plan.git.at === "Worker") {
+    const token = yield* secretOf("GIT_MIRROR_TOKEN")
+    yield* GitWorker.pipe(Effect.provideService(MirrorCredential, token), Alchemy.RemovalPolicy.protect())
+  }
   const history = yield* previewHistory
   const websiteProps = {
     ...websiteLimits(plan),

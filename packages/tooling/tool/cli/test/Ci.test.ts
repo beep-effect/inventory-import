@@ -1132,6 +1132,86 @@ layer(TestConsole.layer)("ci night-red", (it) => {
   )
 })
 
+layer(TestConsole.layer)("ci mirror-source", (it) => {
+  const target = "https://inventory-git-staging.inventory-import-staging.workers.dev/beep-effect/inventory-import.git"
+  const token = "synthetic-source-mirror-credential-for-tests"
+  const start = Str.repeat("a", 40)
+  const middle = Str.repeat("b", 40)
+  const end = Str.repeat("c", 40)
+  const args = ["mirror-source"]
+
+  for (const interrupted of [false, true]) {
+    it.effect(
+      interrupted ? "keeps main unchanged on an interrupted seed" : "seeds a large delta before the atomic mirror",
+      () =>
+        inTree(
+          {},
+          Effect.gen(function* () {
+            const pushes = yield* Ref.make<ReadonlyArray<ReadonlyArray<string>>>(A.empty())
+            const tools = repoRunLayer(
+              Effect.fnUntraced(function* (
+                ...[command, argv, options]: Parameters<Repo["Service"]["run"]>
+              ): Effect.fn.Return<ReturnType<typeof toolAnswer>> {
+                expect(command).toBe("git")
+                expect(argv).not.toContain(token)
+                expect(options?.env).toHaveProperty("GIT_MIRROR_TOKEN", "")
+                if (argv[0] === "clone") {
+                  expect(argv).toEqual([
+                    "clone",
+                    "--bare",
+                    "--tags",
+                    "https://github.com/beep-effect/inventory-import.git",
+                    "."
+                  ])
+                  expect(options?.env).not.toHaveProperty("GIT_CONFIG_VALUE_0")
+                } else {
+                  expect(options?.env).toMatchObject({
+                    GIT_CONFIG_KEY_0: `http.${target}.extraHeader`,
+                    GIT_CONFIG_VALUE_0: `Authorization: Bearer ${token}`,
+                    GIT_CONFIG_KEY_1: "http.followRedirects",
+                    GIT_CONFIG_VALUE_1: "false"
+                  })
+                }
+                if (argv[0] === "push") yield* Ref.update(pushes, A.append(argv))
+                const stdout = mirrorReply(argv)
+                const fail = interrupted && argv[0] === "push"
+                return toolAnswer({
+                  bytes: new TextEncoder().encode(stdout),
+                  stdout,
+                  stderr: fail ? token : "",
+                  code: fail ? 1 : 0
+                })
+              })
+            )
+            const run = yield* step({ args, vars: { GIT_MIRROR_TOKEN: token }, tools })
+            const sent = yield* Ref.get(pushes)
+            const firstPush = ["push", target, `+${middle}:refs/heads/mirror-bootstrap`]
+            expect(run.ended).toBe(interrupted ? "git push failed with exit code 1." : "ok")
+            expect(sent).toEqual(
+              interrupted
+                ? [firstPush]
+                : [
+                    firstPush,
+                    ["push", target, `+${end}:refs/heads/mirror-bootstrap`],
+                    ["push", "--mirror", "--atomic", target]
+                  ]
+            )
+          })
+        )
+    )
+  }
+
+  function mirrorReply(argv: ReadonlyArray<string>) {
+    if (argv[0] === "ls-remote") return `${start}\trefs/heads/main\n`
+    if (argv[1] === "--first-parent") {
+      expect(argv).toContain(`^${start}`)
+      return `${middle}\n${end}\n`
+    }
+    if (argv[1] === "--disk-usage") return argv[3] === end && argv[4] === `^${start}` ? "70000000" : "35000000"
+    return ""
+  }
+})
+
 layer(TestConsole.layer)("ci mask-deploy-emails", (it) => {
   it.effect("registers each address before output, and stays silent off the Actions runner", () =>
     inTree(
