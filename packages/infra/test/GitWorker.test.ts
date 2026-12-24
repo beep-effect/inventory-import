@@ -94,14 +94,20 @@ test(
       yield* fs.writeFileString(`${cwd}/item.txt`, text)
       yield* git("add", "item.txt")
       yield* git("-c", "commit.gpgSign=false", "commit", "-m", text)
-      if (text === "first") yield* git("push", remote, "+HEAD:refs/heads/mirror-bootstrap")
+      const head = yield* git("rev-parse", "HEAD")
+      if (text === "first") {
+        const bootstrap = "refs/beep/mirror-bootstrap"
+        yield* git("push", remote, `+HEAD:${bootstrap}`)
+        const seeded = yield* git("ls-remote", "--refs", remote)
+        expect(seeded).toBe(`${head}\t${bootstrap}`)
+      }
       yield* git("push", "--mirror", "--atomic", remote)
-      return yield* git("rev-parse", "HEAD")
+      const published = yield* git("ls-remote", "--refs", remote)
+      expect(published).toBe(`${head}\trefs/heads/main`)
+      return head
     })
     const first = yield* publish("first")
     const second = yield* publish("second")
-    const branches = yield* git("ls-remote", "--heads", remote)
-    expect(branches).toBe(`${second}\trefs/heads/main`)
     yield* git("clone", "--bare", remote, "fresh.git")
     const original = yield* git("--git-dir=fresh.git", "show", `${first}:item.txt`)
     const updated = yield* git("--git-dir=fresh.git", "show", `${second}:item.txt`)

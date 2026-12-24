@@ -2632,7 +2632,7 @@ one press and one completion each for Confirm and Take back. This does not estab
 - **Block**: Alchemy Git (the brief's row; not a block of @alchemy.run/domain), ExternalSystem
 - **Where**: `packages/infra/src/Stage.schema.ts`, `packages/infra/src/Inventory.stack.ts`, `packages/infra/src/GitWorker.stack.ts`, `packages/tooling/tool/cli/src/commands/Ci/MirrorSource.task.ts`, `.github/workflows/fleet-deploy.yml`
 - **Today**: Doing. [The pin](https://github.com/beep-effect/inventory-import/pull/2331) includes Git. The staging plan names a protected Worker with the Git registry, one Durable Object per repository, an inline hasher and a protected R2 bucket. Only the public source repository's Git protocol routes accept the staging credential.
-- **Becomes**: Once hosting resumes, the staging deployment copies the public branches and tags from GitHub. A fresh bare clone and incremental pushes avoid the Git importer’s 50 MiB limit. The final atomic mirror push removes the temporary branch. GitHub Actions remains the CI. The separate organization history is ops-10.
+- **Becomes**: Once hosting resumes, the staging deployment copies the public branches and tags from GitHub. A fresh bare clone and incremental pushes bypass the Git importer’s 50 MiB buffer. A single commit or the remaining branches and tags can still exceed a push request’s size limit. The final atomic push removes `refs/beep/mirror-bootstrap`. GitHub Actions remains the CI. The separate organization history is ops-10.
 - **Kind**: a capability the app does not have
 - **The brief**: Move 10; decision 55; the row "Alchemy Git" of "Every single thing"
 - **Move**: 10

@@ -1142,68 +1142,134 @@ layer(TestConsole.layer)("ci mirror-source", (it) => {
   const end = Str.repeat("c", 40)
   const args = ["mirror-source"]
 
+  const source = "https://github.com/beep-effect/inventory-import.git"
   const main = "refs/heads/main"
+  const bootstrap = "refs/beep/mirror-bootstrap"
   const measure = ["rev-list", "--disk-usage", "--objects"]
+  const snapshot = { argv: ["ls-remote", "--refs", "--heads", "--tags", target], stdout: `${start}\t${main}\n` }
+  const clone = { argv: ["clone", "--bare", "--tags", source, "."], stdout: "" }
+  const inspect = { argv: ["cat-file", "--batch-check=%(objecttype)"], stdout: "commit\n" }
+  const probe = [snapshot, clone, inspect]
   const beforeFirstPush = [
-    { argv: ["clone", "--bare", "--tags", "https://github.com/beep-effect/inventory-import.git", "."], stdout: "" },
-    { argv: ["ls-remote", "--heads", target, main], stdout: `${start}\t${main}\n` },
+    ...probe,
     { argv: ["rev-list", "--first-parent", "--reverse", main, `^${start}`], stdout: `${middle}\n${end}\n` },
     { argv: [...measure, end, `^${start}`], stdout: "70000000" },
     { argv: [...measure, middle, `^${start}`], stdout: "35000000" },
-    { argv: ["push", target, `+${middle}:refs/heads/mirror-bootstrap`], stdout: "" }
+    { argv: ["push", target, `+${middle}:${bootstrap}`], stdout: "" }
   ]
-  const allCommands = [
+  const seeded = [
     ...beforeFirstPush,
     { argv: [...measure, end, `^${middle}`], stdout: "35000000" },
-    { argv: ["push", target, `+${end}:refs/heads/mirror-bootstrap`], stdout: "" },
-    { argv: ["push", "--mirror", "--atomic", target], stdout: "" }
+    { argv: ["push", target, `+${end}:${bootstrap}`], stdout: "" }
   ]
-  for (const interrupted of [false, true]) {
-    const commands = interrupted ? beforeFirstPush : allCommands
-    it.effect(
-      interrupted ? "keeps main unchanged on an interrupted seed" : "seeds a large delta before the atomic mirror",
-      () =>
-        inTree(
-          {},
-          Effect.gen(function* () {
-            const calls = yield* Ref.make(0)
-            const tools = repoRunLayer(
-              Effect.fnUntraced(function* (
-                ...[command, argv, options]: Parameters<Repo["Service"]["run"]>
-              ): Effect.fn.Return<ReturnType<typeof toolAnswer>> {
-                const index = yield* Ref.getAndUpdate(calls, Num.increment)
-                const expected = commands[index]
-                assertDefined(expected)
-                expect(command).toBe("git")
-                expect(argv).toEqual(expected.argv)
-                const env = options?.env
-                expect(env).toHaveProperty("GIT_MIRROR_TOKEN", "")
-                if (argv[0] === "clone" || argv[0] === "rev-list") {
-                  expect(env).not.toHaveProperty("GIT_CONFIG_VALUE_0")
-                } else {
-                  expect(env).toMatchObject({
-                    GIT_CONFIG_KEY_0: `http.${target}.extraHeader`,
-                    GIT_CONFIG_VALUE_0: `Authorization: Bearer ${token}`,
-                    GIT_CONFIG_KEY_1: "http.followRedirects",
-                    GIT_CONFIG_VALUE_1: "false"
-                  })
-                }
-                const fail = interrupted && index === commands.length - 1
-                return toolAnswer({
-                  bytes: new TextEncoder().encode(expected.stdout),
-                  stdout: expected.stdout,
-                  ...(fail ? { stderr: token, code: 1 } : { stderr: "", code: 0 })
+  for (const { name, commands, interrupted, ended } of [
+    {
+      name: "seeds a large delta before the atomic mirror",
+      commands: [...seeded, snapshot, { argv: ["push", "--mirror", "--atomic", target], stdout: "" }],
+      interrupted: false,
+      ended: "ok"
+    },
+    {
+      name: "keeps main unchanged on an interrupted seed",
+      commands: beforeFirstPush,
+      interrupted: true,
+      ended: "git push failed with exit code 1."
+    },
+    {
+      name: "stops when Git cannot inspect the old tip",
+      commands: probe,
+      interrupted: true,
+      ended: "git cat-file failed with exit code 1."
+    },
+    {
+      name: "refuses a remote main tip that names a tree in the clone",
+      commands: [snapshot, clone, { ...inspect, stdout: "tree\n" }],
+      interrupted: false,
+      ended: "The mirror's main tip is not a commit in the source clone."
+    },
+    {
+      name: "stops before overwriting a tag added during the seed",
+      commands: [...seeded, { ...snapshot, stdout: `${snapshot.stdout}${middle}\trefs/tags/new\n` }],
+      interrupted: false,
+      ended: "The mirror changed during the refresh. Start again with a fresh clone."
+    }
+  ]) {
+    it.effect(name, () =>
+      inTree(
+        {},
+        Effect.gen(function* () {
+          const calls = yield* Ref.make(0)
+          const tools = repoRunLayer(
+            Effect.fnUntraced(function* (
+              ...[command, argv, options]: Parameters<Repo["Service"]["run"]>
+            ): Effect.fn.Return<ReturnType<typeof toolAnswer>> {
+              const index = yield* Ref.getAndUpdate(calls, Num.increment)
+              const expected = commands[index]
+              assertDefined(expected)
+              expect(command).toBe("git")
+              expect(argv).toEqual(expected.argv)
+              const env = options?.env
+              expect(env).toHaveProperty("GIT_MIRROR_TOKEN", "")
+              expect(options?.stdin).toBe(argv[0] === "cat-file" ? `${start}\n` : undefined)
+              if (!A.contains(argv, target)) {
+                expect(env).not.toHaveProperty("GIT_CONFIG_VALUE_0")
+              } else {
+                expect(env).toMatchObject({
+                  GIT_CONFIG_KEY_0: `http.${target}.extraHeader`,
+                  GIT_CONFIG_VALUE_0: `Authorization: Bearer ${token}`,
+                  GIT_CONFIG_KEY_1: "http.followRedirects",
+                  GIT_CONFIG_VALUE_1: "false"
                 })
+              }
+              const fail = interrupted && index === commands.length - 1
+              return toolAnswer({
+                bytes: new TextEncoder().encode(expected.stdout),
+                stdout: expected.stdout,
+                ...(fail ? { stderr: token, code: 1 } : { stderr: "", code: 0 })
               })
-            )
-            const run = yield* step({ args, vars: { GIT_MIRROR_TOKEN: token }, tools })
-            const count = yield* Ref.get(calls)
-            expect(run.ended).toBe(interrupted ? "git push failed with exit code 1." : "ok")
-            expect(count).toBe(commands.length)
-          })
-        )
+            })
+          )
+          const run = yield* step({ args, vars: { GIT_MIRROR_TOKEN: token }, tools })
+          const count = yield* Ref.get(calls)
+          expect(run.ended).toBe(ended)
+          expect(count).toBe(commands.length)
+        })
+      )
     )
   }
+
+  it.effect("recovers after a rewrite and mirrors a real branch named mirror-bootstrap", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const mirror = repo.join(repo.root, ".git/mirror.git")
+        yield* git("init", "-q", "-b", "main")
+        const old = yield* commit("old main")
+        yield* git("init", "-q", "--bare", "-b", "main", mirror)
+        yield* git("push", mirror, main, `${old}:${bootstrap}`)
+        yield* git("checkout", "-q", "--orphan", "rewritten")
+        const first = yield* commit("rewritten root")
+        yield* git("branch", "-M", "main")
+        yield* git("branch", "mirror-bootstrap", first)
+        const tip = yield* commit("new main")
+
+        // Use Git's transport even for the local clone so unreachable objects stay behind.
+        const tools = repoRunLayer((command, argv, options) => {
+          const local = A.map(argv, (arg) => {
+            if (arg === source) return `file://${repo.root}`
+            if (arg === target) return mirror
+            return arg
+          })
+          return repo.run(command, local, { ...options, env: { ...options?.env, GIT_ALLOW_PROTOCOL: "file" } })
+        })
+        const run = yield* step({ args, vars: { GIT_MIRROR_TOKEN: token }, tools })
+        expect(run.ended).toBe("ok")
+        const refs = yield* git("ls-remote", "--refs", mirror)
+        expect(refs).toBe(`${tip}\t${main}\n${first}\trefs/heads/mirror-bootstrap`)
+      })
+    )
+  )
 })
 
 layer(TestConsole.layer)("ci mask-deploy-emails", (it) => {

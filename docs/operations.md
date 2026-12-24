@@ -154,10 +154,21 @@ The token grants read and write access to the source mirror alone. Use a URL-sco
 for `https://inventory-git-staging.inventory-import-staging.workers.dev/beep-effect/inventory-import.git`.
 Keep the credential out of Git URLs, command arguments and logs.
 
-After deploying staging, `bun run beep ci mirror-source` reads GitHub's public branches and tags into a fresh
-bare clone. Large transfers use `refs/heads/mirror-bootstrap` for intermediate commits. A successful atomic
-mirror push replaces the remote refs and removes the temporary branch. If transfer stops, run the step again.
-Never keep independent work on that remote. GitHub remains the source of truth and runs CI.
+After deploying staging, `bun run beep ci mirror-source` copies GitHub's public branches and tags from a fresh
+bare clone. It splits large ranges of `main` across pushes to `refs/beep/mirror-bootstrap`, outside the branch
+and tag namespaces. The final atomic push replaces the mirror's refs and deletes that temporary ref.
+Never keep independent work on the mirror. GitHub remains the source of truth and runs CI.
+
+Only the deploy workflow holds the `deploy-staging` concurrency group. **Never run a manual refresh during
+a staging deployment or another refresh.** The command compares the mirror's branches and tags before the
+clone and just before the final push. A change stops the refresh, but another writer can still publish in
+the gap after the comparison. An older snapshot could then replace a newer one.
+
+After a network interruption or a concurrent change, wait for other writers to finish and restart the command
+with a fresh clone. If Git rejects the pack for its size, investigate before retrying. The Git importer has a
+50 MiB limit. A push uses a different path, and local object sizes only estimate the bytes sent. A single
+commit can exceed the request limit even after splitting the history. Other branches and tags can also make
+the final push too large. Identify the oversized commit or refs and plan a separate transfer before retrying.
 
 Before cutover, use an existing staging plan fixture. After activation, capture a new plan with all the staging
 settings above. The child receives the named settings directly from 1Password.
@@ -176,6 +187,11 @@ The guard knows the database by the stack's name for it, `Database`
 (`apps/model/src/ModelWorker.main.ts`); its test reads both files, so a rename there fails `bun run check`. Not seen: what
 a real stage's printed plan says of a Worker whose objects would be lost; the lines the test holds are the renderer's
 shape with the Worker's name in them. A printed Worker update can contain a class removal. Staging and production also apply Alchemy removal protection to the model Worker and D1 database: a plan that would replace or delete either is refused before anything is applied, and the provider refuses to delete a Durable Object class during an in-place Worker update, unless a declared retirement emptied it first. Production holds four classes, `Access.Domain`, `Catalog.Domain`, `Usage.Domain` and `Usernames.Domain`, and a release built from this protection on that drops one stops there. The protection is recorded on each resource at the next deploy of each stage. It lives in the deployed code, not only in Alchemy's saved state: a rollback to a release that predates it deploys without `protect`, records `destroy` on both resources, and uploads the model Worker without the class check, so a class that release does not declare would be deleted. Treat such a rollback as removing the protection: review its plan for every class of the four before approving it. To delete the database or a class on purpose, a reviewed change lifts the protection first. Only staging's deploy also passes `--retain-protected-resource`, which compares the saved identities with Cloudflare; production's `alchemy deploy --stage prod --yes` does not.
+
+After the first deployment of the mirror, roll staging back only to a revision that still declares and
+protects the `GitWorker` Worker and the `GitObjects` bucket. Check that the plan keeps both resources and
+the `GitRegistry` and `GitRepo` object classes. If the desired revision predates the mirror, carry the
+protected declarations into the rollback revision before deploying it.
 
 ### The repository's own plan
 
