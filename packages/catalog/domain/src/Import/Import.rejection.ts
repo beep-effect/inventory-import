@@ -1,6 +1,6 @@
 /**
  * The rejections several commands of the import return, the four decisions with them, and how a command on an open
- * import opens (`openImport`, `openSeenImport`).
+ * import opens (`openImport`, `openSeenImport`, `openSeenAfterTakeBack`).
  *
  * @packageDocumentation
  */
@@ -285,3 +285,21 @@ export const openSeenImport: {
     return opened
   })
 )
+
+/**
+ * Confirm and Remove require the change the person saw, with every item of the last take-back accounted for.
+ * Check the change first so a stale press still gets the current change number.
+ *
+ * @category programs
+ */
+export const openSeenAfterTakeBack = Effect.fn("Import.openSeenAfterTakeBack")(function* ({
+  before,
+  cmd
+}: {
+  readonly before: ImportState.State
+  readonly cmd: { readonly seen: number }
+}): Effect.fn.Return<OpenedImport, OpenImportRefusal | ReviewMovedOn | StillBeingTakenBack, CurrentActor> {
+  const opened = yield* openSeenImport(before, cmd)
+  if (opened.state.tookBackAt !== opened.state.walkedAt) return yield* StillBeingTakenBack.make({})
+  return opened
+})

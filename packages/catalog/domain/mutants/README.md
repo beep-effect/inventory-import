@@ -156,7 +156,9 @@ confirmed"): the `StillBeingTakenBack` check taken out of `ReopenImport` (`reope
 
 The Remove guard has its own mutant, `remove-still-taken-back`. Dropping that check permits removal with no
 items in force before the walk finishes. The expected rule is `OnlyAnImportWithNothingInForceIsRemoved`.
-The first hosted run will establish the result.
+The first hosted run will establish the result. Confirm and Remove share `openSeenAfterTakeBack`. Each mutant
+replaces only its command's call with `openSeenImport`, preserving the stale-press check and the other command's
+wait for the walk.
 
 Eighteen more came with the upload (2026-12-15, target `upload`, against `test/Upload.prove.test.ts`, and three
 of them in `StageImport`), and `StageImport`'s eleven were written again (target `StageImport`, against

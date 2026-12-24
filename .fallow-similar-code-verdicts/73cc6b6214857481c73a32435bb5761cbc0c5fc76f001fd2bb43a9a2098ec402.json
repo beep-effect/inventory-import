@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:73cc6b6214857481c73a32435bb5761cbc0c5fc76f001fd2bb43a9a2098ec402",
+  "review_key": "similar-code:review:v1:b232acb812ddf606dcda172517122e62f10d428486c6c1d1aea0fa08cb988048",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Reopening enters Open from Imported or TakenBack through ReopenImport. Removal enters Removed from Open and checks the counts and completion of the last take-back."
+}

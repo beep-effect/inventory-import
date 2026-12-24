@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:06ee1a4582f9b9854694bf918fb7aadfb301694a69f97d46c98ee8733914c28f",
+  "review_key": "similar-code:review:v1:16772960ee38127d628f80d21ff4fb0f88cfcc55427cb4347e8b1f99fbf2fe86",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "An undone group stays undone at its original change number. Removal checks eligibility to enter Removed and deliberately skips an import that was already removed."
+}

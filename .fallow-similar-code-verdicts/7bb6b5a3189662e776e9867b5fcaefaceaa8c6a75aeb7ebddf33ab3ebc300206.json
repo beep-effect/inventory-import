@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7bb6b5a3189662e776e9867b5fcaefaceaa8c6a75aeb7ebddf33ab3ebc300206",
+  "review_key": "similar-code:review:v1:01a28806aed910fc63f7983cfdbaf161ed8bb63e33b048ae7d9549aabd7343cd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "A decided group and its open import must agree on the change number after the decision. Removal asks whether the import was open and clear before the change, without consulting a group."
+}

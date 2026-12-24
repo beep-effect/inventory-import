@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:12d03580c8fdb6ad132e64955a629649f31a573a1efb53bdd801db24010e78c6",
+  "review_key": "similar-code:review:v1:c7be99af2bc3007ff49c24c0e2afe95a65bcc669bdf1583d9342536976876c8a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Reopen of an imported file waits for the confirm's writes. Removal of an open file waits for the take-back's walk. A completed write alone cannot establish that the items were restored."
+}

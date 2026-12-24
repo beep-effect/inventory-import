@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8cf34d3ff3c23d623be2ad4787f2d2dbdca49769487296b698bc9f76a8e7b78b",
+  "review_key": "similar-code:review:v1:2c214833771b42c3af2c2e82c526e42653ea4fc1484dad32a3a10aa666f163d6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The matching rule preserves the matching number while an import is closed and explicitly exempts a transition to Removed. The removal rule checks exactly that transition."
+}
