@@ -78,7 +78,7 @@ const CompletionStatus = LiteralKit(["complete", "partial"]).pipe(
 )
 
 // literal-case: fallow writes how a verdict matched a candidate in kebab case.
-const VerdictMatch = LiteralKit(["candidate-id", "review-key", "unverified", "ambiguous"]).pipe(
+const VerdictMatch = LiteralKit(["candidate-id", "review-key", "unverified", "ambiguous-review-key"]).pipe(
   $I.annotate("VerdictMatch", { description: "How a verdict matched a similar-code candidate, if one did" })
 )
 
@@ -260,7 +260,9 @@ class ReviewedCandidate extends S.Opaque<ReviewedCandidate, { readonly brand: un
   S.Struct({
     candidate: Candidate.pipe(S.annotateKey({ description: "The candidate as the discovery listed it" })),
     verdict_match: S.String.pipe(
-      S.annotateKey({ description: "How a verdict matched it: candidate-id, review-key, unverified or ambiguous" })
+      S.annotateKey({
+        description: "How a verdict matched it: candidate-id, review-key, unverified or ambiguous-review-key"
+      })
     )
   }).pipe($I.annotate("ReviewedCandidate", { description: "A candidate joined with its verdict, if one matched" }))
 ) {}
@@ -328,8 +330,8 @@ export const unembedded = (discovery: SimilarCodeDiscovery): number =>
 
 /**
  * How many times `ci similar-code-scan` runs the discovery at most: each run embeds what the last one left, from the
- * vectors it cached. A cold cache of the whole repository, about 6,700 functions, embeds about 2,000 in each of
- * fallow's 15-minute runs.
+ * vectors it cached. A run embeds 2,300 to 2,500 functions in fallow's 15 minutes on a hosted runner, so four runs end
+ * just short of the 10,000 functions fallow reads at most. A cold cache needs a fifth, from a second scan.
  *
  * @category constants
  */

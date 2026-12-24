@@ -36,7 +36,7 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - run: bunx fallow health --format badge --quiet > "$RUNNER_TEMP/health.svg"
+      - run: bunx fallow health --format badge --quiet --no-findings-gate > "$RUNNER_TEMP/health.svg"
       # The badge is the only file of an orphan branch that has no history worth keeping, so each push replaces it.
       # Five git lines, kept as glue rather than a command: they only hand a file to git.
       - name: Write it to the badges branch
@@ -55,7 +55,7 @@ jobs:
     name: Fallow similar code vectors
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
         with:
@@ -94,26 +94,6 @@ jobs:
       - name: Every function's vector
         continue-on-error: true
         run: bun run beep ci similar-code-scan HEAD~5 "$RUNNER_TEMP/similar-code"
-      # Fallow 4 reads none of 3.x's vectors and keeps its own in a folder beside them, so the change that brings it
-      # (#2354) would embed every function on its own run and again in its queue group: about an hour each, which is as
-      # long as the queue waits for a check. This embeds them here first, from that change's code, and the cache saved
-      # below then holds both. Later pushes embed only what they changed. #2354 removes these two steps and the longer
-      # time limit. A scan stops after four runs of fallow, whether or not every function has its vector by then, so
-      # it is run twice: the second goes on from what the first one kept.
-      - name: Every function's vector for Fallow 4
-        continue-on-error: true
-        env:
-          UPDATE: 62edf67360bed0758343d7609819c1e0e75e8ac5
-        run: |
-          git switch --detach "$UPDATE"
-          bun install --frozen-lockfile
-          bunx fallow similar-code setup --local --yes
-          bun run beep ci similar-code-scan HEAD~5 "$RUNNER_TEMP/fallow-4"
-          bun run beep ci similar-code-scan HEAD~5 "$RUNNER_TEMP/fallow-4"
-      # The cache's key is read from the lockfile in the checkout, so it has to be main's again.
-      - name: Back to main's commit
-        if: ${{ !cancelled() }}
-        run: git switch --detach "$GITHUB_SHA"
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.vectors.outputs.cache-hit != 'true' }}
         with:
@@ -193,9 +173,13 @@ jobs:
       - name: Unused code
         continue-on-error: true
         run: bunx fallow dead-code --format json --quiet > "$RUNNER_TEMP/dead-code.json"
+      # Import cycles were part of the unused code report until Fallow 4 gave them a command of their own.
+      - name: Import cycles
+        continue-on-error: true
+        run: bunx fallow architecture --format json --quiet > "$RUNNER_TEMP/architecture.json"
       - name: Clone groups
         continue-on-error: true
-        run: bunx fallow dupes --format json --quiet > "$RUNNER_TEMP/dupes.json"
+        run: bunx fallow duplication --format json --quiet > "$RUNNER_TEMP/duplication.json"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -203,7 +187,8 @@ jobs:
           path: |
             ${{ runner.temp }}/complexity.json
             ${{ runner.temp }}/dead-code.json
-            ${{ runner.temp }}/dupes.json
+            ${{ runner.temp }}/architecture.json
+            ${{ runner.temp }}/duplication.json
           if-no-files-found: warn
 
   # CRAP from measured coverage (goals/fallow-burndown, step 7; decision 2026-12-04-fallow-crap-proof): a package's own

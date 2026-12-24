@@ -487,21 +487,21 @@ export const securityMarker = "<!-- fallow-security -->"
 const cell = (evidence: string) => pipe(evidence, Str.replaceAll("|", "\\\\|"), Str.replaceAll("\n", " "))
 
 /**
- * The security comment's Markdown, as jq wrote it from fallow's report, with its last line break.
+ * The security comment's Markdown, from fallow's report, with its last line break.
  *
  * @category formatting
  */
 export const securityMarkdown = (report: SecurityReport): string => {
-  const findings = report.security_findings
+  const findings = report.findings
   const table = A.isReadonlyArrayEmpty(findings)
     ? "None."
     : "Candidates to verify, not vulnerabilities. Advisory; nothing here fails the run.\n\n" +
-      "| Severity | Category | Where | Evidence |\n| --- | --- | --- | --- |\n" +
+      "| Severity | Rule | Where | Evidence |\n| --- | --- | --- | --- |\n" +
       A.join(
         A.map(
           findings,
-          (finding) =>
-            `| ${finding.severity} | ${finding.category} | \`${finding.path}:${finding.line}\` | ${cell(finding.evidence)} |`
+          ({ rule, details }) =>
+            `| ${details.severity} | ${rule} | \`${details.path}:${details.line}\` | ${cell(details.evidence)} |`
         ),
         "\n"
       )

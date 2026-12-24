@@ -689,6 +689,7 @@ const fallowSays = (report: unknown) =>
         "bunx",
         "fallow",
         "security",
+        "--candidates",
         "--changed-since",
         "HEAD^1",
         "--format",
@@ -712,14 +713,29 @@ layer(TestConsole.layer)("ci fallow-tests", (it) => {
   const callback = { ...measured, gate_exemption: "test-file" }
   const atLimit = { ...callback, crap: 120 }
   const inherited = { ...callback, introduced: false, cyclomatic: 22 }
+  const found = (finding: { readonly rule: string; readonly details: unknown }) => ({
+    ...finding,
+    finding_id: "0",
+    severity: "warn",
+    actions: []
+  })
+  const cyclomatic = (details: unknown) => found({ rule: "high-cyclomatic-complexity", details })
+  const cognitive = (details: unknown) => found({ rule: "high-cognitive-complexity", details })
   const report = (findings: ReadonlyArray<unknown>) =>
     json({
       kind: "audit",
-      complexity: { findings, summary: { max_cyclomatic_threshold: 7, max_cognitive_threshold: 10 } }
+      health: { findings, summary: { max_cyclomatic_threshold: 7, max_cognitive_threshold: 10 } }
     })
   it.effect("stops on either exceeded limit and prints each introduced test function", () =>
     inTree(
-      { "audit.json": report([atLimit, inherited, { ...callback, cyclomatic: 8 }, { ...callback, cognitive: 11 }]) },
+      {
+        "audit.json": report([
+          found({ rule: "high-crap-score", details: atLimit }),
+          cyclomatic(inherited),
+          cyclomatic({ ...callback, cyclomatic: 8 }),
+          cognitive({ ...callback, cognitive: 11 })
+        ])
+      },
       Effect.gen(function* () {
         const ran = yield* step({ args: ["fallow-tests", "audit.json"] })
         expect(ran.ended).toBe("stopped")
@@ -730,21 +746,57 @@ layer(TestConsole.layer)("ci fallow-tests", (it) => {
       })
     )
   )
+  it.effect("prints a function above both limits once, though Fallow reports it for each", () =>
+    inTree(
+      {
+        "audit.json": report([
+          cyclomatic({ ...callback, cyclomatic: 8, cognitive: 11 }),
+          cognitive({ ...callback, cyclomatic: 8, cognitive: 11 })
+        ])
+      },
+      Effect.gen(function* () {
+        const ran = yield* step({ args: ["fallow-tests", "audit.json"] })
+        expect(ran.ended).toBe("stopped")
+        expect(ran.err).toEqual(["case.test.ts:42 <arrow> (introduced test function): cyclomatic 8/7, cognitive 11/10"])
+      })
+    )
+  )
   it.effect("passes the inclusive limits, advisory CRAP, inherited tests and native production findings", () =>
     inTree(
-      { "audit.json": report([atLimit, inherited, { ...measured, cyclomatic: 9 }]) },
+      {
+        "audit.json": report([
+          found({ rule: "high-crap-score", details: atLimit }),
+          cyclomatic(inherited),
+          cyclomatic({ ...measured, cyclomatic: 9 }),
+          found({ rule: "untested-file", details: { path: "case.ts" } })
+        ])
+      },
       Effect.gen(function* () {
         const ran = yield* step({ args: ["fallow-tests", "audit.json"] })
         expect(ran).toMatchObject({ ended: "ok", err: [] })
       })
     )
   )
-  it.effect("refuses a report without a complexity section", () =>
+  it.effect("refuses a report without a health section, as Fallow 3 wrote it", () =>
     inTree(
-      { "audit.json": json({ kind: "audit" }) },
+      { "audit.json": json({ kind: "audit", complexity: { findings: [] } }) },
       Effect.gen(function* () {
         const ran = yield* step({ args: ["fallow-tests", "audit.json"] })
-        expect(ran.ended).toContain("complexity")
+        expect(ran.ended).toContain("health")
+      })
+    )
+  )
+  it.effect("refuses a rule it does not know and a measured finding with no attribution", () =>
+    inTree(
+      {
+        "rule.json": report([found({ rule: "high-branching", details: callback })]),
+        "attribution.json": report([cyclomatic({ ...callback, introduced: undefined, cyclomatic: 8 })])
+      },
+      Effect.gen(function* () {
+        const rule = yield* step({ args: ["fallow-tests", "rule.json"] })
+        expect(rule.ended).toContain("rule")
+        const attribution = yield* step({ args: ["fallow-tests", "attribution.json"] })
+        expect(attribution.ended).toContain("introduced")
       })
     )
   )
@@ -753,7 +805,20 @@ layer(TestConsole.layer)("ci fallow-tests", (it) => {
 const header = `${securityMarker}\n### fallow: security candidates on changed lines\n\n`
 
 layer(TestConsole.layer)("ci security", (it) => {
-  it.effect("writes None. for no candidates, as jq did, to the summary alone when no pull request is named", () =>
+  it.effect("writes None. for no candidates, to the summary alone when no pull request is named", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const ran = yield* step({
+          args: ["security", "HEAD^1"],
+          tools: fallowSays({ kind: "security", findings: [] })
+        })
+        expect(ran).toMatchObject({ summary: `${header}None.\n`, writes: [], ended: "ok" })
+      })
+    )
+  )
+
+  it.effect("refuses a report without the findings list, as Fallow 3 wrote it, instead of saying None.", () =>
     inTree(
       {},
       Effect.gen(function* () {
@@ -761,23 +826,27 @@ layer(TestConsole.layer)("ci security", (it) => {
           args: ["security", "HEAD^1"],
           tools: fallowSays({ kind: "security", security_findings: [] })
         })
-        expect(ran).toMatchObject({ summary: `${header}None.\n`, writes: [], ended: "ok" })
-        const nulled = yield* step({ args: ["security", "HEAD^1"], tools: fallowSays({ security_findings: null }) })
-        expect(nulled.summary).toBe(`${header}None.\n`)
+        expect(ran.summary).toBe("")
+        expect(ran.ended).toContain("fallow's security report could not be read")
       })
     )
   )
 
   const findings = {
-    security_findings: [
-      { severity: "high", category: "a|b", path: "x/y.ts", line: 3, evidence: "one | two\nthree", trace: [] },
-      { severity: "low", category: "sink", path: "z.ts", line: 10, evidence: "plain" }
+    kind: "security",
+    findings: [
+      {
+        rule: "a|b",
+        severity: "warn",
+        details: { severity: "high", path: "x/y.ts", line: 3, evidence: "one | two\nthree", trace: [] }
+      },
+      { rule: "sink", severity: "warn", details: { severity: "low", path: "z.ts", line: 10, evidence: "plain" } }
     ]
   }
   // jq's `gsub("\\|"; "\\\\|")` wrote two backslashes before each `|` of the evidence, and a line break as a space.
   const table = String.raw`Candidates to verify, not vulnerabilities. Advisory; nothing here fails the run.
 
-| Severity | Category | Where | Evidence |
+| Severity | Rule | Where | Evidence |
 | --- | --- | --- | --- |
 | high | a|b | ${"`x/y.ts:3`"} | one \\| two three |
 | low | sink | ${"`z.ts:10`"} | plain |
@@ -811,7 +880,7 @@ layer(TestConsole.layer)("ci security", (it) => {
           args: ["security", "HEAD^1", "7"],
           vars: { GITHUB_REPOSITORY: "o/r" },
           github: { comments: () => Effect.succeed([IssueComment.make({ id: 1, body: "a reviewer's word" })]) },
-          tools: fallowSays({ security_findings: [] })
+          tools: fallowSays({ kind: "security", findings: [] })
         })
         expect(ran.writes).toEqual([`comment on #7 in o/r: ${header}None.\n`])
       })

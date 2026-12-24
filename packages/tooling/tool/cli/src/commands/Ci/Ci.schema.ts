@@ -13,10 +13,8 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -473,6 +471,15 @@ export declare namespace RobotPin {
   }
 }
 
+class SecurityCandidate extends S.Opaque<SecurityCandidate, { readonly brand: unique symbol }>()(
+  S.Struct({
+    severity: S.String.pipe(S.annotateKey({ description: "How bad it would be, as fallow says" })),
+    path: S.String.pipe(S.annotateKey({ description: "The file, from the repository's root" })),
+    line: S.Int.pipe(S.annotateKey({ description: "The line in that file" })),
+    evidence: S.String.pipe(S.annotateKey({ description: "What fallow saw, in its words" }))
+  }).pipe($I.annotate("SecurityCandidate", { description: "What fallow says of one security candidate" }))
+) {}
+
 /**
  * One security candidate on a changed line
  *
@@ -480,16 +487,13 @@ export declare namespace RobotPin {
  *
  * One security candidate fallow reports, as far as the comment shows it.
  *
- * @see {@link SecurityFinding.Encoded} for fields such as `severity` and `category`
+ * @see {@link SecurityFinding.Encoded} for the `rule` and `details` fields
  * @category models
  */
 export class SecurityFinding extends S.Opaque<SecurityFinding, { readonly brand: unique symbol }>()(
   S.Struct({
-    severity: S.String.pipe(S.annotateKey({ description: "How bad it would be, as fallow says" })),
-    category: S.String.pipe(S.annotateKey({ description: "What kind of candidate it is" })),
-    path: S.String.pipe(S.annotateKey({ description: "The file, from the repository's root" })),
-    line: S.Int.pipe(S.annotateKey({ description: "The line in that file" })),
-    evidence: S.String.pipe(S.annotateKey({ description: "What fallow saw, in its words" }))
+    rule: S.String.pipe(S.annotateKey({ description: "What kind of candidate it is, as fallow's rule id" })),
+    details: SecurityCandidate.pipe(S.annotateKey({ description: "Where the candidate is and what fallow saw" }))
   }).pipe($I.annotate("SecurityFinding", { description: "One security candidate on a changed line" }))
 ) {}
 
@@ -497,15 +501,17 @@ export declare namespace SecurityFinding {
   /**
    * `SecurityFinding` on the wire.
    *
-   * @see {@link SecurityFinding} for the schema that checks fields such as `severity` and `category`
+   * @see {@link SecurityFinding} for the schema that checks the `rule` and `details` fields
    * @category models
    */
   export interface Encoded {
-    readonly severity: string
-    readonly category: string
-    readonly path: string
-    readonly line: number
-    readonly evidence: string
+    readonly rule: string
+    readonly details: {
+      readonly severity: string
+      readonly path: string
+      readonly line: number
+      readonly evidence: string
+    }
   }
 }
 
@@ -514,33 +520,18 @@ export declare namespace SecurityFinding {
  *
  * **Details**
  *
- * `bunx fallow security --format json`, as far as the comment reads it: a list left out or `null` is none, as jq's
- * `.security_findings // []` read it.
+ * `bunx fallow security --format json`, as far as the comment reads it. The list is required: fallow writes an empty
+ * one when it finds nothing, so a report without it is one this step cannot read, never "None.".
  *
- * @see {@link SecurityReport.Encoded} for the `security_findings` field
+ * @see {@link SecurityReport.Encoded} for the `kind` and `findings` fields
  * @see {@link SecurityFinding} for the contents of each entry
  * @category models
  */
 export class SecurityReport extends S.Opaque<SecurityReport, { readonly brand: unique symbol }>()(
   S.Struct({
-    security_findings: SecurityFinding.pipe(
-      S.Array,
-      S.NullOr,
-      S.annotateKey({ description: "The candidates on the changed lines; none when left out or null" }),
-      S.optionalKey,
-      S.decodeTo(
-        SecurityFinding.pipe(S.toType, S.Array),
-        SchemaTransformation.transformOptional<ReadonlyArray<SecurityFinding>, ReadonlyArray<SecurityFinding> | null>({
-          decode: (present) =>
-            present.pipe(
-              O.filter(P.isNotNull),
-              O.getOrElse(() => []),
-              O.some
-            ),
-          encode: (findings) => findings
-        })
-      )
-    )
+    // literal-case: Fallow writes its native report kind as the lowercase string "security".
+    kind: S.Literal("security").pipe(S.annotateKey({ description: "A native Fallow security report" })),
+    findings: S.Array(SecurityFinding).pipe(S.annotateKey({ description: "The candidates on the changed lines" }))
   }).pipe($I.annotate("SecurityReport", { description: "fallow's security report, as the comment reads it" }))
 ) {
   static readonly FromJson = S.fromJsonString(SecurityReport).pipe(
@@ -554,11 +545,12 @@ export declare namespace SecurityReport {
   /**
    * `SecurityReport` on the wire.
    *
-   * @see {@link SecurityReport} for the schema that checks the `security_findings` field
+   * @see {@link SecurityReport} for the schema that checks the `kind` and `findings` fields
    * @category models
    */
   export interface Encoded {
-    readonly security_findings?: ReadonlyArray<SecurityFinding.Encoded> | null
+    readonly kind: "security"
+    readonly findings: ReadonlyArray<SecurityFinding.Encoded>
   }
 }
 

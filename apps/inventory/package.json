@@ -154,7 +154,7 @@
     "ts-morph": "29.1.0",
     "tsrs": "catalog:",
     "typescript": "catalog:",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "catalog:",
     "wrangler": "catalog:"
   },
