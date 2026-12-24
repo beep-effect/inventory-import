@@ -117,6 +117,11 @@ It does not touch what the extractor reads. Exports, blocks, signatures and link
 the checker's symbols, and those nine files were read in full like the rest. The extractor should leave TS1470 out
 of what it reports, or give each source file its format from its `package.json` (not tried).
 
+**With ts-morph 29.1.0 (2026-12-23) the error is gone from the CLI's program.** Its document registry
+(`@ts-morph/common` 0.30.0, `#resolveImpliedNodeFormat`) asks TypeScript for the format of each file, which reads the
+nearest `package.json`; 28.0.0 left the format out. `Hook.task.ts` and `CreatePackage.rules.ts` now have the format
+`ESNext` and neither has TS1470, which `NodeFormat.test.ts` holds. The other eight files were not read one by one.
+
 ## What this does not show
 
 - A link's **record**: the probe reads the declaration's file, not its stretch, and finds no record id for it; a link

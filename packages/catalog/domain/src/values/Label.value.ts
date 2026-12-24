@@ -17,6 +17,7 @@ import { $I } from "../internal/identity.ts"
  *
  * What an act is called on screen, kept with the act for the history: at most 200 characters.
  *
+ * @see {@link Label.Encoded} for the label supplied as a string
  * @category models
  */
 export const Label = S.String.check(S.isMaxLength(200)).pipe(
@@ -30,6 +31,7 @@ export declare namespace Label {
   /**
    * The `Label` shape as it is encoded.
    *
+   * @see {@link Label} for the schema that checks the label supplied as a string
    * @category models
    */
   export type Encoded = string

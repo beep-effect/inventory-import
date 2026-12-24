@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * The union is closed so callers can branch with its guards.
  *
+ * @see {@link QueuedCommand.Encoded} for the input alternatives including `DecideRow.Command.Encoded` and `UndoRowStep.Command.Encoded`
  * @category models
  */
 export const QueuedCommand = S.Union([
@@ -36,6 +37,7 @@ export declare namespace QueuedCommand {
   /**
    * The encoded form accepted by the `QueuedCommand` schema.
    *
+   * @see {@link QueuedCommand} for the schema that distinguishes the cases including `DecideRow.Command.Encoded` and `UndoRowStep.Command.Encoded`
    * @category models
    */
   export type Encoded =

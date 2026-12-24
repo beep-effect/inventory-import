@@ -18,6 +18,7 @@ import { $I } from "./internal/identity.ts"
  * first line is the port Chrome chose for `--remote-debugging-port=0`, the second the path of the browser's
  * WebSocket. Nothing else is read from the profile.
  *
+ * @see {@link DevToolsActivePort.Encoded} for the `port` and `path` fields
  * @category models
  */
 export class DevToolsActivePort extends S.Opaque<DevToolsActivePort, { readonly brand: unique symbol }>()(
@@ -36,6 +37,7 @@ export declare namespace DevToolsActivePort {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link DevToolsActivePort} for the schema that checks input fields such as `port` and `path`
    * @category models
    */
   export interface Encoded {
@@ -51,6 +53,7 @@ export declare namespace DevToolsActivePort {
  *
  * Both addresses are on 127.0.0.1 and live only as long as the recording browser: the port closes with it.
  *
+ * @see {@link DriverEndpoint.Encoded} for the `cdpUrl` and `webSocketUrl` fields
  * @category models
  */
 export class DriverEndpoint extends S.Opaque<DriverEndpoint, { readonly brand: unique symbol }>()(
@@ -66,6 +69,7 @@ export declare namespace DriverEndpoint {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link DriverEndpoint} for the schema that checks the `cdpUrl` and `webSocketUrl` fields
    * @category models
    */
   export interface Encoded {
@@ -81,6 +85,7 @@ export declare namespace DriverEndpoint {
  *
  * It is the line `map capture --driver-endpoint` prints on standard output once recording starts.
  *
+ * @see {@link DriverEndpointReceipt.Encoded} for the driver endpoint receipt supplied as a string
  * @category models
  */
 export const DriverEndpointReceipt = S.fromJsonString(
@@ -94,6 +99,7 @@ export declare namespace DriverEndpointReceipt {
   /**
    * The receipt's JSON text.
    *
+   * @see {@link DriverEndpointReceipt} for the schema that checks the driver endpoint receipt supplied as a string
    * @category models
    */
   export type Encoded = string

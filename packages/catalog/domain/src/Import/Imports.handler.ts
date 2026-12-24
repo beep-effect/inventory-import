@@ -1048,6 +1048,16 @@ export const importsEndpoints = Effect.gen(function* () {
       })
     })
 
+  // Confirm and Reopen both wait for the draft rows and for items an earlier import is still writing.
+  const pendingWrites = {
+    ConfirmStillSaving: (): Effect.Effect<never, DraftBusy> => Effect.fail(busy(Overtaken.Draft())),
+    // An item this confirm would replace is still being written by an earlier import: said as a reopen pressed
+    // then is, and the person presses again once it is written.
+    // decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
+    ItemsStillBeingWritten: (): Effect.Effect<never, DraftBusy> =>
+      Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) }))
+  }
+
   const ahead = (draft: Draft) =>
     RevisionAhead.make({
       detail: failure.Ahead.make({}),
@@ -1202,7 +1212,11 @@ export const importsEndpoints = Effect.gen(function* () {
     const found = yield* find(actor, params.id)
     // A take-back cut off between the model and D1 is finished first, so the Result step reads it finished.
     const draft = yield* finishedIfCutOff(actor, found)
-    return yield* viewOf(actor, draft)
+    const view = yield* viewOf(actor, draft)
+    if (O.isNone(commands) || DraftStatus.is.Open(draft.status)) return view
+    // A reopen can commit between the closed draft and the press read at the end of the view.
+    const after = yield* find(actor, draft.id)
+    return after.revision === draft.revision ? view : yield* viewOf(actor, after)
   })
 
   const readSparseView = Effect.fn("imports.get")(function* ({
@@ -1465,11 +1479,7 @@ export const importsEndpoints = Effect.gen(function* () {
             // standing confirm of this press's own, or one whose write failed, is not refused
             // (`ImportCommands.confirm`).
             NotOpen: () => Effect.fail(closed(draft)),
-            ConfirmStillSaving: () => Effect.fail(busy(Overtaken.Draft())),
-            // An item this confirm would replace is still being written by an earlier import: said as a reopen pressed
-            // then is, and the person presses again once it is written.
-            // decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
-            ItemsStillBeingWritten: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
+            ...pendingWrites,
             StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
             ConfirmPlanExpired: () => Effect.fail(moved(draft.revision)),
             // The import is at the revision the screen showed (checked before this is sent), so what changed is a
@@ -1662,36 +1672,39 @@ export const importsEndpoints = Effect.gen(function* () {
     yield* refusedWhileWalked(actor, draft)
     if (!DraftStatus.is.Open(draft.status)) {
       if (O.isSome(commands)) {
-        // Recorded in the catalog's model first, whose rows write the audit line; an import it holds open already is
-        // reopened here as well, with no second line.
+        // DraftRows opens the draft with its Activity line. A successful command needs no second write.
         const commandId = yield* random.uuidV4()
-        const recorded = yield* commands.value.reopen({ importId: draft.id, commandId }).pipe(
-          Effect.as(true),
+        yield* commands.value.reopen({ importId: draft.id, commandId }).pipe(
           Effect.catchTags({
-            ItemsStillBeingWritten: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
+            ...pendingWrites,
             // The words name what is still running and the one thing to do.
             StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ detail: failure.StillTakingBack.make({}) })),
-            NotClosed: () => Effect.succeed(true),
+            // Finish an old reopen cut off after its line but before the draft opened, without a second line.
+            NotClosed: () => imports.reopen(draft, actor, { audit: false }),
             NotPermitted: () => Effect.fail(notPermitted(actor)),
             // An import the model has no record of is reopened as before, with its audit line, and logged.
             ImportNotFound: () =>
-              Effect.as(
-                Effect.logWarning(
-                  "The catalog's model has no record of the import, so its reopen is written as before"
-                ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": commandId })),
-                false
+              Effect.logWarning(
+                "The catalog's model has no record of the import, so its reopen is written as before"
+              ).pipe(
+                Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": commandId }),
+                Effect.andThen(imports.reopen(draft, actor, { audit: true }))
               ),
             // The model's view of the import is a change behind its own: a take-back it has just recorded. Nothing was
             // written, and a moment later the read finishes that take-back first.
             ReviewMovedOn: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) }))
           })
         )
-        yield* imports.reopen(draft, actor, { audit: !recorded })
       } else {
         yield* imports.reopen(draft, actor, { audit: true })
       }
     }
     const after = yield* find(actor, draft.id)
+    // The command can be recorded while its projection is still behind. A later confirm closes the draft at a
+    // different revision, so it must not be mistaken for the closed row this request started with.
+    if (O.isSome(commands) && after.revision === draft.revision && !DraftStatus.is.Open(after.status)) {
+      return yield* pendingWrites.ConfirmStillSaving()
+    }
     return yield* viewOf(actor, after)
   })
   const remove = Effect.fn("imports.remove")(function* ({
@@ -1725,6 +1738,7 @@ export const importsEndpoints = Effect.gen(function* () {
                 ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": payload.commandId })),
                 false
               ),
+            StillBeingTakenBack: () => Effect.fail(ImportKept.make({ detail: failure.KeptDuringTakeBack.make({}) })),
             // Logged with both where it was sent; D1's removal goes ahead.
             NotOpen: () => Effect.succeed(false),
             HasItemsInForce: () => Effect.succeed(false),

@@ -30,6 +30,7 @@ const matchingMadeOn = S.Int.check(S.isGreaterThanOrEqualTo(0))
  * act on a group, its change, the change that took it back (0 while it is in force), the matching it was made on and
  * its rows split by the exact patch each got.
  *
+ * @see {@link DecisionsMade.Encoded} for the `own` and `groups` fields
  * @category models
  */
 export class DecisionsMade extends S.Opaque<DecisionsMade, { readonly brand: unique symbol }>()(
@@ -62,6 +63,7 @@ export declare namespace DecisionsMade {
   /**
    * The `DecisionsMade` shape as it is encoded.
    *
+   * @see {@link DecisionsMade} for the schema that checks the `own` and `groups` fields
    * @category models
    */
   export interface Encoded {

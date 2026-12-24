@@ -13,6 +13,15 @@ options:
 recommended: "Everything of that org"
 answer: "Everything of that org"
 governs:
+  - packages/access/domain/src/Member/ForgetMember.rewrite.ts#ForgetMember
+  - packages/access/domain/src/MemberAccount/ForgetMemberAccount.rewrite.ts#ForgetMemberAccount
+  - packages/access/domain/src/Organization/ForgetOrganization.rewrite.ts#ForgetOrganization
+  - packages/catalog/domain/src/Group/ForgetGroup.rewrite.ts#ForgetGroup
+  - packages/catalog/domain/src/Import/ForgetImport.rewrite.ts#ForgetImport
+  - packages/catalog/domain/src/Item/ForgetItem.rewrite.ts#ForgetItem
+  - packages/catalog/domain/src/Row/ForgetRow.rewrite.ts#ForgetRow
+  - packages/catalog/domain/src/Upload/ForgetUpload.rewrite.ts#ForgetUpload
+  - packages/knowledge/domain/src/WorkItem/ForgetWorkItem.rewrite.ts#ForgetWorkItem
   - packages/usage/domain/src/Allowance/ForgetAllowance.rewrite.ts#ForgetAllowance
 ---
 

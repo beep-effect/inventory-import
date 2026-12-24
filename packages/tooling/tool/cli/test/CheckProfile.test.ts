@@ -775,6 +775,12 @@ layer(here)("on this repository", (it) => {
       expect(uncoveredPartitions({ workflow: text, partitions })).toEqual([])
       const missing = Str.replaceAll("contains(matrix.partitions, 'rest-longest')", "false")(text)
       expect(A.map(uncoveredPartitions({ workflow: missing, partitions }), (part) => part.id)).toEqual(["rest-longest"])
+      const selected = A.filter(partitions, (part) => part.id === "journeys-second")
+      const unsafe = Str.replaceAll(
+        "!contains(fromJSON(needs.plan.outputs.check)",
+        "contains(fromJSON(needs.plan.outputs.check)"
+      )(text)
+      expect(uncoveredPartitions({ workflow: unsafe, partitions: selected })).toEqual(selected)
       expect(fleetRevision({ event: "pull_request", ref: "refs/heads/main" })).toBe("origin/main")
       expect(fleetRevision({ event: "merge_group", ref: "refs/heads/main" })).toBe("origin/main")
       expect(fleetRevision({ event: "push", ref: "refs/heads/main" })).toBe("HEAD")
@@ -908,7 +914,15 @@ layer(here)("on this repository", (it) => {
 const fakePlan = (documents: boolean) =>
   documents
     ? planLine({
-        allocated: ["laws-ledgers", "laws-scratch", "laws-heavy", "laws-configs", "laws-root", "laws-documentation"],
+        allocated: [
+          "laws-ledgers",
+          "laws-scratch",
+          "laws-heavy",
+          "laws-configs",
+          "laws-companions",
+          "laws-root",
+          "laws-documentation"
+        ],
         reason: LeftOutReason.cases.DocumentsOnly.make({ files: 1 })
       })
     : planLine({
@@ -924,6 +938,7 @@ const fakePlan = (documents: boolean) =>
           "laws-scratch",
           "laws-heavy",
           "laws-configs",
+          "laws-companions",
           "laws-root",
           "laws-documentation"
         ],

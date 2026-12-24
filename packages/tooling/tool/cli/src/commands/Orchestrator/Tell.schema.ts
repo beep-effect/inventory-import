@@ -4,7 +4,7 @@
  *
  * **Details**
  *
- * Must not break: a job is told once. The kept line is what makes it so, and it holds the job's id, its pull request,
+ * Must not break: a recorded job is never repeated. The kept line is what makes it so, and it holds the job's id, its pull request,
  * its name and two instants, never a log line or a path. A message goes only to a thread that `orchestrator route`
  * finds for the pull request; nothing here names a thread of its own.
  *
@@ -51,6 +51,7 @@ const saidKey = S.String.pipe(S.annotateKey({ description: "What the T3 CLI or G
 export class FailedJob extends S.Opaque<FailedJob, { readonly brand: unique symbol }>()(
   S.Struct({
     pull: pullKey,
+    head: S.NonEmptyString.annotateKey({ description: "The commit checked by the failed run" }),
     workflow: S.String.pipe(S.annotateKey({ description: "The workflow the job is a job of" })),
     file: S.String.pipe(S.annotateKey({ description: "The workflow's file; empty when GitHub does not name it" })),
     runId: S.Int.pipe(S.annotateKey({ description: "The workflow run the job is in" })),
@@ -69,6 +70,7 @@ export declare namespace FailedJob {
    */
   export interface Encoded {
     readonly pull: number
+    readonly head: string
     readonly workflow: string
     readonly file: string
     readonly runId: number
@@ -218,14 +220,15 @@ export declare namespace ToldJob {
  *
  * **Details**
  *
- * `Sent` when the T3 CLI took it for an owner's thread; `Drafted` when a dry run wrote it and sent nothing; `SendFailed` when it did not, and the jobs are tried again on
- * the next pass; `Unreachable` when `orchestrator route` found no T3 thread for the pull request, with what it found
- * in words.
+ * `Skipped` when the pull request closed or changed head. `Sent` when the T3 CLI took the message and `Drafted`
+ * when a dry run wrote it. `SendFailed` names a thread that deferred the pull request or a failed lookup or send.
+ * Those jobs can be retried until they age out. `Unreachable` means the route found no T3 thread.
  *
  * @see {@link TellDelivery.Encoded} for the cases tagged `Sent` and `Drafted` among others
  * @category models
  */
 export const TellDelivery = S.TaggedUnion({
+  Skipped: { pull: pullKey, threadId: threadKey, jobs: jobsKey, said: saidKey },
   Sent: { pull: pullKey, threadId: threadKey, jobs: jobsKey },
   Drafted: {
     pull: pullKey,
@@ -251,6 +254,13 @@ export declare namespace TellDelivery {
    * @category models
    */
   export type Encoded =
+    | {
+        readonly _tag: "Skipped"
+        readonly pull: number
+        readonly threadId: string
+        readonly jobs: ReadonlyArray<number>
+        readonly said: string
+      }
     | { readonly _tag: "Sent"; readonly pull: number; readonly threadId: string; readonly jobs: ReadonlyArray<number> }
     | {
         readonly _tag: "Drafted"
@@ -346,7 +356,7 @@ export declare namespace ToldEntry {
  *
  * `Elsewhere` when this machine is not the one the role's holder runs on, so another machine's timer tells;
  * `NoHolder` when the record names nobody; `RecordUnread` when it could not be read; `Ran` otherwise, with each
- * message and the failed jobs left for the next pass because a pass reads a bounded number of logs.
+ * delivery outcome and a count of new jobs whose logs were deferred, over budget or unreadable.
  *
  * @see {@link OrchestratorTell.Encoded} for the cases tagged `Elsewhere` and `NoHolder` among others
  * @category models
@@ -360,9 +370,11 @@ export const OrchestratorTell = S.TaggedUnion({
   RecordUnread: { said: saidKey },
   Ran: {
     at: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the pass read GitHub" })),
-    deliveries: S.Array(TellDelivery).pipe(S.annotateKey({ description: "One per pull request with new red jobs" })),
+    deliveries: S.Array(TellDelivery).pipe(
+      S.annotateKey({ description: "Delivery outcomes and the threads that deferred a pull request" })
+    ),
     waiting: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
-      S.annotateKey({ description: "New red jobs left for the next pass, over its reads of logs" })
+      S.annotateKey({ description: "New red jobs whose logs were deferred, over budget or unreadable" })
     )
   }
 }).pipe($I.annotate("OrchestratorTell", { description: "What one pass of orchestrator tell did" }))

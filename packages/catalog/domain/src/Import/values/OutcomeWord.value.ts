@@ -46,6 +46,8 @@ export const outcomeWord: (outcome: ReviewOutcome) => OutcomeWordText = ReviewOu
  *
  * An outcome word read as the review's outcome, and an outcome written as its word.
  *
+ * @see {@link OutcomeWord.Encoded} for the input alternatives including `"ready"` and `"needs_a_decision"`
+ * @see {@link ReviewOutcome} for the decoded review outcome
  * @category models
  */
 export const OutcomeWord = OutcomeWordText.pipe(
@@ -72,6 +74,7 @@ export declare namespace OutcomeWord {
   /**
    * The `OutcomeWord` shape as it is encoded.
    *
+   * @see {@link OutcomeWord} for the schema that distinguishes the cases including `"ready"` and `"needs_a_decision"`
    * @category models
    */
   export type Encoded = "ready" | "needs_a_decision" | "cannot_import" | "left_out" | "already_there"

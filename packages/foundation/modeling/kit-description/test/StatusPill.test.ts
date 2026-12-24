@@ -1,5 +1,5 @@
 /**
- * The label supplied to {@link statusPillWithLabel} survives a round trip through {@link ComponentDescription}.
+ * {@link ComponentDescription} encodes the label supplied to {@link statusPillWithLabel} as a `Label` entry.
  *
  * @packageDocumentation
  */

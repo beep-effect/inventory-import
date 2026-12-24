@@ -29,6 +29,7 @@ import { DraftStanding } from "./DraftStanding.value.ts"
 /**
  * The typed action notice stored alongside a draft decision or history entry.
  *
+ * @see {@link recordedNoticeField.Encoded} for the `ActionNotice.Encoded` input for recordedNoticeField
  * @category models
  */
 export const recordedNoticeField = ActionNotice.pipe(
@@ -45,6 +46,7 @@ export declare namespace recordedNoticeField {
   /**
    * The action notice stored when a draft decision carries one.
    *
+   * @see {@link recordedNoticeField} for the schema that checks the `ActionNotice.Encoded` input for recordedNoticeField
    * @category models
    */
   export type Encoded = ActionNotice.Encoded
@@ -67,6 +69,7 @@ export declare namespace recordedNoticeField {
  * - `Counted`: the import counted `change`; `group` when it counted an act on a group, whose rows come on the group.
  * - `Stood`: where the import stood from `change` on.
  *
+ * @see {@link DraftFact.Encoded} for the input alternatives including `Matched.Encoded` and `Own.Encoded`
  * @category models
  */
 export const DraftFact = S.TaggedUnion({
@@ -312,6 +315,7 @@ export declare namespace DraftFact {
   /**
    * The `DraftFact` shape as it is encoded.
    *
+   * @see {@link DraftFact} for the schema that distinguishes the cases including `Matched.Encoded` and `Own.Encoded`
    * @category models
    */
   export type Encoded = Matched.Encoded | Own.Encoded | Group.Encoded | Undone.Encoded | Counted.Encoded | Stood.Encoded

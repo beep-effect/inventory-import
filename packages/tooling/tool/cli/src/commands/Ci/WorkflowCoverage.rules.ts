@@ -11,7 +11,7 @@ import * as Str from "effect/String"
 
 import { isMap, isSeq, parseDocument } from "yaml"
 
-import type { Partition, PlanEvent } from "../Check/CiPartition.schema.ts"
+import type { LawsShard, Partition, PlanEvent } from "../Check/CiPartition.schema.ts"
 import { PartitionWork } from "../Check/CiPartition.schema.ts"
 import { jobOf } from "../Check/CiPlan.rules.ts"
 
@@ -28,6 +28,23 @@ export const fleetRevision = ({ event, ref }: { readonly event: PlanEvent; reado
 
 const verified = (condition: string) => `\${{ !cancelled() && steps.verified.outcome == 'success' && ${condition} }}`
 
+// Root shards share a step that forwards the complete matrix selection. Documentation runs on its own.
+const coversLaw = ({
+  shard,
+  named,
+  run,
+  condition
+}: {
+  readonly shard: LawsShard
+  readonly named: string
+  readonly run: string
+  readonly condition: unknown
+}): boolean =>
+  shard === "Root"
+    ? condition === verified("!contains(matrix.partitions, 'laws-documentation')") &&
+      Str.includes("check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }}")(run)
+    : condition === verified(named) && Str.includes("check laws --shard documentation")(run)
+
 /** Only a work step counts. A cache restore, an upload or a verification of the plan cannot cover a row. */
 const covers = ({
   partition,
@@ -40,10 +57,7 @@ const covers = ({
 }): boolean => {
   const named = `contains(matrix.partitions, '${partition.id}')`
   if (PartitionWork.guards.Laws(partition.work)) {
-    return partition.work.shard === "Root"
-      ? condition === verified("!contains(matrix.partitions, 'laws-documentation')") &&
-          Str.includes("check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }}")(run)
-      : condition === verified(named) && Str.includes("check laws --shard documentation")(run)
+    return coversLaw({ shard: partition.work.shard, named, run, condition })
   }
   if (partition.id === "reason") return condition === undefined && Str.includes("turbo run reason ")(run)
   if (

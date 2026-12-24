@@ -10,12 +10,11 @@
 import * as BunSocket from "@effect/platform-bun/BunSocket"
 import * as BunSocketServer from "@effect/platform-bun/BunSocketServer"
 import { expect, layer } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -99,14 +98,19 @@ const services = Layer.mergeAll(
 
 layer(services)("vendor alchemy check", (it) => {
   it.effect(
-    "says the one sentence for a consistent pin",
+    "checks the workspace pin independently of the scratchpad’s own install",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       RepoError,
       AlchemyRegistry | Deflate | Digest.Digest | RefusingProxy
     > {
-      const { exit, said } = yield* checked({})
-      expect(Result.isSuccess(exit)).toBe(true)
+      const { exit, said } = yield* checked({
+        "scratchpad/package.json": json({
+          name: "scratch",
+          dependencies: { "@alchemy.run/sql": "file:vendor/sql.tgz" }
+        })
+      })
+      assertSuccess(exit, undefined)
       expect(said).toEqual([
         "  1 files of commit 449ba5c match sources.json; the overrides, the workspaces and the README agree; bun.lock names 1 of them by its file's hash and nothing by pkg.alchemy.run."
       ])
@@ -120,12 +124,18 @@ layer(services)("vendor alchemy check", (it) => {
       RepoError,
       AlchemyRegistry | Deflate | Digest.Digest | RefusingProxy
     > {
-      const { exit, said } = yield* checked({ "vendor/alchemy/stray.tgz": "y" })
+      const { exit, said } = yield* checked({
+        "vendor/alchemy/stray.tgz": "y",
+        "packages/a/package.json": json({ name: "a", dependencies: { "@alchemy.run/sql": "1.0.0" } })
+      })
       assertFailure(
         exit,
-        RepoError.make({ path: "vendor/alchemy", message: "The pin is not consistent: 1 thing(s) wrong." })
+        RepoError.make({ path: "vendor/alchemy", message: "The pin is not consistent: 2 thing(s) wrong." })
       )
-      expect(said).toEqual(["  wrong: vendor/alchemy/stray.tgz: a file sources.json does not list"])
+      expect(said).toEqual([
+        "  wrong: vendor/alchemy/stray.tgz: a file sources.json does not list",
+        "  wrong: packages/a/package.json: asks for @alchemy.run/sql 1.0.0, not 2.0.0-449ba5c"
+      ])
     })
   )
 })

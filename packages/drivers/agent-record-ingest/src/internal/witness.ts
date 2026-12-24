@@ -47,9 +47,9 @@ const digest = Effect.fn("witness.readerDigest")(function* (
 })
 
 /**
- * Store readers separately and recheck their linked writer enrollment on every request.
+ * Store reader grants separately. Each read checks that the linked writer is still enrolled for the repository.
  *
- * @see {@link authorizeCredential} for the credential check before a read
+ * @see {@link authorizeCredential} for the admin credential check when issuing or revoking a reader grant
  * @category layers
  */
 export const witnessHandlers = (env: IngestBindings) => {

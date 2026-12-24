@@ -51,6 +51,28 @@ import {
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Which seed files this database imports, in order
+ *
+ * **Details**
+ *
+ * During personal development the persistent stacks and the offline preview have no seed operator.
+ * They link the accounts after both seed files have run. Ordinary disposable stacks use the signed-in seed.
+ *
+ * @category getters
+ */
+export const databaseSeedFiles = (input: {
+  readonly plan: StagePlan
+  readonly dev: boolean
+  readonly kept: boolean
+  readonly offlinePreview: boolean
+}): ReadonlyArray<string> => {
+  const files = A.map(input.plan.seeds, (seed) => `${seed}.sql`)
+  return StagePlan.guards.Personal(input.plan) && input.dev && (input.kept || input.offlinePreview)
+    ? A.append(files, "local-memberships.sql")
+    : files
+}
+
+/**
  * The environment key holding the preview access list.
  *
  * @category constants
@@ -76,8 +98,9 @@ export { testPasswordOf } from "./Stage.schema.ts"
  *
  * **Details**
  *
- * The stage name is none of: `prod`, `staging`, `auth-access`, `auth-integration`, `pr-<number>`, `test_<user>`, `dev_<user>`.
+ * The name matches none of the six named schemas in {@link StageName} or the additional `auth-access` literal.
  *
+ * @see {@link UnknownStage.Encoded} for the error tag and rejected stage name
  * @category errors
  */
 export class UnknownStage extends S.TaggedError<UnknownStage, { readonly brand: unique symbol }>($I.id("UnknownStage"))(
@@ -95,6 +118,7 @@ export declare namespace UnknownStage {
   /**
    * The encoded form accepted by the `UnknownStage` schema, with `stage`.
    *
+   * @see {@link UnknownStage} for the schema that checks the error tag and rejected stage name
    * @category models
    */
   export interface Encoded {
@@ -194,8 +218,9 @@ export const anyPreviewStage = "pr-<number>"
  *
  * **Details**
  *
- * Every preview at once, as the repository's stack names it when it writes the settings they share.
+ * The stack uses {@link anyPreviewStage} to name every preview when it writes shared settings.
  *
+ * @see {@link EveryPreview.Encoded} for the literal `pr-<number>` shared by all previews
  * @category models
  */
 // literal-case: the shared preview stage name used to report deploy settings
@@ -211,6 +236,7 @@ export declare namespace EveryPreview {
   /**
    * The label for a setting shared by all numbered previews.
    *
+   * @see {@link EveryPreview} for the schema that checks the literal `pr-<number>` shared by all previews
    * @category models
    */
   // literal-case: the shared preview stage name used to report deploy settings
@@ -222,9 +248,9 @@ export declare namespace EveryPreview {
  *
  * **Details**
  *
- * The stage a refusal about a preview's settings names: one stage, or every preview when the repository's stack
- * writes their shared settings.
+ * A refusal names a single {@link StageName} or uses {@link EveryPreview} for a shared setting.
  *
+ * @see {@link PreviewSettingStage.Encoded} for the individual stage names and the shared preview label
  * @category models
  */
 export const PreviewSettingStage = S.Union([StageName, EveryPreview]).pipe(
@@ -237,6 +263,7 @@ export declare namespace PreviewSettingStage {
   /**
    * The encoded form accepted by the `PreviewSettingStage` schema.
    *
+   * @see {@link PreviewSettingStage} for the schema that checks the individual stage names and the shared preview label
    * @category models
    */
   export type Encoded = StageName.Encoded | EveryPreview.Encoded
@@ -250,6 +277,7 @@ export declare namespace PreviewSettingStage {
  * Carries the stage being deployed, which may be staging, and the variable that should hold the password. The message
  * points to `op.env.local` for staging or `op.env` for a preview.
  *
+ * @see {@link MissingPreviewPassword.Encoded} for the error tag, stage and password variable name
  * @category errors
  */
 export class MissingPreviewPassword extends S.TaggedError<MissingPreviewPassword, { readonly brand: unique symbol }>(
@@ -282,6 +310,7 @@ export declare namespace MissingPreviewPassword {
   /**
    * The encoded form accepted by the `MissingPreviewPassword` schema, with `stage`, `variable`.
    *
+   * @see {@link MissingPreviewPassword} for the schema that checks the error tag, stage and password variable name
    * @category models
    */
   export interface Encoded {
@@ -395,6 +424,7 @@ export const localWorkerName = (input: {
  * The repository's stack deployed with no sign-up list for production. Stopped: writing none, or `closed` in its
  * place, would close production to everyone on a run again that only lost the line.
  *
+ * @see {@link MissingSignUpList.Encoded} for the error tag and invitation list variable name
  * @category errors
  */
 export class MissingSignUpList extends S.TaggedError<MissingSignUpList, { readonly brand: unique symbol }>(
@@ -421,6 +451,7 @@ export declare namespace MissingSignUpList {
   /**
    * The encoded form accepted by the `MissingSignUpList` schema, with `variable`.
    *
+   * @see {@link MissingSignUpList} for the schema that checks the error tag and invitation list variable name
    * @category models
    */
   export interface Encoded {
@@ -456,6 +487,7 @@ export const givenSignUpList = <List>(given: O.Option<List>): Result.Result<List
  *
  * Why a preview has no list of who may open it: the variable is unset, or what it holds is no list of emails.
  *
+ * @see {@link AccessRefusal.Encoded} for the `Unset` and `Unreadable` alternatives
  * @category models
  */
 export const AccessRefusal = LiteralKit(["Unset", "Unreadable"]).pipe(
@@ -468,6 +500,7 @@ export declare namespace AccessRefusal {
   /**
    * `AccessRefusal` encodes as `"Unset"` or `"Unreadable"`.
    *
+   * @see {@link AccessRefusal} for the schema that checks the `Unset` and `Unreadable` alternatives
    * @category models
    */
   export type Encoded = "Unset" | "Unreadable"
@@ -478,9 +511,10 @@ export declare namespace AccessRefusal {
  *
  * **Details**
  *
- * A preview deployed with no list of who may open it, or with one that is no list of emails. Stopped: a preview
- * without its gate would answer anyone with the shared test password.
+ * The {@link AccessRefusal} distinguishes a missing variable from an invalid email list. Deployment stops because
+ * a preview without its gate would answer anyone with the shared test password.
  *
+ * @see {@link MissingPreviewAccess.Encoded} for the error tag, stage, variable and reason
  * @category errors
  */
 export class MissingPreviewAccess extends S.TaggedError<MissingPreviewAccess, { readonly brand: unique symbol }>(
@@ -516,6 +550,7 @@ export declare namespace MissingPreviewAccess {
   /**
    * The encoded form accepted by the `MissingPreviewAccess` schema, with `stage`, `variable`, `reason`.
    *
+   * @see {@link MissingPreviewAccess} for the schema that checks the error tag, stage, variable and reason
    * @category models
    */
   export interface Encoded {
@@ -606,9 +641,10 @@ export const givenPreviewAccess = (
  *
  * **Details**
  *
- * A stage's collector address that is not an `https` address. Stopped: Cloudflare would refuse it at the deploy, or
- * send a stage's traces somewhere a typing mistake names.
+ * The setting failed the {@link CollectorAddress} check. Deployment stops before Cloudflare can reject the URL
+ * or send traces to an unintended destination.
  *
+ * @see {@link UnreadableCollector.Encoded} for the error tag, stage and collector variable name
  * @category errors
  */
 export class UnreadableCollector extends S.TaggedError<UnreadableCollector, { readonly brand: unique symbol }>(
@@ -636,6 +672,7 @@ export declare namespace UnreadableCollector {
   /**
    * The encoded form accepted by the `UnreadableCollector` schema, with `stage`, `variable`.
    *
+   * @see {@link UnreadableCollector} for the schema that checks the error tag, stage and collector variable name
    * @category models
    */
   export interface Encoded {
@@ -758,6 +795,7 @@ export const previewAccountVariable = "PREVIEW_CLOUDFLARE_ACCOUNT_ID"
  *
  * The repository's stack was deployed without the token the previews' jobs deploy with.
  *
+ * @see {@link MissingPreviewToken.Encoded} for the error tag and token variable name
  * @category errors
  */
 export class MissingPreviewToken extends S.TaggedError<MissingPreviewToken, { readonly brand: unique symbol }>(
@@ -787,6 +825,7 @@ export declare namespace MissingPreviewToken {
   /**
    * The encoded form accepted by the `MissingPreviewToken` schema, with `variable`.
    *
+   * @see {@link MissingPreviewToken} for the schema that checks the error tag and token variable name
    * @category models
    */
   export interface Encoded {
@@ -830,6 +869,7 @@ export const withoutModelKeyFlag = "DEPLOY_WITHOUT_MODEL_KEY"
  *
  * A stage whose plan names a model key was deployed with none, and nobody said that was meant.
  *
+ * @see {@link MissingModelKey.Encoded} for the error tag, stage and model key variable name
  * @category errors
  */
 export class MissingModelKey extends S.TaggedError<MissingModelKey, { readonly brand: unique symbol }>(
@@ -859,6 +899,7 @@ export declare namespace MissingModelKey {
   /**
    * The encoded form accepted by the `MissingModelKey` schema, with `stage`, `variable`.
    *
+   * @see {@link MissingModelKey} for the schema that checks the error tag, stage and model key variable name
    * @category models
    */
   export interface Encoded {

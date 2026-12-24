@@ -28,6 +28,7 @@ class DrawnFile extends S.Opaque<DrawnFile, { readonly brand: unique symbol }>()
  *
  * Structured clone copies the file itself so the worker can read it.
  *
+ * @see {@link BrowserFile.Encoded} for the `File` input
  * @category models
  */
 export const BrowserFile = S.instanceOf(File, {
@@ -48,6 +49,7 @@ export declare namespace BrowserFile {
   /**
    * The encoded form accepted by the `BrowserFile` schema.
    *
+   * @see {@link BrowserFile} for the schema that checks the `File` input
    * @category models
    */
   export type Encoded = File

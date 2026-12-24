@@ -35,6 +35,7 @@ const storedChoices = { Keep: "Keep", Replace: "Replace", keep: "Keep", replace:
  *
  * The browser writes the current vocabulary.
  *
+ * @see {@link StoredDecision.Encoded} for input fields such as `out` and `kept`
  * @category models
  */
 export const StoredDecision = BrowserFlags.pipe(
@@ -61,6 +62,7 @@ export declare namespace StoredDecision {
   /**
    * The encoded form accepted by the `StoredDecision` schema.
    *
+   * @see {@link StoredDecision} for the schema that checks input fields such as `out` and `kept`
    * @category models
    */
   export type Encoded = {

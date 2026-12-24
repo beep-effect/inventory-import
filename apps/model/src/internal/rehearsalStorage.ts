@@ -131,6 +131,7 @@ const TableNames = S.Array(S.String).pipe(withStatics((schema) => ({ equivalence
  * A bounded snapshot of the object's KV entries, its approved SQL catalog and its tables' rows. Its encoded side is
  * what the transport seals.
  *
+ * @see {@link RehearsalStorageSnapshot.Encoded} for fields such as `bookmark` and `nativeAlarmMs`
  * @category models
  */
 export class RehearsalStorageSnapshot extends S.Opaque<RehearsalStorageSnapshot, { readonly brand: unique symbol }>()(
@@ -158,6 +159,7 @@ export declare namespace RehearsalStorageSnapshot {
   /**
    * A storage snapshot as the transport encodes it.
    *
+   * @see {@link RehearsalStorageSnapshot} for the schema that checks fields such as `bookmark` and `nativeAlarmMs`
    * @category models
    */
   export interface Encoded {

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:77275585a333ad34b22e1b4e28d4dbe98c7eef335ac2f7fba97ba6c36dfa31ce",
+  "review_key": "similar-code:review:v1:847b81bfad0bb1176fb10312eae71bb08f33e5752323159953643008f5c4de2d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "restrictedSender checks the recipient before calling sendThroughResend without an idempotency key. It reports both a blocked address and a provider failure as SignInCodeUndelivered. The shared transport configures the Resend client for one attempt and preserves provider errors. Mailer passes a key and handles IdempotencyKeyReused as a successful delivery. Folding the sign-in policy into the transport would hide the distinction Mailer needs."
+}

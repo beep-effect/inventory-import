@@ -16,7 +16,7 @@ The fixtures compare output, defer a foreign target and change a destination beh
 
 ## Step 3
 
-The [workspace gate](../../../packages/tooling/tool/cli/src/commands/Laws/DocCompanionBase.task.ts)
+The [workspace gate](https://github.com/beep-effect/inventory-import/blob/d941dab3d9477d0d0430d47b2f19b45ac1aeeceb/packages/tooling/tool/cli/src/commands/Laws/DocCompanionBase.task.ts)
 uses the repository's [comparison commit](../../../packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts).
 It runs the proposed checker twice. A detached checkout supplies the base declarations and
 their own workspace links. The current checkout supplies the proposed declarations, including

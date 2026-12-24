@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Upload reads a bounded list and Activity reads the whole history.
  *
+ * @see {@link PastImportListQuery.Encoded} for the `organizationId` and `limit` fields
  * @category models
  */
 export class PastImportListQuery extends S.Opaque<PastImportListQuery, { readonly brand: unique symbol }>()(
@@ -31,6 +32,7 @@ export declare namespace PastImportListQuery {
   /**
    * The organization ID and the bound sent to storage.
    *
+   * @see {@link PastImportListQuery} for the schema that checks the `organizationId` and `limit` fields
    * @category models
    */
   export interface Encoded {

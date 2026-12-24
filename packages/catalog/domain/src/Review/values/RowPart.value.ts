@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * `number` counts the row's items from 1 up to `maxPart`. `label` is the file's own word for the item.
  *
+ * @see {@link RowPart.Encoded} for the `number` and `label` fields
  * @category models
  */
 export class RowPart extends S.Opaque<RowPart, { readonly brand: unique symbol }>()(
@@ -30,6 +31,7 @@ export declare namespace RowPart {
   /**
    * The `RowPart` shape as it is encoded.
    *
+   * @see {@link RowPart} for the schema that checks the `number` and `label` fields
    * @category models
    */
   export interface Encoded {

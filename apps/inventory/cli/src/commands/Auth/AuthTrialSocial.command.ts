@@ -34,23 +34,14 @@ import { example } from "../../Door.data.ts"
 import { step } from "../Journey/Journey.service.ts"
 import {
   interceptRedirect,
+  launchTrialChromium,
   openBrowserContext,
   signInOnScreen,
   signOutAccountMenu,
   submitAndWaitPost,
   waitForChallenge
 } from "./TrialBrowser.task.ts"
-import {
-  decoded,
-  hasSessionCookie,
-  holds,
-  kept,
-  launchTrialChromium,
-  locationOf,
-  reviewer,
-  send,
-  trialOrigin
-} from "./TrialSite.task.ts"
+import { decoded, hasSessionCookie, holds, kept, locationOf, reviewer, send, trialOrigin } from "./TrialSite.task.ts"
 import { countUsersOnBranch, verifiedTrialBranch } from "./TrialStageDb.task.ts"
 
 const gsiClientUrl = "https://accounts.google.com/gsi/client"

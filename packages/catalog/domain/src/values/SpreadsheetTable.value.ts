@@ -25,6 +25,7 @@ import { $I } from "../internal/identity.ts"
  *
  * The two formats the importer reads. `.xls` (Excel 97-2003) is refused with a way out (`fileProblem.oldExcel`).
  *
+ * @see {@link FileKind.Encoded} for the input alternatives `"Csv"` and `"Xlsx"`
  * @category models
  */
 export const FileKind = LiteralKit(["Csv", "Xlsx"]).pipe(
@@ -37,6 +38,7 @@ export declare namespace FileKind {
   /**
    * The `FileKind` shape as it is encoded.
    *
+   * @see {@link FileKind} for the schema that distinguishes the cases `"Csv"` and `"Xlsx"`
    * @category models
    */
   export type Encoded = "Csv" | "Xlsx"
@@ -54,6 +56,7 @@ const Format = S.Union([CsvFormat, WorkbookFormat]).pipe(
  * An uploaded file read into one table: the shape the rest of the app imports from, whatever the format.
  * `rows.length` plus the blank rows, title rows and second-table rows named in `notes` accounts for every row.
  *
+ * @see {@link SpreadsheetTable.Encoded} for fields such as `fileName` and `kind`
  * @category models
  */
 export class SpreadsheetTable extends S.Opaque<SpreadsheetTable, { readonly brand: unique symbol }>()(
@@ -95,6 +98,7 @@ export declare namespace SpreadsheetTable {
   /**
    * The `SpreadsheetTable` shape as it is encoded.
    *
+   * @see {@link SpreadsheetTable} for the schema that checks fields such as `fileName` and `kind`
    * @category models
    */
   export interface Encoded {

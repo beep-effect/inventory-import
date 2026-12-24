@@ -26,6 +26,7 @@ import { InputPlace } from "./InputPlace.value.ts"
  *
  * Whose plan an `ItemsWritten` names: a confirm's, or a story's own.
  *
+ * @see {@link BatchPlanKind.Encoded} for the input alternatives `"Confirm"` and `"Story"`
  * @category models
  */
 export const BatchPlanKind = LiteralKit(["Confirm", "Story"]).pipe(
@@ -38,6 +39,7 @@ export declare namespace BatchPlanKind {
   /**
    * The `BatchPlanKind` shape as it is encoded.
    *
+   * @see {@link BatchPlanKind} for the schema that distinguishes the cases `"Confirm"` and `"Story"`
    * @category models
    */
   export type Encoded = "Confirm" | "Story"
@@ -50,6 +52,7 @@ export declare namespace BatchPlanKind {
  *
  * A confirm's plan: its command id, the key the plan was staged under.
  *
+ * @see {@link ConfirmedPlan.Encoded} for the `kind` and `id` fields
  * @category models
  */
 export class ConfirmedPlan extends S.Opaque<ConfirmedPlan, { readonly brand: unique symbol }>()(
@@ -62,6 +65,7 @@ export declare namespace ConfirmedPlan {
   /**
    * The `ConfirmedPlan` shape as it is encoded.
    *
+   * @see {@link ConfirmedPlan} for the schema that checks the `kind` and `id` fields
    * @category models
    */
   export interface Encoded {
@@ -77,6 +81,7 @@ export declare namespace ConfirmedPlan {
  *
  * A plan a story wrote under its own id: never staged, so nothing is counted from it.
  *
+ * @see {@link StoryPlan.Encoded} for the `kind` and `id` fields
  * @category models
  */
 export class StoryPlan extends S.Opaque<StoryPlan, { readonly brand: unique symbol }>()(
@@ -89,6 +94,7 @@ export declare namespace StoryPlan {
   /**
    * The `StoryPlan` shape as it is encoded.
    *
+   * @see {@link StoryPlan} for the schema that checks the `kind` and `id` fields
    * @category models
    */
   export interface Encoded {
@@ -100,6 +106,7 @@ export declare namespace StoryPlan {
 /**
  * Whose plan an `ItemsWritten` names, read with the union's own `match` and `guards`.
  *
+ * @see {@link BatchPlan.Encoded} for the input alternatives `ConfirmedPlan.Encoded` and `StoryPlan.Encoded`
  * @category models
  */
 export const BatchPlan = BatchPlanKind.mapMembers(() => Tuple.make(ConfirmedPlan, StoryPlan)).pipe(
@@ -113,6 +120,7 @@ export declare namespace BatchPlan {
   /**
    * The `BatchPlan` shape as it is encoded.
    *
+   * @see {@link BatchPlan} for the schema that distinguishes the cases `ConfirmedPlan.Encoded` and `StoryPlan.Encoded`
    * @category models
    */
   export type Encoded = ConfirmedPlan.Encoded | StoryPlan.Encoded
@@ -126,6 +134,7 @@ export declare namespace BatchPlan {
  * `ItemsWritten` as the store writes it: every row's outcome, the changed values, the counts and the line, each from
  * what the saga reports it did (`done`).
  *
+ * @see {@link BatchWritten.Encoded} for fields such as `place` and `importId`
  * @category models
  */
 export class BatchWritten extends S.Opaque<BatchWritten, { readonly brand: unique symbol }>()(
@@ -162,6 +171,7 @@ export declare namespace BatchWritten {
   /**
    * The `BatchWritten` shape as it is encoded.
    *
+   * @see {@link BatchWritten} for the schema that checks fields such as `place` and `importId`
    * @category models
    */
   export interface Encoded {

@@ -22,6 +22,7 @@ import { ConfirmKey, SourcePart, SourceRow } from "../ItemText.schema.ts"
  * row and part, and the member who confirmed it. The seed creates the item in the model from these, as that confirm
  * would have.
  *
+ * @see {@link ItemBeforeTheModel.Encoded} for fields such as `item` and `importId`
  * @category models
  */
 export class ItemBeforeTheModel extends S.Opaque<ItemBeforeTheModel, { readonly brand: unique symbol }>()(
@@ -42,6 +43,7 @@ export declare namespace ItemBeforeTheModel {
   /**
    * The `ItemBeforeTheModel` shape as it is encoded.
    *
+   * @see {@link ItemBeforeTheModel} for the schema that checks fields such as `item` and `importId`
    * @category models
    */
   export interface Encoded {
@@ -63,6 +65,7 @@ export declare namespace ItemBeforeTheModel {
  * stored the SKU since), how many kept an aisle label, and how many of its earlier copies
  * it removed from the model because the stored records no longer hold them (a take-back whose removal was missed).
  *
+ * @see {@link SeedTotals.Encoded} for fields such as `created` and `alreadyThere`
  * @category models
  */
 export class SeedTotals extends S.Opaque<SeedTotals, { readonly brand: unique symbol }>()(
@@ -81,6 +84,7 @@ export declare namespace SeedTotals {
   /**
    * The `SeedTotals` shape as it is encoded.
    *
+   * @see {@link SeedTotals} for the schema that checks fields such as `created` and `alreadyThere`
    * @category models
    */
   export interface Encoded {

@@ -112,7 +112,7 @@ const accessSite = Effect.fn("TrialStageDb.accessSite")(function* (
   const domain = yield* Workers.getSubdomain({ accountId }).pipe(
     readStage("Cloudflare could not read the account Worker address.")
   )
-  const route = yield* Workers.getScriptSubdomain({ accountId, scriptName: site }).pipe(
+  const route = yield* Workers.getLegacyScriptSubdomain({ accountId, scriptName: site }).pipe(
     readStage("Cloudflare could not read the access trial route.")
   )
   if (!route.enabled) return yield* failed("The access trial has no enabled workers.dev route.")
@@ -129,7 +129,7 @@ const hasTrialStores = ({
   databaseId,
   hyperdriveId
 }: {
-  readonly bindings: Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList
+  readonly bindings: Workers.WorkersBindingsOutput
   readonly databaseId: string
   readonly hyperdriveId: string
 }) =>
@@ -139,7 +139,7 @@ const hasTrialStores = ({
     (binding) => binding.type === "hyperdrive" && binding.name === "AUTH_DATABASE" && binding.id === hyperdriveId
   )
 
-type TrialBindings = Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList
+type TrialBindings = Workers.WorkersBindingsOutput
 
 /** Compare the two site bindings with the integration stage's test keys on the deployed Worker route. */
 const checkWidget = Effect.fn("TrialStageDb.checkWidget")(function* ({
@@ -196,7 +196,7 @@ const checkWorkers = Effect.fn("TrialStageDb.checkWorkers")(function* ({
   readonly resendFrom: O.Option<Redacted.Redacted<string>>
 }): Effect.fn.Return<string, CommandFailed | Config.ConfigError, CfCredentials | HttpClient.HttpClient> {
   const bindingsFor = (scriptName: string) =>
-    Workers.getScriptScriptAndVersionSetting({ accountId, scriptName }).pipe(
+    Workers.getLegacyScriptAndVersionSettings({ accountId, scriptName }).pipe(
       readStage("Cloudflare could not read the Worker bindings."),
       Effect.map((settings) => O.fromNullishOr(settings.bindings).pipe(O.getOrElse((): TrialBindings => [])))
     )
@@ -209,7 +209,7 @@ const checkWorkers = Effect.fn("TrialStageDb.checkWorkers")(function* ({
   const modelBindings = yield* bindingsFor(model.value.service)
   if (!A.every([siteBindings, modelBindings], (bindings) => hasTrialStores({ bindings, databaseId, hyperdriveId })))
     return yield* failed("The two Workers must bind the same stage roster and Hyperdrive.")
-  const route = yield* Workers.getScriptSubdomain({ accountId, scriptName: model.value.service }).pipe(
+  const route = yield* Workers.getLegacyScriptSubdomain({ accountId, scriptName: model.value.service }).pipe(
     readStage("Cloudflare could not confirm the private model route.")
   )
   if (route.enabled) return yield* failed("The integration model must remain private.")
@@ -276,7 +276,7 @@ const checkBranch = Effect.fn("TrialStageDb.checkBranch")(function* (
 ): Effect.fn.Return<Redacted.Redacted<string>, CommandFailed, CfCredentials | NeonCredentials | HttpClient.HttpClient> {
   yield* verifyAncestry(ids)
   const { projectId, branchId, accountId, hyperdriveId } = ids
-  const hd = yield* Hyperdrive.getConfig({ accountId, hyperdriveId }).pipe(
+  const hd = yield* Hyperdrive.getHyperdrive({ accountId, hyperdriveId }).pipe(
     readStage("Cloudflare could not read the Hyperdrive configuration.")
   )
   const connection = yield* Neon.getConnectionURI({
@@ -477,7 +477,7 @@ export const confirmTrialD1Database = Effect.fn("TrialStageDb.confirmTrialD1Data
   readonly accountId: string
   readonly databaseId: string
 }): Effect.fn.Return<void, CommandFailed, CfCredentials | HttpClient.HttpClient> {
-  const roster = yield* D1.getDatabase({ accountId: input.accountId, databaseId: input.databaseId }).pipe(
+  const roster = yield* D1.getD1({ accountId: input.accountId, databaseId: input.databaseId }).pipe(
     readStage("Could not read the deployed D1 roster.")
   )
   if (roster.uuid !== input.databaseId) return yield* failed("The D1 roster does not match the deployment.")

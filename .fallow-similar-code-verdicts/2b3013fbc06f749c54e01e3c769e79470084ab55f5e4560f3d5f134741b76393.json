@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2b3013fbc06f749c54e01e3c769e79470084ab55f5e4560f3d5f134741b76393",
+  "review_key": "similar-code:review:v1:e15923981fbe4f014448a40ad20662ccbd35e7c394d15d1caf3971041a0b5b23",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lookupSeeing records which headers the model gateway forwarded and recognizes a fixed test cookie. The site lookup validates real sessions, operators and grants. Using that adapter as the spy would remove the independent observation of forwarded headers."
+}

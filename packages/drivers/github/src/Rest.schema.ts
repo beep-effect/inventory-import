@@ -63,6 +63,7 @@ const RestRequestHeaders = S.declare((u: unknown): u is RequestHeaders => P.isOb
  * RequestExtras.make({ mediaType: { format: "raw" } }).mediaType?.format // => "raw"
  * ```
  *
+ * @see {@link RequestExtras.Encoded} for the `baseUrl`, `headers` and `mediaType` fields
  * @category models
  */
 export class RequestExtras extends S.Opaque<RequestExtras, { readonly brand: unique symbol }>()(
@@ -90,6 +91,7 @@ export declare namespace RequestExtras {
    * {@link RequestExtras} as it is encoded: the plain, unbranded extras shape every route's parameters accept, so a
    * caller can write them in an object literal.
    *
+   * @see {@link RequestExtras} for the schema that checks the `baseUrl`, `headers` and `mediaType` fields
    * @category models
    */
   export interface Encoded {
@@ -185,6 +187,7 @@ export type Item<R extends PaginatingRoute> =
  * PageOptions.make({ perPage: 25, maxPages: 2 }).maxPages // => 2
  * ```
  *
+ * @see {@link PageOptions.Encoded} for the `perPage` and `maxPages` fields
  * @category models
  */
 export class PageOptions extends S.Opaque<PageOptions, { readonly brand: unique symbol }>()(
@@ -242,6 +245,7 @@ export declare namespace PageOptions {
   /**
    * {@link PageOptions} as it is encoded.
    *
+   * @see {@link PageOptions} for the schema that checks the `perPage` and `maxPages` fields
    * @category models
    */
   export interface Encoded {
@@ -268,6 +272,7 @@ export declare namespace PageOptions {
  * FetchFunction.is("https://api.github.com") // => false
  * ```
  *
+ * @see {@link FetchFunction.Encoded} for the function supplied in place of the global fetch
  * @category models
  */
 export const FetchFunction = S.declare((u: unknown): u is typeof globalThis.fetch => P.isFunction(u)).pipe(
@@ -288,6 +293,7 @@ export declare namespace FetchFunction {
   /**
    * {@link FetchFunction} as it is encoded: the function itself.
    *
+   * @see {@link FetchFunction} for the predicate that checks whether the supplied value is a function
    * @category models
    */
   export interface Encoded extends Global {}
@@ -312,6 +318,7 @@ export declare namespace FetchFunction {
  * R.keys(RequestSettings.fields) // => ["baseUrl", "fetch", "userAgent", "budgetLabel"]
  * ```
  *
+ * @see {@link RequestSettings.Encoded} for the `baseUrl`, `fetch`, `userAgent` and `budgetLabel` fields
  * @category models
  */
 export class RequestSettings extends S.Opaque<RequestSettings, { readonly brand: unique symbol }>()(
@@ -339,6 +346,7 @@ export declare namespace RequestSettings {
   /**
    * {@link RequestSettings} as it is encoded: the plain settings an options record spreads.
    *
+   * @see {@link RequestSettings} for the schema that checks the `baseUrl`, `fetch`, `userAgent` and `budgetLabel` fields
    * @category models
    */
   export interface Encoded {

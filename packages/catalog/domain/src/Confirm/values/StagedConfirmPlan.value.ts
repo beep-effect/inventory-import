@@ -21,6 +21,7 @@ import { StagedReplacement } from "./StagedReplacement.value.ts"
  *
  * The immutable first plan for a press. The import id is held in `plan.draft`.
  *
+ * @see {@link StagedConfirmPlan.Encoded} for fields such as `commandId` and `seen`
  * @category models
  */
 export class StagedConfirmPlan extends S.Opaque<StagedConfirmPlan, { readonly brand: unique symbol }>()(
@@ -44,6 +45,7 @@ export declare namespace StagedConfirmPlan {
   /**
    * The `StagedConfirmPlan` shape as it is encoded.
    *
+   * @see {@link StagedConfirmPlan} for the schema that checks fields such as `commandId` and `seen`
    * @category models
    */
   export interface Encoded {

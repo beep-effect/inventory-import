@@ -18,8 +18,9 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
+ * Each entry in the chunk is a {@link StagedRow}.
  *
- *
+ * @see {@link StagedRows.Encoded} for the list of staged rows in one chunk
  * @category models
  */
 export const StagedRows = S.Array(StagedRow).pipe(
@@ -35,6 +36,7 @@ export declare namespace StagedRows {
   /**
    * The encoded form accepted by the `StagedRows` schema.
    *
+   * @see {@link StagedRows} for the schema that checks the list of staged rows in one chunk
    * @category models
    */
   export type Encoded = ReadonlyArray<StagedRow.Encoded>

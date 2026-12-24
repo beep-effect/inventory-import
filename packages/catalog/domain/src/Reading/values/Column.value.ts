@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A column of the table, named by the header row. Columns are positions; two may share a name.
  *
+ * @see {@link Column.Encoded} for fields such as `index` and `letter`
  * @category models
  */
 export class Column extends S.Opaque<Column, { readonly brand: unique symbol }>()(
@@ -39,6 +40,7 @@ export declare namespace Column {
   /**
    * The `Column` shape as it is encoded.
    *
+   * @see {@link Column} for the schema that checks fields such as `index` and `letter`
    * @category models
    */
   export interface Encoded {

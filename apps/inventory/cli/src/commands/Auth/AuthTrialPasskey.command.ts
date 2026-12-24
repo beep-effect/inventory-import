@@ -33,14 +33,19 @@ import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { step } from "../Journey/Journey.service.ts"
-import { leaveSecurity, openSecurity, signInOnScreen, signOutAccountMenu } from "./TrialBrowser.task.ts"
+import {
+  launchTrialChromium,
+  leaveSecurity,
+  openSecurity,
+  signInOnScreen,
+  signOutAccountMenu
+} from "./TrialBrowser.task.ts"
 import {
   decoded,
   failed,
   hasSessionCookie,
   holds,
   kept,
-  launchTrialChromium,
   refusalOf,
   reviewer,
   send,

@@ -62,9 +62,10 @@ import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
  *
  * **Details**
  *
- * What D1 keeps beside a row in its `createdAt` and `revision` columns: the date the create carries, or else its commit time, and 1 as the create
- * made it, one more for each replace, restore and edit.
+ * What D1 keeps beside a row in its `createdAt` and `revision` columns: the date the create carries, or else its
+ * commit time, and 1 as the create made it, one more for each replace, restore and edit.
  *
+ * @see {@link RowStanding.Encoded} for the `createdAt` and `revision` fields
  * @category models
  */
 export class RowStanding extends S.Opaque<RowStanding, { readonly brand: unique symbol }>()(
@@ -85,6 +86,7 @@ export declare namespace RowStanding {
   /**
    * The `RowStanding` shape as it is encoded.
    *
+   * @see {@link RowStanding} for the schema that checks the `createdAt` and `revision` fields
    * @category models
    */
   export interface Encoded {

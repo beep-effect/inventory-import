@@ -22,6 +22,7 @@ import { QueuedCommand } from "./QueuedCommand.value.ts"
  *
  * The command and request id a tab keeps together for a single review press.
  *
+ * @see {@link QueuedReviewAct.Encoded} for fields such as `commandId` and `originTab`
  * @category models
  */
 export class QueuedReviewAct extends S.Opaque<QueuedReviewAct, { readonly brand: unique symbol }>()(
@@ -50,6 +51,7 @@ export declare namespace QueuedReviewAct {
   /**
    * The encoded form accepted by the `QueuedReviewAct` schema.
    *
+   * @see {@link QueuedReviewAct} for the schema that checks fields such as `commandId` and `originTab`
    * @category models
    */
   export interface Encoded {

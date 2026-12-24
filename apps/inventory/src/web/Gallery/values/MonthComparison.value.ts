@@ -19,6 +19,7 @@ import { $I } from "../../../internal/identity.ts"
  *
  * Comparison text only: the reviewed cell keeps its original spelling in the row and its reason.
  *
+ * @see {@link MonthComparison.Encoded} for the stock cell text before trimming
  * @category models
  */
 export const MonthComparison = S.Trim.pipe(
@@ -40,6 +41,7 @@ export declare namespace MonthComparison {
   /**
    * The original text of a monthly stock cell.
    *
+   * @see {@link MonthComparison} for the schema that trims the stock cell text
    * @category models
    */
   export type Encoded = string

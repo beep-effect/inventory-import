@@ -22,6 +22,7 @@ import { $I } from "../../internal/identity.ts"
  * match changes no row) and the accepts the server took back because their column was matched again. Where the import
  * had not changed but a stored item the confirm compares with had, the server's sentence naming it (`said`).
  *
+ * @see {@link HeldBack.Encoded} for fields such as `read` and `apart`
  * @category models
  */
 export class HeldBack extends S.Opaque<HeldBack, { readonly brand: unique symbol }>()(
@@ -50,6 +51,7 @@ export declare namespace HeldBack {
   /**
    * The encoded form accepted by the `HeldBack` schema.
    *
+   * @see {@link HeldBack} for the schema that checks fields such as `read` and `apart`
    * @category models
    */
   export interface Encoded {

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:55769a17a48a9529701c4f920d4c98b45b1305192efbb5b672b1afab0149eaae",
+  "review_key": "similar-code:review:v1:4ede8293b35986bf0304394111ba0081f35b8e99c7cf7f49cf0a78720b8f47aa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "storageUnreachable always logs a generic warning with Span.errorType and app.storage.during, then creates a new StorageUnavailable. It accepts neither a bounded Worker diagnosis nor a step name. workerFailed preserves an existing refusal without logging again and records the step and safe diagnosis for other failures."
+}

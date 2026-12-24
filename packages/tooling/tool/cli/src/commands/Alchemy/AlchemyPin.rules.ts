@@ -64,6 +64,9 @@ export const roots: ReadonlyArray<string> = [
   "alchemy",
   "@alchemy.run/domain",
   "@alchemy.run/cloudflare",
+  "@alchemy.run/git",
+  // Git exports its S3 store from the root, so its declarations need AWS even though the peer is optional.
+  "@alchemy.run/aws",
   "@alchemy.run/github",
   "@alchemy.run/1password",
   "@alchemy.run/better-auth",
@@ -801,7 +804,7 @@ export interface PinState {
   readonly kept: ReadonlyArray<KeptFile>
   /** The root's manifest, as `json.loads` read it. */
   readonly root: unknown
-  /** Every other manifest git lists, from the root, in git's order. */
+  /** Workspace manifests matched by the root's globs, in git's order. */
   readonly workspaces: ReadonlyArray<{ readonly path: string; readonly manifest: unknown }>
   readonly lock: string
   readonly readme: string

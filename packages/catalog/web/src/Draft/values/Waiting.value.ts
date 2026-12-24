@@ -22,6 +22,7 @@ import { Side } from "./Side.value.ts"
  * back as they were. `confirms`: how many confirms the import had in the picture they were decided over, none when that
  * is not known. `leftOver`: decisions left over by an import that was closed, kept only until the result has named them.
  *
+ * @see {@link Waiting.Encoded} for fields such as `rows` and `lines`
  * @category models
  */
 export class Waiting extends S.Opaque<Waiting, { readonly brand: unique symbol }>()(
@@ -36,6 +37,7 @@ export declare namespace Waiting {
   /**
    * The encoded form accepted by the `Waiting` schema.
    *
+   * @see {@link Waiting} for the schema that checks fields such as `rows` and `lines`
    * @category models
    */
   export interface Encoded {

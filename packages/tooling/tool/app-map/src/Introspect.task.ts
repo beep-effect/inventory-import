@@ -30,6 +30,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * Introspection was not attempted, or its record could not be kept; the message holds no secret
  *
+ * @see {@link IntrospectError.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class IntrospectError extends S.TaggedError<IntrospectError, { readonly brand: unique symbol }>(
@@ -230,6 +231,7 @@ export declare namespace IntrospectError {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link IntrospectError} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

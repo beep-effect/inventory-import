@@ -30,7 +30,7 @@
     "@beep/doc-model": "workspace:*",
     "@inventory/ui": "workspace:*",
     "effect": "catalog:",
-    "shiki": "^4.7.0"
+    "shiki": "^4.8.2"
   },
   "devDependencies": {
     "@beep/system-chrome": "workspace:*",

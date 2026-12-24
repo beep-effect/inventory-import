@@ -120,6 +120,7 @@ const WriteFields = S.declare(isWrite).pipe(
  *
  * One confirm, as it is written: its plan, the ids its new items take, and its audit line, in one atomic batch.
  *
+ * @see {@link ConfirmWrite.Encoded} for fields such as `draft` and `fileName`
  * @category models
  */
 export class ConfirmWrite extends S.Opaque<ConfirmWrite, { readonly brand: unique symbol }>()(
@@ -139,6 +140,7 @@ export declare namespace ConfirmWrite {
   /**
    * The `ConfirmWrite` shape as it is encoded.
    *
+   * @see {@link ConfirmWrite} for the schema that checks fields such as `draft` and `fileName`
    * @category models
    */
   export interface Encoded {

@@ -25,6 +25,7 @@ import { $I } from "../../internal/identity.ts"
  * is the matcher's name as the match recorded it at the press (the one `ImportReview.namesByChange` reads); for a match
  * that recorded none, the member record's name when the line is written, or "A former member".
  *
+ * @see {@link DraftMatchActivity.Encoded} for fields such as `fact` and `kind`
  * @category models
  */
 export class DraftMatchActivity extends S.Opaque<DraftMatchActivity, { readonly brand: unique symbol }>()(
@@ -60,6 +61,7 @@ export declare namespace DraftMatchActivity {
   /**
    * The `DraftMatchActivity` shape as it is encoded.
    *
+   * @see {@link DraftMatchActivity} for the schema that checks fields such as `fact` and `kind`
    * @category models
    */
   export interface Encoded {

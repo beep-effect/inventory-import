@@ -55,6 +55,7 @@ export const docsPath = `${apiPrefix}/docs` as const
  *
  * One step of the model plan: a provider, the model asked first, and the models that provider falls back to.
  *
+ * @see {@link AiRoute.Encoded} for the `provider`, `model` and `fallbackModels` fields
  * @category models
  */
 export class AiRoute extends S.Opaque<AiRoute, { readonly brand: unique symbol }>()(
@@ -71,6 +72,7 @@ export declare namespace AiRoute {
   /**
    * The encoded form of `AiRoute`.
    *
+   * @see {@link AiRoute} for the schema that checks the `provider`, `model` and `fallbackModels` fields
    * @category models
    */
   export interface Encoded {
@@ -87,6 +89,7 @@ export declare namespace AiRoute {
  *
  * Whether a language model can be used right now, and in which order the server will try them.
  *
+ * @see {@link AiStatus.Encoded} for fields such as `available` and `provider`
  * @category models
  */
 export class AiStatus extends S.Opaque<AiStatus, { readonly brand: unique symbol }>()(
@@ -113,6 +116,7 @@ export declare namespace AiStatus {
   /**
    * The encoded form of `AiStatus`.
    *
+   * @see {@link AiStatus} for the schema that checks fields such as `available` and `provider`
    * @category models
    */
   export interface Encoded {
@@ -131,6 +135,7 @@ export declare namespace AiStatus {
  *
  * Health of the stack as the current member sees it. The activity count is their organization's only.
  *
+ * @see {@link SystemStatus.Encoded} for the `database` and `ai` fields
  * @category models
  */
 export class SystemStatus extends S.Opaque<SystemStatus, { readonly brand: unique symbol }>()(
@@ -154,6 +159,7 @@ export declare namespace SystemStatus {
   /**
    * The encoded form of `SystemStatus`.
    *
+   * @see {@link SystemStatus} for the schema that checks the `database` and `ai` fields
    * @category models
    */
   export interface Encoded {

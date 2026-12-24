@@ -23,6 +23,7 @@ import * as StepUndone from "./StepUndone.event.ts"
  *
  * The cases are told apart by `_tag`: `RowEvent.guards.RowDecided` and `RowEvent.guards.StepUndone`.
  *
+ * @see {@link RowEvent.Encoded} for the cases tagged `RowDecided` and `StepUndone`
  * @category models
  */
 export const RowEvent = S.Union([RowDecided.Event, StepUndone.Event]).pipe(
@@ -34,6 +35,7 @@ export declare namespace RowEvent {
   /**
    * The `RowEvent` shape as it is encoded.
    *
+   * @see {@link RowEvent} for the schema that checks the cases tagged `RowDecided` and `StepUndone`
    * @category models
    */
   export type Encoded =

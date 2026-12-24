@@ -79,6 +79,9 @@ export const ciGitHubStandIn = (input: {
     })
   )
   const openWithLabel: CiGitHubShape["openWithLabel"] = answer("openWithLabel")(dies("openWithLabel"))
+  const closeIssue: CiGitHubShape["closeIssue"] = answer("closeIssue")(
+    write({ name: "closeIssue", line: (issue) => `close #${issue.number} in ${issue.repository}` })
+  )
   const openIssue: CiGitHubShape["openIssue"] = answer("openIssue")(
     write({
       name: "openIssue",
@@ -102,6 +105,7 @@ export const ciGitHubStandIn = (input: {
     addComment,
     openWithLabel,
     openIssue,
+    closeIssue,
     repository,
     runsIn,
     runsCount,

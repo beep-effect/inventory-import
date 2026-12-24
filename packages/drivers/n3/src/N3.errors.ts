@@ -55,7 +55,8 @@ export declare namespace N3TurtleCodecErrorReason {
  * **Details**
  *
  * A Turtle failure with a {@link N3TurtleCodecErrorReason} and a message.
- * `message` is N3's own words when it gave any, or a sentence naming the term or graph that could not be carried.
+ * Parse and serialization failures use the cause's string message when available. Otherwise the message names
+ * the failed operation. Unsupported terms and graphs have their own diagnostics.
  *
  * **Example** (Make a parse failure)
  *

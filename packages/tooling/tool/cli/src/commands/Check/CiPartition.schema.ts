@@ -47,6 +47,7 @@ export const PartitionId = LiteralKit([
   "laws-scratch",
   "laws-heavy",
   "laws-configs",
+  "laws-companions",
   "laws-root",
   "laws-documentation",
   "web",
@@ -95,6 +96,7 @@ export declare namespace PartitionId {
     | "laws-scratch"
     | "laws-heavy"
     | "laws-configs"
+    | "laws-companions"
     | "laws-root"
     | "laws-documentation"
     | "web"

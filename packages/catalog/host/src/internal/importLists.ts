@@ -391,13 +391,19 @@ export const listsOf = Effect.fnUntraced(function* (
       )
   })
   const reopenDraft = yield* Drizzle.statement({
-    Request: Scope,
+    Request: S.Struct({ scope: Scope, audit: S.Boolean, revision: S.Int }),
     Result: NoRows,
     build: ({ request: r, db }) =>
       db
         .update(importDraft)
         .set({ status: sql`'Open'`, revision: sql`${importDraft.revision} + 1` })
-        .where(closed({ db, org: r.org, id: r.id }))
+        .where(
+          and(
+            closed({ db, org: r.scope.org, id: r.scope.id }),
+            // A repair cannot get ahead of DraftRows or open a later confirm.
+            r.audit ? undefined : and(eq(importDraft.draftStanding, sql`'Open'`), eq(importDraft.revision, r.revision))
+          )
+        )
   })
 
   const reopen: ImportStoreShape["reopen"] = dual(
@@ -421,7 +427,11 @@ export const listsOf = Effect.fnUntraced(function* (
             })
           )
         )
-        const open = reopenDraft(Scope.make({ org: actor.organizationId, id: draft.id }))
+        const open = reopenDraft({
+          scope: Scope.make({ org: actor.organizationId, id: draft.id }),
+          revision: draft.revision,
+          audit: options.audit
+        })
         yield* batch(options.audit ? [line, open] : [open])
       },
       storageRefused({ step: "Imports.reopen", during: "Write" })

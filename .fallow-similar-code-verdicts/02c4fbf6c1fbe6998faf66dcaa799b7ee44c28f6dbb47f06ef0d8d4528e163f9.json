@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:02c4fbf6c1fbe6998faf66dcaa799b7ee44c28f6dbb47f06ef0d8d4528e163f9",
+  "review_key": "similar-code:review:v1:45daad44cef6b3d3a65a97903be727911dac109d67d0da0b2dfdc65d5e83ae67",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "packageChecks allows 30 minutes, forces execution and continues after failures with ShortWhileNoCache properties. modelPart allows 60 minutes, permits replay, stops on failure and takes the property policy from the caller."
+}

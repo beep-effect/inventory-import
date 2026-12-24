@@ -24,6 +24,7 @@ import { QueuedReviewAct } from "./QueuedReviewAct.value.ts"
  *
  * A queued act's progress through sending and settlement.
  *
+ * @see {@link ReviewActState.Encoded} for the input alternatives including `"Waiting"` and `"Sent"`
  * @category models
  */
 export const ReviewActState = LiteralKit(["Waiting", "Sent", "Held", "NotSaved"]).pipe(
@@ -36,6 +37,7 @@ export declare namespace ReviewActState {
   /**
    * `ReviewActState` encodes as `"Waiting"`, `"Sent"`, `"Held"`, or `"NotSaved"`.
    *
+   * @see {@link ReviewActState} for the schema that distinguishes the cases including `"Waiting"` and `"Sent"`
    * @category models
    */
   export type Encoded = "Waiting" | "Sent" | "Held" | "NotSaved"
@@ -54,6 +56,7 @@ const refusalKey = QueuedActRefused.pipe(
  *
  * `follows`, when present, names the queued row press whose receipt supplies this press's next row change.
  *
+ * @see {@link ActWaiting.Encoded} for fields such as `act` and `follows`
  * @category models
  */
 export class ActWaiting extends S.Opaque<ActWaiting, { readonly brand: unique symbol }>()(
@@ -75,6 +78,7 @@ export declare namespace ActWaiting {
   /**
    * The encoded form accepted by the `ActWaiting` schema.
    *
+   * @see {@link ActWaiting} for the schema that checks fields such as `act` and `follows`
    * @category models
    */
   export interface Encoded {
@@ -91,6 +95,7 @@ export declare namespace ActWaiting {
  *
  * An act sent, its answer not yet back.
  *
+ * @see {@link ActSent.Encoded} for the `act` and `state` fields
  * @category models
  */
 export class ActSent extends S.Opaque<ActSent, { readonly brand: unique symbol }>()(
@@ -104,6 +109,7 @@ export declare namespace ActSent {
   /**
    * The encoded form accepted by the `ActSent` schema, with `act`, `state`.
    *
+   * @see {@link ActSent} for the schema that checks the `act` and `state` fields
    * @category models
    */
   export interface Encoded {
@@ -119,6 +125,7 @@ export declare namespace ActSent {
  *
  * An act the model holds for the person's choice. An entry kept before refusals were kept may lack its refusal.
  *
+ * @see {@link ActHeld.Encoded} for fields such as `act` and `refusal`
  * @category models
  */
 export class ActHeld extends S.Opaque<ActHeld, { readonly brand: unique symbol }>()(
@@ -132,6 +139,7 @@ export declare namespace ActHeld {
   /**
    * The encoded form accepted by the `ActHeld` schema, with `act`, `refusal`, `state`.
    *
+   * @see {@link ActHeld} for the schema that checks fields such as `act` and `refusal`
    * @category models
    */
   export interface Encoded {
@@ -148,6 +156,7 @@ export declare namespace ActHeld {
  *
  * An act the model could not save. An entry kept before refusals were kept may lack its refusal.
  *
+ * @see {@link ActNotSaved.Encoded} for fields such as `act` and `refusal`
  * @category models
  */
 export class ActNotSaved extends S.Opaque<ActNotSaved, { readonly brand: unique symbol }>()(
@@ -161,6 +170,7 @@ export declare namespace ActNotSaved {
   /**
    * The encoded form accepted by the `ActNotSaved` schema, with `act`, `refusal`, `state`.
    *
+   * @see {@link ActNotSaved} for the schema that checks fields such as `act` and `refusal`
    * @category models
    */
   export interface Encoded {
@@ -175,8 +185,10 @@ export declare namespace ActNotSaved {
  *
  * **Details**
  *
- * An act and its place in the tab's sending and settlement.
+ * The {@link ReviewActState} tag selects one of four cases: {@link ActWaiting}, {@link ActSent},
+ * {@link ActHeld} or {@link ActNotSaved}.
  *
+ * @see {@link ReviewActEntry.Encoded} for the input alternatives including `ActWaiting.Encoded` and `ActSent.Encoded`
  * @category models
  */
 export const ReviewActEntry = ReviewActState.mapMembers(() =>
@@ -198,6 +210,7 @@ export declare namespace ReviewActEntry {
   /**
    * The encoded form accepted by the `ReviewActEntry` schema.
    *
+   * @see {@link ReviewActEntry} for the schema that distinguishes the cases including `ActWaiting.Encoded` and `ActSent.Encoded`
    * @category models
    */
   export type Encoded = ActWaiting.Encoded | ActSent.Encoded | ActHeld.Encoded | ActNotSaved.Encoded

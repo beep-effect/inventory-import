@@ -29,6 +29,7 @@ class Stopped extends S.Opaque<Stopped, { readonly brand: unique symbol }>()(
  *
  * The two outcomes the machine reads from a subprocess.
  *
+ * @see {@link ProcessResult.Encoded} for the cases tagged `Exited` and `Stopped`
  * @category models
  */
 export const ProcessResult = S.Union([
@@ -45,6 +46,7 @@ export declare namespace ProcessResult {
   /**
    * `ProcessResult` on the wire.
    *
+   * @see {@link ProcessResult} for the schema that checks the cases tagged `Exited` and `Stopped`
    * @category models
    */
   export type Encoded =

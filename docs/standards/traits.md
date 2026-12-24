@@ -107,7 +107,7 @@ pins). There is no command: a check runs when an agent calls the tool.
   a check should never read (`.repos`, `.claude`, scratch folders, built files, generated files and the vendored
   kit).
 - **`excludes` is not applied yet.** Traits 0.5.17 hands the list to Effect's `FileSystem.glob` as an `exclude`
-  option, and Effect 4.2.1's glob has no such option, so the list is dropped without a word. Only git-ignored files
+  option, and Effect 4.2.2's glob has no such option, so the list is dropped without a word. Only git-ignored files
   are left out, by Traits itself. A copy of a file known to break a trait, put in the kit's `hooks` folder, was
   judged and found ([setup notes](../../goals/traits/history/2026-12-03-setup.md)). So an `include` never covers
   the vendored kit (`packages/foundation/ui-system/ui/src/components` and `hooks`, and each package with a
@@ -127,6 +127,14 @@ pins). There is no command: a check runs when an agent calls the tool.
   ([decision](../../explorations/traits/decisions/2026-12-03-server-starts-without-the-launcher.md),
   [setup notes](../../goals/traits/history/2026-12-03-setup.md)). An upgrade of `traits` re-checks that path. A new
   worktree needs `bun install` once before the server can start in it.
+- **How long a start may take.** Two minutes: `MCP_TIMEOUT` in `.claude/settings.json`, which covers every server
+  Claude Code starts here, and `startup_timeout_sec` on the entry in `.codex/config.toml`. Before it answers, the
+  server opens its database and waits for the disk to confirm several writes, and each wait can take seconds while
+  the machine is busy. On such a day a new worktree took 23.8 s, and one start was ready 2 s after Claude Code had
+  stopped waiting at its default of 30 s. Claude Code does not try that server again, so the session runs without
+  `check_traits` and T3 Code lists the server under "Needs attention". Neither client holds back its first answer for
+  a server that is still starting. T3 Code drops the row once a later session on the same account reports the server
+  connected.
 - **Its database**, `.agents/traits/traits.sqlite`, is git-ignored.
 
 ## What it cannot see

@@ -17,8 +17,9 @@ import { $I } from "../../../internal/identity.ts"
  *
  * **Details**
  *
- * A job question keeps the fixture's complete row and requires the parent job named by its cells.
+ * A job question keeps the fixture's complete {@link ReviewRow} and requires the parent job named by its cells.
  *
+ * @see {@link JobQuestion.Encoded} for the inherited row fields and the job in `cells`
  * @category models
  */
 export const JobQuestion = ReviewRow.mapFields((fields) => ({
@@ -40,6 +41,7 @@ export declare namespace JobQuestion {
   /**
    * The original question row with its parent job in the cells.
    *
+   * @see {@link JobQuestion} for the schema that checks the inherited row fields and the job in `cells`
    * @category models
    */
   export interface Encoded extends ReviewRow.Encoded {

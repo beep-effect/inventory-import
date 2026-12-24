@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cd438fd0750188a016d6dc56f834e738edd139c3e0e19f6e43c5d14e1e350e99",
+  "review_key": "similar-code:review:v1:37c3b9914089d69a1f7d30646c368003509ec09db999967fe7d63141c4466b1f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "d1Failed turns an existing StorageUnavailable into SweepStepFailed so the workflow can retry the D1 step. workerFailed passes that same storage refusal through silently and maps other Worker failures to StorageUnavailable for the caller."
+}

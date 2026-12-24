@@ -389,6 +389,7 @@ export const columnAt = (input: {
  * `now` is the same decision with the parts the re-match takes back in any case (accepts and undone fixes of a field
  * matched again) already taken out: what the row reads as now.
  *
+ * @see {@link ComparisonQuestion.Encoded} for fields such as `rowId` and `fields`
  * @category models
  */
 export class ComparisonQuestion extends S.Opaque<ComparisonQuestion, { readonly brand: unique symbol }>()(
@@ -408,6 +409,7 @@ export declare namespace ComparisonQuestion {
   /**
    * The `ComparisonQuestion` shape as it is encoded.
    *
+   * @see {@link ComparisonQuestion} for the schema that checks fields such as `rowId` and `fields`
    * @category models
    */
   export interface Encoded {
@@ -426,6 +428,7 @@ export declare namespace ComparisonQuestion {
  *
  * A row whose comparison with its stored item a re-match changed, and the field it is named by.
  *
+ * @see {@link ComparisonChanged.Encoded} for the `rowId` and `field` fields
  * @category models
  */
 export class ComparisonChanged extends S.Opaque<ComparisonChanged, { readonly brand: unique symbol }>()(
@@ -442,6 +445,7 @@ export declare namespace ComparisonChanged {
   /**
    * The `ComparisonChanged` shape as it is encoded.
    *
+   * @see {@link ComparisonChanged} for the schema that checks the `rowId` and `field` fields
    * @category models
    */
   export interface Encoded {
@@ -1326,6 +1330,7 @@ export const stillAsRead =
  *
  * One question to the file's review, and whether one try of a request found the row's comparison changed.
  *
+ * @see {@link Answered.Encoded} for the `question` and `changed` fields
  * @category models
  */
 export class Answered extends S.Opaque<Answered, { readonly brand: unique symbol }>()(
@@ -1338,6 +1343,7 @@ export declare namespace Answered {
   /**
    * The `Answered` shape as it is encoded.
    *
+   * @see {@link Answered} for the schema that checks the `question` and `changed` fields
    * @category models
    */
   export interface Encoded {
@@ -1495,6 +1501,7 @@ declare namespace ColumnsAsked {
  *
  * The tries all belong to one request.
  *
+ * @see {@link HeldTries.Encoded} for the `columns` and `answered` fields
  * @category models
  */
 export class HeldTries extends S.Opaque<HeldTries, { readonly brand: unique symbol }>()(
@@ -1507,6 +1514,7 @@ export declare namespace HeldTries {
   /**
    * The `HeldTries` shape as it is encoded.
    *
+   * @see {@link HeldTries} for the schema that checks the `columns` and `answered` fields
    * @category models
    */
   export interface Encoded {
@@ -1585,6 +1593,7 @@ export const heldToTries = (input: {
  *
  * The review's answer to a match's question, and the stored items it was worked out from.
  *
+ * @see {@link Compared.Encoded} for the `changed` and `read` fields
  * @category models
  */
 export class Compared extends S.Opaque<Compared, { readonly brand: unique symbol }>()(
@@ -1597,6 +1606,7 @@ export declare namespace Compared {
   /**
    * The `Compared` shape as it is encoded.
    *
+   * @see {@link Compared} for the schema that checks the `changed` and `read` fields
    * @category models
    */
   export interface Encoded {

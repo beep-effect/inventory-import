@@ -272,16 +272,11 @@ jobs:
         run: bun run beep check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=10 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
-      # Pass LEDGER_BASE directly to the documentation laws step so `@beep/repo-cli#doc-ledgers:check` (uncached;
-      # `LEDGER_BASE` is in turbo's `passThroughEnv`) compares `workspaceCompanions` against the last passing push in a
-      # single pass instead of running the ~11-minute full-workspace companion scan twice. `laws-documentation` runs no
-      # tests, and an empty `LEDGER_BASE` falls back to the usual merge base or `HEAD^1`.
       - name: The documentation laws
         if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'laws-documentation') }}
         run: bun run beep check laws --shard documentation -- --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1
-          LEDGER_BASE: ${{ steps.base.outputs.ledger_base }}
       # The laws with a ledger that this step names, again, against the base the step above named: in the check above they compared
       # with their own default (where this commit left main; on main, the commit before), which misses a number raised
       # in an earlier push whose run did not pass. They take seconds. LEDGER_BASE is given to this step alone.
@@ -318,11 +313,11 @@ jobs:
   #   test, and every other workspace's slow tests share a runner with the browser grid.
   # - Two reviewers on one draft, in a real browser (the app CLI's `journey two-reviewers`; goals/repository-acceptance,
   #   step 4): Dana accepts a group, Marcus changes one of its rows, Dana undoes the group, and both screens are read
-  #   after a reload, then the other journeys. It runs when the change reaches what those journeys go through
+  #   after a reload. Username and import-series share a second runner. Both runners follow the same profile
   #   (Benjamin, 2026-11-29: "On relevant pull requests"); `--expect chosen` holds the review on the model, played on
   #   the local two-Worker stack (`bun run beep infra dev`).
   # Turbo would start ten tasks at once and each test run a worker per core, which made tests several times slower
-  # than they are on four cores; two tasks at a time with one test worker each (two for the slow tests) is what four
+  # than they are on four cores; two tasks at a time with one test worker each (two for slow tests and rest-longest) is what four
   # cores carry (docs/standards/engineering.md, "The check on CI"). `--continue` runs every task even after one fails.
   # A merge group runs every task again with `--force`, and so does the nightly run of everything on main (which writes
   # nothing to the shared cache); the group writes its results over what was there: a result a pull request replayed
@@ -722,9 +717,11 @@ jobs:
   # (`bun run beep ci night-red`), opened when none is open. The merge gate reads the night itself, so the
   # issue says why merges stop; it does not stop them. The whole history, so git can list the merges since that night.
   night:
-    name: A red night opens its issue
-    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && contains(needs.*.result, 'failure') }}
-    needs: [plan, laws, parts, check, model, proofs, reason, similar-code-review, rehearsal]
+    name: Report the night on main
+    # A reporting outage must not block merges when every required job passed.
+    continue-on-error: true
+    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
+    needs: [plan, laws, parts, verification, check, model, proofs, reason, similar-code-review, rehearsal]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -742,14 +739,24 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: Install GitHub CLI for nightly failure reporting
+      - name: Install GitHub CLI for nightly reporting
         uses: ./.github/actions/setup-fleet-tools
         with:
           gh: "true"
       - name: Open the issue, or add to it
+        if: contains(needs.*.result, 'failure')
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun run beep ci night-red
+      # Only the deliberate failure rehearsal is normally skipped on a forced run.
+      - name: Close the issue if every required job passed
+        # The merge gate reads individual jobs. Keep a failed issue write visible in the step.
+        continue-on-error: true
+        if: needs.rehearsal.result == 'skipped' && !inputs.rehearse_red
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NIGHT_RESULTS: ${{ needs.plan.result }},${{ needs.laws.result }},${{ needs.parts.result }},${{ needs.verification.result }},${{ needs.check.result }},${{ needs.model.result }},${{ needs.proofs.result }},${{ needs.reason.result }},${{ needs.similar-code-review.result }}
+        run: bun run beep ci night-green
 
   # Weekly CI relevance cache warming and line check (goals/check-relevance, step 5; decision
   # 2026-12-15-weekly-relevance-warms-cache-nightly): each 03:17 UTC night warms `~/.cache/beep/ci-census` and

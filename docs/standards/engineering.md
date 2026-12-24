@@ -155,12 +155,11 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   The username and import-series journeys run together on a second runner whenever the two reviewers run.
   The `model` matrix runs proofs, the search, the fold and the mutant sample. The catalog sample starts in one
   slot while the other domains share the second. Either slot can fail the job.
-  The `reason` matrix runs the ontology reasoner. The laws matrix gives the seven documentation ledgers
-  a runner of their own.
-  It runs `check laws --shard documentation` two tasks at a time and compares the restored findings again when a push has a ledger base.
-  The root laws are five partitions of the table, a runner each, cut by their turbo times in a forced merge group: the
+  The `reason` matrix runs the ontology reasoner. The laws matrix runs the seven documentation laws
+  with `check laws --shard documentation` two tasks at a time. The companion check reads the current workspace
+  in parallel on its own runner. The six root partitions cover the
   three longest (`promises`, `ledger-laws`, `dual`), the scratchpad's three laws, the
-  schema laws, configs, and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
+  schema laws, configs, companion links and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
   the bans' ledgers again with the last passing push). Each runs `check laws --shard root --part <partition>`.
   Configs has a separate runner because sharing one with the scratchpad took 13m 26s of a 15-minute job.
   The CLI caps the schema partition at three concurrent scans on four cores. With ten scans together the runner had
@@ -207,6 +206,9 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   job that failed, was cancelled, or never reported. Every night at 03:17 UTC (and on `workflow_dispatch`), `ci.yml`
   runs every task forced on `main` including `similar-code-review` (`ci similar-code-full` + `ci similar-code`); a red
   night opens or updates the `main-nightly` issue and blocks `bun run beep pr merge` until a green night clears it.
+  The proofs workflow reports failures on `proofs-nightly`. Only scheduled or dispatched runs on `main` report
+  to either issue. Once every required job passes, including all matrix shards, the workflow comments with the
+  passing run and closes each labelled issue unless GitHub Actions reported a newer failure there.
   `bun run beep laws ci-partitions` refuses a table that leaves a package task or a half of the laws out or holds one
   twice, and `bun run check:changed` and the pre-push hook run the plan's first stage alone (`firstStage`).
 - **Off CI, a check is as wide as its host allows, never a fixed count.** Every check that starts turbo goes through

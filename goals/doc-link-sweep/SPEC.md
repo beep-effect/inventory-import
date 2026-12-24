@@ -30,7 +30,7 @@ Wait for the law. Start each batch from a checked commit. After the table-schema
 - [x] Run `bun run test` for missing verdicts, no-change decisions, interrupted work, changed targets, newly added files and an unchanged rerun with no work.
 - [x] Run the planned full-inventory mode of `bun run beep docs loop @inventory/access-domain`. Record timings, corrections, disagreements, checks and independent verdicts for every item. Escalate open findings after three rounds.
 - [ ] Reconcile `bun run beep docs link-inventory` at the final revision: no missing direction in any package. Reconcile every block the sweep changed against both readers’ receipts. Require no omitted changed block and no unresolved finding. Record each merged PR and its checks in history. ([Benjamin narrowed this from every block](../../explorations/jsdoc-interconnections/decisions/2026-12-22-fix-the-missing-links-and-read-only-the-edits.md) on 2026-12-22.)
-- [ ] Remove the comparison and run `bun run beep laws doc-links` and `bun run check` at absolute zero. Prove a fresh missing direction fails without a merge base.
+- [x] Remove the comparison and run `bun run beep laws doc-links` and `bun run check` at absolute zero. Prove a fresh missing direction fails without a merge base.
 
 ## Decisions
 

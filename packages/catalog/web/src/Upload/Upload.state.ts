@@ -19,6 +19,7 @@ import { UploadFailureStep } from "./values/UploadFailureStep.value.ts"
 /**
  * Where one upload stands, as the screen shows it
  *
+ * @see {@link State.Encoded} for the input alternatives including `Idle.Encoded` and `Reading.Encoded`
  * @category models
  */
 export const State = S.TaggedUnion({
@@ -243,6 +244,7 @@ export declare namespace State {
   /**
    * All encoded forms of upload progress or its outcome.
    *
+   * @see {@link State} for the schema that distinguishes the cases including `Idle.Encoded` and `Reading.Encoded`
    * @category models
    */
   export type Encoded =
@@ -259,6 +261,7 @@ export declare namespace State {
 /**
  * An event reported by the upload reader, its requests or the person using the upload screen
  *
+ * @see {@link Message.Encoded} for the input alternatives including `Started.Encoded` and `ReadProgress.Encoded`
  * @category models
  */
 export const Message = S.TaggedUnion({
@@ -540,6 +543,7 @@ export declare namespace Message {
   /**
    * All encoded events that can change the local upload.
    *
+   * @see {@link Message} for the schema that distinguishes the cases including `Started.Encoded` and `ReadProgress.Encoded`
    * @category models
    */
   export type Encoded =
@@ -559,6 +563,7 @@ export declare namespace Message {
 /**
  * Work that follows publication of an upload state
  *
+ * @see {@link Intent.Encoded} for the input alternatives `MarkLast.Encoded` and `PrefetchReview.Encoded`
  * @category models
  */
 export const Intent = S.TaggedUnion({
@@ -612,6 +617,7 @@ export declare namespace Intent {
   /**
    * All encoded requests for work produced by an upload transition.
    *
+   * @see {@link Intent} for the schema that distinguishes the cases `MarkLast.Encoded` and `PrefetchReview.Encoded`
    * @category models
    */
   export type Encoded = MarkLast.Encoded | PrefetchReview.Encoded

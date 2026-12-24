@@ -76,6 +76,7 @@ declare namespace CreateLookupReply {
 /**
  * A journal operation could not be persisted, authorized or confirmed
  *
+ * @see {@link RecordJournalError.Encoded} for fields such as `_tag` and `message`
  * @category errors
  */
 export class RecordJournalError extends S.TaggedError<RecordJournalError, { readonly brand: unique symbol }>(
@@ -98,6 +99,7 @@ export declare namespace RecordJournalError {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link RecordJournalError} for the schema that checks fields such as `_tag` and `message`
    * @category models
    */
   export interface Encoded {

@@ -36,6 +36,7 @@ import { $I } from "./internal/identity.ts"
  * A Turtle text that cannot be read: it does not parse, or it is asked for as a graph and states something a graph
  * here never has.
  *
+ * @see {@link TurtleRefused.Encoded} for the `_tag` and `reason` fields
  * @category errors
  */
 export class TurtleRefused extends S.TaggedError<TurtleRefused, { readonly brand: unique symbol }>(
@@ -58,6 +59,7 @@ export declare namespace TurtleRefused {
   /**
    * `TurtleRefused` on the wire.
    *
+   * @see {@link TurtleRefused} for the schema that checks the `_tag` and `reason` fields
    * @category models
    */
   export interface Encoded {
@@ -77,6 +79,7 @@ const ParsedKind = LiteralKit([...ObjectNode.discriminants, "Blank"]).pipe(
  *
  * A node with no name of its own: Turtle's `[]`, `_:b` and the cells of a `( … )` list.
  *
+ * @see {@link BlankNode.Encoded} for the `kind` and `id` fields
  * @category models
  */
 export class BlankNode extends S.Opaque<BlankNode, { readonly brand: unique symbol }>()(
@@ -89,6 +92,7 @@ export declare namespace BlankNode {
   /**
    * `BlankNode` on the wire.
    *
+   * @see {@link BlankNode} for the schema that checks the `kind` and `id` fields
    * @category models
    */
   export interface Encoded {
@@ -116,6 +120,7 @@ const ParsedSubject = ParsedKind.pick(["Iri", "Blank"])
  *
  * An object as a Turtle text states it: one of a graph's three, or a blank node.
  *
+ * @see {@link ParsedNode.Encoded} for the input alternatives `ObjectNode.Encoded` and `BlankNode.Encoded`
  * @category models
  */
 export const ParsedNode = ParsedKind.mapMembers(() =>
@@ -132,6 +137,7 @@ export declare namespace ParsedNode {
   /**
    * `ParsedNode` on the wire.
    *
+   * @see {@link ParsedNode} for the schema that distinguishes the cases `ObjectNode.Encoded` and `BlankNode.Encoded`
    * @category models
    */
   export type Encoded = ObjectNode.Encoded | BlankNode.Encoded
@@ -144,6 +150,7 @@ export declare namespace ParsedNode {
  *
  * One statement of a Turtle text, before anything is refused.
  *
+ * @see {@link ParsedTriple.Encoded} for fields such as `subject` and `predicate`
  * @category models
  */
 export class ParsedTriple extends S.Opaque<ParsedTriple, { readonly brand: unique symbol }>()(
@@ -166,6 +173,7 @@ export declare namespace ParsedTriple {
   /**
    * `ParsedTriple` on the wire.
    *
+   * @see {@link ParsedTriple} for the schema that checks fields such as `subject` and `predicate`
    * @category models
    */
   export interface Encoded {

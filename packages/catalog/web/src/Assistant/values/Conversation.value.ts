@@ -23,6 +23,7 @@ import { Entry } from "./Entry.value.ts"
  *
  * Everything kept for one table, including the columns as the assistant left them.
  *
+ * @see {@link Conversation.Encoded} for fields such as `version` and `entries`
  * @category models
  */
 export class Conversation extends S.Opaque<Conversation, { readonly brand: unique symbol }>()(
@@ -45,6 +46,7 @@ export declare namespace Conversation {
   /**
    * The encoded form accepted by the `Conversation` schema, with `version`, `entries`, `visibility`.
    *
+   * @see {@link Conversation} for the schema that checks fields such as `version` and `entries`
    * @category models
    */
   export interface Encoded {

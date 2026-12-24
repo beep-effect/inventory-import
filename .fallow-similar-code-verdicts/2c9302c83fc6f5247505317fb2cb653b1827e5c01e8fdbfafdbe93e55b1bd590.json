@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2c9302c83fc6f5247505317fb2cb653b1827e5c01e8fdbfafdbe93e55b1bd590",
+  "review_key": "similar-code:review:v1:624819ef719efa21e3dbd3e3a8d7c55f5175d3e3f2d40b9616f81d5fef16c9fd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "laws defaults to 15 minutes, forces execution with one test worker and reads workflow runs. modelPart allows 60 minutes, permits replay, takes an optional worker limit and reads no workflow runs."
+}

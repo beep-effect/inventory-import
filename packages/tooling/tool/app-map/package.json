@@ -44,9 +44,9 @@
     "effect": "catalog:",
     "graphql": "17.1.0",
     "har-to-openapi": "3.0.2",
-    "oxc-parser": "0.163.0",
+    "oxc-parser": "0.164.0",
     "playwright-core": "catalog:",
-    "quicktype-core": "26.0.0",
+    "quicktype-core": "26.1.0",
     "retire": "6.1.3",
     "third-party-web": "0.30.0"
   },

@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * What a take-back's write did.
  *
+ * @see {@link TookBackKind.Encoded} for the input alternatives `"TookBack"` and `"NothingInForce"`
  * @category models
  */
 export const TookBackKind = LiteralKit(["TookBack", "NothingInForce"]).pipe(
@@ -30,6 +31,7 @@ export declare namespace TookBackKind {
   /**
    * The `TookBackKind` shape as it is encoded.
    *
+   * @see {@link TookBackKind} for the schema that distinguishes the cases `"TookBack"` and `"NothingInForce"`
    * @category models
    */
   export type Encoded = "TookBack" | "NothingInForce"
@@ -52,6 +54,7 @@ class NothingInForce extends S.Opaque<NothingInForce, { readonly brand: unique s
 /**
  * Whether a take-back's write reversed anything
  *
+ * @see {@link TookBack.Encoded} for the cases tagged `TookBack` and `NothingInForce`
  * @category models
  */
 export const TookBack = TookBackKind.mapMembers(() => Tuple.make(TakenBack, NothingInForce)).pipe(
@@ -63,6 +66,7 @@ export declare namespace TookBack {
   /**
    * The `TookBack` shape as it is encoded.
    *
+   * @see {@link TookBack} for the schema that checks the cases tagged `TookBack` and `NothingInForce`
    * @category models
    */
   export type Encoded = { readonly kind: "TookBack" } | { readonly kind: "NothingInForce" }

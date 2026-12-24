@@ -84,6 +84,7 @@ export const cacheWriteBranches: ReadonlyArray<string> = ["main", "gh-readonly-q
  *
  * The three settings that must be supplied together.
  *
+ * @see {@link CacheVariable.Encoded} for the input alternatives including `"TURBO_CACHE_API"` and `"TURBO_CACHE_READ_TOKEN"`
  * @category models
  */
 // literal-case: names of GitHub Actions variables for the Turborepo cache
@@ -97,6 +98,7 @@ export declare namespace CacheVariable {
   /**
    * The environment name used for a remote cache setting.
    *
+   * @see {@link CacheVariable} for the schema that distinguishes the cases including `"TURBO_CACHE_API"` and `"TURBO_CACHE_READ_TOKEN"`
    * @category models
    */
   // literal-case: names of GitHub Actions variables for the Turborepo cache
@@ -115,6 +117,7 @@ const MissingCacheVariables = S.Union([
  *
  * The repository's stack was given some of the cache's settings and not all of them.
  *
+ * @see {@link IncompleteCacheSettings.Encoded} for the `_tag` and `missing` fields
  * @category errors
  */
 export class IncompleteCacheSettings extends S.TaggedError<IncompleteCacheSettings, { readonly brand: unique symbol }>(
@@ -145,6 +148,7 @@ export declare namespace IncompleteCacheSettings {
   /**
    * The encoded form accepted by the `IncompleteCacheSettings` schema, with `missing`.
    *
+   * @see {@link IncompleteCacheSettings} for the schema that checks the `_tag` and `missing` fields
    * @category models
    */
   export interface Encoded {

@@ -6,7 +6,6 @@
  */
 
 import * as A from "effect/Array"
-import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
@@ -101,24 +100,4 @@ export const companionLinks = (input: {
     duplicates: A.flatMap(checked, (item) => item.duplicates),
     deferred: A.flatMap(results, ({ from, to, checked }) => (O.isNone(checked) ? [{ from, to }] : []))
   }
-}
-
-type Gap = ReturnType<typeof companionLinks>["missing"][number]
-
-// The two IDs carry the package, module and qualified names. Keep the physical file
-// too so moving a declaration behind the same public export starts a new obligation.
-const gapKey = (gap: Gap) => A.join([gap.file, gap.from, gap.to, gap.direction], "\u0000")
-
-/**
- * Return the proposed tree's new missing directions with their current locations.
- * Moving a comment within a file leaves the identity unchanged.
- *
- * @category getters
- */
-export const newCompanionGaps = (input: {
-  readonly base: ReadonlyArray<Gap>
-  readonly proposed: ReadonlyArray<Gap>
-}) => {
-  const previous = HashSet.fromIterable(A.map(input.base, gapKey))
-  return A.filter(input.proposed, (gap) => !HashSet.has(previous, gapKey(gap)))
 }

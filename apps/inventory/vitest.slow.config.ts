@@ -103,6 +103,7 @@ export const slowSets: ReadonlyArray<ReadonlyArray<string>> = [
     "test/server/OauthColumnChecks.slow.test.ts",
     "test/server/People.slow.test.ts",
     "test/server/QueryPlans.slow.test.ts",
+    "test/server/ReopenOverlap.slow.test.ts",
     "test/server/ScimLifecycle.slow.test.ts",
     "test/server/ScimUpgrade.slow.test.ts",
     "test/server/SignUp.slow.test.ts",

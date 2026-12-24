@@ -14,6 +14,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * The name of a guard or an action in the catalogue
  *
+ * @see {@link CatalogName.Encoded} for the catalog name supplied as a string
  * @category models
  */
 export const CatalogName = S.NonEmptyString.pipe(
@@ -30,6 +31,7 @@ export declare namespace CatalogName {
   /**
    * The catalogue name as stored.
    *
+   * @see {@link CatalogName} for the schema that checks the catalog name supplied as a string
    * @category models
    */
   export type Encoded = string

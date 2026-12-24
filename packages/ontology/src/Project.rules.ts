@@ -98,6 +98,7 @@ export const datatypeIri = (datatype: XsdDatatype): Iri => `${w3.xsd}${Str.slice
  * What the writer turns into one file: its two comment lines, every prefix it may use, its subjects in sections, and
  * the order a subject's predicates are written in. A predicate outside that order is refused by the writer.
  *
+ * @see {@link Projection.Encoded} for fields such as `header` and `prefixes`
  * @category models
  */
 export class Projection extends S.Opaque<Projection, { readonly brand: unique symbol }>()(
@@ -127,6 +128,7 @@ export declare namespace Projection {
   /**
    * `Projection` on the wire.
    *
+   * @see {@link Projection} for the schema that checks fields such as `header` and `prefixes`
    * @category models
    */
   export interface Encoded {
@@ -141,6 +143,7 @@ export declare namespace ProjectContext {
   /**
    * The vocabulary and CURIE prefix used to identify terms on the wire.
    *
+   * @see {@link ProjectContext} for the schema that checks the `vocabulary` and `prefix` fields
    * @category models
    */
   export interface Encoded {
@@ -152,6 +155,7 @@ export declare namespace ProjectContext {
 /**
  * Vocabulary and prefix for a projection
  *
+ * @see {@link ProjectContext.Encoded} for the `vocabulary` and `prefix` fields
  * @category models
  */
 export class ProjectContext extends S.Opaque<ProjectContext, { readonly brand: unique symbol }>()(

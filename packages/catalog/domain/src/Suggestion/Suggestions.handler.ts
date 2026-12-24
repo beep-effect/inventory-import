@@ -51,6 +51,7 @@ export const suggester = AgentRun.make({ agent: "Suggestions", maxRole: "editor"
  *
  * What was worked out for one request, before anything is stored.
  *
+ * @see {@link Proposed.Encoded} for fields such as `suggestions` and `answeredBy`
  * @category models
  */
 export class Proposed extends S.Opaque<Proposed, { readonly brand: unique symbol }>()(
@@ -64,6 +65,7 @@ export declare namespace Proposed {
   /**
    * The `Proposed` shape as it is encoded.
    *
+   * @see {@link Proposed} for the schema that checks fields such as `suggestions` and `answeredBy`
    * @category models
    */
   export interface Encoded {
