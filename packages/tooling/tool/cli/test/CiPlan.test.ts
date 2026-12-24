@@ -1189,12 +1189,16 @@ describe("packing by weight", () => {
   })
 
   it("puts each into the lightest bin with room, so no runner fills up while another stands short", () => {
-    const weighed = (id: PartitionId, weight: number) =>
+    const weighed = ({ id, weight }: { readonly id: PartitionId; readonly weight: number }) =>
       A.flatMap(partitions, (partition) =>
         partition.id === id ? [Partition.make(Struct.assign(partition, { weight, alone: O.none() }))] : []
       )
     const bins = packByWeight({
-      partitions: A.flatten([weighed("laws-root", 100), weighed("laws-ledgers", 90), weighed("laws-configs", 60)]),
+      partitions: A.flatten([
+        weighed({ id: "laws-root", weight: 100 }),
+        weighed({ id: "laws-ledgers", weight: 90 }),
+        weighed({ id: "laws-configs", weight: 60 })
+      ]),
       ceiling: 170
     })
     // Sixty fits beside either. The first bin would then hold 160 seconds and the second 90.

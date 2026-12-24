@@ -62,7 +62,7 @@ export const workRuns = (input: {
   const { partition, tasks, force } = input
   const width = partition.runner.concurrency
   const env = variablesOf(input)
-  const turbo = (filters: ReadonlyArray<string>, atOnce: O.Option<number>) =>
+  const turbo = ({ filters, atOnce }: { readonly filters: ReadonlyArray<string>; readonly atOnce: O.Option<number> }) =>
     ToolRun.make({
       tool: "turbo",
       args: ["run", ...tasks, ...filters, ...optionsOf({ partition, width: atOnce, force })],
@@ -84,13 +84,13 @@ export const workRuns = (input: {
     ],
     Turbo: ({ selection, ahead }): ReadonlyArray<ToolRun> =>
       O.match(ahead, {
-        onNone: () => [turbo(packageFilters(selection), width)],
+        onNone: () => [turbo({ filters: packageFilters(selection), atOnce: width })],
         onSome: (workspace) => [
-          turbo([`--filter=${workspace}`], O.some(1)),
-          turbo(
-            [...packageFilters(selection), `--filter=!${workspace}`],
-            O.map(width, (count) => Math.max(1, count - 1))
-          )
+          turbo({ filters: [`--filter=${workspace}`], atOnce: O.some(1) }),
+          turbo({
+            filters: [...packageFilters(selection), `--filter=!${workspace}`],
+            atOnce: O.map(width, (count) => Math.max(1, count - 1))
+          })
         ]
       }),
     Laws: () => A.empty<ToolRun>(),

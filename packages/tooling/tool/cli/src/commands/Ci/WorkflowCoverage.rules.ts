@@ -55,8 +55,8 @@ interface WorkflowStep {
 const everyRow = "${{ !cancelled() && steps.verified.outcome == 'success' }}"
 
 /** The step that hands a command every partition of its row, whatever the partitions are. */
-const runsRow = (steps: ReadonlyArray<WorkflowStep>, command: string): boolean =>
-  A.some(steps, ({ run, condition }) => condition === everyRow && Str.includes(command)(run))
+const runsRow = (input: { readonly steps: ReadonlyArray<WorkflowStep>; readonly command: string }): boolean =>
+  A.some(input.steps, ({ run, condition }) => condition === everyRow && Str.includes(input.command)(run))
 
 /** What the step of each browser journey runs. */
 const journeyCommands: R.ReadonlyRecord<Journey, string> = {
@@ -99,7 +99,7 @@ const coveredByTable = (input: {
   const extras = partitionExtrasFor({ partition, tasks: O.none() })
   const journeys = journeysOf(partition)
   return PartitionWork.match({
-    Laws: () => runsRow(steps, "beep check laws --part ${{ join(matrix.partitions, ' --part ') }}"),
+    Laws: () => runsRow({ steps, command: "beep check laws --part ${{ join(matrix.partitions, ' --part ') }}" }),
     Journeys: () =>
       A.every(journeys, (journey) =>
         A.some(

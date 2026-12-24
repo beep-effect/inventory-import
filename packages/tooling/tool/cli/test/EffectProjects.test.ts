@@ -331,14 +331,15 @@ describe("the two halves of the Effect project coverage", () => {
     fixture({
       test: Effect.gen(function* () {
         const repo = yield* Repo
-        const write = (path: string, text: string) => repo.write(repo.join(repo.root, path), text)
-        yield* write("packages/second-package/src/redacted.ts", dataFirst)
-        yield* write("packages/second-package/test/redacted.ts", dataFirst)
-        yield* write("packages/second-package/web/redacted.ts", dataFirst)
-        yield* write("packages/second-package/tsconfig.json", projectOver("src"))
-        yield* write("packages/second-package/tsconfig.test.json", projectOver("test"))
+        const write = ({ path, text }: { readonly path: string; readonly text: string }) =>
+          repo.write(repo.join(repo.root, path), text)
+        yield* write({ path: "packages/second-package/src/redacted.ts", text: dataFirst })
+        yield* write({ path: "packages/second-package/test/redacted.ts", text: dataFirst })
+        yield* write({ path: "packages/second-package/web/redacted.ts", text: dataFirst })
+        yield* write({ path: "packages/second-package/tsconfig.json", text: projectOver("src") })
+        yield* write({ path: "packages/second-package/tsconfig.test.json", text: projectOver("test") })
         // Its name only begins as the tests' project's does, so it stays with the others.
-        yield* write("packages/second-package/tsconfig.test-web.json", projectOver("web"))
+        yield* write({ path: "packages/second-package/tsconfig.test-web.json", text: projectOver("web") })
         const ofTests = yield* Effect.flip(checkEffectProjects({ tests: true }))
         expect(ofTests.path).toBe("packages/second-package/tsconfig.test.json")
         expect(ofTests.message).toContain(`packages/second-package/test/redacted.ts${finding}`)
@@ -358,13 +359,14 @@ describe("the two halves of the Effect project coverage", () => {
     fixture({
       test: Effect.gen(function* () {
         const repo = yield* Repo
-        const write = (path: string, text: string) => repo.write(repo.join(repo.root, path), text)
-        yield* write("packages/second-package/tools/label.ts", 'export const label = "label"\n')
-        yield* write(
-          "packages/second-package/test/label.ts",
-          'import { label } from "../tools/label.ts"\n\nexport const shown = label\n'
-        )
-        yield* write("packages/second-package/tsconfig.test.json", projectOver("test"))
+        const write = ({ path, text }: { readonly path: string; readonly text: string }) =>
+          repo.write(repo.join(repo.root, path), text)
+        yield* write({ path: "packages/second-package/tools/label.ts", text: 'export const label = "label"\n' })
+        yield* write({
+          path: "packages/second-package/test/label.ts",
+          text: 'import { label } from "../tools/label.ts"\n\nexport const shown = label\n'
+        })
+        yield* write({ path: "packages/second-package/tsconfig.test.json", text: projectOver("test") })
         const ofTests = yield* Effect.result(checkEffectProjects({ tests: true }))
         expect(ofTests).toStrictEqual(Result.succeed(undefined))
         const others = yield* Effect.flip(checkEffectProjects({ tests: false }))

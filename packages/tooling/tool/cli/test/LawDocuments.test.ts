@@ -64,12 +64,14 @@ layer(here)("on this repository", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const read = Effect.fnUntraced(function* (file: string): Effect.fn.Return<TurboFile, RepoError, Repo> {
-        return yield* decodeJsonc(TurboFile)(file, yield* repo.text(repo.join(repo.root, file)))
+        const text = yield* repo.text(repo.join(repo.root, file))
+        return yield* decodeJsonc(TurboFile)(file, text)
       })
       const own = yield* read(`${lawPackageDir}/turbo.json`)
       const root = yield* read("turbo.json")
       const listed = yield* repo.run("git", ["ls-files", "-z"])
-      const documents = A.filter(yield* readEntries(listed.stdout), isDocument)
+      const entries = yield* readEntries(listed.stdout)
+      const documents = A.filter(entries, isDocument)
       const laws = yield* rootLaws()
       const reading = A.filter(laws, (law) => {
         const task = Str.startsWith(`${lawPackage}#`)(law)
@@ -86,10 +88,8 @@ layer(here)("on this repository", (it) => {
       })
       // The imports law reads the code in the pages of `docs/`, and the format law every document there is.
       expect(reading).toEqual(expect.arrayContaining([`${lawPackage}#imports:check`, `${lawPackage}#format:check`]))
-      const always = A.flatMap(
-        A.filter(partitions, (partition) => PartitionReach.guards.Every(partition.reach)),
-        (partition) => lawsHeldBy({ table: partitions, laws, partition })
-      )
+      const everyChange = A.filter(partitions, ({ reach }) => PartitionReach.guards.Every(reach))
+      const always = A.flatMap(everyChange, (partition) => lawsHeldBy({ table: partitions, laws, partition }))
       expect(A.filter(reading, (law) => !A.contains(always, law))).toEqual([])
     })
   )

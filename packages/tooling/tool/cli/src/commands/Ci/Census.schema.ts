@@ -83,7 +83,7 @@ export declare namespace CensusEvent {
  *
  * **Details**
  *
- * The file's name under `.github/workflows/`: the checks of a change, the hold a pull request can be given, Fallow's
+ * The file's name in the folder of workflows: the checks of a change, the hold a pull request can be given, Fallow's
  * push to main and the documentation's reference point.
  *
  * @see {@link CensusWorkflow.Encoded} for the input alternatives including `"ci.yml"` and `"hold.yml"`

@@ -210,7 +210,7 @@ export const partitions: ReadonlyArray<Partition> = [
       slowShard: O.none(),
       extras: ["Ripgrep"]
     }),
-    runner: packageChecks({ times: "turbo-runs-cli-tests-second" }),
+    runner: packageChecks({ times: "turbo-runs-cli-tests-second", workers: 3 }),
     reach: profiled("rest"),
     weight: 256,
     alone: O.none()

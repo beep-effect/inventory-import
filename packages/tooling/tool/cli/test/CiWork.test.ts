@@ -100,7 +100,8 @@ describe("workRuns", () => {
     for (const partition of partitions) {
       const runs = runsOf({ id: partition.id })
       const job = jobOf(partition)
-      const turbo = (O.contains(job, "parts") || O.contains(job, "model")) && A.length(journeysOf(partition)) === 0
+      const turbo =
+        (O.contains(job, "parts") || O.contains(job, "model")) && A.isReadonlyArrayEmpty(journeysOf(partition))
       if (partition.id === "reason") continue
       expect(A.isReadonlyArrayNonEmpty(runs), partition.id).toBe(turbo)
       for (const run of runs) expect(A.some(run.args, Str.startsWith("--concurrency=")), partition.id).toBe(true)

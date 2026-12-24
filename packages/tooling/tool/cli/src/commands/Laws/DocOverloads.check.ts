@@ -331,7 +331,8 @@ const memberBindings = ({
     sources,
     (source) => !source.isDeclarationFile && !Str.includes("/node_modules/")(source.fileName)
   )
-  return new WeakMap(Iterable.flatMap(Iterable.flatMap(owned, propertiesIn), declarationsOf))
+  const written: Iterable<WrittenProperty> = Iterable.flatMap(owned, propertiesIn)
+  return new WeakMap(Iterable.flatMap(written, declarationsOf))
 }
 
 /**

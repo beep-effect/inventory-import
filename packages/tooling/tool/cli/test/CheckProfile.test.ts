@@ -766,19 +766,21 @@ layer(here)("on this repository", (it) => {
       const repo = yield* Repo
       const text = yield* repo.text(repo.join(repo.root, ".github/workflows/fleet-ci.yml"))
       expect(uncoveredPartitions({ workflow: text, partitions })).toEqual([])
-      const without = (step: string, instead = "false") =>
+      const without = ({ step, instead = "false" }: { readonly step: string; readonly instead?: string }) =>
         A.map(uncoveredPartitions({ workflow: Str.replaceAll(step, instead)(text), partitions }), (part) => part.id)
-      expect(without("contains(matrix.extras, 'Ripgrep')")).toEqual(["cli-tests-second"])
-      expect(without("contains(matrix.journeys, 'Username')")).toEqual(["journeys-second"])
+      expect(without({ step: "contains(matrix.extras, 'Ripgrep')" })).toEqual(["cli-tests-second"])
+      expect(without({ step: "contains(matrix.journeys, 'Username')" })).toEqual(["journeys-second"])
       // A step turned on by one journey that runs another does not cover it.
-      expect(without("beep app journey username", "beep app journey import-series")).toEqual(["journeys-second"])
+      expect(without({ step: "beep app journey username", instead: "beep app journey import-series" })).toEqual([
+        "journeys-second"
+      ])
       const turbo = A.filter(
         [...partitionsOf("parts"), ...partitionsOf("model")],
         (part) => !PartitionWork.guards.Journeys(part.work)
       )
       const table = A.map(turbo, (part) => part.id)
-      expect(A.sort(without("bun run beep ci work"), Str.Order)).toEqual(A.sort(table, Str.Order))
-      expect(without("beep check laws --part ${{ join(matrix.partitions, ' --part ') }}")).toEqual(
+      expect(A.sort(without({ step: "bun run beep ci work" }), Str.Order)).toEqual(A.sort(table, Str.Order))
+      expect(without({ step: "beep check laws --part ${{ join(matrix.partitions, ' --part ') }}" })).toEqual(
         A.map(partitionsOf("laws"), (part) => part.id)
       )
       expect(fleetRevision({ event: "pull_request", ref: "refs/heads/main" })).toBe("origin/main")
@@ -817,7 +819,7 @@ layer(here)("on this repository", (it) => {
       run: "bunx turbo run check lint test --filter=@inventory/catalog-web"
     })}`
     const covered = A.map(
-      A.filter(partitions, (part) => uncoveredPartitions({ workflow, partitions: [part] }).length === 0),
+      A.filter(partitions, (part) => A.isReadonlyArrayEmpty(uncoveredPartitions({ workflow, partitions: [part] }))),
       (part) => part.id
     )
     expect(covered).toEqual([
