@@ -234,7 +234,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
   readonly targetDirectory: string
   readonly headless: boolean
   readonly signInOnScreen?: boolean
-  /** Publish a loopback debugging address on standard output once recording starts, for one driver to attach. */
+  /** Publish the filtered loopback relay address on standard output once recording starts, for one driver to attach. */
   readonly driverEndpoint?: boolean
   /** An earlier run of the same target whose browser profile, and the session it holds, this run starts from. */
   readonly resume?: string | undefined
@@ -279,6 +279,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
     target,
     targetDirectory,
     headless: input.headless,
+    onDriverRefusal: control.refuseDriver,
     signInOnScreen: input.signInOnScreen ?? false,
     ...(input.driverEndpoint === undefined ? {} : { driverEndpoint: input.driverEndpoint }),
     resume: input.resume,

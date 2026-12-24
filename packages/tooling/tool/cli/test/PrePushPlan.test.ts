@@ -606,7 +606,7 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 18 of 28 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 18 of 29 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI domain verification",

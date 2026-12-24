@@ -3,12 +3,12 @@
  * @packageDocumentation
  */
 
-import { EventEmitter } from "node:events"
 import { homedir } from "node:os"
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
@@ -21,6 +21,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import type { BrowserContext } from "playwright-core"
 import { chromium } from "playwright-core"
 
 import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
@@ -28,12 +29,13 @@ import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 import type { TargetAttached } from "../src/BrowserGuard.schema.ts"
 import { holdBrowser, nameOfflineContext } from "../src/BrowserGuard.task.ts"
 import { recordNetwork } from "../src/Har.task.ts"
+import { nameLaunchedOffline } from "../src/OwnedBrowser.task.ts"
 import { Target } from "../src/Target.schema.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
 import { originFor } from "./fixtures/Loopback.fixture.ts"
 
 // Observe Playwright's own root session. A new CDP session would see only its own attachments.
-const rootOf = (browser: object) => {
+const connectionOf = (browser: object) => {
   const client: unknown = Reflect.get(browser, "_connection")
   assertTrue(P.isObject(client))
   const toImpl: unknown = Reflect.get(client, "toImpl")
@@ -42,10 +44,86 @@ const rootOf = (browser: object) => {
   assertTrue(P.isObject(server))
   const connection: unknown = Reflect.get(server, "_connection")
   assertTrue(P.isObject(connection))
-  const root: unknown = Reflect.get(connection, "rootSession")
-  assertTrue(root instanceof EventEmitter)
-  return root
+  return connection
 }
+
+interface StartupMessage {
+  readonly method?: string
+  readonly sessionId?: string
+  readonly params?: TargetAttached.Encoded
+}
+
+interface Resume {
+  readonly type: string
+  readonly byGuard: boolean
+}
+
+// The guard enables Fetch on its own browser session before any pages open. Match each flattened
+// attachment to its parent so a resume on a frame's child cannot pass for the guard's own resume.
+const observeStartup = Effect.fnUntraced(function* (
+  browser: object
+): Effect.fn.Return<
+  { readonly attached: ReadonlyArray<string>; readonly resumes: ReadonlyArray<Resume> },
+  never,
+  Scope.Scope
+> {
+  const connection = connectionOf(browser)
+  const log: unknown = Reflect.get(connection, "_protocolLogger")
+  assertTrue(P.isFunction(log))
+  const attached: Array<string> = []
+  const workers: Array<{ readonly id: string; readonly type: string; readonly parent: string | undefined }> = []
+  const resumes: Array<Resume> = []
+  let guard: string | undefined
+  const observe = (message: StartupMessage) => {
+    if (message.method === "Fetch.enable") guard ??= message.sessionId
+    if (message.method === "Target.attachedToTarget" && message.params !== undefined) {
+      const { sessionId, targetInfo } = message.params
+      if (message.sessionId === undefined) attached.push(targetInfo.type)
+      if (A.contains(["shared_worker", "service_worker"], targetInfo.type)) {
+        workers.push({ id: sessionId, type: targetInfo.type, parent: message.sessionId })
+      }
+    }
+  }
+  const resumed = (id: string | undefined) => {
+    for (const worker of workers) {
+      if (worker.id === id) resumes.push({ type: worker.type, byGuard: guard !== undefined && worker.parent === guard })
+    }
+  }
+  yield* Effect.addFinalizer(() => Effect.sync(() => Reflect.set(connection, "_protocolLogger", log)))
+  assertTrue(
+    Reflect.set(connection, "_protocolLogger", (direction: string, message: StartupMessage) => {
+      Reflect.apply(log, connection, [direction, message])
+      if (direction === "send" && message.method === "Runtime.runIfWaitingForDebugger") resumed(message.sessionId)
+      else observe(message)
+    })
+  )
+  return { attached, resumes }
+})
+
+const launchOffline = Effect.fnUntraced(function* ({
+  executablePath,
+  persistent
+}: {
+  readonly executablePath: string
+  readonly persistent: boolean
+}): Effect.fn.Return<BrowserContext, string, Scope.Scope> {
+  const options = { offline: true, serviceWorkers: "allow" } as const
+  if (persistent) {
+    const context = yield* Effect.acquireRelease(
+      Effect.promise(() => chromium.launchPersistentContext("", { executablePath, headless: true, ...options })),
+      (opened) => Effect.promise(() => opened.close())
+    )
+    yield* nameLaunchedOffline(context)
+    return context
+  }
+  const browser = yield* Effect.acquireRelease(
+    Effect.promise(() => chromium.launch({ executablePath, headless: true })),
+    (opened) => Effect.promise(() => opened.close())
+  )
+  const context = yield* Effect.promise(() => browser.newContext(options))
+  nameOfflineContext(context)
+  return context
+})
 
 // Read the constructor at script entry, before a later guard installation could change what the reply says.
 const atEntry = `
@@ -57,28 +135,24 @@ const atEntry = `
 `
 
 layer(NodeServices.layer)("worker startup", (it) => {
-  it.effect(
-    "only the guard attaches to shared and service workers on the browser before their scripts run",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
+  it.effect.each([{ persistent: false }, { persistent: true }])(
+    "only the guard resumes shared and service workers and the popup worker starts guarded (persistent=$persistent)",
+    Effect.fnUntraced(function* ({
+      persistent
+    }): Effect.fn.Return<
       void,
       HttpServerError.ServeError | string | ReadonlyArray<string> | PlatformError.PlatformError,
       FileSystem.FileSystem | Scope.Scope
     > {
       const fs = yield* FileSystem.FileSystem
       const executablePath = yield* findSystemChrome((file) => fs.exists(file).pipe(Effect.orElseSucceed(() => false)))
-      const browser = yield* Effect.acquireRelease(
-        Effect.promise(() => chromium.launch({ executablePath, headless: true })),
-        (opened) => Effect.promise(() => opened.close())
-      )
-      const context = yield* Effect.promise(() => browser.newContext({ offline: true, serviceWorkers: "allow" }))
-      nameOfflineContext(context)
-      const attached: Array<string> = []
-      rootOf(browser).on("Target.attachedToTarget", (event: TargetAttached.Encoded) => {
-        attached.push(event.targetInfo.type)
-      })
       const origin = yield* originFor(
         HttpServerRequest.HttpServerRequest.pipe(
           Effect.map((request) => {
+            if (request.url === "/dedicated.js")
+              return HttpServerResponse.text(atEntry + "postMessage(guarded)", {
+                contentType: "application/javascript"
+              })
             if (request.url === "/shared.js")
               return HttpServerResponse.text(atEntry + "onconnect = ({ports}) => ports[0].postMessage(guarded)", {
                 contentType: "application/javascript"
@@ -91,31 +165,91 @@ layer(NodeServices.layer)("worker startup", (it) => {
           })
         )
       )
+      // Release Chrome before the fixture server that owns its keep-alive connections.
+      const context = yield* launchOffline({ executablePath, persistent })
+      const browser = context.browser()
+      assertTrue(browser !== null)
+      const { attached, resumes } = yield* observeStartup(browser)
+      const refusals: Array<string> = []
+      const stage = (name: string) =>
+        Effect.timeoutOrElse({
+          duration: "4 seconds",
+          orElse: () =>
+            Effect.fail(
+              "Worker startup stalled at " +
+                name +
+                ". Attachments: " +
+                A.join(attached, ", ") +
+                ". Resumes: " +
+                A.join(
+                  A.map(resumes, (resume) => resume.type),
+                  ", "
+                ) +
+                ". Refusals: " +
+                A.join(refusals, ", ")
+            )
+        })
       yield* holdBrowser({
-        owner: browser,
+        owner: context,
         handle: (request) =>
           new URL(request.url).origin === origin ? request.proceed : Effect.fail("Outside fixture"),
-        onRefusal: () => undefined
-      })
-      const page = yield* Effect.promise(() => context.newPage())
-      yield* Effect.promise(() => page.goto(origin))
-      const guarded = yield* Effect.promise(() =>
+        onRefusal: (entry) => {
+          refusals.push(entry.reason)
+        }
+      }).pipe(stage("browser guard installation"))
+      const page = yield* Effect.promise(() => context.newPage()).pipe(stage("page creation"))
+      yield* Effect.promise(() => page.goto(origin)).pipe(stage("navigation"))
+      const popup = yield* Effect.promise(() =>
         page.evaluate(`(async () => {
-        const read = port => new Promise(resolve => { port.onmessage = event => resolve(event.data) })
+        const popup = window.open("about:blank")
+        const worker = new popup.Worker(new URL("/dedicated.js", location.href).href)
+        const answer = await new Promise((resolve,reject) => {
+          worker.onmessage = event => resolve(event.data)
+          worker.onerror = () => reject(new Error("Popup worker failed"))
+        })
+        worker.terminate()
+        popup.close()
+        return answer
+      })()`)
+      ).pipe(stage("popup worker reply"))
+      const shared = yield* Effect.promise(() =>
+        page.evaluate(`(async () => {
         const shared = new SharedWorker("/shared.js")
-        const first = await read(shared.port)
-        await navigator.serviceWorker.register("/service.js")
+        const answer = await new Promise((resolve,reject) => {
+          shared.port.onmessage = event => resolve(event.data)
+          shared.onerror = () => reject(new Error("Shared worker failed"))
+        })
+        shared.port.close()
+        return answer
+      })()`)
+      ).pipe(stage("shared worker reply"))
+      yield* Effect.promise(() =>
+        page.evaluate('navigator.serviceWorker.register("/service.js").then(() => true)')
+      ).pipe(stage("service worker registration"))
+      yield* Effect.promise(() => page.evaluate("navigator.serviceWorker.ready.then(() => true)")).pipe(
+        stage("service worker activation")
+      )
+      const service = yield* Effect.promise(() =>
+        page.evaluate(`(async () => {
         const registration = await navigator.serviceWorker.ready
         const channel = new MessageChannel()
+        const answer = new Promise(resolve => {channel.port1.onmessage = event => resolve(event.data)})
         registration.active.postMessage("read", [channel.port2])
-        return [first, await read(channel.port1)]
+        const guarded = await answer
+        channel.port1.close()
+        await registration.unregister()
+        return guarded
       })()`)
-      )
+      ).pipe(stage("service worker reply and unregister"))
       // Even when the guard wins the race, the old code always gives Playwright a competing resume.
       expect(attached).toContain("page")
       expect(attached).not.toContain("shared_worker")
       expect(attached).not.toContain("service_worker")
-      expect(guarded).toEqual([true, true])
+      expect(resumes).toEqual([
+        { type: "shared_worker", byGuard: true },
+        { type: "service_worker", byGuard: true }
+      ])
+      expect([popup, shared, service]).toEqual([true, true, true])
     }, Effect.scoped),
     { timeout: 15000 }
   )
