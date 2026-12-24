@@ -6,9 +6,8 @@
  * end of a 606-second job. Starting it early lets the remaining files run alongside it on the other workers.
  *
  * `SLOW_SHARD` (`1/2` or `2/2`) runs one half of the files: CI gives each half a runner of its own. The halves are
- * dealt from the same order, one file to each in turn, so the longest files land on different runners and the two
- * halves are every file once. CI runs the first half, which holds WriteLimits, alone. The second shares a runner
- * with the live test, the other slow suites and the browser grid. Unset, every file runs.
+ * fixed in `slowSets` so timings cannot move files between runners. WriteLimits starts the first
+ * half and Stack starts the second, which shares its runner with the live test. Unset, every file runs.
  *
  * @packageDocumentation
  */
@@ -24,6 +23,7 @@ import * as Str from "effect/String"
 import { defineConfig, mergeConfig } from "vitest/config"
 import type { TestSequencer, TestSequencerConstructor, TestSpecification, Vitest } from "vitest/node"
 
+import { slowSets } from "./test/support/SlowSets.data.ts"
 import base from "./vitest.config.ts"
 
 /**
@@ -46,8 +46,7 @@ const slowShard = Effect.runSync(
 
 /**
  * The files `first` names ahead, in its order; after them, as Vitest orders them from its record of the last run,
- * those that failed, then the longest. A file with no record keeps its place. A shard is dealt from that order, one
- * file to each shard in turn, so the longest files land on different shards.
+ * those that failed, then the longest. A file with no record keeps its place. The named sets decide membership before sorting.
  */
 const longestFirst = (first: ReadonlyArray<string>): TestSequencerConstructor =>
   class LongestFirst implements TestSequencer {
@@ -59,7 +58,9 @@ const longestFirst = (first: ReadonlyArray<string>): TestSequencerConstructor =>
       const shard = this.ctx.config.shard
       return shard === undefined
         ? files
-        : A.filter(this.ordered(files), (_, index) => index % shard.count === shard.index - 1)
+        : A.filter(files, (file) =>
+            A.some(slowSets[shard.index - 1] ?? [], (path) => file.moduleId === `${file.project.config.root}/${path}`)
+          )
     }
     sort(files: Array<TestSpecification>) {
       return this.ordered(files)

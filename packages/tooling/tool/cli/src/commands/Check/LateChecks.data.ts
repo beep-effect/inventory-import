@@ -112,7 +112,7 @@ export const lateCheckNames = [
 
 // Failed jobs from the December 10–17 UTC census, including every matrix partition.
 // Use today's job names for the late-check law. The 299 failures belong to laws-heavy when it still ran configs.
-// The configs and companion jobs did not exist that week, so neither gets a share of those refusals.
+// The configs, companion and second journey jobs did not exist that week. They have no recorded refusals.
 const beforeWeek = [
   ["The root laws", 321],
   ["Fallow similar code review", 306],
@@ -143,7 +143,8 @@ const beforeWeek = [
   ["Check, test and build (heaviest modeling)", 1],
   ["Check, test and build (modeling)", 1],
   ["The root laws, the configs", 0],
-  ["The root laws, the companion links", 0]
+  ["The root laws, the companion links", 0],
+  ["Username and import series", 0]
 ] as const
 
 /**

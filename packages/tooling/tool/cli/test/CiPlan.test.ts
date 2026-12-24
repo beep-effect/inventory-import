@@ -192,9 +192,9 @@ describe("domain verification", () => {
 })
 
 describe("the partition table", () => {
-  it("holds the 25 jobs of the check and the 3 started jobs, each id once", () => {
-    expect(everyId).toHaveLength(28)
-    expect(A.dedupe(everyId)).toHaveLength(28)
+  it("holds the 26 jobs of the check and the 3 started jobs, each id once", () => {
+    expect(everyId).toHaveLength(29)
+    expect(A.dedupe(everyId)).toHaveLength(29)
     expect(A.flatMap(partitions, (partition) => startedOf(partition).pipe(O.as(partition.id), O.toArray))).toEqual(
       startedIds
     )
@@ -384,7 +384,7 @@ describe("the plan of a run", () => {
     })
     expect(ids(plan)).toEqual(["laws-root"])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
-    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(28)
+    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(29)
     expect(startedFor({ plan, table: partitions })).toEqual([])
   })
 
@@ -416,7 +416,17 @@ describe("the plan of a run", () => {
       "fallow-audit",
       "similar-code-review"
     ])
-    expect(leftIds(plan)).toEqual(["web", "two-reviewers", "prove", "verify", "fold", "mutants", "reason", "preview"])
+    expect(leftIds(plan)).toEqual([
+      "web",
+      "two-reviewers",
+      "journeys-second",
+      "prove",
+      "verify",
+      "fold",
+      "mutants",
+      "reason",
+      "preview"
+    ])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.NotReached(entry.reason))).toBe(true)
     expect(startedFor({ plan, table: partitions })).toEqual(["audit", "similar-code-review"])
   })
@@ -532,8 +542,8 @@ describe("the plan of a run", () => {
       table: partitions
     })
     const lines = planLines({ plan, table: partitions })
-    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 26 of 28 partitions allocated"))
-    expect(lines).toHaveLength(29)
+    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 27 of 29 partitions allocated"))
+    expect(lines).toHaveLength(30)
     expect(lines).toContain(
       "  left out  Preview [preview]: a merge_group event does not start it: it starts on a pull request alone"
     )
@@ -628,7 +638,8 @@ describe("the jobs of the workflow", () => {
           "slow-grid",
           "slow-others",
           "slow-app-first",
-          "two-reviewers"
+          "two-reviewers",
+          "journeys-second"
         ]
       ],
       ["model", ["prove", "verify", "fold", "mutants"]],
@@ -638,13 +649,14 @@ describe("the jobs of the workflow", () => {
 
   it("packs within a job by weight, heaviest first: at the table's weights no two of a job fit under the ceiling", () => {
     expect(A.map(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions)).toEqual([
-      ["rest-docs"],
       ["slow-others"],
+      ["rest-docs"],
       ["slow-grid"],
+      ["two-reviewers"],
+      ["journeys-second"],
       ["web"],
       ["rest-others"],
       ["rest-app"],
-      ["two-reviewers"],
       ["cli-tests-second"],
       ["rest-longest"],
       ["rest-drivers"],
@@ -669,8 +681,8 @@ describe("the jobs of the workflow", () => {
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Twenty-five runners for twenty-five partitions: a runner a partition.
-    expect(runners).toHaveLength(25)
+    // Twenty-six runners for twenty-six partitions: a runner a partition.
+    expect(runners).toHaveLength(26)
   })
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
@@ -678,13 +690,18 @@ describe("the jobs of the workflow", () => {
     expect(root).toEqual(
       O.some(expect.objectContaining({ name: "The root laws", timeoutMinutes: 15, times: "turbo-runs-laws" }))
     )
-    // A ceiling with room for the screens and the two reviewers, 322 s and 273 s, packs them.
-    const roomy = matrixFor({ plan: all, table: partitions, job: "parts", ceiling: 595 })
+    // A ceiling with room for the screens and the two reviewers, 322 s and 350 s, packs them.
+    const roomy = matrixFor({
+      plan: all,
+      table: A.filter(partitions, (p) => p.id === "web" || p.id === "two-reviewers"),
+      job: "parts",
+      ceiling: 672
+    })
     const packed = A.findFirst(roomy, (row) => row.partitions.length > 1)
     expect(packed).toEqual(
       O.some(
         expect.objectContaining({
-          name: "Check and test the catalog's screens + Two reviewers on one draft",
+          name: "Two reviewers on one draft + Check and test the catalog's screens",
           timeoutMinutes: 45,
           // Only the screens keep turbo's times, so the row keeps their artifact.
           times: "turbo-runs-web"
@@ -1105,16 +1122,16 @@ describe("packing by weight", () => {
         partition.id
       ).toEqual([expect.objectContaining({ partitions: [partition.id] })])
     }
-    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(28)
+    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(29)
   })
 
   it("packs short work together up to the ceiling, and apart past it", () => {
     const short = A.filter(partitions, (partition) => A.contains(["web", "two-reviewers"], partition.id))
-    const together = packByWeight({ partitions: short, ceiling: 595 })
-    expect(A.map(together, (bin) => bin.partitions)).toEqual([["web", "two-reviewers"]])
-    expect(A.map(together, (bin) => bin.weight)).toEqual([595])
+    const together = packByWeight({ partitions: short, ceiling: 672 })
+    expect(A.map(together, (bin) => bin.partitions)).toEqual([["two-reviewers", "web"]])
+    expect(A.map(together, (bin) => bin.weight)).toEqual([672])
     const apart = packByWeight({ partitions: short, ceiling: 480 })
-    expect(A.map(apart, (bin) => bin.partitions)).toEqual([["web"], ["two-reviewers"]])
+    expect(A.map(apart, (bin) => bin.partitions)).toEqual([["two-reviewers"], ["web"]])
   })
 })
 
@@ -1168,7 +1185,7 @@ describe("pull request marks and summary from the plan", () => {
   it("renders a Markdown summary naming marks, plan first-stage laws, and left-out partitions", () => {
     const plan = planFor({ event: "pull_request", change: changeOf(["goals/x/PLAN.md"]), table: partitions })
     const markdown = planSummaryMarkdown({ plan, table: partitions, lawsInPlan: true })
-    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 28 partitions allocated")
+    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 29 partitions allocated")
     expect(markdown).toContain("Marks: `lane:documents`")
     expect(markdown).toContain("| The root laws (`laws-root`) | plan (first stage) |")
     expect(markdown).toContain("### Left out")
