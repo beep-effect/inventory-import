@@ -119,7 +119,7 @@ const routing = (bridge: Bridge) => {
       const id = params["sessionId"]
       return P.isString(id) && MutableHashSet.has(retired, id) ? sessionGone : undefined
     }
-    if (method !== "Target.attachToTarget" && method !== "Target.closeTarget") return undefined
+    if (!A.contains(["Target.attachToTarget", "Target.closeTarget"], method)) return undefined
     const target = params["targetId"]
     return P.isString(target) && MutableHashSet.has(retiredPages, target) ? targetGone : undefined
   }
