@@ -152,9 +152,10 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   Four partitions cover the slow tests. Three split the app's files into named sets (`slow-app-first`, `slow-others`
   holding `second` and the live test, and `slow-app-third`).
   The app's `test/support/SlowSets.data.ts` assigns each slow file to one runner. `test/SlowSets.test.ts` compares all
-  three lists
-  with the files on disk, so a missing or repeated file fails the fast tests. The fourth partition runs the other
-  workspaces' slow tests and the data grid journey when selected.
+  three lists with the files on disk, so a missing or repeated file fails the fast tests. The fourth partition runs the
+  other workspaces' slow tests and the data grid journey when selected. A fifth (`slow-app-map-attack`) runs
+  `@beep/app-map`'s `Attack.slow.test.ts` through `test:slow:second`, whose `test/SlowSets.test.ts` checks that each
+  slow file belongs to exactly one set.
   The username and import-series journeys run together on a second runner whenever the two reviewers run.
   The `model` matrix runs proofs, the search, the fold and the mutant sample. The fold's files are in two sets,
   `fold` and `fold:second`, split by file glob in the web package's `vitest.config.ts`; its

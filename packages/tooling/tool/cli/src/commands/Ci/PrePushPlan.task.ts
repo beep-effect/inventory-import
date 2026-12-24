@@ -443,7 +443,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const selected = {
     documents: documentsOnlyFor({ plan, partition: "rest-longest" }),
     web: runs("web"),
-    slow: runs("slow-grid") || A.some(slowSetPartitions, runs),
+    slow: runs("slow-grid") || runs("slow-app-map-attack") || A.some(slowSetPartitions, runs),
     reviewers: runs("two-reviewers"),
     prove: runs("prove"),
     verify: runs("verify"),
@@ -462,6 +462,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const webFilters = yield* filtersOf("web")
   const slowSetSteps = yield* Effect.forEach(slowSetPartitions, slowSetStep, { concurrency: 1 })
   const slowOthersFilters = yield* filtersOf("slow-grid")
+  const slowAppMapAttackFilters = yield* filtersOf("slow-app-map-attack")
   const groups: ReadonlyArray<readonly [boolean, ReadonlyArray<PrePushStep>]> = [
     [true, first],
     [true, [{ name: "CI domain verification", args: beep("check", "verification", "--base", base) }]],
@@ -483,6 +484,11 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
         {
           name: "CI slow tests (other workspaces)",
           args: checked(["test:slow", ...slowOthersFilters, ...slowOptions]),
+          ceilings: twoWorkers
+        },
+        {
+          name: "CI slow tests (app-map attack)",
+          args: checked(["test:slow:second", ...slowAppMapAttackFilters, ...slowOptions]),
           ceilings: twoWorkers
         },
         { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] }

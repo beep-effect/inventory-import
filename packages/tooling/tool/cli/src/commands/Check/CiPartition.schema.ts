@@ -55,6 +55,7 @@ export const PartitionId = LiteralKit([
   "laws-documentation",
   "web",
   "slow-grid",
+  "slow-app-map-attack",
   "slow-others",
   "slow-app-first",
   "slow-app-third",
@@ -109,6 +110,7 @@ export declare namespace PartitionId {
     | "laws-documentation"
     | "web"
     | "slow-grid"
+    | "slow-app-map-attack"
     | "slow-others"
     | "slow-app-first"
     | "slow-app-third"

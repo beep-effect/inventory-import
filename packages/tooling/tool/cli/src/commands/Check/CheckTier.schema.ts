@@ -52,6 +52,7 @@ export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(
         "fold:second",
         "mutants:sample",
         "test:slow",
+        "test:slow:second",
         "test:live",
         "reason",
         "build"
@@ -100,7 +101,15 @@ export const RootRun = LiteralKit(["tests", "lint", "build"]).pipe(
      * @category getters
      */
     rootRunTasks: schema.match({
-      tests: (): ReadonlyArray<string> => ["test", "test:second", "prove", "verify", "test:slow", "test:live"],
+      tests: (): ReadonlyArray<string> => [
+        "test",
+        "test:second",
+        "prove",
+        "verify",
+        "test:slow",
+        "test:slow:second",
+        "test:live"
+      ],
       lint: (): ReadonlyArray<string> => ["lint", "@beep/repo-cli#cycles:check", "@beep/repo-cli#scratch-lint:check"],
       build: (): ReadonlyArray<string> => ["build"]
     })

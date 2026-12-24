@@ -640,6 +640,14 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
     },
+    // The second set of a package's slow tests, where a package splits its slow files across two Vitest projects
+    // (its vitest.config.ts names both sets): the same task as `test:slow` over the other set, with its own cache key.
+    "test:slow:second": {
+      "dependsOn": ["transit"],
+      "env": ["PROPERTY_RUNS"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "outputs": []
+    },
     // A task with no script anywhere: depending on `^transit` folds every workspace dependency's source into a
     // task's hash, so a cached check cannot survive a change in a package it imports. Packages export TypeScript
     // source and never build, so `check` has no `^build` edge to do this.

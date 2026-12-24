@@ -459,6 +459,21 @@ export const partitions: ReadonlyArray<Partition> = [
     alone: O.none()
   }),
   Partition.make({
+    id: "slow-app-map-attack",
+    name: "The app-map attack slow tests",
+    required: "Check",
+    work: PartitionWork.cases.Turbo.make({
+      tasks: ["test:slow:second"],
+      selection: PackageSelection.cases.Named.make({ packages: ["@beep/app-map"] }),
+      slowSet: O.none(),
+      extras: []
+    }),
+    runner: slowTests({ times: "turbo-runs-slow-app-map-attack" }),
+    reach: profiled("slow"),
+    weight: 118, // Estimate from the file's hosted reading until the next census.
+    alone: O.none()
+  }),
+  Partition.make({
     id: "slow-others",
     name: "The app's slow tests, the second set",
     required: "Check",

@@ -351,6 +351,11 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
       args: turbo(["test:slow", "--filter=!@inventory/app", ...slowOptions]),
       env: R.singleton("VITEST_MAX_WORKERS", "2")
     },
+    {
+      name: "CI slow tests (app-map attack)",
+      args: turbo(["test:slow:second", "--filter=@beep/app-map", ...slowOptions]),
+      env: R.singleton("VITEST_MAX_WORKERS", "2")
+    },
     { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] },
     { name: "CI two reviewers", args: ["run", "--cwd", "apps/inventory", "two-reviewers", "--", "--expect", "chosen"] },
     { name: "CI API reference", args: ["run", "beep", "app", "journey", "api-reference"] },
@@ -421,6 +426,7 @@ const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefine
   "CI slow tests (second)": [2, 2],
   "CI slow tests (third)": [2, 2],
   "CI slow tests (other workspaces)": [2, 2],
+  "CI slow tests (app-map attack)": [2, 2],
   "CI model proofs": [2, undefined],
   "CI model search": [2, undefined],
   "CI model fold": [2, undefined],
@@ -625,7 +631,7 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 21 of 34 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 21 of 35 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI domain verification",
@@ -1267,6 +1273,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI slow tests (second)", "2x2", "2x2"],
         ["CI slow tests (third)", "2x2", "2x2"],
         ["CI slow tests (other workspaces)", "2x2", "2x2"],
+        ["CI slow tests (app-map attack)", "2x2", "2x2"],
         ["CI data grid", "no turbo", "no turbo"],
         ["CI two reviewers", "no turbo", "no turbo"],
         ["CI API reference", "no turbo", "no turbo"],

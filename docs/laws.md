@@ -471,7 +471,7 @@ copied tests included, with no override.
 - **Every package task CI runs is held once by the partition table** (`ci-partitions:check`,
   `bun run beep laws ci-partitions`; goals/ci-plan, step 3): the law reads the workspaces, never the workflow. Each
   workspace's task of the full tier (`check`, `lint`, `test`, `test:second`, `build`, `prove`, `verify`, `fold`,
-  `fold:second`, `mutants:sample`, `test:slow`, `test:live`, `reason`) that it has a script for, and each half of the
+  `fold:second`, `mutants:sample`, `test:slow`, `test:slow:second`, `test:live`, `reason`) that it has a script for, and each half of the
   root laws, is held by exactly one partition of `packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts`: whole, or by partitions that run
   every set of it (`SLOW_SET`), each set once. It refuses a unit no partition holds, a unit held twice, a partition
   that names a workspace the repository does not have, a profile rule that does not exist or names one, and an id two

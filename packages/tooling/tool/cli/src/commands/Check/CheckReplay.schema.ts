@@ -30,7 +30,7 @@ import { bareJobName } from "./CiPartition.schema.ts"
 export const jobCheckNames: R.ReadonlyRecord<ProfileJob, A.NonEmptyReadonlyArray<string>> = {
   rest: ["Check, test and build (all but the two longest)"],
   web: ["Check and test the catalog's screens"],
-  slow: ["Slow tests and the data grid"],
+  slow: ["Slow tests and the data grid", "The app-map attack slow tests"],
   prove: ["The model's proofs"],
   verify: ["The search of the model"],
   // Named "The model against the review region, and a sample of its mutants" while the sample shared its runner; the
