@@ -118,7 +118,8 @@ export const itemsWritten = Effect.fn("test.itemsWritten")(function* (
 
 /**
  * Wait for the walk of the import's last take-back (`TakeBackItems`) to be recorded, and answer the import as the
- * model then holds it.
+ * model then holds it. A take-back from a reopened draft leaves it open. In that case, pass the change
+ * the draft names so an older completed walk cannot satisfy the wait.
  *
  * It follows `ImportStatus` live and answers its first state with the walk recorded (`ItemsTakenBack`), so it waits
  * as long as the walk takes and no longer. The walk is one D1 write per item and runs on the real clock, so a count
@@ -126,12 +127,16 @@ export const itemsWritten = Effect.fn("test.itemsWritten")(function* (
  * the test the import mid-walk. A walk not recorded within a minute of real time is a broken walk, and dies saying so.
  */
 export const itemsTakenBack = Effect.fn("test.itemsTakenBack")(function* (
-  input: Parameters<typeof statusOf>[0]
+  input: Parameters<typeof statusOf>[0] | (Parameters<typeof statusOf>[0] & { readonly reopenedAt: number })
 ): Effect.fn.Return<O.Option<ImportState.State>, never, Models | Scope.Scope> {
   const models = yield* Models
   const member = yield* models.catalogMember
   const walked = (state: ImportState.State | null): state is ImportState.State =>
-    P.isNotNull(state) && ImportState.guards.TakenBack(state) && !ImportState.itemsBeingTakenBack(state)
+    P.isNotNull(state) &&
+    (P.hasProperty(input, "reopenedAt")
+      ? ImportState.guards.Open(state) && state.tookBackAt === input.reopenedAt
+      : ImportState.guards.TakenBack(state)) &&
+    !ImportState.itemsBeingTakenBack(state)
   return yield* member.ImportStatus.watch(input.importId, {
     headers: R.singleton(actingAsHeader, input.memberId)
   }).pipe(

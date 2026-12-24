@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1bc181f77eea70b303cd9a6cee13189d4e2585089393fc162aabe14dbd183505",
+  "review_key": "similar-code:review:v1:6622b9b232d7e8bf99a5150b7aaa64d52902c1570883eff144b381567d0707b1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RemoveItem compares a stored item's version with the version named by the command. Removing the import checks that no items or confirms stand and the walk finished. A matching item version cannot establish that."
+}

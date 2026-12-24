@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fce8fccf5ed9c7024b5a0e201eef7a88d28e1a0fd66346b1e5cb4089f22fd6cb",
+  "review_key": "similar-code:review:v1:b45e65ea09e45a6d36432fd11fc0b5881471cde3b2b28a1e319c282366438b56",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Undo must name the group at the top of the open import's stack. The permission to remove the import depends on stored items, standing confirms and the walk, never which group is on top."
+}

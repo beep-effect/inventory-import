@@ -1072,7 +1072,14 @@ const ReopenRefusal = S.Union([
   withStatics((schema) => ({ is: S.is(schema) }))
 )
 /** The refusals a removal's send is answered with. */
-const RemoveRefusal = S.Union([HasItemsInForce, ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn]).pipe(
+const RemoveRefusal = S.Union([
+  HasItemsInForce,
+  ImportNotFound,
+  NotOpen,
+  NotPermitted,
+  ReviewMovedOn,
+  StillBeingTakenBack
+]).pipe(
   S.toTaggedUnion("_tag"),
   withStatics((schema) => ({ is: S.is(schema) }))
 )

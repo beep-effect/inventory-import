@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:049e6365f7e8b49a03d522861ee71594b45d3280ee2db27e1c9b7a96f01a145d",
+  "review_key": "similar-code:review:v1:63a84f79afd855970b39449377b295b455de2d7df40983071bac1ea882b30b44",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Confirm and Reopen guard two named commands with the walk markers. Removal guards every transition into Removed and also requires an open import and zero counts. Keeping the rules separate identifies which protection failed."
+}
