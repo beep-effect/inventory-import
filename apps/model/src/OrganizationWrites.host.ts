@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
@@ -19,19 +20,27 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type {
+  AggregateKit,
   AggregateStore,
+  DecideResult,
+  DecisionKit,
+  DecisionRead,
   DecisionStore,
+  HandleResult,
   ImportResult,
   ModelHost,
   Platform,
   SendResult
 } from "@alchemy.run/domain/Platform"
 
-import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import * as AccessActor from "@inventory/access-domain/Actor/Actor.context"
+import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { ItemPieceWritesShape, OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
 import { OrganizationRecordKey, OwnedAggregate } from "@inventory/kernel/OrganizationRecords"
 import { StorageUnavailable, storageInBackground } from "@inventory/kernel/Storage"
+import * as KnowledgeActor from "@inventory/knowledge-domain/Actor/Actor.context"
+import * as UsageActor from "@inventory/usage-domain/Actor/Actor.context"
 
 import type { settlementStores } from "./DepartureSettlement.host.ts"
 import { orderedStreams } from "./DepartureSettlement.host.ts"
@@ -54,6 +63,52 @@ const fromAddress = ({ aggregate, id }: { readonly aggregate: OwnedAggregate; re
     return OrganizationId.decodeOption(A.headNonEmpty(Str.split(id, "/")))
   return O.none<OrganizationId>()
 }
+
+// Nested calls may carry several request contexts. Only the addressed model's actor applies.
+const actorKey: Readonly<Record<OwnedAggregate, string>> = {
+  Allowance: UsageActor.CurrentActor.key,
+  WorkItem: KnowledgeActor.CurrentActor.key,
+  Member: AccessActor.CurrentActor.key,
+  MemberAccount: AccessActor.CurrentActor.key,
+  Organization: AccessActor.CurrentActor.key,
+  Row: CatalogActor.CurrentActor.key,
+  Group: CatalogActor.CurrentActor.key,
+  Import: CatalogActor.CurrentActor.key,
+  Item: CatalogActor.CurrentActor.key,
+  Upload: CatalogActor.CurrentActor.key
+}
+
+const decisionActor = ({
+  reads,
+  context
+}: {
+  readonly reads: ReadonlyArray<DecisionRead>
+  readonly context: Readonly<Record<string, unknown>>
+}) =>
+  A.findFirst(reads, ({ aggregate }) =>
+    owned(aggregate) ? ownerOf(context[actorKey[aggregate]]) : O.none<OrganizationId>()
+  )
+
+const foreignTo = (actor: O.Option<OrganizationId>) => (owner: O.Option<OrganizationId>) =>
+  O.exists(actor, (id) => O.exists(owner, (target) => id !== target))
+
+// An explicit mismatch never reaches a store. Ask the pure kernel for the declared
+// rejection on an empty history. Even a buggy acceptance has no path to commit.
+const rejectionOnly = (result: HandleResult | DecideResult) =>
+  "rejection" in result ? Effect.succeed(result) : refused
+
+// Some catalog keys are opaque. Check their owners where the platform has read
+// the exact versions it will commit against, without a second, racy read.
+const guardDecision = (kit: DecisionKit): DecisionKit => ({
+  ...kit,
+  decide: (input) => {
+    const foreign = foreignTo(decisionActor({ reads: input.states, context: input.context }))
+    const result = kit.decide(input)
+    return A.some(input.states, ({ state }) => foreign(ownerOf(state)))
+      ? result.pipe(Effect.flatMap(rejectionOnly))
+      : result
+  }
+})
 
 // A private fiber-local capability. Only sends to listed Item addresses on this same host
 // participate. Concurrent pieces and unrelated nested sends cannot borrow the admission.
@@ -128,16 +183,26 @@ const changedStream = (result: SendResult | ImportResult) =>
   "receipt" in result && A.isReadonlyArrayNonEmpty(result.receipt.events)
 
 const guardedStore = ({
+  kit,
   aggregate,
   store,
   records
 }: {
+  readonly kit: AggregateKit
   readonly aggregate: OwnedAggregate
   readonly store: AggregateStore
   readonly records: OrganizationRecordsShape
 }): AggregateStore => {
-  const owner = ({ id, context }: { readonly id: string; readonly context: Readonly<Record<string, unknown>> }) => {
-    const known = fromAddress({ aggregate, id }).pipe(O.orElse(() => ownerOf(context[CurrentActor.key])))
+  const owner = ({
+    id,
+    address,
+    actor
+  }: {
+    readonly id: string
+    readonly address: O.Option<OrganizationId>
+    readonly actor: O.Option<OrganizationId>
+  }) => {
+    const known = address.pipe(O.orElse(() => actor))
     return O.isSome(known) ? Effect.succeed(known) : store.state(id).pipe(Effect.map(({ state }) => ownerOf(state)))
   }
   const committedAddress =
@@ -150,11 +215,22 @@ const guardedStore = ({
       readonly organizationId: OrganizationId
     }) =>
       changedStream(result) ? [OrganizationRecordKey.make({ organizationId, aggregate, instance })] : []
-  const send: AggregateStore["send"] = (id, command, meta) => {
+  const send: AggregateStore["send"] = Effect.fn("OrganizationWrites.send")((
+    ...[id, command, meta]: Parameters<AggregateStore["send"]>
+  ) => {
+    const actor = ownerOf(meta.context[actorKey[aggregate]])
+    const address = fromAddress({ aggregate, id })
+    const foreign = foreignTo(actor)
+    if (foreign(address) || foreign(ownerOf(command))) {
+      return Clock.currentTimeMillis.pipe(
+        Effect.flatMap((now) => kit.handle({ ...meta, id, command, state: null, version: 0, now })),
+        Effect.flatMap(rejectionOnly)
+      )
+    }
     // The sole direct Organization command runs inside the confirmed departure itself.
     if (aggregate === "Organization" && removesOrganization(command)) return store.send(id, command, meta)
     const operation = store.send(id, command, meta)
-    return owner({ id, context: meta.context }).pipe(
+    return owner({ id, address, actor }).pipe(
       Effect.flatMap((known) =>
         CurrentPiece.pipe(
           Effect.flatMap((piece) => {
@@ -184,9 +260,9 @@ const guardedStore = ({
         )
       )
     )
-  }
+  })
   const schedule: AggregateStore["schedule"] = (id, name, command, meta, due) =>
-    owner({ id, context: meta.context }).pipe(
+    owner({ id, address: fromAddress({ aggregate, id }), actor: ownerOf(meta.context[actorKey[aggregate]]) }).pipe(
       Effect.flatMap((known) =>
         admitted({
           records,
@@ -238,6 +314,8 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
     // targets and compactions getters on the kit or subsequent deliveries use stale cursors.
     const original = kit.handle
     const handle: typeof original = (input) => {
+      if (foreignTo(ownerOf(input.context[actorKey[name]]))(ownerOf(input.state)))
+        return original(input).pipe(Effect.flatMap(rejectionOnly))
       if (!expiresUpload(input.command) && !expiresPass(input.command)) return original(input)
       return admitted({
         records,
@@ -259,7 +337,7 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
         if (name !== "Organization" || O.isNone(status)) return Effect.void
         return Ref.set(removed, (id) => status.value(id, `departure/${id}`).pipe(Effect.map(P.isNotUndefined)))
       }),
-      Effect.map((store) => guardedStore({ aggregate: name, store, records }))
+      Effect.map((store) => guardedStore({ kit, aggregate: name, store, records }))
     )
   })
   const aggregate: ModelHost["aggregate"] = (model, kit) => buildAggregate({ model, kit })
@@ -267,19 +345,31 @@ const protect = Effect.fn("OrganizationWrites.protect")(function* ({
   const build = O.fromUndefinedOr(host.decision)
   if (O.isNone(build)) return { ...host, aggregate, view }
   const decision: NonNullable<ModelHost["decision"]> = (definition, kit) =>
-    build.value(definition, kit).pipe(
+    build.value(definition, guardDecision(kit)).pipe(
       Effect.map((store) => {
         const founding = kit.name === "FoundOrganization"
         const send: DecisionStore["send"] = (command, meta) =>
           kit.reads(command, meta.context).pipe(
             Effect.flatMap((reads) => {
+              const actor = decisionActor({ reads, context: meta.context })
+              const foreign = foreignTo(actor)
+              if (
+                foreign(ownerOf(command)) ||
+                A.some(reads, ({ aggregate, id }) => owned(aggregate) && foreign(fromAddress({ aggregate, id })))
+              ) {
+                const states = A.map(reads, (read) => ({ ...read, state: null, version: 0 }))
+                return Clock.currentTimeMillis.pipe(
+                  Effect.flatMap((now) => kit.decide({ ...meta, command, states, now })),
+                  Effect.flatMap(rejectionOnly)
+                )
+              }
               const sorted = orderedStreams(A.map(reads, (read) => read.stream))
               if (O.isNone(sorted) || A.isReadonlyArrayEmpty(sorted.value)) return refused
               return admitted({
                 records,
                 founding,
                 reads: sorted.value,
-                owner: ownerOf(command).pipe(O.orElse(() => ownerOf(meta.context[CurrentActor.key]))),
+                owner: ownerOf(command).pipe(O.orElse(() => actor)),
                 operation: Effect.fnUntraced(function* (
                   organizationId: OrganizationId
                 ): Effect.fn.Return<Effect.Success<ReturnType<DecisionStore["send"]>>> {
