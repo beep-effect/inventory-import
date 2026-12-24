@@ -245,6 +245,9 @@ export class EditDone extends S.Opaque<EditDone, { readonly brand: unique symbol
     ...fixLeft,
     fixMs: S.Natural.pipe(
       S.annotateKey({ description: "How long the fixing stage took, in whole milliseconds; 0 when it did not run" })
+    ),
+    formatMs: S.Natural.pipe(
+      S.annotateKey({ description: "How long the formatting took, in whole milliseconds; 0 when it did not run" })
     )
   }).pipe($I.annotate("EditDone", { description: "What hook edit did with one edit" }))
 ) {}
@@ -267,6 +270,7 @@ export declare namespace EditDone {
     readonly deferred: number
     readonly failed: ReadonlyArray<string>
     readonly fixMs: number
+    readonly formatMs: number
   }
 }
 
@@ -310,9 +314,10 @@ export declare namespace LawCount {
  *
  * **Details**
  *
- * Each time is in whole milliseconds.
+ * Each time is in whole milliseconds. The laws and the type question run at once, so the parts can add up to more than
+ * the whole. A part is absent when the call did not run it, and on every line written before the parts were recorded.
  *
- * @see {@link EditTimes.Encoded} for the `fix` and `total` fields
+ * @see {@link EditTimes.Encoded} for fields such as `fix` and `total`
  * @category models
  */
 export class EditTimes extends S.Opaque<EditTimes, { readonly brand: unique symbol }>()(
@@ -323,6 +328,35 @@ export class EditTimes extends S.Opaque<EditTimes, { readonly brand: unique symb
           "The fixing stage, from before the fixes are built to after the repair, measured when it returns: a pass the 5 s bound cannot interrupt shows its whole time"
       })
     ),
+    format: S.Natural.pipe(
+      S.annotateKey({
+        description: "The checkout's formatter on the text the fixes left"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    laws: S.Natural.pipe(
+      S.annotateKey({
+        description: "The judging laws on the written file, with the hints read from its syntax"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    types: S.Natural.pipe(
+      S.annotateKey({
+        description: "The question to the shared type checker, answered or not"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
+    advice: S.Natural.pipe(
+      S.annotateKey({
+        description:
+          "The schema advice: the whole program shared by the patch's files in this checkout, and this file's own reading"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     total: S.Natural.pipe(S.annotateKey({ description: "The whole call, from reading the payload to the record" }))
   }).pipe($I.annotate("EditTimes", { description: "How long one call of the edit hook took, in milliseconds" }))
 ) {}
@@ -331,11 +365,15 @@ export declare namespace EditTimes {
   /**
    * `EditTimes` as it is written.
    *
-   * @see {@link EditTimes} for the schema that checks the `fix` and `total` fields
+   * @see {@link EditTimes} for the schema that checks fields such as `fix` and `total`
    * @category models
    */
   export interface Encoded {
     readonly fix: number
+    readonly format?: number
+    readonly laws?: number
+    readonly types?: number
+    readonly advice?: number
     readonly total: number
   }
 }
@@ -433,6 +471,13 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
       S.withConstructorDefault(Effect.succeedNone)
     ),
     ms: EditTimes.pipe(S.annotateKey({ description: "How long the call took" })),
+    programBuilt: S.Boolean.pipe(
+      S.annotateKey({
+        description: "Whether a TypeScript program was built for this file's schema advice, absent on older lines"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     harness: PressureHarness.pipe(
       S.annotateKey({
         description: "The harness that ran the call, absent for an empty or unknown name"
@@ -507,6 +552,7 @@ export declare namespace EditRecord {
     readonly laws: ReadonlyArray<LawCount.Encoded>
     readonly diagnostic?: { readonly written: string; readonly delivered: string; readonly first?: string }
     readonly ms: EditTimes.Encoded
+    readonly programBuilt?: boolean
     readonly harness?: PressureHarness.Encoded
     readonly fileBytes?: number
     readonly typeServer?: string
@@ -565,7 +611,8 @@ const readFirst = "The file on disk now differs from what you wrote, so read it 
  *   repaired: [],
  *   deferred: 0,
  *   failed: [],
- *   fixMs: 12
+ *   fixMs: 12,
+ *   formatMs: 80
  * })
  * const notice = O.getOrElse(editNotice(done), () => "")
  * Str.includes("it applied the safe fixes of hazards (1 place) and formatted it.")(notice) // => true
