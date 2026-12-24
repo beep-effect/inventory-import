@@ -35,6 +35,7 @@ type FileServices = FileSystem.FileSystem | Path.Path
 /**
  * Structured parse failure for a single JSONL line.
  *
+ * @see {@link JsonlLineError.Encoded} for the `error` and `lineNumber` fields
  * @category models
  */
 export class JsonlLineError extends S.Opaque<JsonlLineError, { readonly brand: unique symbol }>()(
@@ -56,6 +57,7 @@ export declare namespace JsonlLineError {
   /**
    * Encoded representation of {@link JsonlLineError}.
    *
+   * @see {@link JsonlLineError} for the schema that checks the `error` and `lineNumber` fields
    * @category models
    */
   export interface Encoded {
@@ -67,6 +69,7 @@ export declare namespace JsonlLineError {
 /**
  * Aggregate parse statistics for a JSONL file.
  *
+ * @see {@link JsonlStats.Encoded} for fields such as `errorCount` and `skippedCount`
  * @category models
  */
 export class JsonlStats extends S.Opaque<JsonlStats, { readonly brand: unique symbol }>()(
@@ -88,6 +91,7 @@ export declare namespace JsonlStats {
   /**
    * Encoded representation of {@link JsonlStats}.
    *
+   * @see {@link JsonlStats} for the schema that checks fields such as `errorCount` and `skippedCount`
    * @category models
    */
   export interface Encoded {
@@ -101,6 +105,7 @@ export declare namespace JsonlStats {
 /**
  * Options shared by JSONL read and sample helpers.
  *
+ * @see {@link JsonlReadOptions.Encoded} for the `skipInvalid` field
  * @category models
  */
 export class JsonlReadOptions extends S.Opaque<JsonlReadOptions, { readonly brand: unique symbol }>()(
@@ -119,6 +124,7 @@ export declare namespace JsonlReadOptions {
   /**
    * Encoded representation of {@link JsonlReadOptions}.
    *
+   * @see {@link JsonlReadOptions} for the schema that checks the `skipInvalid` field
    * @category models
    */
   export interface Encoded {
@@ -129,6 +135,7 @@ export declare namespace JsonlReadOptions {
 /**
  * Validation result containing parsed records and collected line errors.
  *
+ * @see {@link JsonlValidationResult.Encoded} for the `errors` and `records` fields
  * @category models
  */
 export class JsonlValidationResult extends S.Opaque<JsonlValidationResult, { readonly brand: unique symbol }>()(
@@ -150,6 +157,7 @@ export declare namespace JsonlValidationResult {
   /**
    * Encoded representation of {@link JsonlValidationResult}.
    *
+   * @see {@link JsonlValidationResult} for the schema that checks the `errors` and `records` fields
    * @category models
    */
   export interface Encoded {

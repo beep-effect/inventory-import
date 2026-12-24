@@ -101,6 +101,7 @@ export const resolveLocalPath: (filePath: string) => Effect.Effect<string, Platf
 /**
  * Text decoding labels accepted by the streaming text helpers.
  *
+ * @see {@link TextEncoding.Encoded} for the input alternatives including `"ascii"` and `"latin1"`
  * @category models
  */
 // literal-case: the WHATWG encoding labels a text decoder reads, as an AI tool caller sends them
@@ -116,6 +117,7 @@ export declare namespace TextEncoding {
   /**
    * Encoded representation of {@link TextEncoding}.
    *
+   * @see {@link TextEncoding} for the schema that distinguishes the cases including `"ascii"` and `"latin1"`
    * @category models
    */
   export type Encoded = "ascii" | "latin1" | "utf-8"
@@ -126,6 +128,7 @@ const utf8: TextEncoding = "utf-8"
 /**
  * Per-line processing options shared by the read-oriented helpers.
  *
+ * @see {@link TextReadOptions.Encoded} for fields such as `encoding` and `skipEmpty`
  * @category models
  */
 export class TextReadOptions extends S.Opaque<TextReadOptions, { readonly brand: unique symbol }>()(
@@ -154,6 +157,7 @@ export declare namespace TextReadOptions {
   /**
    * Encoded representation of {@link TextReadOptions}.
    *
+   * @see {@link TextReadOptions} for the schema that checks fields such as `encoding` and `skipEmpty`
    * @category models
    */
   export interface Encoded {
@@ -166,6 +170,7 @@ export declare namespace TextReadOptions {
 /**
  * Streaming options that extend TextReadOptions with windowing controls.
  *
+ * @see {@link TextStreamOptions.Encoded} for fields such as `encoding` and `maxLines`
  * @category models
  */
 export class TextStreamOptions extends S.Opaque<TextStreamOptions, { readonly brand: unique symbol }>()(
@@ -196,6 +201,7 @@ export declare namespace TextStreamOptions {
   /**
    * Encoded representation of {@link TextStreamOptions}.
    *
+   * @see {@link TextStreamOptions} for the schema that checks fields such as `encoding` and `maxLines`
    * @category models
    */
   export interface Encoded {
@@ -210,6 +216,7 @@ export declare namespace TextStreamOptions {
 /**
  * Aggregate line-length and byte statistics computed for a text file.
  *
+ * @see {@link TextStreamStats.Encoded} for fields such as `avgLineLength` and `maxLineLength`
  * @category models
  */
 export class TextStreamStats extends S.Opaque<TextStreamStats, { readonly brand: unique symbol }>()(
@@ -243,6 +250,7 @@ export declare namespace TextStreamStats {
   /**
    * Encoded representation of {@link TextStreamStats}.
    *
+   * @see {@link TextStreamStats} for the schema that checks fields such as `avgLineLength` and `maxLineLength`
    * @category models
    */
   export interface Encoded {
