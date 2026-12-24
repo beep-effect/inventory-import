@@ -30,6 +30,7 @@ import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
+import { authRowsBy } from "@inventory/access-host/AccessTest"
 import { SessionLookupLive, SessionLookupOnBinding, foundingIssuerHeader } from "@inventory/access-host/SessionLookup"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -231,18 +232,7 @@ const operatorOf = (headers: Headers.Headers) =>
 
 /** Dana's session, her account's row read back with its email verified or not, as Better Auth's adapter stores it. */
 const danaVerified = (emailVerified: boolean | 0 | 1): Layer.Layer<BetterAuth> =>
-  Layer.effect(
-    BetterAuth,
-    BetterAuth.pipe(
-      Effect.map((auth) =>
-        BetterAuth.of(
-          Struct.assign(auth, {
-            adapter: Struct.assign(auth.adapter, { findOne: () => Effect.succeedSome({ emailVerified }) })
-          })
-        )
-      )
-    )
-  ).pipe(Layer.provide(danaSignedIn))
+  authRowsBy(() => Effect.succeedSome({ emailVerified })).pipe(Layer.provide(danaSignedIn))
 
 /** The lookup over Dana's session as `auth` reads it, with the operator list the Worker is bound to. */
 const lookupNaming = ({ operators, auth }: { readonly operators: string; readonly auth: Layer.Layer<BetterAuth> }) =>

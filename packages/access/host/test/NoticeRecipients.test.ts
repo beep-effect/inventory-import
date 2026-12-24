@@ -15,6 +15,7 @@ import * as R from "effect/Record"
 
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { authRowsBy } from "@inventory/access-host/AccessTest"
@@ -45,7 +46,7 @@ const rows: Readonly<Record<string, ReadonlyArray<Row>>> = {
 }
 
 const over = (findOne: BetterAuthShape["adapter"]["findOne"]) =>
-  NoticeRecipientsD1.pipe(Layer.provide(authRowsBy(findOne)))
+  NoticeRecipientsD1.pipe(Layer.provide(authRowsBy(findOne)), Layer.provide(BetterAuthTest.signedOut))
 
 const stored = over(({ model, where }) =>
   Effect.succeed(
