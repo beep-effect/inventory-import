@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2833e87e635b04cef5ea00fa894d5926c44b9580dcbd6c4ea9c674ecf4347c43",
+  "review_key": "similar-code:review:v1:1cb43b12659fb437ea3fe79fa5e53659ddcd14a142ed3da4273618ade24f41f7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "driverArguments checks target and child session IDs and forces new contexts to dispose on detach. It delegates remaining commands to contextArguments, which requires a known context for disposal but allows the default context for blank tabs and denied downloads. Those different ID scopes and default rules cannot share one authorization check."
+}

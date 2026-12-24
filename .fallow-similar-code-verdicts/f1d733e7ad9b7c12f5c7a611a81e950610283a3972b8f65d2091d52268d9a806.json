@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f1d733e7ad9b7c12f5c7a611a81e950610283a3972b8f65d2091d52268d9a806",
+  "review_key": "similar-code:review:v1:750349a2a318b43104156900abdd1d9876d07c5079af9725e62aaa0e1b770c54",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "serverOf uses the resolver the guard saved before locking a worker connection. liveImplementation calls only the current toImpl, which returns undefined on a locked connection. Sharing the saved resolver with ordinary callers would defeat the lock. The guard already delegates unlocked connections to liveImplementation."
+}
