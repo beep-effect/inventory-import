@@ -18,6 +18,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { AggregateStore } from "@alchemy.run/domain/Platform"
 
+import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { DepartureRequest, OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
 import { DepartureStatus, OrganizationRecordKey, OwnedAggregate } from "@inventory/kernel/OrganizationRecords"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -53,7 +54,7 @@ const probe = Effect.fn("Departure.probe")(
     const append = O.fromUndefinedOr(store.import)
     if (O.isNone(append)) return O.none()
     const reply = yield* append.value(id, [], { expectedVersion: -1, commandId: SecureRandom.uuidV4Unsafe() })
-    if (reply._tag !== "UnexpectedVersion") return O.none()
+    if (!("version" in reply)) return O.none()
     const current = yield* store.state(id)
     return current.version === reply.version ? O.some(current) : O.none()
   },
@@ -63,6 +64,61 @@ const probe = Effect.fn("Departure.probe")(
       Effect.catchCause(() => Effect.succeedNone)
     )
 )
+
+type Available = HashMap.HashMap<OwnedAggregate, Pick<AggregateStore, "state" | "import">>
+const hasOwner = S.is(S.Struct({ organizationId: S.String }))
+
+const importAgrees = Effect.fn("Departure.importAgrees")(function* ({
+  available,
+  state,
+  prefix,
+  organizationId
+}: {
+  readonly available: Available
+  readonly state: unknown
+  readonly prefix: string
+  readonly organizationId: OrganizationId
+}): Effect.fn.Return<boolean> {
+  if (!P.hasProperty(state, "importId") || state.importId !== prefix) return false
+  const imports = HashMap.get(available, "Import")
+  if (O.isNone(imports)) return false
+  const parent = yield* imports.value.state(prefix)
+  return hasOwner(parent.state) && parent.state.organizationId === organizationId
+})
+
+// A released member claim no longer carries its owner. The full key remains authoritative.
+const byKey = ({ aggregate, instance, organizationId }: OrganizationRecordKey): O.Option<boolean> => {
+  const [prefix, ...suffix] = Str.split(instance, "/")
+  if (prefix !== organizationId) return O.some(false)
+  const valid = aggregate === "Organization" ? instance === organizationId : suffix.length === 1
+  return valid ? O.some(true) : O.none()
+}
+
+const addressAgrees = ({ aggregate, instance, organizationId }: OrganizationRecordKey) => {
+  if (OwnedAggregate.anyOf(["Item", "WorkItem"])(aggregate)) return Str.startsWith(instance, `${organizationId}/`)
+  return aggregate !== "Allowance" || instance === organizationId
+}
+
+// None means the state is inconsistent and the owner has not been established.
+// Some(false) is a verified foreign stream: the departing tenant cannot claim it.
+const owns = Effect.fn("Departure.owns")(function* ({
+  key,
+  state,
+  available
+}: {
+  readonly key: OrganizationRecordKey
+  readonly state: unknown
+  readonly available: Available
+}): Effect.fn.Return<O.Option<boolean>> {
+  const { aggregate, instance, organizationId } = key
+  if (OwnedAggregate.anyOf(["Organization", "Member", "MemberAccount"])(aggregate)) return byKey(key)
+  if (!hasOwner(state)) return O.none()
+  if (state.organizationId !== organizationId) return O.some(false)
+  const prefix = A.headNonEmpty(Str.split(instance, "/"))
+  if (OwnedAggregate.anyOf(["Group", "Row"])(aggregate))
+    return (yield* importAgrees({ available, state, prefix, organizationId })) ? O.some(true) : O.none()
+  return addressAgrees(key) ? O.some(true) : O.none()
+})
 
 const resolve = Effect.fn("Departure.resolve")(function* ({
   stores,
@@ -84,25 +140,12 @@ const resolve = Effect.fn("Departure.resolve")(function* ({
   const result = yield* probe({ store: store.value, id: instance })
   if (O.isNone(result)) return false
   if (result.value.version === 0) return true
-  const { state } = result.value
-  const { organizationId } = request
-  const prefix = A.headNonEmpty(Str.split(instance, "/"))
-  if (aggregate === "Organization" || aggregate === "Member" || aggregate === "MemberAccount") {
-    if (prefix !== organizationId) return true
-    if (aggregate === "Organization" ? instance !== organizationId : parts.length !== 2) return false
-  } else {
-    if (!P.hasProperty(state, "organizationId") || !P.isString(state.organizationId)) return false
-    if (state.organizationId !== organizationId) return true
-    if (aggregate === "Group" || aggregate === "Row") {
-      if (!P.hasProperty(state, "importId") || state.importId !== prefix) return false
-      const imports = HashMap.get(available, "Import")
-      if (O.isNone(imports)) return false
-      const parent = yield* imports.value.state(prefix)
-      if (!P.hasProperty(parent.state, "organizationId") || parent.state.organizationId !== organizationId) return false
-    }
-  }
-  yield* records.remember([OrganizationRecordKey.make({ organizationId, aggregate, instance })])
-  return true
+  const key = OrganizationRecordKey.make({ organizationId: request.organizationId, aggregate, instance })
+  const verified = yield* owns({ key, state: result.value.state, available })
+  return yield* O.match(verified, {
+    onNone: () => Effect.succeed(false),
+    onSome: (mine) => (mine ? records.remember([key]).pipe(Effect.as(true)) : Effect.succeed(true))
+  })
 })
 
 /** The primary is always the least stream, including when a Member reads another Member.

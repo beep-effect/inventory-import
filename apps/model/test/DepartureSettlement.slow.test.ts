@@ -6,9 +6,12 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertDefined, assertSome } from "@effect/vitest/utils"
+import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -17,8 +20,9 @@ import type * as Scope from "effect/Scope"
 import * as SqlClient from "effect/sql/SqlClient"
 
 import * as Domain from "@alchemy.run/domain"
+import * as InMemory from "@alchemy.run/domain/InMemory"
 import * as Kernel from "@alchemy.run/domain/Kernel"
-import type { AggregateStore, ImportMeta, ImportResult, StoredEvent } from "@alchemy.run/domain/Platform"
+import type { AggregateStore, ImportMeta, ImportResult, ModelHost, StoredEvent } from "@alchemy.run/domain/Platform"
 import * as TwoPhase from "@alchemy.run/domain/TwoPhase"
 
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
@@ -32,13 +36,19 @@ import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
-import { MemberId, UserId, OrganizationId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { DepartureRequest, OrganizationRecords } from "@inventory/kernel/OrganizationRecords"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
+import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
+import { ForgetAllowance } from "@inventory/usage-domain/Allowance/ForgetAllowance.rewrite"
+import { UsageRecords } from "@inventory/usage-domain/Allowance/UsageRecords.view"
+import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 
-import { settlementStores, settlePending } from "../src/DepartureSettlement.host.ts"
+import { settlePending, settlementStores } from "../src/DepartureSettlement.host.ts"
 import { eraseRecords } from "../src/EraseRecords.host.ts"
+import { protectPlatform } from "../src/OrganizationWrites.host.ts"
 
 const database = D1Test.layer(
   D1TestOptions.make({
@@ -57,6 +67,8 @@ const first = `${organizationId}/a`
 const second = `${organizationId}/z`
 const unused = `${organizationId}/unused`
 const other = `org_northline/x`
+
+const { Prepared } = Data.taggedEnum<TwoPhase.PrepareResult>()
 
 const hold = ({
   primary,
@@ -92,7 +104,7 @@ const hold = ({
       expect(address.id).toBe(participant.id)
       return {
         read: Effect.die(Invariant.make({ message: "unexpected read" })),
-        prepare: () => Effect.succeed({ _tag: "Prepared" }),
+        prepare: () => Effect.succeed(Prepared()),
         commit: () => writeOther,
         abort: () => Effect.die(Invariant.make({ message: "unexpected abort" }))
       }
@@ -101,6 +113,120 @@ const hold = ({
   }
   return TwoPhase.finish(drive, plan)
 }
+
+class Unacknowledged extends Domain.Model("Unacknowledged", {
+  aggregates: [Allowance],
+  views: [UsageRecords],
+  rewrites: [ForgetAllowance]
+}) {}
+
+const loseAcceptedReply = (host: ModelHost): ModelHost => ({
+  ...host,
+  aggregate: (model, kit) =>
+    host.aggregate(model, kit).pipe(
+      Effect.map((store) => {
+        const send: AggregateStore["send"] = (id, command, meta) =>
+          store
+            .send(id, command, meta)
+            .pipe(
+              Effect.tap((result) =>
+                "receipt" in result ? Effect.die(Invariant.make({ message: "lost send response" })) : Effect.void
+              )
+            )
+        return { ...store, send }
+      })
+    )
+})
+
+layer(services, { timeout: "60 seconds" })("Lost aggregate reply", (it) => {
+  it.effect(
+    "keeps no rejected address and erases a committed stream before its delayed directory delivery",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      Layer.Success<typeof services> | Scope.Scope
+    > {
+      const memory = InMemory.make({ manual: true })
+      const provided = yield* Layer.build(memory.layer)
+      const platform = Context.get(provided, Domain.Platform)
+      const records = yield* OrganizationRecords
+      const stores = yield* settlementStores
+      const guarded = protectPlatform({
+        records,
+        stores,
+        platform: {
+          ...platform,
+          model: (model) => platform.model(model).pipe(Effect.map(loseAcceptedReply))
+        }
+      })
+      const active = yield* Layer.build(Unacknowledged.layer(Layer.empty)).pipe(
+        Effect.provideContext(Context.add(provided, Domain.Platform, guarded)),
+        Effect.orDie
+      )
+      yield* memory.control.drain
+      const client = Context.get(active, Allowance)
+      const sql = yield* SqlClient.SqlClient
+      const actor = Actor.make({ organizationId, memberId: MemberId.make("ana"), role: "viewer" })
+      const rejected = yield* client
+        .send(TakeCall.Command.make({ organizationId, purpose: "Suggest" }))
+        .pipe(Effect.provideService(CurrentActor, actor), Effect.flip, Effect.orDie)
+      assertTrue(TakeCall.NotPermitted.is(rejected))
+      const tickets = sql`SELECT stream FROM organizationWriter WHERE organizationId=${organizationId}`.pipe(
+        Effect.orDie
+      )
+      const addresses = sql`SELECT instance FROM organizationRecord WHERE organizationId=${organizationId}`.pipe(
+        Effect.orDie
+      )
+      const noRejectedTicket = yield* tickets
+      expect(noRejectedTicket).toEqual([])
+      const noRejectedClaim = yield* addresses
+      expect(noRejectedClaim).toEqual([])
+      const lost = yield* client
+        .send(TakeCall.Command.make({ organizationId, purpose: "View" }))
+        .pipe(Effect.provideService(CurrentActor, actor), Effect.exit)
+      assertTrue(Exit.hasDies(lost))
+      const stored = yield* client.get(organizationId)
+      expect(stored).toMatchObject({ status: "Counting", taken: 1 })
+      const held = yield* tickets
+      expect(held).toEqual([{ stream: `Allowance/${organizationId}` }])
+      const undelivered = yield* addresses
+      expect(undelivered).toEqual([])
+      yield* sql`UPDATE organizationWriter SET admittedAt=unixepoch()-3601 WHERE organizationId=${organizationId}`.pipe(
+        Effect.orDie
+      )
+      const closed = yield* records.close(request)
+      expect(closed).toBe(true)
+      const run = yield* departureRun
+      const settled = yield* run({
+        request,
+        execute: ({ holder, renew }) => settlePending({ records, request, stores, holder, renew })
+      })
+      assertSome(settled, O.none())
+      const cleared = yield* tickets
+      expect(cleared).toEqual([])
+      const recovered = yield* addresses
+      expect(recovered).toEqual([{ instance: organizationId }])
+      const erased = yield* run({
+        request,
+        execute: ({ holder, renew }) =>
+          eraseRecords({
+            request,
+            records,
+            holder,
+            renew,
+            erase: ({ key, pass }) =>
+              client.rewrite(key.organizationId, ForgetAllowance.make({}), { rewriteId: `lost/${pass}` }).pipe(
+                Effect.tap(() => memory.control.drain),
+                Effect.flatMap((receipt) => client.rewritten(receipt))
+              )
+          })
+      }).pipe(Effect.orDie)
+      assertSome(erased, O.none())
+      const afterErase = yield* client.get(organizationId)
+      expect(afterErase).toMatchObject({ status: "Fresh" })
+    })
+  )
+})
 
 layer(services, { timeout: "60 seconds" })("Departure settlement", (it) => {
   it.effect(
@@ -160,7 +286,7 @@ layer(services, { timeout: "60 seconds" })("Departure settlement", (it) => {
         assertDefined(write)
         const encoded = yield* kernel.encodeEvent(event)
         const reply = yield* write(id, [encoded], { commandId: `commit/${id}`, expectedVersion: 0 })
-        expect(reply._tag).toBe("Imported")
+        assertTrue("receipt" in reply)
       })
       const join = (id: string) =>
         append({
