@@ -225,6 +225,25 @@ const parentAutoAttach = {
   ]
 }
 
+/**
+ * Install and verify the socket refusals in an isolated page world. Chrome can report the same realm
+ * through multiple sessions and run several named scripts in it, so an existing verified lock is sufficient.
+ *
+ * @category constants
+ */
+export const guardIsolatedWorld = (() => {
+  const check = socketsRefused(["WebSocket", "RTCPeerConnection"])
+  return (
+    "(() => { if (" +
+    check +
+    ") return true; " +
+    refuseWorkerSockets +
+    "; if (!" +
+    check +
+    ") throw new Error('Could not guard the isolated world'); return true })()"
+  )
+})()
+
 // Playwright's server-side DevTools session, whose calls the guard makes through `send`, `listenTo` and `childOf`.
 const isCdpSession = (value: unknown): value is object =>
   P.isObject(value) &&

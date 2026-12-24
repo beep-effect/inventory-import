@@ -6,14 +6,17 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 
 import type { BrowserContext } from "playwright-core"
 
-import { DocumentTargetType, TargetAttached, TargetDetached } from "./BrowserGuard.schema.ts"
+import { DocumentTargetType, EvaluatedFlag, TargetAttached, TargetDetached } from "./BrowserGuard.schema.ts"
+import { guardIsolatedWorld } from "./BrowserGuard.task.ts"
 import { driverArguments } from "./DriverCommand.rules.ts"
 import type { DriverCommand } from "./DriverCommand.schema.ts"
 
@@ -53,16 +56,21 @@ const serverSession = (client: object) => {
 }
 
 interface Bridge {
-  readonly emit: (message: S.JsonObject) => void
-  readonly refuse: () => void
+  readonly emit: (message: S.JsonObject, before?: Effect.Effect<boolean, string>) => void
+  readonly refuse: (reason?: string) => void
 }
 
 const routing = (bridge: Bridge) => {
   const children = MutableHashMap.empty<string, Child>()
   const contexts: Array<string> = []
+  // CRPage may finish work on an iframe after the detach event. Only ids from this connection qualify.
+  const retired = MutableHashSet.empty<string>()
+  const retiredPages = MutableHashSet.empty<string>()
   const drop = (id: string) => {
     const child = MutableHashMap.get(children, id)
     if (O.isNone(child)) return
+    MutableHashSet.add(retired, id)
+    if (child.value.page) MutableHashSet.add(retiredPages, child.value.targetId)
     MutableHashMap.remove(children, id)
     call({ owner: child.value.parent, key: "disposeChildSession", args: [id] })
   }
@@ -102,7 +110,18 @@ const routing = (bridge: Bridge) => {
       if (O.isNone(event)) return bridge.refuse()
       drop(event.value.sessionId)
     }
-    bridge.emit({ method, params, ...address(input.sessionId) })
+    const before =
+      method === "Runtime.executionContextCreated" ? contextGuard({ session: input.owner, params }) : undefined
+    bridge.emit({ method, params, ...address(input.sessionId) }, before)
+  }
+  const closed = (command: DriverCommand) => {
+    const { method, params = {}, sessionId } = command
+    if (sessionId !== undefined && MutableHashSet.has(retired, sessionId)) return sessionGone
+    const id = params["sessionId"]
+    if (method === "Target.detachFromTarget" && P.isString(id) && MutableHashSet.has(retired, id)) return sessionGone
+    const target = params["targetId"]
+    if (method !== "Target.attachToTarget" && method !== "Target.closeTarget") return undefined
+    return P.isString(target) && MutableHashSet.has(retiredPages, target) ? targetGone : undefined
   }
   const forward = (input: { readonly command: DriverCommand; readonly root: object }) => {
     const { command, root } = input
@@ -118,19 +137,38 @@ const routing = (bridge: Bridge) => {
         child.page ? O.some(child.targetId) : O.none()
       )
     })
-    if (O.isNone(session) || O.isNone(params)) return Effect.sync(bridge.refuse)
-    return issue({ session: session.value, command, params: params.value }).pipe(
+    if (O.isNone(session) || O.isNone(params)) {
+      const error = closed(command)
+      if (error !== undefined && (O.isSome(session) || MutableHashSet.has(retired, command.sessionId ?? ""))) {
+        return Effect.sync(() => bridge.emit({ id: command.id, ...address(command.sessionId), error }))
+      }
+      const reason =
+        O.isSome(session) && !Str.startsWith("Target.")(command.method)
+          ? "refused arguments for "
+          : "unknown target or session for "
+      return Effect.sync(() => bridge.refuse("The capture stopped because of " + reason + command.method))
+    }
+    const owner = session.value
+    const args = command.method === "Page.addScriptToEvaluateOnNewDocument" ? guardScript(params.value) : params.value
+    return issue({ session: owner, method: command.method, params: args }).pipe(
       Effect.map((reply) => {
         if (command.method === "Target.createBrowserContext" && P.isString(reply["browserContextId"])) {
           contexts.push(reply["browserContextId"])
         }
         return { result: reply }
       }),
-      Effect.orElseSucceed(() => ({
-        error: { code: -32000, message: "Chrome could not complete the driver command" }
-      })),
+      Effect.catch((message) => {
+        if (message === unavailable) bridge.refuse()
+        return Effect.succeed({ error: { code: -32000, message } })
+      }),
       Effect.tap((reply) =>
-        Effect.sync(() => bridge.emit({ id: command.id, ...address(command.sessionId), ...reply }))
+        Effect.sync(() => {
+          const before =
+            command.method === "Page.createIsolatedWorld" && "result" in reply
+              ? install({ session: owner, contextId: reply.result["executionContextId"] })
+              : undefined
+          bridge.emit({ id: command.id, ...address(command.sessionId), ...reply }, before)
+        })
       ),
       Effect.asVoid
     )
@@ -140,15 +178,66 @@ const routing = (bridge: Bridge) => {
 
 const address = (sessionId: string | undefined): S.JsonObject => (sessionId === undefined ? {} : { sessionId })
 
-const issue = (input: { readonly session: object; readonly command: DriverCommand; readonly params: S.JsonObject }) =>
+const sessionGone = { code: -32001, message: "Session with given id not found." }
+const targetGone = { code: -32602, message: "No target with given id found" }
+
+// CRSession wraps Chrome's protocol message. Playwright distinguishes a vanished frame by that text.
+const chromeError = (cause: unknown) => {
+  if (!(cause instanceof Error)) return unavailable
+  return Str.replace(/^Protocol error [(][^)]+[)]: /, "")(cause.message)
+}
+
+const issue = (input: { readonly session: object; readonly method: string; readonly params: S.JsonObject }) =>
   Effect.try({
-    try: () => call({ owner: input.session, key: "send", args: [input.command.method, input.params] }),
+    try: () => call({ owner: input.session, key: "send", args: [input.method, input.params] }),
     catch: () => unavailable
   }).pipe(
     Effect.filterOrFail(P.isPromiseLike, () => unavailable),
-    Effect.flatMap((pending) => Effect.tryPromise({ try: () => pending, catch: () => unavailable })),
+    Effect.flatMap((pending) => Effect.tryPromise({ try: () => pending, catch: chromeError })),
     Effect.filterOrFail(objectReply, () => unavailable)
   )
+
+// The driver installs its utility script before navigating. Keep the lock in the same script so
+// its first statement runs only after verification, regardless of the order of CDP sessions.
+const guardScript = (params: S.JsonObject): S.JsonObject => {
+  const name = params["worldName"]
+  const source = params["source"]
+  return P.isString(name) && name.length > 0 && P.isString(source)
+    ? { ...params, source: guardIsolatedWorld + ";\n" + source }
+    : params
+}
+
+const created = S.decodeUnknownOption(
+  S.Struct({
+    context: S.Struct({ id: S.Int, auxData: S.Struct({ isDefault: S.Boolean }) })
+  })
+)
+const verified = S.decodeUnknownOption(EvaluatedFlag)
+
+const contextGuard = (input: { readonly session: object; readonly params: S.JsonObject }) => {
+  const event = created(input.params)
+  if (O.isNone(event)) return Effect.fail(unavailable)
+  if (event.value.context.auxData.isDefault) return undefined
+  return install({ session: input.session, contextId: event.value.context.id })
+}
+
+const install = (input: { readonly session: object; readonly contextId: S.Json | undefined }) => {
+  if (!P.isNumber(input.contextId)) return Effect.fail(unavailable)
+  return issue({
+    session: input.session,
+    method: "Runtime.evaluate",
+    params: { expression: guardIsolatedWorld, contextId: input.contextId, returnByValue: true }
+  }).pipe(
+    Effect.flatMap((answer) =>
+      O.exists(verified(answer), (flag) => flag.result.value) ? Effect.succeed(true) : Effect.fail(unavailable)
+    ),
+    // A navigation can destroy the realm before the evaluation. Discard its id in that case.
+    Effect.catchIf(
+      (message) => /Cannot find context with specified id|Execution context was destroyed|session closed/.test(message),
+      () => Effect.succeed(false)
+    )
+  )
+}
 
 /**
  * Attach one driver to the private pipe. Replies keep the driver's ids and events use only this subtree.

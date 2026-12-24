@@ -20,6 +20,7 @@ import { offTargetReason } from "./RequestGuard.rules.ts"
 const report = S.fromJsonString(
   S.Struct({
     refusals: S.Array(S.Struct({ signature: S.String, count: S.Int })),
+    driverRefusal: S.optionalKey(S.String),
     stopped: S.Boolean
   })
 ).pipe(withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) })))
@@ -67,6 +68,8 @@ export interface CaptureRefusals {
    * ```
    */
   readonly onRefusal: (refused: CaptureRefusal) => void
+  /** Record a fixed relay reason including only the method name and stop immediately. */
+  readonly refuseDriver: (reason: string) => void
   readonly stop: (reason: string) => void
   readonly untilStopped: <A, E, R>(work: Effect.Effect<A, E, R>) => Effect.Effect<A, E | string, R>
   readonly isStopped: () => boolean
@@ -152,6 +155,7 @@ export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (input
   // The receipt lists signatures in the order they were first refused.
   let order: ReadonlyArray<string> = []
   const ended = yield* Deferred.make<never, string>()
+  let driverRefusal: string | undefined
   let stopped = false
   const stop = (reason: string) => {
     stopped = true
@@ -173,6 +177,11 @@ export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (input
   }
   return {
     onRefusal,
+    refuseDriver: (reason) => {
+      driverRefusal = reason
+      onRefusal({ key: "driver", reason, url: "driver" })
+      stop(reason)
+    },
     stop,
     untilStopped: (work) => work.pipe(Effect.raceFirst(Deferred.await(ended))),
     isStopped: () => stopped,
@@ -185,6 +194,7 @@ export const captureRefusals = Effect.fn("Map.captureRefusals")(function* (input
             O.getOrElse(() => 0)
           )
         })),
+        ...(driverRefusal === undefined ? {} : { driverRefusal }),
         stopped
       })
     )

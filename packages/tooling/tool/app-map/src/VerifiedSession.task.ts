@@ -99,6 +99,7 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   readonly signInOnScreen?: boolean
   /** Publish a loopback relay only after the recording browser passes the landing check. */
   readonly driverEndpoint?: boolean
+  readonly onDriverRefusal?: (reason: string) => void
   readonly onDirectory?: (directory: string) => void
   /** An earlier run of the same target whose browser profile, and the session it holds, this run starts from. */
   readonly resume?: string | undefined
@@ -191,7 +192,11 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
       })
       const result = yield* O.match(driver, {
         onNone: () => record,
-        onSome: (live) => Effect.raceFirst(record, live.refused)
+        onSome: (live) =>
+          Effect.raceFirst(
+            record,
+            live.refused.pipe(Effect.tapError((reason) => Effect.sync(() => input.onDriverRefusal?.(reason))))
+          )
       })
       return { receipt, result }
     })

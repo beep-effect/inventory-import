@@ -87,6 +87,15 @@ const walk = [
   "Input.dispatchDragEvent"
 ] as const
 
+// Decode only a bounded protocol name for refusal receipts. Never copy the request or its arguments.
+const nameOnly = S.decodeOption(
+  S.fromJsonString(
+    S.Struct({
+      method: S.String.check(S.isMaxLength(128), S.isPattern(/^[A-Za-z]+[.][A-Za-z0-9]+$/))
+    })
+  )
+)
+
 const methods = [...browser, ...page, ...walk] as const
 
 /**
@@ -103,6 +112,9 @@ export class DriverCommand extends S.Opaque<DriverCommand, { readonly brand: uni
     params: S.optionalKey(S.JsonObject).pipe(S.annotateKey({ description: "Arguments of the operation" }))
   }).pipe($I.annotate("DriverCommand", { description: "An allowed request from the mapping driver" }))
 ) {
+  /** A safe method label even when the command is outside the allowed list. */
+  static readonly nameOnly = nameOnly
+
   static readonly FromJson = S.fromJsonString(DriverCommand).pipe(
     withStatics((codec) => ({ decodeOption: S.decodeOption(codec) }))
   )

@@ -26,7 +26,8 @@ import { DriverEndpoint } from "./DriverEndpoint.schema.ts"
 import { driverPipe } from "./DriverPipe.task.ts"
 import { DriverRelay } from "./DriverRelay.service.ts"
 
-const refusal = "The capture stopped because the driver sent an unsupported command or the relay failed."
+const failure = "The capture stopped because the driver relay failed."
+const overflow = "The capture stopped because the driver reply queue overflowed."
 
 interface Connection {
   readonly context: BrowserContext
@@ -38,22 +39,71 @@ const exchange = Effect.fnUntraced(function* (
     readonly socket: Socket.Socket
   }
 ): Effect.fn.Return<void, string | Socket.SocketError, Scope.Scope> {
-  const refuse = () => {
-    Deferred.doneUnsafe(input.stop, Effect.fail(refusal))
+  const refuse = (reason = failure) => {
+    Deferred.doneUnsafe(input.stop, Effect.fail(reason))
   }
-  const replies = yield* Queue.bounded<string>(1024)
-  const emit = (message: S.JsonObject) => {
+  // Clips and screenshots can be large. Bound both the event count and the queued UTF-16 storage.
+  const replies = yield* Queue.bounded<{
+    readonly text: string
+    readonly gone: string | undefined
+    readonly before?: Effect.Effect<boolean, string> | undefined
+  }>(8192)
+  let units = 0
+  const emit = (message: S.JsonObject, before?: Effect.Effect<boolean, string>) => {
     const encoded = JsonValue.FromJson.encodeResult(message)
-    if (Result.isFailure(encoded) || !Queue.offerUnsafe(replies, encoded.success)) refuse()
+    if (Result.isFailure(encoded)) return refuse()
+    const gone =
+      before !== undefined && message["id"] !== undefined
+        ? JsonValue.FromJson.encodeResult({
+            id: message["id"],
+            sessionId: message["sessionId"] ?? "",
+            error: { code: -32000, message: "Execution context was destroyed." }
+          })
+        : undefined
+    units += encoded.success.length
+    if (
+      units > 32 * 1024 * 1024 ||
+      !Queue.offerUnsafe(replies, {
+        text: encoded.success,
+        before,
+        gone: gone !== undefined && Result.isSuccess(gone) ? gone.success : undefined
+      })
+    )
+      refuse(overflow)
   }
   const forward = yield* driverPipe({ context: input.context, emit, refuse })
   const read = yield* Socket.readerString(input.socket)
   const writer = yield* input.socket.writer
-  const write = Queue.take(replies).pipe(Effect.flatMap(writer.write), Effect.forever)
+  const write = Queue.take(replies).pipe(
+    Effect.flatMap((reply) => {
+      units -= reply.text.length
+      // Keep replies and events ordered behind the world lock, including both ways Chrome returns a realm id.
+      if (reply.before === undefined) return writer.write(reply.text)
+      return reply.before.pipe(
+        Effect.tapError(() =>
+          Effect.sync(() => refuse("The capture stopped because the relay could not guard an isolated world."))
+        ),
+        Effect.flatMap((live) =>
+          live ? writer.write(reply.text) : reply.gone === undefined ? Effect.void : writer.write(reply.gone)
+        )
+      )
+    }),
+    Effect.forever
+  )
   // CDP permits concurrent requests. A navigation may need its new frame resumed before it can answer.
   const receive = (text: string) => {
     const command = DriverCommand.FromJson.decodeOption(text)
-    if (O.isNone(command) || Deferred.isDoneUnsafe(input.stop)) return Effect.sync(refuse)
+    if (Deferred.isDoneUnsafe(input.stop)) return Effect.void
+    if (O.isNone(command)) {
+      const name = DriverCommand.nameOnly(text)
+      return Effect.sync(() =>
+        refuse(
+          O.isSome(name)
+            ? "The capture stopped because the driver sent an unsupported command " + name.value.method
+            : "The capture stopped because the driver sent a malformed command."
+        )
+      )
+    }
     return forward(command.value).pipe(Effect.forkScoped({ startImmediately: true }), Effect.asVoid)
   }
   yield* read.pipe(
@@ -89,7 +139,7 @@ const route = (input: Connection & { readonly endpoint: DriverEndpoint }) => {
     return request.upgrade.pipe(
       Effect.flatMap((socket) => exchange({ ...input, socket }).pipe(Effect.scoped)),
       Effect.catchIf(Socket.isSocketError, () => Effect.void),
-      Effect.tapError(() => Deferred.fail(input.stop, refusal)),
+      Effect.tapError(() => Deferred.fail(input.stop, failure)),
       Effect.as(HttpServerResponse.empty()),
       Effect.ensuring(
         Effect.sync(() => {

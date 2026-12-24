@@ -279,6 +279,7 @@ export const captureSession = Effect.fn("Map.captureSession")(function* <E, R>(i
     target,
     targetDirectory,
     headless: input.headless,
+    onDriverRefusal: control.refuseDriver,
     signInOnScreen: input.signInOnScreen ?? false,
     ...(input.driverEndpoint === undefined ? {} : { driverEndpoint: input.driverEndpoint }),
     resume: input.resume,
