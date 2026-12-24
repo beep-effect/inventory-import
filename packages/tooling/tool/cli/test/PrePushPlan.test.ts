@@ -145,7 +145,7 @@ const checked = (step: PrePushStep) => ({
 })
 
 /**
- * The laws of today's plan, word for word: each half runs the law partitions CI's plan allocates it, the root's five
+ * The laws of today's plan, word for word: each half runs the law partitions CI's plan allocates it, the root's nine
  * and the documentation's one.
  */
 const todaysLaws: ReadonlyArray<PrePushStep> = [
@@ -177,11 +177,17 @@ const todaysLaws: ReadonlyArray<PrePushStep> = [
       "--shard",
       "root",
       "--part",
+      "laws-promises",
+      "--part",
       "laws-ledgers",
       "--part",
       "laws-scratch",
       "--part",
+      "laws-code",
+      "--part",
       "laws-heavy",
+      "--part",
+      "laws-operations",
       "--part",
       "laws-configs",
       "--part",
@@ -1280,9 +1286,12 @@ describe("the push's widths on this host's budget", () => {
         "rest-others",
         "rest-docs",
         "rest-app",
+        "laws-promises",
         "laws-ledgers",
         "laws-scratch",
+        "laws-code",
         "laws-heavy",
+        "laws-operations",
         "laws-configs",
         "laws-root",
         "web"

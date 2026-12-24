@@ -236,7 +236,7 @@ export const checkLawsCommand = Command.make(
   ),
   examples([
     { does: "Every law, as CI's laws job runs them" },
-    { words: "--shard root --part laws-ledgers", does: "Promises and the ledger laws, as their runner on CI runs them" }
+    { words: "--shard root --part laws-ledgers", does: "The ledger laws, as their runner on CI runs them" }
   ])
 )
 /**

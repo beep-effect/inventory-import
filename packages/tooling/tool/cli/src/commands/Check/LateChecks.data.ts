@@ -97,13 +97,14 @@ export const lateCheckNames = [
 ] as const
 
 // Failed jobs from the December 10–17 UTC census, including every matrix partition.
-// Use today's job names for the late-check law. The 299 failures belong to laws-heavy when it still ran configs.
-// The configs, companion and second journey jobs did not exist that week. They have no recorded refusals.
+// Use today's job names for the late-check law. A job's failures are those of its partition as it was cut that week:
+// laws-ledgers still ran promises, laws-heavy still ran configs and the schema operations, and laws-root still ran the
+// code's laws. The jobs cut from them since, the companion links and the second journeys have no recorded refusals.
 const beforeWeek = [
   ["The root laws", 321],
   ["Fallow similar code review", 306],
   ["The root laws, the schemas", 299],
-  ["The root laws, promises and the ledgers", 235],
+  ["The root laws, the ledgers", 235],
   ["Check, test and build (all but the two longest)", 199],
   ["Fallow audit", 174],
   ["The documentation laws", 156],
@@ -119,7 +120,7 @@ const beforeWeek = [
   ["A sample of the models' mutants", 22],
   ["The model's proofs", 22],
   ["The app's slow tests, the second half", 20],
-  ["The root laws, the shared parse and the scratchpad", 20],
+  ["The root laws, the shared parse, the scratchpad and the tests' configs", 20],
   ["Two reviewers on one draft", 18],
   ["Preview", 16],
   ["Check, test and build of the documentation site", 4],
@@ -128,6 +129,9 @@ const beforeWeek = [
   ["The model against the review region", 2],
   ["Check, test and build (heaviest modeling)", 1],
   ["Check, test and build (modeling)", 1],
+  ["The root laws, promises", 0],
+  ["The root laws, the code", 0],
+  ["The root laws, the schema operations", 0],
   ["The root laws, the configs", 0],
   ["The root laws, the companion links", 0],
   ["Username and import series", 0]

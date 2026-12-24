@@ -950,9 +950,12 @@ const fakePlan = (documents: boolean) =>
   documents
     ? planLine({
         allocated: [
+          "laws-promises",
           "laws-ledgers",
           "laws-scratch",
+          "laws-code",
           "laws-heavy",
+          "laws-operations",
           "laws-configs",
           "laws-companions",
           "laws-root",
@@ -969,9 +972,12 @@ const fakePlan = (documents: boolean) =>
           "rest-others",
           "rest-docs",
           "rest-app",
+          "laws-promises",
           "laws-ledgers",
           "laws-scratch",
+          "laws-code",
           "laws-heavy",
+          "laws-operations",
           "laws-configs",
           "laws-companions",
           "laws-root",

@@ -43,9 +43,12 @@ export const PartitionId = LiteralKit([
   "rest-others",
   "rest-docs",
   "rest-app",
+  "laws-promises",
   "laws-ledgers",
   "laws-scratch",
+  "laws-code",
   "laws-heavy",
+  "laws-operations",
   "laws-configs",
   "laws-companions",
   "laws-root",
@@ -92,9 +95,12 @@ export declare namespace PartitionId {
     | "rest-others"
     | "rest-docs"
     | "rest-app"
+    | "laws-promises"
     | "laws-ledgers"
     | "laws-scratch"
+    | "laws-code"
     | "laws-heavy"
+    | "laws-operations"
     | "laws-configs"
     | "laws-companions"
     | "laws-root"

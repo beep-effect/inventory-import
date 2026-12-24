@@ -76,14 +76,15 @@ export const lawTasks = Effect.fn("Check.lawTasks")(function* (): Effect.fn.Retu
  * The laws that take longest, longest first, with their times in CI's laws job (ten laws at once on four cores).
  * Turbo starts the laws it is given in an order of its own, so `promises:check` started 11 to 55 s in and ended the
  * job alone: `check laws` runs these in a turbo run of their own, beside the rest. A name that is no longer a law is
- * passed over. Keep the remaining root laws in one Turbo run so its concurrency limit also covers the patch proofs.
+ * passed over. Keep the remaining root laws in one turbo run, so its concurrency limit covers all of them.
  *
  * @category constants
  */
 export const longestLaws: ReadonlyArray<string> = [
   `${lawPackage}#promises:check`, // 182 to 192 s
   `${lawPackage}#ledger-laws:check`, // the 23 ledger laws, one after another
-  `${lawPackage}#shared-laws:check`
+  `${lawPackage}#shared-laws:check`,
+  `${lawPackage}#patches:prove` // 85 to 134 s; started last, it ended the job alone
 ]
 
 /**

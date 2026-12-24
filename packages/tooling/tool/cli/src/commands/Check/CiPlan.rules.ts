@@ -532,19 +532,20 @@ const binOf = (partition: Partition): PartitionBin =>
 const added = (partition: Partition) => (bin: PartitionBin) =>
   PartitionBin.make({ partitions: A.append(bin.partitions, partition.id), weight: bin.weight + partition.weight })
 
-/** The bins with a partition placed in the first that has room under the ceiling, or in a new one. */
-const placed = (ceiling: number) => (partition: Partition) => (bins: ReadonlyArray<PartitionBin>) =>
-  O.match(
-    A.findFirstIndex(bins, (bin) => bin.weight + partition.weight <= ceiling),
-    {
-      onNone: () => A.append(bins, binOf(partition)),
-      onSome: (at) => A.map(bins, (bin, index) => (index === at ? added(partition)(bin) : bin))
-    }
-  )
+const lightestFirst = Order.mapInput(Order.Number, (bin: PartitionBin) => bin.weight)
+
+/** The bins with a partition placed in the lightest that has room under the ceiling, or in a new one. */
+const placed = (ceiling: number) => (partition: Partition) => (bins: ReadonlyArray<PartitionBin>) => {
+  const withRoom = A.filter(bins, (bin) => bin.weight + partition.weight <= ceiling)
+  if (!A.isReadonlyArrayNonEmpty(withRoom)) return A.append(bins, binOf(partition))
+  const lightest = A.min(withRoom, lightestFirst)
+  return A.map(bins, (bin) => (bin === lightest ? added(partition)(bin) : bin))
+}
 
 /**
- * Packs partitions onto runners by weight, first fit, heaviest first: each goes into the first bin whose weight it
- * keeps at or under the ceiling, in seconds, or opens a new one. A partition with a recorded reason to run alone, or
+ * Packs partitions onto runners by weight, heaviest first: each goes into the lightest bin whose weight it keeps at or
+ * under the ceiling, in seconds, or opens a new one. A run lasts as long as its fullest runner, so the bins are kept
+ * even rather than filled one after another. A partition with a recorded reason to run alone, or
  * heavier than the ceiling by itself, is a bin of its own; the bins that run alone come after the packed ones, in the
  * order they were given.
  *
@@ -734,8 +735,7 @@ export const matrixFor = (input: {
 }
 
 /**
- * Whether the `plan` job runs the first-stage laws inline on this run instead of allocating the 5-runner `laws`
- * matrix job.
+ * Whether the `plan` job runs the first-stage laws inline on this run instead of allocating the `laws` matrix job.
  *
  * **Details**
  *

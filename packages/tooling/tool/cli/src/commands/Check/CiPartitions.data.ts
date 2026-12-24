@@ -76,8 +76,7 @@ const modelPart = ({
 
 /**
  * The root laws' runner: the laws' own width, one test worker, and the workflow runs the ledgers' base is read from.
- * Fifteen minutes: a merge group forces, so every law runs uncached in a group, and the longest part of the root laws
- * takes about seven minutes of work there once each part has a runner of its own; fifteen is twice that.
+ * Fifteen minutes is far above the five a job is held to, so a slow runner still reports what it found.
  */
 const laws = ({
   concurrency,
@@ -115,12 +114,16 @@ const plain = (timeoutMinutes: number) =>
   })
 
 /**
- * The most work, in seconds, that short partitions are packed onto one runner up to: eight minutes, the ceiling past
- * which a job is cut.
+ * The most work, in seconds, that short partitions are packed onto one runner up to.
+ *
+ * **Details**
+ *
+ * A job is held to 300 seconds at its 95th percentile, its setup included. A slow runner takes about a minute to set
+ * up and half as long again as the median for the work, so work of 160 to 170 seconds is the most that fits.
  *
  * @category constants
  */
-export const packingCeiling = 480
+export const packingCeiling = 170
 
 const catalogDomain = "@inventory/catalog-domain"
 const longest = ["@beep/repo-cli", catalogDomain]
@@ -164,7 +167,9 @@ const namedRootLaws = (names: ReadonlyArray<string>) =>
  */
 export const previousPartitionNames: ReadonlyArray<{ readonly id: Partition["id"]; readonly name: string }> = [
   { id: "laws-ledgers", name: "The root laws, the three longest" },
-  { id: "laws-scratch", name: "The root laws, the scratchpad's tests" }
+  { id: "laws-ledgers", name: "The root laws, promises and the ledgers" },
+  { id: "laws-scratch", name: "The root laws, the scratchpad's tests" },
+  { id: "laws-scratch", name: "The root laws, the shared parse and the scratchpad" }
 ]
 
 /**
@@ -174,10 +179,10 @@ export const previousPartitionNames: ReadonlyArray<{ readonly id: Partition["id"
  * as each one's own job took on a pull request after that cut, its setup included: their work alone, 224 s and 241 s,
  * let the two share a runner whose job took 497 s, over the ceiling. The other workspaces' package checks and the
  * slow tests are cut by workspace from the jobs of a forced merge group, each weight the job it should take there,
- * its setup included: the tasks' own times in that run, two at a time, and the steps beside them. The root laws' original five
- * parts are cut from one job by their turbo times in a forced merge group, where they shared four cores: each weight
- * is its longest task's time there over the run's ratio of its tasks' times to its CPU seconds (about 2.45), which is
- * the part's forced work once it has a runner of its own.
+ * its setup included: the tasks' own times in that run, two at a time, and the steps beside them. The root laws are cut
+ * by the processor time each took in forced merge groups: a weight is the part's forced work alone on four cores, its
+ * setup left out, or its longest law where that takes longer. Two parts whose weights fit under the ceiling share a
+ * runner, and each keeps the changes that reach it.
  *
  * @category constants
  */
@@ -295,23 +300,62 @@ export const partitions: ReadonlyArray<Partition> = [
     alone: O.none()
   }),
   Partition.make({
-    id: "laws-ledgers",
-    name: "The root laws, promises and the ledgers",
+    id: "laws-promises",
+    name: "The root laws, promises",
     required: "Check",
-    work: namedRootLaws([law("promises"), law("ledger-laws")]),
-    runner: laws({ concurrency: 10, times: "turbo-runs-laws-ledgers" }),
+    work: namedRootLaws([law("promises")]),
+    runner: laws({ concurrency: 4, times: "turbo-runs-laws-promises" }),
     reach: profiled("rest"),
-    weight: 405,
+    weight: 290, // Estimate until the next census.
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "laws-ledgers",
+    name: "The root laws, the ledgers",
+    required: "Check",
+    work: namedRootLaws([law("ledger-laws")]),
+    runner: laws({ concurrency: 4, times: "turbo-runs-laws-ledgers" }),
+    reach: profiled("rest"),
+    // 100 s at the median of seven runs whose promises law replayed, its last seconds on one core.
+    weight: 90,
     alone: O.none()
   }),
   Partition.make({
     id: "laws-scratch",
-    name: "The root laws, the shared parse and the scratchpad",
+    name: "The root laws, the shared parse, the scratchpad and the tests' configs",
     required: "Check",
-    work: namedRootLaws([law("shared-laws"), law("scratch-tests"), law("scratch"), law("scratch-lint")]),
-    runner: laws({ concurrency: 10, times: "turbo-runs-laws-scratch" }),
+    work: namedRootLaws([
+      law("shared-laws"),
+      law("scratch-tests"),
+      law("scratch"),
+      law("scratch-lint"),
+      law("configs-tests")
+    ]),
+    runner: laws({ concurrency: 4, times: "turbo-runs-laws-scratch" }),
     reach: profiled("rest"),
-    weight: 380,
+    weight: 120, // Estimate until the next census.
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "laws-code",
+    name: "The root laws, the code",
+    required: "Check",
+    work: namedRootLaws([
+      law("tags"),
+      law("logging-privacy"),
+      law("identity"),
+      law("process-exits"),
+      law("ontology-terms"),
+      law("throw"),
+      law("switch"),
+      law("try"),
+      law("locale-format"),
+      law("plural-helpers"),
+      law("schema-messages")
+    ]),
+    runner: laws({ concurrency: 4, times: "turbo-runs-laws-code" }),
+    reach: profiled("rest"),
+    weight: 130, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
@@ -320,29 +364,36 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: namedRootLaws([
       law("record-counts"),
-      law("schema-operations"),
-      law("logging-privacy"),
       law("model-inputs"),
       law("collections"),
-      law("imports"),
       law("deprecated"),
       law("literal-case")
     ]),
-    runner: laws({ concurrency: 3, times: "turbo-runs-laws-heavy" }),
+    runner: laws({ concurrency: 4, times: "turbo-runs-laws-heavy" }),
     reach: profiled("rest"),
-    weight: 320,
-    alone: O.some("schema-operations must not share a runner with configs, even if their weights fall")
+    weight: 45, // Estimate until the next census.
+    alone: O.none()
+  }),
+  Partition.make({
+    id: "laws-operations",
+    name: "The root laws, the schema operations",
+    required: "Check",
+    work: namedRootLaws([law("schema-operations")]),
+    runner: laws({ concurrency: 1, times: "turbo-runs-laws-operations" }),
+    reach: profiled("rest"),
+    // 110 to 156 s in three forced merge groups, already alone in its phase.
+    weight: 155,
+    alone: O.some("its TypeScript program takes most of the runner's memory: beside configs a runner was lost")
   }),
   Partition.make({
     id: "laws-configs",
     name: "The root laws, the configs",
     required: "Check",
     work: namedRootLaws([law("configs")]),
-    runner: laws({ concurrency: 10, times: "turbo-runs-laws-configs" }),
+    runner: laws({ concurrency: 4, times: "turbo-runs-laws-configs" }),
     reach: profiled("rest"),
-    // 597 s at most in merge groups 51024441360, 51025915857 and 51458414811, normalized by 2.45.
-    weight: 244,
-    alone: O.some("configs with scratch tests took 13m 26s of a 15-minute job in run 51472294207")
+    weight: 70, // Estimate until the next census.
+    alone: O.none()
   }),
   Partition.make({
     id: "laws-companions",
@@ -351,18 +402,18 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("companion-links")]),
     runner: laws({ concurrency: 10, times: "turbo-runs-laws-companions", timeoutMinutes: 35 }),
     reach: profiled("rest"),
-    // Isolated, including setup, 294 s in 51602431529 and 248 s in 51606107783.
-    weight: 294,
+    weight: 120, // Estimate until the next census.
     alone: O.some("the combined documentation job reached 13.8 GiB resident in run 51544776845")
   }),
+  // The one part of the laws a change of documents alone runs. A law that reads a document stays here, unnamed above.
   Partition.make({
     id: "laws-root",
     name: "The root laws",
     required: "Check",
     work: PartitionWork.cases.Laws.make({ shard: "Root", laws: LawSelection.cases.Rest.make({}) }),
-    runner: laws({ concurrency: 10, times: "turbo-runs-laws" }),
+    runner: laws({ concurrency: 4, times: "turbo-runs-laws" }),
     reach: PartitionReach.cases.Every.make({}),
-    weight: 350,
+    weight: 100, // Estimate until the next census.
     alone: O.none()
   }),
   Partition.make({
