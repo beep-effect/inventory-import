@@ -11,6 +11,7 @@
  * @category constants
  */
 export const skippedCatalogPolicies = [
+  "MailOnConfirm",
   "SuggestOnAsk",
   "SuggestionDeadline",
   "TellTheChannel",

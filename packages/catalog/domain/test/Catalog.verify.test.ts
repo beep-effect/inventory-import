@@ -289,7 +289,8 @@ layer(NodeServices.layer)("Catalog", (it) => {
         // through its aggregate client too: SuggestionPass.api.test.ts and the model's SuggestionPass.story.test.ts run
         // a press through the pass to its outcome, and SuggestionDeadline.story.test.ts a pass that never reports.
         // TellTheChannel reads the import through its aggregate client as well: TellTheChannel.story.test.ts runs a
-        // confirm and a take-back to the notice each posts.
+        // confirm and a take-back to the notice each posts. MailOnConfirm reads its recipient through a port:
+        // MailOnConfirm.story.test.ts runs both notices.
         allow: { skipped: skippedCatalogPolicies }
       })
       const said = Verify.render(report)

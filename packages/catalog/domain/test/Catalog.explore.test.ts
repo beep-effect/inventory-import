@@ -78,10 +78,11 @@ layer(NodeServices.layer, { excludeTestServices: true })("Catalog, explored", (i
       expect(broken, said).toEqual([])
       expect(report.walks.count, said).toBe(WALKS)
       // Require every command and a readable search. The edit stories cover the opaque JSON predicates.
-      // As in Verify, four policies that read the import through its aggregate client are left out. The memory-host
+      // As in Verify, the policies that read an aggregate client or a port are left out. The memory-host
       // and stack tests run the confirm's writer; SuggestionPass.api.test.ts and the model's
       // SuggestionPass.story.test.ts run a press through the pass to its outcome, SuggestionDeadline.story.test.ts
-      // a pass that never reports, and TellTheChannel.story.test.ts a confirm and a take-back to the notice each
+      // a pass that never reports, MailOnConfirm.story.test.ts the mail to the
+      // confirmer, and TellTheChannel.story.test.ts a confirm and a take-back to the notice each
       // posts. The take-back's walk is followed by the search, and run again by the memory-host, story and harness
       // tests.
       expect(

@@ -11,12 +11,21 @@ import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
+import { Instant } from "@inventory/kernel/Text"
+
 import { $I } from "../internal/identity.ts"
 import { Change } from "../values/Change.value.ts"
 import { Import } from "./Import.aggregate.ts"
 import * as ImportConfirmed from "./events/ImportConfirmed.event.ts"
 import * as ItemsTakenBack from "./events/ItemsTakenBack.event.ts"
 import * as ItemsWritten from "./events/ItemsWritten.event.ts"
+
+class StandingConfirmation extends S.Opaque<StandingConfirmation, { readonly brand: unique symbol }>()(
+  S.Struct({
+    by: S.String.annotateKey({ description: "The member who confirmed" }),
+    at: Instant.pipe(S.annotateKey({ description: "When they first confirmed since the last take-back" }))
+  }).pipe($I.annotate("StandingConfirmation", { description: "A member whose confirmation has not been taken back" }))
+) {}
 
 class ImportNoticeRecipientState extends S.Opaque<ImportNoticeRecipientState, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -26,13 +35,15 @@ class ImportNoticeRecipientState extends S.Opaque<ImportNoticeRecipientState, { 
     confirmation: S.OptionFromNullOr(ImportConfirmed.Event).annotateKey({
       description: "The plan whose item writes will supply the next result"
     }),
-    standing: S.Array(S.String).annotateKey({
+    standing: S.Array(StandingConfirmation).annotateKey({
       description: "Distinct members who confirmed since the last take-back, in order of first confirmation"
     }),
     correction: S.OptionFromNullOr(
       S.Struct({
         takeBack: Change.annotateKey({ description: "The change that started the take-back" }),
-        confirmers: S.Array(S.String).annotateKey({ description: "Members whose results the walk corrects" })
+        confirmers: S.Array(StandingConfirmation).annotateKey({
+          description: "Members whose results the walk corrects"
+        })
       })
     ).annotateKey({ description: "The people to notify when the walk finishes" })
   }).pipe($I.annotate("ImportNoticeRecipientState", { description: "Which members receive the next import notice" }))
@@ -45,7 +56,7 @@ class ImportNoticeRecipientState extends S.Opaque<ImportNoticeRecipientState, { 
  *
  * The view emits only finished writes and walks. Each delivery has the state at that event, so a later
  * confirmation cannot redirect a retry. A reopen keeps the standing confirmations. Each take-back moves
- * their distinct members to that walk and starts a fresh list for the next one. No address is kept here.
+ * their distinct members, each with the time they first confirmed, to that walk and starts a fresh list for the next one. No address is kept here.
  *
  * decision: 2026-12-23-the-confirmer-receives-the-import-correction
  *
@@ -66,9 +77,16 @@ export class ImportNoticeRecipient extends Domain.View(
     evolve: {
       ImportStaged: (state, event) =>
         ImportNoticeRecipientState.make(Struct.assign(state, { organizationId: O.some(event.organizationId) })),
-      ImportConfirmed: (state, event) =>
+      ImportConfirmed: (state, event, { at }) =>
         ImportNoticeRecipientState.make(
-          Struct.assign(state, { confirmation: O.some(event), standing: A.union(state.standing, [event.by]) })
+          Struct.assign(state, {
+            confirmation: O.some(event),
+            standing: A.unionWith(
+              state.standing,
+              [StandingConfirmation.make({ by: event.by, at })],
+              (one, other) => one.by === other.by
+            )
+          })
         ),
       ImportTakenBack: (state, event) =>
         ImportNoticeRecipientState.make(

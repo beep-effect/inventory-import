@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { Instant } from "@inventory/kernel/Text"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -27,6 +29,7 @@ export const ImportNotice = S.TaggedUnion({
     notImported: S.Natural.annotateKey({ description: "Rows left out after item writes" })
   },
   ImportTakenBack: {
+    confirmedAt: Instant.pipe(S.annotateKey({ description: "When the recipient confirmed the import" })),
     removed: S.Natural.annotateKey({ description: "Created items removed" }),
     restored: S.Natural.annotateKey({ description: "Replacements put back" }),
     kept: S.Natural.annotateKey({ description: "Created items retained after later edits" }),
@@ -73,6 +76,7 @@ export declare namespace ImportNotice {
      */
     export interface Encoded {
       readonly _tag: "ImportTakenBack"
+      readonly confirmedAt: string
       readonly removed: number
       readonly restored: number
       readonly kept: number

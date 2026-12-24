@@ -20,6 +20,7 @@ import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/S
 import { suggestionPlace } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { NoticeRecipients } from "@inventory/kernel/NoticeRecipients"
 
 import { CallAllowance } from "../Answer/CallAllowance.external.ts"
 import { scriptedAsk } from "../Answer/ScriptedAnswer.memory.ts"
@@ -27,8 +28,9 @@ import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import type { ScriptedAnswer } from "../Answer/values/ScriptedAnswer.value.ts"
 import type { DraftRowsState } from "../Draft/DraftStore.memory.ts"
 import { DraftRowsMemory } from "../Draft/DraftStore.memory.ts"
+import type { ImportMailer } from "../Import/ImportMailer.external.ts"
 import type { TeamChannel } from "../Import/TeamChannel.external.ts"
-import { TeamChannelUnset } from "../Import/TeamChannel.memory.ts"
+import { ImportNoticesOff } from "../Import/TeamChannel.memory.ts"
 import type { TeamChannelSetting } from "../Import/TeamChannelSetting.port.ts"
 import { Decider } from "./Decider.external.ts"
 import { DeciderStatus } from "./DeciderStatus.external.ts"
@@ -152,7 +154,7 @@ export const SuggestionStoreOnDrafts: Layer.Layer<SuggestionStore, never, DraftR
  *
  * **Details**
  *
- * The suggester and scorer have no key, a call is always available, suggestions are kept with the draft, and team notices are off.
+ * The suggester and scorer have no key, a call is always available, suggestions are kept with the draft, and import notices are off.
  *
  * @category layers
  */
@@ -164,10 +166,12 @@ export const suggestionPassMemory: Layer.Layer<
   | Context.Service.Identifier<typeof DeciderStatus>
   | Context.Service.Identifier<typeof CallAllowance>
   | Context.Service.Identifier<typeof TeamChannel>
+  | NoticeRecipients
+  | Context.Service.Identifier<typeof ImportMailer>
   | TeamChannelSetting,
   never,
   DraftRowsMemory
-> = Layer.mergeAll(SuggesterOff, DeciderOff, CallAllowanceTaken, SuggestionStoreOnDrafts, TeamChannelUnset)
+> = Layer.mergeAll(SuggesterOff, DeciderOff, CallAllowanceTaken, SuggestionStoreOnDrafts, ImportNoticesOff)
 
 /**
  * A suggestion pass over its own draft state in memory.
@@ -184,5 +188,7 @@ export const suggestionPassTwins: Layer.Layer<
   | Context.Service.Identifier<typeof DeciderStatus>
   | Context.Service.Identifier<typeof CallAllowance>
   | Context.Service.Identifier<typeof TeamChannel>
+  | NoticeRecipients
+  | Context.Service.Identifier<typeof ImportMailer>
   | TeamChannelSetting
 > = suggestionPassMemory.pipe(Layer.provide(DraftRowsMemory.layer))

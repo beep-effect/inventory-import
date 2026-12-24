@@ -1,5 +1,5 @@
 /**
- * The team channel when sending is disabled.
+ * The team channel and the import mail when sending is disabled.
  *
  * @packageDocumentation
  */
@@ -7,6 +7,9 @@
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
+import { NoticeRecipientsEmpty } from "@inventory/kernel/NoticeRecipients"
+
+import { ImportMailer } from "./ImportMailer.external.ts"
 import { TeamChannel } from "./TeamChannel.external.ts"
 import { TeamChannelSettingEmpty } from "./TeamChannelSetting.port.ts"
 
@@ -25,13 +28,28 @@ export const TeamChannelOff = TeamChannel.toLayer(
 )
 
 /**
- * No organization has a team channel, and the channel posts nothing.
+ * An import mailer that sends nothing.
+ *
+ * @see {@link ImportMailer} for the notice contract
+ * @category layers
+ */
+export const ImportMailerOff = ImportMailer.toLayer(
+  Effect.succeed({ send: () => Effect.succeed({ delivery: "NotSent" } as const) })
+)
+
+/**
+ * No organization has a team channel, no member is found for a notice, and neither sender is on.
  *
  * **Details**
  *
- * The notice policy asks the setting first, so no story or test that confirms an import sees a channel call.
+ * Each notice policy looks for its recipient first, so no story or test that confirms an import sees a send.
  *
- * @see {@link TeamChannelOff} for the channel it pairs with
+ * @see {@link TeamChannelOff} and {@link ImportMailerOff} for the two senders
  * @category layers
  */
-export const TeamChannelUnset = Layer.merge(TeamChannelOff, TeamChannelSettingEmpty)
+export const ImportNoticesOff = Layer.mergeAll(
+  TeamChannelOff,
+  TeamChannelSettingEmpty,
+  ImportMailerOff,
+  NoticeRecipientsEmpty
+)
