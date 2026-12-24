@@ -691,6 +691,7 @@ export declare namespace ReleaseHead {
 /**
  * The account GitHub identifies as the writer of an issue or comment
  *
+ * @see {@link IssueAuthor.Encoded} for the GitHub login to supply when decoding an author
  * @category models
  */
 export class IssueAuthor extends S.Opaque<IssueAuthor, { readonly brand: unique symbol }>()(
