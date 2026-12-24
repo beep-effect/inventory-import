@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8fd6631ceed17594bad2fb3f4cbd448379c82c2d0f5a9248605994e8f046757c",
+  "review_key": "similar-code:review:v1:4feff34cea17c426e7c3b5749dcdfdd8a40fae3cc962b22eae9bc348df70d68c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sessionsOverSite exercises cookie forwarding through the site HTTP endpoint and caches members it has observed. The access adapter verifies Better Auth sessions and reads the member directory. Sharing the implementation would bypass the boundary this stack test exercises."
+}

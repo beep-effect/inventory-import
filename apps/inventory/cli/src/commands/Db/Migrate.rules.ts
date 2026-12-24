@@ -146,11 +146,15 @@ export const addedSentence = (added: number): string =>
 
 /**
  * The seeds, applied after the migrations: the two test organizations and their people, then sign-in accounts for
- * them (`db accounts` writes the second).
+ * them (`db accounts` writes the second), then links for local development without a seed operator.
  *
  * @category constants
  */
-export const seedFiles: ReadonlyArray<string> = ["seeds/organizations.sql", "seeds/accounts.sql"]
+export const seedFiles: ReadonlyArray<string> = [
+  "seeds/organizations.sql",
+  "seeds/accounts.sql",
+  "seeds/local-memberships.sql"
+]
 
 /**
  * How many migrations wrangler applied: the names it marked with ✅, each once. It prints its table again after each

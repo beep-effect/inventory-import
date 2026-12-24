@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3e2e7a9a2d3dd7183f6ae9f26c6afc74d67a279fdf4ac916474ea6a96341f217",
+  "review_key": "similar-code:review:v1:32849c51dd97231bafb268f2c91b652fc3d47944fcb05f33b9f3362195316de2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeApp calls servicesWith to build the catalog, model gateway and membership services from the supplied access, model and session layers. makeApp also provides the HTTP server, authentication, database and tracing. Moving those requirements into servicesWith would force handler-only callers to build a server."
+}

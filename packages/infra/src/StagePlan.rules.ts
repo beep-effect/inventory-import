@@ -51,6 +51,28 @@ import {
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Which seed files this database imports, in order
+ *
+ * **Details**
+ *
+ * During personal development the persistent stacks and the offline preview have no seed operator.
+ * They link the accounts after both seed files have run. Ordinary disposable stacks use the signed-in seed.
+ *
+ * @category getters
+ */
+export const databaseSeedFiles = (input: {
+  readonly plan: StagePlan
+  readonly dev: boolean
+  readonly kept: boolean
+  readonly offlinePreview: boolean
+}): ReadonlyArray<string> => {
+  const files = A.map(input.plan.seeds, (seed) => `${seed}.sql`)
+  return StagePlan.guards.Personal(input.plan) && input.dev && (input.kept || input.offlinePreview)
+    ? A.append(files, "local-memberships.sql")
+    : files
+}
+
+/**
  * The environment key holding the preview access list.
  *
  * @category constants

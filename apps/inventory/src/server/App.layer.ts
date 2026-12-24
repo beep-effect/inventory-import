@@ -32,6 +32,7 @@ import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { PeopleFoundingLive } from "@inventory/access-domain/People/PeopleFounding.rules"
 import { AgentConfigurationRoute } from "@inventory/access-host/AgentConfiguration"
 import { authReferenceUrl } from "@inventory/access-host/AuthReference"
+import { testAccountReservations } from "@inventory/access-host/Config"
 import type { AccessLive } from "@inventory/access-host/Host"
 import { KeyItemsRoute } from "@inventory/access-host/KeyItems"
 import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
@@ -320,6 +321,7 @@ export const makeApp = <E, R, IE, IR, AE, AR, ME, MR, SE, SR>(options: {
         ai: ModelLive({ production: options.production })
       }).pipe(Layer.provide(observability))
     ),
+    Layer.provide(testAccountReservations(options)),
     // Auth captures the configured logger for SDK callbacks and logs during its own build.
     Layer.provide(options.auth.pipe(Layer.provide(observability))),
     Layer.provide(options.database.pipe(Layer.provide(observability))),

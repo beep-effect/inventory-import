@@ -7,15 +7,39 @@
  * @packageDocumentation
  */
 
-import { expect, it } from "@effect/vitest"
+import { expect, expectTypeOf, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Order from "effect/Order"
+import type * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { Access } from "@inventory/access-domain/Access.model"
+import * as Domain from "@alchemy.run/domain"
+
+import { Access, AccessHandlers } from "@inventory/access-domain/Access.model"
 import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
+import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
+import type * as ActivityHandlers from "@inventory/access-domain/Activity/Activity.handler"
+import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { OrganizationRecord } from "@inventory/access-domain/Organization/OrganizationRecord.view"
+import type { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
+import type * as GroupsHandlers from "@inventory/access-domain/People/Groups.handler"
+import type * as PeopleHandlers from "@inventory/access-domain/People/People.handler"
+import type { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
+import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import type * as SessionHandlers from "@inventory/access-domain/Session/Session.handler"
+import type { CurrentActor } from "@inventory/kernel/Actor"
+import type { CurrentAgent } from "@inventory/kernel/Agent"
+
+it("keeps all direct site handlers on the four stores, actor, agent and random source", () => {
+  // Check every export of these modules, including handlers called outside the HTTP endpoints.
+  type Direct = typeof ActivityHandlers & typeof GroupsHandlers & typeof PeopleHandlers & typeof SessionHandlers
+  type Stores = AuditTrailStore | GroupStore | PeopleStore | MemberDirectory
+  type SiteRequirements = Effect.Services<ReturnType<Direct[keyof Direct]>>
+  expectTypeOf<SiteRequirements>().toExtend<Stores | CurrentActor | CurrentAgent | SecureRandom.SecureRandom>()
+})
 
 /** The tags of a list of commands, in order. */
 const tagsOf = (commands: ReadonlyArray<{ readonly tag: string }>): ReadonlyArray<string> =>
@@ -67,3 +91,7 @@ it("together the three Apis serve every command of the model, each once", () => 
     tagsOf(Access.commands)
   )
 })
+
+it.effect("builds every Access handler from the projection and query stores in memory", () =>
+  Access.layer(AccessHandlers).pipe(Layer.provide(AccessModelStoresMemory), Layer.provide(Domain.InMemory), Layer.build)
+)

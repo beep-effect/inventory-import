@@ -27,6 +27,7 @@ import {
   UnreadableCollector,
   accessEmailsFor,
   anyPreviewStage,
+  databaseSeedFiles,
   givenPreviewAccess,
   givenPreviewToken,
   givenSignUpList,
@@ -366,6 +367,31 @@ describe("the plan of a stage", () => {
       signUp: { from: "Nowhere" },
       deployed: true
     })
+  })
+
+  it.each(["prod", "staging", "pr-1", "test_ada", "auth-access", "auth-integration"])(
+    "never links accounts by SQL on %s, even with local flags",
+    (stage) => {
+      const plan = planOf(stage)
+      expect(databaseSeedFiles({ plan, dev: true, kept: true, offlinePreview: true })).toEqual(
+        A.map(plan.seeds, (seed) => `${seed}.sql`)
+      )
+      expect(plan.seeds).not.toContain("local-memberships")
+    }
+  )
+
+  it("links the disposable offline preview and kept databases only in personal dev", () => {
+    const plan = planOf("dev_ada")
+    const files = ["organizations.sql", "accounts.sql"]
+    const linked = [...files, "local-memberships.sql"]
+    expect(databaseSeedFiles({ plan, dev: true, kept: false, offlinePreview: true })).toEqual(linked)
+    expect(databaseSeedFiles({ plan, dev: true, kept: true, offlinePreview: false })).toEqual(linked)
+    expect(databaseSeedFiles({ plan, dev: true, kept: true, offlinePreview: true })).toEqual(linked)
+    expect(databaseSeedFiles({ plan, dev: true, kept: false, offlinePreview: false })).toEqual(files)
+    expect(databaseSeedFiles({ plan, dev: false, kept: true, offlinePreview: true })).toEqual(files)
+    expect(databaseSeedFiles({ plan, dev: false, kept: false, offlinePreview: true })).toEqual(files)
+    expect(databaseSeedFiles({ plan, dev: false, kept: true, offlinePreview: false })).toEqual(files)
+    expect(databaseSeedFiles({ plan, dev: false, kept: false, offlinePreview: false })).toEqual(files)
   })
 
   it("a personal stage is not deployed", () => {

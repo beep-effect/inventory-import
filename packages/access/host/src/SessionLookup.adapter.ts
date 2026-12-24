@@ -26,8 +26,8 @@ import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
 import * as Span from "@beep/observability/Span"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
-import { accessHandlers } from "@inventory/access-domain/Access.handlers"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import * as SessionHandlers from "@inventory/access-domain/Session/Session.handler"
 import type { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { UserId } from "@inventory/kernel/Ids"
@@ -100,7 +100,7 @@ const lookup = (onBinding: boolean): Layer.Layer<SessionLookup, never, BetterAut
         headers: Headers.Headers
       ): Effect.fn.Return<SessionVerdict, NotSignedIn | StorageUnavailable> {
         const { session, user, operatorId } = yield* sessionIdentity(headers)
-        const member = yield* accessHandlers.actorOf(user).pipe(Effect.provideService(MemberDirectory, directory))
+        const member = yield* SessionHandlers.actorOf(user).pipe(Effect.provideService(MemberDirectory, directory))
         // The page that sent it is another member's (somebody signed in, out or switched in another tab of the same
         // browser): refused before anything runs, so nothing is done as, or read for, whoever the cookie is now. The
         // header is read as a member's key (`MemberKey`, the page's `Member.key`); a text that is not one names no

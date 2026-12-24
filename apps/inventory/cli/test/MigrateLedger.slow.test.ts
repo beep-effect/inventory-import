@@ -86,7 +86,7 @@ const appFiles = Effect.gen(function* () {
     { concurrency: 1 }
   )
   const seeds = yield* Effect.forEach(
-    ["seeds/organizations.sql", "seeds/accounts.sql"],
+    ["seeds/organizations.sql", "seeds/accounts.sql", "seeds/local-memberships.sql"],
     (file) => Effect.map(read(file), (sql) => [file, sql] as const),
     { concurrency: 1 }
   )
@@ -317,12 +317,27 @@ describe("db migrate on a real local database", () => {
         const first = yield* migrated({ app: now, state })
         expect(first.out).toEqual([appliedSentence(14), addedSentence(14), seededSentence, secretSentence])
         expect(first.result).toEqual(Result.succeed(undefined))
+        const seeds = R.fromEntries(files.seeds)
+        expect(seeds["seeds/accounts.sql"]).not.toMatch(/\bmember\b/i)
+        const linked = queried(onNow)("SELECT id, userId, role FROM member ORDER BY id")
+        const expected = [
+          { id: "mem_dana", userId: "usr_dana", role: "admin" },
+          { id: "mem_dana_northline", userId: "usr_dana", role: "viewer" },
+          { id: "mem_elena", userId: "usr_elena", role: "admin" },
+          { id: "mem_marcus", userId: "usr_marcus", role: "editor" },
+          { id: "mem_priya", userId: "usr_priya", role: "viewer" },
+          { id: "mem_tom", userId: "usr_tom", role: "editor" }
+        ]
+        const initialLinks = yield* linked
+        expect(initialLinks).toEqual(expected)
         const rows = yield* ledger(onNow)
         expect(A.map(rows, (row) => row.name)).toEqual([...folderPaths, ...flatPaths])
         eachNamedBothWays(rows)
         yield* bothSeeNothing({ wrangler, state, now, flat })
 
         yield* secondRunChangesNothing({ wrangler, state, now, flat, rows })
+        const replayedLinks = yield* linked
+        expect(replayedLinks).toEqual(expected)
       },
       Effect.scoped,
       built(NodeServices.layer)

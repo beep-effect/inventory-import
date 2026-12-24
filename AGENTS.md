@@ -1,10 +1,13 @@
 # Agent instructions
 
-**Start in a dedicated worktree.** For every new session, thread, goal or exploration, including packet-only
-work, use a worktree assigned to that task before switching branches, editing files or staging changes. Reuse
-the task’s existing worktree when continuing it. Otherwise create one under `.claude/worktrees/<lane>` from
-a freshly fetched `origin/main` or the requested base. Leave the primary clone on its current branch with its
-index and working files intact. Work in the primary clone only when the user explicitly asks for it.
+**Use the thread's T3 worktree.** Leave the primary clone’s branch, index and files untouched unless Benjamin asks.
+If the thread has no worktree, make no edits and call `t3_worktree_handoff` as the last action of the turn.
+Start children that commit or open pull requests with `delegate_task` and `isolation: 'worktree'`. Review and
+research children share the checkout.
+
+Fold dependent work into the open parent pull request or wait for it to land and open against `main`. Never
+stack pull requests. Merge only through `bun run beep pr merge <n> --wait --head <sha>`, never through a
+systemd timer or a direct `gh pr merge`. See [publication](docs/publication.md).
 
 Agents write the code here. Optimize for [time to certainty](README.md#time-to-certainty), the time between
 an edit and evidence that the change works as intended and follows the repository's rules. Use the first
@@ -29,14 +32,17 @@ The kit's components are built on ui-sdk (`@ui-sdk/react` on `@ui-sdk/core`, pin
 and skill ship inside the installed packages: read `node_modules/@ui-sdk/react/docs/llms.txt` first, then only the
 component pages a task needs (`node_modules/@ui-sdk/react/docs/components/<name>.md`), and for a component built from
 behaviours `node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md` and its `references/`. Never read `dist/*.js`; the
-`.d.ts` files and the docs are the API. A headless Playwright browser for looking at the app is set up in
-`.codex/config.toml` for Codex (read once the folder is trusted) and in `.mcp.json` for Claude Code; the `qa` agent
-starts one of its own (`.claude/agents/qa.md`). `docs/kit.md` says how to find a component and how the browsers are set
-up ("The browser for QA").
+`.d.ts` files and the docs are the API. For checks you run yourself, use
+T3's watchable preview browser (`preview_*`) and its recording tools when a recording is wanted. The `qa` agent keeps its own isolated
+headless Playwright browser. See [The browser for QA](docs/kit.md#the-browser-for-qa).
 
 A goal run (`/goal` in Claude Code or Codex) is complete only when `bun run beep goals done <slug>` printed
 `goals/<slug>: complete` in that run: never mark a goal complete with your harness's goal tool, or say it is, before
 then. `goals/README.md`, "Running a goal with `/goal`", has the condition to launch with and what a run does on the way.
+
+## Standing rules
+
+Add each temporary rule here with the date Benjamin gave it (YYYY-MM-DD) and remove it when it expires.
 
 <!-- BEGIN asking-benjamin (rulings R14 and R15, 2026-12-04). Projected by beep; edit the source in beep-effect
      goals/agent-pool-doctrine, not this copy. -->
