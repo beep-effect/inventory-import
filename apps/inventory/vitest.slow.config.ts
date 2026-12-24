@@ -33,8 +33,8 @@ import base from "./vitest.config.ts"
  * longest. A file named here that is gone or in another set is passed over.
  */
 const slowFirst = [
-  "test/server/WriteLimits.slow.test.ts", // 305 s
-  "test/stack/Stack.slow.test.ts", // 145 s, its three expiry tests one after another
+  "test/server/WriteLimits.slow.test.ts", // 116 to 156 s
+  "test/stack/Stack.slow.test.ts", // 134 to 149 s, its three expiry tests one after another
   "cli/test/MigrateLedger.slow.test.ts", // 124 s
   "test/server/MigrationCommands.slow.test.ts", // 98 s
   "test/server/TakeBack.slow.test.ts", // 80 s

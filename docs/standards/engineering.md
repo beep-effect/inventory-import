@@ -145,11 +145,14 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   Slow tests use two workers per task, and the app's four named sets (`SLOW_SET`: `first`, `second`, `third`, `fourth`)
   use three. With one worker the app ran its slow files one after another on
   one core of four (`goals/ci-speed`, step 15).
-  The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for nine groups
+  The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for ten groups
   selected by `--part`. They cover the CLI (`rest-longest`), the catalog's domain (`rest-catalog-domain`), drivers
-  without `@beep/github-actions` (`rest-drivers`), modeling with seven packages moved from `rest-others`
-  (`rest-modeling-heavy` and `rest-modeling`), the documentation site (`rest-docs`), the app alone (`rest-app`), its
-  companions with `@beep/github-actions` (`rest-app-companions`) and the remaining packages (`rest-others`).
+  without `@beep/github-actions` and with `@beep/epistemics` (`rest-drivers`), the other modeling packages with five
+  packages moved from `rest-others` (`rest-modeling-heavy` and `rest-modeling`), the documentation site
+  (`rest-docs`), the app alone (`rest-app`), its companions with `@beep/github-actions`
+  (`rest-app-companions`), the data table and the config file reader (`rest-short`) and the remaining packages
+  (`rest-others`). A change that reaches a companion's fast tests also runs `rest-app`'s, so the `UiVerification`
+  step runs for it.
   The matrix also runs the catalog screens, browser journeys and the CLI's second set of fast tests
   (`test:second`). The CLI's `vitest.config.ts` splits tests by file glob. Its `test/TestSets.test.ts`
   checks that each file belongs to exactly one set.
@@ -159,13 +162,15 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   four lists with the files on disk, so a missing or repeated file fails the fast tests. Two more split the other
   workspaces' slow tests: `slow-grid` (`@beep/app-map` without `Attack.slow.test.ts`, the smaller packages, and the
   `DataGrid` extra) and
-  `slow-cli-access` (`@beep/repo-cli` and `@inventory/access-host`). The seventh (`slow-app-map-attack`) runs
+  `slow-cli-access` (`@beep/repo-cli` and `@inventory/access-host`). A change that reaches those two packages' slow
+  tests also runs `slow-grid`, so the grid is typed on for it. The seventh (`slow-app-map-attack`) runs
   `@beep/app-map`'s `Attack.slow.test.ts` through `test:slow:second` with the `SystemChrome` extra, whose
   `test/SlowSets.test.ts` checks that each slow file belongs to exactly one set.
   Three browser runners split the journeys whenever the two reviewers run: `two-reviewers` (`TwoReviewers`,
   `Username`), `journeys-second` (`ImportSeries`, `ApiReference`) and `journeys-third` (`BrowserAccounts`,
   `BrowserHandoff`).
-  The `model` matrix runs proofs, the search, the two fold sets and the two mutant samples. The fold's files are in
+  The `model` matrix runs the proofs, the search in two partitions (`verify` for the catalog's model,
+  `verify-others` for the other models), the two fold sets and the two mutant samples. The fold's files are in
   two sets, `fold` and `fold:second`, split by file glob in the web package's `vitest.config.ts`; its
   `test/Review/FoldSets.test.ts` checks that each file belongs to exactly one. The catalog domain's mutant sample
   runs on its own runner (`mutants-catalog`) with `--jobs 4`; the other packages' mutant samples run in `mutants`.
@@ -175,10 +180,10 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   The root laws run by partition with `check laws --part <partition>`.
   `laws-promises` and `laws-ledgers` each run one long law, the second the ledger comparisons. `laws-scratch` runs the
   scratchpad checks, the configs of the tests' projects and `shared-laws:check`, which parses each file once for
-  twenty laws and reports each rule separately. `laws-code` runs the laws that parse the code alone, `laws-heavy` the
-  short schema laws and `laws-configs` every other project's config. `laws-root` takes every remaining root law and,
-  on a push, compares the bans’ ledgers again with the last passing push. A change of documents alone runs it and no
-  other part, so a law that reads a document belongs there (`test/LawDocuments.test.ts`).
+  twenty laws and reports each rule separately. `laws-code` runs most laws that parse the code alone, `laws-heavy` the
+  short schema laws with three of those, and `laws-configs` every other project's config. `laws-root` takes every
+  remaining root law and, on a push, compares the bans’ ledgers again with the last passing push. A change of documents
+  alone runs it and no other part, so a law that reads a document belongs there (`test/LawDocuments.test.ts`).
   The plan puts short parts on one runner while their work stays within 170 seconds (`packingCeiling`): a job is held
   to five minutes at its 95th percentile, setup included.
   The CLI runs at most four root laws at once on four cores. With ten scans together the runner had

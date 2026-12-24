@@ -62,3 +62,8 @@ answers for it: if one is not refused there, the change moves to the third.
   spare. The root laws and the schemas took 192 and 291 seconds for the same work, and are weighed again.
 - 2026-12-24. The similar code review was blamed on its halving. Its log says the first pass, which embeds the changed
   functions, took 141 of 189 seconds. The job is under the ceiling, so its part of the fourth pull request is dropped.
+- 2026-12-24. The second pull request's review is applied to its table. The search has a partition for the catalog's
+  model and one for the others, the data table and the config file reader have one of their own, and a change of a
+  companion of the app or of the two packages with slow tests beside the grid still runs the browser steps it ran. A
+  forced merge group comes to 40 jobs. The weights are derived from earlier layouts, so the next hosted run answers for
+  them. The CLI's own checks and its second set of tests stay over the packing ceiling until its tests are in three sets.
