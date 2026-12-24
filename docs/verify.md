@@ -208,8 +208,8 @@ Two more tasks hold the model, both in `bun run check:full`:
 - `bun run --cwd packages/catalog/domain mutants:sample`: a few of the model's mutants. A mutant is one change to a
   `decide` (a check removed, an event's field given a wrong value, an act made to record nothing), which a proof or a
   story must notice; `packages/catalog/domain/mutants/README.md` has them all, what each class means and what they
-  cost. All of them run every night: all but the slowest in one job, and that one (`row-open`) alone in a job of its
-  own, where its proof is given 100 minutes.
+  cost. All of them run every night, each judged on its recorded evidence first: all but the slowest in parts, and that
+  one (`group-groupdecided-patch`) alone in a job of its own.
 - `bun run --cwd packages/usage/domain mutants:sample`: nine of the usage model's 41 mutants. Three additions check the first call
   after a day closes. Carrying the old count forward, starting at zero or recording tomorrow's date must
   each fail a proof or a story. [The allowance mutations](../packages/usage/domain/mutants/README.md) describe
