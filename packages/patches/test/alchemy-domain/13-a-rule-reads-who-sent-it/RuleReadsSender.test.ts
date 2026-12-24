@@ -8,14 +8,12 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
-import * as P from "effect/Predicate"
 
 import * as Prove from "@alchemy.run/domain/Prove"
 
@@ -28,6 +26,12 @@ const sender = Match.type<Prove.Verdict>().pipe(
   Match.option
 )
 
+/** Whether the rule is proved. */
+const isProved = Match.type<Prove.Verdict>().pipe(
+  Match.tag("Proved", () => true),
+  Match.orElse(() => false)
+)
+
 const notAnAdmin = [{ name: "Operator", value: { admin: false } }]
 
 layer(NodeServices.layer)("a rule that asks who sent the command", (it) => {
@@ -36,16 +40,17 @@ layer(NodeServices.layer)("a rule that asks who sent the command", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Prove.ProveError, FileSystem.FileSystem | Path.Path> {
       const report = yield* Prove.report(Counter, { source: new URL("./Counter.aggregate.ts", import.meta.url) })
       const said = Prove.render(report)
-      const rule = A.findFirst(report.transitions, ({ name }) => name === "OnlyAnAdminSetsItToZero")
-      assertTrue(O.isSome(rule), "expected the admin rule in the report")
-      const verdicts = A.map(rule.value.commands, ({ command, verdict }) => ({
-        command,
-        proved: P.isTagged(verdict, "Proved"),
-        sender: sender(verdict)
-      }))
+      const verdicts = A.flatMap(report.transitions, ({ commands, name }) =>
+        A.map(commands, ({ command, verdict }) => ({
+          command,
+          name,
+          proved: isProved(verdict),
+          sender: sender(verdict)
+        }))
+      )
       expect(verdicts, said).toEqual([
-        { command: "Clear", proved: false, sender: O.some(notAnAdmin) },
-        { command: "Reset", proved: true, sender: O.none() }
+        { command: "Clear", name: "OnlyAnAdminSetsItToZero", proved: false, sender: O.some(notAnAdmin) },
+        { command: "Reset", name: "OnlyAnAdminSetsItToZero", proved: true, sender: O.none() }
       ])
       expect(report.agreement.differs, said).toEqual([])
     }),
