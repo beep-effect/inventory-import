@@ -157,6 +157,16 @@ const namedRootLaws = (names: ReadonlyArray<string>) =>
   PartitionWork.cases.Laws.make({ shard: "Root", laws: LawSelection.cases.Named.make({ laws: names }) })
 
 /**
+ * Earlier job names in reporting windows that span a rename. The partition ids stayed the same.
+ *
+ * @category constants
+ */
+export const previousPartitionNames: ReadonlyArray<{ readonly id: Partition["id"]; readonly name: string }> = [
+  { id: "laws-ledgers", name: "The root laws, the three longest" },
+  { id: "laws-scratch", name: "The root laws, the scratchpad's tests" }
+]
+
+/**
  * Every partition of CI's check, in the order the workflow lists its jobs. Except for rows marked as estimates, weights start at
  * p95 on a pull request in the census of the baseline week, the run's own work without the runner's setup. The CLI's
  * tests are cut in two by their files (its vitest.config.ts). Before the journey split the CLI and the reviewers were weighed
