@@ -1,6 +1,6 @@
 /**
  * A second CDP client attaches to the owned browser through its published endpoint, as `playwright-cli attach --cdp`
- * and agent-browser `--cdp` do. The browser guard holds the targets. The server logs what got through.
+ * does. The browser guard holds the targets. The server logs what got through.
  *
  * Chrome uses its private pipe. Only the relay listens on loopback and an unsupported command stops recording.
  * @packageDocumentation
@@ -176,75 +176,13 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer))("driver endpoin
   )
 
   it.effect(
-    "locks a named script before its first line and a new isolated realm before returning its id",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      HttpServerError.ServeError | string | ReadonlyArray<string> | PlatformError.PlatformError,
-      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
-    > {
-      const served: Array<string> = []
-      const origin = yield* originFor(
-        HttpServerRequest.HttpServerRequest.pipe(
-          Effect.map((request) => {
-            served.push(request.url)
-            return HttpServerResponse.html("<title>Worlds</title>")
-          })
-        )
-      )
-      const { context } = yield* fixtureBrowser({ offline: true })
-      yield* holdBrowser({
-        owner: context,
-        handle: (request) =>
-          new URL(request.url).origin === origin ? request.proceed : Effect.fail("Outside fixture"),
-        onRefusal: () => undefined
-      })
-      const { endpoint, refused } = yield* openRelay(context)
-      const driver = yield* connect(endpoint)
-      const [owned] = driver.contexts()
-      if (owned === undefined) return yield* Effect.fail("Missing recording context")
-      const page = yield* Effect.promise(() => owned.newPage())
-      const cdp = yield* Effect.promise(() => owned.newCDPSession(page))
-      const attempt = `(() => {
-        try { new WebSocket(location.origin.replace("http:", "ws:") + "/socket"); return "opened" }
-        catch (error) { return error.name }
-      })()`
-      yield* Effect.promise(() => cdp.send("Page.enable"))
-      yield* Effect.promise(() =>
-        cdp.send("Page.addScriptToEvaluateOnNewDocument", {
-          worldName: "early",
-          source:
-            "const early = " + attempt + "; document.addEventListener('DOMContentLoaded', () => document.title = early)"
-        })
-      )
-      yield* Effect.promise(() => page.goto(origin))
-      const first = yield* Effect.promise(() => page.title())
-      expect(first).toBe("SecurityError")
-      const tree = yield* Effect.promise(() => cdp.send("Page.getFrameTree"))
-      const realm = yield* Effect.promise(() =>
-        cdp.send("Page.createIsolatedWorld", { frameId: tree.frameTree.frame.id, worldName: "late" })
-      )
-      const answer = yield* Effect.promise(() =>
-        cdp.send("Runtime.evaluate", {
-          contextId: realm.executionContextId,
-          expression: attempt,
-          returnByValue: true
-        })
-      ).pipe(Effect.raceFirst(refused))
-      expect(answer.result.value).toBe("SecurityError")
-      yield* Effect.promise(() => page.goto(origin + "/after"))
-      expect(served).not.toContain("/socket")
-    }, Effect.scoped),
-    { timeout: 30000 }
-  )
-
-  it.effect(
     "continues after a cross-site frame and a popup close with evaluations outstanding",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       HttpServerError.ServeError | string | ReadonlyArray<string> | PlatformError.PlatformError,
       FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
     > {
-      const origin = yield* originFor(Effect.succeed(HttpServerResponse.html("<title>Frames</title>")))
+      const origin = yield* HttpServerResponse.html("<title>Frames</title>").pipe(Effect.succeed, originFor)
       const other = Str.replace(origin, "127.0.0.1", "localhost")
       const { context } = yield* fixtureBrowser({ offline: true })
       yield* holdBrowser({
@@ -287,7 +225,9 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer))("driver endpoin
       yield* Effect.promise(() => popup.waitForFunction("globalThis.inFlight"))
       yield* Effect.promise(() => page.evaluate('document.querySelector("iframe").remove()'))
       yield* Effect.promise(() => popup.close())
-      const results = yield* Effect.all([Fiber.join(child), Fiber.join(tab)]).pipe(Effect.raceFirst(refused))
+      const results = yield* Effect.all([Fiber.join(child), Fiber.join(tab)], { concurrency: 2 }).pipe(
+        Effect.raceFirst(refused)
+      )
       expect(results).toEqual([true, true])
       const title = yield* Effect.promise(() => page.title()).pipe(Effect.raceFirst(refused))
       expect(title).toBe("Frames")

@@ -6,6 +6,7 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { DriverCommand } from "./DriverCommand.schema.ts"
@@ -71,7 +72,9 @@ const drag = S.decodeUnknownOption(
 const walkArguments = (command: DriverCommand): O.Option<S.JsonObject> => {
   const { method, params = {} } = command
   if (method === "Input.dispatchDragEvent" && O.isNone(drag(params))) return O.none()
-  if (method !== "Page.navigate") return O.some(params)
+  // The pinned driver does not use DevTools helper globals or reload-time script injection.
+  if (method !== "Page.navigate")
+    return O.some(R.filter(params, (_, key) => key !== "scriptToEvaluateOnLoad" && key !== "includeCommandLineAPI"))
   return navigation(params)
 }
 

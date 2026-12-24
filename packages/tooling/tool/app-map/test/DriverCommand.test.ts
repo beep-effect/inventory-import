@@ -66,6 +66,15 @@ describe("recording driver commands", () => {
     }
   })
 
+  it("removes optional DevTools helpers and reload scripts", () => {
+    expect(
+      forwarded('{"id":1,"method":"Page.reload","params":{"scriptToEvaluateOnLoad":"unsafe","ignoreCache":true}}')
+    ).toEqual(O.some({ ignoreCache: true }))
+    expect(
+      forwarded('{"id":2,"method":"Runtime.evaluate","params":{"includeCommandLineAPI":true,"expression":"1"}}')
+    ).toEqual(O.some({ expression: "1" }))
+  })
+
   it("allows drag data without local files", () => {
     expect(forwarded('{"id":1,"method":"Input.dispatchDragEvent","params":{"data":{"files":["/private"]}}}')).toEqual(
       O.none()

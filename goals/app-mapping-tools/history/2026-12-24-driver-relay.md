@@ -24,12 +24,12 @@ The session bridge relies on Playwright's internal session API, which needs anot
 
 The revised trial requires a working page inspector in the owned context before it asks for a source map.
 The refusal must stop recording and the server must see no map. The real guard closes a page in a fresh
-driver context before it runs. Other trials cover shared worker startup, a named world's first line,
-an explicitly created isolated world and a frame and popup closing during evaluation. The branch includes
+driver context before it runs. Other trials cover shared worker startup and a frame and popup closing during evaluation. The branch includes
 the worker follow-up from `60c30562dd` that missed #2332. These cases await CI. No local browser run or
 new reproduction of the old leak was performed for this correction.
 
-The page's main world still uses Playwright's socket mock. Its connection methods can expose a native socket
-to page code. Capture also relies on that connection for admitted live reads and GraphQL subscriptions.
-The relay does not close this pre-existing gap. Moving the server connection outside the page needs a
-separate design for credentials, origin, subprotocols and frame handling.
+Step 10 remains open. A driver script in an isolated world can still open a native socket. Page code in
+the main world can also reach a native socket through Playwright's mock. Both paths existed on main, where
+the driver received Chrome's debugging address. A second source review found that the attempted per-world
+lock missed new realms, could act on a reused context ID and could block unrelated pages during navigation.
+The relay drops that lock. The separate owner-sockets change must address both paths before this step can close.

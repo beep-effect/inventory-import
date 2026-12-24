@@ -34,17 +34,6 @@ interface Connection {
   readonly stop: Deferred.Deferred<never, string>
 }
 
-// Only a request gets a reply. A destroyed execution context event is simply omitted.
-const destroyedReply = (message: S.JsonObject) => {
-  if (message["id"] === undefined) return undefined
-  const encoded = JsonValue.FromJson.encodeResult({
-    id: message["id"],
-    sessionId: message["sessionId"] ?? "",
-    error: { code: -32000, message: "Execution context was destroyed." }
-  })
-  return Result.isSuccess(encoded) ? encoded.success : undefined
-}
-
 const exchange = Effect.fnUntraced(function* (
   input: Connection & {
     readonly socket: Socket.Socket
@@ -54,43 +43,21 @@ const exchange = Effect.fnUntraced(function* (
     Deferred.doneUnsafe(input.stop, Effect.fail(reason))
   }
   // Clips and screenshots can be large. Bound both the event count and the queued UTF-16 storage.
-  const replies = yield* Queue.bounded<{
-    readonly text: string
-    readonly gone: string | undefined
-    readonly before?: Effect.Effect<boolean, string> | undefined
-  }>(8192)
+  const replies = yield* Queue.bounded<string>(8192)
   let units = 0
-  const emit = (message: S.JsonObject, before?: Effect.Effect<boolean, string>) => {
+  const emit = (message: S.JsonObject) => {
     const encoded = JsonValue.FromJson.encodeResult(message)
     if (Result.isFailure(encoded)) return refuse()
-    const gone = before === undefined ? undefined : destroyedReply(message)
     units += encoded.success.length
-    if (
-      units > 32 * 1024 * 1024 ||
-      !Queue.offerUnsafe(replies, {
-        text: encoded.success,
-        before,
-        gone
-      })
-    )
-      refuse(overflow)
+    if (units > 32 * 1024 * 1024 || !Queue.offerUnsafe(replies, encoded.success)) refuse(overflow)
   }
   const forward = yield* driverPipe({ context: input.context, emit, refuse })
   const read = yield* Socket.readerString(input.socket)
   const writer = yield* input.socket.writer
   const write = Queue.take(replies).pipe(
-    Effect.flatMap((reply) => {
-      units -= reply.text.length
-      // Keep replies and events ordered behind the world lock, including both ways Chrome returns a realm id.
-      if (reply.before === undefined) return writer.write(reply.text)
-      return reply.before.pipe(
-        Effect.tapError(() =>
-          Effect.sync(() => refuse("The capture stopped because the relay could not guard an isolated world."))
-        ),
-        Effect.flatMap((live) =>
-          live ? writer.write(reply.text) : reply.gone === undefined ? Effect.void : writer.write(reply.gone)
-        )
-      )
+    Effect.flatMap((text) => {
+      units -= text.length
+      return writer.write(text)
     }),
     Effect.forever
   )
@@ -110,7 +77,7 @@ const exchange = Effect.fnUntraced(function* (
     }
     return forward(command.value).pipe(Effect.forkScoped({ startImmediately: true }), Effect.asVoid)
   }
-  yield* read.pipe(
+  return yield* read.pipe(
     Effect.flatMap((batch) => Effect.forEach(batch, receive, { discard: true, concurrency: 1 })),
     Effect.forever,
     Effect.raceFirst(write),
