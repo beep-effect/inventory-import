@@ -1,0 +1,193 @@
+Package: @alchemy.run/symbolic
+Applies-to: vendor/alchemy/alchemy.run-symbolic-06c177d.tgz
+Upstream: not yet reported
+Why: After the solver began splitting questions and renaming inputs, the row-same trial lost both counterexamples.
+ A search that checks a function against its real implementation can run out of answers on those parts. Only when
+ that search is undecided, try the whole question with the original names, limits and real checks, once.
+Remove-when: The library recovers an undecided search involving a function and row-same reports both rules again.
+Test: test/alchemy-symbolic/15-retry-the-whole-question/WholeQuestion.test.ts
+
+diff --git a/lib/Smt.d.ts b/lib/Smt.d.ts
+index 9057e1e..3d71b0e 100644
+--- a/lib/Smt.d.ts
++++ b/lib/Smt.d.ts
+@@ -71,6 +71,8 @@ export type Answer = {
+     readonly reason: string;
+ };
+ export interface Solver {
++    /** The same solver without partitioning or renaming the question. */
++    readonly whole?: Solver;
+     readonly check: (query: Query) => Effect.Effect<Answer, SolverError>;
+ }
+ /** What the solvers made under it were asked, for whoever measures a run. */
+diff --git a/lib/Smt.js b/lib/Smt.js
+index 5a6c82d..4c6d311 100644
+--- a/lib/Smt.js
++++ b/lib/Smt.js
+@@ -226,6 +226,8 @@ const declaring = (declaration) => {
+     declared.set(declaration, made);
+     return made;
+ };
++const whole = (query) => [{ query, values: query.values.map((_, index) => index) }];
++
+ /**
+  * A question as the parts that share no symbol. Every assertion can hold at
+  * once exactly when those of each part can, and a part is a far smaller
+@@ -237,7 +239,6 @@ const declaring = (declaration) => {
+  * quoted symbol.
+  */
+ export const split = (query) => {
+-    const whole = [{ query, values: query.values.map((_, index) => index) }];
+     const parent = new Map();
+     const find = (name) => {
+         let root = name;
+@@ -267,7 +268,7 @@ export const split = (query) => {
+     for (const declaration of query.declarations) {
+         const name = declaring(declaration)?.name;
+         if (name === undefined)
+-            return whole;
++            return whole(query);
+         names.push(name);
+     }
+     const asserted = query.assertions.map(join);
+@@ -511,14 +512,14 @@ export const solver = Effect.gen(function* () {
+         return answer;
+     });
+     // The parts of a question are asked one at a time, and each is remembered by itself.
+-    const check = Effect.fn(function* (query) {
++    const check = Effect.fn(function* (query, parts) {
+         if (metered)
+             metered.asked++;
+         const before = metered?.solved ?? 0;
+         const values = [];
+         const fractions = [];
+         let unknown;
+-        for (const part of split(query)) {
++        for (const part of parts(query)) {
+             const answer = yield* one(part.query);
+             if (answer._tag === "Unsat") {
+                 if (metered && metered.solved === before)
+@@ -543,6 +544,9 @@ export const solver = Effect.gen(function* () {
+             fractions: query.values.map((_, index) => fractions[index]),
+         };
+     });
+-    return { check };
++    return {
++        check: (query) => check(query, split),
++        whole: { check: (query) => check(query, whole) },
++    };
+ });
+ //# sourceMappingURL=Smt.js.map
+\ No newline at end of file
+diff --git a/lib/Solve.js b/lib/Solve.js
+index 3f432f1..709a207 100644
+--- a/lib/Solve.js
++++ b/lib/Solve.js
+@@ -55,7 +55,16 @@ export const safe = (run, declarations) => declarations.flatMap((declaration) =>
+  * the prover knows only by its implementation starts free; each answer that
+  * disagrees with the real function is ruled out, and the question is asked again.
+  */
+-export const solve = Effect.fn(function* (solver, run, 
++export const solve = Effect.fn(function* (solver, run, condition, reads = []) {
++    const answer = yield* attempt(solver, run, condition, reads);
++    // Splitting changes the models chosen for an opaque function. If the search
++    // cannot decide, try the original question once, with the same real checks.
++    if (answer._tag !== "Unknown" || run.applications.size === 0 || !solver.whole)
++        return answer;
++    return yield* attempt(solver.whole, run, condition, reads);
++});
++
++const attempt = Effect.fn(function* (solver, run,
+ /** A formula, or what `Interpreter.truth` gave: a condition the code already knows is a boolean. */
+ condition, 
+ /** Terms to read back with the inputs: the model then has each by its text. */
+diff --git a/src/Smt.ts b/src/Smt.ts
+index 2ed9e20..097f699 100644
+--- a/src/Smt.ts
++++ b/src/Smt.ts
+@@ -217,6 +217,8 @@ export type Answer =
+   | { readonly _tag: "Unknown"; readonly reason: string };
+ 
+ export interface Solver {
++  /** The same solver without partitioning or renaming the question. */
++  readonly whole?: Solver;
+   readonly check: (query: Query) => Effect.Effect<Answer, SolverError>;
+ }
+ 
+@@ -290,6 +292,8 @@ interface Part {
+   readonly values: ReadonlyArray<number>;
+ }
+ 
++const whole = (query: Query): ReadonlyArray<Part> => [{ query, values: query.values.map((_, index) => index) }];
++
+ /**
+  * A question as the parts that share no symbol. Every assertion can hold at
+  * once exactly when those of each part can, and a part is a far smaller
+@@ -301,7 +305,6 @@ interface Part {
+  * quoted symbol.
+  */
+ export const split = (query: Query): ReadonlyArray<Part> => {
+-  const whole = [{ query, values: query.values.map((_, index) => index) }];
+   const parent = new Map<string, string>();
+   const find = (name: string): string => {
+     let root = name;
+@@ -328,7 +331,7 @@ export const split = (query: Query): ReadonlyArray<Part> => {
+   const names: Array<string> = [];
+   for (const declaration of query.declarations) {
+     const name = declaring(declaration)?.name;
+-    if (name === undefined) return whole;
++    if (name === undefined) return whole(query);
+     names.push(name);
+   }
+   const asserted = query.assertions.map(join);
+@@ -607,13 +610,13 @@ export const solver: Effect.Effect<Solver, SolverError, Scope.Scope> = Effect.ge
+   });
+ 
+   // The parts of a question are asked one at a time, and each is remembered by itself.
+-  const check = Effect.fn(function* (query: Query) {
++  const check = Effect.fn(function* (query: Query, parts: typeof split) {
+     if (metered) metered.asked++;
+     const before = metered?.solved ?? 0;
+     const values: Array<number | bigint | string | boolean | undefined> = [];
+     const fractions: Array<Fraction | undefined> = [];
+     let unknown: string | undefined;
+-    for (const part of split(query)) {
++    for (const part of parts(query)) {
+       const answer = yield* one(part.query);
+       if (answer._tag === "Unsat") {
+         if (metered && metered.solved === before) metered.remembered++;
+@@ -634,5 +637,8 @@ export const solver: Effect.Effect<Solver, SolverError, Scope.Scope> = Effect.ge
+       fractions: query.values.map((_, index) => fractions[index]),
+     } as const;
+   });
+-  return { check };
++  return {
++    check: (query: Query) => check(query, split),
++    whole: { check: (query: Query) => check(query, whole) },
++  };
+ });
+diff --git a/src/Solve.ts b/src/Solve.ts
+index bed3aa6..f6f3d54 100644
+--- a/src/Solve.ts
++++ b/src/Solve.ts
+@@ -76,6 +76,20 @@ export const safe = (run: Run, declarations: ReadonlyArray<string>): ReadonlyArr
+  * disagrees with the real function is ruled out, and the question is asked again.
+  */
+ export const solve = Effect.fn(function* (
++  solver: Smt.Solver,
++  run: Run,
++  condition: string | boolean,
++  reads: ReadonlyArray<Smt.Term> = [],
++) {
++  const answer = yield* attempt(solver, run, condition, reads);
++  // Splitting changes the models chosen for an opaque function. If the search
++  // cannot decide, try the original question once, with the same real checks.
++  if (answer._tag !== "Unknown" || run.applications.size === 0 || !solver.whole)
++    return answer;
++  return yield* attempt(solver.whole, run, condition, reads);
++});
++
++const attempt = Effect.fn(function* (
+   solver: Smt.Solver,
+   run: Run,
+   /** A formula, or what `Interpreter.truth` gave: a condition the code already knows is a boolean. */
