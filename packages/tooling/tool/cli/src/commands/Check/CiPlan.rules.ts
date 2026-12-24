@@ -12,7 +12,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import { isDocLedgerTask } from "../../Turbo.schema.ts"
+import { isDocLedgerTask, lawPackage } from "../../Turbo.schema.ts"
 import type { ProfileJob, ProfilePackage, SettingTouch, TaskKind } from "./CheckProfile.schema.ts"
 import {
   ChangeKind,
@@ -887,6 +887,19 @@ export const lawsHeldBy = (input: {
       return A.filter(ofHalf, (law) => !A.contains(named, law))
     }
   })(partition.work.laws)
+}
+
+/**
+ * A pull request runs its selected partitions on one runner. When both memory-intensive checks are selected,
+ * let the other laws finish before schema-operations starts. A matrix runner already has only one of the two.
+ *
+ * @category getters
+ */
+export const lawPhases = (laws: ReadonlyArray<string>): ReadonlyArray<ReadonlyArray<string>> => {
+  const schema = `${lawPackage}#schema-operations:check`
+  return A.contains(laws, `${lawPackage}#configs:check`) && A.contains(laws, schema)
+    ? [A.filter(laws, (law) => law !== schema), [schema]]
+    : [laws]
 }
 
 /**

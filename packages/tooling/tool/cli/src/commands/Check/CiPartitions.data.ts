@@ -293,20 +293,21 @@ export const partitions: ReadonlyArray<Partition> = [
   }),
   Partition.make({
     id: "laws-scratch",
-    name: "The root laws, the scratchpad's tests",
+    name: "The root laws, the scratchpad and the configs",
     required: "Check",
-    work: namedRootLaws([law("scratch-tests"), law("scratch"), law("scratch-lint")]),
+    work: namedRootLaws([law("scratch-tests"), law("scratch"), law("scratch-lint"), law("configs")]),
     runner: laws({ concurrency: 10, times: "turbo-runs-laws-scratch" }),
     reach: profiled("rest"),
+    // In merge groups 51024441360, 51025915857 and 51458414811 this runner had at least 10.1 GiB free.
+    // Configs took at most 597 s there on laws-heavy, below this weight after normalization (597 / 2.45).
     weight: 380,
     alone: O.none()
   }),
   Partition.make({
     id: "laws-heavy",
-    name: "The root laws, the configs and the schemas",
+    name: "The root laws, the schemas",
     required: "Check",
     work: namedRootLaws([
-      law("configs"),
       law("record-counts"),
       law("schema-operations"),
       law("logging-privacy"),
@@ -321,7 +322,7 @@ export const partitions: ReadonlyArray<Partition> = [
     runner: laws({ concurrency: 10, times: "turbo-runs-laws-heavy" }),
     reach: profiled("rest"),
     weight: 320,
-    alone: O.none()
+    alone: O.some("schema-operations must not share a runner with configs, even if their weights fall")
   }),
   Partition.make({
     id: "laws-root",

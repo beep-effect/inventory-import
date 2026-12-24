@@ -150,9 +150,11 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   a runner of their own.
   It runs `check laws --shard documentation` two tasks at a time and compares the restored findings again when a push has a ledger base.
   The root laws are four partitions of the table, a runner each, cut by their turbo times in a forced merge group: the
-  three longest (`promises`, `ledger-laws`, `dual`), the scratchpad's three laws, the configs with the
-  schemas' laws, and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
-  the bans' ledgers again with the last passing push). Each runs `check laws --shard root --part <partition>`. Those laws are the exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
+  three longest (`promises`, `ledger-laws`, `dual`), the scratchpad's three laws with configs, the
+  schema laws, and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
+  the bans' ledgers again with the last passing push). Each runs `check laws --shard root --part <partition>`.
+  The schema partition runs alone to keep `schema-operations` and `configs` on separate runners. When a pull request
+  selects both in the first stage, `schema-operations` runs after the other root laws finish. Those laws are the exception to two at a time: no law starts a test worker but `patches:prove`, one test file at a time,
   most read every code file on one core, and turbo's own ten at once keeps the four cores busy (109 to 169 s for
   all of them on CI, from the documents-only runs that ran them alone). On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
   `vitest.shared.ts` and hashed by the `test` task); a merge group, a push and the nightly leave it unset and run
@@ -217,7 +219,7 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   already going keeps the widths it started with. A caller may also name ceilings, `BEEP_TURBO_CEILING` and
   `BEEP_VITEST_CEILING`: maxima, applied after the sharing, so a run gets the lower of its ceiling and its part, and
   the environment, the budget file and the sharing may lower one and never raise it. A caller's `--concurrency` is still
-  an exact width, which nothing divides; it is CI's. `check laws` is one run whose two turbo runs split its part. The
+  an exact width, which nothing divides; it is CI's. `check laws` is one run whose concurrent turbo runs split its part. The
   pre-push hook is one run for the whole push, in one file from its start to its end: each step, which runs with the
   clone's own `HOME`, is counted as the push through `BEEP_HOST_RUN` (the push's file, taken only when it is a
   `<pid>-<random>` file in a `host-runs` folder, so no other folder is ever swept) and reads the budget file

@@ -37,6 +37,7 @@ import {
   jobOf,
   jobsFor,
   lawPartFlags,
+  lawPhases,
   lawsHeldBy,
   leftOut,
   markLabelDiff,
@@ -244,6 +245,30 @@ describe("the root laws' partitions", () => {
     expect(heldBy("web")).toEqual(O.some([]))
   })
 
+  it("keeps configs and schema-operations on separate runners even when all the root laws would fit", () => {
+    const plan = planFor({
+      event: "merge_group",
+      change: ChangeRead.cases.Unread.make({ why: "no base" }),
+      table: partitions
+    })
+    const rows = matrixFor({ plan, table: partitions, job: "laws", ceiling: 2000 })
+    const byRunner = A.map(rows, (row) => A.flatMap(row.partitions, (id) => O.getOrElse(heldBy(id), A.empty<string>)))
+    expect(A.sort(A.flatten(byRunner), Str.Order)).toEqual(A.sort(laws, Str.Order))
+    const configs = "@beep/repo-cli#configs:check"
+    const schema = "@beep/repo-cli#schema-operations:check"
+    expect(heldBy("laws-scratch")).toEqual(O.some(expect.arrayContaining([configs])))
+    expect(heldBy("laws-heavy")).toEqual(O.some(expect.arrayContaining([schema])))
+    expect(A.some(byRunner, (group) => A.contains(group, configs) && A.contains(group, schema))).toBe(false)
+  })
+
+  it("runs schema-operations alone after configs on a shared first-stage runner, without adding either law", () => {
+    const configs = "@beep/repo-cli#configs:check"
+    const schema = "@beep/repo-cli#schema-operations:check"
+    expect(lawPhases([schema, ...unnamed, configs])).toEqual([[...unnamed, configs], [schema]])
+    expect(lawPhases([schema, ...unnamed])).toEqual([[schema, ...unnamed]])
+    expect(lawPhases([configs, ...unnamed])).toEqual([[configs, ...unnamed]])
+  })
+
   it("selects the typed Record count law for scratchpad and tooling changes", () => {
     expect(heldBy("laws-heavy")).toEqual(O.some(expect.arrayContaining(["@beep/repo-cli#record-counts:check"])))
     for (const file of [
@@ -273,7 +298,10 @@ describe("the root laws' partitions", () => {
       partitionFindings({
         packages,
         laws,
-        table: named({ id: "laws-heavy", names: ["@beep/repo-cli#configs:check", "@beep/repo-cli#scratch:check"] })
+        table: named({
+          id: "laws-heavy",
+          names: ["@beep/repo-cli#schema-operations:check", "@beep/repo-cli#scratch:check"]
+        })
       }),
       CiPartitionsFinding.guards.Twice
     )
