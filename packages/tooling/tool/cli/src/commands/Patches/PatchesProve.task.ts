@@ -9,6 +9,10 @@
  * load. Leaving out all of a package's patches at once would show nothing about any one of them: a patch could
  * name another's test, or its test could rest on an earlier patch, and read as needed for ever.
  *
+ * A test may meet the package through another that imports it: the prover's engine through the library that calls it.
+ * That other package is copied beside it as it is installed, since the installed one would find the installed engine,
+ * with every patch in it, and the test would pass whichever patch was left out.
+ *
  * A later patch that changes the same lines does not apply without the one it was written on. It is then left out
  * too, and the test is run a second time with only that later patch out, where it has to pass: so the failure is
  * this patch's and not the later one's.
@@ -25,6 +29,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -36,7 +41,7 @@ import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { patchHeader, patchPreparation } from "./Patches.schema.ts"
-import { TestRun, patchesFolder } from "./Patches.schema.ts"
+import { ImportingManifest, TestRun, patchesFolder } from "./Patches.schema.ts"
 import type { PatchFile, PatchSet } from "./PatchesRead.task.ts"
 import { firstLine, gitApply, headerOf, installedAt, isKeptFile, readPatches, unpack } from "./PatchesRead.task.ts"
 
@@ -506,6 +511,42 @@ export const withoutSome: {
 )
 
 /**
+ * The packages the patches' tests can import that are installed and import this one, by themselves or through one
+ * another: a proof copies them beside it, or they would find the installed one.
+ */
+const importersOf = Effect.fnUntraced(function* (
+  name: string
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const read = repo.json(ImportingManifest)
+  const workspace = yield* read(repo.join(repo.root, patchesFolder, "package.json"))
+  const tested = A.dedupe([...R.keys(workspace.dependencies), ...R.keys(workspace.devDependencies)])
+  const installed = yield* Effect.filter(
+    A.filter(tested, (other) => other !== name),
+    (other) => repo.exists(repo.join(repo.root, installedAt(other), "package.json"))
+  )
+  const imports = yield* Effect.forEach(
+    installed,
+    (other) =>
+      Effect.map(read(repo.join(repo.root, installedAt(other), "package.json")), (manifest) => ({
+        name: other,
+        imported: [...R.keys(manifest.dependencies), ...R.keys(manifest.peerDependencies)]
+      })),
+    { concurrency: 1 }
+  )
+  const reaching = (found: ReadonlyArray<string>): ReadonlyArray<string> => {
+    const next = A.filter(
+      imports,
+      (other) =>
+        !A.contains(found, other.name) &&
+        A.some(other.imported, (imported) => imported === name || A.contains(found, imported))
+    )
+    return A.isReadonlyArrayEmpty(next) ? found : reaching([...found, ...A.map(next, (other) => other.name)])
+  }
+  return reaching([])
+})
+
+/**
  * Runs every patch's test beside its package with that one patch left out, and says which patches that shows to be
  * needed.
  *
@@ -572,6 +613,42 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
     const header = shared.value
     const root = repo.join(home, set.name)
     yield* repo.remove(root)
+    const importers = yield* importersOf(header.package)
+
+    /** Puts the package without the patches named, and what imports it, where a test in `copy` finds them. */
+    const put: {
+      (leaving: ReadonlyArray<string>): (copy: string) => Effect.Effect<Without, RepoError, Repo>
+      (copy: string, leaving: ReadonlyArray<string>): Effect.Effect<Without, RepoError, Repo>
+    } = dual(
+      2,
+      Effect.fnUntraced(function* (
+        copy: string,
+        leaving: ReadonlyArray<string>
+      ): Effect.fn.Return<Without, RepoError, Repo> {
+        const made = yield* withoutSome(
+          set,
+          header.package,
+          header.appliesTo,
+          leaving,
+          repo.join(copy, installedAt(header.package))
+        )
+        if (patchPreparation.isStopped(made)) return made
+        const said = yield* Effect.forEach(
+          importers,
+          Effect.fnUntraced(function* (name): Effect.fn.Return<O.Option<string>, RepoError, Repo> {
+            const into = repo.join(copy, installedAt(name))
+            yield* repo.run("mkdir", ["-p", repo.dirname(into)])
+            const copied = yield* repo.run("cp", ["-R", repo.join(repo.root, installedAt(name)), into])
+            return copied.code === 0 ? O.none() : O.some(firstLine(copied.stderr))
+          }),
+          { concurrency: 1 }
+        )
+        return O.match(A.head(A.getSomes(said)), {
+          onNone: () => made,
+          onSome: (reason) => patchPreparation.Stopped.make({ reason })
+        })
+      })
+    )
 
     const proveOne = Effect.fnUntraced(function* (
       file: PatchFile
@@ -587,13 +664,7 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
 
       // Without this patch: every other one applied, but a later one written on top of it.
       const copy = repo.join(root, stem)
-      const left = yield* withoutSome(
-        set,
-        header.package,
-        header.appliesTo,
-        [file.name],
-        repo.join(copy, installedAt(header.package))
-      )
+      const left = yield* put(copy, [file.name])
       if (patchPreparation.isStopped(left)) return notRun(left.reason)
       const without = yield* runIn(copy, testFile)
       if (!RunOutcome.guards.Failed(without)) {
@@ -607,13 +678,7 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
 
       // With this patch and without the later ones: the test has to pass, or its failure above was theirs.
       const beside = repo.join(root, `${stem}.with`)
-      const kept = yield* withoutSome(
-        set,
-        header.package,
-        header.appliesTo,
-        later,
-        repo.join(beside, installedAt(header.package))
-      )
+      const kept = yield* put(beside, later)
       if (patchPreparation.isStopped(kept)) return notRun(kept.reason)
       if (A.isReadonlyArrayNonEmpty(kept.refused)) {
         return notRun(
