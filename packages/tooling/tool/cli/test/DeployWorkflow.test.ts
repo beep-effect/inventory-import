@@ -294,6 +294,7 @@ layer(here)("the deploy workflow", (it) => {
         ],
         cleanup: ["secrets.CLOUDFLARE_API_TOKEN", "vars.CLOUDFLARE_ACCOUNT_ID"],
         staging: [
+          "secrets.GIT_MIRROR_TOKEN",
           "secrets.KNOWLEDGE_GITHUB_TOKEN",
           "secrets.NEON_API_KEY",
           "secrets.SIGN_UP",
@@ -368,7 +369,8 @@ layer(here)("the deploy workflow", (it) => {
           "(Require staging cutover)",
           "(Show the plan)",
           "(Require the existing database and model Worker)",
-          "(Deploy staging)"
+          "(Deploy staging)",
+          "(Mirror the public branches and tags)"
         ],
         "release-tag": ["(Fetch the tags as pushed)", install, "(Refuse a release that is not one)"],
         production: [
@@ -477,7 +479,8 @@ layer(here)("the deploy workflow", (it) => {
         "Require staging cutover: steps.head.outputs.deploy == 'true'",
         "Show the plan: steps.head.outputs.deploy == 'true'",
         "Require the existing database and model Worker: steps.head.outputs.deploy == 'true'",
-        "Deploy staging: steps.head.outputs.deploy == 'true'"
+        "Deploy staging: steps.head.outputs.deploy == 'true'",
+        "Mirror the public branches and tags: steps.head.outputs.deploy == 'true'"
       ])
       expect(
         A.findFirst(staging, (step) => step.name === "Deploy unless a newer commit of main passed").pipe(O.getOrThrow)
@@ -573,6 +576,7 @@ layer(here)("the deploy workflow", (it) => {
       const ciBranch = "${{ github.event.workflow_run.head_branch }}"
       const ciSha = "${{ github.event.workflow_run.head_sha }}"
       const onHead = "steps.head.outputs.deploy == 'true'"
+      const mirror = { GIT_MIRROR_TOKEN: "${{ secrets.GIT_MIRROR_TOKEN }}" }
       const ciCommit = { ref: "${{ github.event.workflow_run.head_sha }}" }
       const discord = {
         DISCORD_CLIENT_ID: "${{ vars.DISCORD_CLIENT_ID }}",
@@ -634,9 +638,10 @@ layer(here)("the deploy workflow", (it) => {
             told: { CHECKED: ciSha, GH_TOKEN: "${{ github.token }}" }
           }),
           runs("Require staging cutover", requireStagingCutover, { when: onHead }),
-          runs("Show the plan", showThePlan("staging"), { when: onHead }),
+          runs("Show the plan", showThePlan("staging"), { when: onHead, told: mirror }),
           runs("Require the existing database and model Worker", stagingPlanGuard, { when: onHead }),
-          runs("Deploy staging", deployStaging, { when: onHead })
+          runs("Deploy staging", deployStaging, { when: onHead, told: mirror }),
+          runs("Mirror the public branches and tags", "bun run beep ci mirror-source", { when: onHead, told: mirror })
         ],
         "release-tag": [
           checkout({ ref: "main", "fetch-depth": 0 }),

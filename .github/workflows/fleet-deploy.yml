@@ -166,6 +166,8 @@ jobs:
       # The plan must keep the data resources already restored to the isolated account.
       - name: Show the plan
         if: steps.head.outputs.deploy == 'true'
+        env:
+          GIT_MIRROR_TOKEN: ${{ secrets.GIT_MIRROR_TOKEN }}
         run: |
           bunx alchemy deploy --stage staging --dry-run --yes > "$RUNNER_TEMP/plan.txt" 2>&1 && said=0 || said=$?
           cat "$RUNNER_TEMP/plan.txt"
@@ -178,7 +180,14 @@ jobs:
       # the pull request that adds it: packages/infra/test/AddedStorage.test.ts fails while the list and the code differ.
       - name: Deploy staging
         if: steps.head.outputs.deploy == 'true'
+        env:
+          GIT_MIRROR_TOKEN: ${{ secrets.GIT_MIRROR_TOKEN }}
         run: bunx alchemy deploy --stage staging --yes --retain-protected-resource Database=Cloudflare.D1Database --retain-protected-resource ModelWorker=Cloudflare.Worker --allow-added-storage ModelWorker=Access.Domain --allow-added-storage ModelWorker=Knowledge.Domain
+      - name: Mirror the public branches and tags
+        if: steps.head.outputs.deploy == 'true'
+        env:
+          GIT_MIRROR_TOKEN: ${{ secrets.GIT_MIRROR_TOKEN }}
+        run: bun run beep ci mirror-source
 
   release-tag:
     name: Check the release

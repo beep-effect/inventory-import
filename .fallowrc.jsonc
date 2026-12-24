@@ -22,15 +22,7 @@
   // `beep vendor alchemy` requires an override for each pinned package, even before a workspace installs it.
   "ignoreDependencyOverrides": [
     // The ontology experiment has no workspace consumer yet.
-    { "package": "@alchemy.run/ontology", "source": "package.json" },
-    // The history mirror will use Git when its host lands.
-    { "package": "@alchemy.run/git", "source": "package.json" },
-    // Git's public S3 declarations need this optional peer.
-    { "package": "@alchemy.run/aws", "source": "package.json" },
-    // The AWS package requires Kubernetes even when the mirror uses local storage.
-    { "package": "@alchemy.run/kubernetes", "source": "package.json" },
-    // The AWS package also requires the Anthropic client at 06c177d.
-    { "package": "@distilled.cloud/anthropic", "source": "package.json" }
+    { "package": "@alchemy.run/ontology", "source": "package.json" }
   ],
   // The root has no alchemy dependency, so fallow's alchemy plugin does not read the root stack file as an entry.
   // The Traits server started from .mcp.json and .codex/config.toml loads traits.ts; no code imports it. The agent
@@ -92,7 +84,11 @@
   // in the root's package.json, and a package that forgets a dependency is still named.
   "workspaces": {
     "patterns": ["scratchpad"],
-    "settings": { "scratchpad": { "ignoreDependencies": ["@beep/*", "@inventory/*"] } }
+    "settings": {
+      "scratchpad": { "ignoreDependencies": ["@beep/*", "@inventory/*"] },
+      // Git exposes S3 types from its declarations. Only TypeScript needs this optional peer.
+      "packages/infra": { "ignoreDependencies": ["@alchemy.run/aws"] }
+    }
   },
   // Installed on the machine, not from npm: mkcert is a Go program `dev:https` runs only to make a missing certificate,
   // and portless is a global install whose proxy is a service of the machine, shared by every project.

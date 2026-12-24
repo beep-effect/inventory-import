@@ -22,6 +22,7 @@
     "./ArtifactsRepository": "./src/ArtifactsRepository.service.ts",
     "./AuthTrialWorkflow": "./src/AuthTrialWorkflow.stack.ts",
     "./GitHub": "./src/GitHub.stack.ts",
+    "./GitWorker": "./src/GitWorker.stack.ts",
     "./InfraStage": "./src/InfraStage.service.ts",
     "./OpReferences": "./src/OpReferences.rules.ts",
     "./OpReferencesSecrets": "./src/OpReferences.stack.ts",
@@ -47,6 +48,7 @@
     "@alchemy.run/1password": "2.0.0-beta.88-06c177d",
     "@alchemy.run/cloudflare": "2.0.0-beta.88-06c177d",
     "@alchemy.run/domain": "2.0.0-beta.88-06c177d",
+    "@alchemy.run/git": "2.0.0-beta.88-06c177d",
     "@alchemy.run/github": "2.0.0-beta.88-06c177d",
     "@alchemy.run/neon": "2.0.0-beta.88-06c177d",
     "@alchemy.run/stripe": "2.0.0-beta.88-06c177d",
@@ -61,6 +63,8 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@alchemy.run/aws": "2.0.0-beta.88-06c177d",
+    "@alchemy.run/test": "2.0.0-beta.88",
     "@beep/schema-tests": "workspace:*",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",

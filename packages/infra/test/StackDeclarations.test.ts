@@ -1568,6 +1568,7 @@ layer(
     env: {
       STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD,
       ...collectorSettings,
+      GIT_MIRROR_TOKEN: "synthetic-staging-mirror-token-for-tests",
       ...discordSettings
     }
   })
@@ -1582,6 +1583,12 @@ layer(
       const result = yield* inventoryForStage
       const stack = yield* Alchemy.Stack
       const { detailed } = yield* websitePlan
+      expect(resourceProps(stack, "GitWorker")).toMatchObject({
+        name: "inventory-git-staging",
+        workersDev: true,
+        env: { GIT_MIRROR_TOKEN: Redacted.make("synthetic-staging-mirror-token-for-tests") }
+      })
+      expect(detailed).not.toContain("synthetic-staging-mirror-token-for-tests")
       expect(detailed).not.toContain("DISCORD_CLIENT_ID")
       expect(detailed).not.toContain("DISCORD_CLIENT_SECRET")
       expect(resourceProps(stack, "TelemetryTraces")).toMatchObject({
@@ -1652,6 +1659,21 @@ layer(
       })
       expect(docs).not.toHaveProperty("domain")
       expect(result).toHaveProperty("docs")
+    })
+  )
+
+  it.effect(
+    "declares a protected Git host without a public address when staging has no mirror credential",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Config.ConfigError,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      expect(stack.resources.GitWorker).toMatchObject({ Type: Cloudflare.Worker.Type, RemovalPolicy: "protect" })
+      expect(resourceProps(stack, "GitWorker")).toMatchObject({ workersDev: false, limits: { cpuMs: 300_000 } })
+      expect(resourceProps(stack, "GitWorker")).not.toHaveProperty("env.GIT_MIRROR_TOKEN")
     })
   )
 

@@ -65,6 +65,7 @@ describe("the plan of a stage", () => {
     expect(planOf("prod")).toEqual({
       stage: "prod",
       kind: "Production",
+      git: { at: "Nowhere" },
       address: { at: "Hostname", hostname: "inventory.beep-effect.com", zone: "beep-effect.com" },
       seeds: [],
       modelKey: { from: "Environment", variable: "OPENROUTER_API_KEY" },
@@ -350,6 +351,7 @@ describe("the plan of a stage", () => {
   it("staging, what main holds, is on workers.dev with the test accounts, no model key, and reads a sign-up list", () => {
     expect(planOf("staging")).toMatchObject({
       kind: "Staging",
+      git: { at: "Worker" },
       address: { at: "WorkersDev" },
       seeds: ["organizations", "accounts"],
       modelKey: { from: "Nowhere" },

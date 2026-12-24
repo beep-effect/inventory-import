@@ -14,10 +14,13 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Alchemy from "alchemy"
+import { describeDataPlane } from "alchemy/Provider"
 
 import { InfraStage } from "@beep/infra/InfraStage"
 import { inventory } from "@beep/infra/Inventory"
@@ -40,8 +43,18 @@ const stagingInventory = inventory.pipe(InfraStage.provided, refusalsAsConfig)
 const inOrder = (names: ReadonlyArray<string>) => A.sort(A.dedupe(names), Order.String)
 
 layer(declarationLayer({ stage: "staging", env: { STAGING_TEST_ACCOUNT_PASSWORD: "synthetic-staging-password" } }))(
-  "the Durable Object classes of staging's model Worker",
+  "the storage of staging's model and Git Workers",
   (it) => {
+    it.effect(
+      "registers the bucket without a live client and leaves unknown resource types unregistered",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const bucket = yield* describeDataPlane({ Type: Cloudflare.R2.Bucket.Type })
+        const unknown = yield* describeDataPlane({ Type: "UndeclaredResource" })
+        expect(bucket.kind).toBe("agnostic")
+        expect(unknown.kind).toBe("unregistered")
+      })
+    )
+
     it.effect(
       "match the approved classes and claim no former names",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -51,6 +64,16 @@ layer(declarationLayer({ stage: "staging", env: { STAGING_TEST_ACCOUNT_PASSWORD:
       > {
         yield* stagingInventory
         const stack = yield* Alchemy.Stack
+        const bucket = A.findFirst(R.values(stack.resources), (resource) => resource.LogicalId === "GitObjects")
+        expect(bucket).toMatchObject({ value: { Type: Cloudflare.R2.Bucket.Type, RemovalPolicy: "protect" } })
+        const git = stack.bindings.GitWorker
+        assertDefined(git)
+        const gitClasses = A.filterMap(
+          A.flatMap(git, ({ data }) => A.flatten(A.fromNullishOr(data.bindings))),
+          (binding) =>
+            binding.type === "durable_object_namespace" ? Result.succeed(binding.className) : Result.failVoid
+        )
+        expect(inOrder(gitClasses)).toEqual(["GitRegistry", "GitRepo"])
         const bound = stack.bindings.ModelWorker
         assertDefined(bound)
         const namespaces = A.filterMap(

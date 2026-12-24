@@ -75,6 +75,7 @@ import { CiGitHubLive } from "./CiGitHub.service.ts"
 import { ciPlanCommand } from "./CiPlan.command.ts"
 import { fallowTestsStep } from "./FallowTests.task.ts"
 import { ciNotHeldCommand } from "./Hold.command.ts"
+import { mirrorSource } from "./MirrorSource.task.ts"
 import { prePush, preflight } from "./PrePush.task.ts"
 import { PrePushLeases, ciLeftovers } from "./PrePushLeases.service.ts"
 import { ciRelevanceCommand, ciRelevanceWeeklyCommand } from "./Relevance.command.ts"
@@ -91,6 +92,11 @@ import {
 } from "./SimilarCode.task.ts"
 
 const commit = Argument.String("commit").pipe(Argument.withDescription("The commit CI checked, its full hash"))
+
+const ciMirrorSourceCommand = Command.make("mirror-source", {}, () => mirrorSource()).pipe(
+  Command.withDescription("Mirrors the public branches and tags to the staging Git Worker with GIT_MIRROR_TOKEN."),
+  example({ does: "Refreshes the source mirror after deploying staging" })
+)
 
 const ciMaskDeployEmailsCommand = Command.make("mask-deploy-emails", {}, () => maskDeployEmails()).pipe(
   Command.withDescription("Registers the emails in PREVIEW_ACCESS and SIGN_UP as masks in the Actions deploy job."),
@@ -496,6 +502,7 @@ const ciLeftoversCommand = Command.make(
 export const ciSteps = A.make(
   ciLedgerBaseCommand,
   ciMaskDeployEmailsCommand,
+  ciMirrorSourceCommand,
   ciNotHeldCommand,
   ciTestedMainCommand,
   ciSharedCacheCommand,

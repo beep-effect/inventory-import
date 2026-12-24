@@ -955,9 +955,66 @@ const discordSource = DiscordSource.pipe(
   S.annotateKey({ description: "The Discord client id and secret, read together at deploy" })
 )
 
+/**
+ * A Git Worker with a repository registry and its own bucket
+ *
+ * @see {@link GitOnWorker.Encoded} for the location tag
+ * @category models
+ */
+export class GitOnWorker extends S.Opaque<GitOnWorker, { readonly brand: unique symbol }>()(
+  S.Struct({ at: S.tag("Worker") }).pipe(
+    $I.annotate("GitOnWorker", { description: "A Git Worker with a repository registry and its own bucket" })
+  )
+) {}
+
+export declare namespace GitOnWorker {
+  /**
+   * The encoded location of the stage's Git host.
+   *
+   * @see {@link GitOnWorker} for the schema that checks the location tag
+   * @category models
+   */
+  export interface Encoded {
+    readonly at: "Worker"
+  }
+}
+
+const gitWorker = GitOnWorker.pipe(
+  S.withConstructorDefault(Effect.sync(() => GitOnWorker.make({}))),
+  S.annotateKey({ description: "A Git Worker with a repository registry and its own bucket" })
+)
+
+/**
+ * A stage without Git storage
+ *
+ * @see {@link WithoutGit.Encoded} for the location tag
+ * @category models
+ */
+export class WithoutGit extends S.Opaque<WithoutGit, { readonly brand: unique symbol }>()(
+  S.Struct({ at: S.tag("Nowhere") }).pipe($I.annotate("WithoutGit", { description: "A stage without Git storage" }))
+) {}
+
+export declare namespace WithoutGit {
+  /**
+   * The encoded location of the stage's Git host.
+   *
+   * @see {@link WithoutGit} for the schema that checks the location tag
+   * @category models
+   */
+  export interface Encoded {
+    readonly at: "Nowhere"
+  }
+}
+
+const noGit = WithoutGit.pipe(
+  S.withConstructorDefault(Effect.sync(() => WithoutGit.make({}))),
+  S.annotateKey({ description: "A stage without Git storage" })
+)
+
 /** The fields of a stage that is a rehearsal: on workers.dev, the test accounts, no model key, sign-up closed (staging
  * alone replaces the last with the owner's list). */
 const rehearsal = {
+  git: noGit,
   address: OnWorkersDev.pipe(
     S.withConstructorDefault(Effect.sync(() => OnWorkersDev.make({}))),
     S.annotateKey({ description: "Where the stage answers" })
@@ -1003,6 +1060,7 @@ const rehearsal = {
 export class ProductionPlan extends S.Opaque<ProductionPlan, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Production"),
+    git: noGit,
     // literal-case: the stage name people supply to Alchemy's --stage option
     stage: S.tag("prod").pipe(S.annotateKey({ description: "The stage's name" })),
     address: ProductionAddress.pipe(
@@ -1042,6 +1100,7 @@ export declare namespace ProductionPlan {
    */
   export interface Encoded {
     readonly kind: "Production"
+    readonly git: WithoutGit.Encoded
     // literal-case: the stage name people supply to Alchemy's --stage option
     readonly stage: "prod"
     readonly address: {
@@ -1100,6 +1159,7 @@ export declare namespace AuthIntegrationPlan {
    */
   export interface Encoded {
     readonly kind: "AuthIntegration"
+    readonly git: WithoutGit.Encoded
     // literal-case: the stage name people supply to Alchemy's --stage option
     readonly stage: "auth-integration"
     readonly address: IntegrationHostname.Encoded
@@ -1171,6 +1231,7 @@ export class StagingPlan extends S.Opaque<StagingPlan, { readonly brand: unique 
     // literal-case: the stage name people supply to Alchemy's --stage option
     stage: S.tag("staging").pipe(S.annotateKey({ description: "The stage's name" })),
     ...rehearsal,
+    git: gitWorker,
     signUp: fromVariable(signUpVariable, "The emails that may sign up, read from this variable at deploy; unset, none"),
     authStore: fromVariable(
       stagingAuthStoreVariable,
@@ -1190,6 +1251,7 @@ export declare namespace StagingPlan {
    */
   export interface Encoded {
     readonly kind: "Staging"
+    readonly git: GitOnWorker.Encoded
     // literal-case: the stage name people supply to Alchemy's --stage option
     readonly stage: "staging"
     readonly address: OnWorkersDev.Encoded
@@ -1251,6 +1313,7 @@ export declare namespace PreviewPlan {
    */
   export interface Encoded {
     readonly kind: "Preview"
+    readonly git: WithoutGit.Encoded
     readonly stage: PreviewStageName.Encoded
     readonly address: OnWorkersDev.Encoded
     readonly seeds: readonly ["organizations", "accounts"]
@@ -1294,6 +1357,7 @@ export declare namespace TestPlan {
    */
   export interface Encoded {
     readonly kind: "Test"
+    readonly git: WithoutGit.Encoded
     readonly stage: TestStageName.Encoded
     readonly address: OnWorkersDev.Encoded
     readonly seeds: readonly ["organizations", "accounts"]
@@ -1336,6 +1400,7 @@ export declare namespace PersonalPlan {
    */
   export interface Encoded {
     readonly kind: "Personal"
+    readonly git: WithoutGit.Encoded
     readonly stage: PersonalStageName.Encoded
     readonly address: OnWorkersDev.Encoded
     readonly seeds: readonly ["organizations", "accounts"]

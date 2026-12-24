@@ -147,6 +147,18 @@ model Worker must appear as `noop` or `update`. When the workflow deploys, Alche
 identities again in the plan it applies. A staging D1 export covers database rows only.
 Moving the models requires a separate verified transfer.
 
+The Git mirror also waits for hosting to resume. Before the first staging deployment, store a random 32-byte
+hex token in 1Password and put the same value in the staging environment secret `GIT_MIRROR_TOKEN`. Use it
+for the plan and deploy. Without a valid token the Git Worker has no public address and the mirror step fails.
+The token grants read and write access to the source mirror alone. Use a URL-scoped Git HTTP bearer header
+for `https://inventory-git-staging.inventory-import-staging.workers.dev/beep-effect/inventory-import.git`.
+Keep the credential out of Git URLs, command arguments and logs.
+
+After deploying staging, `bun run beep ci mirror-source` reads GitHub's public branches and tags into a fresh
+bare clone. Large transfers use `refs/heads/mirror-bootstrap` for intermediate commits. A successful atomic
+mirror push replaces the remote refs and removes the temporary branch. If transfer stops, run the step again.
+Never keep independent work on that remote. GitHub remains the source of truth and runs CI.
+
 Before cutover, use an existing staging plan fixture. After activation, capture a new plan with all the staging
 settings above. The child receives the named settings directly from 1Password.
 

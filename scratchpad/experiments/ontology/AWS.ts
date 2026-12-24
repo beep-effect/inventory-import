@@ -10,12 +10,13 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -300,10 +301,16 @@ const eachTerm = <E, R>(input: {
  * description, and its definition as `Ontology.describe` writes it as the long one. Glue and DataZone keep 1,024
  * characters of a short description and 4,096 of a long one.
  */
-const entryOf = (term: NamedClass | NamedProperty) => ({
-  name: term.name,
-  longDescription: term.pipe(describe, Str.slice(0, 4096)),
-  ...getSomesStruct({ shortDescription: O.map(term.annotations.description, Str.slice(0, 1024)) })
+const entryOf = <Text>({
+  term,
+  encode
+}: {
+  readonly term: NamedClass | NamedProperty
+  readonly encode: (text: string) => Text
+}) => ({
+  name: encode(term.name),
+  longDescription: term.pipe(describe, Str.slice(0, 4096), encode),
+  ...getSomesStruct({ shortDescription: term.annotations.description.pipe(O.map(Str.slice(0, 1024)), O.map(encode)) })
 })
 
 /**
@@ -339,7 +346,11 @@ export const Glossary: {
     })
     yield* eachTerm({
       ontology,
-      publish: (term) => GlossaryTerm(`${name}-${term.name}`, { glossary: glossary.glossaryId, ...entryOf(term) })
+      publish: (term) =>
+        GlossaryTerm(`${name}-${term.name}`, {
+          glossary: glossary.glossaryId,
+          ...entryOf({ term, encode: identity<string> })
+        })
     })
     return glossary
   })
@@ -400,8 +411,8 @@ export const DataZoneGlossary: {
     const glossary = yield* ZoneGlossary(`${name}DataZoneGlossary`, {
       domainId: project.domainId,
       projectId: project.projectId,
-      name,
-      ...getSomesStruct({ description: options.description })
+      name: Redacted.make(name),
+      ...getSomesStruct({ description: O.map(options.description, Redacted.make<string>) })
     })
     yield* eachTerm({
       ontology,
@@ -409,7 +420,7 @@ export const DataZoneGlossary: {
         ZoneGlossaryTerm(`${name}-DataZone-${term.name}`, {
           domainId: project.domainId,
           glossaryId: glossary.glossaryId,
-          ...entryOf(term)
+          ...entryOf({ term, encode: Redacted.make<string> })
         })
     })
     return glossary
@@ -586,22 +597,21 @@ export const Athena = (
       const query: Lake.EngineShape["query"] = Effect.fn(function* (
         sql: string
       ): Effect.fn.Return<ReadonlyArray<R.ReadonlyRecord<string, unknown>>, StoreError> {
+        const refused = (cause: unknown) =>
+          StoreError.make({
+            message: `Athena refused${detail(cause instanceof AthenaQueryFailed ? O.fromUndefinedOr(cause.reason) : O.none())}: ${sql}`,
+            cause
+          })
         const result = yield* runQuery({
           QueryString: sql,
           QueryExecutionContext: { Database: yield* database }
-        }).pipe(
-          Effect.mapError((cause) =>
-            StoreError.make({
-              message: `Athena refused${detail(cause instanceof AthenaQueryFailed ? O.fromUndefinedOr(cause.reason) : O.none())}: ${sql}`,
-              cause
-            })
-          )
+        }).pipe(Effect.mapError(refused))
+        // Athena’s provider already removed the SELECT header. A data row may itself match the column names.
+        return yield* result.rows.pipe(
+          Stream.map((row) => R.fromEntries(A.zip(result.columns, row))),
+          Stream.runCollect,
+          Effect.mapError(refused)
         )
-        const { columns } = result
-        const rows = O.exists(A.head(result.rows), (first) => A.every(first, (cell, i) => cell === columns[i]))
-          ? A.drop(result.rows, 1)
-          : result.rows
-        return A.map(rows, (row) => R.fromEntries(A.zip(columns, row)))
       })
       return Lake.Engine.of({ dialect, table: tableAt, query })
     })

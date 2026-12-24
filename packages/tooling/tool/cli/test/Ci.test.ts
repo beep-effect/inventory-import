@@ -9,12 +9,14 @@
 
 import type * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
@@ -1130,6 +1132,78 @@ layer(TestConsole.layer)("ci night-red", (it) => {
       })
     )
   )
+})
+
+layer(TestConsole.layer)("ci mirror-source", (it) => {
+  const target = "https://inventory-git-staging.inventory-import-staging.workers.dev/beep-effect/inventory-import.git"
+  const token = "synthetic-source-mirror-credential-for-tests"
+  const start = Str.repeat("a", 40)
+  const middle = Str.repeat("b", 40)
+  const end = Str.repeat("c", 40)
+  const args = ["mirror-source"]
+
+  const main = "refs/heads/main"
+  const measure = ["rev-list", "--disk-usage", "--objects"]
+  const beforeFirstPush = [
+    { argv: ["clone", "--bare", "--tags", "https://github.com/beep-effect/inventory-import.git", "."], stdout: "" },
+    { argv: ["ls-remote", "--heads", target, main], stdout: `${start}\t${main}\n` },
+    { argv: ["rev-list", "--first-parent", "--reverse", main, `^${start}`], stdout: `${middle}\n${end}\n` },
+    { argv: [...measure, end, `^${start}`], stdout: "70000000" },
+    { argv: [...measure, middle, `^${start}`], stdout: "35000000" },
+    { argv: ["push", target, `+${middle}:refs/heads/mirror-bootstrap`], stdout: "" }
+  ]
+  const allCommands = [
+    ...beforeFirstPush,
+    { argv: [...measure, end, `^${middle}`], stdout: "35000000" },
+    { argv: ["push", target, `+${end}:refs/heads/mirror-bootstrap`], stdout: "" },
+    { argv: ["push", "--mirror", "--atomic", target], stdout: "" }
+  ]
+  for (const interrupted of [false, true]) {
+    const commands = interrupted ? beforeFirstPush : allCommands
+    it.effect(
+      interrupted ? "keeps main unchanged on an interrupted seed" : "seeds a large delta before the atomic mirror",
+      () =>
+        inTree(
+          {},
+          Effect.gen(function* () {
+            const calls = yield* Ref.make(0)
+            const tools = repoRunLayer(
+              Effect.fnUntraced(function* (
+                ...[command, argv, options]: Parameters<Repo["Service"]["run"]>
+              ): Effect.fn.Return<ReturnType<typeof toolAnswer>> {
+                const index = yield* Ref.getAndUpdate(calls, Num.increment)
+                const expected = commands[index]
+                assertDefined(expected)
+                expect(command).toBe("git")
+                expect(argv).toEqual(expected.argv)
+                const env = options?.env
+                expect(env).toHaveProperty("GIT_MIRROR_TOKEN", "")
+                if (argv[0] === "clone" || argv[0] === "rev-list") {
+                  expect(env).not.toHaveProperty("GIT_CONFIG_VALUE_0")
+                } else {
+                  expect(env).toMatchObject({
+                    GIT_CONFIG_KEY_0: `http.${target}.extraHeader`,
+                    GIT_CONFIG_VALUE_0: `Authorization: Bearer ${token}`,
+                    GIT_CONFIG_KEY_1: "http.followRedirects",
+                    GIT_CONFIG_VALUE_1: "false"
+                  })
+                }
+                const fail = interrupted && index === commands.length - 1
+                return toolAnswer({
+                  bytes: new TextEncoder().encode(expected.stdout),
+                  stdout: expected.stdout,
+                  ...(fail ? { stderr: token, code: 1 } : { stderr: "", code: 0 })
+                })
+              })
+            )
+            const run = yield* step({ args, vars: { GIT_MIRROR_TOKEN: token }, tools })
+            const count = yield* Ref.get(calls)
+            expect(run.ended).toBe(interrupted ? "git push failed with exit code 1." : "ok")
+            expect(count).toBe(commands.length)
+          })
+        )
+    )
+  }
 })
 
 layer(TestConsole.layer)("ci mask-deploy-emails", (it) => {
