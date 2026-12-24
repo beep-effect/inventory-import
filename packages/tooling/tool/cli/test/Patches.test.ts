@@ -661,7 +661,9 @@ describe("patches prove", () => {
         proved
       )
       expect(lines).toEqual([
-        "err: packages/patches/left/01-says-b.patch: its test packages/patches/test/left/SaysB.test.ts fails with this patch applied once 02-second.patch is left out, so the test is of that later patch and shows nothing about this one. Give this patch a test of what it alone fixes",
+        expect.stringMatching(
+          /01-says-b\.patch: its test .*SaysB\.test\.ts fails with this patch applied once 02-second\.patch is left out\. The run did not isolate this patch\.\n.*says it: .*expected/is
+        ),
         "out:   needed  packages/patches/left/02-second.patch: with it left out and the others applied, 1 of its tests fails",
         "err: patches:prove failed: 1 patch not shown to be needed"
       ])
