@@ -25,7 +25,7 @@ import { PageSockets } from "../src/PageSocket.service.ts"
 import { PageSocketsLive } from "../src/PageSocket.task.ts"
 import { installSocketGuard } from "../src/ReadGuard.task.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
-import { transportProbe } from "./fixtures/Transport.fixture.ts"
+import { occupiedUdpTrial, transportProbe } from "./fixtures/Transport.fixture.ts"
 
 const hosts = ["127.0.0.1", "transport.test"]
 const kinds = ["WebSocket", "WebSocketStream", "WebTransport", "udp", "tcp", "preconnect", "prefetch"]
@@ -156,6 +156,16 @@ const exerciseBrowser = Effect.fnUntraced(function* (
 }, Effect.scoped)
 
 layer(NodeServices.layer)("capture browser transports", (it) => {
+  it.effect(
+    "releases the first TCP listener and proves both controls on a fresh pair when UDP is occupied",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string, Scope.Scope> {
+      const trial = yield* occupiedUdpTrial()
+      expect(trial.port).not.toBe(trial.occupiedPort)
+      expect(trial.firstListening).toBe(false)
+      expect(trial.arrivals).toEqual(["tcp", "udp"])
+    })
+  )
+
   it.effect(
     "delivers the stand-in events in order with browser constants, validation and binary modes",
     Effect.fnUntraced(function* (): Effect.fn.Return<

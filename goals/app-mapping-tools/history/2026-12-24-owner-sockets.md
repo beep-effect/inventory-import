@@ -45,20 +45,27 @@ fixture page and in an isolated world with and without the proxy. Each hostname 
 separate TCP and UDP counters. The test requires successful control connections for native WebSocket
 on both loopback and the mapped hostname, and no new arrivals on the guarded listeners.
 
-The transport trial uses the live console. In the hosted “Slow tests and the data grid” job, look in
-`@beep/app-map:test:slow` for `Browser transport observations`. Each JSON line identifies the guarded
-or unguarded browser and the page or isolated world. It lists constructor outcomes and TCP or UDP
-arrivals by host and transport after removing the listener self-checks. Without a positive control,
-zero guarded arrivals cannot establish that the proxy stopped WebSocketStream,
-WebTransport, TURN over UDP or TCP, preconnect or prefetch. A browser may suppress speculative requests
-or lack a constructor. No claim of isolation covers those cases without the corresponding positive
-observation. These trials cover only the tested Chrome version and give no operating-system isolation.
+[Hosted job 159434450553](https://github.com/beep-effect/inventory-import/actions/runs/51584334524/job/159434450553)
+logged four `Browser transport observations` records at `839ff2d4ae`. After the listener self-checks, the
+unguarded page and isolated world both reached `127.0.0.1` and `transport.test` with WebSocket,
+WebSocketStream, WebTransport, TURN over TCP, preconnect and prefetch. TURN over UDP reached only
+`127.0.0.1` in both worlds. With the guard, no connections or datagrams arrived in either world.
+**TURN over UDP on `transport.test` had no positive control.** Its zero guarded arrivals prove nothing
+about whether the guard stopped it. The observations apply to the Chrome build tested here and do
+not establish operating-system isolation.
+
+[Queue job 159468692000](https://github.com/beep-effect/inventory-import/actions/runs/51594651707/job/159468692000)
+failed with “Could not bind the transport probe.” The fixture asked the OS for a free TCP port and
+then bound UDP to the same number. Another socket can already hold that UDP port. The old message
+covered both binds and both controls, so it cannot establish a UDP collision. The fixture now reports
+the step and error code. Only a UDP bind returning `EADDRINUSE` gets another attempt, up to four more
+times. The fixture closes the failed pair first. A regression holds the first port open for UDP and
+checks that the old TCP listener closed and both controls arrived on the replacement pair.
 
 The subscription trial runs the same handshake on Node and Bun. The lifecycle trial checks navigation,
 frame removal, page closure, malformed commands and commands from another frame. The recorded-stream
 trial reads the file produced by capture, checks source zero in both directions and excludes a second host.
 The attack trial checks a live read, a subscription, blocked frames and the former mock's native handles.
-Each new case still needs a passing hosted run.
 
 The first implementation inferred an inherited document's origin from its parent and skipped intermediate
 ancestors when selecting cookies. A sibling can initiate a blank navigation and an intermediate frame can
