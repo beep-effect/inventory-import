@@ -281,16 +281,16 @@ layer(NodeServices.layer)("Catalog", (it) => {
         lock: "./Catalog.lock.json",
         require: { proved },
         // Explore cannot follow WriteOnConfirm, a policy that reads an aggregate client; ImportsTwin and the Worker stack
-        // exercise its registered route from ConfirmImport through ItemsWritten. TakeBackItemsOnTakenBack is followed:
-        // the search runs the walk behind each ImportTakenBack. Its route from TakeBackImport through ItemsTakenBack is
-        // also run by TakeBackHosted.test.ts on the hosted Catalog (the walk, a kept item named by its row, the reopen
-        // after it), by TakeBackItems.test.ts, by the take-back stories and takeBackWitness.ts, and by the catalog-22
-        // case of the hosted take-back test on the app's harness. SuggestOnAsk and SuggestionDeadline read the import
+        // exercise its registered route from ConfirmImport through ItemsWritten. The search says nothing
+        // of TakeBackItemsOnTakenBack: it is idle, as no sequence here records an ImportTakenBack. Its route from
+        // TakeBackImport through ItemsTakenBack is run by TakeBackHosted.test.ts on the hosted Catalog (the walk, a kept
+        // item named by its row, the reopen after it), by TakeBackItems.test.ts, by the take-back stories and
+        // takeBackWitness.ts, and by the catalog-22 case of the hosted take-back test on the app's harness. SuggestOnAsk and SuggestionDeadline read the import
         // through its aggregate client too: SuggestionPass.api.test.ts and the model's SuggestionPass.story.test.ts run
         // a press through the pass to its outcome, and SuggestionDeadline.story.test.ts a pass that never reports.
         // TellTheChannel reads the import through its aggregate client as well: TellTheChannel.story.test.ts runs a
-        // confirm and a take-back to the notice each posts. MailOnConfirm reads its recipient through a port:
-        // MailOnConfirm.story.test.ts runs both notices.
+        // confirm and a take-back to the notice each posts. MailOnConfirm is not skipped but idle: no sequence here
+        // records an ItemsWritten or an ItemsTakenBack, and MailOnConfirm.story.test.ts runs both notices.
         allow: { skipped: skippedCatalogPolicies }
       })
       const said = Verify.render(report)
@@ -302,6 +302,8 @@ layer(NodeServices.layer)("Catalog", (it) => {
         ),
         said
       ).toEqual(skippedCatalogPolicies)
+      // The policies no sequence recorded an event for: nothing in this report is evidence for either.
+      expect(A.sort(report.explored.idle, Order.String), said).toEqual(["MailOnConfirm", "TakeBackItemsOnTakenBack"])
       // The bound a checked rule and a reached rule stand on.
       expect(report.explored.depth, said).toBe(DEPTH)
       // The directed stories cover missing reachability and the JSON predicates on real edits. A broken rule,

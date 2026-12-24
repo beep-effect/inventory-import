@@ -99,9 +99,10 @@ export const CatalogHandlersAnyone = stillInOverTwins.pipe(
  * Verify supplies the stores and the channel setting. Its story supplies every external system as a stub. A missing
  * stub therefore leaves a requirement on the replay instead of calling an adapter with a default answer.
  *
- * The search skips the policies that start and end a suggestion pass, post to the channel and mail the confirmer. Their
- * handlers do nothing during replay because the search expects no events or calls from them. Dedicated stories
- * exercise the real policies, including a pass that misses its deadline and each notice.
+ * The search skips the policies that start and end a suggestion pass and post to the channel, and records no event for
+ * the one that mails the confirmer. Their handlers do nothing during replay because the search expects no events or
+ * calls from them. Dedicated stories exercise the real policies, including a pass that misses its deadline and each
+ * notice.
  */
 export const CatalogHandlersSearched = Layer.mergeAll(
   stillInOverTwins.pipe(

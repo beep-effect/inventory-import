@@ -8,10 +8,14 @@
  * Both searches must report exactly these policies. The corresponding story tests exercise the reactions
  * that need aggregate reads, codecs or services outside the explorer.
  *
+ * **Gotchas**
+ *
+ * A policy missing here was not necessarily run: one that no sequence records an event for is reported idle, not
+ * skipped.
+ *
  * @category constants
  */
 export const skippedCatalogPolicies = [
-  "MailOnConfirm",
   "SuggestOnAsk",
   "SuggestionDeadline",
   "TellTheChannel",
