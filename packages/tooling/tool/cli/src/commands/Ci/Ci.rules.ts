@@ -657,6 +657,8 @@ const mergesLine = (input: {
       })
   })
 
+const mainFailure = "The nightly run of everything on main, every task forced, is red"
+
 /**
  * The comment or issue body of a red night: the run, the checks that are red, the pull requests merged since the last
  * green night, and what stops and what mends it.
@@ -671,7 +673,7 @@ export const nightRedBody = (input: {
 }): string =>
   A.join(
     [
-      `The nightly run of everything on main, every task forced, is red: ${input.address}`,
+      `${mainFailure}: ${input.address}`,
       A.isReadonlyArrayNonEmpty(input.red)
         ? `Red: ${A.join(
             A.map(input.red, (name) => `"${name}"`),
@@ -683,3 +685,44 @@ export const nightRedBody = (input: {
     ],
     "\n\n"
   )
+
+/**
+ * The label a full green night can clear. Each matrix contributes one result after all its shards finish.
+ *
+ * @category getters
+ */
+export const recoveredLabel = (input: { readonly workflow: string; readonly results: string }): O.Option<string> => {
+  const results = Str.split(",")(input.results)
+  if (!A.every(results, (result) => result === "success")) return O.none()
+  if (input.workflow === "CI" && A.length(results) === 9) return O.some(nightRedLabel)
+  if (input.workflow === "Proofs, every night" && A.length(results) === 7) return O.some(nightlyLabel)
+  return O.none()
+}
+
+/**
+ * A later run may already have opened the issue or added its own failure to it.
+ *
+ * @category predicates
+ */
+export const newerNightReported = (input: {
+  readonly issue: OpenIssue
+  readonly comments: ReadonlyArray<IssueComment>
+  readonly label: string
+  readonly prefix: string
+  readonly id: number
+}): boolean => {
+  const later = (report: string): boolean => {
+    const [line] = Str.split("\n")(report)
+    const [sentence, digits] = Str.split(`: ${input.prefix}`)(line)
+    const failure =
+      input.label === nightRedLabel
+        ? sentence === mainFailure
+        : Str.startsWith("The nightly ")(sentence) && Str.includes("failed")(sentence)
+    return failure && digits !== undefined && /^\d+$/.test(digits) && Number.parseInt(digits, 10) > input.id
+  }
+  const byActions = (user: OpenIssue["user"]) => O.exists(user, (author) => author.login === "github-actions[bot]")
+  return (
+    (byActions(input.issue.user) && O.exists(input.issue.body, later)) ||
+    A.some(input.comments, (comment) => byActions(comment.user) && later(comment.body))
+  )
+}

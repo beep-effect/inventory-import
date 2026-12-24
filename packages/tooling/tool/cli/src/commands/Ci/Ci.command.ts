@@ -23,7 +23,7 @@
  *   in slices of source files, so every pair is compared under fallow's comparison limit.
  * - `ci similar-code <candidates>...` (ci.yml, `similar-code-review`): complete similar-code discoveries, each of
  *   their candidates with a verdict.
- * - `ci nightly-failed <sentence>` (proofs-nightly.yml, five jobs): the issue a failed night opens or comments on.
+ * - `ci nightly-failed <sentence>` (proofs-nightly.yml, on main): the issue a failed night opens or comments on.
  * - `ci night-red` (ci.yml, `night`): the issue a red nightly run of everything on main opens or comments on, naming
  *   its red jobs and the merges since the last green night.
  * - `ci pre-push` and `ci preflight`: the publication check of a push, in a lease folder on disk.
@@ -60,6 +60,7 @@ import { ciCensusPullsCommand } from "./CensusPulls.command.ts"
 import {
   ledgerBaseStep,
   maskDeployEmails,
+  nightGreenStep,
   nightRedStep,
   nightlyFailedStep,
   referenceStep,
@@ -372,12 +373,25 @@ export const ciNightlyFailedCommand = Command.make(
     'A nightly job failed: comment on the open issue labelled proofs-nightly, or open "The nightly proofs failed"'
   ),
   Command.withDescription(
-    '`proofs-nightly.yml`, each job after a failure: comments `<sentence>: <the run\'s address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it.'
+    '`proofs-nightly.yml`, each job after a failure on main: comments `<sentence>: <the run\'s address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it.'
   ),
   example({
     words: '"The nightly run of the model\'s proofs and search failed"',
     does: "Comments on the open proofs-nightly issue with this sentence, or opens the issue"
   })
+)
+
+/**
+ * Records recovery on the nightly issue for this workflow.
+ *
+ * @category programs
+ */
+export const ciNightGreenCommand = Command.make("night-green", {}, () => nightGreenStep()).pipe(
+  Command.withShortDescription("Close the nightly issue after all required jobs pass on main"),
+  Command.withDescription(
+    "For a scheduled or dispatched run on main, read `GITHUB_WORKFLOW` and the required job results in `NIGHT_RESULTS`. If all passed, comment with the run address and close each open `main-nightly` or `proofs-nightly` issue unless GitHub Actions reported a newer failure there."
+  ),
+  example({ does: "Records the passing run on the nightly issue and closes it" })
 )
 
 /**
@@ -497,6 +511,7 @@ export const ciSteps = A.make(
   ciSimilarCodeCommand,
   ciNightlyFailedCommand,
   ciNightRedCommand,
+  ciNightGreenCommand,
   ciPrePushCommand,
   ciPreflightCommand,
   ciLeftoversCommand,
