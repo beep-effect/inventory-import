@@ -900,11 +900,13 @@ export const lawWidth = (input: {
   readonly parts: ReadonlyArray<PartitionId>
   readonly laws: ReadonlyArray<string>
 }): O.Option<number> => {
-  const widths = A.filterMap(input.table, (partition) =>
-    A.contains(input.parts, partition.id) &&
-    A.isReadonlyArrayNonEmpty(lawsHeldBy({ table: input.table, laws: input.laws, partition }))
-      ? partition.runner.concurrency
-      : O.none()
+  const widths = A.getSomes(
+    A.map(input.table, (partition) =>
+      A.contains(input.parts, partition.id) &&
+      A.isReadonlyArrayNonEmpty(lawsHeldBy({ table: input.table, laws: input.laws, partition }))
+        ? partition.runner.concurrency
+        : O.none()
+    )
   )
   return A.isReadonlyArrayNonEmpty(widths) ? O.some(A.min(widths, Order.Number)) : O.none()
 }

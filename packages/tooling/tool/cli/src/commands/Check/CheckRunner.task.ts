@@ -184,7 +184,7 @@ export const turboWords = (input: {
       before,
       (arg, index) =>
         !ownFlag(arg) &&
-        (input.widthArgs.length === 0 ||
+        (A.isReadonlyArrayEmpty(input.widthArgs) ||
           !(
             Str.startsWith("--concurrency=")(arg) ||
             arg === "--concurrency" ||

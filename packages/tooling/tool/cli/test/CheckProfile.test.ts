@@ -52,7 +52,7 @@ import {
   unmappedRootFiles,
   unreadableProfile
 } from "../src/commands/Check/CheckProfile.schema.ts"
-import { LeftOutReason, MatrixJob } from "../src/commands/Check/CiPartition.schema.ts"
+import { LeftOutReason, MatrixJob, PartitionWork } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import { jobOf } from "../src/commands/Check/CiPlan.rules.ts"
 import {
@@ -802,9 +802,50 @@ layer(here)("on this repository", (it) => {
           (partition) => partition.id
         )
         expect(A.isReadonlyArrayNonEmpty(expected), job).toBe(true)
-        // The reasoner's job holds the reasoner alone, so its steps name no partition.
-        if (job === "reason") expect(expected).toEqual(["reason"])
-        else expect(A.sort(A.dedupe(named(job)), Str.Order), job).toEqual(A.sort(expected, Str.Order))
+        // Keep checking every explicit mention, including setup and artifact steps, for unknown names.
+        const mentioned = A.dedupe(named(job))
+        expect(
+          A.filter(mentioned, (name) => !A.some(expected, (id) => id === name)),
+          job
+        ).toEqual([])
+        const section = A.join(
+          A.filter(sections, (part) => Str.startsWith(`${job}:`)(part)),
+          "\n"
+        )
+        if (job === "reason") {
+          expect(expected).toEqual(["reason"])
+          expect(section).toContain("run: bunx turbo run reason --filter=@inventory/ontology")
+        } else if (job === "laws") {
+          // A setup step may name a partition even when its work is missing. Require the guard and its command
+          // together. The root command receives each selected id and excludes only the documentation partition.
+          const verified = "if: ${{ !cancelled() && steps.verified.outcome == 'success' && "
+          const docs = "contains(matrix.partitions, 'laws-documentation') }}"
+          expect(section).toContain(
+            verified +
+              "!" +
+              docs +
+              "\n        run: bun run beep check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }}"
+          )
+          expect(section).toContain(verified + docs + "\n        run: bun run beep check laws --shard documentation")
+          const laws = A.filter(partitions, (partition) => O.contains(jobOf(partition), job))
+          expect(
+            A.map(
+              A.filter(laws, (p) => PartitionWork.guards.Laws(p.work) && p.work.shard === "Documentation"),
+              (p) => p.id
+            )
+          ).toEqual(["laws-documentation"])
+          for (const part of laws) {
+            if (part.id !== "laws-documentation")
+              expect(PartitionWork.guards.Laws(part.work) && part.work.shard === "Root", part.id).toBe(true)
+          }
+        } else {
+          // An install or an upload can name the same row. Count only the selector on a work command.
+          const work = Str.matchAll(
+            /if: \$\{\{ !cancelled\(\) && steps\.verified\.outcome == 'success' && contains\(matrix\.partitions, '([a-z-]+)'\) \}\}\n        run: (?:bunx turbo run |bun run beep check packages |bun run beep app journey )/g
+          )(section)
+          const selected = A.flatMap(A.fromIterable(work), (found) => O.toArray(A.get(found, 1)))
+          expect(A.sort(A.dedupe(selected), Str.Order), job).toEqual(A.sort(expected, Str.Order))
+        }
       }
     })
   )
