@@ -14,6 +14,7 @@ import { GetPulse, GetPulseLive } from "./WorkItem/GetPulse.query.ts"
 import { GetReviewMeasures, GetReviewMeasuresLive } from "./WorkItem/GetReviewMeasures.query.ts"
 import { GetWorkItem, GetWorkItemLive } from "./WorkItem/GetWorkItem.query.ts"
 import { GetWorkItemVersions, GetWorkItemVersionsLive } from "./WorkItem/GetWorkItemVersions.view.ts"
+import { KnowledgeRecords } from "./WorkItem/KnowledgeRecords.view.ts"
 import { ListMyProposals, ListMyProposalsLive } from "./WorkItem/ListMyProposals.query.ts"
 import { ListOpenBlockers, ListOpenBlockersLive } from "./WorkItem/ListOpenBlockers.query.ts"
 import { ListReviewQueue, ListReviewQueueLive } from "./WorkItem/ListReviewQueue.query.ts"
@@ -38,7 +39,7 @@ export class Knowledge extends Domain.Model(
   "Knowledge",
   {
     aggregates: [WorkItem],
-    views: [GetWorkItemVersions],
+    views: [KnowledgeRecords, GetWorkItemVersions],
     projections: [ProposalRowsProjection, VersionRowsProjection],
     queries: [
       GetWorkItem,

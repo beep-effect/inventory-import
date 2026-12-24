@@ -35,6 +35,7 @@ import { Member } from "./Member/Member.aggregate.ts"
 import { MemberAccount } from "./MemberAccount/MemberAccount.aggregate.ts"
 import { Organization } from "./Organization/Organization.aggregate.ts"
 import { OrganizationRecord } from "./Organization/OrganizationRecord.view.ts"
+import { AccessRecords } from "./People/AccessRecords.view.ts"
 import { AddingMember } from "./People/AddingMember.decision.ts"
 import { ChangingRole } from "./People/ChangingRole.decision.ts"
 import { Founding } from "./People/Founding.decision.ts"
@@ -66,7 +67,7 @@ export class Access extends Domain.Model(
   {
     aggregates: [Organization, Member, MemberAccount],
     decisions: [Founding, AddingMember, ChangingRole, RemovingMember],
-    views: [OrganizationRecord],
+    views: [AccessRecords, OrganizationRecord],
     projections: [MemberRows],
     queries: [People, AuditTrail],
     relations: {

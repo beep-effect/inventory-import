@@ -7,13 +7,15 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { OrganizationId } from "./Ids.id.ts"
+import { OrganizationId, UserId } from "./Ids.id.ts"
 import type { StorageUnavailable } from "./Storage.errors.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -146,3 +148,39 @@ export interface OrganizationRecordsShape {
 export class OrganizationRecords extends Context.Service<OrganizationRecords, OrganizationRecordsShape>()(
   $I.id("OrganizationRecords")
 ) {}
+
+/**
+ * Partition for historical events that do not establish an owner. No OrganizationId contains a slash.
+ * Count these events separately so a departure can report them without guessing a tenant.
+ *
+ * @category constants
+ */
+export const unknownOwner = "/unresolved"
+
+/**
+ * Partition a historical address only when its owner and its instance agree.
+ *
+ * @category getters
+ */
+export const recordPartition = (owner: string): string => (OrganizationId.is(owner) ? owner : unknownOwner)
+
+/**
+ * An address with an organization prefix must agree with the event.
+ *
+ * @category getters
+ */
+export const prefixedPartition = ({ owner, instance }: { readonly owner: string; readonly instance: string }): string =>
+  Str.startsWith(instance, `${owner}/`) ? recordPartition(owner) : unknownOwner
+
+const isUserId = S.is(UserId)
+
+/**
+ * Read an account claim's organization from the aggregate's two-part key. A released claim no longer
+ * has an owner on its state and the current directory no longer names the account.
+ *
+ * @category getters
+ */
+export const claimPartition = (instance: string): string => {
+  const parts = Str.split(instance, "/")
+  return parts.length === 2 && isUserId(A.lastNonEmpty(parts)) ? recordPartition(A.headNonEmpty(parts)) : unknownOwner
+}

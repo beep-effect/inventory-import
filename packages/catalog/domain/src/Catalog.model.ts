@@ -78,6 +78,7 @@ import { ImportReview, ImportReviewLive } from "./Draft/ImportReview.query.ts"
 import { MyStepUnder, MyStepUnderLive } from "./Draft/MyStepUnder.query.ts"
 import { MySteps, MyStepsLive } from "./Draft/MySteps.query.ts"
 import { Group } from "./Group/Group.aggregate.ts"
+import { CatalogRecords } from "./Import/CatalogRecords.view.ts"
 import { Import } from "./Import/Import.aggregate.ts"
 import { ImportChanges, ImportChangesLive } from "./Import/ImportChanges.query.ts"
 import { ImportHistory, ImportHistoryLive } from "./Import/ImportHistory.stream.ts"
@@ -141,7 +142,7 @@ export class Catalog extends Domain.Model(
   {
     aggregates: [Import, Row, Group, Item, Upload],
     decisions: [Staging, Deciding, Undoing, DecidingGroup, UndoingGroup],
-    views: [ImportStatus],
+    views: [CatalogRecords, ImportStatus],
     streams: [ImportActs, ImportHistory],
     projections: [ItemRows, DraftRows, ImportBatches, UploadPieces, ImportHistoryWriter],
     sagas: [CreateItems, TakeBackItems, SuggestionPass],
