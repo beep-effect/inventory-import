@@ -81,8 +81,9 @@ export declare namespace WriteOutcome {
       readonly detail: ItemWriteSkip.Encoded
     }
   }
-  /** The journal record for {@link WriteOutcome}.
+  /** The journal record for WriteOutcome.
    *
+   * @see {@link WriteOutcome} for how the tag identifies a create, update or skipped row and its reason
    * @category models
    */
   export type Encoded = Created.Encoded | Updated.Encoded | Skipped.Encoded
@@ -146,8 +147,9 @@ export declare namespace TakeBackStep {
       readonly row: RowKey.Encoded
     }
   }
-  /** The journal record for {@link TakeBackStep}.
+  /** The journal record for TakeBackStep.
    *
+   * @see {@link TakeBackStep} for how the tag selects the item version to remove or the fields and version to restore
    * @category models
    */
   export type Encoded = Remove.Encoded | Restore.Encoded
@@ -221,8 +223,9 @@ export declare namespace Walked {
       readonly detail: ItemKept.Encoded
     }
   }
-  /** The journal record for {@link Walked}.
+  /** The journal record for Walked.
    *
+   * @see {@link Walked} for how the tag identifies a removal, restoration or kept row and its reason
    * @category models
    */
   export type Encoded = Removed.Encoded | Restored.Encoded | Kept.Encoded
