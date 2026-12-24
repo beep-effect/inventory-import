@@ -12,7 +12,11 @@ import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
+
+import type { SQL } from "drizzle-orm"
+import { sql } from "drizzle-orm"
 
 import * as Utf8 from "@beep/text/Utf8"
 
@@ -67,6 +71,27 @@ export interface PieceCut<Value, Wire> {
  * @category models
  */
 export type Pieces<Value> = ReadonlyArray<A.NonEmptyReadonlyArray<Value>>
+
+/**
+ * Each column read from its key in one JSON value of a piece (`of`, as the statement names that value), as a value to
+ * write.
+ *
+ * @category converting
+ */
+export const fromJson = <Column extends string>(input: {
+  readonly of: string
+  readonly keys: R.ReadonlyRecord<Column, string>
+}): Record<Column, SQL> => R.map(input.keys, (key) => sql`json_extract(${sql.raw(input.of)}, ${sql.raw(`'$.${key}'`)})`)
+
+/**
+ * The columns of `fromJson` as the fields of a select, each under its column's name.
+ *
+ * @category converting
+ */
+export const fieldsFromJson = <Column extends string>(input: {
+  readonly of: string
+  readonly keys: R.ReadonlyRecord<Column, string>
+}): Record<Column, SQL.Aliased> => R.map(fromJson(input), (value, column) => value.as(column))
 
 // The brackets of an empty piece; each value adds its bytes, and a comma before it when it is not the first.
 const brackets = Utf8.size("[]")
