@@ -311,9 +311,15 @@ const placed = (prefix: string) => ({
 })
 
 /** The fixture package's inputs' hash, in the repository at `prefix`. */
-const hashAt = (prefix: string) =>
+const hashAt = ({
+  prefix,
+  extra = {}
+}: {
+  readonly prefix: string
+  readonly extra?: R.ReadonlyRecord<string, string>
+}) =>
   inTree(
-    placed(prefix),
+    { ...placed(prefix), ...extra },
     Effect.gen(function* () {
       yield* onMain()
       const extractor = yield* Layer.build(DocExtractorLive)
@@ -362,9 +368,38 @@ describe("docs model", () => {
   it.effect(
     "hashes the same commit the same wherever its checkout is, and nothing above its root",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const shallow = yield* hashAt("near")
-      const deep = yield* hashAt("far/down/the/tree")
+      const shallow = yield* hashAt({ prefix: "near" })
+      const deep = yield* hashAt({ prefix: "far/down/the/tree" })
       expect(deep).toBe(shallow)
+    }),
+    { timeout: 60_000 }
+  )
+
+  it.effect(
+    "ignores generated test roots while hashing ordinary tests in a documentation project",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const fixture = {
+        "site/packages/fixture/tsconfig.json": json({ compilerOptions, include: ["src", "test"] }),
+        "site/packages/fixture/test/Uses.test.ts": "export const ordinary = 1"
+      }
+      const clean = yield* hashAt({ prefix: "site", extra: fixture })
+      const warm = yield* hashAt({
+        prefix: "site",
+        extra: {
+          ...fixture,
+          "site/packages/fixture/test/doc-examples/nested/Uses.1.ts": "export const example = 1",
+          "site/packages/fixture/test/Encoded.types.test.ts": "export const comparison = 1"
+        }
+      })
+      const changed = yield* hashAt({
+        prefix: "site",
+        extra: {
+          ...fixture,
+          "site/packages/fixture/test/Uses.test.ts": "export const ordinary = 2"
+        }
+      })
+      expect(warm).toBe(clean)
+      expect(changed).not.toBe(clean)
     }),
     { timeout: 60_000 }
   )

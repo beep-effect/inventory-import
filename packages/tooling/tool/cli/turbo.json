@@ -11,7 +11,9 @@
     // .gitignore leaves out, since a glob from the root does not read .gitignore.
     //
     // A Git listing skips generated example modules and test collectors. Their source comments remain inputs.
-    // Keep generated tests in compiler inputs and in any check that resolves paths on disk.
+    // Git also skips Encoded tests, documentation outputs and cache files. The uncached tracked-ignored
+    // law reserves these paths even if ignore rules change. Keep real .gitignore files in the hash.
+    // A compiler that opens the entire project or a disk walk can still read generated tests.
     //
     // The Alchemy packages kept as files are the ones `vendor/alchemy/sources.json` names, hash for hash, and the
     // overrides, every package.json git lists, the README's table and the lockfile agree with it (`beep vendor alchemy
@@ -149,6 +151,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -223,6 +227,8 @@
     "clones:check": {
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/.fallowrc.jsonc",
         "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
@@ -239,6 +245,7 @@
     // Every collection is Effect's, never the native Map or Set, as a value or a type (`beep laws collections`).
     "collections:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -262,6 +269,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
@@ -320,6 +329,7 @@
     "config-sync:check": {
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/**/.data/docs/**",
         "$TURBO_ROOT$/packages/foundation/modeling/identity/src/**",
         "$TURBO_ROOT$/packages/foundation/modeling/schema/src/**",
         "$TURBO_ROOT$/packages/foundation/modeling/utils/src/**",
@@ -355,6 +365,8 @@
     // Scan git-visible text for unresolved conflict markers. Every file is an input.
     "conflict-markers:check": {
       "inputs": [
+        "!$TURBO_ROOT$/**/.data/docs/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/empty.txt",
         "$TURBO_ROOT$/**",
@@ -376,6 +388,7 @@
     "cycles:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
       "inputs": [
+        "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/.oxlintrc.cycles.jsonc",
         "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
@@ -397,6 +410,9 @@
       // and the decisions alone. The kit and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**",
+        "!$TURBO_ROOT$/**/.data/docs/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/**",
         "!$TURBO_ROOT$/.git",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -490,6 +506,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -581,6 +599,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -604,6 +624,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -643,6 +665,7 @@
     "fallow-projects:check": {
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/**/.gitignore",
         "!$TURBO_ROOT$/scratchpad/**/node_modules/**",
         "$TURBO_ROOT$/.fallowrc.jsonc",
@@ -683,6 +706,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -702,6 +727,9 @@
     },
     "format:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**",
+        "!$TURBO_ROOT$/**/.data/docs/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/**",
         "!$TURBO_ROOT$/.git",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -723,6 +751,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -754,6 +784,7 @@
     // in its comments, and the standing documents. A package's exports decide which name a test writes (IM-4).
     "imports:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "$TURBO_ROOT$/scratchpad/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/apps/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/packages/**/*.{ts,tsx,mts,mjs}",
@@ -787,6 +818,8 @@
     // key in an experiment is refused like any other, and this is the one root task an edit there re-runs.
     "keys:check": {
       "inputs": [
+        "!$TURBO_ROOT$/**/.data/docs/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/empty.txt",
         "$TURBO_ROOT$/**",
@@ -854,6 +887,7 @@
     // The law scans source and tests, excluding packages marked as vendored.
     "literal-case:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/{apps,packages,scratchpad}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -895,6 +929,8 @@
     "lockfile:check": {
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/packages/patches/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/packages/patches/.turbo/**",
         "!$TURBO_ROOT$/packages/patches/test/doc-examples/empty.txt",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/apps/**/package.json",
@@ -915,6 +951,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -969,6 +1007,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1056,6 +1096,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1079,6 +1121,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1102,6 +1146,8 @@
     // own source. Left out as for `try:check`: what the law does not read, and what is installed or built.
     "ontology-terms:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        "!$TURBO_ROOT$/**/.data/docs/**",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mjs}",
@@ -1124,6 +1170,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1242,6 +1290,7 @@
     // inputs too, which costs a replay only when one of them changes. The kit's manifests name the files it leaves out.
     "process-exits:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/bun.lock",
@@ -1316,6 +1365,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
@@ -1356,6 +1407,8 @@
     // Resolution follows TypeScript imports across projects and skips protected kit paths.
     "record-counts:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts}",
@@ -1400,6 +1453,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1423,6 +1478,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1463,6 +1520,9 @@
     // Symbol resolution reads workspace package exports and their schemas, including maintained test code.
     "schema-operations:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        "!$TURBO_ROOT$/**/.data/docs/**",
+        "!$TURBO_ROOT$/{apps,packages}/**/.turbo/**",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/**",
         "$TURBO_ROOT$/packages/**",
@@ -1480,6 +1540,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1503,6 +1565,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1568,6 +1632,8 @@
     "scripts:check": {
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/**/.data/docs/**",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/empty.txt",
         "$TURBO_ROOT$/**",
@@ -1591,6 +1657,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1614,6 +1682,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1635,6 +1705,7 @@
     // step 7): every code file under apps/ and packages/ is an input, with the law's own source.
     "silenced:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/{apps,packages,scratchpad}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1651,6 +1722,7 @@
     "sort-imports:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "$TURBO_ROOT$/.oxlintrc.sort-imports.jsonc",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/bun.lock",
@@ -1671,6 +1743,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1694,6 +1768,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1717,6 +1793,8 @@
       // and libraries the CLI imports reach its hash through `transit`.
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
@@ -1753,6 +1831,8 @@
     // excepted: a count per file would let one hand-written tag be swapped for another.
     "tags:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+        "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "$TURBO_ROOT$/**/.gitignore",
         "!$TURBO_ROOT$/scratchpad/**/node_modules/**",
@@ -1897,6 +1977,7 @@
     // `.claude/worktrees`.
     "throw:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -1923,6 +2004,7 @@
     // and `.claude/worktrees`, which git ignores and which in the main checkout holds every other checkout.
     "try:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -1943,6 +2025,7 @@
     "type-imports:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "$TURBO_ROOT$/.oxlintrc.type-imports.jsonc",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/bun.lock",
@@ -2051,6 +2134,7 @@
     "utf8-byte-size:check": {
       "dependsOn": ["@inventory/patches#patches:installed"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/**/tsconfig*.json",
@@ -2075,6 +2159,7 @@
     // Vendored kit packages still match the beep-effect files they were copied from (`beep vendor check`).
     "vendor:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "$TURBO_ROOT$/packages/**/vendor.json",
         "$TURBO_ROOT$/packages/**/package.json",
         "$TURBO_ROOT$/packages/**/src/**",

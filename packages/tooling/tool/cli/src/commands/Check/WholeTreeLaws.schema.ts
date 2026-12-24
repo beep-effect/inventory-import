@@ -66,5 +66,5 @@ export const wholeTreeReasons: R.ReadonlyRecord<WholeTreeLaw, string> = {
   "private-paths:check": "every text file git would commit, since any of them can hold a private path",
   "scratch:check":
     "a type-aware program over every experiment, which reaches any workspace by an import and the installed types, and each experiment's folder walked on disk, ignored files included",
-  "tracked-ignored:check": "git's index against every ignore rule of the tree"
+  "tracked-ignored:check": "git's index against every ignore rule and reserved output path"
 }
