@@ -31,7 +31,6 @@ import GitWorker, { MirrorCredential } from "@beep/infra/GitWorker"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { gitCalls } from "../src/internal/catalogueGit.ts"
-import CatalogueTestCaller from "./catalogueCaller.ts"
 
 const state = Alchemy.inMemoryState()
 const providers = Cloudflare.providers().pipe(
@@ -43,7 +42,11 @@ const local = Alchemy.Stack(
   { providers, state },
   Effect.gen(function* () {
     const worker = yield* GitWorker.pipe(Effect.provideService(MirrorCredential, O.some(token)))
-    const caller = yield* CatalogueTestCaller.pipe(Effect.provideService(MirrorCredential, O.some(token)))
+    const caller = yield* Cloudflare.Worker("CatalogueTestCaller", {
+      main: new URL("./catalogueCaller.ts", import.meta.url).pathname,
+      env: { HISTORY: worker },
+      dev: { port: 1342 }
+    })
     return { url: worker.url, caller: caller.url }
   })
 )

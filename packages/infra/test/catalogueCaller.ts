@@ -1,32 +1,36 @@
 /**
- * Local test entry point for exercising the private Git service binding.
+ * Exercise the same private service binding as the model Worker. Only the Git Worker
+ * has the registry and repository namespaces needed to run the Git service.
  *
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
+import * as P from "effect/Predicate"
+import * as HttpEffect from "effect/http/HttpEffect"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
-import * as Cloudflare from "@alchemy.run/cloudflare"
+interface Bindings {
+  readonly HISTORY: { readonly catalogue: (call: unknown) => unknown }
+}
 
-import GitWorker from "@beep/infra/GitWorker"
-
-/** Proxy the test fixture through the private Worker binding.
- * @category programs
+/**
+ * Pass the fixture to the Git Worker's RPC method and return its answer unchanged.
+ *
+ * @category constants
  */
-export default class CatalogueTestCaller extends Cloudflare.Worker<CatalogueTestCaller>()(
-  "CatalogueTestCaller",
-  { main: import.meta.url, dev: { port: 1342 } },
-  Effect.gen(function* () {
-    const history = yield* Cloudflare.Workers.bindWorker(GitWorker)
-    return {
-      fetch: Effect.gen(function* () {
-        const request = yield* HttpServerRequest.HttpServerRequest
-        const input = yield* request.json
-        const answer = yield* history.catalogue(input)
+export default {
+  fetch(request: Request, env: Bindings) {
+    return HttpEffect.toWebHandler(
+      Effect.gen(function* () {
+        const incoming = yield* HttpServerRequest.HttpServerRequest
+        const input = yield* incoming.json
+        const reply = env.HISTORY.catalogue(input)
+        if (!P.isPromiseLike(reply)) return HttpServerResponse.empty({ status: 502 })
+        const answer = yield* Effect.promise(() => reply)
         return yield* HttpServerResponse.json(answer)
       })
-    }
-  })
-) {}
+    )(request)
+  }
+}
