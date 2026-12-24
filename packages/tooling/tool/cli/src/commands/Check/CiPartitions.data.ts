@@ -161,7 +161,7 @@ const namedRootLaws = (names: ReadonlyArray<string>) =>
  * as each one's own job took on a pull request after that cut, its setup included: their work alone, 224 s and 241 s,
  * let the two share a runner whose job took 497 s, over the ceiling. The other workspaces' package checks and the
  * slow tests are cut by workspace from the jobs of a forced merge group, each weight the job it should take there,
- * its setup included: the tasks' own times in that run, two at a time, and the steps beside them. The root laws' four
+ * its setup included: the tasks' own times in that run, two at a time, and the steps beside them. The root laws' five
  * parts are cut from one job by their turbo times in a forced merge group, where they shared four cores: each weight
  * is its longest task's time there over the run's ratio of its tasks' times to its CPU seconds (about 2.45), which is
  * the part's forced work once it has a runner of its own.
@@ -293,13 +293,11 @@ export const partitions: ReadonlyArray<Partition> = [
   }),
   Partition.make({
     id: "laws-scratch",
-    name: "The root laws, the scratchpad and the configs",
+    name: "The root laws, the scratchpad's tests",
     required: "Check",
-    work: namedRootLaws([law("scratch-tests"), law("scratch"), law("scratch-lint"), law("configs")]),
+    work: namedRootLaws([law("scratch-tests"), law("scratch"), law("scratch-lint")]),
     runner: laws({ concurrency: 10, times: "turbo-runs-laws-scratch" }),
     reach: profiled("rest"),
-    // In merge groups 51024441360, 51025915857 and 51458414811 this runner had at least 10.1 GiB free.
-    // Configs took at most 597 s there on laws-heavy, below this weight after normalization (597 / 2.45).
     weight: 380,
     alone: O.none()
   }),
@@ -323,6 +321,17 @@ export const partitions: ReadonlyArray<Partition> = [
     reach: profiled("rest"),
     weight: 320,
     alone: O.some("schema-operations must not share a runner with configs, even if their weights fall")
+  }),
+  Partition.make({
+    id: "laws-configs",
+    name: "The root laws, the configs",
+    required: "Check",
+    work: namedRootLaws([law("configs")]),
+    runner: laws({ concurrency: 10, times: "turbo-runs-laws-configs" }),
+    reach: profiled("rest"),
+    // 597 s at most in merge groups 51024441360, 51025915857 and 51458414811, normalized by 2.45.
+    weight: 244,
+    alone: O.some("configs with scratch tests took 13m 26s of a 15-minute job in run 51472294207")
   }),
   Partition.make({
     id: "laws-root",

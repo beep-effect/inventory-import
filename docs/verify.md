@@ -469,7 +469,7 @@ Tracked root files outside workspaces that are not install-wide (`package.json`,
 merge-queue pushes onto `main` (`QUEUE_PUSH == 'true'`) select partitions and tasks by `rootSettings` and declared
 `turbo.json` task inputs and `dependsOn` closures (`TaskInputs.schema.ts`), leaving out unreached tests, builds,
 proofs, journeys, and deploys: for example, a change to `.oxlintrc.json` runs package `lint` across workspaces and the
-root laws (`laws-ledgers`, `laws-scratch`, `laws-heavy`, `laws-root`) with no `test`, `build`, proof, Fallow, or
+root laws (`laws-ledgers`, `laws-scratch`, `laws-heavy`, `laws-configs`, `laws-root`) with no `test`, `build`, proof, Fallow, or
 preview job, while a workspace test change skips `build` (`!test/**` on `transit`) and unreached downstream packages. A
 change to a workspace's `turbo.json` runs every job so a pull request cannot narrow its own declared task inputs.
 

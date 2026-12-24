@@ -177,7 +177,7 @@ jobs:
   # Every root law of `bun run check` (`check laws`), on every change, documents included:
   # nothing a document can fail is left out (the format check, the documents' own check, the key scan, the private
   # paths and the rest read them). Most laws read every code file on one core (goals/ci-speed, step 12). The root laws
-  # run on four runners through `check laws --part`. The schema runner starts up to four scans at once and the
+  # run on five runners through `check laws --part`. The schema runner starts up to four scans at once and the
   # others up to ten. The documentation laws run two package tasks at a time on their own runner so their compilers
   # do not compete with the root laws. Laws with a ledger are never replayed from the shared cache.
   laws:
@@ -225,7 +225,7 @@ jobs:
           PLAN: ${{ needs.plan.outputs.plan }}
         run: bun run beep ci plan --verify ${{ join(matrix.partitions, ' --verify ') }} "$BASE"
       - name: Install scratchpad dependencies
-        if: ${{ (contains(matrix.partitions, 'laws-ledgers') || contains(matrix.partitions, 'laws-scratch') || contains(matrix.partitions, 'laws-heavy') || contains(matrix.partitions, 'laws-root')) && hashFiles('scratchpad/bun.lock') != '' }}
+        if: ${{ (contains(matrix.partitions, 'laws-ledgers') || contains(matrix.partitions, 'laws-scratch') || contains(matrix.partitions, 'laws-heavy') || contains(matrix.partitions, 'laws-configs') || contains(matrix.partitions, 'laws-root')) && hashFiles('scratchpad/bun.lock') != '' }}
         working-directory: scratchpad
         run: bun install --frozen-lockfile
       # On a push, compare the ledgers with an earlier passing push so an increase in a failed or skipped run is
@@ -269,7 +269,7 @@ jobs:
       # always used. A step runs when the runner holds its partition, and after another partition's failure too. The root
       # laws' step runs the laws the table gives each partition this runner holds (`--part`, one for each).
       - name: The root laws
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && (contains(matrix.partitions, 'laws-ledgers') || contains(matrix.partitions, 'laws-scratch') || contains(matrix.partitions, 'laws-heavy') || contains(matrix.partitions, 'laws-root')) }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && (contains(matrix.partitions, 'laws-ledgers') || contains(matrix.partitions, 'laws-scratch') || contains(matrix.partitions, 'laws-heavy') || contains(matrix.partitions, 'laws-configs') || contains(matrix.partitions, 'laws-root')) }}
         run: bun run beep check laws --shard root --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=${{ contains(matrix.partitions, 'laws-heavy') && 4 || 10 }} ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 1

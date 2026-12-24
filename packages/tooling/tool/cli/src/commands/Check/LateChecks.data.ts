@@ -110,7 +110,7 @@ export const lateCheckNames = [
 
 // Failed jobs from the December 10–17 UTC census, including every matrix partition.
 // Use today's job names for the late-check law. The 299 failures belong to laws-heavy when it still ran configs.
-// The 20 belong to laws-scratch before it took configs. Neither count measures the new split.
+// The new configs job did not exist that week, so none of the 2,324 refusals are attributed to it.
 const beforeWeek = [
   ["The root laws", 321],
   ["Fallow similar code review", 306],
@@ -131,7 +131,7 @@ const beforeWeek = [
   ["A sample of the models' mutants", 22],
   ["The model's proofs", 22],
   ["The app's slow tests, the second half", 20],
-  ["The root laws, the scratchpad and the configs", 20],
+  ["The root laws, the scratchpad's tests", 20],
   ["Two reviewers on one draft", 18],
   ["Preview", 16],
   ["Check, test and build of the documentation site", 4],
@@ -139,7 +139,8 @@ const beforeWeek = [
   ["The reasoner on the vocabulary", 3],
   ["The model against the review region", 2],
   ["Check, test and build (heaviest modeling)", 1],
-  ["Check, test and build (modeling)", 1]
+  ["Check, test and build (modeling)", 1],
+  ["The root laws, the configs", 0]
 ] as const
 
 /**
