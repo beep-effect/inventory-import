@@ -727,7 +727,8 @@ esac
       Effect.gen(function* () {
         const repo = yield* Repo
         yield* repo.run("chmod", ["+x", "t3"])
-        const threads = Context.get(yield* Layer.build(ThreadSend.layer), ThreadSend)
+        const services = yield* Layer.build(ThreadSend.layer)
+        const threads = Context.get(services, ThreadSend)
         const ready = yield* Deferred.make<void>()
         const checkReady: ThreadSendShape["checkReady"] = (threadId) =>
           threads.checkReady(threadId).pipe(Effect.tap(() => Deferred.succeed(ready, undefined)))
