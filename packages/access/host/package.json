@@ -91,6 +91,7 @@
     "./BrowserHandoff": "./src/BrowserHandoff.config.ts",
     "./HeldDirectoryChanges": "./src/HeldDirectoryChanges.adapter.ts",
     "./DirectoryHandoff": "./src/DirectoryHandoff.adapter.ts",
+    "./TrialDeparture": "./src/TrialDeparture.adapter.ts",
     "./TrialPostgres": "./src/TrialPostgres.config.ts",
     "./TrialTurnstile": "./src/TrialTurnstile.config.ts",
     "./TrialSignIn": "./src/TrialSignIn.route.ts",

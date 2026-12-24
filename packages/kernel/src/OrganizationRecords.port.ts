@@ -129,6 +129,8 @@ export interface OrganizationRecordsShape {
   }) => Effect.Effect<O.Option<A>, E | StorageUnavailable, R>
   /** Close atomically against writer admission, or return false on a missing organization, wrong slug or active write. */
   readonly close: (request: DepartureRequest) => Effect.Effect<boolean, StorageUnavailable>
+  /** Check an exact retry, including after the trial store has committed its part. */
+  readonly closed: (request: DepartureRequest) => Effect.Effect<boolean, StorageUnavailable>
   /** Read a bounded page from the closed list. A failed page stays available on retry. */
   readonly page: (input: {
     readonly request: DepartureRequest

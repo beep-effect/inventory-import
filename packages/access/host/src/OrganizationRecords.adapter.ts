@@ -46,6 +46,46 @@ const sameDeparture = ({ db, request }: { readonly db: DrizzleBuilders; readonly
       )
     )
 
+const beginAt = (trial: boolean) =>
+  Drizzle.statement({
+    Request: DepartureRequest,
+    Result: NoRows,
+    build: ({ db, request }) =>
+      db
+        .insert(organizationDeparture)
+        .select(
+          db
+            .select({ organizationId: organization.id, slug: sql<string>`${request.slug}`.as("slug") })
+            .from(organization)
+            .where(
+              and(
+                eq(organization.id, request.organizationId),
+                trial ? undefined : eq(organization.slug, request.slug),
+                notExists(
+                  db
+                    .select({ one: sql`1` })
+                    .from(organizationWriter)
+                    .where(eq(organizationWriter.organizationId, request.organizationId))
+                )
+              )
+            )
+        )
+        .onConflictDoNothing({ target: organizationDeparture.organizationId })
+  })
+
+/**
+ * Use only while the trial transaction holds the lock on the matching PostgreSQL slug.
+ * On that stage D1 holds the original founding slug and the product foreign keys.
+ *
+ * @category constructors
+ */
+export const closeAtTrial = Effect.gen(function* () {
+  const { run } = yield* D1
+  const begin = yield* beginAt(true)
+  return (request: DepartureRequest) =>
+    run(begin(request)).pipe(writeRefused("OrganizationRecords.closeAtTrial"), Effect.asVoid)
+})
+
 const writerStatements = Effect.gen(function* () {
   const admit = yield* Drizzle.statement({
     Request: Writer,
@@ -84,31 +124,7 @@ const writerStatements = Effect.gen(function* () {
           )
         )
   })
-  const begin = yield* Drizzle.statement({
-    Request: DepartureRequest,
-    Result: NoRows,
-    build: ({ db, request }) =>
-      db
-        .insert(organizationDeparture)
-        .select(
-          db
-            .select({ organizationId: organization.id, slug: organization.slug })
-            .from(organization)
-            .where(
-              and(
-                eq(organization.id, request.organizationId),
-                eq(organization.slug, request.slug),
-                notExists(
-                  db
-                    .select({ one: sql`1` })
-                    .from(organizationWriter)
-                    .where(eq(organizationWriter.organizationId, request.organizationId))
-                )
-              )
-            )
-        )
-        .onConflictDoNothing({ target: organizationDeparture.organizationId })
-  })
+  const begin = yield* beginAt(false)
   const confirmed = yield* Drizzle.statement({
     Request: DepartureRequest,
     Result: S.Array(S.Struct({ organizationId: OrganizationId })),
@@ -204,6 +220,8 @@ export const OrganizationRecordsD1: Layer.Layer<OrganizationRecords, never, D1 |
       run(list(input)).pipe(readRefused("OrganizationRecords.page"))
     const acknowledge: OrganizationRecordsShape["acknowledge"] = (input) =>
       run(forget(input)).pipe(writeRefused("OrganizationRecords.acknowledge"), Effect.asVoid)
-    return OrganizationRecords.of({ remember, write, close, page, acknowledge })
+    const closed: OrganizationRecordsShape["closed"] = (request) =>
+      run(confirmed(request)).pipe(readRefused("OrganizationRecords.closed"), Effect.map(A.isReadonlyArrayNonEmpty))
+    return OrganizationRecords.of({ remember, write, close, closed, page, acknowledge })
   })
 ).pipe(Layer.provide(Drizzle.layer))

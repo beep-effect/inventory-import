@@ -122,6 +122,8 @@ const shadowed = (member: string) => db.update(member)
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const exceptions = A.map(authTableWritesSpec.exceptions, ({ file, places }) => ({ file, places }))
       expect(exceptions).toEqual([
+        { file: "packages/access/host/src/AccessDeparture.adapter.ts", places: 3 },
+        { file: "packages/access/host/src/TrialDeparture.adapter.ts", places: 3 },
         { file: "packages/access/host/src/PeopleStore.adapter.ts", places: 1 },
         { file: "packages/access/host/src/GroupStore.adapter.ts", places: 1 },
         { file: "packages/access/host/src/internal/recoveryActivity.ts", places: 1 },
@@ -130,8 +132,11 @@ const shadowed = (member: string) => db.update(member)
       ])
       const oneWrite = `${header}import { member } from "./Member.table.ts"\ndb.update(member)\n`
       const insertUser = `${header}import { user } from "../User.table.ts"\ndb.insert(user)\n`
+      const departure = `${header}const statements = ["DELETE FROM apikey", "DELETE FROM member", "DELETE FROM organization"]\n`
       const passingSaid = yield* inTree(
         {
+          "packages/access/host/src/AccessDeparture.adapter.ts": departure,
+          "packages/access/host/src/TrialDeparture.adapter.ts": departure,
           "packages/access/host/src/PeopleStore.adapter.ts": oneWrite,
           "packages/access/host/src/internal/demoAccount.ts": insertUser,
           "packages/access/host/src/GroupStore.adapter.ts": oneWrite,
@@ -152,6 +157,8 @@ const shadowed = (member: string) => db.update(member)
         {
           "packages/access/host/src/PeopleStore.adapter.ts": `${oneWrite}db.delete(member)\n`,
           "packages/access/host/src/internal/demoAccount.ts": `${insertUser}db.update(user)\n`,
+          "packages/access/host/src/AccessDeparture.adapter.ts": `${departure}db.run("DELETE FROM user")\n`,
+          "packages/access/host/src/TrialDeparture.adapter.ts": `${departure}db.run("DELETE FROM team")\n`,
           "packages/access/host/src/Rogue.adapter.ts": oneWrite
         },
         Effect.gen(function* () {
@@ -162,6 +169,8 @@ const shadowed = (member: string) => db.update(member)
       )
       expect(brokenSaid).toContain("err: packages/access/host/src/PeopleStore.adapter.ts:7")
       expect(brokenSaid).toContain("err: packages/access/host/src/internal/demoAccount.ts:7")
+      expect(brokenSaid).toContain("err: packages/access/host/src/AccessDeparture.adapter.ts:")
+      expect(brokenSaid).toContain("err: packages/access/host/src/TrialDeparture.adapter.ts:")
       expect(brokenSaid).toContain("err: packages/access/host/src/Rogue.adapter.ts:7")
     })
   )
