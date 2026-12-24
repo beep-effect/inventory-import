@@ -102,7 +102,7 @@ export declare namespace CatalogueAction {
 }
 
 /**
- * Counts for one completed operation in the organization's history
+ * Counts for one completed import or take-back
  *
  * **Details**
  *
