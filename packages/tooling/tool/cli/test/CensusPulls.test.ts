@@ -139,6 +139,18 @@ describe("a job's billed minutes", () => {
     expect(billedMinutes(WorkflowJob.make({ ...queued, runner_id: O.some(O.some(42)) }))).toBe(2)
   })
 
+  it("excludes a cached cancellation whose start precedes creation by one second", () => {
+    const queued = jobOf({
+      name: "Fleet / The reasoner on the vocabulary",
+      made: "2026-12-16T11:53:11Z",
+      started: "2026-12-16T11:53:10Z",
+      completed: "2026-12-16T11:54:33Z",
+      conclusion: "cancelled"
+    })
+    expect(billedMinutes(queued)).toBe(0)
+    expect(billedMinutes(WorkflowJob.make({ ...queued, runner_id: O.some(O.some(42)) }))).toBe(2)
+  })
+
   it("counts a cancelled job that started, since it held a runner", () => {
     expect(
       billedMinutes(
