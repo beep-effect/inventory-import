@@ -285,7 +285,7 @@ describe("the partition table", () => {
             Struct.assign(partition, {
               work: PartitionWork.cases.Packages.make({
                 selection: PackageSelection.cases.Named.make({
-                  packages: ["@beep/repo-cli", "@inventory/catalog-domain", "@inventory/catalog-web"]
+                  packages: ["@beep/repo-cli", "@inventory/catalog-web"]
                 }),
                 extras: []
               })
