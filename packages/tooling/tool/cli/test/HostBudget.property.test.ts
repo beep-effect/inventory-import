@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFalse } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -84,7 +85,7 @@ describe("the widths' schemas", () => {
       expect(O.flatMap(encode(width), decode)).toEqual(O.some(width))
     }
     for (const text of ["0%", "0.0%", "-1%", "NaN%", "Infinity%", "1e999%", "1e-999%"]) {
-      expect(S.is(WidthText)(text), text).toBe(false)
+      assertFalse(S.is(WidthText)(text), text)
     }
   })
 
