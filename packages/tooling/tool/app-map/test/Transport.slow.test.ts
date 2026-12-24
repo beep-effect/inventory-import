@@ -12,6 +12,8 @@ import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { PageSockets } from "../src/PageSocket.service.ts"
+import { PageSocketsLive } from "../src/PageSocket.task.ts"
 import { installSocketGuard } from "../src/ReadGuard.task.ts"
 import { fixtureBrowser } from "./fixtures/Browser.fixture.ts"
 import { transportProbe } from "./fixtures/Transport.fixture.ts"
@@ -54,6 +56,81 @@ const attempt = (port: number) => `(async () => {
 })()`
 
 layer(NodeServices.layer)("capture browser transports", (it) => {
+  it.effect(
+    "delivers the stand-in events in order with browser constants, validation and binary modes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const { context } = yield* fixtureBrowser({ ownerTransport: true })
+      yield* PageSockets.use((bridge) =>
+        bridge.install({
+          context,
+          handle: (peer) =>
+            Effect.sync(() => {
+              peer.onMessage(() => peer.send(Buffer.from([42])))
+              peer.onClose((code, reason) => peer.ended({ code, reason, clean: true }))
+              peer.opened({ protocol: "trial", extensions: "fixture" })
+            })
+        })
+      ).pipe(Effect.provide(PageSocketsLive))
+      const page = yield* Effect.promise(() => context.newPage())
+      const events = yield* Effect.promise(() =>
+        page.evaluate(`new Promise(resolve => {
+        const seen = []
+        const url = "ws://127.0.0.1/trial"
+        for (const run of [() => new WebSocket("ftp://example.test/"), () => new WebSocket(url, ["x","x"])]) {
+          try { run() } catch (error) { seen.push(error.name) }
+        }
+        const ws = new WebSocket(url, "trial")
+        seen.push(ws instanceof WebSocket, ws.readyState === ws.CONNECTING, ws.binaryType)
+        try { ws.send("early") } catch (error) { seen.push(error.name) }
+        ws.addEventListener("open", () => seen.push(ws.protocol, ws.extensions, ws.readyState === WebSocket.OPEN))
+        ws.onopen = () => {
+          ws.send("hello")
+          seen.push(ws.bufferedAmount)
+        }
+        ws.onmessage = event => {
+          if (event.data instanceof Blob) {
+            seen.push("blob", event.data.size)
+            ws.binaryType = "arraybuffer"
+            ws.send("again")
+          } else {
+            seen.push(event.data instanceof ArrayBuffer, new Uint8Array(event.data)[0])
+            ws.close(4002, "finished")
+            seen.push(ws.readyState === WebSocket.CLOSING)
+          }
+        }
+        ws.onclose = event => resolve([...seen,ws.readyState === ws.CLOSED,event.code,event.reason,event.wasClean])
+        setTimeout(()=>resolve(seen),4000)
+      })`)
+      )
+      expect(events).toEqual([
+        "SyntaxError",
+        "SyntaxError",
+        true,
+        true,
+        "blob",
+        "InvalidStateError",
+        "trial",
+        "fixture",
+        true,
+        5,
+        "blob",
+        1,
+        true,
+        42,
+        true,
+        true,
+        4002,
+        "finished",
+        true
+      ])
+    }, Effect.scoped),
+    { timeout: 15000 }
+  )
+
   it.effect(
     "denies loopback and mapped hosts in page and isolated worlds",
     Effect.fnUntraced(function* (): Effect.fn.Return<
