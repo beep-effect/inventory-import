@@ -566,6 +566,16 @@ layer(here)("turbo's results, shared between machines", (it) => {
         expect(inputs(task)).toContain("!$TURBO_ROOT$/packages/patches/test/doc-examples/empty.txt")
       }
       expect(inputs("lockfile:check")).toContain("$TURBO_ROOT$/packages/**/package.json")
+      expect(inputs("cycles:check")).toContain("$TURBO_ROOT$/**/.gitignore")
+      expect(inputs("cycles:check")).toContain("!$TURBO_ROOT$/.fallow/cache/**")
+      expect(inputs("schema-operations:check")).toContain("!$TURBO_ROOT$/{apps,packages}/**/.turbo/**")
+      expect(inputs("config-sync:check")).toContain("!$TURBO_ROOT$/**/.data/docs/**")
+      expect(inputs("vendor:check")).toContain(
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}"
+      )
+      expect(inputs("typed-lint:check")).not.toContain(
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}"
+      )
       for (const task of ["tags:check", "fallow-projects:check"]) {
         expect(inputs(task)).toContain("!$TURBO_ROOT$/scratchpad/**/node_modules/**")
         expect(inputs(task)).toContain("$TURBO_ROOT$/**/.gitignore")

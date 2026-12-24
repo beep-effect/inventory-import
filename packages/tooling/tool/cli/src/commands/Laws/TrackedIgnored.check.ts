@@ -1,5 +1,5 @@
 /**
- * Git must track neither ignored files nor generated documentation examples.
+ * Git must track neither ignored files nor reserved build outputs.
  *
  * **Details**
  *
@@ -53,11 +53,11 @@ export const TrackedIgnoredFinding = S.TaggedUnion({
      * @category rendering
      */
     trackedIgnoredSentence: schema.match({
-      Clean: () => out("tracked-ignored:check OK  no ignored file or generated example is tracked"),
+      Clean: () => out("tracked-ignored:check OK  no ignored file or reserved build output is tracked"),
       Refused: () =>
         err(
-          "tracked-ignored:check FAIL  an ignored file or generated example is tracked. Stop tracking it with git rm --cached <file>. " +
-            "The file stays on disk. Keep source files outside test/doc-examples and remove any ignore rule that hides them."
+          "tracked-ignored:check FAIL  an ignored file or reserved build output is tracked. Stop tracking it with git rm --cached <file>. " +
+            "The file stays on disk. Move source files out of generated test, documentation and cache paths and remove any ignore rule that hides them."
         ),
       At: ({ file }) => err(`  ${file}`)
     })
@@ -141,7 +141,7 @@ export declare namespace TrackedIgnoredFinding {
 }
 
 /**
- * Ask Git for tracked files covered by ignore rules or reserved for generated examples.
+ * Ask Git for tracked files covered by ignore rules or reserved for build outputs.
  *
  * @category programs
  */
@@ -151,14 +151,18 @@ export const trackedIgnored = Effect.fn("TrackedIgnored.trackedIgnored")(functio
   Repo
 > {
   const repo = yield* Repo
-  // Cached laws omit generated examples even if a checkout changes its ignore rules.
+  // Cached laws omit reserved outputs even if a checkout changes its ignore rules.
   const answer = yield* repo.run("git", [
     "ls-files",
     "-z",
     "--cached",
     "--ignored",
     "--exclude-standard",
-    "--exclude=**/test/doc-examples/**"
+    "--exclude=**/test/doc-examples/**",
+    "--exclude=**/test/Encoded.types.test.ts",
+    "--exclude=**/.data/docs/**",
+    "--exclude=**/.turbo/**",
+    "--exclude=/.fallow/cache/**"
   ])
   if (answer.code !== 0) {
     const said = yield* readLine(answer.stderr)

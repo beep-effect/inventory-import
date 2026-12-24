@@ -34,17 +34,23 @@ describe("laws tracked-ignored", () => {
       )
       expect(report.failed).toBe(false)
       expect(printed(report)).toEqual([
-        "out: tracked-ignored:check OK  no ignored file or generated example is tracked"
+        "out: tracked-ignored:check OK  no ignored file or reserved build output is tracked"
       ])
     })
   )
 
-  it.effect.each(["**/test/doc-examples/\n", ""])(
-    "refuses a tracked example with ignore rules %j",
-    Effect.fnUntraced(function* (rules): Effect.fn.Return<void, RepoError> {
-      const file = "packages/a/test/doc-examples/nested/Example.1.ts"
+  it.effect.each([
+    "packages/a/test/doc-examples/nested/Example.1.ts",
+    "packages/a/test/Encoded.types.test.ts",
+    "packages/a/.data/docs/model.json",
+    ".data/docs/workspace.sha256",
+    ".fallow/cache/dupes-tokens-v36/.gitignore",
+    "packages/a/.turbo/turbo-check.log"
+  ])(
+    "refuses the reserved output %s even without ignore rules",
+    Effect.fnUntraced(function* (file): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(
-        { ".gitignore": rules, [file]: "export const example = 1" },
+        { ".gitignore": "", [file]: "" },
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
@@ -74,7 +80,7 @@ describe("laws tracked-ignored", () => {
       )
       expect(report.failed).toBe(true)
       expect(printed(report)[0]).toContain(
-        "tracked-ignored:check FAIL  an ignored file or generated example is tracked"
+        "tracked-ignored:check FAIL  an ignored file or reserved build output is tracked"
       )
       expect(printed(report)[0]).toContain("git rm --cached <file>")
       expect(printed(report)[1]).toBe("err:   packages/a/test/Encoded.types.test.ts")
