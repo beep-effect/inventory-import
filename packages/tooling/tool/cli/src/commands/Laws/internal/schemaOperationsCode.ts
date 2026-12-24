@@ -117,7 +117,7 @@ const isProofGuard = (input: {
   )
     return false
   const proof = Str.match(
-    /\/packages\/patches\/test\/alchemy-domain\/(03-a-schemas-own-guards|09-utc-day-and-kernel-id)\/[^/]+\.aggregate\.ts$/
+    /\/packages\/patches\/test\/alchemy-symbolic\/(03-a-schemas-own-guards|09-utc-day-and-kernel-id)\/[^/]+\.aggregate\.ts$/
   )(source.fileName)
   if (O.isNone(proof)) return false
   const annotation = Str.slice(operand.getFullStart(), operand.getStart(source))(source.text)

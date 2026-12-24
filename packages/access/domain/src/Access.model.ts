@@ -95,8 +95,7 @@ export class Access extends Domain.Model(
 /**
  * The host supplies three ports. {@link MemberRows} writes through {@link MemberRowStore}, {@link People} reads
  * through {@link PeopleList}, and {@link AuditTrail} reads through {@link AuditTrailStore}. The model supplies
- * its own aggregates and decisions. The remaining HTTP handlers use `AccessPorts` in `Access.ports.ts`,
- * checked by `handlersOf`.
+ * its own aggregates and decisions. The site provides the stores for unfounded organizations at its HTTP endpoints.
  *
  * @category services
  */

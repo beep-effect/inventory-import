@@ -9,7 +9,7 @@ import * as O from "effect/Option"
 
 import type * as Workers from "@distilled.cloud/cloudflare/workers"
 
-type Bindings = Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList
+type Bindings = Workers.WorkersBindingsOutput
 
 const siteKeyName = "AUTH_TURNSTILE_SITE_KEY"
 const secretName = "AUTH_TURNSTILE_SECRET"

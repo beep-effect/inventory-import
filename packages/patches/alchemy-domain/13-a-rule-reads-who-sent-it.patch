@@ -1,0 +1,133 @@
+Package: @alchemy.run/domain
+Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
+Upstream: https://github.com/alchemy-run/alchemy/pull/4538
+Why: Since that change a transition may not read the request's context, so a rule that asks who sent the command does
+  not type-check, and the real rule is run without that context: it dies on a missing service, and a rule the code
+  breaks is no longer shown broken. Our rules of tenancy and role (a viewer does nothing, only its own organization
+  takes a call) ask `CurrentActor`, and our events do not all record what those rules need. With this a transition
+  reads what its command's middleware provides, as before.
+Remove-when: Our rules read who sent a command from the events that record it.
+Test: test/alchemy-domain/13-a-rule-reads-who-sent-it/RuleReadsSender.test.ts
+
+diff --git a/lib/Aggregate.d.ts b/lib/Aggregate.d.ts
+index 262bc47..b9f570a 100644
+--- a/lib/Aggregate.d.ts
++++ b/lib/Aggregate.d.ts
+@@ -150,7 +150,7 @@ export interface Definition<Id extends IdSchema, S extends Schema.Top, C extends
+      * break one.
+      */
+     readonly transitions?: {
+-        readonly [name: string]: (step: Transition<S["Type"], InstanceOf<C[number]>, InstanceOf<E>>) => boolean | Effect.Effect<boolean>;
++        readonly [name: string]: (step: Transition<S["Type"], InstanceOf<C[number]>, InstanceOf<E>>) => boolean | Effect.Effect<boolean, never, Command.ContextOf<C[number]>>;
+     };
+     /**
+      * Every command this aggregate handles, each declaring the events it
+diff --git a/lib/Decision.d.ts b/lib/Decision.d.ts
+index 8806547..c251fb2 100644
+--- a/lib/Decision.d.ts
++++ b/lib/Decision.d.ts
+@@ -135,7 +135,7 @@ export type Definition<C extends Command.Any, R extends Reads> = {
+      * `Prove.decision` proves that `decide` can't break one.
+      */
+     readonly transitions?: {
+-        readonly [name: string]: (step: Transition<StatesOf<R>, InstanceOf<C>, InstanceOf<C["events"][number]>>) => boolean | Effect.Effect<boolean>;
++        readonly [name: string]: (step: Transition<StatesOf<R>, InstanceOf<C>, InstanceOf<C["events"][number]>>) => boolean | Effect.Effect<boolean, never, Command.ContextOf<C>>;
+     };
+ } & (C["reply"] extends Schema.Top ? {
+     /** The command's reply, from each instance's state after the events. */
+@@ -261,7 +261,7 @@ export interface AnyDefinition {
+     readonly keyOf: (command: any) => Keys | Effect.Effect<Keys, never, any>;
+     readonly decide: (reads: any, command: any, context: DecideContext) => unknown;
+     readonly transitions?: {
+-        readonly [name: string]: (step: any) => boolean | Effect.Effect<boolean>;
++        readonly [name: string]: (step: any) => boolean | Effect.Effect<boolean, never, any>;
+     } | undefined;
+     readonly reply?: ((states: any, events: ReadonlyArray<any>) => unknown) | undefined;
+ }
+diff --git a/lib/Prove/internal/Check.js b/lib/Prove/internal/Check.js
+index 45b2947..3281f3c 100644
+--- a/lib/Prove/internal/Check.js
++++ b/lib/Prove/internal/Check.js
+@@ -36,7 +36,9 @@ export const rules = (aggregate) => {
+                     command: moved.command,
+                     events: moved.events,
+                 });
+-                return Effect.isEffect(made) ? Effect.runSync(made) : made;
++                return Effect.isEffect(made)
++                    ? Effect.runSync(Effect.provideContext(made, moved.context))
++                    : made;
+             },
+         ])),
+     };
+@@ -302,7 +304,9 @@ export const transition = (decision, name) => ({
+             command: moved.command,
+             events: moved.ran.events,
+         });
+-        return Effect.isEffect(made) ? Effect.runSync(made) : made;
++        return Effect.isEffect(made)
++            ? Effect.runSync(Effect.provideContext(made, moved.context))
++            : made;
+     },
+ });
+ /**
+diff --git a/src/Aggregate.ts b/src/Aggregate.ts
+index f930ddb..956f13d 100644
+--- a/src/Aggregate.ts
++++ b/src/Aggregate.ts
+@@ -179,7 +179,7 @@ export interface Definition<
+   readonly transitions?: {
+     readonly [name: string]: (
+       step: Transition<S["Type"], InstanceOf<C[number]>, InstanceOf<E>>,
+-    ) => boolean | Effect.Effect<boolean>;
++    ) => boolean | Effect.Effect<boolean, never, Command.ContextOf<C[number]>>;
+   };
+   /**
+    * Every command this aggregate handles, each declaring the events it
+diff --git a/src/Decision.ts b/src/Decision.ts
+index e4ecdf4..e650637 100644
+--- a/src/Decision.ts
++++ b/src/Decision.ts
+@@ -183,7 +183,7 @@ export type Definition<C extends Command.Any, R extends Reads> = {
+   readonly transitions?: {
+     readonly [name: string]: (
+       step: Transition<StatesOf<R>, InstanceOf<C>, InstanceOf<C["events"][number]>>,
+-    ) => boolean | Effect.Effect<boolean>;
++    ) => boolean | Effect.Effect<boolean, never, Command.ContextOf<C>>;
+   };
+ } & (C["reply"] extends Schema.Top
+   ? {
+@@ -486,7 +486,7 @@ export interface AnyDefinition {
+   readonly keyOf: (command: any) => Keys | Effect.Effect<Keys, never, any>;
+   readonly decide: (reads: any, command: any, context: DecideContext) => unknown;
+   readonly transitions?:
+-    | { readonly [name: string]: (step: any) => boolean | Effect.Effect<boolean> }
++    | { readonly [name: string]: (step: any) => boolean | Effect.Effect<boolean, never, any> }
+     | undefined;
+   readonly reply?: ((states: any, events: ReadonlyArray<any>) => unknown) | undefined;
+ }
+diff --git a/src/Prove/internal/Check.ts b/src/Prove/internal/Check.ts
+index cab3572..175f247 100644
+--- a/src/Prove/internal/Check.ts
++++ b/src/Prove/internal/Check.ts
+@@ -127,7 +127,9 @@ export const rules = (aggregate: Aggregate.Any): Readonly<Record<string, Kept["h
+             command: moved.command,
+             events: moved.events,
+           });
+-          return Effect.isEffect(made) ? Effect.runSync(made) : made;
++          return Effect.isEffect(made)
++            ? Effect.runSync(Effect.provideContext(made, moved.context))
++            : made;
+         },
+       ]),
+     ),
+@@ -522,7 +524,9 @@ export const transition = (decision: Decision.Any, name: string): DecisionKept =
+       command: moved.command,
+       events: moved.ran.events,
+     });
+-    return Effect.isEffect(made) ? Effect.runSync(made) : made;
++    return Effect.isEffect(made)
++      ? Effect.runSync(Effect.provideContext(made, moved.context))
++      : made;
+   },
+ });
+ 

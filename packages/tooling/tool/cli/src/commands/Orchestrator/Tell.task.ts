@@ -5,9 +5,11 @@
  *
  * **Details**
  *
- * Must not break: only the machine the role's holder runs on tells, so one red job reaches its owner once however
- * many machines run the timer; this machine's name is the one `ThreadStart` starts threads on. The owner is found by `routeOf`, the rule `orchestrator route` and the sweep use, and
- * reached by `ThreadSend`, the send the sweep's delivery uses: there is one way to reach an owner. A pass makes one
+ * Must not break: only the holder's machine tells, however many machines run the timer. The same `routeOf` rule
+ * finds owners for this pass, `orchestrator route` and the sweep. Before spending a log read, check each distinct
+ * owner once per pass through `ThreadSend`. If any owner is waiting or
+ * cannot be checked, defer the whole pull request. Its jobs can age out untold. Each send rechecks both the pull
+ * request and the receiving thread. Each lookup has its own deadline. To find jobs a pass makes one paged
  * GraphQL query, reads the quota (no call) and at most `TELL_LOG_READS` logs, and for each log whose refusal names no
  * file, that job's annotations: one more call.
  *
@@ -21,11 +23,12 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import type { RepoError } from "../../Cli.errors.ts"
+import { RepoError } from "../../Cli.errors.ts"
+import { MergeGitHub } from "../Pr/MergeGitHub.service.ts"
 import { findFooter } from "../Pr/Provenance.rules.ts"
-import type { RoleRecord } from "./Role.schema.ts"
 import { RoleStore } from "./RoleStore.service.ts"
 import { routeOf } from "./Route.rules.ts"
+import type { RouteFinding } from "./Route.schema.ts"
 import { ownerWords } from "./Sweep.rules.ts"
 import {
   namesNoPlace,
@@ -40,6 +43,7 @@ import {
 import type { FailedJob, JobAnnotation, TellPull, ToldJob } from "./Tell.schema.ts"
 import { OrchestratorTell, TellDelivery } from "./Tell.schema.ts"
 import { TellGitHub } from "./TellGitHub.service.ts"
+import { tellLookup } from "./TellLookup.task.ts"
 import { ThreadSend } from "./ThreadSend.service.ts"
 import { ThreadStart } from "./ThreadStart.service.ts"
 import { ToldRecord } from "./ToldRecord.service.ts"
@@ -66,13 +70,13 @@ const toldJob = Effect.fn("Orchestrator.toldJob")(function* (
 const deliver = Effect.fn("Orchestrator.deliverTell")(function* (ask: {
   readonly pull: TellPull
   readonly jobs: ReadonlyArray<ToldJob>
-  readonly record: Result.Result<O.Option<RoleRecord>, string>
+  readonly findings: ReadonlyArray<RouteFinding>
+  readonly reached: ReadonlyArray<string>
   readonly dryRun: boolean
-}): Effect.fn.Return<ReadonlyArray<TellDelivery>, never, ThreadSend> {
+}): Effect.fn.Return<ReadonlyArray<TellDelivery>, never, ThreadSend | MergeGitHub> {
   const threads = yield* ThreadSend
   const ids = A.map(ask.jobs, (told) => told.job.jobId)
-  const findings = routeOf({ number: ask.pull.number, place: findFooter(ask.pull.body), record: ask.record })
-  const reached = reachedThreads(findings)
+  const { findings, reached } = ask
   if (A.isReadonlyArrayEmpty(reached)) {
     return A.of(TellDelivery.cases.Unreachable.make({ pull: ask.pull.number, jobs: ids, owner: ownerWords(findings) }))
   }
@@ -82,16 +86,35 @@ const deliver = Effect.fn("Orchestrator.deliverTell")(function* (ask: {
       TellDelivery.cases.Drafted.make({ pull: ask.pull.number, threadId, jobs: ids, message })
     )
   }
+  const github = yield* MergeGitHub
   return yield* Effect.forEach(
     reached,
-    (threadId) =>
-      threads.steer(ThreadPost.make({ threadId, message })).pipe(
+    Effect.fnUntraced(function* (threadId: string): Effect.fn.Return<TellDelivery, never, never> {
+      const fields = { pull: ask.pull.number, threadId, jobs: ids }
+      const target = yield* tellLookup({
+        read: github.target(fields.pull),
+        timedOut: (seconds) =>
+          RepoError.make({
+            path: "gh",
+            message: `pull request lookup timed out after ${seconds} seconds`
+          })
+      }).pipe(Effect.result)
+      if (Result.isFailure(target)) {
+        return TellDelivery.cases.SendFailed.make({ ...fields, said: target.failure.message })
+      }
+      if (!target.success.open) {
+        return TellDelivery.cases.Skipped.make({ ...fields, said: "the pull request closed or merged" })
+      }
+      if (!A.every(ask.jobs, (job) => Str.Equivalence(job.job.head, target.success.head))) {
+        return TellDelivery.cases.Skipped.make({ ...fields, said: "the pull request head changed" })
+      }
+      return yield* threads.steer(ThreadPost.make({ threadId, message })).pipe(
         Effect.match({
-          onFailure: (failed) =>
-            TellDelivery.cases.SendFailed.make({ pull: ask.pull.number, threadId, jobs: ids, said: failed.said }),
-          onSuccess: () => TellDelivery.cases.Sent.make({ pull: ask.pull.number, threadId, jobs: ids })
+          onFailure: (failed) => TellDelivery.cases.SendFailed.make({ ...fields, said: failed.said }),
+          onSuccess: () => TellDelivery.cases.Sent.make(fields)
         })
-      ),
+      )
+    }),
     { concurrency: 1 }
   )
 })
@@ -105,7 +128,11 @@ const deliver = Effect.fn("Orchestrator.deliverTell")(function* (ask: {
  */
 export const orchestratorTell = Effect.fn("Orchestrator.tell")(function* (ask: {
   readonly dryRun: boolean
-}): Effect.fn.Return<OrchestratorTell, RepoError, TellGitHub | RoleStore | ThreadSend | ThreadStart | ToldRecord> {
+}): Effect.fn.Return<
+  OrchestratorTell,
+  RepoError,
+  TellGitHub | RoleStore | ThreadSend | MergeGitHub | ThreadStart | ToldRecord
+> {
   const store = yield* RoleStore
   const tip = yield* Effect.result(store.read)
   if (Result.isFailure(tip)) return OrchestratorTell.cases.RecordUnread.make({ said: tip.failure.said })
@@ -122,22 +149,57 @@ export const orchestratorTell = Effect.fn("Orchestrator.tell")(function* (ask: {
   const kept = yield* record.read
   const pulls = yield* github.failedJobs
   const fresh = newJobs({ pulls, told: kept, now: at })
+  const routes = A.map(
+    A.filter(pulls, (pull) => A.some(fresh, (job) => job.pull === pull.number)),
+    (pull) => {
+      const findings = routeOf({ number: pull.number, place: findFooter(pull.body), record: Result.succeed(current) })
+      return { pull, findings, reached: reachedThreads(findings) }
+    }
+  )
+  const threads = yield* ThreadSend
+  const checks = yield* Effect.forEach(
+    A.dedupe(A.flatMap(routes, (route) => route.reached)),
+    (threadId) =>
+      threads.checkReady(threadId).pipe(
+        Effect.match({
+          onFailure: (failed) => O.some({ threadId, said: failed.said }),
+          onSuccess: () => O.none()
+        })
+      ),
+    { concurrency: 4 }
+  )
+  const blocked = A.getSomes(checks)
+  const deferred = A.flatMap(routes, ({ pull, reached }) =>
+    A.map(
+      A.filter(blocked, (failure) => A.contains(reached, failure.threadId)),
+      ({ threadId, said }) =>
+        TellDelivery.cases.SendFailed.make({
+          pull: pull.number,
+          threadId,
+          jobs: A.map(
+            A.filter(fresh, (job) => job.pull === pull.number),
+            (job) => job.jobId
+          ),
+          said: `Deferred the whole pull request because ${said}`
+        })
+    )
+  )
+  const eligible = A.filter(fresh, (job) => !A.some(deferred, (failure) => failure.pull === job.pull))
   const quota = yield* github.coreQuota
-  const read = A.take(fresh, readsAllowed({ wanted: A.length(fresh), quota }))
+  const read = A.take(eligible, readsAllowed({ wanted: A.length(eligible), quota }))
   const cut = yield* Effect.forEach(read, toldJob, { concurrency: 1 })
   const told = A.getSomes(cut)
   const deliveries = yield* Effect.forEach(
-    A.filter(pulls, (pull) => A.some(told, (job) => job.job.pull === pull.number)),
-    (pull) =>
+    A.filter(routes, ({ pull }) => A.some(told, (job) => job.job.pull === pull.number)),
+    (route) =>
       deliver({
-        pull,
-        jobs: A.filter(told, (job) => job.job.pull === pull.number),
-        record: Result.succeed(current),
+        ...route,
+        jobs: A.filter(told, (job) => job.job.pull === route.pull.number),
         dryRun: ask.dryRun
       }),
     { concurrency: 1 }
   )
-  const all = A.flatten(deliveries)
+  const all = A.appendAll(deferred, A.flatten(deliveries))
   const toldAt = yield* DateTime.now
   if (!ask.dryRun) {
     yield* record.write(recordAfter({ kept, jobs: A.map(told, (job) => job.job), deliveries: all, now: toldAt }))

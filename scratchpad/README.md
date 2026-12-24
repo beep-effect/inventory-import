@@ -24,6 +24,9 @@ Both archives retain the installed Apache-2.0 license, README, source and compil
 [Alchemy commit f57a919](https://github.com/alchemy-run/alchemy/tree/f57a9198a1821fbcd70e72e7d57cd55e1f58e253/packages).
 The recovered source directories matched that commit byte for byte. In each package manifest,
 temporary sibling URLs became npm versions 2.0.0-beta.88 for Alchemy and 1.0.0-rc.23 for Distilled.
+The `overrides` in `package.json` then move Distilled to the version the application's Alchemy pin
+carries, because the type check refuses two versions of one package. When a repin moves Distilled, set
+the same version there and run `bun install` in this directory.
 The lockfile records the resolved packages. The archives use sorted paths, numeric owner and group
 zero, the Unix epoch for modification times and gzip without a timestamp.
 

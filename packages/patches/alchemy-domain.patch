@@ -1,1214 +1,5 @@
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-6f7c0aa.tgz
-Upstream: https://github.com/alchemy-run/alchemy/issues/3858
-Why: When a decision's `keyOf` builds an instance's id from two fields (`${cmd.importId}/${cmd.row}`), the prover
-  replays the solver's answer under an empty id, on a stream the real `keyOf` never reads. A rule the decision
-  breaks then comes back "not proved", with no state to look at, and one it keeps comes back "read wrongly", since
-  the real code checked on the empty id does something else. With this the first comes back "violated", with the
-  state, the command and the events, and the second "proved".
-Remove-when: The library reads a computed id back with the inputs. `bun run beep patches prove` then says this
-  patch's test passes without it.
-Test: test/alchemy-domain/01-computed-instance-id/ComputedInstanceId.test.ts
-
-diff --git a/lib/Prove/internal/Check.js b/lib/Prove/internal/Check.js
-index a18a63c..e73e7f7 100644
---- a/lib/Prove/internal/Check.js
-+++ b/lib/Prove/internal/Check.js
-@@ -552,9 +552,9 @@ const inOrder = (run, build) => Effect.gen(function* () {
-  */
- export const check = (solver, aggregate, kept, run, inputs, condition) => judged(solver, run, condition, (model) => replay(aggregate, kept, run, inputs, model));
- /** Whether `condition` can be false on a path: a counterexample counts only when `replay` confirms it. */
--const judged = (solver, run, condition, replay) => condition === "true"
-+const judged = (solver, run, condition, replay, reads = []) => condition === "true"
-     ? Effect.succeed({ _tag: "Proved" })
--    : solve(solver, run, condition).pipe(Effect.flatMap((answer) => answer._tag === "Unsat"
-+    : solve(solver, run, condition, reads).pipe(Effect.flatMap((answer) => answer._tag === "Unsat"
-         ? Effect.succeed({ _tag: "Proved" })
-         : answer._tag === "Unknown"
-             ? Effect.succeed({ _tag: "Unknown", reason: answer.reason })
-@@ -722,6 +722,9 @@ aggregates, run, step) {
-         ? (read.parts.find((part) => part.slot === index)?.state ?? step.slots[index].state)
-         : step.slots[index].state;
-     const outputs = new Map();
-+    // An id `keyOf` computes is a term of its own: read it back too, so the real run reads the instances the prover read.
-+    for (const slot of step.slots)
-+        computed(slot.id, outputs, run.lists);
-     if (read._tag === "Rejected")
-         computed(read.rejection, outputs, run.lists);
-     if (read._tag === "Changed") {
-@@ -827,5 +830,12 @@ aggregates, run, step) {
-  * A counterexample counts only when the real `decide` and `evolve`, run on
-  * it, break it too.
-  */
--export const checkDecision = (solver, decision, aggregates, kept, run, step, condition) => judged(solver, run, condition, (model) => replayDecision(decision, aggregates, kept, run, step, model));
-+export const checkDecision = (solver, decision, aggregates, kept, run, step, condition) => {
-+    // An id `keyOf` computes is a term of its own, not an input: read it back with the inputs,
-+    // so the replay names the stream the real `keyOf` reads.
-+    const ids = new Map();
-+    for (const slot of step.slots)
-+        computed(slot.id, ids);
-+    return judged(solver, run, condition, (model) => replayDecision(decision, aggregates, kept, run, step, model), [...ids.values()].filter((term) => !run.declarations.has(term.text)));
-+};
- //# sourceMappingURL=Check.js.map
-\ No newline at end of file
-diff --git a/src/Prove/internal/Check.ts b/src/Prove/internal/Check.ts
-index a54d4bf..4e97321 100644
---- a/src/Prove/internal/Check.ts
-+++ b/src/Prove/internal/Check.ts
-@@ -755,10 +755,12 @@ const judged = (
-   run: Run,
-   condition: string,
-   replay: (model: Model) => Effect.Effect<Verdict, Verdict>,
-+  /** Terms to read back with the inputs, for the replay. */
-+  reads: ReadonlyArray<Smt.Term> = [],
- ): Effect.Effect<Verdict, Smt.SolverError> =>
-   condition === "true"
-     ? Effect.succeed<Verdict>({ _tag: "Proved" })
--    : solve(solver, run, condition).pipe(
-+    : solve(solver, run, condition, reads).pipe(
-         Effect.flatMap((answer): Effect.Effect<Verdict> =>
-           answer._tag === "Unsat"
-             ? Effect.succeed({ _tag: "Proved" })
-@@ -1043,6 +1045,8 @@ export const agreeDecision = Effect.fn(function* (
-       ? (read.parts.find((part) => part.slot === index)?.state ?? step.slots[index]!.state)
-       : step.slots[index]!.state;
-   const outputs = new Map<string, Smt.Term>();
-+  // An id `keyOf` computes is a term of its own: read it back too, so the real run reads the instances the prover read.
-+  for (const slot of step.slots) computed(slot.id, outputs, run.lists);
-   if (read._tag === "Rejected") computed(read.rejection, outputs, run.lists);
-   if (read._tag === "Changed") {
-     for (const part of read.parts) computed(part.state, outputs, run.lists);
-@@ -1176,7 +1180,16 @@ export const checkDecision = (
-   run: Run,
-   step: DecisionStep,
-   condition: string,
--): Effect.Effect<Verdict, Smt.SolverError> =>
--  judged(solver, run, condition, (model) =>
--    replayDecision(decision, aggregates, kept, run, step, model),
-+): Effect.Effect<Verdict, Smt.SolverError> => {
-+  // An id `keyOf` computes is a term of its own, not an input: read it back with the inputs,
-+  // so the replay names the stream the real `keyOf` reads.
-+  const ids = new Map<string, Smt.Term>();
-+  for (const slot of step.slots) computed(slot.id, ids);
-+  return judged(
-+    solver,
-+    run,
-+    condition,
-+    (model) => replayDecision(decision, aggregates, kept, run, step, model),
-+    [...ids.values()].filter((term) => !run.declarations.has(term.text)),
-   );
-+};
-Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-6f7c0aa.tgz
-Upstream: https://github.com/alchemy-run/alchemy/issues/3862
-Why: The prover reads `X.make(...)` of an event or a rejection, `constTrue` and `constFalse`, and a tagged union's
-  `guards`, `isAnyOf`, `match` and `matchOrElse` itself, but not `Schema.is`: a `decide` or an `evolve` that asks
-  `Schema.is(X)(value)` ends its proof with "calls a schema, which the prover does not model". And it answers a guard
-  from what a value must fit, which is yes wherever it does not read the case's schema (a pattern, a check on a union),
-  and reads a union told by a number as matching no case, where the library finds the case under the number's text.
-  So the model would tell a case twice, once in its schema and once by hand, or prove a rule the real code breaks.
-  With this the prover reads `Schema.is` of a domain class (by its name, as the library tells a class) and of a plain
-  schema, a guard is `Schema.is` of its case, and where it cannot say exactly what a schema answers (a check it does
-  not read or does not apply, a tag that is not text, a value it cannot see into) it says so and proves nothing.
-Remove-when: The library's prover reads `Schema.is` and answers a guard exactly or not at all.
-  `bun run beep patches prove` then says this patch's test passes without it.
-Test: test/alchemy-domain/03-a-schemas-own-guards/SchemaGuards.test.ts
-
-diff --git a/lib/Prove/internal/Library.js b/lib/Prove/internal/Library.js
-index e2cc63d..b701ee1 100644
---- a/lib/Prove/internal/Library.js
-+++ b/lib/Prove/internal/Library.js
-@@ -1544,6 +1544,15 @@ export const make = (host) => {
-         ...rationals.models,
-         ...folds.models,
-         ...Schemas.make(kit).models,
-+        // `Schema.is(schema)`: a function of a value, which says whether the schema allows it. Written after the
-+        // library's own schema models, so this one, which also reads a domain class by its name, is the one used.
-+        "effect/Schema:is": ([schema], site) => {
-+            const made = schema && Known.real(schema);
-+            if (!schema || !made)
-+                return wrongArguments(site, "Schema.is");
-+            const name = `Schema.is(${nameOf(schema)})`;
-+            return Effect.succeed(native("Schema.is", ([value], at) => value ? isOf(made.value, name, value, at) : wrongArguments(at, "Schema.is")));
-+        },
-     };
-     /** Classes of the library other than `effect/Data`'s, each with what a class that extends it is. */
-     const extending = new WeakMap();
-@@ -1747,6 +1756,44 @@ export const make = (host) => {
-             return unseen();
-         }
-     };
-+    /** The name of an event's, a rejection's or a command's class: the library tells such a class by it. */
-+    const domainTag = (u) => {
-+        const cls = u;
-+        return typeof u === "function" &&
-+            DOMAIN.includes(cls.kind) &&
-+            typeof cls.tag === "string"
-+            ? cls.tag
-+            : undefined;
-+    };
-+    /** How a schema is named in a message: as the file names it, where the prover knows the name. */
-+    const nameOf = (schema) => schema._tag === "Host" ? schema.name : schema._tag === "Lib" ? schema.path.join(".") : "a schema";
-+    /**
-+     * Whether a value is one a schema allows, as `Schema.is` answers: a tagged
-+     * union's guard is `Schema.is` of its case. Where the prover cannot say what
-+     * it answers (a check it does not read or does not apply, a value it cannot
-+     * see into), the call is not read: it never answers yes for what it did not
-+     * read.
-+     */
-+    const isOf = (schema, name, value, site) => {
-+        const tag = domainTag(schema);
-+        if (tag !== undefined) {
-+            // An event, a rejection or a command the prover saw made is of the class with its name. The source is loaded
-+            // once for the prover and once by whoever asked for the proof, so one class can be two objects.
-+            const made = value._tag === "Obj" && value.brand !== undefined && DOMAIN.includes(value.brand.kind)
-+                ? domainTag(value.brand.cls)
-+                : undefined;
-+            if (made !== undefined)
-+                return Effect.succeed(Value.bool(made === tag));
-+            return PLAIN.includes(value._tag)
-+                ? Effect.succeed(Value.bool(false))
-+                : Effect.fail(Value.notTranslated(site, `asks ${name} of a value the prover did not see made`));
-+        }
-+        const ast = Symbolic.typeOf(schema);
-+        const formula = ast && Symbolic.decides(value, ast, host.current.run);
-+        return formula === undefined
-+            ? Effect.fail(Value.notTranslated(site, `asks ${name} of a value, where the prover does not read the schema or the value exactly`))
-+            : Effect.succeed(Compare.fromTruth(formula));
-+    };
-     /**
-      * `Status.guards`, `Status.isAnyOf`, `Status.match` and `Status.matchOrElse`
-      * of a tagged union: each reads the value's tag, and a guard also asks that
-@@ -1758,11 +1805,19 @@ export const make = (host) => {
-             return undefined;
-         const seen = (value) => value !== undefined && value._tag !== "Opaque" && value._tag !== "Applied";
-         /** Whether the value's tag is the one named, known or as a formula. */
--        const tagged = (value, tag, site) => value._tag !== "Obj" || (value.brand !== undefined && Brands.SEALED.has(value.brand.kind))
--            ? Effect.succeed(false)
--            : host
--                .equal(value.fields[union.tag] ?? Value.undef, Value.str(tag), site)
--                .pipe(Effect.flatMap((equal) => host.truth(equal, site)));
-+        const tagged = (value, tag, site) => {
-+            if (value._tag !== "Obj" || (value.brand !== undefined && Brands.SEALED.has(value.brand.kind)))
-+                return Effect.succeed(false);
-+            const held = value.fields[union.tag];
-+            const field = (held?._tag === "Pending" ? Symbolic.resolve(held, host.current.run) : held) ?? Value.undef;
-+            // The library finds a case under the text a tag turns into (`1` under "1"): the prover reads a tag that is
-+            // text, or not there, and no other.
-+            return field._tag === "Str" ||
-+                field._tag === "Undef" ||
-+                (field._tag === "Term" && field.term.sort === "String")
-+                ? host.equal(field, Value.str(tag), site).pipe(Effect.flatMap((equal) => host.truth(equal, site)))
-+                : Effect.fail(Value.notTranslated(site, "matches on a field the prover does not model"));
-+        };
-         /** The case's handler, called with the value: the first case whose tag the value has. */
-         const matching = (value, cases, orElse, what, site) => Effect.gen(function* () {
-             if (!seen(value) || cases?._tag !== "Obj")
-@@ -1782,18 +1837,17 @@ export const make = (host) => {
-             case "guards":
-                 return Value.obj(Object.fromEntries(Object.entries(union.cases).map(([tag, member]) => [
-                     tag,
--                    native(`${name}.guards.${tag}`, ([value], site) => {
--                        const ast = Symbolic.typeOf(member);
--                        return seen(value) && ast
--                            ? Effect.succeed(Compare.fromTruth(Symbolic.fits(value, ast, host.current.run)))
--                            : wrongArguments(site, `${name}.guards.${tag}`);
--                    }),
-+                    native(`${name}.guards.${tag}`, ([value], site) =>
-+                    // `Schema.is` of the whole case, not its tag alone.
-+                    seen(value)
-+                        ? isOf(member, `${name}.guards.${tag}`, value, site)
-+                        : wrongArguments(site, `${name}.guards.${tag}`)),
-                 ])));
-             case "isAnyOf":
-                 return native(`${name}.isAnyOf`, ([tags], site) => {
-                     const names = Kit.tagsOf(tags);
-                     return names === undefined
--                        ? wrongArguments(site, `${name}.isAnyOf`)
-+                        ? Effect.fail(Value.notTranslated(site, `${name}.isAnyOf is given cases the prover cannot see`))
-                         : Effect.succeed(native(`${name}.isAnyOf`, ([value], at) => seen(value)
-                             ? Effect.forEach(names, (tag) => tagged(value, tag, at)).pipe(
-                             // Each part is known, true, false or a formula: so is any of them.
-@@ -1897,6 +1951,10 @@ export const make = (host) => {
-         },
-     };
- };
-+/** The kinds of a domain class: what `Schema.is` of one tells by the class's name. */
-+const DOMAIN = ["Event", "Rejection", "Command"];
-+/** The values that are never an instance of a class: `Schema.is` of an event's class says no to each. */
-+const PLAIN = ["Num", "Big", "Str", "Bool", "Null", "Undef", "Term", "Arr", "List"];
- /** The functions of `effect/Array` that `effect/Chunk` has under the same name, doing the same. */
- const CHUNK = new Set([
-     "append",
-diff --git a/lib/Prove/internal/Symbolic.d.ts b/lib/Prove/internal/Symbolic.d.ts
-index 00b8a4e..f49a804 100644
---- a/lib/Prove/internal/Symbolic.d.ts
-+++ b/lib/Prove/internal/Symbolic.d.ts
-@@ -93,6 +93,17 @@ export declare const fits: (value: V, ast: SchemaAST.AST, run?: Run) => string;
-  * of the fields it is made from, and a schema's `make` of its value.
-  */
- export declare const fitAll: (values: ReadonlyArray<readonly [value: V | undefined, ast: SchemaAST.AST]>, run: Run) => string;
-+/**
-+ * Whether a value is one a schema allows, exactly: what `Schema.is` answers,
-+ * and so what a tagged union's guard answers of its case. `"true"` or
-+ * `"false"` where it is known, a formula of the inputs where they decide it,
-+ * and `undefined` where the prover cannot say exactly: a check it does not
-+ * read or does not apply, a kind of schema it does not model, a value it
-+ * cannot see into. Unlike `fits`, it never answers `true` for what it did not
-+ * read. A part this path already assumes of an input is true, so asking it of
-+ * an input the schema made adds no condition.
-+ */
-+export declare const decides: (value: V, ast: SchemaAST.AST, run?: Run) => string | undefined;
- /**
-  * Whether `fits` says exactly which values a schema allows: every part of it
-  * is one the prover reads, so a value fits when the formula holds and only then.
-diff --git a/lib/Prove/internal/Symbolic.js b/lib/Prove/internal/Symbolic.js
-index baad74e..330c3ec 100644
---- a/lib/Prove/internal/Symbolic.js
-+++ b/lib/Prove/internal/Symbolic.js
-@@ -800,6 +800,235 @@ export const partsOf = (ast) => {
-     const held = ast._tag === "Declaration" && isOption(ast) ? ast.typeParameters[0] : undefined;
-     return held ? { _tag: "Option", value: held } : { _tag: "Other" };
- };
-+/** Every part holds: `"false"` when one is known not to, `undefined` when one is not known and none is false. */
-+const allKnown = (parts) =>
-+  parts.includes("false")
-+    ? "false"
-+    : parts.includes(undefined)
-+      ? undefined
-+      : all(parts);
-+
-+/** One part holds: `"true"` when one is known to, `undefined` when one is not known and none is true. */
-+const anyKnown = (parts) =>
-+  parts.includes("true")
-+    ? "true"
-+    : parts.includes(undefined)
-+      ? undefined
-+      : any(parts);
-+
-+/** The values the prover sees into: of any other, what a schema says is not known. */
-+const SEEN = [
-+  "Num",
-+  "Big",
-+  "Str",
-+  "Bool",
-+  "Null",
-+  "Undef",
-+  "Term",
-+  "Obj",
-+  "Arr",
-+  "List",
-+  "Time",
-+];
-+
-+/** The objects whose fields are the real one's own keys: a struct reads them key by key. */
-+const KEYED = [undefined, "Data", "Event", "Rejection", "Command"];
-+
-+/**
-+ * Whether a value is one a schema allows, exactly: what `Schema.is` answers,
-+ * and so what a tagged union's guard answers of its case. `"true"` or
-+ * `"false"` where it is known, a formula of the inputs where they decide it,
-+ * and `undefined` where the prover cannot say exactly: a check it does not
-+ * read or does not apply, a kind of schema it does not model, a value it
-+ * cannot see into. Unlike `fits`, it never answers `true` for what it did not
-+ * read. A part this path already assumes of an input is true, so asking it of
-+ * an input the schema made adds no condition.
-+ */
-+export const decides = (value, ast, run) => {
-+  if (!SEEN.includes(value._tag)) return undefined;
-+  const checks = checksOf(ast);
-+  const sort = value._tag === "Term" ? value.term.sort : undefined;
-+  /** What the checks say of a term, without what this path assumes already. */
-+  const checked = (formulas) =>
-+    all(formulas.filter((formula) => run?.conditions.includes(formula) !== true));
-+  /** Whether a property's field is one its schema allows: a key that is not written is refused unless it may be left out. */
-+  const property = (signature, held) => {
-+    if (held?._tag === "Pending") {
-+      // A field no code looked at is the one the input held: it fits where it came from.
-+      if (
-+        alike(held.ast, signature.type) &&
-+        (!held.optional || isOptional(signature.type))
-+      )
-+        return "true";
-+      if (!run) return undefined;
-+      return property(signature, resolve(held, run));
-+    }
-+    // One that may be `undefined` must still be written.
-+    return held === undefined
-+      ? isOptional(signature.type)
-+        ? "true"
-+        : "false"
-+      : decides(held, signature.type, run);
-+  };
-+  const shape = () => {
-+    switch (ast._tag) {
-+      case "Unknown":
-+      case "Any":
-+      // `Schema.is(Schema.Void)` allows every value.
-+      case "Void":
-+        return "true";
-+      case "Never":
-+        return "false";
-+      case "String":
-+        if (value._tag === "Str") return String(long(checks, value.value.length));
-+        return value._tag === "Term" && sort === "String"
-+          ? checked(checkFormulas(checks, "String", value.term.text))
-+          : "false";
-+      // A pattern, which the prover does not read: it refuses only what is no text.
-+      case "TemplateLiteral":
-+        return value._tag === "Str" || sort === "String" ? undefined : "false";
-+      case "BigInt":
-+        if (value._tag === "Big") return String(passes(checks, value.value));
-+        return value._tag === "Term" && value.big === true
-+          ? checked(checkFormulas(checks, "Int", value.term.text))
-+          : "false";
-+      case "Number":
-+        // `NaN` and the infinities pass or not by `isFinite`, which is not kept apart.
-+        if (value._tag === "Num")
-+          return Number.isFinite(value.value)
-+            ? String(
-+                passes(checks, value.value) &&
-+                  (!checks.integer || Number.isSafeInteger(value.value)),
-+              )
-+            : undefined;
-+        if (value._tag !== "Term" || value.big === true || (sort !== "Int" && sort !== "Real"))
-+          return "false";
-+        // JavaScript rounds a division: what its checks say of it is not what they say of the term.
-+        if (value.quotient !== undefined) return undefined;
-+        return checked([
-+          // `isInt` is `Number.isSafeInteger`: whole, and no further from nought than 2^53 - 1. A whole number the
-+          // solver holds is taken to be that near (the prover's stated assumption); any other number is asked.
-+          ...(checks.integer && sort === "Real"
-+            ? [
-+                `(is_int ${value.term.text})`,
-+                `(>= ${value.term.text} ${literal("Real", -Number.MAX_SAFE_INTEGER)})`,
-+                `(<= ${value.term.text} ${literal("Real", Number.MAX_SAFE_INTEGER)})`,
-+              ]
-+            : []),
-+          ...checkFormulas(checks, sort, value.term.text),
-+        ]);
-+      case "Boolean":
-+        return String(value._tag === "Bool" || sort === "Bool");
-+      case "Null":
-+        return String(value._tag === "Null");
-+      case "Undefined":
-+        return String(value._tag === "Undef");
-+      case "Literal": {
-+        const literal = ast.literal;
-+        if (typeof literal === "bigint") {
-+          if (value._tag === "Big") return String(value.value === literal);
-+          return value._tag === "Term" && value.big === true
-+            ? `(= ${value.term.text} ${Smt.big(literal).text})`
-+            : "false";
-+        }
-+        if (value._tag === "Str" || value._tag === "Num" || value._tag === "Bool")
-+          return String(value.value === literal);
-+        if (value._tag !== "Term" || value.big === true) return "false";
-+        // JavaScript rounds a division: whether it is the literal is not what the solver's quotient says.
-+        if (value.quotient !== undefined && typeof literal === "number") return undefined;
-+        const term =
-+          typeof literal === "string" && sort === "String"
-+            ? Smt.string(literal)
-+            : typeof literal === "boolean" && sort === "Bool"
-+              ? Smt.bool(literal)
-+              : typeof literal === "number" && sort === "Int" && Number.isInteger(literal)
-+                ? Smt.int(literal)
-+                : typeof literal === "number" && sort === "Real"
-+                  ? Smt.real(literal)
-+                  : undefined;
-+        return term ? `(= ${value.term.text} ${term.text})` : "false";
-+      }
-+      case "Objects": {
-+        if (ast.indexSignatures.length > 0) return undefined;
-+        if (value._tag === "Null" || value._tag === "Undef") return "false";
-+        if (value._tag !== "Obj")
-+          // A struct with no key allows everything but `null` and `undefined`; one with a key refuses what is no
-+          // object, and reads an array or a moment key by key, which the prover does not.
-+          return ast.propertySignatures.length > 0 &&
-+            (value._tag === "Str" ||
-+              value._tag === "Num" ||
-+              value._tag === "Big" ||
-+              value._tag === "Bool" ||
-+              value._tag === "Term")
-+            ? "false"
-+            : undefined;
-+        if (!KEYED.includes(value.brand?.kind)) return undefined;
-+        return allKnown(
-+          ast.propertySignatures.map((signature) =>
-+            property(signature, value.fields[String(signature.name)]),
-+          ),
-+        );
-+      }
-+      case "Arrays": {
-+        if (ast.rest.length > 1 || ast.elements.some(isOptional)) return undefined;
-+        // A list no code looked at is the one the input held: it fits where it came from.
-+        if (value._tag === "List" && value.ast === ast) return "true";
-+        if (value._tag === "List" && !run) return undefined;
-+        const list = value._tag === "List" && run ? force(value, run) : value;
-+        if (list._tag !== "Arr") return "false";
-+        if (!long(checks, list.items.length)) return "false";
-+        if (list.items.length < ast.elements.length) return "false";
-+        if (list.items.length > ast.elements.length && ast.rest.length === 0) return "false";
-+        return allKnown(
-+          list.items.map((item, index) => {
-+            const member = ast.elements[index] ?? ast.rest[0];
-+            return member === undefined ? "true" : decides(item, member, run);
-+          }),
-+        );
-+      }
-+      case "Union":
-+        return anyKnown(ast.types.map((member) => decides(value, member, run)));
-+      case "Declaration": {
-+        if (isDecimal(ast)) {
-+          const decimal = Brands.decimalOf(value);
-+          if (!decimal) return "false";
-+          return Brands.isKnown(decimal)
-+            ? String(within(checks, decimal))
-+            : checked(checkFormulas(checks, "Real", decimal.text));
-+        }
-+        if (isOption(ast) && ast.typeParameters[0]) {
-+          const option = Value.optionOf(value);
-+          if (!option) return "false";
-+          return option._tag === "None"
-+            ? "true"
-+            : decides(option.value, ast.typeParameters[0], run);
-+        }
-+        return representationOf(ast.annotations)?.id === `${ID}DateTimeUtc` &&
-+          value._tag === "Time"
-+          ? "true"
-+          : undefined;
-+      }
-+      default:
-+        return undefined;
-+    }
-+  };
-+  const shaped = shape();
-+  // The kinds whose case above applies the checks `checksOf` reads. On any other kind (a union, a struct, a
-+  // literal) a check is one the prover does not apply, so it must not be passed over as if it held.
-+  const applied =
-+    ast._tag === "String" ||
-+    ast._tag === "Number" ||
-+    ast._tag === "BigInt" ||
-+    ast._tag === "Arrays" ||
-+    isDecimal(ast);
-+  const passedOver = !applied && (ast.checks?.length ?? 0) > 0;
-+  // A value of another shape is refused whatever a check the prover does not read would say.
-+  return shaped === "false"
-+    ? "false"
-+    : checks.unread.length > 0 || passedOver
-+      ? undefined
-+      : shaped;
-+};
- const isUnbuildable = (u) => typeof u === "object" && u !== null && u._tag === "Unbuildable";
- const fallback = (sort) => sort === "String" ? "" : sort === "Bool" ? false : 0;
- /**
-diff --git a/src/Prove/internal/Library.ts b/src/Prove/internal/Library.ts
-index 660eceb..62b5230 100644
---- a/src/Prove/internal/Library.ts
-+++ b/src/Prove/internal/Library.ts
-@@ -2359,6 +2359,18 @@ export const make = (host: Host) => {
-     ...rationals.models,
-     ...folds.models,
-     ...Schemas.make(kit).models,
-+    // `Schema.is(schema)`: a function of a value, which says whether the schema allows it. Written after the
-+    // library's own schema models, so this one, which also reads a domain class by its name, is the one used.
-+    "effect/Schema:is": ([schema], site) => {
-+      const made = schema && Known.real(schema);
-+      if (!schema || !made) return wrongArguments(site, "Schema.is");
-+      const name = `Schema.is(${nameOf(schema)})`;
-+      return Effect.succeed(
-+        native("Schema.is", ([value], at) =>
-+          value ? isOf(made.value, name, value, at) : wrongArguments(at, "Schema.is"),
-+        ),
-+      );
-+    },
-   };
-   /** Classes of the library other than `effect/Data`'s, each with what a class that extends it is. */
-   const extending = new WeakMap<object, (name: string) => V>();
-@@ -2605,6 +2617,53 @@ export const make = (host: Host) => {
-     }
-   };
- 
-+  /** The name of an event's, a rejection's or a command's class: the library tells such a class by it. */
-+  const domainTag = (u: unknown): string | undefined => {
-+    const cls = u as { readonly kind?: unknown; readonly tag?: unknown };
-+    return typeof u === "function" &&
-+      (DOMAIN as ReadonlyArray<unknown>).includes(cls.kind) &&
-+      typeof cls.tag === "string"
-+      ? cls.tag
-+      : undefined;
-+  };
-+
-+  /** How a schema is named in a message: as the file names it, where the prover knows the name. */
-+  const nameOf = (schema: V): string =>
-+    schema._tag === "Host" ? schema.name : schema._tag === "Lib" ? schema.path.join(".") : "a schema";
-+
-+  /**
-+   * Whether a value is one a schema allows, as `Schema.is` answers: a tagged
-+   * union's guard is `Schema.is` of its case. Where the prover cannot say what
-+   * it answers (a check it does not read or does not apply, a value it cannot
-+   * see into), the call is not read: it never answers yes for what it did not
-+   * read.
-+   */
-+  const isOf = (schema: unknown, name: string, value: V, site: Site): Eval<V> => {
-+    const tag = domainTag(schema);
-+    if (tag !== undefined) {
-+      // An event, a rejection or a command the prover saw made is of the class with its name. The source is loaded
-+      // once for the prover and once by whoever asked for the proof, so one class can be two objects.
-+      const made =
-+        value._tag === "Obj" && value.brand !== undefined && DOMAIN.includes(value.brand.kind)
-+          ? domainTag(value.brand.cls)
-+          : undefined;
-+      if (made !== undefined) return Effect.succeed(Value.bool(made === tag));
-+      return PLAIN.includes(value._tag)
-+        ? Effect.succeed(Value.bool(false))
-+        : Effect.fail(Value.notTranslated(site, `asks ${name} of a value the prover did not see made`));
-+    }
-+    const ast = Symbolic.typeOf(schema);
-+    const formula = ast && Symbolic.decides(value, ast, host.current.run);
-+    return formula === undefined
-+      ? Effect.fail(
-+          Value.notTranslated(
-+            site,
-+            `asks ${name} of a value, where the prover does not read the schema or the value exactly`,
-+          ),
-+        )
-+      : Effect.succeed(Compare.fromTruth(formula));
-+  };
-+
-   /**
-    * `Status.guards`, `Status.isAnyOf`, `Status.match` and `Status.matchOrElse`
-    * of a tagged union: each reads the value's tag, and a guard also asks that
-@@ -2616,12 +2675,20 @@ export const make = (host: Host) => {
-     const seen = (value: V | undefined): value is V =>
-       value !== undefined && value._tag !== "Opaque" && value._tag !== "Applied";
-     /** Whether the value's tag is the one named, known or as a formula. */
--    const tagged = (value: V, tag: string, site: Site): Eval<boolean | string> =>
--      value._tag !== "Obj" || (value.brand !== undefined && Brands.SEALED.has(value.brand.kind))
--        ? Effect.succeed(false)
--        : host
--            .equal(value.fields[union.tag] ?? Value.undef, Value.str(tag), site)
--            .pipe(Effect.flatMap((equal) => host.truth(equal, site)));
-+    const tagged = (value: V, tag: string, site: Site): Eval<boolean | string> => {
-+      if (value._tag !== "Obj" || (value.brand !== undefined && Brands.SEALED.has(value.brand.kind)))
-+        return Effect.succeed(false);
-+      const held = value.fields[union.tag];
-+      const field =
-+        (held?._tag === "Pending" ? Symbolic.resolve(held, host.current.run) : held) ?? Value.undef;
-+      // The library finds a case under the text a tag turns into (`1` under "1"): the prover reads a tag that is
-+      // text, or not there, and no other.
-+      return field._tag === "Str" ||
-+        field._tag === "Undef" ||
-+        (field._tag === "Term" && field.term.sort === "String")
-+        ? host.equal(field, Value.str(tag), site).pipe(Effect.flatMap((equal) => host.truth(equal, site)))
-+        : Effect.fail(Value.notTranslated(site, "matches on a field the prover does not model"));
-+    };
-     /** The case's handler, called with the value: the first case whose tag the value has. */
-     const matching = (
-       value: V | undefined,
-@@ -2648,12 +2715,12 @@ export const make = (host: Host) => {
-           Object.fromEntries(
-             Object.entries(union.cases).map(([tag, member]) => [
-               tag,
--              native(`${name}.guards.${tag}`, ([value], site) => {
--                const ast = Symbolic.typeOf(member);
--                return seen(value) && ast
--                  ? Effect.succeed(Compare.fromTruth(Symbolic.fits(value, ast, host.current.run)))
--                  : wrongArguments(site, `${name}.guards.${tag}`);
--              }),
-+              native(`${name}.guards.${tag}`, ([value], site) =>
-+                // `Schema.is` of the whole case, not its tag alone.
-+                seen(value)
-+                  ? isOf(member, `${name}.guards.${tag}`, value, site)
-+                  : wrongArguments(site, `${name}.guards.${tag}`),
-+              ),
-             ]),
-           ),
-         );
-@@ -2661,7 +2728,7 @@ export const make = (host: Host) => {
-         return native(`${name}.isAnyOf`, ([tags], site) => {
-           const names = Kit.tagsOf(tags);
-           return names === undefined
--            ? wrongArguments(site, `${name}.isAnyOf`)
-+            ? Effect.fail(Value.notTranslated(site, `${name}.isAnyOf is given cases the prover cannot see`))
-             : Effect.succeed(
-                 native(`${name}.isAnyOf`, ([value], at) =>
-                   seen(value)
-@@ -2790,6 +2857,12 @@ export const make = (host: Host) => {
-   };
- };
- 
-+/** The kinds of a domain class: what `Schema.is` of one tells by the class's name. */
-+const DOMAIN: ReadonlyArray<string> = ["Event", "Rejection", "Command"];
-+
-+/** The values that are never an instance of a class: `Schema.is` of an event's class says no to each. */
-+const PLAIN: ReadonlyArray<V["_tag"]> = ["Num", "Big", "Str", "Bool", "Null", "Undef", "Term", "Arr", "List"];
-+
- /** The functions of `effect/Array` that `effect/Chunk` has under the same name, doing the same. */
- const CHUNK: ReadonlySet<string> = new Set([
-   "append",
-diff --git a/src/Prove/internal/Symbolic.ts b/src/Prove/internal/Symbolic.ts
-index f0fa77c..8da1040 100644
---- a/src/Prove/internal/Symbolic.ts
-+++ b/src/Prove/internal/Symbolic.ts
-@@ -913,6 +913,239 @@ export const partsOf = (
-   return held ? { _tag: "Option", value: held } : { _tag: "Other" };
- };
- 
-+/** Every part holds: `"false"` when one is known not to, `undefined` when one is not known and none is false. */
-+const allKnown = (parts: ReadonlyArray<string | undefined>): string | undefined =>
-+  parts.includes("false")
-+    ? "false"
-+    : parts.includes(undefined)
-+      ? undefined
-+      : all(parts as ReadonlyArray<string>);
-+
-+/** One part holds: `"true"` when one is known to, `undefined` when one is not known and none is true. */
-+const anyKnown = (parts: ReadonlyArray<string | undefined>): string | undefined =>
-+  parts.includes("true")
-+    ? "true"
-+    : parts.includes(undefined)
-+      ? undefined
-+      : any(parts as ReadonlyArray<string>);
-+
-+/** The values the prover sees into: of any other, what a schema says is not known. */
-+const SEEN: ReadonlyArray<V["_tag"]> = [
-+  "Num",
-+  "Big",
-+  "Str",
-+  "Bool",
-+  "Null",
-+  "Undef",
-+  "Term",
-+  "Obj",
-+  "Arr",
-+  "List",
-+  "Time",
-+];
-+
-+/** The objects whose fields are the real one's own keys: a struct reads them key by key. */
-+const KEYED: ReadonlyArray<Brand["kind"] | undefined> = [undefined, "Data", "Event", "Rejection", "Command"];
-+
-+/**
-+ * Whether a value is one a schema allows, exactly: what `Schema.is` answers,
-+ * and so what a tagged union's guard answers of its case. `"true"` or
-+ * `"false"` where it is known, a formula of the inputs where they decide it,
-+ * and `undefined` where the prover cannot say exactly: a check it does not
-+ * read or does not apply, a kind of schema it does not model, a value it
-+ * cannot see into. Unlike `fits`, it never answers `true` for what it did not
-+ * read. A part this path already assumes of an input is true, so asking it of
-+ * an input the schema made adds no condition.
-+ */
-+export const decides = (value: V, ast: SchemaAST.AST, run?: Run): string | undefined => {
-+  if (!SEEN.includes(value._tag)) return undefined;
-+  const checks = checksOf(ast);
-+  const sort = value._tag === "Term" ? value.term.sort : undefined;
-+  /** What the checks say of a term, without what this path assumes already. */
-+  const checked = (formulas: ReadonlyArray<string>): string =>
-+    all(formulas.filter((formula) => run?.conditions.includes(formula) !== true));
-+  /** Whether a property's field is one its schema allows: a key that is not written is refused unless it may be left out. */
-+  const property = (
-+    signature: SchemaAST.PropertySignature,
-+    held: V | undefined,
-+  ): string | undefined => {
-+    if (held?._tag === "Pending") {
-+      // A field no code looked at is the one the input held: it fits where it came from.
-+      if (
-+        alike(held.ast as SchemaAST.AST, signature.type) &&
-+        (!held.optional || isOptional(signature.type))
-+      )
-+        return "true";
-+      if (!run) return undefined;
-+      return property(signature, resolve(held, run));
-+    }
-+    // One that may be `undefined` must still be written.
-+    return held === undefined
-+      ? isOptional(signature.type)
-+        ? "true"
-+        : "false"
-+      : decides(held, signature.type, run);
-+  };
-+  const shape = (): string | undefined => {
-+    switch (ast._tag) {
-+      case "Unknown":
-+      case "Any":
-+      // `Schema.is(Schema.Void)` allows every value.
-+      case "Void":
-+        return "true";
-+      case "Never":
-+        return "false";
-+      case "String":
-+        if (value._tag === "Str") return String(long(checks, value.value.length));
-+        return value._tag === "Term" && sort === "String"
-+          ? checked(checkFormulas(checks, "String", value.term.text))
-+          : "false";
-+      // A pattern, which the prover does not read: it refuses only what is no text.
-+      case "TemplateLiteral":
-+        return value._tag === "Str" || sort === "String" ? undefined : "false";
-+      case "BigInt":
-+        if (value._tag === "Big") return String(passes(checks, value.value));
-+        return value._tag === "Term" && value.big === true
-+          ? checked(checkFormulas(checks, "Int", value.term.text))
-+          : "false";
-+      case "Number":
-+        // `NaN` and the infinities pass or not by `isFinite`, which is not kept apart.
-+        if (value._tag === "Num")
-+          return Number.isFinite(value.value)
-+            ? String(
-+                passes(checks, value.value) &&
-+                  (!checks.integer || Number.isSafeInteger(value.value)),
-+              )
-+            : undefined;
-+        if (value._tag !== "Term" || value.big === true || (sort !== "Int" && sort !== "Real"))
-+          return "false";
-+        // JavaScript rounds a division: what its checks say of it is not what they say of the term.
-+        if (value.quotient !== undefined) return undefined;
-+        return checked([
-+          // `isInt` is `Number.isSafeInteger`: whole, and no further from nought than 2^53 - 1. A whole number the
-+          // solver holds is taken to be that near (the prover's stated assumption); any other number is asked.
-+          ...(checks.integer && sort === "Real"
-+            ? [
-+                `(is_int ${value.term.text})`,
-+                `(>= ${value.term.text} ${literal("Real", -Number.MAX_SAFE_INTEGER)})`,
-+                `(<= ${value.term.text} ${literal("Real", Number.MAX_SAFE_INTEGER)})`,
-+              ]
-+            : []),
-+          ...checkFormulas(checks, sort, value.term.text),
-+        ]);
-+      case "Boolean":
-+        return String(value._tag === "Bool" || sort === "Bool");
-+      case "Null":
-+        return String(value._tag === "Null");
-+      case "Undefined":
-+        return String(value._tag === "Undef");
-+      case "Literal": {
-+        const literal: unknown = ast.literal;
-+        if (typeof literal === "bigint") {
-+          if (value._tag === "Big") return String(value.value === literal);
-+          return value._tag === "Term" && value.big === true
-+            ? `(= ${value.term.text} ${Smt.big(literal).text})`
-+            : "false";
-+        }
-+        if (value._tag === "Str" || value._tag === "Num" || value._tag === "Bool")
-+          return String(value.value === literal);
-+        if (value._tag !== "Term" || value.big === true) return "false";
-+        // JavaScript rounds a division: whether it is the literal is not what the solver's quotient says.
-+        if (value.quotient !== undefined && typeof literal === "number") return undefined;
-+        const term =
-+          typeof literal === "string" && sort === "String"
-+            ? Smt.string(literal)
-+            : typeof literal === "boolean" && sort === "Bool"
-+              ? Smt.bool(literal)
-+              : typeof literal === "number" && sort === "Int" && Number.isInteger(literal)
-+                ? Smt.int(literal)
-+                : typeof literal === "number" && sort === "Real"
-+                  ? Smt.real(literal)
-+                  : undefined;
-+        return term ? `(= ${value.term.text} ${term.text})` : "false";
-+      }
-+      case "Objects": {
-+        if (ast.indexSignatures.length > 0) return undefined;
-+        if (value._tag === "Null" || value._tag === "Undef") return "false";
-+        if (value._tag !== "Obj")
-+          // A struct with no key allows everything but `null` and `undefined`; one with a key refuses what is no
-+          // object, and reads an array or a moment key by key, which the prover does not.
-+          return ast.propertySignatures.length > 0 &&
-+            (value._tag === "Str" ||
-+              value._tag === "Num" ||
-+              value._tag === "Big" ||
-+              value._tag === "Bool" ||
-+              value._tag === "Term")
-+            ? "false"
-+            : undefined;
-+        if (!KEYED.includes(value.brand?.kind)) return undefined;
-+        return allKnown(
-+          ast.propertySignatures.map((signature) =>
-+            property(signature, value.fields[String(signature.name)]),
-+          ),
-+        );
-+      }
-+      case "Arrays": {
-+        if (ast.rest.length > 1 || ast.elements.some(isOptional)) return undefined;
-+        // A list no code looked at is the one the input held: it fits where it came from.
-+        if (value._tag === "List" && value.ast === ast) return "true";
-+        if (value._tag === "List" && !run) return undefined;
-+        const list = value._tag === "List" && run ? force(value, run) : value;
-+        if (list._tag !== "Arr") return "false";
-+        if (!long(checks, list.items.length)) return "false";
-+        if (list.items.length < ast.elements.length) return "false";
-+        if (list.items.length > ast.elements.length && ast.rest.length === 0) return "false";
-+        return allKnown(
-+          list.items.map((item, index) => {
-+            const member = ast.elements[index] ?? ast.rest[0];
-+            return member === undefined ? "true" : decides(item, member, run);
-+          }),
-+        );
-+      }
-+      case "Union":
-+        return anyKnown(ast.types.map((member) => decides(value, member, run)));
-+      case "Declaration": {
-+        if (isDecimal(ast)) {
-+          const decimal = Brands.decimalOf(value);
-+          if (!decimal) return "false";
-+          return Brands.isKnown(decimal)
-+            ? String(within(checks, decimal))
-+            : checked(checkFormulas(checks, "Real", decimal.text));
-+        }
-+        if (isOption(ast) && ast.typeParameters[0]) {
-+          const option = Value.optionOf(value);
-+          if (!option) return "false";
-+          return option._tag === "None"
-+            ? "true"
-+            : decides(option.value, ast.typeParameters[0], run);
-+        }
-+        return representationOf(ast.annotations)?.id === `${ID}DateTimeUtc` &&
-+          value._tag === "Time"
-+          ? "true"
-+          : undefined;
-+      }
-+      default:
-+        return undefined;
-+    }
-+  };
-+  const shaped = shape();
-+  // The kinds whose case above applies the checks `checksOf` reads. On any other kind (a union, a struct, a
-+  // literal) a check is one the prover does not apply, so it must not be passed over as if it held.
-+  const applied =
-+    ast._tag === "String" ||
-+    ast._tag === "Number" ||
-+    ast._tag === "BigInt" ||
-+    ast._tag === "Arrays" ||
-+    isDecimal(ast);
-+  const passedOver = !applied && (ast.checks?.length ?? 0) > 0;
-+  // A value of another shape is refused whatever a check the prover does not read would say.
-+  return shaped === "false"
-+    ? "false"
-+    : checks.unread.length > 0 || passedOver
-+      ? undefined
-+      : shaped;
-+};
-+
- /** A reason a counterexample's input cannot be built as a real value. */
- export interface Unbuildable {
-   readonly _tag: "Unbuildable";
-Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-6f7c0aa.tgz
-Upstream: https://github.com/alchemy-run/alchemy/issues/3859
-Why: A lock keeps each rule as the text written at its place in the aggregate, the decision or the model. For a
-  rule listed by name (`transitions: { ARule }`, `ARule: Rules.ARule`) that text is the name. A transition moved to
-  a file of its own is then refused as changed, though it is the rule that was locked; and once a lock is written
-  again it holds the name, so a later change to the rule where it is declared is never seen. With this the text of a
-  rule written as a name is the text of what the name is declared as, through the imports that give it.
-Remove-when: The library's lock follows a rule's name to its declaration. `bun run beep patches prove` then says
-  this patch's test passes without it.
-Test: test/alchemy-domain/04-a-rule-by-its-name/RuleByItsName.test.ts
-
-diff --git a/lib/Prove/internal/Lock.js b/lib/Prove/internal/Lock.js
-index 4ec4152..b49d5ee 100644
---- a/lib/Prove/internal/Lock.js
-+++ b/lib/Prove/internal/Lock.js
-@@ -93,6 +93,45 @@ const compare = Effect.fn(function* (solver, loader, interpreter, aggregate, def
-     const made = unknown === undefined ? { _tag: "Kept" } : { _tag: "Unknown", reason: unknown };
-     return made;
- });
-+/**
-+ * A rule's text. One written as a name (`{ Rule }`, `Rule: Rule`) or as a member of a file read as a namespace
-+ * (`Rule: Rules.Rule`) is the text of what that name is declared as, in the file that declares it, through the
-+ * imports that give it: a rule moved to a file of its own is the rule it was, and a change to it there is a change.
-+ */
-+const ruleText = (modules, definition, node) => {
-+  let module = definition.module;
-+  let name = node.type === "Identifier" ? node.name : undefined;
-+  if (
-+    node.type === "MemberExpression" &&
-+    !node.computed &&
-+    node.object.type === "Identifier" &&
-+    node.property.type === "Identifier" &&
-+    !module.declarations.has(node.object.name)
-+  ) {
-+    const held = module.imports.get(node.object.name);
-+    const file = held?.imported === "*" ? module.resolved.get(held.specifier) : undefined;
-+    const next = modules.find((m) => m.path === file);
-+    if (next) {
-+      module = next;
-+      name = node.property.name;
-+    }
-+  }
-+  for (let hops = 0; name !== undefined && hops < 16; hops++) {
-+    const declaration = module.declarations.get(name);
-+    if (declaration?._tag === "Const" && declaration.init)
-+      return module.source.slice(declaration.init.start, declaration.init.end);
-+    if (declaration) break;
-+    const imported = module.imports.get(name);
-+    if (!imported || imported.imported === "*") break;
-+    const file = module.resolved.get(imported.specifier);
-+    const next = modules.find((m) => m.path === file);
-+    if (!next) break;
-+    module = next;
-+    name = imported.imported;
-+  }
-+  return Paths.textOf(definition, node);
-+};
-+
- /**
-  * Read the rules of a model, or of one aggregate, from the files that declare
-  * them, and compare each invariant in `changed` with the text it was locked as.
-@@ -112,7 +151,7 @@ export const inspect = Effect.fn(function* (options) {
-         for (const key of ["invariants", "transitions"])
-             for (const [rule, node] of Paths.written(definition, key)) {
-                 const name = options.qualified ? `${aggregate.aggregateName}.${rule}` : rule;
--                const source = Paths.textOf(definition, node);
-+                const source = ruleText(modules, definition, node);
-                 sources.set(name, { kind: key === "invariants" ? "invariant" : "transition", source });
-                 const locked = options.locked.get(name);
-                 if (key === "invariants" && locked !== undefined && normal(locked) !== normal(source))
-@@ -127,7 +166,7 @@ export const inspect = Effect.fn(function* (options) {
-         for (const [rule, node] of Paths.written(definition, "transitions"))
-             sources.set(`${decision.decisionName}.${rule}`, {
-                 kind: "transition",
--                source: Paths.textOf(definition, node),
-+                source: ruleText(modules, definition, node),
-             });
-     }
-     if (options.model !== undefined) {
-@@ -143,14 +182,14 @@ export const inspect = Effect.fn(function* (options) {
-                 for (const [rule, node] of Paths.written(definition, key))
-                     sources.set(`${options.model}.${rule}`, {
-                         kind: key === "invariants" ? "model invariant" : key,
--                        source: Paths.textOf(definition, node),
-+                        source: ruleText(modules, definition, node),
-                     });
-             for (const rule of Paths.relationNames(definition)) {
-                 const node = Paths.relationNode(definition, rule);
-                 if (node)
-                     sources.set(`${options.model}.${rule}`, {
-                         kind: "relation",
--                        source: Paths.textOf(definition, node),
-+                        source: ruleText(modules, definition, node),
-                     });
-             }
-         }
-diff --git a/src/Prove/internal/Lock.ts b/src/Prove/internal/Lock.ts
-index 98d616c..8b8b20f 100644
---- a/src/Prove/internal/Lock.ts
-+++ b/src/Prove/internal/Lock.ts
-@@ -129,6 +129,45 @@ export interface Inspected {
-   readonly compared: ReadonlyMap<string, Comparison>;
- }
- 
-+/**
-+ * A rule's text. One written as a name (`{ Rule }`, `Rule: Rule`) or as a member of a file read as a namespace
-+ * (`Rule: Rules.Rule`) is the text of what that name is declared as, in the file that declares it, through the
-+ * imports that give it: a rule moved to a file of its own is the rule it was, and a change to it there is a change.
-+ */
-+const ruleText = (modules: ReadonlyArray<Value.Module>, definition: Paths.Definition, node: Value.Node): string => {
-+  let module = definition.module;
-+  let name: string | undefined = node.type === "Identifier" ? node.name : undefined;
-+  if (
-+    node.type === "MemberExpression" &&
-+    !node.computed &&
-+    node.object.type === "Identifier" &&
-+    node.property.type === "Identifier" &&
-+    !module.declarations.has(node.object.name)
-+  ) {
-+    const held = module.imports.get(node.object.name);
-+    const file = held?.imported === "*" ? module.resolved.get(held.specifier) : undefined;
-+    const next = modules.find((m) => m.path === file);
-+    if (next) {
-+      module = next;
-+      name = node.property.name;
-+    }
-+  }
-+  for (let hops = 0; name !== undefined && hops < 16; hops++) {
-+    const declaration = module.declarations.get(name);
-+    if (declaration?._tag === "Const" && declaration.init)
-+      return module.source.slice(declaration.init.start, declaration.init.end);
-+    if (declaration) break;
-+    const imported = module.imports.get(name);
-+    if (!imported || imported.imported === "*") break;
-+    const file = module.resolved.get(imported.specifier);
-+    const next = modules.find((m) => m.path === file);
-+    if (!next) break;
-+    module = next;
-+    name = imported.imported;
-+  }
-+  return Paths.textOf(definition, node);
-+};
-+
- /**
-  * Read the rules of a model, or of one aggregate, from the files that declare
-  * them, and compare each invariant in `changed` with the text it was locked as.
-@@ -167,7 +206,7 @@ export const inspect = Effect.fn(function* (options: {
-     for (const key of ["invariants", "transitions"])
-       for (const [rule, node] of Paths.written(definition, key)) {
-         const name = options.qualified ? `${aggregate.aggregateName}.${rule}` : rule;
--        const source = Paths.textOf(definition, node);
-+        const source = ruleText(modules, definition, node);
-         sources.set(name, { kind: key === "invariants" ? "invariant" : "transition", source });
-         const locked = options.locked.get(name);
-         if (key === "invariants" && locked !== undefined && normal(locked) !== normal(source))
-@@ -181,7 +220,7 @@ export const inspect = Effect.fn(function* (options: {
-     for (const [rule, node] of Paths.written(definition, "transitions"))
-       sources.set(`${decision.decisionName}.${rule}`, {
-         kind: "transition",
--        source: Paths.textOf(definition, node),
-+        source: ruleText(modules, definition, node),
-       });
-   }
-   if (options.model !== undefined) {
-@@ -199,14 +238,14 @@ export const inspect = Effect.fn(function* (options: {
-         for (const [rule, node] of Paths.written(definition, key))
-           sources.set(`${options.model}.${rule}`, {
-             kind: key === "invariants" ? "model invariant" : key,
--            source: Paths.textOf(definition, node),
-+            source: ruleText(modules, definition, node),
-           });
-       for (const rule of Paths.relationNames(definition)) {
-         const node = Paths.relationNode(definition, rule);
-         if (node)
-           sources.set(`${options.model}.${rule}`, {
-             kind: "relation",
--            source: Paths.textOf(definition, node),
-+            source: ruleText(modules, definition, node),
-           });
-       }
-     }
-Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-6f7c0aa.tgz
-Upstream: https://github.com/alchemy-run/alchemy/issues/3861
-Why: The prover reads `State.make({...})` of a struct as the fields written and nothing more, where the library's
-  `make` adds each field left out that has a constructor default (`Schema.withConstructorDefault`, and the tag of
-  `Schema.tag`). A state built that way is "read wrongly" for every rule, so an `evolve` has to write every field,
-  the status and each count that starts at zero included, and the schema's defaults cannot be used. With this a
-  field left out takes its default when that is a number, a text, a truth or `null` already there
-  (`Effect.succeed(0)`), in a struct held inside one too. Of any other default the prover says the code is not read.
-Remove-when: The library's prover reads a struct's constructor defaults. `bun run beep patches prove` then says this
-  patch's test passes without it.
-Test: test/alchemy-domain/05-a-structs-defaults/StructDefaults.test.ts
-
-diff --git a/lib/Prove/internal/Interpreter.js b/lib/Prove/internal/Interpreter.js
-index f730224..0179725 100644
---- a/lib/Prove/internal/Interpreter.js
-+++ b/lib/Prove/internal/Interpreter.js
-@@ -77,6 +77,40 @@ export const fromHost = (value, name) => typeof value === "number"
-                     : value === undefined
-                         ? Value.undef
-                         : { _tag: "Host", value, name };
-+/**
-+ * What `Schema.make` adds to a struct written without some of its fields: each field left out that has a
-+ * constructor default takes it, as the real `make` gives it, and so in a struct held inside one. A default is read
-+ * only when it is a value already there (`Effect.succeed(0)`, `Schema.tag("Open")`) and a number, a text, a truth
-+ * or `null`. For any other the answer names the field, and the caller says the code is not read.
-+ */
-+const withDefaults = (
-+  made,
-+  ast,
-+) => {
-+  if (ast._tag !== "Objects" || made._tag !== "Obj") return { made };
-+  const fields = { ...made.fields };
-+  for (const property of ast.propertySignatures) {
-+    const key = String(property.name);
-+    const held = fields[key];
-+    const given = property.type.context?.constructorDefault;
-+    if (held !== undefined && held._tag !== "Undef") {
-+      const inner = withDefaults(held, property.type);
-+      if ("unread" in inner) return inner;
-+      fields[key] = inner.made;
-+      continue;
-+    }
-+    if (given === undefined) continue;
-+    if (held !== undefined || !Exit.isExit(given) || !Exit.isSuccess(given)) return { unread: key };
-+    const value = given.value;
-+    if (
-+      !(typeof value === "number" || typeof value === "string" || typeof value === "boolean" || value === null)
-+    )
-+      return { unread: key };
-+    fields[key] = fromHost(value, key);
-+  }
-+  return { made: made.brand ? Value.obj(fields, made.brand) : Value.obj(fields) };
-+};
-+
- const child = (parent) => ({ variables: new Map(), parent });
- /** A value the prover knows, as the text JavaScript makes of it in a string. */
- const shown = (v) => v._tag === "Null"
-@@ -1615,7 +1649,13 @@ export const make = (given, run) => {
-                     return {
-                         _tag: "Native",
-                         name: `${value.name}.make`,
--                        call: ([made = Value.undef]) => Effect.as(refuses([[made, ast]]), made),
-+                        // A field left to its constructor default is the default, as the real `make` gives it.
-+                        call: ([made = Value.undef], at) => {
-+                            const filled = withDefaults(made, ast);
-+                            if ("unread" in filled)
-+                                return fail(at, `leaves ${filled.unread} of ${value.name}.make to a default the prover does not read`);
-+                            return Effect.as(refuses([[filled.made, ast]]), filled.made);
-+                        },
-                     };
-                 }
-                 return (library.unionMember(value.value, key, value.name) ??
-diff --git a/src/Prove/internal/Interpreter.ts b/src/Prove/internal/Interpreter.ts
-index 8e221f4..0e6856b 100644
---- a/src/Prove/internal/Interpreter.ts
-+++ b/src/Prove/internal/Interpreter.ts
-@@ -107,6 +107,41 @@ export const fromHost = (value: unknown, name: string): V =>
-               ? Value.undef
-               : { _tag: "Host", value, name };
- 
-+/**
-+ * What `Schema.make` adds to a struct written without some of its fields: each field left out that has a
-+ * constructor default takes it, as the real `make` gives it, and so in a struct held inside one. A default is read
-+ * only when it is a value already there (`Effect.succeed(0)`, `Schema.tag("Open")`) and a number, a text, a truth
-+ * or `null`. For any other the answer names the field, and the caller says the code is not read.
-+ */
-+const withDefaults = (
-+  made: V,
-+  ast: SchemaAST.AST,
-+): { readonly made: V } | { readonly unread: string } => {
-+  if (ast._tag !== "Objects" || made._tag !== "Obj") return { made };
-+  const fields: Record<string, V> = { ...made.fields };
-+  for (const property of ast.propertySignatures) {
-+    const key = String(property.name);
-+    const held = fields[key];
-+    const given = property.type.context?.constructorDefault;
-+    if (held !== undefined && held._tag !== "Undef") {
-+      const inner = withDefaults(held, property.type);
-+      if ("unread" in inner) return inner;
-+      fields[key] = inner.made;
-+      continue;
-+    }
-+    if (given === undefined) continue;
-+    if (held !== undefined || !Exit.isExit(given) || !Exit.isSuccess(given)) return { unread: key };
-+    const value: unknown = given.value;
-+    if (
-+      !(typeof value === "number" || typeof value === "string" || typeof value === "boolean" || value === null)
-+    )
-+      return { unread: key };
-+    fields[key] = fromHost(value, key);
-+  }
-+  return { made: made.brand ? Value.obj(fields, made.brand) : Value.obj(fields) };
-+};
-+
-+
- const child = (parent: Scope | undefined): Scope => ({ variables: new Map(), parent });
- 
- export interface Interpreter {
-@@ -1982,7 +2017,13 @@ export const make = (given: Loader, run: Run): Interpreter => {
-           return {
-             _tag: "Native",
-             name: `${value.name}.make`,
--            call: ([made = Value.undef]) => Effect.as(refuses([[made, ast]]), made),
-+            // A field left to its constructor default is the default, as the real `make` gives it.
-+            call: ([made = Value.undef], at) => {
-+              const filled = withDefaults(made, ast);
-+              if ("unread" in filled)
-+                return fail(at, `leaves ${filled.unread} of ${value.name}.make to a default the prover does not read`);
-+              return Effect.as(refuses([[filled.made, ast]]), filled.made);
-+            },
-           };
-         }
-         return (
-Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-6f7c0aa.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/3860
 Why: Verify runs each sequence its search found as a `Story`, and a `Story` starts its clock at a time of its own
   (2026-01-01 at this pin). The search gives the commands of a short sequence one time, the solver's first (the
@@ -1267,7 +58,7 @@ index 6052032..ff42e0f 100644
          clock = now;
        }
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-6f7c0aa.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/4018
 Why: A command's receipt names its writes by the schema `Commit`, whose `sig` is `Schema.optional(Schema.String)`, so
   its type is `sig?: string | undefined`. A read takes them back as `atLeast`, typed `AtLeast`, whose `sig` is
@@ -1307,9 +98,9 @@ index d8cb83c..91aeb66 100644
  
  /** A receipt on the wire. */
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-6f7c0aa.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
 Upstream: https://github.com/alchemy-run/alchemy/issues/4019
-Why: `Verify.report` of a model proves each decision's rules inside its search, on an interpreter made without the
+Why: `Verify.replayed` proves each decision's rules inside its search, on an interpreter made without the
   solver's `feasible`, so every test takes both sides there, as `Prove` never does. A schema's `make` in an `evolve`
   (the import's `Open.make` in ImportStaged) then has a side where it refuses a value the command's schema already
   ruled out, and `strict` reads that side as "evolve fails". A decision's row has no check of whether a stopped side
@@ -1322,407 +113,53 @@ Remove-when: The library's model search proves with `feasible`, or a decision's 
 Test: test/alchemy-domain/08-a-model-proof-takes-only-reachable-sides/ModelProofReachableSides.test.ts
 
 diff --git a/lib/Explore/internal/ModelSearch.js b/lib/Explore/internal/ModelSearch.js
-index 7aaf3a2..5351b52 100644
+index 94d693b..e969131 100644
 --- a/lib/Explore/internal/ModelSearch.js
 +++ b/lib/Explore/internal/ModelSearch.js
-@@ -522,6 +522,10 @@ export const search = Effect.fn(function* (solver, interpreter, located, externa
+@@ -739,6 +739,10 @@ const searchWith = Effect.fn(function* (solver, proving, loader, located, extern
      const dead = [];
      const kept = new Map();
      const unkept = [];
 +    // The proofs take a side of a test only where some inputs reach it, as `Prove` does: a schema's
 +    // refusal no inputs reach is not a step that fails. The search after them takes both sides.
-+    const unchecked = interpreter.current.feasible;
-+    interpreter.current.feasible = Check.feasible(solver);
++    const unchecked = proving.current.feasible;
++    proving.current.feasible = Solve.feasible(solver);
      // A decision is one more command of each aggregate it reads: it has to keep their
      // rules, and its own, from any states their schemas allow.
      const decisionRows = new Map();
-@@ -625,6 +629,7 @@ export const search = Effect.fn(function* (solver, interpreter, located, externa
+@@ -842,6 +846,7 @@ const searchWith = Effect.fn(function* (solver, proving, loader, located, extern
                      touched.add(agg);
          return row.verdict._tag === "Proved" && [...touched].every(settled) ? [row.name] : [];
      }));
-+    interpreter.current.feasible = unchecked;
++    proving.current.feasible = unchecked;
      const pass = Effect.fn(function* (skipped) {
          const policies = located.policies.filter((policy) => !skipped.has(policy.name));
          const sagas = located.sagas.filter((saga) => !skipped.has(saga.name));
 diff --git a/src/Explore/internal/ModelSearch.ts b/src/Explore/internal/ModelSearch.ts
-index 675d3a0..cc26f0a 100644
+index a3a1b09..f7c631a 100644
 --- a/src/Explore/internal/ModelSearch.ts
 +++ b/src/Explore/internal/ModelSearch.ts
-@@ -1195,6 +1195,10 @@ export const search = Effect.fn(function* (
+@@ -1576,6 +1576,10 @@ const searchWith = Effect.fn(function* (
    const dead: Array<string> = [];
    const kept = new Map<string, ReadonlySet<string>>();
    const unkept: Array<string> = [];
 +  // The proofs take a side of a test only where some inputs reach it, as `Prove` does: a schema's
 +  // refusal no inputs reach is not a step that fails. The search after them takes both sides.
-+  const unchecked = interpreter.current.feasible;
-+  interpreter.current.feasible = Check.feasible(solver);
++  const unchecked = proving.current.feasible;
++  proving.current.feasible = Solve.feasible(solver);
    // A decision is one more command of each aggregate it reads: it has to keep their
    // rules, and its own, from any states their schemas allow.
    const decisionRows = new Map<Decided, Induction.DecisionRow>();
-@@ -1319,6 +1323,7 @@ export const search = Effect.fn(function* (
+@@ -1700,6 +1704,7 @@ const searchWith = Effect.fn(function* (
      }),
    );
  
-+  interpreter.current.feasible = unchecked;
++  proving.current.feasible = unchecked;
    const pass = Effect.fn(function* (skipped: ReadonlyMap<string, Skipped>) {
      const policies = located.policies.filter((policy) => !skipped.has(policy.name));
      const sagas = located.sagas.filter((saga) => !skipped.has(saga.name));
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-6f7c0aa.tgz
-Upstream: not yet reported
-Why: The allowance uses UTC midnights and kernel IDs. Symbolic UTC day rounding uses floor division before
-  and after the epoch. The prover reads the named UTC-midnight check with JavaScript Date's range, and the
-  exact ASCII ID pattern with its alphabet and length. Other patterns and calendar units remain unread.
-Remove-when: The dependency proves the UTC-day and ID fixture with concrete replay and no unread checks.
-Test: test/alchemy-domain/09-utc-day-and-kernel-id/UtcDayAndKernelId.test.ts
-
-diff --git a/lib/Prove/internal/Library.js b/lib/Prove/internal/Library.js
-index b701ee1..cb81efb 100644
---- a/lib/Prove/internal/Library.js
-+++ b/lib/Prove/internal/Library.js
-@@ -977,6 +977,12 @@ export const make = (host) => {
-         "effect/Effect:logError": ignored,
-         "effect/DateTime:formatIsoDate": isoDate,
-         "effect/DateTime:formatIsoDateUtc": isoDate,
-+        "effect/DateTime:startOf": dual("DateTime.startOf", 2, ([self, unit], site) => {
-+            const at = instant(self);
-+            return at && unit?._tag === "Str" && unit.value === "day"
-+                ? Effect.succeed(time({ sort: "Int", text: `(* (div ${at.text} ${DAY}) ${DAY})` }))
-+                : wrongArguments(site, "DateTime.startOf (UTC day)");
-+        }),
-         "effect/DateTime:toEpochMillis": ([time], site) => time?._tag === "Time"
-             ? Effect.succeed({ _tag: "Term", term: time.millis })
-             : wrongArguments(site, "DateTime.toEpochMillis"),
-diff --git a/lib/Prove/internal/Symbolic.js b/lib/Prove/internal/Symbolic.js
-index 330c3ec..c564cda 100644
---- a/lib/Prove/internal/Symbolic.js
-+++ b/lib/Prove/internal/Symbolic.js
-@@ -57,6 +57,8 @@ const checksOf = (ast) => {
-     const big = ast._tag === "BigInt";
-     const sized = ast._tag === "String" || ast._tag === "Arrays";
-     const made = {
-+        idPattern: false,
-+        utcMidnight: false,
-         integer: false,
-         lower: [],
-         upper: [],
-@@ -83,7 +85,21 @@ const checksOf = (ast) => {
-             const maximum = boundOf(payload.maximum, big);
-             const above = boundOf(payload.exclusiveMinimum, big);
-             const below = boundOf(payload.exclusiveMaximum, big);
-+            if (representation?.id === "@inventory/usage-domain/UtcMidnight" &&
-+                representationOf(ast.annotations)?.id === `${ID}DateTimeUtc`) {
-+                made.utcMidnight = true;
-+                continue;
-+            }
-             switch (id) {
-+                case "isPattern":
-+                    if (ast._tag === "String" && payload.source === identifier.source && payload.flags === "") {
-+                        made.idPattern = true;
-+                        made.minLength = Math.max(1, made.minLength);
-+                        made.maxLength = Math.min(64, made.maxLength ?? Infinity);
-+                    }
-+                    else
-+                        miss();
-+                    break;
-                 case "isInt":
-                     made.integer = true;
-                     break;
-@@ -148,10 +164,16 @@ const checksOf = (ast) => {
-     visit(ast.checks);
-     return made;
- };
-+const identifier = /^[A-Za-z0-9_-]{1,64}$/;
-+const identifierAlphabet = '(re.union (re.range "A" "Z") (re.range "a" "z") (re.range "0" "9") (str.to_re "_") (str.to_re "-"))';
-+const day = Duration.toMillis(Duration.days(1));
-+const lastMidnight = day * 100_000_000;
-+const midnightFormula = (text) => `(and (<= (- ${lastMidnight}) ${text}) (<= ${text} ${lastMidnight}) (= (mod ${text} ${day}) 0))`;
- const literal = (sort, n) => (typeof n === "bigint" ? Smt.big(n) : sort === "Int" ? Smt.int(n) : Smt.real(n)).text;
- /** What the checks say of a number or a string the solver holds, as formulas. */
- const checkFormulas = (checks, sort, text) => sort === "String"
-     ? [
-+        ...(checks.idPattern ? [`(str.in_re ${text} (re.* ${identifierAlphabet}))`] : []),
-         ...(checks.minLength > 0 ? [`(>= (str.len ${text}) ${checks.minLength})`] : []),
-         ...(checks.maxLength === undefined ? [] : [`(<= (str.len ${text}) ${checks.maxLength})`]),
-     ]
-@@ -178,6 +200,7 @@ const within = (checks, value) => checks.decimals.every((entry) => entry.operato
-             : BigDecimal.isLessThanOrEqualTo(value, entry.bound));
- /** Whether a string the code wrote passes the checks. */
- const long = (checks, length) => length >= checks.minLength && (checks.maxLength === undefined || length <= checks.maxLength);
-+const stringFits = (checks, value) => long(checks, value.length) && (!checks.idPattern || identifier.test(value));
- /** Whether a property may be left out of its object. */
- const isOptional = (ast) => ast.context?.isOptional === true;
- const isOption = (ast) => ast._tag === "Declaration" && representationOf(ast.annotations)?.id === `${ID}Option`;
-@@ -548,8 +571,12 @@ export const symbolic = (ast, name, run, brand) => {
-                     ? Value.none
-                     : Value.some(symbolic(ast.typeParameters[0], `${name}.value`, run));
-             switch (representationOf(ast.annotations)?.id) {
--                case "effect/schema/DateTimeUtc":
--                    return { _tag: "Time", millis: run.constant(name, "Int") };
-+                case "effect/schema/DateTimeUtc": {
-+                    const millis = run.constant(name, "Int");
-+                    if (checksOf(ast).utcMidnight)
-+                        run.assume(midnightFormula(millis.text));
-+                    return { _tag: "Time", millis };
-+                }
-                 // A duration of a whole number of milliseconds: the others are not read.
-                 case "effect/schema/Duration":
-                     return Brands.duration({ _tag: "Term", term: run.constant(name, "Int") });
-@@ -616,7 +643,7 @@ export const fits = (value, ast, run) => {
-         case "String": {
-             const checks = checksOf(ast);
-             if (value._tag === "Str")
--                return String(long(checks, value.value.length));
-+                return String(stringFits(checks, value.value));
-             return value._tag === "Term" && sort === "String"
-                 ? all(checkFormulas(checks, "String", value.term.text))
-                 : "false";
-@@ -648,6 +675,8 @@ export const fits = (value, ast, run) => {
-             }));
-         }
-         case "Declaration": {
-+            if (checksOf(ast).utcMidnight)
-+                return value._tag === "Time" ? midnightFormula(value.millis.text) : "false";
-             if (isDecimal(ast)) {
-                 const decimal = Brands.decimalOf(value);
-                 if (!decimal)
-@@ -786,7 +815,7 @@ export const exact = (ast, seen = new Set()) => {
-         case "Union":
-             return ast.types.every((member) => exact(member, seen));
-         case "Declaration": {
--            if (isDecimal(ast))
-+            if (isDecimal(ast) || checksOf(ast).utcMidnight)
-                 return true;
-             const held = ast.typeParameters[0];
-             return isOption(ast) && held !== undefined && exact(held, seen);
-@@ -880,7 +909,7 @@ export const decides = (value, ast, run) => {
-       case "Never":
-         return "false";
-       case "String":
--        if (value._tag === "Str") return String(long(checks, value.value.length));
-+        if (value._tag === "Str") return String(stringFits(checks, value.value));
-         return value._tag === "Term" && sort === "String"
-           ? checked(checkFormulas(checks, "String", value.term.text))
-           : "false";
-@@ -1003,10 +1032,9 @@ export const decides = (value, ast, run) => {
-             ? "true"
-             : decides(option.value, ast.typeParameters[0], run);
-         }
--        return representationOf(ast.annotations)?.id === `${ID}DateTimeUtc` &&
--          value._tag === "Time"
--          ? "true"
--          : undefined;
-+        if (representationOf(ast.annotations)?.id !== `${ID}DateTimeUtc`) return undefined;
-+        if (value._tag !== "Time") return "false";
-+        return checks.utcMidnight ? midnightFormula(value.millis.text) : "true";
-       }
-       default:
-         return undefined;
-@@ -1020,7 +1048,8 @@ export const decides = (value, ast, run) => {
-     ast._tag === "Number" ||
-     ast._tag === "BigInt" ||
-     ast._tag === "Arrays" ||
--    isDecimal(ast);
-+    isDecimal(ast) ||
-+    checks.utcMidnight;
-   const passedOver = !applied && (ast.checks?.length ?? 0) > 0;
-   // A value of another shape is refused whatever a check the prover does not read would say.
-   return shaped === "false"
-@@ -1107,7 +1136,11 @@ const sample = (ast) => {
-             }
-             return undefined;
-         case "Declaration":
--            return isOption(ast) ? Value.none : undefined;
-+            return isOption(ast)
-+                ? Value.none
-+                : checksOf(ast).utcMidnight
-+                    ? { _tag: "Time", millis: Smt.int(0) }
-+                    : undefined;
-         default:
-             return undefined;
-     }
-diff --git a/src/Prove/internal/Library.ts b/src/Prove/internal/Library.ts
-index 62b5230..b58a442 100644
---- a/src/Prove/internal/Library.ts
-+++ b/src/Prove/internal/Library.ts
-@@ -1479,6 +1479,12 @@ export const make = (host: Host) => {
-     "effect/Effect:logError": ignored,
-     "effect/DateTime:formatIsoDate": isoDate,
-     "effect/DateTime:formatIsoDateUtc": isoDate,
-+    "effect/DateTime:startOf": dual("DateTime.startOf", 2, ([self, unit], site) => {
-+      const at = instant(self);
-+      return at && unit?._tag === "Str" && unit.value === "day"
-+        ? Effect.succeed(time({ sort: "Int", text: `(* (div ${at.text} ${DAY}) ${DAY})` }))
-+        : wrongArguments(site, "DateTime.startOf (UTC day)");
-+    }),
-     "effect/DateTime:toEpochMillis": ([time], site) =>
-       time?._tag === "Time"
-         ? Effect.succeed<V>({ _tag: "Term", term: time.millis })
-diff --git a/src/Prove/internal/Symbolic.ts b/src/Prove/internal/Symbolic.ts
-index 8da1040..a7292f2 100644
---- a/src/Prove/internal/Symbolic.ts
-+++ b/src/Prove/internal/Symbolic.ts
-@@ -36,6 +36,8 @@ interface Checks {
-     readonly operator: ">" | ">=" | "<" | "<=";
-     readonly bound: BigDecimal.BigDecimal;
-   }>;
-+  idPattern: boolean;
-+  utcMidnight: boolean;
-   /** The checks the prover does not read, each as its schema says it. */
-   readonly unread: Array<string>;
- }
-@@ -106,6 +108,8 @@ const checksOf = (ast: SchemaAST.AST): Checks => {
-   const big = ast._tag === "BigInt";
-   const sized = ast._tag === "String" || ast._tag === "Arrays";
-   const made: Checks = {
-+    idPattern: false,
-+    utcMidnight: false,
-     integer: false,
-     lower: [],
-     upper: [],
-@@ -133,7 +137,21 @@ const checksOf = (ast: SchemaAST.AST): Checks => {
-       const maximum = boundOf(payload.maximum, big);
-       const above = boundOf(payload.exclusiveMinimum, big);
-       const below = boundOf(payload.exclusiveMaximum, big);
-+      if (
-+        representation?.id === "@inventory/usage-domain/UtcMidnight" &&
-+        representationOf(ast.annotations)?.id === `${ID}DateTimeUtc`
-+      ) {
-+        made.utcMidnight = true;
-+        continue;
-+      }
-       switch (id) {
-+        case "isPattern":
-+          if (ast._tag === "String" && payload.source === identifier.source && payload.flags === "") {
-+            made.idPattern = true;
-+            made.minLength = Math.max(1, made.minLength);
-+            made.maxLength = Math.min(64, made.maxLength ?? Infinity);
-+          } else miss();
-+          break;
-         case "isInt":
-           made.integer = true;
-           break;
-@@ -197,6 +215,13 @@ const checksOf = (ast: SchemaAST.AST): Checks => {
-   return made;
- };
- 
-+const identifier = /^[A-Za-z0-9_-]{1,64}$/;
-+const identifierAlphabet = '(re.union (re.range "A" "Z") (re.range "a" "z") (re.range "0" "9") (str.to_re "_") (str.to_re "-"))';
-+const day = Duration.toMillis(Duration.days(1));
-+const lastMidnight = day * 100_000_000;
-+const midnightFormula = (text: string): string =>
-+  `(and (<= (- ${lastMidnight}) ${text}) (<= ${text} ${lastMidnight}) (= (mod ${text} ${day}) 0))`;
-+
- const literal = (sort: Sort, n: number | bigint): string =>
-   (typeof n === "bigint" ? Smt.big(n) : sort === "Int" ? Smt.int(n) : Smt.real(n)).text;
- 
-@@ -204,6 +229,7 @@ const literal = (sort: Sort, n: number | bigint): string =>
- const checkFormulas = (checks: Checks, sort: Sort, text: string): ReadonlyArray<string> =>
-   sort === "String"
-     ? [
-+        ...(checks.idPattern ? [`(str.in_re ${text} (re.* ${identifierAlphabet}))`] : []),
-         ...(checks.minLength > 0 ? [`(>= (str.len ${text}) ${checks.minLength})`] : []),
-         ...(checks.maxLength === undefined ? [] : [`(<= (str.len ${text}) ${checks.maxLength})`]),
-       ]
-@@ -243,6 +269,9 @@ const within = (checks: Checks, value: BigDecimal.BigDecimal): boolean =>
- const long = (checks: Checks, length: number): boolean =>
-   length >= checks.minLength && (checks.maxLength === undefined || length <= checks.maxLength);
- 
-+const stringFits = (checks: Checks, value: string): boolean =>
-+  long(checks, value.length) && (!checks.idPattern || identifier.test(value));
-+
- /** Whether a property may be left out of its object. */
- const isOptional = (ast: SchemaAST.AST): boolean =>
-   (ast as { readonly context?: { readonly isOptional?: boolean } }).context?.isOptional === true;
-@@ -662,8 +691,11 @@ export const symbolic = (ast: SchemaAST.AST, name: string, run: Run, brand?: Bra
-           ? Value.none
-           : Value.some(symbolic(ast.typeParameters[0], `${name}.value`, run));
-       switch (representationOf(ast.annotations)?.id) {
--        case "effect/schema/DateTimeUtc":
--          return { _tag: "Time", millis: run.constant(name, "Int") };
-+        case "effect/schema/DateTimeUtc": {
-+          const millis = run.constant(name, "Int");
-+          if (checksOf(ast).utcMidnight) run.assume(midnightFormula(millis.text));
-+          return { _tag: "Time", millis };
-+        }
-         // A duration of a whole number of milliseconds: the others are not read.
-         case "effect/schema/Duration":
-           return Brands.duration({ _tag: "Term", term: run.constant(name, "Int") });
-@@ -729,7 +761,7 @@ export const fits = (value: V, ast: SchemaAST.AST, run?: Run): string => {
-   switch (ast._tag) {
-     case "String": {
-       const checks = checksOf(ast);
--      if (value._tag === "Str") return String(long(checks, value.value.length));
-+      if (value._tag === "Str") return String(stringFits(checks, value.value));
-       return value._tag === "Term" && sort === "String"
-         ? all(checkFormulas(checks, "String", value.term.text))
-         : "false";
-@@ -758,6 +790,8 @@ export const fits = (value: V, ast: SchemaAST.AST, run?: Run): string => {
-       );
-     }
-     case "Declaration": {
-+      if (checksOf(ast).utcMidnight)
-+        return value._tag === "Time" ? midnightFormula(value.millis.text) : "false";
-       if (isDecimal(ast)) {
-         const decimal = Brands.decimalOf(value);
-         if (!decimal) return "false";
-@@ -896,7 +930,7 @@ export const exact = (ast: SchemaAST.AST, seen: Set<SchemaAST.AST> = new Set()):
-     case "Union":
-       return ast.types.every((member) => exact(member, seen));
-     case "Declaration": {
--      if (isDecimal(ast)) return true;
-+      if (isDecimal(ast) || checksOf(ast).utcMidnight) return true;
-       const held = ast.typeParameters[0];
-       return isOption(ast) && held !== undefined && exact(held, seen);
-     }
-@@ -996,7 +1030,7 @@ export const decides = (value: V, ast: SchemaAST.AST, run?: Run): string | undef
-       case "Never":
-         return "false";
-       case "String":
--        if (value._tag === "Str") return String(long(checks, value.value.length));
-+        if (value._tag === "Str") return String(stringFits(checks, value.value));
-         return value._tag === "Term" && sort === "String"
-           ? checked(checkFormulas(checks, "String", value.term.text))
-           : "false";
-@@ -1119,10 +1153,9 @@ export const decides = (value: V, ast: SchemaAST.AST, run?: Run): string | undef
-             ? "true"
-             : decides(option.value, ast.typeParameters[0], run);
-         }
--        return representationOf(ast.annotations)?.id === `${ID}DateTimeUtc` &&
--          value._tag === "Time"
--          ? "true"
--          : undefined;
-+        if (representationOf(ast.annotations)?.id !== `${ID}DateTimeUtc`) return undefined;
-+        if (value._tag !== "Time") return "false";
-+        return checks.utcMidnight ? midnightFormula(value.millis.text) : "true";
-       }
-       default:
-         return undefined;
-@@ -1136,7 +1169,8 @@ export const decides = (value: V, ast: SchemaAST.AST, run?: Run): string | undef
-     ast._tag === "Number" ||
-     ast._tag === "BigInt" ||
-     ast._tag === "Arrays" ||
--    isDecimal(ast);
-+    isDecimal(ast) ||
-+    checks.utcMidnight;
-   const passedOver = !applied && (ast.checks?.length ?? 0) > 0;
-   // A value of another shape is refused whatever a check the prover does not read would say.
-   return shaped === "false"
-@@ -1233,7 +1267,11 @@ const sample = (ast: SchemaAST.AST): V | undefined => {
-       }
-       return undefined;
-     case "Declaration":
--      return isOption(ast) ? Value.none : undefined;
-+      return isOption(ast)
-+        ? Value.none
-+        : checksOf(ast).utcMidnight
-+          ? { _tag: "Time", millis: Smt.int(0) }
-+          : undefined;
-     default:
-       return undefined;
-   }
-Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-6f7c0aa.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
 Upstream: not yet reported
 Why: Live reads can put request tags, keys and invalid trace identifiers into telemetry.
 Remove-when: Live read spans use declared tags, omit the caller's key and validate trace parents.
@@ -1839,14 +276,14 @@ diff --git a/src/Api.ts b/src/Api.ts
          );
        }),
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-6f7c0aa.tgz
+Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
 Upstream: not yet reported
 Why: A live read dropped its read parameter when the API address already included a query.
 Remove-when: Socket requests replace the read parameter, preserve other query options, omit fragments and leave HTTP RPC addresses intact.
 Test: test/alchemy-domain/11-compose-live-read-query/ComposeLiveReadQuery.test.ts
 
 diff --git a/lib/Api.js b/lib/Api.js
-index 552dd64..79d7852 100644
+index 40f7ee8..f2cea8f 100644
 --- a/lib/Api.js
 +++ b/lib/Api.js
 @@ -796,6 +796,15 @@ const LiveFrame = Schema.StructWithRest(Schema.Struct({ _tag: Schema.String, cur
@@ -1875,10 +312,10 @@ index 552dd64..79d7852 100644
              while (!ended) {
                  for (const text of yield* pull) {
 diff --git a/src/Api.ts b/src/Api.ts
-index 6c0df98..5604f68 100644
+index 82bde65..34f71ea 100644
 --- a/src/Api.ts
 +++ b/src/Api.ts
-@@ -1680,6 +1680,16 @@ const decodeLiveFrame = Schema.decodeUnknownEffect(Schema.fromJsonString(LiveFra
+@@ -1685,6 +1685,16 @@ const decodeLiveFrame = Schema.decodeUnknownEffect(Schema.fromJsonString(LiveFra
  /** The RPCs served as live reads. */
  const isLiveRead = (tag: string) => tag.endsWith(".watch") || tag.endsWith(".events");
  
@@ -1895,51 +332,145 @@ index 6c0df98..5604f68 100644
  /** Consecutive reconnect attempts allowed after a live read receives a frame. */
  const RECONNECTS = 8;
  
-@@ -1746,9 +1756,7 @@ export const protocolWebSocket = (
-                 ? { traceId: request.traceId, spanId: request.spanId, sampled: request.sampled }
-                 : {}),
-             };
--            const socket = yield* Socket.makeWebSocket(
--              `${socketUrl}?${LIVE_PARAM}=${encodeURIComponent(JSON.stringify(live))}`,
--            );
-+            const socket = yield* Socket.makeWebSocket(liveReadAddress(socketUrl, live));
-             const pull = yield* Socket.readerString(socket);
-             while (!ended) {
-               for (const text of yield* pull) {
+@@ -1751,7 +1761,7 @@ export const protocolWebSocket = (
+               : {}),
+           };
+           const socket = yield* Socket.makeWebSocket(
+-            `${socketUrl}?${LIVE_PARAM}=${encodeURIComponent(JSON.stringify(live))}`,
++            liveReadAddress(socketUrl, live),
+           );
+           const pull = yield* Socket.readerString(socket);
+           while (!ended) {
 Package: @alchemy.run/domain
-Applies-to: vendor/alchemy/alchemy.run-domain-6f7c0aa.tgz
-Upstream: not yet reported
-Why: The solver is meant to stop after a fixed amount of work, so that a question has one answer on every machine. Its
- 60 second clock stopped heavy questions at about half of that work, so a busy or slow machine left undecided what
- a quicker one decided, and a night of mutants failed or passed by the speed of its runner. A question that hangs now
- costs 15 minutes instead of one, and one left undecided costs the time its whole work limit takes, so a proof that
- leaves many undecided can run out of its own time and give no result, which fails its run too.
-Remove-when: The library's clock leaves a question room to use its whole work limit on a slow machine.
-Test: test/alchemy-domain/12-the-work-limit-decides/WorkLimitDecides.test.ts
+Applies-to: vendor/alchemy/alchemy.run-domain-06c177d.tgz
+Upstream: https://github.com/alchemy-run/alchemy/pull/4538
+Why: Since that change a transition may not read the request's context, so a rule that asks who sent the command does
+  not type-check, and the real rule is run without that context: it dies on a missing service, and a rule the code
+  breaks is no longer shown broken. Our rules of tenancy and role (a viewer does nothing, only its own organization
+  takes a call) ask `CurrentActor`, and our events do not all record what those rules need. With this a transition
+  reads what its command's middleware provides, as before.
+Remove-when: Our rules read who sent a command from the events that record it.
+Test: test/alchemy-domain/13-a-rule-reads-who-sent-it/RuleReadsSender.test.ts
 
-diff --git a/lib/Prove/internal/Smt.js b/lib/Prove/internal/Smt.js
-index f63b854..f1e0203 100644
---- a/lib/Prove/internal/Smt.js
-+++ b/lib/Prove/internal/Smt.js
-@@ -218,7 +218,7 @@ export const solver = Effect.gen(function* () {
-         started.Z3.global_param_set("sat.random_seed", "0");
-         const config = started.Z3.mk_config();
-         started.Z3.set_param_value(config, "rlimit", String(RLIMIT));
--        started.Z3.set_param_value(config, "timeout", "60000");
-+        started.Z3.set_param_value(config, "timeout", "900000");
-         const context = started.Z3.mk_context(config);
-         // Models print as `(define-fun name () Sort value)`, which `parse` reads.
-         started.Z3.set_ast_print_mode(context, z3.Z3_ast_print_mode.Z3_PRINT_SMTLIB2_COMPLIANT);
-diff --git a/src/Prove/internal/Smt.ts b/src/Prove/internal/Smt.ts
-index 4cb11c1..64af7ed 100644
---- a/src/Prove/internal/Smt.ts
-+++ b/src/Prove/internal/Smt.ts
-@@ -269,7 +269,7 @@ export const solver: Effect.Effect<Solver, SolverError, Scope.Scope> = Effect.ge
-         started.Z3.global_param_set("sat.random_seed", "0");
-         const config = started.Z3.mk_config();
-         started.Z3.set_param_value(config, "rlimit", String(RLIMIT));
--        started.Z3.set_param_value(config, "timeout", "60000");
-+        started.Z3.set_param_value(config, "timeout", "900000");
-         const context = started.Z3.mk_context(config);
-         // Models print as `(define-fun name () Sort value)`, which `parse` reads.
-         started.Z3.set_ast_print_mode(context, z3.Z3_ast_print_mode.Z3_PRINT_SMTLIB2_COMPLIANT);
+diff --git a/lib/Aggregate.d.ts b/lib/Aggregate.d.ts
+index 262bc47..b9f570a 100644
+--- a/lib/Aggregate.d.ts
++++ b/lib/Aggregate.d.ts
+@@ -150,7 +150,7 @@ export interface Definition<Id extends IdSchema, S extends Schema.Top, C extends
+      * break one.
+      */
+     readonly transitions?: {
+-        readonly [name: string]: (step: Transition<S["Type"], InstanceOf<C[number]>, InstanceOf<E>>) => boolean | Effect.Effect<boolean>;
++        readonly [name: string]: (step: Transition<S["Type"], InstanceOf<C[number]>, InstanceOf<E>>) => boolean | Effect.Effect<boolean, never, Command.ContextOf<C[number]>>;
+     };
+     /**
+      * Every command this aggregate handles, each declaring the events it
+diff --git a/lib/Decision.d.ts b/lib/Decision.d.ts
+index 8806547..c251fb2 100644
+--- a/lib/Decision.d.ts
++++ b/lib/Decision.d.ts
+@@ -135,7 +135,7 @@ export type Definition<C extends Command.Any, R extends Reads> = {
+      * `Prove.decision` proves that `decide` can't break one.
+      */
+     readonly transitions?: {
+-        readonly [name: string]: (step: Transition<StatesOf<R>, InstanceOf<C>, InstanceOf<C["events"][number]>>) => boolean | Effect.Effect<boolean>;
++        readonly [name: string]: (step: Transition<StatesOf<R>, InstanceOf<C>, InstanceOf<C["events"][number]>>) => boolean | Effect.Effect<boolean, never, Command.ContextOf<C>>;
+     };
+ } & (C["reply"] extends Schema.Top ? {
+     /** The command's reply, from each instance's state after the events. */
+@@ -261,7 +261,7 @@ export interface AnyDefinition {
+     readonly keyOf: (command: any) => Keys | Effect.Effect<Keys, never, any>;
+     readonly decide: (reads: any, command: any, context: DecideContext) => unknown;
+     readonly transitions?: {
+-        readonly [name: string]: (step: any) => boolean | Effect.Effect<boolean>;
++        readonly [name: string]: (step: any) => boolean | Effect.Effect<boolean, never, any>;
+     } | undefined;
+     readonly reply?: ((states: any, events: ReadonlyArray<any>) => unknown) | undefined;
+ }
+diff --git a/lib/Prove/internal/Check.js b/lib/Prove/internal/Check.js
+index 45b2947..3281f3c 100644
+--- a/lib/Prove/internal/Check.js
++++ b/lib/Prove/internal/Check.js
+@@ -36,7 +36,9 @@ export const rules = (aggregate) => {
+                     command: moved.command,
+                     events: moved.events,
+                 });
+-                return Effect.isEffect(made) ? Effect.runSync(made) : made;
++                return Effect.isEffect(made)
++                    ? Effect.runSync(Effect.provideContext(made, moved.context))
++                    : made;
+             },
+         ])),
+     };
+@@ -302,7 +304,9 @@ export const transition = (decision, name) => ({
+             command: moved.command,
+             events: moved.ran.events,
+         });
+-        return Effect.isEffect(made) ? Effect.runSync(made) : made;
++        return Effect.isEffect(made)
++            ? Effect.runSync(Effect.provideContext(made, moved.context))
++            : made;
+     },
+ });
+ /**
+diff --git a/src/Aggregate.ts b/src/Aggregate.ts
+index f930ddb..956f13d 100644
+--- a/src/Aggregate.ts
++++ b/src/Aggregate.ts
+@@ -179,7 +179,7 @@ export interface Definition<
+   readonly transitions?: {
+     readonly [name: string]: (
+       step: Transition<S["Type"], InstanceOf<C[number]>, InstanceOf<E>>,
+-    ) => boolean | Effect.Effect<boolean>;
++    ) => boolean | Effect.Effect<boolean, never, Command.ContextOf<C[number]>>;
+   };
+   /**
+    * Every command this aggregate handles, each declaring the events it
+diff --git a/src/Decision.ts b/src/Decision.ts
+index e4ecdf4..e650637 100644
+--- a/src/Decision.ts
++++ b/src/Decision.ts
+@@ -183,7 +183,7 @@ export type Definition<C extends Command.Any, R extends Reads> = {
+   readonly transitions?: {
+     readonly [name: string]: (
+       step: Transition<StatesOf<R>, InstanceOf<C>, InstanceOf<C["events"][number]>>,
+-    ) => boolean | Effect.Effect<boolean>;
++    ) => boolean | Effect.Effect<boolean, never, Command.ContextOf<C>>;
+   };
+ } & (C["reply"] extends Schema.Top
+   ? {
+@@ -486,7 +486,7 @@ export interface AnyDefinition {
+   readonly keyOf: (command: any) => Keys | Effect.Effect<Keys, never, any>;
+   readonly decide: (reads: any, command: any, context: DecideContext) => unknown;
+   readonly transitions?:
+-    | { readonly [name: string]: (step: any) => boolean | Effect.Effect<boolean> }
++    | { readonly [name: string]: (step: any) => boolean | Effect.Effect<boolean, never, any> }
+     | undefined;
+   readonly reply?: ((states: any, events: ReadonlyArray<any>) => unknown) | undefined;
+ }
+diff --git a/src/Prove/internal/Check.ts b/src/Prove/internal/Check.ts
+index cab3572..175f247 100644
+--- a/src/Prove/internal/Check.ts
++++ b/src/Prove/internal/Check.ts
+@@ -127,7 +127,9 @@ export const rules = (aggregate: Aggregate.Any): Readonly<Record<string, Kept["h
+             command: moved.command,
+             events: moved.events,
+           });
+-          return Effect.isEffect(made) ? Effect.runSync(made) : made;
++          return Effect.isEffect(made)
++            ? Effect.runSync(Effect.provideContext(made, moved.context))
++            : made;
+         },
+       ]),
+     ),
+@@ -522,7 +524,9 @@ export const transition = (decision: Decision.Any, name: string): DecisionKept =
+       command: moved.command,
+       events: moved.ran.events,
+     });
+-    return Effect.isEffect(made) ? Effect.runSync(made) : made;
++    return Effect.isEffect(made)
++      ? Effect.runSync(Effect.provideContext(made, moved.context))
++      : made;
+   },
+ });
+ 
