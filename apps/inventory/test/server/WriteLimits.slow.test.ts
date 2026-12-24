@@ -52,6 +52,7 @@ import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
+import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -596,7 +597,7 @@ layer(GroupApp)("a group act over a file of 50,000 rows", (it) => {
         fieldColumnsOf(matchColumns({ table: StagedTable.make(Struct.assign(head, { rows: [] })), choices: [] }))
       )
       yield* server
-        .BeginUpload({ uploadId: id, rows: maxStagedRows, pieces: maxStagedRows / 500 }, { headers })
+        .BeginUpload({ uploadId: id, rows: maxStagedRows, pieces: maxStagedRows / chunkRows }, { headers })
         .pipe(Effect.orDie)
       const staged = yield* server
         .StageImport(
@@ -640,11 +641,10 @@ layer(GroupApp)("a group act over a file of 50,000 rows", (it) => {
       expect(wrote.bound).toBeLessThanOrEqual(100)
       expect(wrote.statementBytes).toBeLessThanOrEqual(100_000)
       expect(wrote.boundBytes).toBeLessThanOrEqual(longestBound)
-      // One statement a row and a few for the act itself. This is the store's own count, not a limit of D1: the same
-      // page allows 10,000 queries an invocation by default on the paid plan and does not say whether each statement
-      // of a batch is one.
-      expect(wrote.statements).toBeGreaterThanOrEqual(maxStagedRows)
-      expect(wrote.statements).toBeLessThanOrEqual(maxStagedRows + 20)
+      // The rows travel in pieces of `chunkRows`, a statement a piece, and the act itself adds a few of its own (its
+      // facts, its step, the draft's place, the marker), whatever the number of rows. One statement a row would be over
+      // the 10,000 queries D1 allows an invocation by default on the paid plan.
+      expect(wrote.statements).toBeLessThanOrEqual(maxStagedRows / chunkRows + 20)
 
       const review = yield* member
         .ImportReview({ importId: id }, { atLeast: decided.commits, headers })
@@ -657,7 +657,7 @@ layer(GroupApp)("a group act over a file of 50,000 rows", (it) => {
       expect(review.answer.decisions.length).toBe(maxStagedRows)
       expect(A.every(review.answer.decisions, ({ decision }) => RowDecision.equivalence(decision, out))).toBe(true)
     }, Effect.scoped),
-    // One file seeded, staged, decided and read twice. No run has timed it yet; the limit is the big confirm's.
+    // One file seeded, staged, decided and read twice; the limit is the big confirm's.
     240_000
   )
 })

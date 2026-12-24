@@ -34,6 +34,7 @@ import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import type { DraftCompared, DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
@@ -81,6 +82,7 @@ import { actingOperatorName, auditColumns } from "./internal/auditLine.ts"
 import { JournalEntry, JournalKind } from "./internal/draftJournal.ts"
 import { $I } from "./internal/identity.ts"
 import { memberNameOf } from "./internal/memberName.ts"
+import { fieldsFromJson, jsonPieces, piece } from "./internal/pieces.ts"
 import { preserveConfirmLines } from "./internal/preserveConfirmLines.ts"
 import { marking, unmarked } from "./internal/projectionMarkers.ts"
 import { storageRefused } from "./internal/storage.ts"
@@ -172,7 +174,34 @@ class OwnerRow extends S.Opaque<OwnerRow, { readonly brand: unique symbol }>()(
   )
 ) {}
 
-const decisionColumns = { ...DecisionRow.fields, decision: S.fromJsonString(DecisionRow.fields.decision) }
+class DecisionColumns extends S.Opaque<DecisionColumns, { readonly brand: unique symbol }>()(
+  S.Struct({ ...DecisionRow.fields, decision: S.fromJsonString(DecisionRow.fields.decision) }).pipe(
+    $I.annotate("DecisionColumns", {
+      description: "A row's decision, with the decision itself as the JSON importDecision stores"
+    })
+  )
+) {}
+declare namespace DecisionColumns {
+  /** `DecisionColumns` as a statement reads or binds it. */
+  export interface Encoded {
+    readonly row: string
+    readonly decision: string
+    readonly holds: number
+    readonly by: string
+  }
+}
+const storedDecision = DecisionColumns.pipe(
+  S.decodeTo(S.toType(DecisionRow), {
+    decode: SchemaGetter.transform((row) => DecisionRow.make(row, { disableChecks: true })),
+    encode: SchemaGetter.transform((row) => DecisionColumns.make(row))
+  })
+)
+
+// The lists an act on a group writes, a value to a row of the file: each travels in pieces of `chunkRows` values, and a
+// piece is one statement, so an act over a whole file is a hundred statements and not one for each of its rows.
+const decisionPieces = jsonPieces({ of: storedDecision, most: chunkRows })
+const clearedPieces = jsonPieces({ of: S.String, most: chunkRows })
+const partPieces = jsonPieces({ of: partJson, most: chunkRows })
 
 class FactRow extends S.Opaque<FactRow, { readonly brand: unique symbol }>()(
   S.Struct({ payload: factJson }).pipe(
@@ -306,14 +335,7 @@ export const DraftStoreD1 = Layer.effect(
     })
     const decisions = yield* Drizzle.statement({
       Request: Scope,
-      Result: S.Array(
-        S.Struct(decisionColumns).pipe(
-          S.decodeTo(S.toType(DecisionRow), {
-            decode: SchemaGetter.transform((row) => DecisionRow.make(row, { disableChecks: true })),
-            encode: SchemaGetter.forbiddenEncoding
-          })
-        )
-      ),
+      Result: S.Array(storedDecision),
       build: ({ request: r, db }) =>
         db
           .select({
@@ -786,8 +808,8 @@ export const DraftStoreD1 = Layer.effect(
           })
           .onConflictDoNothing({ target: [activity.organizationId, activity.id] })
     })
-    const writeDecision = yield* Drizzle.statement({
-      Request: S.Struct({ ...decisionColumns, at: DraftAt, now: D1Instant }),
+    const writeDecisions = yield* Drizzle.statement({
+      Request: S.Struct({ at: DraftAt, now: D1Instant, rows: piece(storedDecision) }),
       Result: NoRows,
       build: ({ request: r, db }) =>
         db
@@ -797,16 +819,19 @@ export const DraftStoreD1 = Layer.effect(
               .select({
                 organizationId: sql`${r.at.organizationId}`.as("organizationId"),
                 importId: sql`${r.at.importId}`.as("importId"),
-                rowId: sql`${r.row}`.as("rowId"),
-                decisionJson: sql`${r.decision}`.as("decisionJson"),
-                decidedById: sql`${r.by}`.as("decidedById"),
-                decidedByName: sql`${memberNameOf({ db, organizationId: r.at.organizationId, by: r.by })}`.as(
-                  "decidedByName"
-                ),
+                ...fieldsFromJson({
+                  of: "value",
+                  keys: { rowId: "row", decisionJson: "decision", decidedById: "by" }
+                }),
+                decidedByName: sql`${memberNameOf({
+                  db,
+                  organizationId: r.at.organizationId,
+                  by: sql`json_extract(value, '$.by')`
+                })}`.as("decidedByName"),
                 updatedAt: sql`${r.now}`.as("updatedAt"),
-                draftHolds: sql`${r.holds}`.as("draftHolds")
+                ...fieldsFromJson({ of: "value", keys: { draftHolds: "holds" } })
               })
-              .from(sql`(SELECT 1)`)
+              .from(sql`json_each(${r.rows})`)
               .where(fresh({ db, at: r.at }))
           )
           .onConflictDoUpdate({
@@ -839,10 +864,10 @@ export const DraftStoreD1 = Layer.effect(
             .where(and(fresh({ db, at }), staging({ db, at })))
         )
     })
-    const insertPart = yield* Drizzle.statement({
-      Request: S.Struct({ at: DraftAt, payload: partJson }),
+    const insertParts = yield* Drizzle.statement({
+      Request: S.Struct({ at: DraftAt, parts: piece(partJson) }),
       Result: NoRows,
-      build: ({ request: { at, payload }, db }) =>
+      build: ({ request: { at, parts }, db }) =>
         db
           .insert(importDraftTakenBack)
           .select(
@@ -850,10 +875,13 @@ export const DraftStoreD1 = Layer.effect(
               .select({
                 organizationId: sql`${at.organizationId}`.as("organizationId"),
                 importId: sql`${at.importId}`.as("importId"),
-                payload: sql`${payload}`.as("payload")
+                // Each value is a part's own JSON, held as a string: read back as the text it is stored as.
+                payload: sql`value`.as("payload")
               })
-              .from(sql`(SELECT 1)`)
+              .from(sql`json_each(${parts})`)
               .where(fresh({ db, at }))
+              // The parts are read back in the order they were written in.
+              .orderBy(sql`key`)
           )
           .onConflictDoNothing({
             target: [importDraftTakenBack.organizationId, importDraftTakenBack.importId, importDraftTakenBack.payload]
@@ -883,16 +911,16 @@ export const DraftStoreD1 = Layer.effect(
     const preserveBatchLines = yield* preserveLines("Batch")
     const preserveTakeBacks = yield* preserveLines("TakeBack")
     const eraseChildren = yield* Effect.forEach(removedChildren, erase, { concurrency: 1 })
-    const clearDecision = yield* Drizzle.statement({
-      Request: S.Struct({ at: DraftAt, row: S.String }),
+    const clearDecisions = yield* Drizzle.statement({
+      Request: S.Struct({ at: DraftAt, rows: piece(S.String) }),
       Result: NoRows,
-      build: ({ request: { at, row }, db }) =>
+      build: ({ request: { at, rows }, db }) =>
         db
           .delete(importDecision)
           .where(
             and(
               ofImport({ table: importDecision, at }),
-              eq(importDecision.rowId, row),
+              sql`${importDecision.rowId} IN (SELECT value FROM json_each(${rows}))`,
               isNotNull(importDecision.draftHolds),
               fresh({ db, at })
             )
@@ -1044,6 +1072,9 @@ export const DraftStoreD1 = Layer.effect(
         })
       })
       const draftLines = DraftWrite.linesOf(input)
+      const decisionRows = yield* decisionPieces(input.decisions)
+      const clearedRows = yield* clearedPieces(input.cleared)
+      const partsTakenBack = yield* partPieces(input.takenBack)
       yield* batch([
         ...start.pipe(
           A.fromOption,
@@ -1077,9 +1108,9 @@ export const DraftStoreD1 = Layer.effect(
         ...A.map(input.history, (payload, position) =>
           journal({ at, position, entry: { kind: JournalKind.Enum.Act, payload } })
         ),
-        ...A.map(input.decisions, (row) => writeDecision(Struct.assign(row, { at, now }))),
-        ...A.map(input.cleared, (row) => clearDecision({ at, row })),
-        ...A.map(input.takenBack, (payload) => insertPart({ at, payload })),
+        ...A.map(decisionRows, (rows) => writeDecisions({ at, now, rows })),
+        ...A.map(clearedRows, (rows) => clearDecisions({ at, rows })),
+        ...A.map(partsTakenBack, (parts) => insertParts({ at, parts })),
         eraseHistory(at),
         ...A.map(input.decisionHistory, (entry, position) =>
           insertStep({
