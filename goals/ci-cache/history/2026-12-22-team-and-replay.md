@@ -128,3 +128,40 @@ each fingerprint. A comparison of those reads is still needed.
 Each of the nine still has other differing inputs. The five app-map replays
 show that CI can reuse workstation writes. The broader replay criterion,
 including proof provenance, remains open.
+
+## Comparing a warm checkout with a fresh install
+
+I followed the TypeScript project references of all 120 documentation
+packages in the worker checkout. Exactly three packages included generated
+tests as compiler roots. Access web had 19, the inventory app 30 and UI 126.
+None of the 10,198 generated TypeScript files declared a global or augmented
+a module. The documentation extractor at `8bdd7d39ab` leaves generated tests
+out of the project roots. An explicit import still brings a file into the
+program and its fingerprint.
+
+On December 24 I prepared the documentation models in two tbk-worker
+checkouts at that commit. One retained the generated files from the standard
+check. The other had only a frozen install before preparation. I ran Turbo
+with `--dry=json` using the task list from part two. Preparation and both
+dry runs finished between 16:36:46 and 16:55:10 UTC. I compared the 120
+prepared fingerprint files separately because the dry runs omitted the
+just-in-time inputs. All 120 matched byte for byte.
+
+Of 896 cacheable commands, 886 had the same dry-run hash, including all 120
+documentation models, all 120 findings tasks and the four domain proofs.
+The other ten were CLI tasks.
+
+| Tasks | Differing input files per task |
+| --- | --- |
+| boundaries, misused-spread, typed-lint | 10,077 generated examples and 121 Encoded tests |
+| deprecated, promises | The same generated tests and 11,828 scratchpad dependency files |
+| discarded-nested-effect | The same generated tests and Fallow's cache ignore file |
+| model-inputs | 10,005 generated examples and 117 Encoded tests |
+| patches:prove | Five Turbo logs and one Encoded test |
+| imports | 6,722 scratchpad dependency files |
+| schema-operations | Two Vite and 194 Vitest cache files |
+
+The earlier 157 differences compared a workstation run with hosted jobs.
+This comparison holds the commit and host fixed and varies the checkout
+state. Neither a dry-run match nor equal fingerprints prove that CI replayed
+an uploaded result. The proof criterion remains open.
