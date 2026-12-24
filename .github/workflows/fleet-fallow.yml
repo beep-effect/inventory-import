@@ -55,7 +55,7 @@ jobs:
     name: Fallow similar code vectors
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
         with:
@@ -94,6 +94,26 @@ jobs:
       - name: Every function's vector
         continue-on-error: true
         run: bun run beep ci similar-code-scan HEAD~5 "$RUNNER_TEMP/similar-code"
+      # Fallow 4 reads none of 3.x's vectors and keeps its own in a folder beside them, so the change that brings it
+      # (#2354) would embed every function on its own run and again in its queue group: about an hour each, which is as
+      # long as the queue waits for a check. This embeds them here first, from that change's code, and the cache saved
+      # below then holds both. Later pushes embed only what they changed. #2354 removes these two steps and the longer
+      # time limit. A scan stops after four runs of fallow, whether or not every function has its vector by then, so
+      # it is run twice: the second goes on from what the first one kept.
+      - name: Every function's vector for Fallow 4
+        continue-on-error: true
+        env:
+          UPDATE: 62edf67360bed0758343d7609819c1e0e75e8ac5
+        run: |
+          git switch --detach "$UPDATE"
+          bun install --frozen-lockfile
+          bunx fallow similar-code setup --local --yes
+          bun run beep ci similar-code-scan HEAD~5 "$RUNNER_TEMP/fallow-4"
+          bun run beep ci similar-code-scan HEAD~5 "$RUNNER_TEMP/fallow-4"
+      # The cache's key is read from the lockfile in the checkout, so it has to be main's again.
+      - name: Back to main's commit
+        if: ${{ !cancelled() }}
+        run: git switch --detach "$GITHUB_SHA"
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.vectors.outputs.cache-hit != 'true' }}
         with:
