@@ -116,6 +116,57 @@ it("writes midnight as 00", () => {
 })
 
 it.each([
+  [1, 156, "1 row was"],
+  [2, 157, "2 rows were"]
+] as const)("writes the whole result with %i not imported", (notImported, all, which) => {
+  expect(complete(notImported)).toEqual({
+    subject: "Your import is complete",
+    text: `Your import in Example Works (test) is complete.
+
+Imported 155
+Updated 0
+Already there 0
+Not imported ${notImported}
+All ${all}
+
+Open the Result step in Inventory to see why ${which} not imported.
+
+This is an automatic message. Replies are not read.`
+  })
+})
+
+it("writes the whole correction for two items it kept", () => {
+  expect(takenBack({ kept: 2, keptReplaced: 0 })).toEqual({
+    subject: "Correction to your import result",
+    text: `The import you confirmed in Example Works (test) on December 24 at 14:05 UTC was taken back.
+
+Removed 154
+Restored 0
+Kept 2
+
+Inventory kept 2 items because they changed after the import.
+
+This is an automatic message. Replies are not read.`
+  })
+})
+
+it("writes large counts without separators", () => {
+  expect(complete(4000).text).toContain("Not imported 4000\nAll 4155\n\n")
+  expect(complete(4000).text).toContain("to see why 4000 rows were not imported.")
+  const { text } = importWords({
+    organizationName,
+    notice: ImportNotice.cases.ImportTakenBack.make({
+      confirmedAt: DateTime.makeUnsafe("2026-12-24T14:05:00.000Z"),
+      removed: 12000,
+      restored: 3400,
+      kept: 1000,
+      keptReplaced: 200
+    })
+  })
+  expect(text).toContain("Removed 12000\nRestored 3400\nKept 1200\n\nInventory kept 1200 items because")
+})
+
+it.each([
   ["admin", "an Admin"],
   ["editor", "an Editor"],
   ["viewer", "a Viewer"]

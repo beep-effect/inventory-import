@@ -41,6 +41,7 @@
     "@beep/better-auth": "workspace:*",
     "@beep/d1": "workspace:*",
     "@beep/identity": "workspace:*",
+    "@beep/locale": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
     "@beep/text": "workspace:*",
@@ -63,6 +64,7 @@
   "devDependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
+    "@inventory/access-contract": "workspace:*",
     "@inventory/catalog-contract": "workspace:*",
     "@types/node": "catalog:",
     "vitest": "catalog:",

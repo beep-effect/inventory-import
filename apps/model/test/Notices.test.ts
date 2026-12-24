@@ -22,6 +22,7 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { RuntimeContext } from "alchemy/RuntimeContext"
 
+import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
@@ -56,7 +57,9 @@ type Delivery =
   | RuntimeContext
 
 // Any read of the accounts is a defect here, so a lookup made while delivery is off fails the test.
-const unreadable = authRowsBy(() => Effect.die(Invariant.make({ message: "No account may be read" })))
+const unreadable = authRowsBy(() => Effect.die(Invariant.make({ message: "No account may be read" }))).pipe(
+  Layer.provide(BetterAuthTest.signedOut)
+)
 const withSettings = (settings: Readonly<Record<string, string>>) =>
   Layer.mergeAll(NoticeMailersFromSettings, NoticeRecipientsFromSettings, RuntimeContext.phantom).pipe(
     Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(settings, { preserveEmptyStrings: true }))),

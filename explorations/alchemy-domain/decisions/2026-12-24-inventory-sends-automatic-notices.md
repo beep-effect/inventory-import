@@ -6,6 +6,8 @@ state: answered
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#8
+governs:
+  - apps/model/src/Notices.layer.ts#NoticeMailersFromSettings
 options:
   - "inventory@updates.krieg.cloud"
   - "Same sender, replies to an inbox"

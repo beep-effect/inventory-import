@@ -20,6 +20,9 @@ import { $I } from "./internal/identity.ts"
 export const noticeFields = {
   organizationId: OrganizationId,
   organizationName: DisplayName.pipe(
+    $I.annotate("OrganizationName", {
+      description: "The organization's display name when the notice is delivered"
+    }),
     S.annotateKey({ description: "The organization's display name when the notice is delivered" })
   ),
   key: S.NonEmptyString.check(S.isMaxLength(256)).pipe(
