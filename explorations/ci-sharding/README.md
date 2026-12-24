@@ -48,6 +48,7 @@ delegation, each as recommended and since confirmed by him.
 - [Each job's p95 is at most 300 seconds](decisions/2026-12-24-each-jobs-p95-is-at-most-five-minutes.md) (2026-12-24)
 - [Cheaper work first, then a split, on free runners](decisions/2026-12-24-cheaper-work-first-then-split-on-free-runners.md) (2026-12-24)
 - [The five-minute work goes before the measured week](decisions/2026-12-24-the-five-minute-work-goes-before-the-measured-week.md) (2026-12-24)
+- [The five-minute drafts are marked ready on their hosted checks](decisions/2026-12-24-the-five-minute-drafts-are-marked-ready-on-their-hosted-checks.md) (2026-12-24)
 - [One process checks the documentation of every package](decisions/2026-12-24-one-process-checks-every-packages-documentation.md) (2026-12-24)
 - [The documentation site reads only what it publishes](decisions/2026-12-24-the-documentation-site-reads-only-what-it-publishes.md) (2026-12-24)
 - [The promises law asks tsrs](decisions/2026-12-24-the-promises-law-asks-tsrs.md) (2026-12-24)
