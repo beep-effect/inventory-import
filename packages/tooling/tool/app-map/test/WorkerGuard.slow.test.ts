@@ -78,21 +78,23 @@ const observeStartup = Effect.fnUntraced(function* ({
   const targets: Array<{ readonly id: string; readonly type: string; readonly parent: string | undefined }> = []
   const resumes: Array<Resume> = []
   let guard: string | undefined
+  const attachedTo = (message: StartupMessage) => {
+    if (message.params === undefined) return
+    const { sessionId, targetInfo } = message.params
+    if (message.sessionId === undefined) attached.push(targetInfo.type)
+    const type = targetInfo.type
+    const owner = message.sessionId ?? "root"
+    targets.push({ id: sessionId, type, parent: message.sessionId })
+    trace(
+      "attach " + type + " " + sessionId + " via " + owner + " waiting=" + String(message.params.waitingForDebugger)
+    )
+  }
   const observe = (message: StartupMessage) => {
     if (message.method === "Fetch.enable") {
       guard ??= message.sessionId
       trace("Fetch.enable on " + (message.sessionId ?? "root"))
     }
-    if (message.method === "Target.attachedToTarget" && message.params !== undefined) {
-      const { sessionId, targetInfo } = message.params
-      if (message.sessionId === undefined) attached.push(targetInfo.type)
-      const type = targetInfo.type
-      const owner = message.sessionId ?? "root"
-      targets.push({ id: sessionId, type, parent: message.sessionId })
-      trace(
-        "attach " + type + " " + sessionId + " via " + owner + " waiting=" + String(message.params.waitingForDebugger)
-      )
-    }
+    if (message.method === "Target.attachedToTarget") attachedTo(message)
   }
   const resumed = (id: string | undefined) => {
     for (const target of targets) {
@@ -289,8 +291,7 @@ layer(NodeServices.layer)("worker startup", (it) => {
       ])
       expect([popup, shared, service]).toEqual([true, true, true])
     }, Effect.scoped),
-    // Temporary hosted experiment. Remove the repeats before merging.
-    { timeout: 15000, repeats: 39 }
+    { timeout: 15000 }
   )
 })
 
