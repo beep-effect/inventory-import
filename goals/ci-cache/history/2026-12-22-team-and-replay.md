@@ -215,6 +215,48 @@ supply that local result.
 
 ## Post-merge reading
 
-**Pending.** Record the cache counts and task hashes from
-[main run 51637785101](https://github.com/beep-effect/inventory-import/actions/runs/51637785101)
-at `a198c6e6be` here. The forced merge-queue run cannot measure replay.
+The [merge group for #2353](https://github.com/beep-effect/inventory-import/actions/runs/51635106831)
+and the [main push](https://github.com/beep-effect/inventory-import/actions/runs/51637785101)
+both ran at `a198c6e6be` on December 24. The queue forced execution. The
+push replayed **all 926 cacheable invocations** from the remote cache.
+Across 23 push artifacts and 26 Turbo summaries, that was 926 of 970
+invocations (95.5%) and 924 of 945 distinct hashes. No local hit contributed.
+
+All 44 invocations that ran again had `resolvedTaskDefinition.cache` set to
+`false`. Turbo reports these as `MISS` even though the tasks cannot replay.
+The [patch installation check](../../../packages/patches/turbo.json) ran
+24 times. The app's live test and 19 CLI tasks ran once each. The queue
+also ran all 19 CLI tasks and the live test successfully. Their hashes
+matched the push, and their queue definitions disabled caching too.
+The table groups repeated invocations by task and gives the shared hash.
+
+| Task | Queue and push hash | Push executions |
+| --- | --- | ---: |
+| `@beep/repo-cli#alchemy:check` | `f3b0e38e96846971` | 1 |
+| `@beep/repo-cli#companion-links:check` | `bfdf6419884dee67` | 1 |
+| `@beep/repo-cli#configs:check` | `58d949d478540bd1` | 1 |
+| `@beep/repo-cli#direction-classes:check` | `c26d48e99d098464` | 1 |
+| `@beep/repo-cli#doc-ledgers:check` | `4cbef3095f1d8c98` | 1 |
+| `@beep/repo-cli#doc-workspace-inputs` | `5e6bbef9168270d7` | 1 |
+| `@beep/repo-cli#docs:check` | `5e146a4a0bfb8e28` | 1 |
+| `@beep/repo-cli#internals:check` | `061fdbbe27fe0d53` | 1 |
+| `@beep/repo-cli#ledger-laws:check` | `bb8f823e63750485` | 1 |
+| `@beep/repo-cli#locale-format:check` | `782de7f40e1a9a74` | 1 |
+| `@beep/repo-cli#logging-privacy:check` | `b54bcae6743e207f` | 1 |
+| `@beep/repo-cli#manifests:check` | `bbbb1a59ad1afbf0` | 1 |
+| `@beep/repo-cli#patches:check` | `5d27ddf71a84dcc8` | 1 |
+| `@beep/repo-cli#plural-helpers:check` | `49ff55250c50dc0d` | 1 |
+| `@beep/repo-cli#private-paths:check` | `bbd4b177e7d5c1ed` | 1 |
+| `@beep/repo-cli#schema-messages:check` | `76252cf1e1133e44` | 1 |
+| `@beep/repo-cli#scratch:check` | `37a397c99efec8ba` | 1 |
+| `@beep/repo-cli#switch:check` | `dafc230e375aef83` | 1 |
+| `@beep/repo-cli#tracked-ignored:check` | `67a39a55c576df14` | 1 |
+| `@inventory/app#test:live` | `0fd4557fb5d0c628` | 1 |
+| `@inventory/patches#patches:installed` | `aa5e2a5ac0347605` | 24 |
+
+The push replayed all four domain proofs. Access used `1f041f169e212cfa`,
+Catalog `ff84f7019ea1166f`, Knowledge `280eba25f380276b` and Usage
+`d1e8a8122c54a0e3`. The workstation had already read these same hashes from
+the remote cache in part two. This reading establishes replay on main.
+It cannot identify a workstation write for the proofs or replace either
+pull request observation above.
