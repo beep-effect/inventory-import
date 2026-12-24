@@ -255,6 +255,26 @@ retained, so dropping one removes it from GitHub, and a change of owner still se
 variables and its read token to the old address. The guard refuses that plan when it also replaces `[Repository]`. A
 plan narrowed to those three passes it.
 
+## Removing an organization
+
+Apply the [organization records migration](../apps/inventory/migrations/20261224161652_organization_records/migration.sql)
+before the Workers that use it. Wait for the ownership views to catch up. With an operator bearer in
+`INVENTORY_OPERATOR_TOKEN`, use `bun run beep app admin remove-organization` with `--url`, `--organization`
+and `--slug`. Check the site and ID before typing the exact current slug. This permanently removes the
+organization, including its activity, scoped keys and private import history. Sign-in accounts stay.
+We keep the record of what operators did to people's accounts because it names no organization.
+
+The command requests each next page automatically. After an interruption, retry with the same ID and slug.
+Once removal starts, writes to that organization stay closed through retries. A live writer or another
+removal must finish first. A crashed removal's claim expires ten minutes after its last renewal.
+An interrupted write can block admission for an hour. If a decision is still settling, the reply can
+name the stream to investigate. Keep the ticket and retry after the model recovers.
+
+The final counts distinguish abandoned writes from historical addresses and personal keys whose owners
+could not be identified. The latter two counts cover the stores searched, since those records cannot
+be attributed to one organization. They remain in storage. If a final response was lost, the command
+can report that removal already finished without repeating those counts.
+
 ## Who may open a preview
 
 A preview (`pr-<number>`) is behind Cloudflare Access. People use a one-time PIN sent to an email listed in
