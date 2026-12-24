@@ -6,6 +6,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import type * as F from "effect/Function"
 import * as P from "effect/Predicate"
 import * as HttpEffect from "effect/http/HttpEffect"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -21,8 +22,8 @@ interface Bindings {
  * @category constants
  */
 export default {
-  fetch(request: Request, env: Bindings) {
-    return HttpEffect.toWebHandler(
+  fetch: (request, env) =>
+    HttpEffect.toWebHandler(
       Effect.gen(function* () {
         const incoming = yield* HttpServerRequest.HttpServerRequest
         const input = yield* incoming.json
@@ -32,5 +33,6 @@ export default {
         return yield* HttpServerResponse.json(answer)
       })
     )(request)
-  }
+} satisfies {
+  readonly fetch: F.FunctionN<readonly [request: Request, env: Bindings], ReturnType<typeof globalThis.fetch>>
 }
