@@ -16,7 +16,7 @@ import { $I } from "./internal/identity.ts"
  */
 export interface SocketPeer {
   readonly send: (data: string | Buffer) => void
-  readonly close: (code: number) => Effect.Effect<void, string>
+  readonly close: (code: number, reason?: string) => Effect.Effect<void, string>
   readonly onClose: (listener: (code: number, reason: string) => void) => void
   readonly onMessage: (listener: (data: string | Buffer) => void) => void
 }
