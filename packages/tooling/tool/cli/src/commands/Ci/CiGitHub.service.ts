@@ -338,6 +338,8 @@ export interface CiGitHubShape {
   readonly addComment: (comment: NewComment) => Effect.Effect<void, RepoError>
   /** The first hundred open issues and pull requests with a label, as GitHub lists them. */
   readonly openWithLabel: (query: LabelQuery) => Effect.Effect<ReadonlyArray<OpenIssue>, RepoError>
+  /** Closes an issue after recording its passing run. */
+  readonly closeIssue: (issue: IssueRef) => Effect.Effect<void, RepoError>
   /** Opens an issue with one label. */
   readonly openIssue: (issue: NewIssue) => Effect.Effect<void, RepoError>
   /** The checkout's repository, `<owner>/<name>`, as `gh repo view` names it. */
@@ -378,6 +380,7 @@ class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()
 class IssueOnWire extends S.Opaque<IssueOnWire, { readonly brand: unique symbol }>()(
   S.Struct({
     number: S.Int.pipe(S.annotateKey({ description: "The issue's number" })),
+    body: S.OptionFromOptionalNullOr(body),
     pull_request: S.Unknown.pipe(
       S.annotateKey({ description: "Present only on a pull request" }),
       S.OptionFromOptionalKey
@@ -390,9 +393,14 @@ const OpenIssueFromWire = IssueOnWire.pipe(
   S.decodeTo(
     S.toType(OpenIssue),
     SchemaTransformation.transform({
-      decode: (item: IssueOnWire) => OpenIssue.make({ number: item.number, pullRequest: O.isSome(item.pull_request) }),
+      decode: (item: IssueOnWire) =>
+        OpenIssue.make({ number: item.number, body: item.body, pullRequest: O.isSome(item.pull_request) }),
       encode: (open: OpenIssue) =>
-        IssueOnWire.make({ number: open.number, pull_request: open.pullRequest ? O.some({}) : O.none() })
+        IssueOnWire.make({
+          number: open.number,
+          body: open.body,
+          pull_request: open.pullRequest ? O.some({}) : O.none()
+        })
     })
   ),
   withStatics((schema) => ({
@@ -722,6 +730,17 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       )
     })
 
+    const closeIssue: CiGitHubShape["closeIssue"] = Effect.fn("CiGitHub.closeIssue")(function* (
+      issue: IssueRef
+    ): Effect.fn.Return<void, RepoError> {
+      yield* send({
+        step: `Closing #${issue.number}`,
+        method: "PATCH",
+        path: `repos/${issue.repository}/issues/${issue.number}`,
+        document: '{"state":"closed"}'
+      })
+    })
+
     const openIssue: CiGitHubShape["openIssue"] = Effect.fn("CiGitHub.openIssue")(function* (
       issue: NewIssue
     ): Effect.fn.Return<void, RepoError> {
@@ -807,6 +826,7 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       addComment,
       openWithLabel,
       openIssue,
+      closeIssue,
       repository,
       runsIn,
       runsCount,

@@ -701,6 +701,11 @@ export declare namespace ReleaseHead {
 export class OpenIssue extends S.Opaque<OpenIssue, { readonly brand: unique symbol }>()(
   S.Struct({
     number: S.Int.pipe(S.annotateKey({ description: "The issue's or pull request's number" })),
+    body: S.String.pipe(
+      S.annotateKey({ description: "The first report, if the issue has a body" }),
+      S.OptionFromOptionalNullOr,
+      S.withConstructorDefault(Effect.succeedNone)
+    ),
     pullRequest: S.Boolean.pipe(S.annotateKey({ description: "Whether it is a pull request" }))
   }).pipe($I.annotate("OpenIssue", { description: "An open issue or pull request with a label" }))
 ) {}
@@ -714,6 +719,7 @@ export declare namespace OpenIssue {
    */
   export interface Encoded {
     readonly number: number
+    readonly body?: string | null | undefined
     readonly pullRequest: boolean
   }
 }

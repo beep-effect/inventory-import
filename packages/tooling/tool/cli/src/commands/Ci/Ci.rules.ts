@@ -683,3 +683,30 @@ export const nightRedBody = (input: {
     ],
     "\n\n"
   )
+
+/**
+ * The label a full green night can clear. Each matrix contributes one result after all its shards finish.
+ *
+ * @category getters
+ */
+export const recoveredLabel = (input: { readonly workflow: string; readonly results: string }): O.Option<string> => {
+  const results = Str.split(",")(input.results)
+  if (!A.every(results, (result) => result === "success")) return O.none()
+  if (input.workflow === "CI" && A.length(results) === 10) return O.some(nightRedLabel)
+  if (input.workflow === "Proofs, every night" && A.length(results) === 7) return O.some(nightlyLabel)
+  return O.none()
+}
+
+/**
+ * A later run may already have opened the issue or added its own failure to it.
+ *
+ * @category predicates
+ */
+export const newerNightReported = (input: {
+  readonly reports: ReadonlyArray<string>
+  readonly prefix: string
+  readonly id: number
+}): boolean =>
+  A.some(input.reports, (report) =>
+    A.some(A.drop(Str.split(input.prefix)(report), 1), (after) => Number.parseInt(after, 10) > input.id)
+  )
