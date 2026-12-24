@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7313de4c2082545caf8c5e1a069dc76e2f03ba15ad9adbc628f068d0e082cc1f",
+  "review_key": "similar-code:review:v1:750f4e2ad0cabe1d1c16f430cbfb8fe154ad1b6423ffd395c3b61074c5e6222d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sessionsOverSite sends the cookie to the site's session endpoint and remembers only members it has seen in decoded replies. sessionsForMembers knows every fixture actor before the first request. A shared preloaded roster would let the stack test succeed without a successful site lookup."
+}
