@@ -406,7 +406,15 @@ const recordOn = ({
   })
 
 /** A pull request with no footer, routed through the register. */
-const redPull = (number: number, ids: ReadonlyArray<number>, minutesAgo: number): TellPull =>
+const redPull = ({
+  number,
+  ids,
+  minutesAgo
+}: {
+  readonly number: number
+  readonly ids: ReadonlyArray<number>
+  readonly minutesAgo: number
+}): TellPull =>
   TellPull.make({
     number,
     body: "No footer here",
@@ -453,7 +461,7 @@ const passOn = Effect.fnUntraced(function* ({
   const { owners, pulls, blocked, kept, beforeTarget } = {
     beforeTarget: (_pull: number): Effect.Effect<void> => Effect.void,
     owners: O.isSome(O.fromUndefinedOr(owner)) ? [{ id: "owner", owns: "#12" }] : [],
-    pulls: [redPull(12, [7], 1)],
+    pulls: [redPull({ number: 12, ids: [7], minutesAgo: 1 })],
     blocked: A.empty<string>(),
     kept: A.empty<ToldEntry>(),
     ...scenario
@@ -541,7 +549,7 @@ describe("orchestrator tell", () => {
             { id: "first", owns: "#12" },
             { id: "second", owns: "#13" }
           ],
-          pulls: [redPull(12, [7], 20), redPull(13, [8], 1)],
+          pulls: [redPull({ number: 12, ids: [7], minutesAgo: 20 }), redPull({ number: 13, ids: [8], minutesAgo: 1 })],
           blocked: [],
           kept: [],
           beforeTarget: (pull) =>
@@ -575,7 +583,11 @@ describe("orchestrator tell", () => {
             { id: "busy", owns: "#12 #13" },
             { id: "ready", owns: "#14" }
           ],
-          pulls: [redPull(12, A.range(1, 9), 30), redPull(13, [10], 20), redPull(14, [11], 1)],
+          pulls: [
+            redPull({ number: 12, ids: A.range(1, 9), minutesAgo: 30 }),
+            redPull({ number: 13, ids: [10], minutesAgo: 20 }),
+            redPull({ number: 14, ids: [11], minutesAgo: 1 })
+          ],
           blocked: ["thread-busy"],
           kept: []
         }
@@ -596,7 +608,7 @@ describe("orchestrator tell", () => {
           { id: "ready", owns: "#12" },
           { id: "busy", owns: "#12" }
         ],
-        pulls: [redPull(12, [7], 1)]
+        pulls: [redPull({ number: 12, ids: [7], minutesAgo: 1 })]
       }
       const [pass, posts, kept, logs, calls] = yield* passOn({
         holder: "dankstation",
@@ -727,7 +739,10 @@ esac
               { id: "stuck", owns: "#12" },
               { id: "ready", owns: "#13" }
             ],
-            pulls: [redPull(12, [7], 20), redPull(13, [8], 1)],
+            pulls: [
+              redPull({ number: 12, ids: [7], minutesAgo: 20 }),
+              redPull({ number: 13, ids: [8], minutesAgo: 1 })
+            ],
             blocked: [],
             kept: []
           }
