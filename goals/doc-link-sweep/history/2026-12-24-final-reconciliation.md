@@ -47,15 +47,83 @@ contracts remain named exclusions.
 
 ## Access review boundary
 
-The [scope decision](../../../explorations/jsdoc-interconnections/decisions/2026-12-22-fix-the-missing-links-and-read-only-the-edits.md)
-applies to the blocks the sweep changed. The [contract](2026-12-17-access-contract-integration.md),
-[host](2026-12-18-access-host-integration.md) and [web](2026-12-19-access-web-integration.md)
-records matched both verdicts for 173, 917 and 1,012 items respectively. The host's recorded
-decision on `namesOperator` still applies. Its source is unchanged, and the
+The [December 18 instruction](2026-12-18-access-host-integration.md#inventory-at-the-merge)
+called for fresh readings of 38 domain batches (246 items), four contract batches (24 items)
+and one host batch (20 items plus the new `perRequest` block). It counted changes to whole
+source and target files. The [December 22 decision](../../../explorations/jsdoc-interconnections/decisions/2026-12-22-fix-the-missing-links-and-read-only-the-edits.md)
+replaced that instruction with review of the blocks the sweep changed. We did not repeat those
+43 batches. The old context hashes no longer certify all those files.
+
+The [domain](2026-12-17-access-integration.md#verification-after-the-six-edits),
+[contract](2026-12-17-access-contract-integration.md) and [host](2026-12-18-access-host-integration.md)
+records establish paired readings of 800, 173 and 917 items at `2c5cc86caa`, `f2f24e094c` and
+`c9d8a615a9`. The [web record](2026-12-19-access-web-integration.md) covers 1,012 items.
+The host's decision on `namesOperator` still applies. Its source is unchanged and the
 [vendor manifest](../../../packages/foundation/modeling/schema/vendor.json) still lists the
 implementation of `EmailString`, outside the documentation index.
 
-The [earlier inventory comparison](2026-12-21-merged-links.md) counted changes to the surrounding
-files and targets as well. The two `CodeKind` declarations came from the authentication screens
-change at `2f53d49b62`. The `perRequest` comment came from the knowledge surfaces fix at
-`590d315c14`. Those additions fall outside the sweep's review scope.
+### Reproducing the December 21 comparison
+
+The [saved comparison](2026-12-21-merged-links.md#comparing-the-local-reports-with-main)
+required the item identity, UTF-16 range and text digest to match. For this reconciliation
+I used the recorded review commits and saved inventories. The original Access ballots were
+unavailable for a second inspection. I compared each slice at `2e69096c9d` with the reviewed
+file, then checked whether identical text survived elsewhere in that file. This reproduced
+all 28 misses. A shifted block can have a different occurrence number as well as a new offset.
+
+| Package | Exact matches | Same text shifted | Reworded | Added |
+| --- | ---: | ---: | ---: | ---: |
+| Domain | 793 of 802 | 6 | 1 | 2 |
+| Contract | 161 of 173 | 12 | 0 | 0 |
+| Host | 913 of 920 | 3 | 1 | 3 |
+
+All of the following commits came from other work. None was a sweep correction.
+
+| Package and commit | Items accounting for the misses |
+| --- | --- |
+| Domain, `edd81b8233` | Organization management moved `membersOfActor` in `Session.handler.ts`. |
+| Domain, `2f53d49b62` | Purpose-specific email moved `SignInCodeDigits`, `SignInCode`, both of their `Encoded` blocks and `SignInCodeMessage.Encoded`. It changed the `SignInCodeMessage` lead and added `CodeKind` and `CodeKind.Encoded`. |
+| Contract, `edd81b8233` | Adding the impersonator field and its import moved `SessionStatus`, `SignedOut`, `NoOrganization`, `Ready`, `SessionState`, all five corresponding `Encoded` blocks and `actorOfSession`. |
+| Contract, `431bbd7450` | Profile verification moved `SignInFeatures.Encoded`. |
+| Host, `837beda0c5` | Catalog reads moved `listItemsTool`, rewrote the former route description for `mcpRouteWith` and added `CatalogRead` and the legacy `McpRoute` block. |
+| Host, `590d315c14` | Per-request database access added `perRequest` and shifted the private comments on `directoryCaptured` and `settled`. The pipe rewrite in `4b23b3ef42` changed code only. |
+
+### From December 21 to main at `515f7d0c7e`
+
+I compared the saved inventory at `d79892faca` with the December 21 inventory. Git shows no
+difference in these three package trees between `d79892faca` and `515f7d0c7e`. I matched the
+text within each file independently of position and traced additions and rewrites to their
+commits. The table counts the final text against the original paired revisions, including
+the changes above. An addition includes a block moved into the package. Exempt declarations
+without a block are included in the unchanged column.
+
+| Package | Same text | Reworded | Added | Removed since review | Current items |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Domain | 783 | 7 | 22 | 10 | 812 |
+| Contract | 173 | 0 | 13 | 0 | 186 |
+| Host | 907 | 10 | 21 | 0 | 938 |
+
+The later edits below also came from other work. Each row groups the affected blocks by the
+commit that introduced or changed them. A block can name two commits when both contributed
+to the final wording.
+
+| Package | Commits | Changes since December 21 |
+| --- | --- | --- |
+| Domain | `4184a98167` | Direct handlers changed the `Access.memory` header, `accessMemory`, `AccessModelPorts` and the `Rules.test` header. They removed both `Access.handlers` blocks, all five `Access.ports` blocks and three private handler checks in `Rules.test`. |
+| Domain | `3c6fb61cd7`, `7cf45e35c5` | Localized events changed the `AuditTrail.query` header. Rehearsal accounts changed `membershipOfAccount`. |
+| Domain | `99729989be` | Admin refusal decoding added `decodeUnknownOption` and `FromJson` to `NotAnOperator`. |
+| Domain | `b20673562e`, `2cf9f8e359` | Departure rewrites added the headers and declarations for `ForgetMember`, `ForgetMemberAccount` and `ForgetOrganization`, plus the two departure test headers. The loader change added each rewrite's `tag` block. |
+| Domain | `0c70c642af` | Notice policy work brought in the `MailOnAdd.policy` header, `MailOnAdd`, `mailOnAdd`, the `Mailer.external` header, `Mailer` and the `MailOnAdd.story.test` header. |
+| Domain | `0301a2cc68` | The Alchemy update added the private `countsAndClaimsArePure` block. The middleware comment moved unchanged. |
+| Contract | `9ad8b1e6a0` | Offline access added the payload header, `OfflineRequest`, `OfflineClaim`, `OfflineAnswer` and each corresponding `Encoded` block. |
+| Contract | `12644bf878`, `e35889ff9b` | The offline import work documented the `Granted` and `Removed` types and namespaces, then their respective `Encoded` forms. |
+| Host | `4184a98167` | Direct handlers changed `peopleEndpoints`. |
+| Host | `cc854b2eec`, `7cf45e35c5` | Reservations added `testAccountReservations`, `ReservedTestAccounts` and `reservedFirstAdmin`, and changed `authSettings` and the test accounts header. Rehearsal linking changed `SeededMembership`. |
+| Host | `be87b91f5d` | Discord sign-in changed `authSettings`, the social sign-in config and slow test headers, and `socialAuthOptions`. It also shifted contract sign-in feature offsets without changing their text. |
+| Host | `b966bce8f5`, `c4a60f4571` | Local passkey work changed `oauthClient` and `d1ColumnKinds` and added and refined `localPasskeySite`. |
+| Host | `9ad8b1e6a0`, `f71681ed86` | Offline access added `offlineAccessRoute`, the internal and test headers and `offlineHandler`. The restart fix revised the handler description. |
+| Host | `9a7059b2c5`, `ba5b2710ea` | Support sign-in added the `changesSignIn` module header, `SignInRequest`, `enrollmentRequested` and `changesSignIn`. |
+| Host | `b37212dd2b`, `ba5b2710ea`, `bf4e01deb4`, `3f8d89f39b` | Support sessions added the module header, `marked`, `activeSession`, `supportLinkRefusal` and its two calling forms. |
+
+No sweep commit changed any of these three packages after its recorded paired review.
+The narrower rule therefore leaves zero Access blocks awaiting a new reading.
