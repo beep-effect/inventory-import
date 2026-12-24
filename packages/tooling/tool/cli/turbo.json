@@ -575,6 +575,28 @@
       ],
       "outputs": []
     },
+    // The twenty source laws reuse one parse, with the same inputs and transit dependency.
+    "shared-laws:check": {
+      // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit
+      // and libraries the CLI imports reach its hash through `transit`.
+      "dependsOn": ["transit"],
+      "inputs": [
+        // Every ignore file: the law reads the files git would commit.
+        "$TURBO_ROOT$/**/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
+      ],
+      "outputs": []
+    },
     // Every emptiness test is a predicate of effect/Array or effect/String (`beep laws empty-checks`).
     "empty-checks:check": {
       // It reads no ledger and nothing of main, only the files below: replayed while none of them changes. The kit

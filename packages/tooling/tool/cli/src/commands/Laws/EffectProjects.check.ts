@@ -352,17 +352,15 @@ const typeCheck = Effect.fn("EffectProjects.typeCheck")(function* (
   }
 })
 
-const programFiles = Effect.fn("EffectProjects.programFiles")(function* ({
-  file,
-  explained
-}: {
-  readonly file: string
-  readonly explained: boolean
-}): Effect.fn.Return<string, RepoError, Repo> {
+// The diagnostics engine lists checked source files. It does not promise to list the external
+// declarations and default libraries that decide this rule. Ask for the compiler's reasons in one call.
+const programFiles = Effect.fn("EffectProjects.programFiles")(function* (
+  file: string
+): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
   const answer = yield* repo.run(
     repo.join(repo.root, "node_modules", ".bin", "tsrs"),
-    ["-p", file, "--listFilesOnly", ...(explained ? ["--explainFiles"] : []), "--pretty", "false"],
+    ["-p", file, "--listFilesOnly", "--explainFiles", "--pretty", "false"],
     {}
   )
   if (answer.code === 0) return answer.stdout
@@ -389,9 +387,8 @@ const domReference = /^ +Library referenced via '[^']+' from file '(.+)'$/
 const undeclaredDom = Effect.fn("EffectProjects.undeclaredDom")(function* (
   file: string
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-  const listed = yield* programFiles({ file, explained: false })
-  if (!Str.includes(workerTypings)(listed) || !Str.includes(domLibrary)(listed)) return []
-  const explained = yield* programFiles({ file, explained: true })
+  const explained = yield* programFiles(file)
+  if (!Str.includes(workerTypings)(explained) || !Str.includes(domLibrary)(explained)) return []
   const reasons = reasonsForDom(explained)
   if (A.some(reasons, Str.includes("specified in compilerOptions"))) return []
   const askedBy = A.filterMap(

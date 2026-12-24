@@ -239,8 +239,9 @@ describe("the root laws' partitions", () => {
 
   it("gives each root law to one partition: a named law to the partition naming it, every other to the rest", () => {
     expect(heldBy("laws-ledgers")).toEqual(
-      O.some(["@beep/repo-cli#promises:check", "@beep/repo-cli#ledger-laws:check", "@beep/repo-cli#dual:check"])
+      O.some(["@beep/repo-cli#promises:check", "@beep/repo-cli#ledger-laws:check"])
     )
+    expect(heldBy("laws-scratch")).toEqual(O.some(expect.arrayContaining(["@beep/repo-cli#shared-laws:check"])))
     expect(heldBy("laws-root")).toEqual(O.some(unnamed))
     expect(heldBy("laws-documentation")).toEqual(O.some([documentationLaw]))
     expect(heldBy("web")).toEqual(O.some([]))

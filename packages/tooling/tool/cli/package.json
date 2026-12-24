@@ -113,6 +113,7 @@
     "screens:check": "bun src/bin.main.ts laws screens",
     "scripts:check": "bun src/bin.main.ts laws scripts",
     "service-shape:check": "bun src/bin.main.ts laws service-shape",
+    "shared-laws:check": "bun src/bin.main.ts check shared-laws",
     "silenced:check": "bun src/bin.main.ts laws silenced",
     "sort-imports:check": "bun src/bin.main.ts laws sort-imports",
     "span-keys:check": "bun src/bin.main.ts laws span-keys",
