@@ -26,7 +26,7 @@ Forced `merge_group` runs `50228356066` and `50259862936` on `2026-12-18` exceed
 1. `Fleet / The documentation laws` ran `1,164 s` (`50228356066`) and `1,336 s` (`50259862936`: `239` tasks, `0` cached,
    `21m30.904s` turbo, `2,099 s` CPU, `13.1 GiB` private / `13.3 GiB` resident peak RAM). In `50259862936`, roughly
    `897 s` (`08:55:53Z` to `09:10:50Z`) went to a single task, `@beep/repo-cli:doc-ledgers:check`, where
-   [DocCompanionBase.task.ts](../../../packages/tooling/tool/cli/src/commands/Laws/DocCompanionBase.task.ts) checks out
+   [DocCompanionBase.task.ts](https://github.com/beep-effect/inventory-import/blob/d941dab3d9477d0d0430d47b2f19b45ac1aeeceb/packages/tooling/tool/cli/src/commands/Laws/DocCompanionBase.task.ts) checks out
    a temporary detached `git worktree` of `LEDGER_BASE`, runs `bun install --frozen-lockfile --ignore-scripts`, and
    scans workspace companion links from scratch.
 2. Commit `667fb7e7cd` (`2026-12-15`) switched CI from `beep-worker` to GitHub-hosted `ubuntu-latest` runners, pushing
