@@ -57,6 +57,8 @@ describe("laws conflict-markers", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Scope.Scope> {
       const report = yield* inTree(
         {
+          ".gitignore": "**/test/doc-examples/\n",
+          "packages/x/test/doc-examples/Example.1.ts": lines(open, between, close),
           "packages/x/src/Root.ts": lines("/**", open, " * ours", between, " * theirs", close, " */"),
           "packages/x/test/new.test.ts": lines(open, "a", base, "b", between, "c", close),
           "docs/notes.md": lines("# notes", open, "ours", between, "theirs", close)

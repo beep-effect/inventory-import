@@ -636,6 +636,8 @@ export const patchesProve = Effect.fn("PatchesProve.patchesProve")(function* ():
         "run",
         "--root",
         copy,
+        // The isolated copy has no package config. Keep the fast suite's test timeout here too.
+        "--testTimeout=30000",
         "--reporter=json",
         `--outputFile=${result}`,
         repo.relative(testFile, source)

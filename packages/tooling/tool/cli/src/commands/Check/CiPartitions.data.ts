@@ -350,8 +350,8 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("companion-links")]),
     runner: laws({ concurrency: 10, times: "turbo-runs-laws-companions", timeoutMinutes: 35 }),
     reach: profiled("rest"),
-    // Provisional until the isolated run reports its time. The single-tree ledger step took 433 s in run 51544776845, normalized by 2.45.
-    weight: 177,
+    // Isolated, including setup, 294 s in 51602431529 and 248 s in 51606107783.
+    weight: 294,
     alone: O.some("the combined documentation job reached 13.8 GiB resident in run 51544776845")
   }),
   Partition.make({

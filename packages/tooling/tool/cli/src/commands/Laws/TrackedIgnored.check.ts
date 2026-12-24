@@ -1,5 +1,5 @@
 /**
- * No file `.gitignore` names is tracked: `git ls-files -ci --exclude-standard` prints nothing.
+ * Git must track neither ignored files nor generated documentation examples.
  *
  * **Details**
  *
@@ -53,12 +53,11 @@ export const TrackedIgnoredFinding = S.TaggedUnion({
      * @category rendering
      */
     trackedIgnoredSentence: schema.match({
-      Clean: () => out("tracked-ignored:check OK  no tracked file is one .gitignore names"),
+      Clean: () => out("tracked-ignored:check OK  no ignored file or generated example is tracked"),
       Refused: () =>
         err(
-          "tracked-ignored:check FAIL  a file .gitignore names is tracked, so two lanes that each write it meet there. Stop\n" +
-            "    tracking it (git rm --cached <file>; the file stays on disk), or, when it is a source after all, take it out\n" +
-            "    of .gitignore (explorations/merge-conflicts/decisions/2026-12-03-laws-page-sorted-and-no-tracked-ignored-file.md):"
+          "tracked-ignored:check FAIL  an ignored file or generated example is tracked. Stop tracking it with git rm --cached <file>. " +
+            "The file stays on disk. Keep source files outside test/doc-examples and remove any ignore rule that hides them."
         ),
       At: ({ file }) => err(`  ${file}`)
     })
@@ -142,7 +141,7 @@ export declare namespace TrackedIgnoredFinding {
 }
 
 /**
- * Asks git for every tracked file that `.gitignore` names.
+ * Ask Git for tracked files covered by ignore rules or reserved for generated examples.
  *
  * @category programs
  */
@@ -152,7 +151,15 @@ export const trackedIgnored = Effect.fn("TrackedIgnored.trackedIgnored")(functio
   Repo
 > {
   const repo = yield* Repo
-  const answer = yield* repo.run("git", ["ls-files", "-z", "--cached", "--ignored", "--exclude-standard"])
+  // Cached laws omit generated examples even if a checkout changes its ignore rules.
+  const answer = yield* repo.run("git", [
+    "ls-files",
+    "-z",
+    "--cached",
+    "--ignored",
+    "--exclude-standard",
+    "--exclude=**/test/doc-examples/**"
+  ])
   if (answer.code !== 0) {
     const said = yield* readLine(answer.stderr)
     return yield* RepoError.make({ path: "git ls-files", message: `git could not list the tracked files: ${said}` })
