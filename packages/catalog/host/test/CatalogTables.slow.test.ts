@@ -95,10 +95,14 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         // Passkeys belong to accounts. An invitation predates the workspace it founds.
         "passkey",
         "demoInvitation",
+        "demoReturn", // Access keeps account sign-in after a demo workspace closes.
         "verification",
         "invitation",
         "rateLimit",
         "organization",
+        "organizationDeparture", // Access holds the operator's confirmation and lease.
+        "organizationRecord", // Access records the owner of each model instance.
+        "organizationWriter", // Access tracks in-flight writes before closing admission.
         "member",
         "activity",
         "operatorActivity",

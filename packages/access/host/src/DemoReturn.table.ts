@@ -5,7 +5,7 @@
  */
 
 import { sql } from "drizzle-orm"
-import { check, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
+import { check, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
 import { date } from "@beep/d1/DrizzleColumn"
 
@@ -21,7 +21,7 @@ export const demoReturn = sqliteTable(
   "demoReturn",
   {
     userId: text("userId")
-      .primaryKey()
+      .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     origin: text("origin").notNull(),
     email: text("email").notNull(),
@@ -31,6 +31,7 @@ export const demoReturn = sqliteTable(
   },
   (t) => [
     ...demoReturnChecks(t),
+    primaryKey({ columns: [t.userId] }),
     uniqueIndex("demoReturn_origin_email").on(t.origin, t.email),
     check("demoReturn_expiresAt_pair", sql`(${t.digest} IS NULL) = (${t.expiresAt} IS NULL)`)
   ]

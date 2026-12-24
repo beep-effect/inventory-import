@@ -104,6 +104,7 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
         Effect.orDie
       )
       const now = "2026-12-24T00:00:00.000Z"
+      const expires = "2026-12-25T00:00:00.000Z"
       yield* sql`INSERT INTO activity (id,organizationId,actorId,actorName,action,detail,createdAt)
       VALUES ('00000000-0000-4000-8000-000000000111',${prairie},'mem_dana','Dana','Changed people','',${now})`.pipe(
         Effect.orDie
@@ -119,23 +120,23 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
         yield* sql`INSERT INTO organizationRole (id,organizationId,role,permission,base) VALUES (${id},${id},'lead','{}','admin')`.pipe(
           Effect.orDie
         )
-        yield* sql`INSERT INTO invitation (id,organizationId,email,status,expiresAt,createdAt,inviterId) VALUES (${id},${id},'invite@example.test','pending',${now},${now},'usr_dana')`.pipe(
+        yield* sql`INSERT INTO invitation (id,organizationId,email,status,expiresAt,createdAt,inviterId) VALUES (${id},${id},'invite@example.test','pending',${expires},${now},'usr_dana')`.pipe(
           Effect.orDie
         )
         yield* sql`INSERT INTO subscription (id,plan,referenceId) VALUES (${id},'base',${id})`.pipe(Effect.orDie)
-        yield* sql`INSERT INTO deviceCode (id,deviceCode,userCode,expiresAt,status) VALUES (${id},${id},${id},${now},'approved')`.pipe(
+        yield* sql`INSERT INTO deviceCode (id,deviceCode,userCode,expiresAt,status) VALUES (${id},${id},${id},${expires},'approved')`.pipe(
           Effect.orDie
         )
-        yield* sql`INSERT INTO verification (id,identifier,value,expiresAt,createdAt,updatedAt) VALUES (${id},${"device-org:" + id},${id},${now},${now},${now})`.pipe(
+        yield* sql`INSERT INTO verification (id,identifier,value,expiresAt,createdAt,updatedAt) VALUES (${id},${"device-org:" + id},${id},${expires},${now},${now})`.pipe(
           Effect.orDie
         )
         yield* sql`INSERT INTO oauthClient (id,clientId,redirectUris,referenceId) VALUES (${id},${id},'[]',${id})`.pipe(
           Effect.orDie
         )
-        yield* sql`INSERT INTO oauthRefreshToken (id,token,clientId,userId,referenceId,expiresAt,createdAt,scopes) VALUES (${id},${id},'public','usr_dana',${id},${now},${now},'[]')`.pipe(
+        yield* sql`INSERT INTO oauthRefreshToken (id,token,clientId,userId,referenceId,expiresAt,createdAt,scopes) VALUES (${id},${id},'public','usr_dana',${id},${expires},${now},'[]')`.pipe(
           Effect.orDie
         )
-        yield* sql`INSERT INTO oauthAccessToken (id,token,clientId,referenceId,expiresAt,createdAt,scopes) VALUES (${id},${id},'public',${id},${now},${now},'[]')`.pipe(
+        yield* sql`INSERT INTO oauthAccessToken (id,token,clientId,referenceId,expiresAt,createdAt,scopes) VALUES (${id},${id},'public',${id},${expires},${now},'[]')`.pipe(
           Effect.orDie
         )
         yield* sql`INSERT INTO oauthConsent (id,clientId,referenceId,scopes,createdAt,updatedAt) VALUES (${id},'public',${id},'[]',${now},${now})`.pipe(

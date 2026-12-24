@@ -129,6 +129,7 @@ layer(NodeFileSystem.layer)("each table file", (it) => {
         "Activity.table.ts",
         "Apikey.table.ts",
         "DemoInvitation.table.ts",
+        "DemoReturn.table.ts",
         "DeviceCode.table.ts",
         "Invitation.table.ts",
         "Jwks.table.ts",

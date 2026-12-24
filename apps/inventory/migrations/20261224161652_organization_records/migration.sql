@@ -1,5 +1,5 @@
 CREATE TABLE `demoReturn` (
-	`userId` text PRIMARY KEY,
+	`userId` text PRIMARY KEY NOT NULL,
 	`origin` text NOT NULL,
 	`email` text NOT NULL,
 	`digest` text UNIQUE,
