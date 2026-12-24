@@ -1,8 +1,8 @@
 /**
  * The Review step's confirm, wired to the import's read and to the server, without the screen: the one request a press
  * sends (the revision the screen holds and nothing else), the press it names (the one the model's read of the review
- * holds, never the import's view's), what holds the button back when the server does not make it, and what a made
- * confirm does.
+ * holds, never the import's view's), what holds the button back when the server does not make it, what a made confirm
+ * does, and that nothing is confirmed while a decision of this tab is still to be saved.
  *
  * @packageDocumentation
  */
@@ -32,10 +32,25 @@ import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
+import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
+import { tabQueueOf } from "@inventory/catalog-web/Draft/Draft.atoms"
+import { reviewQueueKey } from "@inventory/catalog-web/Draft/ReviewActStorage.rules"
+import { QueuedActRefused } from "@inventory/catalog-web/Draft/SendQueuedReviewAct.rules"
 import type { HeldBack } from "@inventory/catalog-web/Draft/values/HeldBack.value"
+import { QueuedReviewAct } from "@inventory/catalog-web/Draft/values/QueuedReviewAct.value"
+import {
+  ActHeld,
+  ActNotSaved,
+  ActSent,
+  ActWaiting,
+  ReviewActEntry
+} from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
 import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
+import { commitReview, importBlocked } from "@inventory/catalog-web/Review/ReviewBody.runtime"
 import {
   confirmHeldBackOf,
   confirmOnScreenOf,
@@ -43,12 +58,13 @@ import {
   pressConfirmOf
 } from "@inventory/catalog-web/Review/ReviewConfirm.atoms"
 import { settle, testTime } from "@inventory/client/TestWorld"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 
 import { importNo, itemsModelStart, itemsModelWith, registryOnTime, registryStart, viewAt } from "../support/catalog.ts"
 import { modelWorld } from "../support/modelWorld.ts"
 import { memberOf, memberStart } from "../support/session.ts"
+import { installTabStorage } from "../support/tabStorage.ts"
 
 // The page: where the person is taken, and what is said to them.
 const page = vi.hoisted(() => {
@@ -388,6 +404,165 @@ describe("the review's confirm", () => {
       t.signedOut()
       yield* settle
       expect([t.confirms.length, t.confirming(), page.said]).toEqual([0, false, ["Not imported: you are signed out"]])
+    })
+  )
+})
+
+/** The tab the presses below are made in. */
+const tab = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+
+/** Leaving row 2 out, as this tab queues it until the server holds it. */
+const leavingOut = (id: ImportId) =>
+  QueuedReviewAct.make({
+    commandId: RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c61"),
+    command: DecideRow.Command.make({
+      importId: id,
+      row: RowId.make("row-2"),
+      step: "leave-row-2-out",
+      opening: 0,
+      sawGroup: 0,
+      covered: false,
+      asItReads: false,
+      saw: 0,
+      sawUndone: 0,
+      flags: '{"out":true}',
+      madeOn: 0,
+      label: "Leave out row 2",
+      redoes: O.none(),
+      notice: ""
+    })
+  })
+
+const refusedAs = (outcome: "Held" | "NotSaved") =>
+  O.some(QueuedActRefused.make({ outcome, rejection: NotPermitted.make({ required: "editor" }) }))
+
+/**
+ * Dana's Review step on an import the model holds, with its read held and `importViewOf` at that read's place, so the
+ * tab's queue is all that can hold a press back. `queue` puts what the tab still has to save in place, and
+ * `pressImport` does what the page's button does: it stops where `importBlocked` says so, and says whether it did.
+ */
+const pressing = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<
+  {
+    readonly page: World
+    readonly change: number
+    readonly queue: (entries: ReadonlyArray<ReviewActEntry>) => void
+    /** The import's view, holding the press of the read at `seen`. */
+    readonly viewed: (parts: { readonly revision: number; readonly seen: number }) => ImportView
+    /** The confirm itself, as the region asks for it once nothing blocks it. */
+    readonly commit: () => void
+    readonly pressImport: () => boolean
+    /** What the page looked for on the screen, to take the person there. */
+    readonly lookedFor: ReadonlyArray<string>
+  },
+  never,
+  Scope.Scope
+> {
+  const { storage } = yield* installTabStorage()
+  storage.setItem("inventory:tab", tab)
+  const model = yield* modelWorld({ importId: id, table, owner, members: [owner] })
+  const member = yield* model.memberAs(owner)
+  const t = yield* worldOver({ id, model: O.some(member) })
+  const lookedFor: Array<string> = []
+  vi.stubGlobal("CSS", { escape: (text: string) => text })
+  vi.stubGlobal("document", {
+    querySelector: (selector: string) => {
+      lookedFor.push(selector)
+      return null
+    }
+  })
+  t.registry.mount(importReviewOf(id))
+  const read = yield* AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
+    Effect.orDie
+  )
+  const viewed = (parts: { readonly revision: number; readonly seen: number }) =>
+    t.atRevision({
+      revision: parts.revision,
+      press: O.some(PressPicture.make({ seen: parts.seen, shown: "the review's digest" }))
+    })
+  t.registry.set(importViewOf(id), viewed({ revision: 10, seen: read.place.change }))
+  yield* settle
+  const key = reviewQueueKey({ organizationId: owner.organizationId, memberId: owner.id, importId: id, tab })
+  const commit = () => commitReview({ registry: t.registry, id, pressConfirm: t.press })
+  return {
+    page: t,
+    change: read.place.change,
+    queue: (entries) => t.registry.set(tabQueueOf(key), O.some(entries)),
+    viewed,
+    commit,
+    pressImport: () => {
+      const blocked = importBlocked({ registry: t.registry, id })
+      if (!blocked) commit()
+      return blocked
+    },
+    lookedFor
+  }
+})
+
+describe("Import pressed while this tab still has a decision to save", () => {
+  it.effect.each([
+    { state: "waiting to be sent", id: importNo(70), entry: (act: QueuedReviewAct) => ActWaiting.make({ act }) },
+    { state: "sent and not answered", id: importNo(71), entry: (act: QueuedReviewAct) => ActSent.make({ act }) },
+    {
+      state: "held for the person",
+      id: importNo(72),
+      entry: (act: QueuedReviewAct) => ActHeld.make({ act, refusal: refusedAs("Held") })
+    },
+    {
+      state: "marked not saved",
+      id: importNo(73),
+      entry: (act: QueuedReviewAct) => ActNotSaved.make({ act, refusal: refusedAs("NotSaved") })
+    }
+  ])(
+    "$state: no confirm is sent, and one is once the queue is clear",
+    Effect.fnUntraced(function* ({ entry, id }): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* pressing(id)
+      t.queue([entry(leavingOut(id))])
+      expect(t.pressImport()).toBe(true)
+      yield* settle
+      expect([t.page.confirms.length, t.page.confirming()]).toEqual([0, false])
+      expect(t.lookedFor).toEqual([`[data-review-waiting="${id}"]`])
+      // The confirm refuses by itself too, whoever asks for it.
+      t.commit()
+      yield* settle
+      expect(t.page.confirms.length).toBe(0)
+      t.queue(ReviewActEntry.Collection.empty)
+      expect(t.pressImport()).toBe(false)
+      yield* settle
+      expect(A.map(t.page.sent(), (sent) => sent.revision)).toEqual([10])
+    })
+  )
+
+  it.effect(
+    "sends nothing before the tab's queue is read, and confirms once it is read and empty",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* pressing(importNo(74))
+      t.pressImport()
+      yield* settle
+      expect(t.page.confirms.length).toBe(0)
+      t.queue(ReviewActEntry.Collection.empty)
+      t.pressImport()
+      yield* settle
+      expect(t.page.confirms.length).toBe(1)
+    })
+  )
+
+  it.effect(
+    "with the import's view behind the review read, asks for the view again and confirms only once it has caught up",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const id = importNo(75)
+      const t = yield* pressing(id)
+      t.queue(ReviewActEntry.Collection.empty)
+      t.page.registry.set(importViewOf(id), t.viewed({ revision: 10, seen: t.change + 1 }))
+      const asked = t.page.gets.length
+      t.pressImport()
+      yield* settle
+      expect([t.page.confirms.length, t.page.gets.length]).toEqual([0, asked + 1])
+      const newer = yield* Effect.fromOption(A.last(t.page.gets))
+      yield* Deferred.succeed(newer, t.viewed({ revision: 11, seen: t.change }))
+      yield* settle
+      t.pressImport()
+      yield* settle
+      expect(A.map(t.page.sent(), (sent) => sent.revision)).toEqual([11])
     })
   )
 })
