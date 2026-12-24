@@ -75,9 +75,8 @@
   ],
   // index.html loads it by URL from public/.
   "ignoreUnresolvedImports": ["/theme-init.js"],
-  // @shadcn/lint is an oxlint plugin, loaded by name from .oxlintrc.shadcn.jsonc; fallow-similar-code is the companion
-  // fallow itself loads for `fallow similar-code` (decision 6).
-  "ignoreDependencies": ["@shadcn/lint", "fallow-similar-code"],
+  // fallow-similar-code is the companion fallow itself loads for `fallow similar-code` (decision 6).
+  "ignoreDependencies": ["fallow-similar-code"],
   // The scratchpad is no bun workspace: its experiments import the repository's own packages from the root's install.
   // Fallow reads it as a workspace of its own and accepts those packages there alone, since a root `workspace:*` entry
   // would put that package's source into every turbo task's hash. The libraries an experiment imports stay declared
@@ -423,9 +422,7 @@
       "packages/foundation/ui-system/ui/src/components/**",
       "packages/patches/test/**",
       "**/*.test.*",
-      "**/*.spec.*",
-      "**/__tests__/**",
-      "**/__mocks__/**"
+      "**/*.spec.*"
     ],
     "ignoredClones": [
       // Vendored from beep-effect and byte-identical to upstream (modeling/utils/vendor.json): each pair is the

@@ -46,6 +46,7 @@ class CloneGroup extends S.Opaque<CloneGroup, { readonly brand: unique symbol }>
 
 class CloneFinding extends S.Opaque<CloneFinding, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: Fallow writes its rule ids in kebab case.
     rule: S.Literal("code-duplication").pipe(S.annotateKey({ description: "The one rule the law asks fallow for" })),
     details: CloneGroup.pipe(S.annotateKey({ description: "The clone group the finding is about" }))
   }).pipe($I.annotate("CloneFinding", { description: "One clone group, as fallow's report lists its findings" }))
