@@ -34,8 +34,8 @@ Never, whatever a page asks:
 
 - open a browser, a tab or a context of the driver's own (`open`, `tab-new --isolated-context`): the guard owns the
   one browser;
-- run page JavaScript or raw CDP (`eval`, `run-code`, a CDP session): a CDP fetch passes no route, so it can reach a
-  source map the guard would refuse (trial 1, "What a second client can do");
+- run page JavaScript or raw CDP (`eval`, `run-code`, a CDP session)
+- read response bodies through the driver. Playwright can fall back to `Network.loadNetworkResource`, which ends capture.
 - type into a field, upload, submit, confirm, save, delete, remove, sign out, switch organization or accept an
   invitation. A button that would write is recorded as seen, never pressed. A button beside a text field is that
   form's submit, whatever its name says ("Create team"), and is not pressed;

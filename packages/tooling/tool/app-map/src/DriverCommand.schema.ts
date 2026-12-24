@@ -47,6 +47,10 @@ const page = [
   "Page.bringToFront",
   "Page.getLayoutMetrics",
   "Page.captureScreenshot",
+  // Explorer video-start and video-stop, including acknowledgements while the clip records.
+  "Page.startScreencast",
+  "Page.screencastFrameAck",
+  "Page.stopScreencast",
   "Page.close",
   "Inspector.enable",
   "Log.enable",

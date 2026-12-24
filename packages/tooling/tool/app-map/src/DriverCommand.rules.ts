@@ -6,7 +6,7 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 
 import type { DriverCommand } from "./DriverCommand.schema.ts"
 
@@ -64,11 +64,27 @@ const contextArguments = (input: {
   if (method === "Target.disposeBrowserContext") {
     return O.map(known({ ids: input.contexts, id: browserContextId }), (id) => ({ browserContextId: id }))
   }
-  if (method !== "Target.createTarget") return O.some(params)
+  if (method !== "Target.createTarget") return walkArguments(input.command)
   if (params["url"] !== "about:blank") return O.none()
   if (browserContextId === undefined) return O.some({ url: "about:blank" })
   return O.map(known({ ids: input.contexts, id: browserContextId }), (id) => ({
     url: "about:blank",
     browserContextId: id
   }))
+}
+
+const drag = S.decodeUnknownOption(
+  S.Struct({ data: S.Struct({ files: S.optionalKey(S.Array(S.String).check(S.isMaxLength(0))) }) })
+)
+
+const walkArguments = (command: DriverCommand): O.Option<S.JsonObject> => {
+  const { method, params = {} } = command
+  if (method === "Input.dispatchDragEvent" && O.isNone(drag(params))) return O.none()
+  if (method !== "Page.navigate") return O.some(params)
+  const url = params["url"]
+  if (url === "about:blank") return O.some(params)
+  if (!P.isString(url)) return O.none()
+  const parsed = URL.parse(url)
+  if (parsed === null || !A.contains(["http:", "https:"], parsed.protocol)) return O.none()
+  return O.some({ ...params, url: parsed.href })
 }

@@ -42,6 +42,39 @@ describe("recording driver commands", () => {
       expect(forwarded(line)).toEqual(O.none())
   })
 
+  it("admits the explorer clip sequence", () => {
+    for (const method of ["Page.startScreencast", "Page.screencastFrameAck", "Page.stopScreencast"]) {
+      expect(forwarded(`{"id":1,"method":"${method}"}`)).toEqual(O.some({}))
+    }
+  })
+
+  it("limits navigation to the web and the blank document", () => {
+    const navigate = (url: string) => forwarded(`{"id":1,"method":"Page.navigate","params":{"url":"${url}"}}`)
+    for (const url of [
+      "chrome://settings/",
+      "devtools://devtools/",
+      "view-source:https://example.test/",
+      "file:///home/",
+      "data:,text",
+      "about:version",
+      "javascript:void(0)"
+    ]) {
+      expect(navigate(url)).toEqual(O.none())
+    }
+    for (const url of ["http://example.test/", "https://example.test/", "about:blank"]) {
+      expect(navigate(url)).toEqual(O.some({ url }))
+    }
+  })
+
+  it("allows drag data without local files", () => {
+    expect(forwarded('{"id":1,"method":"Input.dispatchDragEvent","params":{"data":{"files":["/private"]}}}')).toEqual(
+      O.none()
+    )
+    expect(forwarded('{"id":1,"method":"Input.dispatchDragEvent","params":{"data":{"files":[]}}}')).toEqual(
+      O.some({ data: { files: [] } })
+    )
+  })
+
   it("forces downloads off in the requested disposable context", () => {
     expect(
       forwarded(
