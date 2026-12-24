@@ -217,6 +217,15 @@ describe("what a job is to a change", () => {
     expect(jobVerdict({ name: "Something new", allocated, table: partitions })).toBe("Unmapped")
   })
 
+  it("keeps the old job names mapped across the shared-law change", () => {
+    const ledgers = "Fleet / The root laws, the three longest"
+    const scratch = "The root laws, the scratchpad's tests"
+    expect(jobVerdict({ name: ledgers, allocated: ["laws-ledgers"], table: partitions })).toBe("Reached")
+    expect(jobVerdict({ name: scratch, allocated: ["laws-root"], table: partitions })).toBe("NotReached")
+    expect(timesArtifactOf({ name: ledgers, table: partitions })).toEqual(O.some("turbo-runs-laws-ledgers"))
+    expect(timesArtifactOf({ name: scratch, table: partitions })).toEqual(O.some("turbo-runs-laws-scratch"))
+  })
+
   it("finds the artifact a job's times are kept under", () => {
     expect(timesArtifactOf({ name: "The root laws", table: partitions })).toStrictEqual(O.some("turbo-runs-laws"))
     expect(

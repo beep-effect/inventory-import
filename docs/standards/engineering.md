@@ -148,11 +148,12 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   The `model` matrix runs proofs, the search, the fold and the mutant sample.
   The `reason` matrix runs the ontology reasoner. The laws matrix gives the seven documentation ledgers
   a runner of their own.
-  It runs `check laws --shard documentation` two tasks at a time and compares the restored findings again when a push has a ledger base.
-  The root laws are five partitions of the table, a runner each, cut by their turbo times in a forced merge group: the
-  three longest (`promises`, `ledger-laws`, `dual`), the scratchpad's three laws, the
-  schema laws, configs, and every other root law (`laws-root`, which takes a law no partition names, and on a push compares
-  the bans' ledgers again with the last passing push). Each runs `check laws --shard root --part <partition>`.
+  It runs `check laws --shard documentation` two tasks at a time to check the restored findings.
+  The root laws run by partition with `check laws --shard root --part <partition>`.
+  `laws-ledgers` runs `promises` and the ledger comparisons. `laws-scratch` runs the scratchpad checks and
+  `shared-laws:check`, which parses each file once for twenty laws and reports each rule separately.
+  The schema laws and configs each have their own partition. `laws-root` takes every remaining root law and,
+  on a push, compares the bans’ ledgers again with the last passing push.
   Configs has a separate runner because sharing one with the scratchpad took 13m 26s of a 15-minute job.
   The CLI caps the schema partition at four concurrent scans on four cores. With ten scans together the runner had
   just 1.1 GiB available at its lowest in run 51472294207. The TypeScript program for `schema-operations`

@@ -283,7 +283,7 @@ export const partitions: ReadonlyArray<Partition> = [
   }),
   Partition.make({
     id: "laws-ledgers",
-    name: "The root laws, the three longest",
+    name: "The root laws, promises and the ledgers",
     required: "Check",
     work: namedRootLaws([law("promises"), law("ledger-laws")]),
     runner: laws({ concurrency: 10, times: "turbo-runs-laws-ledgers" }),
@@ -293,7 +293,7 @@ export const partitions: ReadonlyArray<Partition> = [
   }),
   Partition.make({
     id: "laws-scratch",
-    name: "The root laws, the scratchpad's tests",
+    name: "The root laws, the shared parse and the scratchpad",
     required: "Check",
     work: namedRootLaws([law("shared-laws"), law("scratch-tests"), law("scratch"), law("scratch-lint")]),
     runner: laws({ concurrency: 10, times: "turbo-runs-laws-scratch" }),
