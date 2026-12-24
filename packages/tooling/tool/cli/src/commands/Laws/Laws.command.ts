@@ -1046,6 +1046,19 @@ export const docLedgersCommand = Command.make(
   ])
 )
 
+const companionLinksCommand = Command.make("companion-links", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./DocCompanionLinks.task.ts")),
+    ({ workspaceCompanions }) => workspaceCompanions(false)
+  )
+).pipe(
+  Command.withShortDescription("Checks both directions of every workspace companion pair"),
+  Command.withDescription(
+    "Reads the current workspace and rejects missing links between schemas and their Encoded types, including unchanged pairs"
+  ),
+  examples([{ does: "Checks all workspace companion links" }])
+)
+
 /**
  * Every documentation law's findings of one package, in one start: what each package's `doc-findings` task runs.
  *
@@ -1982,6 +1995,7 @@ export const lawsCommand = Command.make("laws").pipe(
     docCategoriesCommand.pipe(withReach("offered to beep-effect")),
     docFindingsCommand.pipe(withReach("offered to beep-effect")),
     docLayoutCommand.pipe(withReach("offered to beep-effect")),
+    companionLinksCommand.pipe(withReach("offered to beep-effect")),
     docLedgersCommand.pipe(withReach("offered to beep-effect")),
     docLinksCommand.pipe(withReach("offered to beep-effect")),
     docOverloadsCommand.pipe(withReach("offered to beep-effect")),

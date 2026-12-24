@@ -334,6 +334,17 @@ export const partitions: ReadonlyArray<Partition> = [
     alone: O.some("configs with scratch tests took 13m 26s of a 15-minute job in run 51472294207")
   }),
   Partition.make({
+    id: "laws-companions",
+    name: "The root laws, the companion links",
+    required: "Check",
+    work: namedRootLaws([law("companion-links")]),
+    runner: laws({ concurrency: 10, times: "turbo-runs-laws-companions", timeoutMinutes: 35 }),
+    reach: profiled("rest"),
+    // Provisional until the isolated run reports its time. The single-tree ledger step took 433 s in run 51544776845, normalized by 2.45.
+    weight: 177,
+    alone: O.some("the combined documentation job reached 13.8 GiB resident in run 51544776845")
+  }),
+  Partition.make({
     id: "laws-root",
     name: "The root laws",
     required: "Check",

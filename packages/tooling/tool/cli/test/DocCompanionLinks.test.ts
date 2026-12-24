@@ -14,11 +14,14 @@ import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import { Project } from "ts-morph"
 import { vi } from "vitest"
 
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { checkChanged } from "../src/commands/Check/CheckChanged.command.ts"
+import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
+import { companionBatches, companionBatchesWith } from "../src/commands/Docs/DocInventory.task.ts"
 import { checkCompanions, workspaceCompanions } from "../src/commands/Laws/DocCompanionLinks.task.ts"
 import { documentationLaw, documentationLedgers } from "../src/commands/Laws/DocLaw.task.ts"
 import { firstStageTree } from "./support/firstStage.ts"
@@ -62,6 +65,45 @@ const tree = {
 }
 
 describe("companion link callers", () => {
+  it.effect("matches every separate-project inventory item before and after changing the link target", () =>
+    inGitTree(
+      {
+        ...tree,
+        "tsconfig.config.json": config,
+        "build.js": "export const build = 1",
+        "packages/fixture/tsconfig.test.json": json({ extends: "./tsconfig.json", include: ["src"] }),
+        "packages/fixture/test/Read.test.ts": "export const example = 2"
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const compare = Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+          const changed = O.none<ReadonlyArray<string>>()
+          const legacy = yield* companionBatchesWith({
+            changed,
+            compile: ({ config, roots }) => {
+              const project = new Project({
+                tsConfigFilePath: config,
+                skipAddingFilesFromTsConfig: true,
+                compilerOptions: { allowJs: true, noEmit: true }
+              })
+              for (const file of roots) project.addSourceFileAtPathIfExists(file)
+              return project.getProgram().compilerObject
+            }
+          }).pipe(Effect.provide(DocExtractorLive))
+          const shared = yield* companionBatches(changed).pipe(Effect.provide(DocExtractorLive))
+          expect(shared).toEqual(legacy)
+          expect(A.flatMap(shared, (batch) => batch.directions)).toHaveLength(2)
+          expect(A.flatMap(shared, (batch) => A.map(batch.files, (item) => item.file))).toEqual(
+            expect.arrayContaining(["build.js", "packages/fixture/test/Read.test.ts"])
+          )
+        })
+        yield* compare()
+        yield* repo.write(repo.join(repo.root, target), "export { Account as Input } from './Account'")
+        yield* compare()
+      })
+    )
+  )
+
   it.effect("compares the resolved identity in both scopes and refreshes an unchanged reader", () =>
     inGitTree(
       tree,

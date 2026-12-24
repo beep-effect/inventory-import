@@ -336,7 +336,8 @@ const settingsPartition = (input: {
     Packages: ({ selection }) => filterTasks({ allTasks: CheckTier.tierTasks("ci"), selection }),
     Turbo: ({ tasks: allTasks, selection }) => filterTasks({ allTasks, selection }),
     Laws: ({ shard }) => {
-      if (shard === "Documentation") return skip(`skips: ${firstSetting} reaches no documentation ledger.`)
+      if (shard === "Documentation" || partition.id === "laws-companions")
+        return skip(`skips: ${firstSetting} reaches no documentation ledger.`)
       const runs =
         A.contains(kinds, "Laws") ||
         A.contains(kinds, "Format") ||

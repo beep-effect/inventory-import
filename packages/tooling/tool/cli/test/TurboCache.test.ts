@@ -196,6 +196,11 @@ layer(here)("turbo's results, shared between machines", (it) => {
       )
       const files = yield* turboFiles
       const root = A.findFirst(files, (config) => config.file === "turbo.json").pipe(O.getOrThrow).decoded
+      const companion = A.flatMap(files, ({ file, decoded }) =>
+        file === "packages/tooling/tool/cli/turbo.json" ? O.toArray(R.get(decoded.tasks, "companion-links:check")) : []
+      )
+      expect(A.map(companion, (task) => task.cache)).toEqual([O.some(false)])
+      expect(A.map(companion, (task) => task.dependsOn)).toEqual([O.some([installedTask])])
       // The seven documentation laws of a package run in one task, so it waits for what each of them waited for: the
       // package's model, and every package's for the links law. Its outputs are the seven files they wrote, and no
       // task of one law is left beside it.

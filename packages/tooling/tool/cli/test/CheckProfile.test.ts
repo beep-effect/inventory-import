@@ -901,7 +901,15 @@ layer(here)("on this repository", (it) => {
 const fakePlan = (documents: boolean) =>
   documents
     ? planLine({
-        allocated: ["laws-ledgers", "laws-scratch", "laws-heavy", "laws-configs", "laws-root", "laws-documentation"],
+        allocated: [
+          "laws-ledgers",
+          "laws-scratch",
+          "laws-heavy",
+          "laws-configs",
+          "laws-companions",
+          "laws-root",
+          "laws-documentation"
+        ],
         reason: LeftOutReason.cases.DocumentsOnly.make({ files: 1 })
       })
     : planLine({
@@ -917,6 +925,7 @@ const fakePlan = (documents: boolean) =>
           "laws-scratch",
           "laws-heavy",
           "laws-configs",
+          "laws-companions",
           "laws-root",
           "laws-documentation"
         ],

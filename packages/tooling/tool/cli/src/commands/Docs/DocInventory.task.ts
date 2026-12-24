@@ -13,9 +13,10 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
-import { Project, ts } from "ts-morph"
+import { ts } from "ts-morph"
 
 import type { DocLink } from "@beep/doc-model/DocModel.schema"
 import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
@@ -29,7 +30,7 @@ import { isSourceModule } from "../Laws/internal/idiomsCode.ts"
 import { hashedKitFiles } from "../Laws/internal/kit.ts"
 import { companionInventory } from "./DocCompanions.rules.ts"
 import type { DocPackage } from "./DocExtract.service.ts"
-import { DocExtractor } from "./DocExtract.service.ts"
+import { DocExtractor, inventorySession } from "./DocExtract.service.ts"
 import { exclusion, inventoryOwner, inventoryProblems, isInventoryFile, reviewBlocks } from "./DocInventory.rules.ts"
 import { linkResolver } from "./DocLinks.rules.ts"
 import { moduleOf, readSource } from "./DocSource.rules.ts"
@@ -49,7 +50,10 @@ const gitFiles = Effect.fn("Docs.inventoryFiles")(function* (): Effect.fn.Return
   return A.sort(A.filter(entries, isInventoryFile), Order.String)
 })
 
+type Compile = Effect.Success<ReturnType<typeof inventorySession>>
+
 const compiler = Effect.fn("Docs.inventoryCompiler")(function* (input: {
+  readonly compile: Compile
   readonly dir: string
   readonly files: ReadonlyArray<string>
 }): Effect.fn.Return<ts.Program, RepoError, Repo> {
@@ -63,13 +67,7 @@ const compiler = Effect.fn("Docs.inventoryCompiler")(function* (input: {
         ? tests
         : repo.join(folder, "tsconfig.json")
   if (!(yield* repo.exists(config))) return yield* refuse(config)("Cannot read the compiler configuration.")
-  const project = new Project({
-    tsConfigFilePath: config,
-    skipAddingFilesFromTsConfig: true,
-    compilerOptions: { allowJs: true, noEmit: true }
-  })
-  for (const file of input.files) project.addSourceFileAtPathIfExists(repo.join(repo.root, file))
-  const program = project.getProgram().compilerObject
+  const program = input.compile({ config, roots: A.map(input.files, (file) => repo.join(repo.root, file)) })
   // TypeScript searches ancestor node_modules folders when a local dependency is
   // absent. Never use declarations from a surrounding checkout as evidence.
   const outside = A.findFirst(
@@ -81,6 +79,7 @@ const compiler = Effect.fn("Docs.inventoryCompiler")(function* (input: {
 })
 
 interface Group {
+  readonly compile: Compile
   readonly dir: string
   readonly files: ReadonlyArray<string>
   readonly review: boolean
@@ -362,7 +361,8 @@ const population = Effect.fn("Docs.population")(function* (input: {
   readonly changed: O.Option<ReadonlyArray<string>>
   readonly review: boolean
   readonly checkLinks?: HashSet.HashSet<string>
-}): Effect.fn.Return<Population, RepoError, Repo | DocExtractor> {
+  readonly compile?: Compile
+}): Effect.fn.Return<Population, RepoError, Repo | DocExtractor | Scope.Scope> {
   const repo = yield* Repo
   const { asked, changed, review } = input
   const packages = yield* (yield* DocExtractor).packages
@@ -394,6 +394,8 @@ const population = Effect.fn("Docs.population")(function* (input: {
     A.map((file) => repo.join(repo.root, file)),
     HashSet.fromIterable
   )
+  // No compiler or source node escapes this scan. Only the reconciled records cross the tree boundary.
+  const compile = input.compile ?? (yield* inventorySession(repo.root))
   const batches = yield* Effect.forEach(
     A.filterMap(
       A.filter(R.keys(groups), (dir) => O.isNone(owners) || HashSet.has(owners.value, dir)),
@@ -401,6 +403,7 @@ const population = Effect.fn("Docs.population")(function* (input: {
     ),
     ([dir, paths]) =>
       readGroup({
+        compile,
         review,
         checkLinks: input.checkLinks ?? HashSet.empty<string>(),
         changed: pathsChanged,
@@ -418,7 +421,7 @@ const population = Effect.fn("Docs.population")(function* (input: {
     model: A.filter(model, (file) => O.isNone(skip(file))),
     selected
   }
-})
+}, Effect.scoped)
 
 /**
  * Read fresh declaration and target indexes for changed owners or the whole workspace.
@@ -426,8 +429,17 @@ const population = Effect.fn("Docs.population")(function* (input: {
  *
  * @category programs
  */
-export const companionBatches = (changed: O.Option<ReadonlyArray<string>>) =>
-  Effect.map(population({ asked: O.none(), changed, review: false }), (data) => data.batches)
+export const companionBatchesWith = (input: {
+  readonly changed: O.Option<ReadonlyArray<string>>
+  readonly compile?: Compile
+}) => Effect.map(population({ asked: O.none(), ...input, review: false }), (data) => data.batches)
+
+/**
+ * Scan the workspace with a fresh compiler session for this tree only.
+ *
+ * @category programs
+ */
+export const companionBatches = (changed: O.Option<ReadonlyArray<string>>) => companionBatchesWith({ changed })
 
 /**
  * Reconcile the complete Git partition before either a review or a report can use it.
