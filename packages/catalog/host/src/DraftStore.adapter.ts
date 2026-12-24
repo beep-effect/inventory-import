@@ -936,6 +936,16 @@ export const DraftStoreD1 = Layer.effect(
           .set({ draftChange: standing.change, draftStanding: standing.standing })
           .where(freshDraft({ db, at }))
     })
+    // Other inputs also leave the review open. Only ImportReopened advances a closed draft's revision here.
+    const reopenDraft = yield* Drizzle.statement({
+      Request: DraftAt,
+      Result: NoRows,
+      build: ({ request: at, db }) =>
+        db
+          .update(importDraft)
+          .set({ status: sql`'Open'`, revision: sql`${importDraft.revision} + 1` })
+          .where(and(freshDraft({ db, at }), sql`${importDraft.status} IN ('Imported', 'TakenBack')`))
+    })
     const removeDraft = yield* Drizzle.statement({
       Request: DraftAt,
       Result: NoRows,
@@ -1082,6 +1092,7 @@ export const DraftStoreD1 = Layer.effect(
           })
         ),
         placeDraft({ at, standing: input.at }),
+        ...(DraftWriteKind.guards.Reopened(input.kind) ? [reopenDraft(at)] : []),
         ...(DraftWriteKind.guards.Removed(input.kind)
           ? [
               preserveModelLines(at),

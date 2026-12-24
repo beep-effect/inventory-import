@@ -579,8 +579,9 @@ export const testAppWithOn = <E, R, ME, MR>({
   readonly models: Layer.Layer<Models, ME, MR>
 }) => handlersOn({ ai, around: O.none(), auth: TestAuth(authStart), models })
 
-/** Keep the real store and let a test interpose on the two writes that follow a model command. */
+/** Keep the real store and let a test hold a read or a write across a model command. */
 export const aroundWrites = (wrap: {
+  readonly find?: (next: ImportStoreShape["find"]) => ImportStoreShape["find"]
   readonly commit: (next: ImportStoreShape["commit"]) => ImportStoreShape["commit"]
   readonly takeBack: (next: ImportStoreShape["takeBack"]) => ImportStoreShape["takeBack"]
 }) =>
@@ -596,7 +597,7 @@ export const aroundWrites = (wrap: {
       const uploadChunks: ImportStoreShape["uploadChunks"] = inner.uploadChunks
       const finishUpload: ImportStoreShape["finishUpload"] = inner.finishUpload
       const discardUpload: ImportStoreShape["discardUpload"] = inner.discardUpload
-      const find: ImportStoreShape["find"] = inner.find
+      const find: ImportStoreShape["find"] = P.isUndefined(wrap.find) ? inner.find : wrap.find(inner.find)
       const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
       const listPast: ImportStoreShape["listPast"] = inner.listPast
       const remove: ImportStoreShape["remove"] = inner.remove

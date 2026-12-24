@@ -69,7 +69,7 @@ import { ViewReader } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
-import { prepareConfirm, pressPicture } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
+import { prepareConfirm, pressPicture, waitForDraftRows } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
 import { ConfirmStillSaving } from "@inventory/catalog-domain/Confirm/ConfirmStillSaving.rejection"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
@@ -1477,15 +1477,21 @@ export const ImportCommandsOverCatalog = Layer.effect(
       const member = yield* models.catalogMember
       const seen = yield* lastChange({ importId, headers })
       yield* namesFlow(commandId)
-      const receipt = yield* member
-        .ReopenImport({ importId, seen }, { commandId, headers })
-        .pipe(
-          Effect.catchIf(
-            ReopenRefusal.is,
-            Effect.fail,
-            workerFailed({ step: "ImportCommands.reopen", during: "Write" })
-          )
+      const receipt = yield* member.ReopenImport({ importId, seen }, { commandId, headers }).pipe(
+        Effect.catchIf(ReopenRefusal.is, Effect.fail, workerFailed({ step: "ImportCommands.reopen", during: "Write" })),
+        // A racing reopen may have committed after we read seen. Wait for its own change before allowing
+        // the handler to repair an older reopen. A timeout fails this request without touching the draft.
+        Effect.tapErrorTag("NotClosed", () =>
+          waitForDraftRows({
+            // A model that just refused NotClosed held this import. A disappearing record cannot use
+            // the fallback for an import staged before the model.
+            readLastChange: lastChange({ importId, headers }).pipe(
+              Effect.catchTag("ImportNotFound", () => Effect.fail(ConfirmStillSaving.make({})))
+            ),
+            readPlace: Effect.map(drafts.read(importId), (read) => read.place.change)
+          })
         )
+      )
       yield* settled({ importId, commits: receipt.commits, headers })
     }, Effect.scoped)
 
