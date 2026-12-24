@@ -46,8 +46,8 @@ import {
   confirmPlanSweepCron,
   confirmPlanSweepLauncher,
   makeConfirmPlanSweep,
-  sweepWith,
-  startScheduledConfirmPlanSweep
+  startScheduledConfirmPlanSweep,
+  sweepWith
 } from "../src/ConfirmPlanSweep.host.ts"
 import { CatalogTwins, PeopleStillIn } from "./support/binding.ts"
 import { first, importId, missing, organizationId, second } from "./support/sweepPlans.ts"
@@ -241,7 +241,9 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
     "leaves a closed plan alone and sweeps the next organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
       yield* afterFirstDay.pipe(DateTime.toEpochMillis, TestClock.setTime)
-      const closed = ExpiringConfirmPlan.make({ ...missing, organizationId: "org_closed", generation: "closed" })
+      const closed = ExpiringConfirmPlan.make(
+        Struct.assign(missing, { organizationId: "org_closed", generation: "closed" })
+      )
       const sweep = yield* fixtureWith(
         sweepWith({
           write: ({ organizationId, run }) =>

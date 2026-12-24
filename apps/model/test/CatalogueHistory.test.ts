@@ -8,12 +8,13 @@ import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 
 import { RuntimeContext } from "alchemy/RuntimeContext"
+import { vi } from "vitest"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogueHistory } from "@inventory/catalog-domain/Import/CatalogueHistory.external"
@@ -24,8 +25,8 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { catalogueOn } from "../src/CatalogueHistory.host.ts"
-import { ana, as, hal, PeopleStillIn } from "./support/binding.ts"
+import { catalogueOn, gitCalls } from "../src/CatalogueHistory.host.ts"
+import { PeopleStillIn, ana, as, hal } from "./support/binding.ts"
 
 const commit = "0123456789012345678901234567890123456789"
 const importId = ImportId.make("00000000-0000-4000-8000-000000000018")
@@ -43,19 +44,13 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
     const people = yield* Layer.build(PeopleStillIn)
     const sessions = yield* SessionLookup.pipe(Effect.provideContext(people))
-    const calls: Array<unknown> = []
-    let file: unknown
-    const git = catalogueOn(() => ({
-      catalogue: (call: unknown) => {
-        calls.push(call)
-        if (P.hasProperty(call, "file")) {
-          file = call.file
-          return Promise.resolve({ commit })
-        }
-        if (P.hasProperty(call, "commit")) return Promise.resolve({ file })
-        return Promise.resolve({ entries: [{ change: importId + "/1", commit }] })
-      }
-    }))
+    const file = yield* S.encodeEffect(S.fromJsonString(CatalogueEntry))(entry).pipe(Effect.orDie)
+    const catalogue = vi
+      .fn()
+      .mockResolvedValueOnce({ commit })
+      .mockResolvedValueOnce({ entries: [{ change: importId + "/1", commit }] })
+      .mockResolvedValueOnce({ file })
+    const git = catalogueOn(() => ({ catalogue }))
     const save = Effect.flatMap(CatalogueHistory, (history) => history.write({ entry }))
     const using = (gate: typeof write) =>
       git.layer({ write: gate }).pipe(
@@ -95,20 +90,20 @@ it.effect(
       { ...admin, query: admin.query + "&commit=" + commit }
     ])
       expect((yield* serve(attempt)).status).toBe(404)
-    expect(calls).toHaveLength(1)
+    expect(catalogue).toHaveBeenCalledTimes(1)
     const list = yield* serve({ ...admin, query: "" })
     expect(list.status).toBe(200)
     const result = yield* serve(admin)
     expect(result.status).toBe(200)
     expect(result.headers["cache-control"]).toBe("private, no-store")
-    expect(calls).toEqual([
-      { _tag: "Write", organizationId: hal.organizationId, file },
-      { _tag: "List", organizationId: hal.organizationId },
-      { _tag: "Read", organizationId: hal.organizationId, commit }
+    expect(catalogue.mock.calls).toEqual([
+      [gitCalls.Write.make({ organizationId: hal.organizationId, file })],
+      [gitCalls.List.make({ organizationId: hal.organizationId })],
+      [gitCalls.Read.make({ organizationId: hal.organizationId, commit })]
     ])
     // Even a faulty transport returning a file from another organization is refused.
     const other = catalogueOn(() => ({
-      catalogue: () => Promise.resolve({ file: Str.replace(hal.organizationId, ana.organizationId)(String(file)) })
+      catalogue: vi.fn().mockResolvedValue({ file: Str.replace(hal.organizationId, ana.organizationId)(file) })
     }))
     const foreign = yield* other
       .serve({ records: { write }, sessions })
@@ -121,7 +116,7 @@ it.effect(
     expect(foreign.status).toBe(404)
     const denied = yield* using(closed)
     expect(denied).toEqual(O.none())
-    expect(calls).toHaveLength(3)
+    expect(catalogue).toHaveBeenCalledTimes(3)
   }, Effect.scoped)
 )
 
@@ -129,15 +124,11 @@ it.effect(
   "the adapter accepts only a confirmed purge of the saved repository",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable> {
     const target = { organizationId: hal.organizationId, repositoryId: "01ARZ3NDEKTSV4RRFFQ69G5FAV" }
-    const git = (erased: boolean) =>
-      catalogueOn(() => ({
-        catalogue: (request: unknown) => {
-          expect(request).toEqual({ _tag: "Erase", ...target })
-          return Promise.resolve({ erased })
-        }
-      }))
-    const pending = yield* git(false).erase(target).pipe(Effect.flip, Effect.orDie)
-    expect(pending._tag).toBe("StorageUnavailable")
-    yield* git(true).erase(target)
+    const catalogue = vi.fn().mockResolvedValueOnce({ erased: false }).mockResolvedValueOnce({ erased: true })
+    const git = catalogueOn(() => ({ catalogue }))
+    const pending = yield* git.erase(target).pipe(Effect.flip, Effect.orDie)
+    expect(pending.during).toBe("Write")
+    yield* git.erase(target)
+    expect(catalogue.mock.calls).toEqual([[gitCalls.Erase.make(target)], [gitCalls.Erase.make(target)]])
   })
 )

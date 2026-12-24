@@ -19,11 +19,11 @@ import { ForgetMemberAccount } from "@inventory/access-domain/MemberAccount/Forg
 import { MemberAccount } from "@inventory/access-domain/MemberAccount/MemberAccount.aggregate"
 import { ForgetOrganization } from "@inventory/access-domain/Organization/ForgetOrganization.rewrite"
 import { Organization } from "@inventory/access-domain/Organization/Organization.aggregate"
-import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ForgetGroup } from "@inventory/catalog-domain/Group/ForgetGroup.rewrite"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import { ForgetImport } from "@inventory/catalog-domain/Import/ForgetImport.rewrite"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
+import { CatalogueKey } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
 import { ForgetItem } from "@inventory/catalog-domain/Item/ForgetItem.rewrite"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { ForgetRow } from "@inventory/catalog-domain/Row/ForgetRow.rewrite"
@@ -44,6 +44,9 @@ import { ForgetAllowance } from "@inventory/usage-domain/Allowance/ForgetAllowan
 
 import { orderedStreams } from "./DepartureSettlement.host.ts"
 import type { HostedModelsShape } from "./Models.host.ts"
+
+const initialPass = 1
+const verificationPass = 2
 
 type Failure = Rewrite.InvariantBroken | Domain.ConsistencyTimeout
 type Erase = (input: { readonly key: OrganizationRecordKey; readonly pass: number }) => Effect.Effect<void, Failure>
@@ -66,7 +69,7 @@ export const eraseOn = (models: HostedModelsShape): Erase => {
   const allowance = Context.get(models.usage, Allowance)
   return ({ key, pass }) => {
     const options = {
-      rewriteId: pass === 1 ? `departure/${key.organizationId}` : `departure/${key.organizationId}/verify`
+      rewriteId: pass === initialPass ? `departure/${key.organizationId}` : `departure/${key.organizationId}/verify`
     }
     return OwnedAggregate.match(key.aggregate, {
       Member: () =>
@@ -95,11 +98,11 @@ export const eraseOn = (models: HostedModelsShape): Erase => {
           .pipe(Effect.flatMap((receipt) => item.rewritten(receipt, { timeout: "45 seconds" }))),
       Import: () =>
         imports
-          .rewrite(ImportId.make(key.instance), ForgetImport.make({}), options)
+          .rewrite(CatalogueKey.fields.importId.make(key.instance), ForgetImport.make({}), options)
           .pipe(Effect.flatMap((receipt) => imports.rewritten(receipt, { timeout: "45 seconds" }))),
       Upload: () =>
         upload
-          .rewrite(ImportId.make(key.instance), ForgetUpload.make({}), options)
+          .rewrite(CatalogueKey.fields.importId.make(key.instance), ForgetUpload.make({}), options)
           .pipe(Effect.flatMap((receipt) => upload.rewritten(receipt, { timeout: "45 seconds" }))),
       WorkItem: () =>
         workItem
@@ -113,6 +116,11 @@ export const eraseOn = (models: HostedModelsShape): Erase => {
   }
 }
 
+const inStreamOrder = (keys: ReadonlyArray<OrganizationRecordKey>) => {
+  const streams = A.map(keys, (key) => `${key.aggregate}/${key.instance}`)
+  return O.exists(orderedStreams(streams), (sorted) => A.every(streams, (stream, index) => sorted[index] === stream))
+}
+
 /**
  * Both passes order the full aggregate/id stream, just like the decision kernel. This places
  * each primary before its participants, even for two different Members. Pass two uses fresh
@@ -124,27 +132,24 @@ export const eraseRecords = Effect.fn("OrganizationRecords.erase")(function* ({
   request,
   records,
   erase,
-  renew = Effect.void,
-  holder
+  renew,
+  ...lease
 }: {
   readonly request: DepartureRequest
   readonly records: OrganizationRecordsShape
   readonly erase: Erase
-  readonly renew?: Effect.Effect<void, StorageUnavailable>
+  readonly renew: Effect.Effect<void, StorageUnavailable>
   readonly holder?: string
 }): Effect.fn.Return<O.Option<DepartureStatus>, Failure | StorageUnavailable> {
   let budget = 8
-  for (const pass of [1, 2]) {
+  for (const pass of [initialPass, verificationPass]) {
     yield* renew
     const keys = yield* records.page({ request, pass })
-    const streams = A.map(keys, (key) => `${key.aggregate}/${key.instance}`)
-    const sorted = orderedStreams(streams)
-    if (O.isNone(sorted) || !A.every(streams, (stream, index) => sorted.value[index] === stream))
-      return O.some(DepartureStatus.make({ reason: "StillSettling" }))
+    if (!inStreamOrder(keys)) return O.some(DepartureStatus.make({ reason: "StillSettling" }))
     for (const key of keys) {
       if (budget === 0) return O.some(DepartureStatus.make({ reason: "More" }))
       yield* erase({ key, pass })
-      yield* records.acknowledge({ request, key, pass, ...(holder === undefined ? {} : { holder }) })
+      yield* records.acknowledge({ ...lease, request, key, pass })
       budget -= 1
     }
   }

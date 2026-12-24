@@ -7,11 +7,13 @@
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 
 import { RepoNotFound } from "@alchemy.run/git/Api/Schema"
-import { BlobStoreError, type BlobStoreShape } from "@alchemy.run/git/BlobStore"
+import type { BlobStoreShape } from "@alchemy.run/git/BlobStore"
+import { BlobStoreError } from "@alchemy.run/git/BlobStore"
 import { runPurgeJob } from "@alchemy.run/git/Jobs/Purge"
 import type { StoreError } from "@alchemy.run/git/Protocol/Store"
 import { repoPrefix } from "@alchemy.run/git/Store/Keys"
@@ -93,7 +95,7 @@ it.effect(
     expect(retried).toEqual({ erased: false })
     expect(alarms).toBe(2)
     const outcome = yield* alarm
-    expect(outcome).toEqual({ _tag: "done" })
+    expect(outcome).toEqual(S.TaggedStruct("done", {}).make({}))
     expect({ refs, pack }).toEqual({ refs: false, pack: false })
     // A prepared push lost its response and finished spilling after the alarm.
     pack = true

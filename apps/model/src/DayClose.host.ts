@@ -43,16 +43,18 @@ export const dayCloseCron = "5 0 * * *"
  */
 export const closeDaysOnCron = Effect.fn("DayClose.cron")(function* (): Effect.fn.Return<void, never, HostedModels> {
   const { usage, departure } = yield* HostedModels
-  const sent = yield* closeEndedDays(O.getOrUndefined(O.map(departure, (d) => d.records))).pipe(
+  const sent = yield* O.match(departure, {
+    onNone: () => closeEndedDays(),
+    onSome: ({ records }) => closeEndedDays(records)
+  }).pipe(
     Effect.provideContext(usage),
-    Effect.catchTag("StorageUnavailable", () =>
-      Effect.logWarning("Day close could not acquire a writer ticket").pipe(Effect.as(0))
-    ),
-    Effect.catchTag("ConsistencyTimeout", () =>
-      Effect.logWarning("Day close could not read the days to close in time; the next run closes them").pipe(
-        Effect.as(0)
-      )
-    )
+    Effect.catchTags({
+      StorageUnavailable: () => Effect.logWarning("Day close could not acquire a writer ticket").pipe(Effect.as(0)),
+      ConsistencyTimeout: () =>
+        Effect.logWarning("Day close could not read the days to close in time; the next run closes them").pipe(
+          Effect.as(0)
+        )
+    })
   )
   yield* Effect.logInfo(`Day close sent CloseDay for ${sent} finished days`)
 })

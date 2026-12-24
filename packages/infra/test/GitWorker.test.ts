@@ -28,6 +28,10 @@ import * as Test from "@alchemy.run/test/Vitest"
 import * as Alchemy from "alchemy"
 
 import GitWorker, { MirrorCredential } from "@beep/infra/GitWorker"
+import { UnknownValue } from "@beep/schema/Wire"
+
+import { gitCalls } from "../src/internal/catalogueGit.ts"
+import CatalogueTestCaller from "./catalogueCaller.ts"
 
 const state = Alchemy.inMemoryState()
 const providers = Cloudflare.providers().pipe(
@@ -39,11 +43,7 @@ const local = Alchemy.Stack(
   { providers, state },
   Effect.gen(function* () {
     const worker = yield* GitWorker.pipe(Effect.provideService(MirrorCredential, O.some(token)))
-    const caller = yield* Cloudflare.Worker("CatalogueTestCaller", {
-      main: new URL("./catalogueCaller.ts", import.meta.url).pathname,
-      env: { HISTORY: worker },
-      dev: { port: 1342 }
-    })
+    const caller = yield* CatalogueTestCaller.pipe(Effect.provideService(MirrorCredential, O.some(token)))
     return { url: worker.url, caller: caller.url }
   })
 )
@@ -153,38 +153,43 @@ test(
       )
     const organizationId = "org_A"
     const importId = "00000000-0000-4000-8000-000000000018"
-    const file = yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+    const file = yield* UnknownValue.FromJson.encodeEffect({
       key: { organizationId, importId, change: 1 },
-      result: { _tag: "ImportIn", created: 0, updated: 0, already: 1, notImported: 0 },
+      result: S.TaggedStruct("ImportIn", { created: S.Int, updated: S.Int, already: S.Int, notImported: S.Int }).make({
+        created: 0,
+        updated: 0,
+        already: 1,
+        notImported: 0
+      }),
       actions: []
     })
-    const write = { _tag: "Write", organizationId, file }
+    const write = gitCalls.Write.make({ organizationId, file })
     const receipt = yield* call(write).pipe(
       Effect.flatMap(S.decodeUnknownEffect(S.Struct({ commit: S.String.check(S.isPattern(/^[a-f0-9]{40}$/)) })))
     )
     const repeated = yield* call(write)
     const conflict = yield* call({ ...write, file: file + " " })
     const foreign = yield* call({ ...write, organizationId: "org_a" })
-    const listed = yield* call({ _tag: "List", organizationId })
+    const listed = yield* call(gitCalls.List.make({ organizationId }))
     expect(repeated).toEqual(receipt)
     expect(conflict).toEqual({ unavailable: true })
     expect(foreign).toEqual({ unavailable: true })
     expect(listed).toEqual({
       entries: [{ change: importId + "/1", commit: receipt.commit }]
     })
-    const read = { _tag: "Read", organizationId, commit: receipt.commit }
+    const read = gitCalls.Read.make({ organizationId, commit: receipt.commit })
     const result = yield* call(read)
     const otherRead = yield* call({ ...read, organizationId: "org_a" })
-    const otherList = yield* call({ _tag: "List", organizationId: "org_a" })
+    const otherList = yield* call(gitCalls.List.make({ organizationId: "org_a" }))
     expect(result).toEqual({ file })
     expect(otherRead).toEqual({ missing: true })
     expect(otherList).toEqual({ entries: [] })
-    const absent = yield* call({ _tag: "Locate", organizationId: "org_a" })
+    const absent = yield* call(gitCalls.Locate.make({ organizationId: "org_a" }))
     expect(absent).toEqual({ repositoryId: null })
-    const { repositoryId } = yield* call({ _tag: "Locate", organizationId }).pipe(
+    const { repositoryId } = yield* call(gitCalls.Locate.make({ organizationId })).pipe(
       Effect.flatMap(S.decodeUnknownEffect(S.Struct({ repositoryId: S.NonEmptyString })))
     )
-    const pending = yield* call({ _tag: "Erase", organizationId, repositoryId })
+    const pending = yield* call(gitCalls.Erase.make({ organizationId, repositoryId }))
     expect(pending).toEqual({ erased: false })
     const deleted = yield* call(read)
     expect(deleted).toEqual({ missing: true })

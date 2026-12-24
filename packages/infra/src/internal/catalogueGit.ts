@@ -13,24 +13,23 @@ import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 
-import { BlobStore, type BlobStoreError } from "@alchemy.run/git/BlobStore"
+import type { BlobStoreError } from "@alchemy.run/git/BlobStore"
+import { BlobStore } from "@alchemy.run/git/BlobStore"
 import { Engine } from "@alchemy.run/git/Engine"
 import * as Git from "@alchemy.run/git/Protocol/ObjectCodec"
 import { writePackBytes } from "@alchemy.run/git/Protocol/PackWriter"
 import type { ObjectMeta, ObjectSource } from "@alchemy.run/git/Protocol/Store"
 import { StoreError } from "@alchemy.run/git/Protocol/Store"
-import { deflate, type ZlibError } from "@alchemy.run/git/Protocol/Zlib"
+import type { ZlibError } from "@alchemy.run/git/Protocol/Zlib"
+import { deflate } from "@alchemy.run/git/Protocol/Zlib"
 import { fromStream } from "@alchemy.run/git/PushInput"
 import { RegistryStore } from "@alchemy.run/git/RegistryObject"
-import {
-  type GitRepoShape,
-  type RefData,
-  type RepoAuthError,
-  type RepoMetaData,
-  RepoStore
-} from "@alchemy.run/git/RepoObject"
+import type { GitRepoShape, RefData, RepoAuthError, RepoMetaData } from "@alchemy.run/git/RepoObject"
+import { RepoStore } from "@alchemy.run/git/RepoObject"
 import { repoPrefix } from "@alchemy.run/git/Store/Keys"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 const tenant = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/))
 const commitId = S.String.check(S.isPattern(/^[0-9a-f]{40}$/))
@@ -45,16 +44,22 @@ const readKey = S.decodeUnknownEffect(
     })
   )
 )
-const request = S.decodeUnknownEffect(
-  S.TaggedUnion({
-    Write: { organizationId: tenant, file: S.NonEmptyString },
-    List: { organizationId: tenant },
-    Read: { organizationId: tenant, commit: commitId },
-    Locate: { organizationId: tenant },
-    Erase: { organizationId: tenant, repositoryId: S.String.check(S.isPattern(/^[0-9A-HJKMNP-TV-Z]{26}$/)) }
-  }),
-  { onExcessProperty: "error" }
+const GitCall = S.TaggedUnion({
+  Write: { organizationId: tenant, file: S.NonEmptyString },
+  List: { organizationId: tenant },
+  Read: { organizationId: tenant, commit: commitId },
+  Locate: { organizationId: tenant },
+  Erase: { organizationId: tenant, repositoryId: S.String.check(S.isPattern(/^[0-9A-HJKMNP-TV-Z]{26}$/)) }
+}).pipe(
+  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema, { onExcessProperty: "error" }) }))
 )
+type GitCall = typeof GitCall.Type
+
+/** Constructors for callers of the private Worker binding.
+ * @category constructors
+ */
+export const gitCalls = GitCall.cases
+const ready = S.is(S.Literal("ready"))
 
 // Registry names ignore case. Hex preserves the distinction between two differently cased ids.
 // Split at 32 bytes to keep both segments below the registry's 100-character bound.
@@ -158,7 +163,7 @@ const record = Effect.fn("CatalogueGit.record")(function* ({
       )
     )
   )
-  if (repo.status !== "ready") return yield* failure()
+  if (!ready(repo.status)) return yield* failure()
   const ref = `${prefix}${key.importId}/${key.change}`
   const { id: commit, pack } = yield* packed(file)
   const current = git.refs.get(repo, ref)
@@ -249,17 +254,18 @@ const readHistory = Effect.fn("CatalogueGit.read")(function* ({
   name
 }: {
   readonly git: GitService
-  readonly call: { readonly _tag: "List" } | { readonly _tag: "Read"; readonly commit: string }
+  readonly call: Extract<GitCall, { readonly _tag: "List" | "Read" }>
   readonly name: ReturnType<typeof coordinates>
 }): Effect.fn.Return<unknown, HistoryError, RuntimeContext> {
   const repo = yield* git.repositories.get(name).pipe(
     Effect.asSome,
     Effect.catchTag("RepoNotFound", () => Effect.succeedNone)
   )
-  if (O.isNone(repo) || repo.value.status !== "ready") return call._tag === "List" ? { entries: [] } : { missing: true }
+  if (O.isNone(repo) || !ready(repo.value.status))
+    return GitCall.guards.List(call) ? { entries: [] } : { missing: true }
   const { refs } = yield* git.refs.list(repo.value)
   const published = A.filter(refs, ({ name }) => Str.startsWith(name, prefix))
-  if (call._tag === "List")
+  if (GitCall.guards.List(call))
     return { entries: A.map(published, ({ name, oid }) => ({ change: Str.slice(prefix.length)(name), commit: oid })) }
   if (!A.some(published, (entry) => entry.oid === call.commit)) return { missing: true }
   const blob = yield* git.objects.file(repo.value, { ref: call.commit, path: fileName })
@@ -276,16 +282,19 @@ export const catalogueGit = Effect.fn("CatalogueGit.serve")(
   function* (
     input: unknown
   ): Effect.fn.Return<unknown, HistoryError, Engine | RegistryStore | RepoStore | BlobStore | RuntimeContext> {
-    const call = yield* request(input)
+    const call = yield* GitCall.decodeUnknownEffect(input)
     const name = coordinates(call.organizationId)
     const git = yield* Engine
-    if (call._tag === "Write") return yield* record({ git, id: call.organizationId, file: call.file })
-    if (call._tag === "Locate") {
+    if (GitCall.guards.Write(call)) return yield* record({ git, id: call.organizationId, file: call.file })
+    if (GitCall.guards.Locate(call)) {
       const registry = yield* RegistryStore
       const entry = yield* registry.resolve(name.owner, name.repo)
-      return { repositoryId: O.getOrNull(O.map(O.fromUndefinedOr(entry), ({ repoId }) => repoId)) }
+      return O.match(O.fromUndefinedOr(entry), {
+        onNone: () => ({ repositoryId: null }),
+        onSome: ({ repoId }) => ({ repositoryId: repoId })
+      })
     }
-    if (call._tag === "Erase") return yield* erase(call)
+    if (GitCall.guards.Erase(call)) return yield* erase(call)
     return yield* readHistory({ git, call, name })
   },
   Effect.orElseSucceed(() => ({ unavailable: true }))

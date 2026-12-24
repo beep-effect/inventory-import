@@ -55,7 +55,10 @@ export const seedItemsOnCron = Effect.fn("ItemSeed.cron")(function* (): Effect.f
   HostedModels | ItemsBeforeTheModel
 > {
   const { catalog, departure } = yield* HostedModels
-  const totals = yield* seedItems(O.getOrUndefined(O.map(departure, (d) => d.records))).pipe(
+  const totals = yield* O.match(departure, {
+    onNone: () => seedItems(),
+    onSome: ({ records }) => seedItems(records)
+  }).pipe(
     Effect.provideContext(catalog),
     Effect.catchTag("StorageUnavailable", () =>
       Effect.logWarning("The item seed could not read the items stored before the model; the next run sends them").pipe(

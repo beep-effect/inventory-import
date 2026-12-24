@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import type * as D1Client from "@effect/sql-d1/D1Client"
 import { expect, layer } from "@effect/vitest"
 import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
@@ -13,19 +12,19 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Headers from "effect/http/Headers"
 import * as SqlClient from "effect/sql/SqlClient"
 
 import * as Domain from "@alchemy.run/domain"
+import { vi } from "vitest"
 
-import type { D1 } from "@beep/d1/D1"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 
 import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
+import { NotAnOperator } from "@inventory/access-domain/Actor/Operator.rejection"
 import { Member } from "@inventory/access-domain/Member/Member.aggregate"
 import * as MemberJoined from "@inventory/access-domain/Member/events/MemberJoined.event"
 import { MemberAccount } from "@inventory/access-domain/MemberAccount/MemberAccount.aggregate"
@@ -45,7 +44,7 @@ import { HostedModels, depart, departureOn, modelsOn, processReceiptKey } from "
 import { Allowance } from "@inventory/usage-domain/Allowance/Allowance.aggregate"
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
 
-import { catalogueOn } from "../src/CatalogueHistory.host.ts"
+import { catalogueOn, gitCalls } from "../src/CatalogueHistory.host.ts"
 import { CatalogTwins, PeopleStillIn } from "./support/binding.ts"
 
 const database = D1Test.layer(
@@ -77,15 +76,15 @@ const sessions = Layer.effect(
 
 const repositoryId = "01ARZ3NDEKTSV4RRFFQ69G5FAV"
 const lateId = "01ARZ3NDEKTSV4RRFFQ69G5FAW"
-const calls: Array<unknown> = []
-const history = catalogueOn(() => ({
-  catalogue: (call: unknown) => {
-    calls.push(call)
-    if (P.hasProperty(call, "_tag") && call._tag === "Locate")
-      return Promise.resolve({ repositoryId: calls.length === 1 ? repositoryId : lateId })
-    return Promise.resolve({ erased: calls.length >= 3 })
-  }
-}))
+const catalogue = vi
+  .fn()
+  .mockResolvedValueOnce({ repositoryId })
+  .mockResolvedValueOnce({ erased: false })
+  .mockResolvedValueOnce({ erased: true })
+  .mockResolvedValueOnce({ erased: true })
+  .mockResolvedValueOnce({ repositoryId: lateId })
+  .mockResolvedValueOnce({ erased: true })
+const history = catalogueOn(() => ({ catalogue }))
 
 const hosted = Layer.unwrap(
   departureOn({ trial: () => O.none(), history: O.some(history) }).pipe(
@@ -109,7 +108,7 @@ layer(hosted, { timeout: "60 seconds" })("Operator departure", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       StorageUnavailable,
-      HostedModels | Scope.Scope | SqlClient.SqlClient | D1 | D1Client.D1Client
+      HostedModels | Scope.Scope | SqlClient.SqlClient | Effect.Services<ReturnType<typeof departureOn>>
     > {
       const models = yield* HostedModels
       const organizationId = OrganizationId.make("org_prairie")
@@ -119,7 +118,7 @@ layer(hosted, { timeout: "60 seconds" })("Operator departure", (it) => {
       const bypass = yield* raw
         .RemoveOrganization(RemoveOrganization.Command.make({ organizationId }), { headers })
         .pipe(Effect.flip, Effect.orDie)
-      expect(bypass._tag).toBe("NotAnOperator")
+      expect(bypass).toEqual(NotAnOperator.make({}))
       const anonymous = yield* depart({ models, headers: Headers.empty, request })
       expect(anonymous.status).toBe(404)
       const wrong = yield* depart({
@@ -287,13 +286,13 @@ layer(hosted, { timeout: "60 seconds" })("Operator departure", (it) => {
         allowance: { status: "Fresh" },
         batch: { status: "Unstaged" }
       })
-      expect(calls).toEqual([
-        { _tag: "Locate", organizationId },
-        { _tag: "Erase", organizationId, repositoryId },
-        { _tag: "Erase", organizationId, repositoryId },
-        { _tag: "Erase", organizationId, repositoryId },
-        { _tag: "Locate", organizationId },
-        { _tag: "Erase", organizationId, repositoryId: lateId }
+      expect(catalogue.mock.calls).toEqual([
+        [gitCalls.Locate.make({ organizationId })],
+        [gitCalls.Erase.make({ organizationId, repositoryId })],
+        [gitCalls.Erase.make({ organizationId, repositoryId })],
+        [gitCalls.Erase.make({ organizationId, repositoryId })],
+        [gitCalls.Locate.make({ organizationId })],
+        [gitCalls.Erase.make({ organizationId, repositoryId: lateId })]
       ])
       const after = yield* records.write({ organizationId, run: Effect.succeed(true) })
       expect(after).toEqual(O.none())
@@ -317,8 +316,8 @@ layer(hosted, { timeout: "60 seconds" })("Operator departure", (it) => {
           }),
           { headers }
         )
-        .pipe(Effect.exit)
-      expect(reused._tag).toBe("Failure")
+        .pipe(Effect.sandbox, Effect.flip, Effect.orDie)
+      expect(reused.reasons.length).toBeGreaterThan(0)
     })
   )
 })

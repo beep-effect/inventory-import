@@ -55,8 +55,22 @@ const refused = HttpServerResponse.empty({ status: 404 })
 const failed = () => StorageUnavailable.make({ during: "Write" })
 const unreadable = () => StorageUnavailable.make({ during: "Read" })
 
+const GitCall = S.TaggedUnion({
+  Locate: { organizationId: S.String },
+  Erase: { organizationId: S.String, repositoryId: S.String },
+  Write: { organizationId: S.String, file: S.String },
+  List: { organizationId: S.String },
+  Read: { organizationId: S.String, commit }
+})
+type GitCall = typeof GitCall.Type
+
+/** Messages accepted by the private Git Worker.
+ * @category constructors
+ */
+export const gitCalls = GitCall.cases
+
 interface Binding {
-  readonly catalogue: (request: unknown) => Promise<unknown>
+  readonly catalogue: (request: unknown) => unknown
 }
 // workerd creates a service stub's methods on property access.
 const bound = (value: unknown): value is Binding => P.isObject(value) && P.isFunction(value["catalogue"])
@@ -67,25 +81,27 @@ const bound = (value: unknown): value is Binding => P.isObject(value) && P.isFun
  * @category constructors
  */
 export const catalogueOn = (binding: () => unknown) => {
-  const call = Effect.fn("CatalogueHistory.call")((request: unknown) =>
-    Effect.tryPromise({
+  const call = Effect.fn("CatalogueHistory.call")((request: GitCall) =>
+    Effect.try({
       try: () => {
         const worker = binding()
-        return bound(worker) ? worker.catalogue(request) : Promise.reject(failed())
+        return bound(worker) ? worker.catalogue(request) : O.none()
       },
       catch: failed
-    })
+    }).pipe(
+      Effect.filterOrFail(P.isPromiseLike, failed),
+      Effect.flatMap((reply) => Effect.tryPromise({ try: () => reply, catch: failed }))
+    )
   )
   const locate = Effect.fn("CatalogueHistory.locate")((organizationId: OrganizationId) =>
-    call({ _tag: "Locate", organizationId }).pipe(
+    call(gitCalls.Locate.make({ organizationId })).pipe(
       Effect.flatMap(located),
-      Effect.map(({ repositoryId }) => repositoryId),
-      Effect.mapError(failed)
+      Effect.mapBoth({ onSuccess: ({ repositoryId }) => repositoryId, onFailure: failed })
     )
   )
   const erase = Effect.fn("CatalogueHistory.erase")(
     (input: { readonly organizationId: OrganizationId; readonly repositoryId: string }) =>
-      call({ _tag: "Erase", ...input }).pipe(Effect.flatMap(erased), Effect.mapError(failed), Effect.asVoid)
+      call(gitCalls.Erase.make(input)).pipe(Effect.flatMap(erased), Effect.mapError(failed), Effect.asVoid)
   )
 
   const layer = (records: Pick<OrganizationRecords["Service"], "write">) =>
@@ -99,7 +115,7 @@ export const catalogueOn = (binding: () => unknown) => {
             const text = yield* file.encodeEffect(entry).pipe(Effect.mapError(failed))
             return yield* records.write({
               organizationId,
-              run: call({ _tag: "Write", organizationId, file: text }).pipe(
+              run: call(gitCalls.Write.make({ organizationId, file: text })).pipe(
                 Effect.flatMap(receipt),
                 Effect.mapError(failed)
               )
@@ -120,12 +136,12 @@ export const catalogueOn = (binding: () => unknown) => {
     StorageUnavailable | S.SchemaError | HttpBody.HttpBodyError
   > {
     if (search.size === 0) {
-      const result = yield* call({ _tag: "List", organizationId }).pipe(Effect.flatMap(listed))
+      const result = yield* call(gitCalls.List.make({ organizationId })).pipe(Effect.flatMap(listed))
       return yield* HttpServerResponse.json(result)
     }
     const hash = search.get("commit")
     if (search.size !== 1 || !commit.is(hash)) return refused
-    const answer = yield* call({ _tag: "Read", organizationId, commit: hash })
+    const answer = yield* call(gitCalls.Read.make({ organizationId, commit: hash }))
     if (missing(answer)) return refused
     const result = yield* read(answer)
     const entry = yield* file.decodeUnknownEffect(result.file)

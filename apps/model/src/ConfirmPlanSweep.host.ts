@@ -201,94 +201,95 @@ const deferred = ({ step, tag }: { readonly step: string; readonly tag: string }
  *
  * @category programs
  */
-export const sweepWith = (records: Pick<OrganizationRecordsShape, "write"> | undefined) =>
-  Effect.gen(function* () {
-    const plans = yield* ConfirmPlanStore
-    const { catalog } = yield* HostedModels
-    const services = Context.add(catalog, ConfirmPlanStore, plans)
-    return Effect.fn("ConfirmPlanSweep.run")(function* (): Effect.fn.Return<void, never, WorkflowStep> {
-      const cutoff = yield* Cloudflare.Workflows.task(
-        "expiry cutoff",
-        DateTime.now.pipe(
-          Effect.map((now) => DateTime.max(epoch, DateTime.subtractDuration(now, retention))),
-          Effect.flatMap(ConfirmPlanExpiryPage.Cutoff.encodeEffect),
+export const sweepWith = Effect.fn("ConfirmPlanSweep.build")(function* (
+  records?: Pick<OrganizationRecordsShape, "write">
+): Effect.fn.Return<() => Effect.Effect<void, never, WorkflowStep>, never, HostedModels | ConfirmPlanStore> {
+  const plans = yield* ConfirmPlanStore
+  const { catalog } = yield* HostedModels
+  const services = Context.add(catalog, ConfirmPlanStore, plans)
+  return Effect.fn("ConfirmPlanSweep.run")(function* (): Effect.fn.Return<void, never, WorkflowStep> {
+    const cutoff = yield* Cloudflare.Workflows.task(
+      "expiry cutoff",
+      DateTime.now.pipe(
+        Effect.map((now) => DateTime.max(epoch, DateTime.subtractDuration(now, retention))),
+        Effect.flatMap(ConfirmPlanExpiryPage.Cutoff.encodeEffect),
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Invariant.make({ message: "The sweep's expiry cutoff, a time it worked out, did not encode" }))
+        )
+      )
+    ).pipe(Effect.flatMap(ConfirmPlanExpiryPage.Cutoff.decodeUnknownEffect), Effect.option)
+    // A step's result is read back from what the run recorded, which a deploy since may no longer read: the run stops,
+    // and the next hour's run starts afresh.
+    if (O.isNone(cutoff)) {
+      return yield* Effect.logWarning(stoppedUnread).pipe(Effect.annotateLogs("app.step", "expiry cutoff"))
+    }
+    const before = cutoff.value
+    let after = O.none<ExpiringConfirmPlan>()
+    for (let index = 0; ; index += 1) {
+      const page = ConfirmPlanExpiryPage.make({ before, after, take: pageSize })
+      const step = `expired page ${index}`
+      const read = yield* Cloudflare.Workflows.task(
+        step,
+        Effect.suspend(() => plans.expired(page)).pipe(
+          Effect.catchTag("StorageUnavailable", d1Failed(step)),
+          Effect.flatMap(ExpiringConfirmPlan.Collection.encodeEffect),
           Effect.catchTag("SchemaError", () =>
-            Effect.die(Invariant.make({ message: "The sweep's expiry cutoff, a time it worked out, did not encode" }))
-          )
-        )
-      ).pipe(Effect.flatMap(ConfirmPlanExpiryPage.Cutoff.decodeUnknownEffect), Effect.option)
-      // A step's result is read back from what the run recorded, which a deploy since may no longer read: the run stops,
-      // and the next hour's run starts afresh.
-      if (O.isNone(cutoff)) {
-        return yield* Effect.logWarning(stoppedUnread).pipe(Effect.annotateLogs("app.step", "expiry cutoff"))
-      }
-      const before = cutoff.value
-      let after = O.none<ExpiringConfirmPlan>()
-      for (let index = 0; ; index += 1) {
-        const page = ConfirmPlanExpiryPage.make({ before, after, take: pageSize })
-        const step = `expired page ${index}`
-        const read = yield* Cloudflare.Workflows.task(
-          step,
-          Effect.suspend(() => plans.expired(page)).pipe(
-            Effect.catchTag("StorageUnavailable", d1Failed(step)),
-            Effect.flatMap(ExpiringConfirmPlan.Collection.encodeEffect),
-            Effect.catchTag("SchemaError", () =>
-              Effect.die(
-                Invariant.make({ message: "A page of expiring confirm plans, as the store read them, did not encode" })
-              )
+            Effect.die(
+              Invariant.make({ message: "A page of expiring confirm plans, as the store read them, did not encode" })
             )
           )
-        ).pipe(
-          Effect.flatMap(ExpiringConfirmPlan.Collection.decodeUnknownEffect),
-          Effect.asSome,
-          Effect.catchTags({
-            SchemaError: () =>
-              Effect.logWarning(stoppedUnread).pipe(Effect.annotateLogs("app.step", step), Effect.as(O.none())),
-            SweepStepFailed: () =>
-              Effect.logWarning(stoppedD1).pipe(Effect.annotateLogs("app.step", step), Effect.as(O.none()))
-          })
         )
-        if (O.isNone(read)) return
-        const candidates = read.value
-        if (A.isReadonlyArrayEmpty(candidates)) return
-        yield* Effect.forEach(
-          candidates,
-          (candidate) => {
-            const step = `authorize and sweep ${candidate.generation}`
-            // Only the import's two refusals and D1 failing through every retry leave the plan for a later run. A defect
-            // or an interruption reaches the workflow, which stops the run where it is seen.
-            return Cloudflare.Workflows.task(
-              step,
-              scheduledWrite({
-                records,
-                organizationId: candidate.organizationId,
-                run: sweepConfirmPlan(candidate)
-              }).pipe(
-                Effect.provideContext(services),
-                Effect.asVoid,
-                Effect.catchTag("StorageUnavailable", d1Failed(step))
-              ),
-              { retries: { limit: 4, delay: "30 seconds", backoff: "exponential" } }
-            ).pipe(
-              Effect.catchTags({
-                ImportNotFound: () => deferred({ step, tag: "ImportNotFound" }),
-                NotPermitted: () => deferred({ step, tag: "NotPermitted" }),
-                SweepStepFailed: () => deferred({ step, tag: "SweepStepFailed" })
-              })
-            )
-          },
-          { concurrency: 1, discard: true }
-        )
-        after = A.last(candidates)
-      }
-    })
+      ).pipe(
+        Effect.flatMap(ExpiringConfirmPlan.Collection.decodeUnknownEffect),
+        Effect.asSome,
+        Effect.catchTags({
+          SchemaError: () =>
+            Effect.logWarning(stoppedUnread).pipe(Effect.annotateLogs("app.step", step), Effect.as(O.none())),
+          SweepStepFailed: () =>
+            Effect.logWarning(stoppedD1).pipe(Effect.annotateLogs("app.step", step), Effect.as(O.none()))
+        })
+      )
+      if (O.isNone(read)) return
+      const candidates = read.value
+      if (A.isReadonlyArrayEmpty(candidates)) return
+      yield* Effect.forEach(
+        candidates,
+        (candidate) => {
+          const step = `authorize and sweep ${candidate.generation}`
+          // Only the import's two refusals and D1 failing through every retry leave the plan for a later run. A defect
+          // or an interruption reaches the workflow, which stops the run where it is seen.
+          return Cloudflare.Workflows.task(
+            step,
+            scheduledWrite({
+              records,
+              organizationId: candidate.organizationId,
+              run: sweepConfirmPlan(candidate)
+            }).pipe(
+              Effect.provideContext(services),
+              Effect.asVoid,
+              Effect.catchTag("StorageUnavailable", d1Failed(step))
+            ),
+            { retries: { limit: 4, delay: "30 seconds", backoff: "exponential" } }
+          ).pipe(
+            Effect.catchTags({
+              ImportNotFound: () => deferred({ step, tag: "ImportNotFound" }),
+              NotPermitted: () => deferred({ step, tag: "NotPermitted" }),
+              SweepStepFailed: () => deferred({ step, tag: "SweepStepFailed" })
+            })
+          )
+        },
+        { concurrency: 1, discard: true }
+      )
+      after = A.last(candidates)
+    }
   })
+})
 
 /** Use the same admission gate as the model host on every scheduled step.
  * @category programs
  */
 export const makeConfirmPlanSweep = Effect.flatMap(HostedModels, ({ departure }) =>
-  sweepWith(O.getOrUndefined(O.map(departure, (d) => d.records)))
+  O.match(departure, { onNone: () => sweepWith(), onSome: ({ records }) => sweepWith(records) })
 )
 
 /**

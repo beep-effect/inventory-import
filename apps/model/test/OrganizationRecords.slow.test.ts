@@ -6,6 +6,7 @@
 
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -41,10 +42,10 @@ import * as RowDecided from "@inventory/catalog-domain/Row/events/RowDecided.eve
 import { Upload } from "@inventory/catalog-domain/Upload/Upload.aggregate"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import {
-  directoryKey,
   DepartureRequest,
   OrganizationRecordKey,
-  OrganizationRecords
+  OrganizationRecords,
+  directoryKey
 } from "@inventory/kernel/OrganizationRecords"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Actor, CurrentActor } from "@inventory/usage-domain/Actor/Actor.context"
@@ -53,7 +54,7 @@ import { UsageRecords } from "@inventory/usage-domain/Allowance/UsageRecords.vie
 import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 
 import { eraseRecords } from "../src/EraseRecords.host.ts"
-import { withDirectory, fillRecords } from "../src/OrganizationRecords.host.ts"
+import { fillRecords, withDirectory } from "../src/OrganizationRecords.host.ts"
 
 class Live extends Domain.Model("RecordLive", { aggregates: [Allowance], views: [UsageRecords] }) {}
 
@@ -116,8 +117,8 @@ layer(store, { timeout: "60 seconds" })("Historical ownership", (it) => {
       const receipt = yield* take
       const before = yield* Ref.get(attempts)
       expect(before).toBe(0)
-      const delivery = yield* Effect.exit(memory.control.drain)
-      expect(delivery._tag).toBe("Failure")
+      const failure = yield* memory.control.drain.pipe(Effect.sandbox, Effect.flip, Effect.orDie)
+      expect(Cause.pretty(failure)).toContain("The ownership delivery cannot commit without its directory entry")
       const tries = yield* Ref.get(attempts)
       expect(tries).toBe(1)
       const again = yield* take
@@ -237,15 +238,17 @@ layer(store, { timeout: "60 seconds" })("Historical ownership", (it) => {
           // The model finished the first rewrite but D1 lost its acknowledgement.
           const interrupted = yield* eraseRecords({
             request,
+            renew: Effect.void,
             records: { ...records, acknowledge: () => Effect.fail(StorageUnavailable.make({ during: "Write" })) },
             erase
           }).pipe(Effect.flip, Effect.orDie)
-          expect(interrupted._tag).toBe("StorageUnavailable")
+          expect(interrupted).toEqual(StorageUnavailable.make({ during: "Write" }))
           const retry = yield* records.page({ request, aggregate: "Import" })
           expect(retry).toEqual(imports)
           const erased = yield* Ref.make<ReadonlyArray<OrganizationRecordKey>>([])
           yield* eraseRecords({
             request,
+            renew: Effect.void,
             records,
             erase: (input) =>
               erase(input).pipe(Effect.andThen(Ref.update(erased, (previous) => [...previous, input.key])))

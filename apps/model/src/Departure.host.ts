@@ -26,9 +26,9 @@ import { trialDeparture } from "@inventory/access-host/TrialDeparture"
 import { catalogDeparture } from "@inventory/catalog-host/CatalogDeparture"
 import type { OrganizationId, UserId } from "@inventory/kernel/Ids"
 import {
-  DepartureStatus,
   DepartureReport,
   DepartureRequest,
+  DepartureStatus,
   OrganizationRecordKey,
   OrganizationRecords
 } from "@inventory/kernel/OrganizationRecords"
@@ -36,7 +36,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { knowledgeDeparture } from "@inventory/knowledge-host/KnowledgeDeparture"
 
 import type { catalogueOn } from "./CatalogueHistory.host.ts"
-import { settlementStores, settlePending } from "./DepartureSettlement.host.ts"
+import { settlePending, settlementStores } from "./DepartureSettlement.host.ts"
 import { eraseOn, eraseRecords } from "./EraseRecords.host.ts"
 import type { HostedModelsShape } from "./Models.host.ts"
 import { directoriesOf, fillRecords, historyReady } from "./OrganizationRecords.host.ts"

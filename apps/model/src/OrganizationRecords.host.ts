@@ -12,10 +12,11 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { ViewKit, ModelHost } from "@alchemy.run/domain/Platform"
+import type { ModelHost, ViewKit } from "@alchemy.run/domain/Platform"
 
 import { AccessRecords } from "@inventory/access-domain/People/AccessRecords.view"
 import { CatalogRecords } from "@inventory/catalog-domain/Import/CatalogRecords.view"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
 import { HistoricalAddress } from "@inventory/kernel/OrganizationRecords"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -57,20 +58,42 @@ export const withDirectory =
   (view, kit) => {
     if (!A.contains(directories, kit.name)) return host.view(view, kit)
     const apply: ViewKit["apply"] = (key, snapshot, deliveries) =>
-      kit
-        .apply(key, snapshot, deliveries)
-        .pipe(
-          Effect.tap(({ entries }) =>
-            Effect.forEach(entries, ({ event }) =>
+      kit.apply(key, snapshot, deliveries).pipe(
+        Effect.tap(({ entries }) =>
+          Effect.forEach(
+            entries,
+            ({ event }) =>
               addressOf(event).pipe(
                 Effect.flatMap((address) =>
                   verified({ ...address, organizationId: A.headNonEmpty(Str.split(key, "|")) })
                 )
-              )
-            ).pipe(Effect.flatMap(records.remember), Effect.timeout("2 seconds"), Effect.orDie)
+              ),
+            { concurrency: 1 }
+          ).pipe(
+            Effect.flatMap(records.remember),
+            Effect.timeout("2 seconds"),
+            // ViewKit.apply must abort the delivery on failure so its input remains replayable.
+            Effect.catchTags({
+              SchemaError: () =>
+                Effect.die(Invariant.make({ message: "An ownership view emitted an invalid address" })),
+              StorageUnavailable: () =>
+                Effect.die(
+                  Invariant.make({ message: "The ownership delivery cannot commit without its directory entry" })
+                ),
+              TimeoutError: () =>
+                Effect.die(Invariant.make({ message: "The ownership delivery exceeded its directory write deadline" }))
+            })
           )
         )
-    return host.view(view, { ...kit, apply })
+      )
+    // The kernel installs versions after registration. Read its routing and generation
+    // getters from the original kit when the host uses them, never while registering.
+    return host.view(
+      view,
+      new Proxy(kit, {
+        get: (target, property): unknown => (property === "apply" ? apply : Reflect.get(target, property))
+      })
+    )
   }
 
 /** Explicit keyOf routes take the scanner's ready pass. That pass waits for application
@@ -78,7 +101,7 @@ export const withDirectory =
  * @category programs
  */
 export const historyReady = (directories: ReadonlyArray<Directory>) =>
-  Effect.forEach(directories, (directory) => directory.history).pipe(
+  Effect.forEach(directories, (directory) => directory.history, { concurrency: 1 }).pipe(
     Effect.map((histories) => A.every(histories, (history) => history.complete))
   )
 

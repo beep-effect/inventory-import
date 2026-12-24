@@ -4,13 +4,29 @@
  * @packageDocumentation
  */
 
-interface Bindings {
-  readonly HISTORY: { readonly catalogue: (call: unknown) => Promise<unknown> }
-}
+import * as Effect from "effect/Effect"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
-/** Proxy the test fixture through the same RPC transport the model uses. @category constants */
-export default {
-  async fetch(request: Request, env: Bindings) {
-    return Response.json(await env.HISTORY.catalogue(await request.json()))
-  }
-}
+import * as Cloudflare from "@alchemy.run/cloudflare"
+
+import GitWorker from "@beep/infra/GitWorker"
+
+/** Proxy the test fixture through the private Worker binding.
+ * @category programs
+ */
+export default class CatalogueTestCaller extends Cloudflare.Worker<CatalogueTestCaller>()(
+  "CatalogueTestCaller",
+  { main: import.meta.url, dev: { port: 1342 } },
+  Effect.gen(function* () {
+    const history = yield* Cloudflare.Workers.bindWorker(GitWorker)
+    return {
+      fetch: Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest
+        const input = yield* request.json
+        const answer = yield* history.catalogue(input)
+        return yield* HttpServerResponse.json(answer)
+      })
+    }
+  })
+) {}
