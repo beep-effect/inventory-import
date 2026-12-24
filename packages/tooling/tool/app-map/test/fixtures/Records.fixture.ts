@@ -118,6 +118,7 @@ const renameAll = ({ store, input }: { readonly store: Store; readonly input: un
 
 const rootValue = (store: Store) => ({
   records: () => store.all(),
+  recordAdded: () => O.getOrNull(store.get(seededId)),
   record: (args: unknown) => O.getOrNull(store.get(text(fieldAt("id")(args)))),
   settings: () => [{ key: "theme", value: "plain" }],
   createRecord: (args: unknown) => store.create(text(fieldAt("name")(fieldAt("input")(args)))),
@@ -295,6 +296,10 @@ const serveSocket = Effect.fnUntraced(function* ({
       arrive({ transport: "Socket", method: "FRAME", path: "/graphql", body, authorization: "" })
       const message = O.getOrUndefined(JsonValue.FromJson.decodeOption(body))
       const id = text(fieldAt("id")(message))
+      if (fieldAt("type")(message) === "connection_init") {
+        yield* writer.write('{"type":"connection_ack"}')
+        continue
+      }
       if (fieldAt("type")(message) !== "subscribe") continue
       const result = plainResult(execute({ store, envelope: fieldAt("payload")(message) }))
       const next = yield* UnknownValue.FromJson.encodeUnknownEffect({ id, type: "next", payload: result })
@@ -364,18 +369,26 @@ const isSocketAt = ({
 export const recordsServer = Effect.fn("Fixture.recordsServer")(function* (options: {
   readonly introspection: (typeof introspectionModes)[number]
 }): Effect.fn.Return<
-  { readonly origin: string; readonly arrivals: ReadonlyArray<Arrival>; readonly store: Store },
+  {
+    readonly origin: string
+    readonly arrivals: ReadonlyArray<Arrival>
+    readonly graphqlUpgrades: () => number
+    readonly store: Store
+  },
   HttpServerError.ServeError,
   Scope.Scope
 > {
   const store = makeStore()
   const arrivals: Array<Arrival> = []
+  let upgrades = 0
   const origin = yield* originFor(
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest
       const path = pathOf(request)
-      if (isSocketAt({ request, path: "/graphql" }))
+      if (isSocketAt({ request, path: "/graphql" })) {
+        upgrades++
         return yield* serveSocket({ request, store, arrive: (arrival) => arrivals.push(arrival) })
+      }
       if (isSocketAt({ request, path: "/live" }))
         return yield* serveLiveSocket({ request, arrive: (arrival) => arrivals.push(arrival) })
       const body = yield* request.text
@@ -391,5 +404,5 @@ export const recordsServer = Effect.fn("Fixture.recordsServer")(function* (optio
       return yield* answerRest({ store, method: request.method, path, body })
     }).pipe(Effect.scoped, Effect.orDie)
   )
-  return { origin, arrivals, store }
+  return { origin, arrivals, store, graphqlUpgrades: () => upgrades }
 })

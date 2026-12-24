@@ -10,6 +10,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Semaphore from "effect/Semaphore"
 
 import type { BrowserContext, Frame, Page } from "playwright-core"
 
@@ -59,12 +60,14 @@ const entry = (input: {
     remove()
     onClose(1000, "")
   }
+  const delivery = Semaphore.makeUnsafe(1)
   const notify = (event: S.JsonObject) => {
     const encoded = JsonValue.FromJson.encodeResult({ id, event })
     if (Result.isFailure(encoded)) return dispose()
     const source = "globalThis.__mapSocketEvent(" + encoded.success + ")"
     fork(
       Effect.tryPromise({ try: () => frame.evaluate(source), catch: () => failure }).pipe(
+        delivery.withPermits(1),
         Effect.asVoid,
         Effect.catch(() => Effect.sync(dispose))
       )
@@ -78,16 +81,12 @@ const entry = (input: {
   }
   const receive = (command: PageSocketRequest) => {
     if (!live) return
-    switch (command._tag) {
-      case "Text":
-        return onMessage(command.data)
-      case "Binary":
-        return onMessage(Buffer.alloc(0))
-      case "Close":
-        return onClose(command.code, command.reason)
-      case "Open":
-        return dispose()
-    }
+    return PageSocketRequest.match(command, {
+      Text: ({ data }) => onMessage(data),
+      Binary: () => onMessage(Buffer.alloc(0)),
+      Close: ({ code, reason }) => onClose(code, reason),
+      Open: dispose
+    })
   }
   const page: PageSocket = {
     frame,

@@ -13,6 +13,8 @@ const id = S.String.check(S.isPattern(/^[a-f0-9]{32}$/)).pipe(
 const protocol = S.String.check(S.isPattern(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/))
 
 /**
+ * An untrusted page message routed to the recorder
+ *
  * A page asks to open a socket, send a text frame, report unsupported binary data or close the socket.
  *
  * @see {@link PageSocketRequest.Encoded} for the four messages accepted by the binding
