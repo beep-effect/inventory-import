@@ -21,6 +21,7 @@ import { SaveAnswer } from "./SaveAnswer.value.ts"
  * What happened to one cell's editor: it opened, the box changed, the person confirmed (the draft already read) or
  * abandoned, the source answered, or the person settled a conflict by keeping their value or taking the stored one.
  *
+ * @see {@link Message.Encoded} for the input alternatives including `Opened.Encoded` and `Typed.Encoded`
  * @category models
  */
 export const Message = S.TaggedUnion({
@@ -200,6 +201,7 @@ export declare namespace Message {
   /**
    * Encoded form of {@link Message}.
    *
+   * @see {@link Message} for the schema that distinguishes the cases including `Opened.Encoded` and `Typed.Encoded`
    * @category models
    */
   export type Encoded =

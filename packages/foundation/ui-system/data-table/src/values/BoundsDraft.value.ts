@@ -18,6 +18,7 @@ import { $I } from "../internal/identity.ts"
  * What one box of a range filter shows: `Typed`, the text the person typed and has not committed, or `Settled`, the
  * end of the range the filter holds.
  *
+ * @see {@link RangeBoxText.Encoded} for the cases tagged `Typed` and `Settled`
  * @category models
  */
 export const RangeBoxText = S.TaggedUnion({
@@ -33,6 +34,7 @@ export declare namespace RangeBoxText {
   /**
    * Encoded form of {@link RangeBoxText}.
    *
+   * @see {@link RangeBoxText} for the schema that checks the cases tagged `Typed` and `Settled`
    * @category models
    */
   export type Encoded = { readonly _tag: "Typed"; readonly text: string } | { readonly _tag: "Settled" }
@@ -52,6 +54,8 @@ const settled = (description: string) =>
  * The two boxes of one range filter on screen: what each shows, and whether they are marked as unreadable (after
  * half a second of being so).
  *
+ * @see {@link BoundsDraft.Encoded} for fields such as `start` and `end`
+ * @see {@link RangeBoxText} for the text entered at each end of the range
  * @category models
  */
 export class BoundsDraft extends S.Class<BoundsDraft, { readonly brand: unique symbol }>($I.id("BoundsDraft"))(
@@ -70,6 +74,7 @@ export declare namespace BoundsDraft {
   /**
    * Encoded form of {@link BoundsDraft}.
    *
+   * @see {@link BoundsDraft} for the schema that checks fields such as `start` and `end`
    * @category models
    */
   export interface Encoded {

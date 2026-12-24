@@ -22,6 +22,8 @@ import { $I } from "../../internal/identity.ts"
  *
  * One task's execution as turbo records it. Turbo may omit a cancelled or never-started task entirely. A row without execution is tolerated as unattempted.
  *
+ * @see {@link TurboExecution.Encoded} for the `exitCode` and `error` fields
+ * @see {@link TurboTask} for the task that may lack an execution record
  * @category models
  */
 export class TurboExecution extends S.Class<TurboExecution, { readonly brand: unique symbol }>($I.id("TurboExecution"))(
@@ -41,6 +43,7 @@ export declare namespace TurboExecution {
   /**
    * `TurboExecution` on the wire.
    *
+   * @see {@link TurboExecution} for the schema that checks the `exitCode` and `error` fields
    * @category models
    */
   export interface Encoded {
@@ -56,6 +59,7 @@ export declare namespace TurboExecution {
  *
  * One task of a turbo run, with only the fields the summary reads. Turbo writes many more; they are ignored.
  *
+ * @see {@link TurboTask.Encoded} for fields such as `taskId` and `directory`
  * @category models
  */
 export class TurboTask extends S.Class<TurboTask, { readonly brand: unique symbol }>($I.id("SummaryTurboTask"))(
@@ -81,6 +85,7 @@ export declare namespace TurboTask {
   /**
    * `TurboTask` on the wire.
    *
+   * @see {@link TurboTask} for the schema that checks fields such as `taskId` and `directory`
    * @category models
    */
   export interface Encoded {
@@ -98,6 +103,7 @@ export declare namespace TurboTask {
  *
  * The run as a whole.
  *
+ * @see {@link TurboRunExecution.Encoded} for fields such as `exitCode` and `attempted`
  * @category models
  */
 export class TurboRunExecution extends S.Class<TurboRunExecution, { readonly brand: unique symbol }>(
@@ -120,6 +126,7 @@ export declare namespace TurboRunExecution {
   /**
    * `TurboRunExecution` on the wire.
    *
+   * @see {@link TurboRunExecution} for the schema that checks fields such as `exitCode` and `attempted`
    * @category models
    */
   export interface Encoded {
@@ -137,6 +144,7 @@ export declare namespace TurboRunExecution {
  *
  * Reads the task results and log locations from the summary Turbo writes for one run.
  *
+ * @see {@link TurboRun.Encoded} for the `execution` and `tasks` fields
  * @category models
  */
 export class TurboRun extends S.Class<TurboRun, { readonly brand: unique symbol }>($I.id("TurboRun"))(
@@ -156,6 +164,7 @@ export declare namespace TurboRun {
   /**
    * `TurboRun` on the wire.
    *
+   * @see {@link TurboRun} for the schema that checks the `execution` and `tasks` fields
    * @category models
    */
   export interface Encoded {
@@ -172,6 +181,7 @@ export declare namespace TurboRun {
  * One line of a failed task's log that tells a person what to fix, with the file and line it names when it names
  * one. Package-relative diagnostics gain their workspace prefix so the file can be opened from the repository root.
  *
+ * @see {@link FixLine.Encoded} for fields such as `file` and `line`
  * @category models
  */
 export class FixLine extends S.Class<FixLine, { readonly brand: unique symbol }>($I.id("FixLine"))(
@@ -188,6 +198,7 @@ export declare namespace FixLine {
   /**
    * `FixLine` on the wire.
    *
+   * @see {@link FixLine} for the schema that checks fields such as `file` and `line`
    * @category models
    */
   export interface Encoded {
@@ -209,6 +220,8 @@ export declare namespace FixLine {
  *   matches what a finding looks like, the log's last lines stand in, so a failed task is never shown empty.
  * - `Counted`: how many tasks ran and how many failed: the summary's last line.
  *
+ * @see {@link CheckFinding.Encoded} for the input alternatives including `NoRun.Encoded` and `TaskFailed.Encoded`
+ * @see {@link FixLine} for the log lines that explain what to fix
  * @category models
  */
 export const CheckFinding = S.TaggedUnion({
@@ -310,6 +323,7 @@ export declare namespace CheckFinding {
   /**
    * The encoded form accepted by the `CheckFinding` schema.
    *
+   * @see {@link CheckFinding} for how the schema distinguishes NoRun, TaskFailed and Counted findings
    * @category models
    */
   export type Encoded = NoRun.Encoded | TaskFailed.Encoded | Counted.Encoded
@@ -322,6 +336,7 @@ export declare namespace CheckFinding {
  *
  * Carries turbo's exit code through the CLI runtime without printing a second error.
  *
+ * @see {@link CheckRunFailed.Encoded} for the `_tag` and `code` fields
  * @category errors
  */
 export class CheckRunFailed extends S.TaggedError<CheckRunFailed, { readonly brand: unique symbol }>(
@@ -339,6 +354,7 @@ export declare namespace CheckRunFailed {
   /**
    * `CheckRunFailed` on the wire.
    *
+   * @see {@link CheckRunFailed} for the schema that checks the `_tag` and `code` fields
    * @category models
    */
   export interface Encoded {
@@ -354,6 +370,7 @@ export declare namespace CheckRunFailed {
  *
  * One task output line from turbo's structured log, including tasks whose cache is disabled.
  *
+ * @see {@link TurboLogLine.Encoded} for the `source` and `text` fields
  * @category models
  */
 export class TurboLogLine extends S.Opaque<TurboLogLine, { readonly brand: unique symbol }>()(
@@ -370,6 +387,7 @@ export declare namespace TurboLogLine {
   /**
    * `TurboLogLine` on the wire.
    *
+   * @see {@link TurboLogLine} for the schema that checks the `source` and `text` fields
    * @category models
    */
   export interface Encoded {

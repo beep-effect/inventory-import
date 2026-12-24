@@ -20,6 +20,7 @@ import { $I } from "./internal/identity.ts"
  * `AtLeast` (node_modules/@alchemy.run/domain/src/Aggregate.ts, `Receipt`; Query.ts, `AtLeast`), by their shape: this
  * package holds no model.
  *
+ * @see {@link Commit.Encoded} for the `stream` and `version` fields
  * @category models
  */
 export class Commit extends S.Opaque<Commit, { readonly brand: unique symbol }>()(
@@ -70,6 +71,7 @@ export declare namespace Commit {
   /**
    * `Commit` on the wire.
    *
+   * @see {@link Commit} for the schema that checks the `stream` and `version` fields
    * @category models
    */
   export interface Encoded {
@@ -88,6 +90,7 @@ export declare namespace Commit {
  * (node_modules/@alchemy.run/domain/src/Command.ts, the command's `success`): a write that recorded nothing is known by
  * its version, which is the one its stream already had.
  *
+ * @see {@link Committed.Encoded} for the `commits` field
  * @category models
  */
 export class Committed extends S.Opaque<Committed, { readonly brand: unique symbol }>()(
@@ -101,6 +104,7 @@ export declare namespace Committed {
   /**
    * `Committed` on the wire.
    *
+   * @see {@link Committed} for the schema that checks the `commits` field
    * @category models
    */
   export interface Encoded {

@@ -25,6 +25,7 @@ const openStanding: RowStanding = { kind: "Open" }
  *
  * One row of the file as the review shows it: its cells, the fixes the rules made, and why it needs the person.
  *
+ * @see {@link ReviewRow.Encoded} for fields such as `id` and `line`
  * @category models
  */
 export class ReviewRow extends S.Opaque<ReviewRow, { readonly brand: unique symbol }>()(
@@ -146,6 +147,7 @@ export declare namespace ReviewRow {
   /**
    * `ReviewRow` as it is encoded.
    *
+   * @see {@link ReviewRow} for the schema that checks fields such as `id` and `line`
    * @category models
    */
   export interface Encoded {

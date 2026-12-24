@@ -26,6 +26,7 @@ import { $I } from "./internal/identity.ts"
  *
  * A check's stable representation, or a leaf of Effect's issue tree.
  *
+ * @see {@link Issue.Encoded} for the input alternatives including `Check.Encoded` and `InvalidType.Encoded`
  * @category models
  */
 export const Issue = S.TaggedUnion({
@@ -198,6 +199,7 @@ export declare namespace Issue {
   /**
    * The tagged issue shape used at the request boundary.
    *
+   * @see {@link Issue} for the schema that distinguishes the cases including `Check.Encoded` and `InvalidType.Encoded`
    * @category models
    */
   export type Encoded =
@@ -222,6 +224,7 @@ const maxIssueNodes = 256
  *
  * One issue at the location of its value.
  *
+ * @see {@link LocatedIssue.Encoded} for the `path` and `issue` fields
  * @category models
  */
 export class LocatedIssue extends S.Opaque<LocatedIssue, { readonly brand: unique symbol }>()(
@@ -251,6 +254,7 @@ export declare namespace LocatedIssue {
   /**
    * A request issue and the input path it applies to.
    *
+   * @see {@link LocatedIssue} for the schema that checks the `path` and `issue` fields
    * @category models
    */
   export interface Encoded {

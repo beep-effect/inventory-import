@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c33e8cac2657af018e4b2e32a667e32a66ca4d2b7f6ea8b62291e67aae54b822",
+  "review_key": "similar-code:review:v1:908cb7a748634b51caee30fbfde9e625f65066d62a3f31faf1ba4a7e6454b2f2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "interruptStaging stops the writer before the first revision and returns the reserved file identity for a cold restart. automaticMatch rejects a modified sample and then requires a completed Review with no manual actions. The two cases share selectFile but require different durable states."
+}

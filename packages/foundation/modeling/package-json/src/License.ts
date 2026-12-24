@@ -34,6 +34,8 @@ import { fieldValueStatics } from "./internal/wire.ts"
  * error.input // => "not-a-license"
  * ```
  *
+ * @see {@link InvalidSpdxLicenseError.Encoded} for the `_tag` and `input` fields
+ * @see {@link SpdxLicense} for the schema that validates the license
  * @category errors
  */
 export class InvalidSpdxLicenseError extends S.TaggedError<InvalidSpdxLicenseError, { readonly brand: unique symbol }>(
@@ -87,6 +89,7 @@ export declare namespace InvalidSpdxLicenseError {
   /**
    * `InvalidSpdxLicenseError` as it is encoded.
    *
+   * @see {@link InvalidSpdxLicenseError} for the schema that checks the `_tag` and `input` fields
    * @category models
    */
   export interface Encoded {
@@ -141,6 +144,7 @@ export const isValidSpdx = (value: string): boolean => {
  * SpdxLicense.is("SEE LICENSE IN LICENSE.txt") // => true
  * ```
  *
+ * @see {@link SpdxLicense.Encoded} for the spdx license supplied as a string
  * @category models
  */
 export const SpdxLicense = S.String.pipe(
@@ -167,6 +171,7 @@ export declare namespace SpdxLicense {
   /**
    * `SpdxLicense` as it is encoded.
    *
+   * @see {@link SpdxLicense} for the schema that checks the spdx license supplied as a string
    * @category models
    */
   export type Encoded = string

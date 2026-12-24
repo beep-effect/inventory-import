@@ -22,6 +22,7 @@ import { $I } from "../internal/identity.ts"
  *
  * Text as it is, a finite number as its digits, and anything else as no text.
  *
+ * @see {@link SearchText.Encoded} for the input alternatives `string` and `number`
  * @category models
  */
 export const SearchText = S.Union([
@@ -51,6 +52,7 @@ export declare namespace SearchText {
   /**
    * Text, or a number before it is read as its digits.
    *
+   * @see {@link SearchText} for the schema that distinguishes the cases `string` and `number`
    * @category models
    */
   export type Encoded = string | number

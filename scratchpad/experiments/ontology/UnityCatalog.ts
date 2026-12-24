@@ -29,6 +29,7 @@ import { CatalogName } from "./internal/text.ts"
 /**
  * Unity Catalog could not be reached, or refused a call.
  *
+ * @see {@link UnityCatalogError.Encoded} for fields such as `_tag` and `message`
  * @category errors
  */
 export class UnityCatalogError extends S.TaggedError<UnityCatalogError, { readonly brand: unique symbol }>(
@@ -51,6 +52,7 @@ export declare namespace UnityCatalogError {
   /**
    * An error as it is encoded.
    *
+   * @see {@link UnityCatalogError} for the schema that checks fields such as `_tag` and `message`
    * @category models
    */
   export interface Encoded {
@@ -64,6 +66,7 @@ export declare namespace UnityCatalogError {
 /**
  * A Unity Catalog server, and where and how an ontology's lake is registered in it.
  *
+ * @see {@link UnityCatalogTarget.Encoded} for fields such as `url` and `token`
  * @category models
  */
 export class UnityCatalogTarget extends S.Opaque<UnityCatalogTarget, { readonly brand: unique symbol }>()(
@@ -103,6 +106,7 @@ export declare namespace UnityCatalogTarget {
   /**
    * A target as it is encoded.
    *
+   * @see {@link UnityCatalogTarget} for the schema that checks fields such as `url` and `token`
    * @category models
    */
   export interface Encoded {
@@ -120,6 +124,7 @@ export declare namespace UnityCatalogTarget {
 /**
  * The lake's table as a publish left it registered, and whether it changed anything.
  *
+ * @see {@link UnityCatalogTable.Encoded} for fields such as `catalog` and `schema`
  * @category models
  */
 export class UnityCatalogTable extends S.Opaque<UnityCatalogTable, { readonly brand: unique symbol }>()(
@@ -140,6 +145,7 @@ export declare namespace UnityCatalogTable {
   /**
    * A table as it is encoded.
    *
+   * @see {@link UnityCatalogTable} for the schema that checks fields such as `catalog` and `schema`
    * @category models
    */
   export interface Encoded {

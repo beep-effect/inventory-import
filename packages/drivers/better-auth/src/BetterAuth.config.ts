@@ -33,6 +33,7 @@ const isWebOrigin = (url: URL): boolean =>
  * Alchemy writes as a bare origin: `https://` and the first custom domain, or `https://<name>.<subdomain>.workers.dev`,
  * with no path and no trailing slash. This schema reads it as it is.
  *
+ * @see {@link PublicUrl.Encoded} for the `URL` input
  * @category models
  */
 export const PublicUrl = S.URL.check(
@@ -49,6 +50,7 @@ export declare namespace PublicUrl {
   /**
    * An HTTP or HTTPS origin represented by a URL value.
    *
+   * @see {@link PublicUrl} for the schema that checks the `URL` input
    * @category models
    */
   export type Encoded = URL
@@ -57,6 +59,7 @@ export declare namespace PublicUrl {
 /**
  * The settings Better Auth is built from
  *
+ * @see {@link BetterAuthSettings.Encoded} for fields such as `secret` and `publicUrl`
  * @category models
  */
 export class BetterAuthSettings extends S.Opaque<BetterAuthSettings, { readonly brand: unique symbol }>()(
@@ -85,6 +88,7 @@ export declare namespace BetterAuthSettings {
   /**
    * The host's deployment mode, optional signing secret and optional public origin.
    *
+   * @see {@link BetterAuthSettings} for the schema that checks fields such as `secret` and `publicUrl`
    * @category models
    */
   export interface Encoded {

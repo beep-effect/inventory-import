@@ -38,6 +38,7 @@ import { $I } from "./internal/identity.ts"
  * // => true
  * ```
  *
+ * @see {@link WinkStringArray.Encoded} for the array of strings supplied by Wink
  * @category models
  */
 export const WinkStringArray = S.Array(S.String).pipe(
@@ -55,6 +56,7 @@ export declare namespace WinkStringArray {
   /**
    * Encoded representation of {@link WinkStringArray}.
    *
+   * @see {@link WinkStringArray} for the schema that checks the array of strings supplied by Wink
    * @category models
    */
   export type Encoded = ReadonlyArray<string>
@@ -72,6 +74,7 @@ export declare namespace WinkStringArray {
  * // => "ProductName"
  * ```
  *
+ * @see {@link EntityGroupName.Encoded} for the entity group name supplied as a string
  * @category models
  */
 export const EntityGroupName = S.NonEmptyString.pipe(
@@ -85,6 +88,7 @@ export declare namespace EntityGroupName {
   /**
    * Encoded representation of {@link EntityGroupName}.
    *
+   * @see {@link EntityGroupName} for the schema that checks the entity group name supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -116,6 +120,7 @@ export interface WinkCustomEntityExample {
  * // => { name: "ProductName", patterns: ["[PROPN] [NOUN]"] }
  * ```
  *
+ * @see {@link CustomEntityExample.Encoded} for fields such as `mark` and `name`
  * @category models
  */
 export class CustomEntityExample extends S.Class<CustomEntityExample, { readonly brand: unique symbol }>(
@@ -153,6 +158,7 @@ export declare namespace CustomEntityExample {
   /**
    * Encoded representation of {@link CustomEntityExample}.
    *
+   * @see {@link CustomEntityExample} for the schema that checks fields such as `mark` and `name`
    * @category models
    */
   export interface Encoded {
@@ -196,6 +202,7 @@ export type CustomEntityPatterns = ReadonlyArray<Pattern> | Chunk.Chunk<Pattern>
  * // => 1
  * ```
  *
+ * @see {@link WinkEngineCustomEntities.Encoded} for the `name` and `patterns` fields
  * @category models
  */
 export class WinkEngineCustomEntities extends S.Class<WinkEngineCustomEntities, { readonly brand: unique symbol }>(
@@ -303,6 +310,7 @@ export declare namespace WinkEngineCustomEntities {
   /**
    * Encoded representation of {@link WinkEngineCustomEntities}.
    *
+   * @see {@link WinkEngineCustomEntities} for the schema that checks the `name` and `patterns` fields
    * @category models
    */
   export interface Encoded {

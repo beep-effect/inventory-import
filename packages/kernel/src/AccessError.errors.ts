@@ -27,6 +27,7 @@ import { $I } from "./internal/identity.ts"
  *
  * The access decision whose words the reader sees.
  *
+ * @see {@link AccessReason.Encoded} for the cases tagged `SignIn` and `NoOrganization` among others
  * @category models
  */
 export const AccessReason = S.TaggedUnion({
@@ -55,6 +56,7 @@ export declare namespace AccessReason {
   /**
    * A tagged reason for refusing access, with the facts needed to explain it.
    *
+   * @see {@link AccessReason} for the schema that checks the cases tagged `SignIn` and `NoOrganization` among others
    * @category models
    */
   export type Encoded =
@@ -216,6 +218,7 @@ export const sayAccessReason = English.words.say(accessReasons)
  *
  * decision: 2026-11-29-not-signed-in-cause
  *
+ * @see {@link NotSignedInCause.Encoded} for the input alternatives `"NoSession"` and `"AnotherMember"`
  * @category models
  */
 export const NotSignedInCause = LiteralKit(["NoSession", "AnotherMember"]).pipe(
@@ -231,6 +234,7 @@ export declare namespace NotSignedInCause {
   /**
    * The two causes that can require the person to sign in again.
    *
+   * @see {@link NotSignedInCause} for the schema that distinguishes the cases `"NoSession"` and `"AnotherMember"`
    * @category models
    */
   export type Encoded = "NoSession" | "AnotherMember"
@@ -244,6 +248,7 @@ export declare namespace NotSignedInCause {
  * No member could be resolved for this request. The reason says what to do, without echoing what was sent; the cause
  * says which case it is, "NoSession" unless it is made otherwise.
  *
+ * @see {@link NotSignedIn.Encoded} for fields such as `_tag` and `detail`
  * @category errors
  */
 export class NotSignedIn extends S.TaggedError<NotSignedIn, { readonly brand: unique symbol }>($I.id("NotSignedIn"))(
@@ -298,6 +303,7 @@ export declare namespace NotSignedIn {
   /**
    * A session refusal with its cause and the wording offered to the person.
    *
+   * @see {@link NotSignedIn} for the schema that checks fields such as `_tag` and `detail`
    * @category models
    */
   export interface Encoded {
@@ -317,6 +323,7 @@ export declare namespace NotSignedIn {
  *
  * The member is known but their role is too low for this action. `required` is the role that would be allowed.
  *
+ * @see {@link Forbidden.Encoded} for fields such as `_tag` and `detail`
  * @category errors
  */
 export class Forbidden extends S.TaggedError<Forbidden, { readonly brand: unique symbol }>($I.id("Forbidden"))(
@@ -354,6 +361,7 @@ export declare namespace Forbidden {
   /**
    * A role refusal with the role required for the action.
    *
+   * @see {@link Forbidden} for the schema that checks fields such as `_tag` and `detail`
    * @category models
    */
   export interface Encoded {
@@ -383,6 +391,7 @@ export declare namespace Forbidden {
  * A write that a page on another site asked the browser to send. Refused before identity is read, so it never acts
  * as anyone. The reason says what to do instead.
  *
+ * @see {@link CrossSiteRequest.Encoded} for the `_tag` field
  * @category errors
  */
 export class CrossSiteRequest extends S.TaggedError<CrossSiteRequest, { readonly brand: unique symbol }>(
@@ -410,6 +419,7 @@ export declare namespace CrossSiteRequest {
   /**
    * The response explaining that a cross-site request was refused.
    *
+   * @see {@link CrossSiteRequest} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {
@@ -426,6 +436,7 @@ export declare namespace CrossSiteRequest {
  * Refused before sign-in or the model is reached; the exact limits behind it (Better Auth's, the day's model calls)
  * were not touched. The reason says how long to wait.
  *
+ * @see {@link TooManyRequests.Encoded} for the `_tag` field
  * @category errors
  */
 export class TooManyRequests extends S.TaggedError<TooManyRequests, { readonly brand: unique symbol }>(
@@ -453,6 +464,7 @@ export declare namespace TooManyRequests {
   /**
    * An address-rate refusal with the wait before trying again.
    *
+   * @see {@link TooManyRequests} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {

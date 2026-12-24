@@ -30,6 +30,7 @@ import { LiteralKit } from "./LiteralKit/index.ts"
  * FileType.is.File("Directory") // => false
  * ```
  *
+ * @see {@link FileType.Encoded} for the input alternatives including `"File"` and `"Directory"`
  * @category models
  */
 // literal-case: effect/FileSystem's File.Type, which this kit must equal word for word
@@ -61,6 +62,7 @@ export declare namespace FileType {
    * written // => "Directory"
    * ```
    *
+   * @see {@link FileType} for the schema that distinguishes the cases including `"File"` and `"Directory"`
    * @category models
    */
   export type Encoded =

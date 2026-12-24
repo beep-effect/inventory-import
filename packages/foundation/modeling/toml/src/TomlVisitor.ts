@@ -65,6 +65,7 @@ import { analyze } from "./internal/semantic.ts"
  * TomlVisitorEvent.guards.Comment(event) // => true
  * ```
  *
+ * @see {@link TomlVisitorEvent.Encoded} for the cases tagged `TableStart` and `ArrayTableStart` among others
  * @category models
  */
 export const TomlVisitorEvent = S.TaggedUnion({
@@ -114,6 +115,7 @@ export declare namespace TomlVisitorEvent {
   /**
    * `TomlVisitorEvent` as it is encoded.
    *
+   * @see {@link TomlVisitorEvent} for the schema that checks the cases tagged `TableStart` and `ArrayTableStart` among others
    * @category models
    */
   export type Encoded =

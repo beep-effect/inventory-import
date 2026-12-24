@@ -35,6 +35,7 @@ import { $I } from "./internal/identity.ts"
  * void Eol.literals
  * ```
  *
+ * @see {@link Eol.Encoded} for the LF and CRLF line endings
  * @category models
  */
 // literal-case: LF and CRLF line-ending characters
@@ -48,6 +49,7 @@ export declare namespace Eol {
   /**
    * `Eol` as it is encoded.
    *
+   * @see {@link Eol} for the schema that checks the LF and CRLF line endings
    * @category models
    */
   export type Encoded = "\n" | "\r\n"
@@ -71,6 +73,7 @@ export declare namespace Eol {
  * void error.message
  * ```
  *
+ * @see {@link SectionRenderError.Encoded} for fields such as `_tag` and `reason`
  * @category errors
  */
 export class SectionRenderError extends S.TaggedError<SectionRenderError, { readonly brand: unique symbol }>(
@@ -167,6 +170,7 @@ export declare namespace SectionRenderError {
   /**
    * `SectionRenderError` as it is encoded.
    *
+   * @see {@link SectionRenderError} for the schema that checks fields such as `_tag` and `reason`
    * @category models
    */
   export interface Encoded {
@@ -419,7 +423,7 @@ const collapseSpaceRunsLikeScanner = (text: string): string => Str.replace(/ +/g
  *
  * Some documents carry markers written before this package existed, such as
  * `<!-- BEGIN GENERATED: INSTRUMENTATION CATALOG -->`. Listing them on a
- * dialect lets those sections be read and rewritten byte for byte without a
+ * {@link LiteralMarkerDialect} lets those sections be read and rewritten byte for byte without a
  * one-time marker migration. `begin` and `end` are the text between the
  * comment prefix and suffix, compared with the same whitespace tolerance as
  * the ruled form. A literal marker carries no attributes.
@@ -437,6 +441,7 @@ const collapseSpaceRunsLikeScanner = (text: string): string => Str.replace(/ +/g
  * void markers.begin
  * ```
  *
+ * @see {@link SectionMarkers.Encoded} for fields such as `key` and `begin`
  * @category models
  */
 export class SectionMarkers extends S.Opaque<SectionMarkers, { readonly brand: unique symbol }>()(
@@ -465,6 +470,7 @@ export declare namespace SectionMarkers {
   /**
    * `SectionMarkers` as it is encoded.
    *
+   * @see {@link SectionMarkers} for the schema that checks fields such as `key` and `begin`
    * @category models
    */
   export interface Encoded {
@@ -570,6 +576,7 @@ const compileLiteralMatchers = (options: {
  * void dialect.recognizes(CommentStyle.slash)
  * ```
  *
+ * @see {@link SectionDialect.Encoded} for the `phrase` and `styles` fields
  * @category models
  */
 export class SectionDialect extends S.Class<SectionDialect, { readonly brand: unique symbol }>($I.id("SectionDialect"))(
@@ -948,6 +955,7 @@ export declare namespace SectionDialect {
   /**
    * `SectionDialect` as it is encoded.
    *
+   * @see {@link SectionDialect} for the schema that checks the `phrase` and `styles` fields
    * @category models
    */
   export interface Encoded {
@@ -966,7 +974,7 @@ export declare namespace SectionDialect {
  * `--- BEGIN <key> <phrase> ---` form; every other key keeps the ruled form.
  * A listed key has exactly one spelling, so a ruled marker naming it is
  * ordinary text to this dialect. Everything else, the scanner's refusals,
- * line-ending handling and read-back check included, is the base dialect's.
+ * line-ending handling and read-back check included, comes from {@link SectionDialect}.
  * `markers` is non-empty, holds one spelling per key and never reuses a
  * marker text.
  *
@@ -990,6 +998,7 @@ export declare namespace SectionDialect {
  * void Result.isSuccess(next)
  * ```
  *
+ * @see {@link LiteralMarkerDialect.Encoded} for fields such as `phrase` and `styles`
  * @category models
  */
 export class LiteralMarkerDialect extends SectionDialect.extend<LiteralMarkerDialect>($I.id("LiteralMarkerDialect"))(
@@ -1063,6 +1072,7 @@ export declare namespace LiteralMarkerDialect {
   /**
    * `LiteralMarkerDialect` as it is encoded.
    *
+   * @see {@link LiteralMarkerDialect} for the schema that checks fields such as `phrase` and `styles`
    * @category models
    */
   export interface Encoded {

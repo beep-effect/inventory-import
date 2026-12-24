@@ -12,6 +12,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * A fix's source as the screen says it: `Unknown` when the caller did not name one.
  *
+ * @see {@link MarkSource.Encoded} for the input alternatives including `"Rule"` and `"Model"`
  * @category models
  */
 export const MarkSource = LiteralKit([...FixSource.literals, "Unknown"]).pipe(
@@ -25,6 +26,7 @@ export declare namespace MarkSource {
   /**
    * The encoded value of `MarkSource`, written out.
    *
+   * @see {@link MarkSource} for the schema that distinguishes the cases including `"Rule"` and `"Model"`
    * @category models
    */
   export type Encoded = "Rule" | "Model" | "Unknown"

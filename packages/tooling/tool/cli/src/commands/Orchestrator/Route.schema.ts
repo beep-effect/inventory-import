@@ -26,6 +26,7 @@ import { MachineName, RegisterUnit } from "./Role.schema.ts"
  * `Missing` when its body has no provenance footer, `Unreadable` when the footer's hidden twin is absent or does not
  * decode, `NoSession` when the footer names no session.
  *
+ * @see {@link FooterLack.Encoded} for the accepted footer lack values
  * @category models
  */
 export const FooterLack = LiteralKit(["Missing", "Unreadable", "NoSession"]).pipe(
@@ -38,6 +39,7 @@ export declare namespace FooterLack {
   /**
    * The encoded form accepted by the `FooterLack` schema.
    *
+   * @see {@link FooterLack} for the schema that checks the accepted footer lack values
    * @category models
    */
   export type Encoded = FooterLack
@@ -49,6 +51,7 @@ const lackKey = FooterLack.pipe(S.annotateKey({ description: "Why its footer nam
 /**
  * What a route of a pull request found, one line each
  *
+ * @see {@link RouteFinding.Encoded} for the cases tagged `FromFooter` and `FromRegister` among others
  * @category models
  */
 export const RouteFinding = S.TaggedUnion({
@@ -79,6 +82,7 @@ export declare namespace RouteFinding {
   /**
    * What a route of a pull request found, written out
    *
+   * @see {@link RouteFinding} for the schema that checks the cases tagged `FromFooter` and `FromRegister` among others
    * @category models
    */
   export type Encoded =

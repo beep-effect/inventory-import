@@ -40,6 +40,7 @@ import { isRecordLike } from "./internal/merge.ts"
  * const result = S.decodeResult(EnvelopeFrame)({ at: "2026-10-06T00:00:00Z", event: "started", data: null });
  * Result.isSuccess(result) // => true
  * ```
+ * @see {@link EnvelopeFrame.Encoded} for fields such as `event` and `at`
  * @category models
  */
 export class EnvelopeFrame extends S.Opaque<EnvelopeFrame, { readonly brand: unique symbol }>()(
@@ -54,6 +55,7 @@ export declare namespace EnvelopeFrame {
   /**
    * `EnvelopeFrame` as it is encoded.
    *
+   * @see {@link EnvelopeFrame} for the schema that checks fields such as `event` and `at`
    * @category models
    */
   export interface Encoded {

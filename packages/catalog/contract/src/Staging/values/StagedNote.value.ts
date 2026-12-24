@@ -19,6 +19,7 @@ export const maxStagedNoteMessageLength = 4000
 /**
  * Something the reader did, skipped or noticed, as the sentence it wrote
  *
+ * @see {@link StagedNote.Encoded} for fields such as `kind` and `level`
  * @category models
  */
 export class StagedNote extends S.Opaque<StagedNote, { readonly brand: unique symbol }>()(
@@ -51,6 +52,7 @@ export declare namespace StagedNote {
   /**
    * The encoded value of `StagedNote`, written out.
    *
+   * @see {@link StagedNote} for the schema that checks fields such as `kind` and `level`
    * @category models
    */
   export interface Encoded {

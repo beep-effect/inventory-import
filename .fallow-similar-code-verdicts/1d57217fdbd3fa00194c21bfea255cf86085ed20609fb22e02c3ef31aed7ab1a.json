@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1d57217fdbd3fa00194c21bfea255cf86085ed20609fb22e02c3ef31aed7ab1a",
+  "review_key": "similar-code:review:v1:4092d7d8639f089584ad8c43ff4c2e93d49a96e2fd33bc01d2edc81b6f80e3a7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ceilingWidths caps each width by the ceiling the caller named for it; runWidths is the pipeline that calls it, between sharing the widths with the host's other runs and capping them by memory. One is a step of the other."
+}

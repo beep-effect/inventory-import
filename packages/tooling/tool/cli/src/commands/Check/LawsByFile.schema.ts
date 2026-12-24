@@ -20,10 +20,11 @@ import { $I } from "../../internal/identity.ts"
  * **Details**
  *
  * A ledger law whose shape can judge only the changed files against main's ledger: each is a listed law
- * (`listedLawOf`), which reads each file alone. Having the mode does not put a law on `ByFileLaw`; the comparison does.
+ * (`listedLawOf`), which reads each file alone. Having the mode does not put a law on {@link ByFileLaw}; the comparison does.
  * The other ledger laws read across files (a goal's name, a package's manifest, the words declared anywhere) or have
  * a shape of their own, and run whole.
  *
+ * @see {@link FileLaw.Encoded} for the input alternatives including `"literal-aliases"` and `"option-identity"`
  * @category models
  */
 // literal-case: the names of commands typed on the command line (`bun run beep laws readonly`)
@@ -42,6 +43,7 @@ export declare namespace FileLaw {
   /**
    * `FileLaw` as it is written: the name of a command under `bun run beep laws`.
    *
+   * @see {@link FileLaw} for the schema that distinguishes the cases including `"literal-aliases"` and `"option-identity"`
    * @category models
    */
   export type Encoded =
@@ -59,10 +61,12 @@ export declare namespace FileLaw {
  * **Details**
  *
  * A ledger law that `bun run beep check ledger-laws` runs by file on a change: the changed files against main's
- * ledger. Exactly the `FileLaw`s whose recorded comparison ran them by file at least once on a main that passed them,
+ * ledger. Exactly the {@link FileLaw}s whose recorded comparison ran them by file at least once on a main that passed them,
  * with no differing verdict there (`differed` empty); a difference where main already failed the law
  * (`differedOnRed`) is kept in the record and does not count. The CLI's test holds the list to the record.
  *
+ * @see {@link ByFileLaw.Encoded} for the input alternatives including `"literal-aliases"` and `"option-identity"`
+ * @see {@link LawComparison} for the comparison that records differing results
  * @category models
  */
 // literal-case: the names of commands typed on the command line (`bun run beep laws readonly`)
@@ -81,6 +85,7 @@ export declare namespace ByFileLaw {
   /**
    * `ByFileLaw` as it is written: the name of a command under `bun run beep laws`.
    *
+   * @see {@link ByFileLaw} for the schema that distinguishes the cases including `"literal-aliases"` and `"option-identity"`
    * @category models
    */
   export type Encoded =
@@ -97,10 +102,11 @@ export declare namespace ByFileLaw {
  *
  * **Details**
  *
- * `chosen` runs each law on `ByFileLaw` by file and the rest whole; `whole` runs every law whole, as the nightly run
- * and a check that trusts nothing should; `by-file` runs every `FileLaw` by file, listed or not, which is what the
+ * `chosen` runs each law on {@link ByFileLaw} by file and the rest whole; `whole` runs every law whole, as the nightly run
+ * and a check that trusts nothing should; `by-file` runs every {@link FileLaw} by file, listed or not, which is what the
  * both-ways comparison sets beside the whole run.
  *
+ * @see {@link LedgerLawsMode.Encoded} for the input alternatives including `"chosen"` and `"whole"`
  * @category models
  */
 // literal-case: typed on the command line (`beep check ledger-laws --mode chosen|whole|by-file`)
@@ -114,6 +120,7 @@ export declare namespace LedgerLawsMode {
   /**
    * `LedgerLawsMode` as it is written.
    *
+   * @see {@link LedgerLawsMode} for the schema that distinguishes the cases including `"chosen"` and `"whole"`
    * @category models
    */
   export type Encoded = "chosen" | "whole" | "by-file"
@@ -127,6 +134,7 @@ export declare namespace LedgerLawsMode {
  * `Whole`, over every file it reads, with why it was not run by file; or `ByFile`, over the files changed since the
  * commit its ledger is compared with (`base`).
  *
+ * @see {@link LawRun.Encoded} for the cases tagged `Whole` and `ByFile`
  * @category models
  */
 export const LawRun = S.TaggedUnion({
@@ -147,6 +155,7 @@ export declare namespace LawRun {
   /**
    * `LawRun` as it is written.
    *
+   * @see {@link LawRun} for the schema that checks the cases tagged `Whole` and `ByFile`
    * @category models
    */
   export type Encoded =
@@ -166,6 +175,7 @@ export declare namespace LawRun {
  * apart by whether main passed the law before the merge (`differed`) or already failed it (`differedOnRed`): there the
  * whole run fails on files the merge did not touch, which the by-file run does not read.
  *
+ * @see {@link LawComparison.Encoded} for fields such as `law` and `from`
  * @category models
  */
 export class LawComparison extends S.Class<LawComparison, { readonly brand: unique symbol }>($I.id("LawComparison"))(
@@ -193,6 +203,7 @@ export declare namespace LawComparison {
   /**
    * `LawComparison` as it is written.
    *
+   * @see {@link LawComparison} for the schema that checks fields such as `law` and `from`
    * @category models
    */
   export interface Encoded {
@@ -215,6 +226,7 @@ export declare namespace LawComparison {
  *
  * The file `by-file-comparisons.json` of the CLI's package: JSON, one comparison a law.
  *
+ * @see {@link LawComparisons.Encoded} for the law comparisons supplied as a string
  * @category models
  */
 export const LawComparisons = S.fromJsonString(S.Array(LawComparison), { space: 2 }).pipe(
@@ -227,6 +239,7 @@ export declare namespace LawComparisons {
   /**
    * `LawComparisons` as it is written: the file's JSON text.
    *
+   * @see {@link LawComparisons} for the schema that checks the law comparisons supplied as a string
    * @category models
    */
   export type Encoded = string

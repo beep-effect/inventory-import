@@ -20,6 +20,7 @@ import { $I } from "../../internal/identity.ts"
  * The names the root `package.json` keeps: the closed list `scripts:check` holds, every other command reached as
  * `bun run beep <group> <command>`.
  *
+ * @see {@link KeptScript.Encoded} for the literal script names the root package.json keeps
  * @category models
  */
 // literal-case: script names in package.json, typed on the command line
@@ -50,6 +51,7 @@ export declare namespace KeptScript {
   /**
    * The encoded form accepted by the `KeptScript` schema.
    *
+   * @see {@link KeptScript} for how the schema checks script names in the root package.json
    * @category models
    */
   export type Encoded =
@@ -80,6 +82,7 @@ export declare namespace KeptScript {
  *
  * One root script that goes: its name, and the line that runs its command from the root.
  *
+ * @see {@link RemovedScript.Encoded} for fields such as `name` and `command`
  * @category models
  */
 export class RemovedScript extends S.Opaque<RemovedScript, { readonly brand: unique symbol }>()(
@@ -100,6 +103,7 @@ export declare namespace RemovedScript {
   /**
    * `RemovedScript` as it is written.
    *
+   * @see {@link RemovedScript} for the schema that checks fields such as `name` and `command`
    * @category models
    */
   export interface Encoded {
@@ -116,6 +120,7 @@ export declare namespace RemovedScript {
  *
  * A text with every mention of a removed script rewritten, and how many there were.
  *
+ * @see {@link Rewritten.Encoded} for the `text` and `mentions` fields
  * @category models
  */
 export class Rewritten extends S.Opaque<Rewritten, { readonly brand: unique symbol }>()(
@@ -128,6 +133,7 @@ export declare namespace Rewritten {
   /**
    * `Rewritten` as it is written.
    *
+   * @see {@link Rewritten} for the schema that checks the `text` and `mentions` fields
    * @category models
    */
   export interface Encoded {
@@ -144,6 +150,7 @@ export declare namespace Rewritten {
  * What `scripts rewrite` finds: a file it rewrote, a file it would rewrite without `--write`, or no mention in any
  * file it was given.
  *
+ * @see {@link RewriteFinding.Encoded} for the input alternatives including `Wrote.Encoded` and `Would.Encoded`
  * @category models
  */
 export const RewriteFinding = S.TaggedUnion({
@@ -232,6 +239,7 @@ export declare namespace RewriteFinding {
   /**
    * The encoded form accepted by the `RewriteFinding` schema.
    *
+   * @see {@link RewriteFinding} for the schema that distinguishes the cases including `Wrote.Encoded` and `Would.Encoded`
    * @category models
    */
   export type Encoded = Wrote.Encoded | Would.Encoded | Clean.Encoded

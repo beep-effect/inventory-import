@@ -18,6 +18,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * A finding names its file, its character offset and the repair its reader can make.
  *
+ * @see {@link DocPlace.Encoded} for fields such as `file` and `offset`
  * @category models
  */
 export class DocPlace extends S.Opaque<DocPlace, { readonly brand: unique symbol }>()(
@@ -33,6 +34,7 @@ export declare namespace DocPlace {
   /**
    * The file, offset, repair and ledger key as written.
    *
+   * @see {@link DocPlace} for the schema that checks fields such as `file` and `offset`
    * @category models
    */
   export interface Encoded {
@@ -50,6 +52,7 @@ export declare namespace DocPlace {
  *
  * Cached findings for one package, with every file the law read.
  *
+ * @see {@link DocPackageFindings.Encoded} for the `files` and `places` fields
  * @category models
  */
 export class DocPackageFindings extends S.Opaque<DocPackageFindings, { readonly brand: unique symbol }>()(
@@ -69,6 +72,7 @@ export declare namespace DocPackageFindings {
   /**
    * The files and findings written to the cache.
    *
+   * @see {@link DocPackageFindings} for the schema that checks the `files` and `places` fields
    * @category models
    */
   export interface Encoded {
@@ -84,6 +88,7 @@ export declare namespace DocPackageFindings {
  *
  * Identifies a documentation record when resolving a link across package boundaries.
  *
+ * @see {@link DocLinkTargets.Encoded} for input fields such as `id` and `moduleName`
  * @category models
  */
 export const DocLinkTargets = S.Array(
@@ -107,6 +112,7 @@ export declare namespace DocLinkTargets {
   /**
    * The identities and source ranges written to the package index.
    *
+   * @see {@link DocLinkTargets} for the schema that checks input fields such as `id` and `moduleName`
    * @category models
    */
   export type Encoded = ReadonlyArray<{

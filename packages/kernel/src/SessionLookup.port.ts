@@ -64,6 +64,7 @@ const trustedFor = Duration.minutes(1)
  * DateTime.formatIso(verdict.until) // => "2026-11-27T09:01:00.000Z"
  * ```
  *
+ * @see {@link SessionVerdict.Encoded} for fields such as `member` and `operator`
  * @category models
  */
 export class SessionVerdict extends S.Opaque<SessionVerdict, { readonly brand: unique symbol }>()(
@@ -128,6 +129,7 @@ export declare namespace SessionVerdict {
   /**
    * A resolved member and expiry as they cross the session lookup boundary.
    *
+   * @see {@link SessionVerdict} for the schema that checks fields such as `member` and `operator`
    * @category models
    */
   export interface Encoded {

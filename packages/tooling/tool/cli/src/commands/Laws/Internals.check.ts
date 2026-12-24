@@ -34,6 +34,7 @@ import { isVendoredUi, uiPackageOf } from "./internal/uiPackages.ts"
  *
  * The one field of a `package.json` the law must tell absent from empty: `exports`.
  *
+ * @see {@link ExportsField.Encoded} for the `exports` field
  * @category models
  */
 export class ExportsField extends S.Opaque<ExportsField, { readonly brand: unique symbol }>()(
@@ -49,6 +50,7 @@ export declare namespace ExportsField {
   /**
    * The encoded value of `ExportsField`, written out.
    *
+   * @see {@link ExportsField} for the schema that checks the `exports` field
    * @category models
    */
   export interface Encoded {

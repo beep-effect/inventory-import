@@ -16,6 +16,7 @@ import { $I } from "../internal/identity.ts"
  * The place among the drawn columns where the title property is drawn (`Drawn`), or none of them draws it
  * (`Undrawn`): then the first column stands for it, as before the title column could be moved.
  *
+ * @see {@link TitlePlace.Encoded} for the input alternatives `Drawn.Encoded` and `Undrawn.Encoded`
  * @category models
  */
 export const TitlePlace = S.TaggedUnion({
@@ -76,6 +77,7 @@ export declare namespace TitlePlace {
   /**
    * Encoded form of {@link TitlePlace}.
    *
+   * @see {@link TitlePlace} for the schema that distinguishes the cases `Drawn.Encoded` and `Undrawn.Encoded`
    * @category models
    */
   export type Encoded = Drawn.Encoded | Undrawn.Encoded

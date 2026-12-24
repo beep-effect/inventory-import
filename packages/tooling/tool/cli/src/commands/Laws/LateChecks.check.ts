@@ -199,6 +199,7 @@ const checkName = S.NonEmptyString.pipe(S.annotateKey({ description: "The check 
 /**
  * The late list and the edit stage agree with ci.yml and with hook edit, or each name that does not
  *
+ * @see {@link LateChecksFinding.Encoded} for the input alternatives including `Held.Encoded` and `Fail.Encoded`
  * @category models
  */
 export const LateChecksFinding = S.TaggedUnion({
@@ -252,6 +253,7 @@ export declare namespace LateChecksFinding {
   /**
    * `LateChecksFinding` as it is written.
    *
+   * @see {@link LateChecksFinding} for the schema that distinguishes the cases including `Held.Encoded` and `Fail.Encoded`
    * @category models
    */
   export type Encoded =

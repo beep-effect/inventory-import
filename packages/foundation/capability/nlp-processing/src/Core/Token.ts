@@ -31,6 +31,7 @@ import { $I } from "../internal/identity.ts"
  * TokenIndex.make(3) // => 3
  * ```
  *
+ * @see {@link TokenIndex.Encoded} for the token index supplied as a number
  * @category models
  */
 export const TokenIndex = S.Natural.pipe(
@@ -46,6 +47,7 @@ export declare namespace TokenIndex {
   /**
    * Encoded representation of {@link TokenIndex}.
    *
+   * @see {@link TokenIndex} for the schema that checks the token index supplied as a number
    * @category models
    */
   export type Encoded = number
@@ -106,6 +108,7 @@ const optionalBoolean = (description: string) =>
  * token.length // => 3
  * ```
  *
+ * @see {@link Token.Encoded} for fields such as `text` and `index`
  * @category models
  */
 export class Token extends S.Class<Token, { readonly brand: unique symbol }>($I.id("Token"))(
@@ -438,6 +441,7 @@ export declare namespace Token {
   /**
    * Encoded representation of {@link Token}.
    *
+   * @see {@link Token} for the schema that checks fields such as `text` and `index`
    * @category models
    */
   export interface Encoded {

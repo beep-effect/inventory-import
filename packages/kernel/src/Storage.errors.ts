@@ -28,6 +28,7 @@ import { $I } from "./internal/identity.ts"
  * What failed: a read, so nothing was loaded, or a write, one batch the database runs as one transaction, so nothing
  * was saved. A read that follows a write that went through is a read.
  *
+ * @see {@link StorageStep.Encoded} for the input alternatives `"Read"` and `"Write"`
  * @category models
  */
 export const StorageStep = LiteralKit(["Read", "Write"]).pipe(
@@ -43,6 +44,7 @@ export declare namespace StorageStep {
   /**
    * Whether the records could not be read or the write could not be saved.
    *
+   * @see {@link StorageStep} for the schema that distinguishes the cases `"Read"` and `"Write"`
    * @category models
    */
   export type Encoded = "Read" | "Write"
@@ -103,6 +105,7 @@ export const storageSentence = English.words.say(storageSteps)
  *
  * decision: 2026-12-01-a-storage-failure-is-one-kernel-refusal
  *
+ * @see {@link StorageUnavailable.Encoded} for the `_tag` and `during` fields
  * @category errors
  */
 export class StorageUnavailable extends S.TaggedError<StorageUnavailable, { readonly brand: unique symbol }>(
@@ -136,6 +139,7 @@ export declare namespace StorageUnavailable {
   /**
    * The storage refusal and the operation that failed.
    *
+   * @see {@link StorageUnavailable} for the schema that checks the `_tag` and `during` fields
    * @category models
    */
   export interface Encoded {

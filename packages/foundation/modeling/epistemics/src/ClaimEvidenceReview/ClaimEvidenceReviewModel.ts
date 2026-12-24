@@ -34,6 +34,7 @@ import { $I } from "../internal/identity.ts"
  * ReviewStalenessReason.is.BasisChanged("BasisChanged") // => true
  * ```
  *
+ * @see {@link ReviewStalenessReason.Encoded} for the input alternatives `"BasisChanged"` and `"SourceUnverified"`
  * @category models
  */
 export const ReviewStalenessReason = LiteralKit(["BasisChanged", "SourceUnverified"]).pipe(
@@ -48,6 +49,7 @@ export declare namespace ReviewStalenessReason {
   /**
    * Encoded representation of {@link ReviewStalenessReason}.
    *
+   * @see {@link ReviewStalenessReason} for the schema that distinguishes the cases `"BasisChanged"` and `"SourceUnverified"`
    * @category models
    */
   export type Encoded = "BasisChanged" | "SourceUnverified"

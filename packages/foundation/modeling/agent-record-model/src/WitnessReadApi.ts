@@ -25,6 +25,7 @@ const partition = S.String.check(S.isPattern(/^date=\d{4}-\d{2}-\d{2}\/part-[a-f
 /**
  * The table and relative Parquet filename
  *
+ * @see {@link WitnessPartition.Encoded} for the `table` and `partition` fields
  * @category models
  */
 export class WitnessPartition extends S.Opaque<WitnessPartition, { readonly brand: unique symbol }>()(
@@ -40,6 +41,7 @@ export declare namespace WitnessPartition {
   /**
    * The WitnessPartition representation on the wire.
    *
+   * @see {@link WitnessPartition} for the schema that checks the `table` and `partition` fields
    * @category models
    */
   export interface Encoded {
@@ -51,6 +53,7 @@ export declare namespace WitnessPartition {
 /**
  * The private Witness read token issued to an enrolled machine
  *
+ * @see {@link WitnessReadToken.Encoded} for the witness read token supplied as a string
  * @category models
  */
 export const WitnessReadToken = S.RedactedFromValue(S.String.check(S.isPattern(/^[a-f0-9]{64}$/))).pipe(
@@ -61,6 +64,7 @@ export declare namespace WitnessReadToken {
   /**
    * The WitnessReadToken representation on the wire.
    *
+   * @see {@link WitnessReadToken} for the schema that checks the witness read token supplied as a string
    * @category models
    */
   export type Encoded = string

@@ -118,8 +118,8 @@ export const lawsOfParts = Effect.fn("Check.lawsOfParts")(function* (input: {
  * Runs the root laws alone; the words after `--` go to each turbo run. With partitions given (`--part`), only the laws
  * the partition table gives them (`lawsOfParts`), as CI's laws job runs one partition a runner. The longest laws
  * (`longestLaws`) start at once in a run of their own, beside one of the rest, so the longest no longer starts last;
- * schema-operations waits for both runs to end. Check available memory at each phase and collect failures so
- * every selected law runs. Join the host once and cap each turbo run by the partitions supplying its laws.
+ * schema-operations waits for both runs to end. Join the host once before checking memory at each phase.
+ * Collect failures so every selected law runs. The partitions supplying laws cap each turbo invocation.
  *
  * @category programs
  */
@@ -141,8 +141,8 @@ export const checkLaws = Effect.fn("Check.laws")(function* ({
   const laws = shard === "all" ? all : A.filter(all, (law) => isDocLedgerTask(law) === (shard === "documentation"))
   const budget = yield* HostBudget
   const readings = yield* budget.readings
-  const initial = yield* memoryGate(readings)
   const run = yield* budget.joined
+  const initial = yield* memoryGate(readings)
   const ended = yield* Effect.forEach(
     lawPhases(laws),
     (phase, index) => {

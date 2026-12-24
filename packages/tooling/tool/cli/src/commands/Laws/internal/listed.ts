@@ -376,6 +376,7 @@ export const ledgerLawFindingCases = (fileDescription?: string) => ({
  *
  * A union of `Clean`, which carries no fields, `At`, which carries the place as file:line, and the cases shared by ledger laws.
  *
+ * @see {@link ListedFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Broken.Encoded`
  * @category models
  */
 export const ListedFinding = S.TaggedUnion({
@@ -569,6 +570,7 @@ export declare namespace ListedFinding {
   /**
    * The encoded form accepted by the `ListedFinding` schema.
    *
+   * @see {@link ListedFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Broken.Encoded`
    * @category models
    */
   export type Encoded =

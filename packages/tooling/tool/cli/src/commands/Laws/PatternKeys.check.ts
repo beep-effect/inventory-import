@@ -63,6 +63,7 @@ const target = S.String.pipe(S.annotateKey({ description: "Its target, as packag
  *
  * What `laws pattern-keys` finds.
  *
+ * @see {@link PatternKeysFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Broken.Encoded`
  * @category models
  */
 export const PatternKeysFinding = S.TaggedUnion({
@@ -364,6 +365,7 @@ export declare namespace PatternKeysFinding {
   /**
    * The encoded form accepted by the `PatternKeysFinding` schema.
    *
+   * @see {@link PatternKeysFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Broken.Encoded`
    * @category models
    */
   export type Encoded =

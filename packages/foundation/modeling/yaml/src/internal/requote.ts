@@ -37,6 +37,7 @@ import { renderDoubleQuoted, renderSingleQuoted } from "./stringifier.ts"
  * scalar.length // => 5
  * ```
  *
+ * @see {@link RequoteScalarInput.Encoded} for fields such as `length` and `offset`
  * @category models
  */
 export class RequoteScalarInput extends S.Opaque<RequoteScalarInput, { readonly brand: unique symbol }>()(
@@ -64,6 +65,7 @@ export declare namespace RequoteScalarInput {
   /**
    * `RequoteScalarInput` as it is encoded.
    *
+   * @see {@link RequoteScalarInput} for the schema that checks fields such as `length` and `offset`
    * @category models
    */
   export interface Encoded {
@@ -93,6 +95,7 @@ export declare namespace RequoteScalarInput {
  * mode // => "Escaping"
  * ```
  *
+ * @see {@link RequoteMode.Encoded} for the input alternatives `"Conservative"` and `"Escaping"`
  * @category models
  */
 export const RequoteMode = LiteralKit(["Conservative", "Escaping"]).pipe(
@@ -107,6 +110,7 @@ export declare namespace RequoteMode {
   /**
    * `RequoteMode` as it is encoded.
    *
+   * @see {@link RequoteMode} for the schema that distinguishes the cases `"Conservative"` and `"Escaping"`
    * @category models
    */
   export type Encoded = "Conservative" | "Escaping"

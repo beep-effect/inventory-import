@@ -20,6 +20,7 @@ import { $I } from "../../../internal/identity.ts"
  *
  * One rule of the identity law.
  *
+ * @see {@link IdentityRule.Encoded} for the input alternatives including `"R1"` and `"R2"`
  * @category models
  */
 export const IdentityRule = LiteralKit(["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"]).pipe(
@@ -32,6 +33,7 @@ export declare namespace IdentityRule {
   /**
    * `IdentityRule` as it is written.
    *
+   * @see {@link IdentityRule} for the schema that distinguishes the cases including `"R1"` and `"R2"`
    * @category models
    */
   export type Encoded = "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7" | "R8"
@@ -46,6 +48,7 @@ export declare namespace IdentityRule {
  *
  * One kind of declaration.
  *
+ * @see {@link DeclarationKind.Encoded} for the input alternatives including `"Class"` and `"TaggedClass"`
  * @category models
  */
 export const DeclarationKind = LiteralKit([
@@ -91,6 +94,7 @@ export declare namespace DeclarationKind {
   /**
    * `DeclarationKind` as it is written.
    *
+   * @see {@link DeclarationKind} for the schema that distinguishes the cases including `"Class"` and `"TaggedClass"`
    * @category models
    */
   export type Encoded =
@@ -119,6 +123,7 @@ export declare namespace DeclarationKind {
  *
  * One way of being named.
  *
+ * @see {@link Naming.Encoded} for the input alternatives including `"Composer"` and `"OldComposer"`
  * @category models
  */
 export const Naming = LiteralKit(["Composer", "OldComposer", "Literal", "None"]).pipe(
@@ -131,6 +136,7 @@ export declare namespace Naming {
   /**
    * `Naming` as it is written.
    *
+   * @see {@link Naming} for the schema that distinguishes the cases including `"Composer"` and `"OldComposer"`
    * @category models
    */
   export type Encoded = "Composer" | "OldComposer" | "Literal" | "None"
@@ -145,6 +151,7 @@ export declare namespace Naming {
  *
  * One state of a description.
  *
+ * @see {@link Described.Encoded} for the input alternatives including `"Literal"` and `"Computed"`
  * @category models
  */
 export const Described = LiteralKit(["Literal", "Computed", "Missing"]).pipe(
@@ -157,6 +164,7 @@ export declare namespace Described {
   /**
    * `Described` as it is written.
    *
+   * @see {@link Described} for the schema that distinguishes the cases including `"Literal"` and `"Computed"`
    * @category models
    */
   export type Encoded = "Literal" | "Computed" | "Missing"

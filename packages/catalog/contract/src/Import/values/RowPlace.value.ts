@@ -19,6 +19,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Where a row stands by the person's own word.
  *
+ * @see {@link RowPlaceKind.Encoded} for the input alternatives including `"Open"` and `"Kept"`
  * @category models
  */
 export const RowPlaceKind = LiteralKit(["Open", "Kept", "LeftOut"]).pipe(
@@ -31,6 +32,7 @@ export declare namespace RowPlaceKind {
   /**
    * The encoded value of `RowPlaceKind`, written out.
    *
+   * @see {@link RowPlaceKind} for the schema that distinguishes the cases including `"Open"` and `"Kept"`
    * @category models
    */
   export type Encoded = "Open" | "Kept" | "LeftOut"
@@ -74,6 +76,7 @@ class PlaceLeftOut extends S.Opaque<PlaceLeftOut, { readonly brand: unique symbo
  * before). The same rule as the review region's own (`@inventory/review/Draft/values/RowPlace.value`), which this module cannot
  * import.
  *
+ * @see {@link RowPlace.Encoded} for the cases tagged `Open` and `Kept` among others
  * @category models
  */
 export const RowPlace = RowPlaceKind.mapMembers(() => Tuple.make(PlaceOpen, PlaceKept, PlaceLeftOut)).pipe(
@@ -85,6 +88,7 @@ export declare namespace RowPlace {
   /**
    * The cases of `RowPlace` on the wire.
    *
+   * @see {@link RowPlace} for the schema that checks the cases tagged `Open` and `Kept` among others
    * @category models
    */
   export type Encoded =

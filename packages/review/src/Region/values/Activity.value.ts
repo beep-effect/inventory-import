@@ -17,6 +17,7 @@ import { Fact } from "./Fact.value.ts"
  *
  * What the run did and was allowed to do, for the Activity drawer.
  *
+ * @see {@link Activity.Encoded} for fields such as `steps` and `allowed`
  * @category models
  */
 export class Activity extends S.Opaque<Activity, { readonly brand: unique symbol }>()(
@@ -35,6 +36,7 @@ export declare namespace Activity {
   /**
    * The encoded value of `Activity`, written out.
    *
+   * @see {@link Activity} for the schema that checks fields such as `steps` and `allowed`
    * @category models
    */
   export interface Encoded {

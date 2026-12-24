@@ -17,6 +17,7 @@ import { $I } from "../../internal/identity.ts"
  * and never cut (a code, a unit, a price, a short choice, a proposed old → new value). `Fill`: shares the room the
  * `Fit` columns leave and ends in an ellipsis, the whole text one hover or tap away (a name, a reason, a description).
  *
+ * @see {@link ColumnSize.Encoded} for the input alternatives `"Fit"` and `"Fill"`
  * @category models
  */
 export const ColumnSize = LiteralKit(["Fit", "Fill"]).pipe(
@@ -30,6 +31,7 @@ export declare namespace ColumnSize {
   /**
    * The encoded value of `ColumnSize`, written out.
    *
+   * @see {@link ColumnSize} for the schema that distinguishes the cases `"Fit"` and `"Fill"`
    * @category models
    */
   export type Encoded = "Fit" | "Fill"

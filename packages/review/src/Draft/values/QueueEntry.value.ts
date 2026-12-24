@@ -13,6 +13,7 @@ import { Entry, EntryType } from "./Entry.value.ts"
 /**
  * A decision on a phone: a group or a row, never a heading.
  *
+ * @see {@link QueueEntry.Encoded} for the input alternatives `Entry.Group.Encoded` and `Entry.Row.Encoded`
  * @category models
  */
 export const QueueEntry = EntryType.pick(["Group", "Row"])
@@ -39,6 +40,7 @@ export declare namespace QueueEntry {
   /**
    * The encoded form accepted by the `QueueEntry` schema.
    *
+   * @see {@link QueueEntry} for the schema that distinguishes the cases `Entry.Group.Encoded` and `Entry.Row.Encoded`
    * @category models
    */
   export type Encoded = Entry.Group.Encoded | Entry.Row.Encoded

@@ -96,6 +96,7 @@ const copyTextAnchor = (anchor: TextAnchor): TextAnchor =>
  * reason // => "StaleSource"
  * ```
  *
+ * @see {@link VerifiedTextAnchorErrorReason.Encoded} for the input alternatives including `"CrossScope"` and `"InvalidAnchor"`
  * @category models
  */
 export const VerifiedTextAnchorErrorReason = LiteralKit([
@@ -115,6 +116,7 @@ export declare namespace VerifiedTextAnchorErrorReason {
   /**
    * Encoded representation of {@link VerifiedTextAnchorErrorReason}.
    *
+   * @see {@link VerifiedTextAnchorErrorReason} for the schema that distinguishes the cases including `"CrossScope"` and `"InvalidAnchor"`
    * @category models
    */
   export type Encoded = "CrossScope" | "InvalidAnchor" | "QuoteMismatch" | "StaleSource"
@@ -132,6 +134,7 @@ export declare namespace VerifiedTextAnchorErrorReason {
  * error.reason // => "QuoteMismatch"
  * ```
  *
+ * @see {@link VerifiedTextAnchorError.Encoded} for fields such as `_tag` and `message`
  * @category errors
  */
 export class VerifiedTextAnchorError extends S.TaggedError<VerifiedTextAnchorError, { readonly brand: unique symbol }>(
@@ -168,6 +171,7 @@ export declare namespace VerifiedTextAnchorError {
   /**
    * Encoded representation of {@link VerifiedTextAnchorError}.
    *
+   * @see {@link VerifiedTextAnchorError} for the schema that checks fields such as `_tag` and `message`
    * @category models
    */
   export interface Encoded {
@@ -193,6 +197,8 @@ export declare namespace VerifiedTextAnchorError {
  * VerifySourceTextIdentityInput.fields.sourceText !== undefined // => true
  * ```
  *
+ * @see {@link VerifySourceTextIdentityInput.Encoded} for fields such as `expectedSource` and `source`
+ * @see {@link verifySourceTextIdentity} for how the verifier checks the resolved source
  * @category models
  */
 export class VerifySourceTextIdentityInput extends S.Opaque<
@@ -215,6 +221,7 @@ export declare namespace VerifySourceTextIdentityInput {
   /**
    * Encoded representation of {@link VerifySourceTextIdentityInput}.
    *
+   * @see {@link VerifySourceTextIdentityInput} for the schema that checks fields such as `expectedSource` and `source`
    * @category models
    */
   export interface Encoded {
@@ -267,6 +274,7 @@ export declare namespace VerifiedSourceText {
   /**
    * Encoded representation of {@link VerifiedSourceText}.
    *
+   * @see {@link VerifiedSourceText} for the schema that checks the accepted verified source text values
    * @category models
    */
   export type Encoded = VerifiedSourceText
@@ -291,6 +299,7 @@ export declare namespace VerifiedSourceText {
  * S.is(VerifiedSourceText)({ source: {}, sourceText: "text" }) // => false
  * ```
  *
+ * @see {@link VerifiedSourceText.Encoded} for the accepted verified source text values
  * @category models
  */
 export const VerifiedSourceText = S.declare<VerifiedSourceTextValue>(VerifiedSourceTextValue.is).pipe(
@@ -314,6 +323,7 @@ export const VerifiedSourceText = S.declare<VerifiedSourceTextValue>(VerifiedSou
  * VerifyTextAnchorAgainstVerifiedSourceInput.fields.anchor !== undefined // => true
  * ```
  *
+ * @see {@link VerifyTextAnchorAgainstVerifiedSourceInput.Encoded} for the `anchor` and `verifiedSource` fields
  * @category models
  */
 export class VerifyTextAnchorAgainstVerifiedSourceInput extends S.Opaque<
@@ -334,6 +344,7 @@ export declare namespace VerifyTextAnchorAgainstVerifiedSourceInput {
   /**
    * Encoded representation of {@link VerifyTextAnchorAgainstVerifiedSourceInput}.
    *
+   * @see {@link VerifyTextAnchorAgainstVerifiedSourceInput} for the schema that checks the `anchor` and `verifiedSource` fields
    * @category models
    */
   export interface Encoded {
@@ -351,7 +362,7 @@ export declare namespace VerifyTextAnchorAgainstVerifiedSourceInput {
  *
  *
  * `expectedSource` is the identity authorized by the caller; `source` is the
- * identity actually resolved with `sourceText`. The verifier hashes
+ * identity actually resolved with `sourceText`. {@link verifyTextAnchor} hashes
  * `sourceText` and requires its digest to match that resolved identity. A
  * mismatch is evidence drift, not permission to rewrite an existing anchor.
  *
@@ -363,6 +374,7 @@ export declare namespace VerifyTextAnchorAgainstVerifiedSourceInput {
  * VerifyTextAnchorInput.fields.sourceText !== undefined // => true
  * ```
  *
+ * @see {@link VerifyTextAnchorInput.Encoded} for fields such as `anchor` and `expectedSource`
  * @category models
  */
 export class VerifyTextAnchorInput extends S.Opaque<VerifyTextAnchorInput, { readonly brand: unique symbol }>()(
@@ -383,6 +395,7 @@ export declare namespace VerifyTextAnchorInput {
   /**
    * Encoded representation of {@link VerifyTextAnchorInput}.
    *
+   * @see {@link VerifyTextAnchorInput} for the schema that checks fields such as `anchor` and `expectedSource`
    * @category models
    */
   export interface Encoded {
@@ -415,6 +428,7 @@ export declare namespace VerifyTextAnchorInput {
  * TextAnchorVerificationReceipt.fields.anchor !== undefined // => true
  * ```
  *
+ * @see {@link TextAnchorVerificationReceipt.Encoded} for the `anchor` and `source` fields
  * @category models
  */
 export class TextAnchorVerificationReceipt extends S.Opaque<
@@ -440,6 +454,7 @@ export declare namespace TextAnchorVerificationReceipt {
   /**
    * Encoded representation of {@link TextAnchorVerificationReceipt}.
    *
+   * @see {@link TextAnchorVerificationReceipt} for the schema that checks the `anchor` and `source` fields
    * @category models
    */
   export interface Encoded {
@@ -491,6 +506,7 @@ export declare namespace VerifiedTextAnchor {
   /**
    * Encoded representation of {@link VerifiedTextAnchor}.
    *
+   * @see {@link VerifiedTextAnchor} for the schema that checks the accepted verified text anchor values
    * @category models
    */
   export type Encoded = VerifiedTextAnchor
@@ -536,6 +552,8 @@ export declare namespace VerifiedTextAnchor {
  * receiptIsRuntimeProof // => false
  * ```
  *
+ * @see {@link VerifiedTextAnchor.Encoded} for the same runtime proof on both sides of the schema
+ * @see {@link TextAnchorVerificationReceipt} for the structural record that can travel over the wire
  * @category models
  */
 export const VerifiedTextAnchor = S.declare<VerifiedTextAnchorValue>(VerifiedTextAnchorValue.is).pipe(

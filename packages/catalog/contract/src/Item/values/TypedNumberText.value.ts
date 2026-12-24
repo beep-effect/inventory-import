@@ -26,6 +26,7 @@ import { $I } from "../../internal/identity.ts"
  * S.decodeOption(TypedNumberText)(" 12.50 ") // => O.some("12.50")
  * ```
  *
+ * @see {@link TypedNumberText.Encoded} for the typed number text supplied as a string
  * @category models
  */
 export const TypedNumberText = S.Trim.pipe(
@@ -38,6 +39,7 @@ export declare namespace TypedNumberText {
   /**
    * The encoded value of `TypedNumberText`, written out.
    *
+   * @see {@link TypedNumberText} for the schema that checks the typed number text supplied as a string
    * @category models
    */
   export type Encoded = string

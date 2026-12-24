@@ -36,6 +36,7 @@ const singleOrArray = <Schema extends S.Top>(item: Schema): S.Union<[Schema, S.$
  * engine.onFail // => "error"
  * ```
  *
+ * @see {@link DevEngine.Encoded} for fields such as `name` and `version`
  * @category models
  */
 export class DevEngine extends S.Opaque<DevEngine, { readonly brand: unique symbol }>()(
@@ -114,6 +115,7 @@ export declare namespace DevEngine {
   /**
    * The plain wire object a {@link DevEngine} decodes from and encodes to.
    *
+   * @see {@link DevEngine} for the schema that checks fields such as `name` and `version`
    * @category models
    */
   export interface Encoded {
@@ -135,6 +137,8 @@ export declare namespace DevEngine {
  * DevEngineOrArray.is([DevEngine.make({ name: "node" }), DevEngine.make({ name: "bun" })]) // => true
  * ```
  *
+ * @see {@link DevEngineOrArray.Encoded} for a single development engine or a list of engines
+ * @see {@link DevEngine} for the requirements for a single engine
  * @category models
  */
 export const DevEngineOrArray = singleOrArray(DevEngine).pipe(
@@ -150,6 +154,7 @@ export declare namespace DevEngineOrArray {
   /**
    * `DevEngineOrArray` as it is encoded.
    *
+   * @see {@link DevEngineOrArray} for the schema that checks a single development engine or a list of engines
    * @category models
    */
   export type Encoded = DevEngine.Encoded | ReadonlyArray<DevEngine.Encoded>
@@ -167,6 +172,8 @@ export declare namespace DevEngineOrArray {
  * DevEnginesSchema.is(engines) // => true
  * ```
  *
+ * @see {@link DevEnginesSchema.Encoded} for fields such as `packageManager` and `runtime`
+ * @see {@link DevEngineOrArray} for how to specify one or more engines
  * @category models
  */
 export class DevEnginesSchema extends S.Opaque<DevEnginesSchema, { readonly brand: unique symbol }>()(
@@ -214,6 +221,7 @@ export declare namespace DevEnginesSchema {
   /**
    * The plain wire object a {@link DevEnginesSchema} decodes from and encodes to.
    *
+   * @see {@link DevEnginesSchema} for the schema that checks fields such as `packageManager` and `runtime`
    * @category models
    */
   export interface Encoded {

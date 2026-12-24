@@ -17,6 +17,7 @@ import { Uuid } from "./Uuid.value.ts"
  *
  * A stored item.
  *
+ * @see {@link ItemId.Encoded} for the item id supplied as a string
  * @category models
  */
 export const ItemId = Uuid.pipe(
@@ -28,6 +29,7 @@ export declare namespace ItemId {
   /**
    * The item ID encoded as UUID text.
    *
+   * @see {@link ItemId} for the schema that checks the item id supplied as a string
    * @category models
    */
   export type Encoded = string

@@ -317,7 +317,7 @@ export const partitions: ReadonlyArray<Partition> = [
       law("deprecated"),
       law("literal-case")
     ]),
-    runner: laws({ concurrency: 4, times: "turbo-runs-laws-heavy" }),
+    runner: laws({ concurrency: 3, times: "turbo-runs-laws-heavy" }),
     reach: profiled("rest"),
     weight: 320,
     alone: O.some("schema-operations must not share a runner with configs, even if their weights fall")

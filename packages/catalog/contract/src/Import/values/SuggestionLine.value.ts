@@ -18,6 +18,7 @@ const names = positive.annotateKey({ description: "How many names were suggested
  *
  * One fact to report after a suggestion request.
  *
+ * @see {@link SuggestionLine.Encoded} for the input alternatives including `NoQuestions.Encoded` and `NoSuggestions.Encoded`
  * @category models
  */
 export const SuggestionLine = S.TaggedUnion({
@@ -210,6 +211,7 @@ export declare namespace SuggestionLine {
   /**
    * The encoded form accepted by the `SuggestionLine` schema.
    *
+   * @see {@link SuggestionLine} for the schema that distinguishes the cases including `NoQuestions.Encoded` and `NoSuggestions.Encoded`
    * @category models
    */
   export type Encoded =

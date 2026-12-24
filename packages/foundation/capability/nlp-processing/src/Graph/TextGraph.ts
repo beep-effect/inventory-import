@@ -55,6 +55,7 @@ export type MutableTextGraph = Graph.MutableDirectedGraph<TextNode, TextEdge>
  * // => "GraphCycleError"
  * ```
  *
+ * @see {@link GraphCycleError.Encoded} for the `_tag` and `parentIndex` fields
  * @category errors
  */
 export class GraphCycleError extends S.TaggedError<GraphCycleError, { readonly brand: unique symbol }>(
@@ -73,6 +74,7 @@ export declare namespace GraphCycleError {
   /**
    * Wire shape of a {@link GraphCycleError} failure.
    *
+   * @see {@link GraphCycleError} for the schema that checks the `_tag` and `parentIndex` fields
    * @category models
    */
   export interface Encoded {

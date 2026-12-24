@@ -37,6 +37,7 @@ import { $I } from "./internal/identity.ts"
  * await S.decodeEffect(YamlLintSeverity)("warning").pipe(Effect.runPromise) // => "warning"
  * ```
  *
+ * @see {@link YamlLintSeverity.Encoded} for the input alternatives `"error"` and `"warning"`
  * @category models
  */
 // literal-case: yamllint's rule levels, which a config file writes as is
@@ -53,6 +54,7 @@ export declare namespace YamlLintSeverity {
   /**
    * `YamlLintSeverity` as it is encoded.
    *
+   * @see {@link YamlLintSeverity} for the schema that distinguishes the cases `"error"` and `"warning"`
    * @category models
    */
   export type Encoded = "error" | "warning"
@@ -87,6 +89,7 @@ export declare namespace YamlLintSeverity {
  * diagnostic.message // => "Remove trailing spaces"
  * ```
  *
+ * @see {@link YamlLintDiagnostic.Encoded} for fields such as `length` and `message`
  * @category models
  */
 export class YamlLintDiagnostic extends S.Opaque<YamlLintDiagnostic, { readonly brand: unique symbol }>()(
@@ -135,6 +138,7 @@ export declare namespace YamlLintDiagnostic {
   /**
    * `YamlLintDiagnostic` as it is encoded.
    *
+   * @see {@link YamlLintDiagnostic} for the schema that checks fields such as `length` and `message`
    * @category models
    */
   export interface Encoded {
@@ -167,6 +171,7 @@ export declare namespace YamlLintDiagnostic {
  * S.is(LintLine)({ text: "a: 1", offset: 0, number: 0 }) // => true
  * ```
  *
+ * @see {@link LintLine.Encoded} for fields such as `text` and `offset`
  * @category models
  */
 export class LintLine extends S.Opaque<LintLine, { readonly brand: unique symbol }>()(
@@ -183,6 +188,7 @@ export declare namespace LintLine {
   /**
    * `LintLine` as it is encoded.
    *
+   * @see {@link LintLine} for the schema that checks fields such as `text` and `offset`
    * @category models
    */
   export interface Encoded {
@@ -228,6 +234,7 @@ export declare namespace LintLine {
  * YamlLint.run("a: 1\n", [probe], YamlLintConfig.make({ rules: { context: "error" } }));
  * ```
  *
+ * @see {@link LintContext.Encoded} for fields such as `text` and `lines`
  * @category models
  */
 export class LintContext extends S.Opaque<LintContext, { readonly brand: unique symbol }>()(
@@ -255,6 +262,7 @@ export declare namespace LintContext {
   /**
    * `LintContext` as it is encoded.
    *
+   * @see {@link LintContext} for the schema that checks fields such as `text` and `lines`
    * @category models
    */
   export interface Encoded {
@@ -302,6 +310,7 @@ export declare namespace LintContext {
  * vote.value // => 2
  * ```
  *
+ * @see {@link StyleVote.Encoded} for fields such as `_tag` and `dimension`
  * @category models
  */
 export class StyleVote extends S.Opaque<StyleVote, { readonly brand: unique symbol }>()(
@@ -350,6 +359,7 @@ export declare namespace StyleVote {
   /**
    * `StyleVote` as it is encoded.
    *
+   * @see {@link StyleVote} for the schema that checks fields such as `_tag` and `dimension`
    * @category models
    */
   export interface Encoded {
@@ -390,6 +400,7 @@ export declare namespace StyleVote {
  * floor.value // => 80
  * ```
  *
+ * @see {@link StyleFloor.Encoded} for fields such as `_tag` and `dimension`
  * @category models
  */
 export class StyleFloor extends S.Opaque<StyleFloor, { readonly brand: unique symbol }>()(
@@ -417,6 +428,7 @@ export declare namespace StyleFloor {
   /**
    * `StyleFloor` as it is encoded.
    *
+   * @see {@link StyleFloor} for the schema that checks fields such as `_tag` and `dimension`
    * @category models
    */
   export interface Encoded {
@@ -486,6 +498,7 @@ const RuleInfer = S.declare((u: unknown): u is RuleInfer => P.isFunction(u)).pip
  * YamlLint.run("a: 1\n", [silent], YamlLintConfig.make({ rules: { silent: "error" } })).length // => 0
  * ```
  *
+ * @see {@link YamlRule.Encoded} for fields such as `check` and `id`
  * @category models
  */
 export class YamlRule extends S.Opaque<YamlRule, { readonly brand: unique symbol }>()(
@@ -513,6 +526,7 @@ export declare namespace YamlRule {
   /**
    * `YamlRule` as it is encoded.
    *
+   * @see {@link YamlRule} for the schema that checks fields such as `check` and `id`
    * @category models
    */
   export interface Encoded {

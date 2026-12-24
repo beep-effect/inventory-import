@@ -77,6 +77,7 @@ import { $I } from "./internal/identity.ts"
  * // => 2
  * ```
  *
+ * @see {@link ParentException.Encoded} for fields such as `class` and `reason`
  * @category models
  */
 export class ParentException extends S.Opaque<ParentException, { readonly brand: unique symbol }>()(
@@ -91,6 +92,7 @@ export declare namespace ParentException {
   /**
    * `ParentException` on the wire.
    *
+   * @see {@link ParentException} for the schema that checks fields such as `class` and `reason`
    * @category models
    */
   export interface Encoded {
@@ -107,6 +109,7 @@ export declare namespace ParentException {
  *
  * The committed list of classes allowed no gist parent, in the order it is written.
  *
+ * @see {@link ExceptionList.Encoded} for the list of parent exceptions
  * @category models
  */
 export const ExceptionList = S.Array(
@@ -124,6 +127,7 @@ export declare namespace ExceptionList {
   /**
    * `ExceptionList` on the wire.
    *
+   * @see {@link ExceptionList} for the schema that checks the list of parent exceptions
    * @category models
    */
   export type Encoded = ReadonlyArray<ParentException.Encoded>
@@ -137,6 +141,7 @@ export declare namespace ExceptionList {
  * The rules gate 4 runs, by their names in report 14 section 6.4, and C14 to C16 after them. C2 is not here (the
  * file's header says why).
  *
+ * @see {@link RuleId.Encoded} for the input alternatives including `"C1"` and `"C3"`
  * @category models
  */
 export const RuleId = LiteralKit([
@@ -162,6 +167,7 @@ export declare namespace RuleId {
   /**
    * `RuleId` on the wire.
    *
+   * @see {@link RuleId} for the schema that distinguishes the cases including `"C1"` and `"C3"`
    * @category models
    */
   export type Encoded =
@@ -189,6 +195,7 @@ export declare namespace RuleId {
  *
  * Which table of the vocabulary the finding's key is a key of.
  *
+ * @see {@link TermKind.Encoded} for the input alternatives including `"Class"` and `"ObjectProperty"`
  * @category models
  */
 export const TermKind = LiteralKit([
@@ -207,6 +214,7 @@ export declare namespace TermKind {
   /**
    * `TermKind` on the wire.
    *
+   * @see {@link TermKind} for the schema that distinguishes the cases including `"Class"` and `"ObjectProperty"`
    * @category models
    */
   export type Encoded =
@@ -228,6 +236,7 @@ export declare namespace TermKind {
  * One broken rule. `key` is the term's key in its table; a concept's is `<scheme>-<notation>`, an exception entry's
  * is its class key, and the vocabulary's own (C13) is its namespace.
  *
+ * @see {@link Finding.Encoded} for fields such as `rule` and `kind`
  * @category models
  */
 export class Finding extends S.Opaque<Finding, { readonly brand: unique symbol }>()(
@@ -247,6 +256,7 @@ export declare namespace Finding {
   /**
    * `Finding` on the wire.
    *
+   * @see {@link Finding} for the schema that checks fields such as `rule` and `kind`
    * @category models
    */
   export interface Encoded {

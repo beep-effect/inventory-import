@@ -34,6 +34,7 @@ export const throwHelper = "@beep/test-throw"
  *
  * What is found: a `throw` statement, or a module that names the helper (an import, a re-export, an `import()`).
  *
+ * @see {@link ThrowForm.Encoded} for the input alternatives `"Throw"` and `"Helper"`
  * @category models
  */
 export const ThrowForm = LiteralKit(["Throw", "Helper"]).pipe(
@@ -44,6 +45,7 @@ export declare namespace ThrowForm {
   /**
    * The encoded value of `ThrowForm`, written out.
    *
+   * @see {@link ThrowForm} for the schema that distinguishes the cases `"Throw"` and `"Helper"`
    * @category models
    */
   export type Encoded = "Throw" | "Helper"

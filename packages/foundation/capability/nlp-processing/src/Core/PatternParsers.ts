@@ -101,6 +101,8 @@ const decodePatternElement = (input: string): Effect.Effect<PatternElement, Sche
  * S.decodeEffect(BracketStringToPOSPatternElement)("[ADJ|NOUN]").pipe(Effect.runSync).value // => ["ADJ", "NOUN"]
  * ```
  *
+ * @see {@link BracketStringToPOSPatternElement.Encoded} for the bracketed text before parsing
+ * @see {@link POSPatternElement} for the decoded part of speech
  * @category models
  */
 export const BracketStringToPOSPatternElement = S.String.pipe(
@@ -124,6 +126,7 @@ export declare namespace BracketStringToPOSPatternElement {
   /**
    * Encoded representation of {@link BracketStringToPOSPatternElement}.
    *
+   * @see {@link BracketStringToPOSPatternElement} for how the parser reads a bracketed part of speech
    * @category models
    */
   export type Encoded = string
@@ -142,6 +145,8 @@ export declare namespace BracketStringToPOSPatternElement {
  * S.decodeEffect(BracketStringToEntityPatternElement)("[DATE|TIME]").pipe(Effect.runSync).value // => ["DATE", "TIME"]
  * ```
  *
+ * @see {@link BracketStringToEntityPatternElement.Encoded} for the bracketed text before parsing
+ * @see {@link EntityPatternElement} for the decoded entity pattern
  * @category models
  */
 export const BracketStringToEntityPatternElement = S.String.pipe(
@@ -169,6 +174,7 @@ export declare namespace BracketStringToEntityPatternElement {
   /**
    * Encoded representation of {@link BracketStringToEntityPatternElement}.
    *
+   * @see {@link BracketStringToEntityPatternElement} for how the parser reads a bracketed entity type
    * @category models
    */
   export type Encoded = string
@@ -187,6 +193,7 @@ export declare namespace BracketStringToEntityPatternElement {
  * S.decodeEffect(BracketStringToLiteralPatternElement)("[|Apple]").pipe(Effect.runSync).value // => ["", "Apple"]
  * ```
  *
+ * @see {@link BracketStringToLiteralPatternElement.Encoded} for the bracket string to literal pattern element supplied as a string
  * @category models
  */
 export const BracketStringToLiteralPatternElement = S.String.pipe(
@@ -214,6 +221,7 @@ export declare namespace BracketStringToLiteralPatternElement {
   /**
    * Encoded representation of {@link BracketStringToLiteralPatternElement}.
    *
+   * @see {@link BracketStringToLiteralPatternElement} for the schema that checks the bracket string to literal pattern element supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -232,6 +240,7 @@ export declare namespace BracketStringToLiteralPatternElement {
  * S.decodeEffect(BracketStringToPatternElement)("[DATE]").pipe(Effect.runSync)._tag // => "EntityPatternElement"
  * ```
  *
+ * @see {@link BracketStringToPatternElement.Encoded} for the bracket string to pattern element supplied as a string
  * @category models
  */
 export const BracketStringToPatternElement = S.String.pipe(
@@ -250,6 +259,7 @@ export declare namespace BracketStringToPatternElement {
   /**
    * Encoded representation of {@link BracketStringToPatternElement}.
    *
+   * @see {@link BracketStringToPatternElement} for the schema that checks the bracket string to pattern element supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -268,6 +278,8 @@ export declare namespace BracketStringToPatternElement {
  * S.decodeEffect(PatternElementsFromString)(["[ADJ]", "[|the]"]).pipe(Effect.runSync).length // => 2
  * ```
  *
+ * @see {@link PatternElementsFromString.Encoded} for the nonempty list of bracketed strings before parsing
+ * @see {@link BracketStringToPatternElement} for how the parser reads each element
  * @category models
  */
 export const PatternElementsFromString = S.NonEmptyArray(BracketStringToPatternElement).pipe(
@@ -282,6 +294,7 @@ export declare namespace PatternElementsFromString {
   /**
    * Encoded representation of {@link PatternElementsFromString}.
    *
+   * @see {@link PatternElementsFromString} for the schema that checks the `readonly [string, ...ReadonlyArray<string>]` input for PatternElementsFromString
    * @category models
    */
   export type Encoded = readonly [string, ...ReadonlyArray<string>]

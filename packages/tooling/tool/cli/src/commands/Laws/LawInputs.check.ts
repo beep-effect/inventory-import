@@ -30,6 +30,7 @@ import { WholeTreeLaw, wholeTreeReasons } from "../Check/WholeTreeLaws.schema.ts
  * The tasks of a `turbo.json` as this law reads them: each task's `inputs` where it writes the key, whatever globs it
  * names, and nothing where it does not.
  *
+ * @see {@link TaskInputsFile.Encoded} for the `tasks` field
  * @category models
  */
 export class TaskInputsFile extends S.Class<TaskInputsFile, { readonly brand: unique symbol }>($I.id("TaskInputsFile"))(
@@ -52,6 +53,7 @@ export declare namespace TaskInputsFile {
   /**
    * `TaskInputsFile` on the wire.
    *
+   * @see {@link TaskInputsFile} for the schema that checks the `tasks` field
    * @category models
    */
   export interface Encoded {
@@ -74,6 +76,7 @@ const reasonOf = (task: string): string => {
  * refusal and each law task that names no inputs and is not listed, each listed name that names inputs, and each
  * listed name that is no law task.
  *
+ * @see {@link LawInputsFinding.Encoded} for the input alternatives including `Clean.Encoded` and `Refused.Encoded`
  * @category models
  */
 export const LawInputsFinding = S.TaggedUnion({
@@ -243,6 +246,7 @@ export declare namespace LawInputsFinding {
   /**
    * The encoded form accepted by the `LawInputsFinding` schema.
    *
+   * @see {@link LawInputsFinding} for the schema that distinguishes the cases including `Clean.Encoded` and `Refused.Encoded`
    * @category models
    */
   export type Encoded = Clean.Encoded | Refused.Encoded | Unnamed.Encoded | Listed.Encoded | Stray.Encoded

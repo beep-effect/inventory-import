@@ -23,6 +23,7 @@ import { RowView } from "./RowView.value.ts"
  *
  * The four lines a table or a phone queue is made of.
  *
+ * @see {@link EntryType.Encoded} for the input alternatives including `"Kind"` and `"Group"`
  * @category models
  */
 export const EntryType = LiteralKit(["Kind", "Group", "Rest", "Row"]).pipe(
@@ -34,6 +35,7 @@ export declare namespace EntryType {
   /**
    * The encoded value of `EntryType`, written out.
    *
+   * @see {@link EntryType} for the schema that distinguishes the cases including `"Kind"` and `"Group"`
    * @category models
    */
   export type Encoded = "Kind" | "Group" | "Rest" | "Row"
@@ -79,6 +81,7 @@ const RowEntry = S.Struct({
  * One line of the table or the phone queue: a heading for a problem kind, a group of identical fixes, the end of a
  * kind's groups, or a row. Branch with `Entry.match`, test with `Entry.guards`.
  *
+ * @see {@link Entry.Encoded} for the input alternatives including `Kind.Encoded` and `Group.Encoded`
  * @category models
  */
 export const Entry = EntryType.mapMembers(() => Tuple.make(KindEntry, GroupEntry, RestEntry, RowEntry)).pipe(
@@ -115,6 +118,7 @@ export declare namespace Entry {
   /**
    * The encoded form accepted by the `Entry` schema.
    *
+   * @see {@link Entry} for the schema that distinguishes the cases including `Kind.Encoded` and `Group.Encoded`
    * @category models
    */
   export type Encoded = Kind.Encoded | Group.Encoded | Rest.Encoded | Row.Encoded

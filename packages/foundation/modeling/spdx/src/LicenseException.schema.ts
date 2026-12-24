@@ -45,6 +45,7 @@ import { $I } from "./internal/identity.ts"
  * Effect.runSync(program) // => "Classpath-exception-2.0"
  * ```
  *
+ * @see {@link LicenseException.Encoded} for the `id` and `deprecated` fields
  * @category models
  */
 export class LicenseException extends S.Class<LicenseException, { readonly brand: unique symbol }>(
@@ -295,6 +296,7 @@ export declare namespace LicenseException {
   /**
    * `LicenseException` as it is encoded.
    *
+   * @see {@link LicenseException} for the schema that checks the `id` and `deprecated` fields
    * @category models
    */
   export interface Encoded {

@@ -27,6 +27,7 @@ import { RunLabel, RunSubject } from "./CheckRecord.schema.ts"
  * of a document change through `ci preflight`, and three single tasks of the CLI package (its types, its promises
  * law, its tests).
  *
+ * @see {@link BaselineCase.Encoded} for the input alternatives including `"warm"` and `"changed-one-file"`
  * @category models
  */
 // literal-case: typed on the command line (`beep check baseline <case>`)
@@ -65,6 +66,7 @@ export declare namespace BaselineCase {
   /**
    * `BaselineCase` as it is written.
    *
+   * @see {@link BaselineCase} for the schema that distinguishes the cases including `"warm"` and `"changed-one-file"`
    * @category models
    */
   export type Encoded = "warm" | "changed-one-file" | "push-code" | "push-document" | "types" | "promises" | "tests"
@@ -130,6 +132,7 @@ const Count = S.Int.check(S.isGreaterThanOrEqualTo(1))
  * the label every run is recorded under, the commit a push case checks, and the worktrees the copies of a check case
  * run in.
  *
+ * @see {@link BaselineRequest.Encoded} for fields such as `case` and `runs`
  * @category models
  */
 export class BaselineRequest extends S.Opaque<BaselineRequest, { readonly brand: unique symbol }>()(
@@ -151,6 +154,7 @@ export declare namespace BaselineRequest {
   /**
    * `BaselineRequest` as it is written.
    *
+   * @see {@link BaselineRequest} for the schema that checks fields such as `case` and `runs`
    * @category models
    */
   export interface Encoded {
@@ -172,6 +176,7 @@ export declare namespace BaselineRequest {
  * its copy, whether it is the warm-up, the words under `bun`, the folder it runs in, its label, and the line it appends
  * to the one-file case's file, which is put back after it.
  *
+ * @see {@link BaselineChild.Encoded} for fields such as `round` and `copy`
  * @category models
  */
 export class BaselineChild extends S.Opaque<BaselineChild, { readonly brand: unique symbol }>()(
@@ -193,6 +198,7 @@ export declare namespace BaselineChild {
   /**
    * `BaselineChild` as it is written.
    *
+   * @see {@link BaselineChild} for the schema that checks fields such as `round` and `copy`
    * @category models
    */
   export interface Encoded {

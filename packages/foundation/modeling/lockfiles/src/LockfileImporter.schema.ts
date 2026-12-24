@@ -33,6 +33,7 @@ import { $I } from "./internal/identity.ts"
  * importer.path // => "."
  * ```
  *
+ * @see {@link LockfileImporter.Encoded} for the `path` and `dependencies` fields
  * @category models
  */
 export class LockfileImporter extends S.Class<LockfileImporter, { readonly brand: unique symbol }>(
@@ -115,6 +116,7 @@ export declare namespace LockfileImporter {
   /**
    * `LockfileImporter` as it is encoded.
    *
+   * @see {@link LockfileImporter} for the schema that checks the `path` and `dependencies` fields
    * @category models
    */
   export interface Encoded {
