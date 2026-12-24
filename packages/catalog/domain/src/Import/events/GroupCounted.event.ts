@@ -24,6 +24,7 @@ import * as ImportState from "../Import.state.ts"
  * group: how many rows it is of, and who acted. `top` is the last act on a group still in force after this one: itself
  * when it decides a group, the one that was under it when it takes one back (0 for none).
  *
+ * @see {@link Event.Encoded} for fields such as `_tag` and `change`
  * @category models
  */
 export class Event extends Domain.Event(
@@ -49,6 +50,7 @@ export declare namespace Event {
   /**
    * The `Event` shape as it is encoded.
    *
+   * @see {@link Event} for the schema that checks fields such as `_tag` and `change`
    * @category models
    */
   export interface Encoded {

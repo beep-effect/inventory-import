@@ -23,6 +23,7 @@ const OldEntries = S.Unknown.pipe(
 /**
  * One tab's notices as this browser keeps them; none is no entry
  *
+ * @see {@link NoticesKept.Encoded} for the list of notices or `null` for no saved entry
  * @category models
  */
 export const NoticesKept = Notice.pipe(
@@ -54,6 +55,7 @@ export declare namespace NoticesKept {
   /**
    * The encoded form accepted by the `NoticesKept` schema.
    *
+   * @see {@link NoticesKept} for the schema that checks the list of notices or `null` for no saved entry
    * @category models
    */
   export type Encoded = ReadonlyArray<Notice.Encoded> | null

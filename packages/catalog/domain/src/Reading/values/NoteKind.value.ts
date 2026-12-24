@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * `NotesNotKept` is written when a file is staged, not by the reader: more notes than a staged file keeps.
  *
+ * @see {@link NoteKind.Encoded} for the input alternatives including `"RowsAboveHeader"` and `"BlankRows"`
  * @category models
  */
 export const NoteKind = LiteralKit([
@@ -52,6 +53,7 @@ export declare namespace NoteKind {
   /**
    * The `NoteKind` shape as it is encoded.
    *
+   * @see {@link NoteKind} for the schema that distinguishes the cases including `"RowsAboveHeader"` and `"BlankRows"`
    * @category models
    */
   export type Encoded =

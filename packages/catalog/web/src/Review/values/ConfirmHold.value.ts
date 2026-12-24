@@ -22,6 +22,7 @@ import { $I } from "../../internal/identity.ts"
  * screen to have read (`heldUntil`) and why it was held back, whether the Review step is drawn (`onScreen`), and the
  * member the review was opened or last pressed for (`owner`).
  *
+ * @see {@link ConfirmHold.Encoded} for fields such as `out` and `confirmOn`
  * @category models
  */
 export class ConfirmHold extends S.Opaque<ConfirmHold, { readonly brand: unique symbol }>()(
@@ -56,6 +57,7 @@ export declare namespace ConfirmHold {
   /**
    * Where one import's confirm stands in this tab, in its encoded form.
    *
+   * @see {@link ConfirmHold} for the schema that checks fields such as `out` and `confirmOn`
    * @category models
    */
   export interface Encoded {

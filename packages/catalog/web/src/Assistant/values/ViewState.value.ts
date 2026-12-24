@@ -18,6 +18,7 @@ import { ViewFilter } from "./ViewFilter.value.ts"
  *
  * The parts of a table's state the assistant may change. A column missing from `visibility` is shown.
  *
+ * @see {@link ViewState.Encoded} for fields such as `sorting` and `filters`
  * @category models
  */
 export class ViewState extends S.Opaque<ViewState, { readonly brand: unique symbol }>()(
@@ -36,6 +37,7 @@ export declare namespace ViewState {
   /**
    * The encoded form accepted by the `ViewState` schema.
    *
+   * @see {@link ViewState} for the schema that checks fields such as `sorting` and `filters`
    * @category models
    */
   export interface Encoded {

@@ -11,6 +11,12 @@ import * as ReactDOMStatic from "react-dom/static"
 
 import { $I } from "../../src/internal/identity.ts"
 
+/**
+ * The server renderer failed before producing the HTML
+ *
+ * @see {@link RenderFailed.Encoded} for the `RenderFailed` record
+ * @category models
+ */
 export class RenderFailed extends S.TaggedError<RenderFailed, { readonly brand: unique symbol }>($I.id("RenderFailed"))(
   "RenderFailed",
   {
@@ -25,12 +31,24 @@ export class RenderFailed extends S.TaggedError<RenderFailed, { readonly brand: 
 }
 
 export declare namespace RenderFailed {
+  /**
+   * The input representation of `RenderFailed`.
+   *
+   * @see {@link RenderFailed} for the schema that checks the `RenderFailed` record
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "RenderFailed"
     readonly cause: S.Json
   }
 }
 
+/**
+ * The rendered HTML could not be read
+ *
+ * @see {@link RenderBodyFailed.Encoded} for the `RenderBodyFailed` record
+ * @category models
+ */
 export class RenderBodyFailed extends S.TaggedError<RenderBodyFailed, { readonly brand: unique symbol }>(
   $I.id("RenderBodyFailed")
 )(
@@ -47,6 +65,12 @@ export class RenderBodyFailed extends S.TaggedError<RenderBodyFailed, { readonly
 }
 
 export declare namespace RenderBodyFailed {
+  /**
+   * The input representation of `RenderBodyFailed`.
+   *
+   * @see {@link RenderBodyFailed} for the schema that checks the `RenderBodyFailed` record
+   * @category models
+   */
   export interface Encoded {
     readonly _tag: "RenderBodyFailed"
     readonly cause: S.Json

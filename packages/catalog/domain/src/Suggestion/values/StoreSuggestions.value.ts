@@ -21,6 +21,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * New suggestions for one import and the audit line of the request that made them: stored together or not at all.
  *
+ * @see {@link StoreSuggestions.Encoded} for fields such as `draft` and `suggestions`
  * @category models
  */
 export class StoreSuggestions extends S.Opaque<StoreSuggestions, { readonly brand: unique symbol }>()(
@@ -37,6 +38,7 @@ export declare namespace StoreSuggestions {
   /**
    * The `StoreSuggestions` shape as it is encoded.
    *
+   * @see {@link StoreSuggestions} for the schema that checks fields such as `draft` and `suggestions`
    * @category models
    */
   export interface Encoded {

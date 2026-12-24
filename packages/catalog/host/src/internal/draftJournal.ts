@@ -17,6 +17,7 @@ import { $I } from "./identity.ts"
 /**
  * Whether a stored journal entry holds a draft fact or a review act.
  *
+ * @see {@link JournalKind.Encoded} for the input alternatives `"Fact"` and `"Act"`
  * @category models
  */
 export const JournalKind = LiteralKit(["Fact", "Act"]).pipe(
@@ -27,6 +28,7 @@ export declare namespace JournalKind {
   /**
    * The discriminator that tells the journal reader how to decode its JSON payload.
    *
+   * @see {@link JournalKind} for the schema that distinguishes the cases `"Fact"` and `"Act"`
    * @category models
    */
   export type Encoded = "Fact" | "Act"
@@ -34,6 +36,7 @@ export declare namespace JournalKind {
 /**
  * A stored draft fact or review act as JSON.
  *
+ * @see {@link JournalEntry.Encoded} for the input alternatives `Fact.Encoded` and `Act.Encoded`
  * @category models
  */
 export const JournalEntry = JournalKind.mapMembers(() =>
@@ -95,6 +98,7 @@ export declare namespace JournalEntry {
   /**
    * A tagged fact or act with its payload stored as JSON text.
    *
+   * @see {@link JournalEntry} for the schema that distinguishes the cases `Fact.Encoded` and `Act.Encoded`
    * @category models
    */
   export type Encoded = Fact.Encoded | Act.Encoded

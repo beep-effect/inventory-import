@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c121d1f510230ead9dae39c5d8b632af02b32f0abff320f28252e14b907f0184",
+  "review_key": "similar-code:review:v1:90244d67b801cc0b6b0b2af3b43013b95234c423aea64c085a87040fd0aaf62c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both commands load RoleStore. pullRequestLayers adds checkout, merge checks and session sources, while orchestratorLayers adds sweep, tell, delivery records and T3 services. Combining the lists would load unrelated services for each command."
+}

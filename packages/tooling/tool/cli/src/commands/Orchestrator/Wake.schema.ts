@@ -14,6 +14,7 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { SessionKey } from "../Pr/Provenance.schema.ts"
@@ -34,6 +35,40 @@ export const timerService = "beep-orchestrator-sweep.service"
  * @category constants
  */
 export const timerUnit = "beep-orchestrator-sweep.timer"
+
+/**
+ * The request count from t3 thread show --json
+ *
+ * @see {@link ThreadShow.Encoded} for the thread fields the CLI prints.
+ *
+ * @category models
+ */
+export class ThreadShow extends S.Opaque<ThreadShow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    thread: S.Struct({
+      pendingRequestCount: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+        S.annotateKey({ description: "Requests waiting for the operator" })
+      )
+    }).pipe(S.annotateKey({ description: "The owner thread" }))
+  }).pipe($I.annotate("ThreadShow", { description: "The request count from t3 thread show --json" }))
+) {
+  static readonly FromJson = S.fromJsonString(ThreadShow).pipe(
+    withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+  )
+}
+
+export declare namespace ThreadShow {
+  /**
+   * `ThreadShow` on the wire.
+   *
+   * @see {@link ThreadShow} for the count it decodes to, a whole number of zero or more.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly thread: { readonly pendingRequestCount: number }
+  }
+}
 
 /**
  * One message for a T3 thread: the thread and the text

@@ -38,6 +38,7 @@ import { UnstubbedTarget, unstubbedFor } from "./internal/testDouble.ts"
  * FileMode.is("100755") // => true
  * ```
  *
+ * @see {@link FileMode.Encoded} for the input alternatives including `"100644"` and `"100755"`
  * @category models
  */
 // literal-case: Git's own blob file modes, as the Git Database API spells them
@@ -51,6 +52,7 @@ export declare namespace FileMode {
   /**
    * {@link FileMode} as it is encoded.
    *
+   * @see {@link FileMode} for the schema that distinguishes the cases including `"100644"` and `"100755"`
    * @category models
    */
   export type Encoded = "100644" | "100755" | "120000"
@@ -68,6 +70,7 @@ export declare namespace FileMode {
  * file.path // => "NOTES.md"
  * ```
  *
+ * @see {@link FileContent.Encoded} for the `_tag`, `path`, `content` and `mode` fields
  * @category models
  */
 export class FileContent extends S.Opaque<FileContent, { readonly brand: unique symbol }>()(
@@ -89,6 +92,7 @@ export declare namespace FileContent {
   /**
    * {@link FileContent} as it is encoded.
    *
+   * @see {@link FileContent} for the schema that checks the `_tag`, `path`, `content` and `mode` fields
    * @category models
    */
   export interface Encoded {
@@ -111,6 +115,7 @@ export declare namespace FileContent {
  * file.path // => "obsolete.txt"
  * ```
  *
+ * @see {@link FileDeletion.Encoded} for the `_tag` and `path` fields
  * @category models
  */
 export class FileDeletion extends S.Opaque<FileDeletion, { readonly brand: unique symbol }>()(
@@ -128,6 +133,7 @@ export declare namespace FileDeletion {
   /**
    * {@link FileDeletion} as it is encoded.
    *
+   * @see {@link FileDeletion} for the schema that checks the `_tag` and `path` fields
    * @category models
    */
   export interface Encoded {
@@ -147,6 +153,7 @@ export declare namespace FileDeletion {
  * FileChange.guards.FileDeletion(FileDeletion.make({ path: "obsolete.txt" })) // => true
  * ```
  *
+ * @see {@link FileChange.Encoded} for the file content and deletion alternatives
  * @category models
  */
 export const FileChange = S.Union([FileContent, FileDeletion]).pipe(
@@ -160,6 +167,7 @@ export declare namespace FileChange {
   /**
    * {@link FileChange} as it is encoded.
    *
+   * @see {@link FileChange} for the schema that checks the file content and deletion alternatives
    * @category models
    */
   export type Encoded = FileContent.Encoded | FileDeletion.Encoded
@@ -181,6 +189,7 @@ export declare namespace FileChange {
  * commit.treeSha // => "tree-sha"
  * ```
  *
+ * @see {@link CommitRef.Encoded} for the `sha`, `treeSha` and `parents` fields
  * @category models
  */
 export class CommitRef extends S.Opaque<CommitRef, { readonly brand: unique symbol }>()(
@@ -202,6 +211,7 @@ export declare namespace CommitRef {
   /**
    * {@link CommitRef} as it is encoded.
    *
+   * @see {@link CommitRef} for the schema that checks the `sha`, `treeSha` and `parents` fields
    * @category models
    */
   export interface Encoded {

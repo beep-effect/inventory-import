@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:400a90067e2adfce4cf6ff27a2624d61c263898575ec442fc99247414bb472a7",
+  "review_key": "similar-code:review:v1:7629937d6cd5b525ddf84e0bd4bf30eb30044516944ba25b5e134c3525ec12ca",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Access resolves the account that joined by user id and sends the granted role and adding admin. Catalog matches completed writes or walks to a confirmation and resolves that confirmer by member id, even when someone else took the import back. A common handler would conflate these identities. Notice fields and the Resend transport are already shared."
+}

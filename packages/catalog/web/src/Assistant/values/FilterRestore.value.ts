@@ -14,8 +14,9 @@ import { ViewFilter } from "./ViewFilter.value.ts"
  *
  * **Details**
  *
- * Which filters an undo puts back, read from the stored patch (`Patch.value.ts`).
+ * An undo can restore all filters, one column's filters or none, depending on the saved change.
  *
+ * @see {@link FilterRestore.Encoded} for the input alternatives including `None.Encoded` and `Column.Encoded`
  * @category models
  */
 export const FilterRestore = S.TaggedUnion({
@@ -76,6 +77,7 @@ export declare namespace FilterRestore {
   /**
    * The encoded form accepted by the `FilterRestore` schema.
    *
+   * @see {@link FilterRestore} for the schema that distinguishes the cases including `None.Encoded` and `Column.Encoded`
    * @category models
    */
   export type Encoded = None.Encoded | Column.Encoded | All.Encoded

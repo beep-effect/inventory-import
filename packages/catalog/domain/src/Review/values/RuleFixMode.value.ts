@@ -15,6 +15,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * `Propose`: each lossless rule fix waits for the person. `Apply`: each is in force until the person undoes it.
  *
+ * @see {@link RuleFixMode.Encoded} for the input alternatives `"Propose"` and `"Apply"`
  * @category models
  */
 export const RuleFixMode = LiteralKit(["Propose", "Apply"]).pipe(
@@ -27,6 +28,7 @@ export declare namespace RuleFixMode {
   /**
    * The `RuleFixMode` shape as it is encoded.
    *
+   * @see {@link RuleFixMode} for the schema that distinguishes the cases `"Propose"` and `"Apply"`
    * @category models
    */
   export type Encoded = "Propose" | "Apply"

@@ -25,6 +25,7 @@ import * as GroupUndone from "./GroupUndone.event.ts"
  *
  * The cases are told apart by `_tag`: `GroupEvent.guards.GroupDecided` and `GroupEvent.guards.GroupUndone`.
  *
+ * @see {@link GroupEvent.Encoded} for the cases tagged `GroupDecided` and `GroupUndone`
  * @category models
  */
 export const GroupEvent = S.Union([GroupDecided.Event, GroupUndone.Event]).pipe(
@@ -36,6 +37,7 @@ export declare namespace GroupEvent {
   /**
    * The `GroupEvent` shape as it is encoded.
    *
+   * @see {@link GroupEvent} for the schema that checks the cases tagged `GroupDecided` and `GroupUndone`
    * @category models
    */
   export type Encoded =

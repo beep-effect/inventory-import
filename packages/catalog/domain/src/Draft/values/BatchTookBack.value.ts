@@ -42,6 +42,7 @@ export const takenBackBy = () => ({
  * `ImportTakenBack` as the store writes it: every confirm of the import in force marked taken back, by whom and
  * when, with no count until the items' process has stored what it did.
  *
+ * @see {@link BatchTookBack.Encoded} for fields such as `place` and `importId`
  * @category models
  */
 export class BatchTookBack extends S.Opaque<BatchTookBack, { readonly brand: unique symbol }>()(
@@ -63,6 +64,7 @@ export declare namespace BatchTookBack {
   /**
    * The `BatchTookBack` shape as it is encoded.
    *
+   * @see {@link BatchTookBack} for the schema that checks fields such as `place` and `importId`
    * @category models
    */
   export interface Encoded {

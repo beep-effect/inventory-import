@@ -5,35 +5,55 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
-import type * as HttpClient from "effect/http/HttpClient"
+import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { eq, isNull } from "drizzle-orm"
+import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
+import { and, eq, isNotNull, isNull } from "drizzle-orm"
 
+import { D1Test } from "@beep/d1/D1Test"
 import { Drizzle } from "@beep/d1/Drizzle"
 
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { accessProjectionMarker } from "@inventory/access-host/AccessProjectionMarker.table"
+import { activity } from "@inventory/access-host/Activity.table"
 import { member } from "@inventory/access-host/Member.table"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Role } from "@inventory/kernel/Role"
 
+import { CommandFailed } from "../../cli/src/Cli.errors.ts"
 import { SeedOperator } from "../../cli/src/commands/Seeds/Seed.schema.ts"
 import { seedPeople } from "../../cli/src/commands/Seeds/SeedPeople.task.ts"
+import { $I } from "../../src/internal/identity.ts"
 import { TestFetch, answerAs, browser, signInApp, signInStart, standInHttp, testOrigin } from "./support/app.ts"
 
 const operatorEmail = "priya@example-works.test"
 
+/** The seed fixture needs only the delivery status of the shared in-memory platform. */
+export interface SeedPlatformShape {
+  /** Whether all queued projections have settled. */
+  readonly idle: InMemoryPlatform.Control["idle"]
+}
+
+class SeedPlatform extends Context.Service<SeedPlatform, SeedPlatformShape>()($I.id("SeedPlatform")) {}
+
 const snapshot = Effect.gen(function* () {
+  // A command receipt can precede its detached MemberRows delivery, especially when
+  // the very next HTTP request is intercepted. Read only after the platform settles.
+  const { idle } = yield* SeedPlatform
+  yield* Effect.yieldNow.pipe(Effect.andThen(idle), Effect.repeat({ until: (done) => done }))
   const members = yield* SqlSchema.findAll({
     Request: S.Void,
     Result: S.Struct({ id: MemberId, organizationId: OrganizationId, userId: UserId, role: Role }),
@@ -47,7 +67,7 @@ const snapshot = Effect.gen(function* () {
             role: member.role
           })
           .from(member)
-          .where(isNull(member.removedAt))
+          .where(and(isNull(member.removedAt), isNotNull(member.userId)))
           .orderBy(member.id)
       )
   })(undefined)
@@ -64,7 +84,12 @@ const snapshot = Effect.gen(function* () {
           .orderBy(organizationId, stream, seq)
       })
   })(undefined)
-  return { members, markers }
+  const lines = yield* SqlSchema.findAll({
+    Request: S.Void,
+    Result: S.Struct({ id: S.String }),
+    execute: () => Drizzle.query((db) => db.select({ id: activity.id }).from(activity).orderBy(activity.id))
+  })(undefined)
+  return { members, markers, lines }
 }).pipe(Effect.orDie)
 
 const reading = { method: "GET", body: O.none(), extra: {} } as const
@@ -85,33 +110,77 @@ const seedClient = TestFetch.pipe(
   Layer.unwrap
 )
 
+// Interrupt one signed-in request. All earlier requests reach the real handler and projection.
+const stopBefore = (input: { readonly path: string; readonly ordinal: number }) => {
+  const count = MutableRef.make(0)
+  return Effect.updateService(HttpClient.HttpClient, (client) =>
+    HttpClient.transform(client, (response, request) => {
+      if (request.method !== "POST" || new URL(request.url).pathname !== input.path) return response
+      return MutableRef.incrementAndGet(count) === input.ordinal
+        ? Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 503 })))
+        : response
+    })
+  )
+}
+
 // Both the seed command and the SQL snapshots use this one site's database.
-const site = signInApp({
-  ...signInStart,
-  settings: { AUTH_OPERATOR_EMAILS: operatorEmail },
-  memberRowsD1: true,
-  production: true
+const fixture = Layer.unwrap(
+  Effect.clockWith((clock) => {
+    const memory = InMemoryPlatform.make({ now: () => clock.currentTimeMillisUnsafe() })
+    const site = signInApp({
+      ...signInStart,
+      settings: { AUTH_OPERATOR_EMAILS: operatorEmail, TEST_ACCOUNTS: "true" },
+      memberRowsD1: O.some(memory.layer),
+      production: true
+    })
+    const platform = Layer.sync(SeedPlatform, () => {
+      const idle: SeedPlatformShape["idle"] = memory.control.idle
+      return SeedPlatform.of({ idle })
+    })
+    return Effect.succeed(Layer.mergeAll(seedClient, Drizzle.layer, platform).pipe(Layer.provideMerge(site)))
+  })
+)
+
+const seed = Effect.gen(function* () {
+  const operator = yield* SeedOperator.decodeEffect({
+    email: operatorEmail,
+    password: testAccountPassword
+  }).pipe(Effect.orDie)
+  return yield* seedPeople({
+    site: { origin: testOrigin, access: O.none() },
+    operator,
+    adminPassword: Redacted.make(testAccountPassword)
+  })
 })
-const fixture = Layer.merge(seedClient, Drizzle.layer).pipe(Layer.provideMerge(site))
 
 layer(fixture, { timeout: "60 seconds" })("seeding stored memberships", (it) => {
   it.effect(
-    "keeps the same six memberships and model positions on a second seed and scopes each admin's list",
+    "resumes after founding and a partial roster, then preserves all links and activity on replay",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       never,
       TestFetch | HttpClient.HttpClient | Effect.Services<typeof snapshot>
     > {
-      const operator = yield* SeedOperator.decodeEffect({
-        email: operatorEmail,
-        password: testAccountPassword
-      }).pipe(Effect.orDie)
-      const seed = seedPeople({
-        site: { origin: testOrigin, access: O.none() },
-        operator,
-        adminPassword: Redacted.make(testAccountPassword)
-      }).pipe(Effect.orDie)
-      yield* seed
+      const before = yield* snapshot
+      expect(before).toEqual({ members: [], markers: [], lines: [] })
+      const founding = yield* seed.pipe(stopBefore({ path: "/api/model/access/admin", ordinal: 2 }), Effect.result)
+      assertFailure(founding, CommandFailed.make({ message: "Founding Northline was refused (HTTP 503)." }))
+      const prairie = yield* snapshot
+      expect(A.map(prairie.members, (row) => row.id)).toEqual(["mem_dana"])
+
+      const partial = yield* seed.pipe(stopBefore({ path: "/api/v1/people", ordinal: 2 }), Effect.result)
+      assertFailure(
+        partial,
+        CommandFailed.make({
+          message: "Adding Priya Raman to Prairie as viewer could not reach the stage's records (HTTP 503)."
+        })
+      )
+      const halfway = yield* snapshot
+      expect(A.map(halfway.members, (row) => row.id)).toEqual(["mem_dana", "mem_elena", "mem_marcus"])
+      expect(halfway.markers).toHaveLength(3)
+      expect(halfway.lines).toEqual([])
+
+      yield* seed.pipe(Effect.orDie)
       const once = yield* snapshot
       expect(A.map(once.members, (row) => [row.organizationId, row.id, row.userId, row.role])).toEqual([
         ["org_prairie", "mem_dana", "usr_dana", "admin"],
@@ -129,7 +198,8 @@ layer(fixture, { timeout: "60 seconds" })("seeding stored memberships", (it) => 
         "org_prairie",
         "org_prairie"
       ])
-      yield* seed
+      expect(once.lines).toEqual([])
+      yield* seed.pipe(Effect.orDie)
       const twice = yield* snapshot
       expect(twice).toEqual(once)
 
@@ -147,6 +217,44 @@ layer(fixture, { timeout: "60 seconds" })("seeding stored memberships", (it) => 
       expect(A.map(people, (person) => person.memberId)).toEqual(
         expect.arrayContaining(["mem_dana_northline", "mem_elena", "mem_tom"])
       )
-    })
+    }),
+    120_000
+  )
+})
+
+const prelinked = D1Test.seed(new URL("../../seeds/local-memberships.sql", import.meta.url)).pipe(
+  Layer.orDie,
+  Layer.provideMerge(fixture)
+)
+
+layer(prelinked, { timeout: "60 seconds" })("an existing rehearsal", (it) => {
+  it.effect(
+    "adopts the same six memberships without a line and never relinks a removed id",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      never,
+      TestFetch | HttpClient.HttpClient | Effect.Services<typeof snapshot>
+    > {
+      const before = yield* snapshot
+      expect(before.members).toHaveLength(6)
+      expect(before.markers).toEqual([])
+      yield* seed.pipe(Effect.orDie)
+      const adopted = yield* snapshot
+      expect(adopted.members).toEqual(before.members)
+      expect(adopted.lines).toEqual([])
+      expect(adopted.markers).toHaveLength(6)
+      const dana = browser("10.0.3.6")
+      const danaSession = yield* dana.signIn("dana@example-works.test")
+      expect(danaSession.status).toBe(200)
+      const removed = yield* dana.send("/api/v1/people/mem_marcus", { ...reading, method: "DELETE" })
+      expect(removed.status).toBe(204)
+      const afterRemoval = yield* snapshot
+      expect(afterRemoval.members).toHaveLength(5)
+      expect(afterRemoval.lines).toHaveLength(1)
+      yield* seed.pipe(Effect.orDie)
+      const replayed = yield* snapshot
+      expect(replayed).toEqual(afterRemoval)
+    }),
+    120_000
   )
 })

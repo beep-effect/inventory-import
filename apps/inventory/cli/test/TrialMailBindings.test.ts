@@ -18,8 +18,8 @@ const mailbox = Redacted.make("fixture@example.test")
 const sender = "sender@example.test"
 const marker = { type: "plain_text", name: "AUTH_TRIAL_ACCESS_ONLY", text: "true" } as const
 const from = { type: "plain_text", name: "AUTH_EMAIL_FROM", text: sender } as const
-const key = { type: "secret_text", name: "AUTH_RESEND_KEY", text: "" } as const
-const recipient = { type: "secret_text", name: "AUTH_RESEND_TO", text: "" } as const
+const key = { type: "secret_text", name: "AUTH_RESEND_KEY" } as const
+const recipient = { type: "secret_text", name: "AUTH_RESEND_TO" } as const
 const native = {
   type: "send_email" as const,
   name: "AUTH_EMAIL",
@@ -46,7 +46,7 @@ describe("the trial's observed Worker bindings", () => {
   })
 
   it("keeps the sender address, mail credentials and directory credential off the private model", () => {
-    const forbidden: Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList = [
+    const forbidden: Workers.WorkersBindingsOutput = [
       from,
       key,
       recipient,

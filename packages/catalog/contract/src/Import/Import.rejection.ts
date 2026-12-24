@@ -408,23 +408,22 @@ export declare namespace AcceptsTakenBack {
 }
 
 /**
- * The import cannot be removed because it has already created items: it is confirmed, or it was confirmed once and opened again to finish the rows it left out
- *
- * **Details**
- *
- * The import cannot be removed because it has already created items: it is confirmed, or it was confirmed once and
- * opened again to finish the rows it left out. Its items, its row-by-row result and the item of who decided each
- * changed value all point at it, so it stays. Only a file nobody has confirmed yet can be removed.
+ * The import must stay while it is closed, has items in force or is still being taken back
  *
  * @see {@link ImportKept.Encoded} for the `_tag` and `detail` fields
  * @category errors
  */
 export class ImportKept extends S.TaggedError<ImportKept, { readonly brand: unique symbol }>($I.id("ImportKept"))(
   "ImportKept",
-  { detail: S.Union([ReviewFailure.cases.KeptConfirmed, ReviewFailure.cases.KeptOpen]) },
   {
-    description:
-      "The import cannot be removed because it has already created items: it is confirmed, or it was confirmed once and opened again to finish the rows it left out",
+    detail: S.Union([
+      ReviewFailure.cases.KeptConfirmed,
+      ReviewFailure.cases.KeptOpen,
+      ReviewFailure.cases.KeptDuringTakeBack
+    ])
+  },
+  {
+    description: "The import must stay while it is closed, has items in force or is still being taken back",
     httpApiStatus: 409
   }
 ) {
@@ -436,6 +435,8 @@ export class ImportKept extends S.TaggedError<ImportKept, { readonly brand: uniq
   override get [ErrorReporter.severity](): LogLevel.Severity {
     return "Warn"
   }
+
+  static readonly is = S.is(this)
 }
 export declare namespace ImportKept {
   /**
@@ -446,7 +447,10 @@ export declare namespace ImportKept {
    */
   export interface Encoded {
     readonly _tag: "ImportKept"
-    readonly detail: Extract<ReviewFailure.Encoded, { readonly _tag: "KeptConfirmed" | "KeptOpen" }>
+    readonly detail: Extract<
+      ReviewFailure.Encoded,
+      { readonly _tag: "KeptConfirmed" | "KeptOpen" | "KeptDuringTakeBack" }
+    >
   }
 }
 

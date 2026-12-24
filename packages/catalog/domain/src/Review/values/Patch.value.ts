@@ -31,6 +31,7 @@ const fieldName = S.String.check(S.isPattern(new RegExp(`^(${A.join(fields, "|")
  * would answer that differently later. `stored` is the answer for a row whose SKU is stored with other values, which a
  * decision holds apart from the typed values.
  *
+ * @see {@link Patch.Encoded} for the cases tagged `Accept` and `Edit` among others
  * @category models
  */
 export const Patch = S.Union([
@@ -74,6 +75,7 @@ export declare namespace Patch {
   /**
    * The `Patch` shape as it is encoded.
    *
+   * @see {@link Patch} for the schema that checks the cases tagged `Accept` and `Edit` among others
    * @category models
    */
   export type Encoded =

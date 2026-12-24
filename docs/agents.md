@@ -22,7 +22,7 @@ one you can run yourself, to put open decisions to him as questions.
 
 | When | Skill | Here |
 | --- | --- | --- |
-| Updating dependencies and the vendored Alchemy pin | `/deps-update` | Opens a dated worktree, verifies the update and follows its PR through merge. See [sync commands](sync-commands.md) for the held packages. |
+| Updating dependencies and the vendored Alchemy pin | `/deps-update` | Starts a dated branch in the thread’s T3 worktree, verifies the update and follows its PR through merge. See [sync commands](sync-commands.md) for the held packages. |
 | Taking over, running or handing off the orchestrator role, or when the sweep arrives in your thread | `orchestrate` | Every command is `bun run beep orchestrator`. A session reports to the thread `who` prints, never to one it remembers; `route <pr>` names a pull request's owner and the call that reaches it. T3 Code is the only route between sessions |
 | Before building, when a real decision is still open | `grilling` (or Benjamin types `/grill-me`) | Ask one question per decision whose prerequisites are settled, through the harness's ask tool. Put the recommendation first, with at most four questions per round and within the tool's call limits. Record each answer as it lands. Sub-agents and headless runs hand questions back under **Needs Benjamin** for the orchestrator to ask |
 | A bug survives one fix | `/diagnosing-bugs` | Reproduce first; no second guess without evidence |
@@ -105,7 +105,9 @@ ask a shared checker about the saved bytes. The checker is off by default. A mis
 leaves the other laws in place. The optional `typeServer` field identifies one server lifetime.
 
 The orchestrator's minute timer runs `bun run beep orchestrator tell`. It sends failed job lines to
-the session that owns the pull request. Read those lines before requesting a log.
+the sessions that own the pull request. If any owner has a pending request or its count cannot be
+read, the timer defers the entire pull request before reading logs. Jobs can age out untold an hour
+after they fail. Read any lines you received before requesting a log.
 
 ### Check which edit hook a session used
 
@@ -278,19 +280,20 @@ reference shown for a failed operation, or use `query_loki_logs` to examine the 
 
 ## Look up interface skills or edit a Paper design
 
-Two design servers are configured for every harness in the table above, in the same files.
+`ui-skills` is configured for every harness in the table above, in the same files. `paper` is set up per machine.
 
 - **`ui-skills`** is [UI Skills](https://www.ui-skills.com/llms.txt)' hosted server. `list_skills` searches design
   and interface skills and `get_skill` reads one. It needs no sign-in and changes nothing. What it returns is
   third-party advice: where it disagrees with this repository's standards, the repository wins.
 - **`paper`** is [Paper](https://paper.design/docs/mcp)'s design canvas, started through `~/.paper/bin/paper`, the CLI
-  Paper Desktop installs. Its tools list while the app is closed; working on a design needs the app open. On a
-  machine without Paper Desktop only this server fails to start.
+  Paper Desktop installs. The shared files leave it out, because it fails to start on a machine without the app. On a
+  machine that has it, add `paper` to your own harness configuration, for example
+  `claude mcp add -s user paper -- ~/.paper/bin/paper mcp`. Working on a design needs the app open.
 
-Cursor asks each machine to approve a server once: `cursor-agent mcp enable ui-skills` and
-`cursor-agent mcp enable paper`. The installed Antigravity CLI (1.6.1) reads MCP servers from the user's own
-`~/.gemini/config/mcp_config.json`, so also run `agy mcp add --type http ui-skills https://www.ui-skills.com/mcp`
-once per machine. Paper Desktop adds its own entry there.
+Cursor asks each machine to approve a server once: `cursor-agent mcp enable ui-skills`. The installed
+Antigravity CLI (1.6.1) reads MCP servers from the user's own `~/.gemini/config/mcp_config.json`, so also run
+`agy mcp add --type http ui-skills https://www.ui-skills.com/mcp` once per machine.
+For `paper`, click **Add to Antigravity** in Paper Desktop's MCP panel, then restart Antigravity.
 
 ## Review a package’s documentation
 

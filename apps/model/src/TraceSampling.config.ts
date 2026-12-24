@@ -27,6 +27,7 @@ const defaultRate = 1
  *
  * A trace rate setting, including GitHub's empty string for an unset variable.
  *
+ * @see {@link TraceSamplingSetting.Encoded} for the `"" | number` input
  * @category models
  */
 export const TraceSamplingSetting = S.Union([S.Literal(""), TraceSamplingRate]).pipe(
@@ -50,6 +51,7 @@ export declare namespace TraceSamplingSetting {
   /**
    * The wire setting accepts a fraction or an empty string, which selects the default.
    *
+   * @see {@link TraceSamplingSetting} for the schema that checks the `"" | number` input
    * @category models
    */
   export type Encoded = "" | number

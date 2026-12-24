@@ -14,6 +14,7 @@ import { $I } from "../../internal/identity.ts"
 /**
  * The form fields recovered from a dimensions cell, including a cell cut short
  *
+ * @see {@link DimensionsDraft.Encoded} for fields such as `length` and `width`
  * @category models
  */
 export class DimensionsDraft extends S.Opaque<DimensionsDraft, { readonly brand: unique symbol }>()(
@@ -44,6 +45,7 @@ export declare namespace DimensionsDraft {
   /**
    * The encoded form accepted by the `DimensionsDraft` schema.
    *
+   * @see {@link DimensionsDraft} for the schema that checks fields such as `length` and `width`
    * @category models
    */
   export interface Encoded {

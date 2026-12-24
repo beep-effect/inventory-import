@@ -60,7 +60,8 @@ it.layer(
       const after = yield* TestConsole.logLines
       assert.deepStrictEqual(A.drop(after, before.length), [
         '--- Buffered output for "failure" ---',
-        String(value),
+        // `String` drops the sign of negative zero, and the log keeps it.
+        Object.is(value, -0) ? "-0" : String(value),
         '--- End buffered output for "failure" ---'
       ])
     }),

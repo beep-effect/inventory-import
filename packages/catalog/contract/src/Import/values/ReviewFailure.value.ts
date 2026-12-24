@@ -45,6 +45,7 @@ export const ReviewFailure = S.TaggedUnion({
   StillTakingBack: {},
   MovedTakeBack: { fileName: FileName },
   MovedRemove: { fileName: FileName },
+  KeptDuringTakeBack: {},
   KeptOpen: { fileName: FileName },
   KeptConfirmed: { fileName: FileName },
   ChangedItem: { sku: Sku, name: Name },
@@ -347,6 +348,25 @@ export declare namespace ReviewFailure {
     export type Encoded = { readonly _tag: "MovedRemove"; readonly fileName: string }
   }
   /**
+   * Narrows `ReviewFailure` to records whose `_tag` is `"KeptDuringTakeBack"`.
+   *
+   * @category models
+   */
+  export type KeptDuringTakeBack = Extract<ReviewFailure, { readonly _tag: "KeptDuringTakeBack" }>
+  /**
+   * The wire representation of the `KeptDuringTakeBack` case of `ReviewFailure` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace KeptDuringTakeBack {
+    /**
+     * The `KeptDuringTakeBack` case of `ReviewFailure` in its serialized form.
+     *
+     * @category models
+     */
+    export type Encoded = { readonly _tag: "KeptDuringTakeBack" }
+  }
+  /**
    * Narrows `ReviewFailure` to records whose `_tag` is `"KeptOpen"`. Read the decoded payload from `fileName`.
    *
    * @category models
@@ -643,6 +663,7 @@ export declare namespace ReviewFailure {
     | StillTakingBack.Encoded
     | MovedTakeBack.Encoded
     | MovedRemove.Encoded
+    | KeptDuringTakeBack.Encoded
     | KeptOpen.Encoded
     | KeptConfirmed.Encoded
     | ChangedItem.Encoded

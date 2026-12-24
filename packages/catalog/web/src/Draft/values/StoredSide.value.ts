@@ -20,6 +20,7 @@ import { StoredSeveral } from "./StoredSeveral.value.ts"
  *
  * One decision of one row, as this browser keeps it.
  *
+ * @see {@link StoredSide.Encoded} for fields such as `decision` and `madeOn`
  * @category models
  */
 export class StoredSide extends S.Opaque<StoredSide, { readonly brand: unique symbol }>()(
@@ -41,6 +42,7 @@ export declare namespace StoredSide {
   /**
    * The encoded form accepted by the `StoredSide` schema.
    *
+   * @see {@link StoredSide} for the schema that checks fields such as `decision` and `madeOn`
    * @category models
    */
   export interface Encoded {

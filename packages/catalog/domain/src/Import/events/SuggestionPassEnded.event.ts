@@ -22,6 +22,7 @@ import * as ImportState from "../Import.state.ts"
  * the text `PassOutcome` reads: how many suggestions it made, who answered and the lines the person reads. It takes no
  * change number and changes nothing a person decided.
  *
+ * @see {@link Event.Encoded} for fields such as `_tag` and `pass`
  * @category models
  */
 export class Event extends Domain.Event(
@@ -42,6 +43,7 @@ export declare namespace Event {
   /**
    * The `Event` shape as it is encoded.
    *
+   * @see {@link Event} for the schema that checks fields such as `_tag` and `pass`
    * @category models
    */
   export interface Encoded {

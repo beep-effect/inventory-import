@@ -7,6 +7,7 @@
  */
 
 import * as Config from "effect/Config"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
@@ -21,7 +22,7 @@ import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSet
 import { organizationCreation } from "./AccountRecovery.config.ts"
 import { DubTokenSetting } from "./DubLead.config.ts"
 import { StripeSecretSetting, WebhookSecretSetting } from "./OrganizationBilling.config.ts"
-import { testAccountPassword } from "./TestAccounts.config.ts"
+import { ReservedTestAccounts, decodedSeededAccounts, testAccountPassword } from "./TestAccounts.config.ts"
 import { orBlank } from "./internal/blankSetting.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -123,6 +124,27 @@ const OptionalStagePassword = optionalSecret({
  */
 export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalStagePassword, OptionalClientId }
 
+const testAccountSettings = (build: { readonly production: boolean }) => ({
+  testAccounts: Config.Boolean("TEST_ACCOUNTS").pipe(Config.withDefault(!build.production)),
+  testAccountPassword: Config.schema(OptionalStagePassword, "TEST_ACCOUNT_PASSWORD").pipe(Config.withDefault(O.none()))
+})
+
+/**
+ * Enable reservations only where test accounts are offered locally or have a stage password.
+ * Both the first-admin and ordinary membership lookups read this same list.
+ *
+ * @category layers
+ */
+export const testAccountReservations = (build: { readonly production: boolean }) =>
+  Layer.effect(
+    ReservedTestAccounts,
+    Config.all(testAccountSettings(build)).pipe(
+      Config.map(({ testAccounts, testAccountPassword: password }) =>
+        testAccounts || O.isSome(password) ? decodedSeededAccounts : []
+      )
+    )
+  )
+
 /**
  * Load the sign-in settings ({@link AuthSettings}). The shortest secret accepted, 32 characters, is
  * `@beep/better-auth`'s rule. `production` is the build's: a production build turns the breached-password check on
@@ -138,8 +160,7 @@ export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalSta
  * - `PWNED_PASSWORD_CHECK`: `true` or `false`. Refuse a new password found in known breaches (Have I Been Pwned).
  *   Default: on in a production build, off in development. On, a sign-up is refused when the service cannot be reached.
  * - `TEST_ACCOUNTS`: `true` or `false`. Offer the seeded test accounts in one click on the sign-in page. Default: on in
- *   development, off in a production build. Only accounts the database holds are offered, and only `bun run dev`
- *   writes them, so a deployed database has none whatever this says.
+ *   development, off in a production build. Only linked accounts are offered. A stage password disables this offer.
  * - `TEST_ACCOUNT_PASSWORD`: secret. {@link StagePassword} checks a deployed test or preview stage's own
  *   password for its test accounts, minted by its stack. Set, it opens the seeded test accounts, the repository
  *   password ({@link testAccountPassword}) is refused for every account, and the sign-in page offers no test
@@ -173,10 +194,7 @@ export const authSettings = (build: { readonly production: boolean; readonly pos
     secret: Config.schema(SigningSecret, "BETTER_AUTH_SECRET").pipe(Config.withDefault(O.none())),
     publicUrl: Config.schema(OptionalPublicUrl, "BETTER_AUTH_URL").pipe(Config.withDefault(O.none())),
     pwnedPasswordCheck: Config.Boolean("PWNED_PASSWORD_CHECK").pipe(Config.withDefault(build.production)),
-    testAccounts: Config.Boolean("TEST_ACCOUNTS").pipe(Config.withDefault(!build.production)),
-    testAccountPassword: Config.schema(OptionalStagePassword, "TEST_ACCOUNT_PASSWORD").pipe(
-      Config.withDefault(O.none())
-    ),
+    ...testAccountSettings(build),
     signUp: Config.schema(SignUpSetting, "SIGN_UP").pipe(
       Config.withDefault(build.production ? SignUpInvited.make({ emails: [] }) : SignUpOpen.make({}))
     ),

@@ -84,8 +84,8 @@
       "kind": "Check",
       "file": "src/Import/commands/ConfirmImport.command.ts",
       "anchors": ["Effect.fn(\"Import.ConfirmImport\")"],
-      "old": "    if (s.tookBackAt !== s.walkedAt) return yield* StillBeingTakenBack.make({})\n",
-      "new": "",
+      "old": "Rejection.openSeenAfterTakeBack({ before, cmd })",
+      "new": "Rejection.openSeenImport(before, cmd)",
       "proof": "test/Import.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["NothingReopensOrConfirmsWhileItemsAreTakenBack"],
@@ -1142,6 +1142,19 @@
       "trialStories": [
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused"
       ]
+    },
+    {
+      "key": "remove-still-taken-back",
+      "target": "import",
+      "kind": "Check",
+      "file": "src/Import/commands/RemoveImport.command.ts",
+      "anchors": ["Effect.fn(\"Import.RemoveImport\")"],
+      "old": "Rejection.openSeenAfterTakeBack({ before, cmd })",
+      "new": "Rejection.openSeenImport(before, cmd)",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Rule",
+      "trialRules": ["OnlyAnImportWithNothingInForceIsRemoved"],
+      "trialStories": []
     },
     {
       "key": "remove-inforce",

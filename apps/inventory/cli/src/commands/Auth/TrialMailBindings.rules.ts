@@ -11,7 +11,7 @@ import * as Redacted from "effect/Redacted"
 
 import type * as Workers from "@distilled.cloud/cloudflare/workers"
 
-type Bindings = Workers.ScriptsScriptAndVersionSettingsGetResponseBindingsList
+type Bindings = Workers.WorkersBindingsOutput
 type Binding = Bindings[number]
 
 const isResendBinding = (binding: Binding) => binding.name === "AUTH_RESEND_KEY" || binding.name === "AUTH_RESEND_TO"

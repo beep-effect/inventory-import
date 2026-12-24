@@ -19,6 +19,7 @@ import { Patch } from "./Patch.value.ts"
  *
  * One change a request made, what it says, what takes it back, and whether the person removed it.
  *
+ * @see {@link Applied.Encoded} for fields such as `change` and `label`
  * @category models
  */
 export class Applied extends S.Opaque<Applied, { readonly brand: unique symbol }>()(
@@ -33,6 +34,7 @@ export declare namespace Applied {
   /**
    * The encoded form accepted by the `Applied` schema.
    *
+   * @see {@link Applied} for the schema that checks fields such as `change` and `label`
    * @category models
    */
   export interface Encoded {

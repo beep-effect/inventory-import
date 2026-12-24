@@ -19,6 +19,7 @@ const path = S.NonEmptyString
  * `map test` writes it as JSON into the `APP_MAP_TEST_RUN` variable of the runner it starts. The package's
  * `playwright.config.ts` and the guarded fixture decode it; neither looks anything up on its own.
  *
+ * @see {@link TestRun.Encoded} for fields such as `target` and `specs`
  * @category models
  */
 export class TestRun extends S.Opaque<TestRun, { readonly brand: unique symbol }>()(
@@ -38,6 +39,7 @@ export declare namespace TestRun {
   /**
    * The run as JSON carries it.
    *
+   * @see {@link TestRun} for the schema that checks fields such as `target` and `specs`
    * @category models
    */
   export interface Encoded {
@@ -51,6 +53,7 @@ export declare namespace TestRun {
 /**
  * The guarded test run as the JSON text of the APP_MAP_TEST_RUN variable
  *
+ * @see {@link TestRunJson.Encoded} for the test run json supplied as a string
  * @category models
  */
 export const TestRunJson = S.fromJsonString(TestRun).pipe(
@@ -61,6 +64,7 @@ export declare namespace TestRunJson {
   /**
    * The JSON text of the variable.
    *
+   * @see {@link TestRunJson} for the schema that checks the test run json supplied as a string
    * @category models
    */
   export type Encoded = string

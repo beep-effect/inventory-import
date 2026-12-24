@@ -345,13 +345,10 @@ The screen had seen up to change -1, the import was at 0, and the group was reco
   that each command leaves one ("A check on a field of the state", below).
 - **`not proved`** means the solver found inputs, and the real code kept the rule on them or refused them. It is not a
   pass: the test fails on it by name, as on `violated`.
-- **A row or a group that was already decided has its counterexample because of a patch.** A row's instance is
-  named `importId/row` and a group's `importId/step`. The library as published replays the solver's answer under
-  an empty id for a name built from two fields, so a broken rule whose counterexample needs such an instance came
-  back as `not proved`, with nothing to look at. The repository patches that
-  (`packages/patches/alchemy-domain/01-computed-instance-id.patch`, [Patching a dependency](patches.md)). With the
-  patch, deleting the line of `UndoingGroup` that refuses to take back a group while a later one is in force gives
-  `OnlyTheLastGroupInForceIsTakenBack: violated`, with the state and the command.
+- **A row or a group that was already decided has its counterexample under its own name.** A row's instance is
+  named `importId/row` and a group's `importId/step`. Deleting the line of `UndoingGroup` that refuses to take back a
+  group while a later one is in force gives `OnlyTheLastGroupInForceIsTakenBack: violated`, with the state and the
+  command.
 - **`checked`** is a rule over every instance at once: it held in every sequence the search ran. **`reached`** is a
   rule that a command can be taken: one sequence got there, and the report prints it.
 

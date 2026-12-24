@@ -80,8 +80,9 @@ const fromV1 = (old: ConversationV1): Conversation =>
  *
  * **Details**
  *
- * The browser writes conversations in version 2.
+ * The browser writes the decoded {@link Conversation} in version 2.
  *
+ * @see {@link ConversationFromV1.Encoded} for fields such as `version` and `entries`
  * @category models
  */
 export const ConversationFromV1 = ConversationV1.pipe(
@@ -101,6 +102,7 @@ export declare namespace ConversationFromV1 {
   /**
    * The version 1 conversation as saved before answer attribution had cases.
    *
+   * @see {@link ConversationFromV1} for the schema that checks fields such as `version` and `entries`
    * @category models
    */
   export interface Encoded {

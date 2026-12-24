@@ -16,6 +16,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * Where an event is in its stream: the stream and the event's number in it. A write is made once for each.
  *
+ * @see {@link InputPlace.Encoded} for the `stream` and `seq` fields
  * @category models
  */
 export class InputPlace extends S.Opaque<InputPlace, { readonly brand: unique symbol }>()(
@@ -34,6 +35,7 @@ export declare namespace InputPlace {
   /**
    * The `InputPlace` shape as it is encoded.
    *
+   * @see {@link InputPlace} for the schema that checks the `stream` and `seq` fields
    * @category models
    */
   export interface Encoded {

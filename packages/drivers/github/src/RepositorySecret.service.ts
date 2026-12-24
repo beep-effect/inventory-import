@@ -45,6 +45,7 @@ import { UnstubbedTarget, unstubbedFor, withOverrides } from "./internal/testDou
  * SecretScope.is.dependabot("dependabot") // => true
  * ```
  *
+ * @see {@link SecretScope.Encoded} for the input alternatives including `"actions"` and `"dependabot"`
  * @category models
  */
 // literal-case: GitHub's own path segments for the three secret stores
@@ -58,6 +59,7 @@ export declare namespace SecretScope {
   /**
    * {@link SecretScope} as it is encoded.
    *
+   * @see {@link SecretScope} for the schema that distinguishes the cases including `"actions"` and `"dependabot"`
    * @category models
    */
   export type Encoded = "actions" | "dependabot" | "codespaces"
@@ -80,6 +82,7 @@ export declare namespace SecretScope {
  * SecretInfo.make({ name: "NPM_TOKEN" }).name // => "NPM_TOKEN"
  * ```
  *
+ * @see {@link SecretInfo.Encoded} for the `name` field
  * @category models
  */
 export class SecretInfo extends S.Opaque<SecretInfo, { readonly brand: unique symbol }>()(
@@ -98,6 +101,7 @@ export declare namespace SecretInfo {
   /**
    * {@link SecretInfo} as it is encoded.
    *
+   * @see {@link SecretInfo} for the schema that checks the `name` field
    * @category models
    */
   export interface Encoded {

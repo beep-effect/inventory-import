@@ -22,7 +22,7 @@ known. It is not for:
 Report the defect upstream as well. A patch here does not replace the report, and its header says where the report
 is.
 
-For `@alchemy.run/domain` the fix also goes to Benjamin's fork of the library, `beep-effect/alchemy`, as one branch
+For `@alchemy.run/domain` and its prover, `@alchemy.run/symbolic`, the fix also goes to Benjamin's fork of the library, `beep-effect/alchemy`, as one branch
 for each patch, cut from the library's `main` (Benjamin, 2026-11-28: "Fork for PRs, patches here"). A branch is the
 source of the pull request to the library, with the patch's test written the way the library writes its own
 (`examples/cloudflare-domain/packages/domain/test`). The repository still installs the library's own build with the
@@ -93,12 +93,14 @@ Everything is in one workspace, `packages/patches` (`@inventory/patches`):
 ```
 packages/patches/
   alchemy-domain/                              one folder for each patched package
-    01-computed-instance-id.patch              one file for each defect: a header, then the diff
-    03-a-schemas-own-guards.patch
-    04-a-rule-by-its-name.patch
-    05-a-structs-defaults.patch
-    06-a-found-sequence-keeps-its-time.patch
+    06-a-found-sequence-keeps-its-time.patch   one file for each defect: a header, then the diff
+    13-a-rule-reads-who-sent-it.patch
   alchemy-domain.patch                         what bun reads: built from the folder, never edited
+  alchemy-symbolic/                            the prover's engine, a package of its own since the pin at 06c177d
+    03-a-schemas-own-guards.patch
+    05-a-structs-defaults.patch
+    14-a-moment-is-one-a-clock-holds.patch
+  alchemy-symbolic.patch
   cloudflare/
     01-one-file-from-path-options.patch        a type the SDK's shims declare twice (fallow's type-aware pass)
   cloudflare.patch
@@ -106,7 +108,8 @@ packages/patches/
     01-a-node-handler.patch                    compression's middleware typed for Node, not Express (Vite's Connect)
   types-compression.patch
   test/alchemy-domain/
-    01-computed-instance-id/                   each patch's test, and the small code it runs
+    06-a-found-sequence-keeps-its-time/        each patch's test, and the small code it runs
+  test/alchemy-symbolic/
     03-a-schemas-own-guards/                   with `mutants.json`: the wrong readings its test must notice
   test/cloudflare/
     01-one-file-from-path-options/
@@ -116,9 +119,10 @@ packages/patches/
 
 - **One patch, one defect.** bun takes one patch file for a package, so that file is the folder's files one after
   another, in the order of their names. The two digits in a name are that order: a later patch is a diff of the
-  package with the earlier ones applied. `bun run beep patches build` writes the file.
+  package with the earlier ones applied. `bun run beep patches build` writes the file. A patch that is dropped or moves
+  to another package leaves a gap, and the others keep their digits.
 - **The root's `package.json`** names the file under `patchedDependencies`, by the package and its resolution:
-  `"@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-32b476f.tgz": "packages/patches/alchemy-domain.patch"`.
+  `"@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-06c177d.tgz": "packages/patches/alchemy-domain.patch"`.
 - **The workspace depends on each patched package**, so the tests run in `bun run check` like any package's.
 
 ## The header
@@ -129,7 +133,7 @@ field above it.
 | Field | What it says |
 | --- | --- |
 | `Package` | The dependency's name |
-| `Applies-to` | Its resolution, as `bun.lock` writes it after the `@`: an exact version for a package from a registry (`4.1.5`), the kept file for a package kept as a file (`vendor/alchemy/alchemy.run-domain-449ba5c.tgz`, whose name carries the commit) |
+| `Applies-to` | Its resolution, as `bun.lock` writes it after the `@`: an exact version for a package from a registry (`4.1.5`), the kept file for a package kept as a file (`vendor/alchemy/alchemy.run-domain-06c177d.tgz`, whose name carries the commit) |
 | `Upstream` | The address of the issue or pull request, whole (`https://`, a host and a path), or `not yet reported` |
 | `Why` | What goes wrong without it, for us |
 | `Remove-when` | What has to be true for the patch to be dropped |
@@ -147,6 +151,11 @@ unpatched package does instead. It tests what this patch alone fixes, and no two
 copies it beside the package **with that one patch left out and every other patch of the package applied**, where
 node finds that copy first, and there it has to fail with a failed test: a file that does not load shows nothing.
 Leaving out all of a package's patches at once would show nothing about any one of them.
+
+A test can meet the patched package only through another: the tests of the prover's patches import
+`@alchemy.run/domain`, which imports `@alchemy.run/symbolic`. Node resolves that import from where `@alchemy.run/domain`
+sits, so a copy of `@alchemy.run/symbolic` beside the test alone would never be read. The proof therefore also copies
+each package the workspace depends on that imports the patched one, directly or through others.
 
 A later patch that changes the same lines does not apply without the one it was written on. It is then left out
 too, and the test is run once more with only that later patch out, where it has to pass: the failure is then this
@@ -192,12 +201,21 @@ other: one worked out when asked for (`Effect.suspend`, `Effect.sync`), a list, 
 event's, a rejection's or a command's own class, which the prover builds another way. `Meter.aggregate.ts` beside its
 test holds what it answers, `Clocked.aggregate.ts` and `Listed.aggregate.ts` what it refuses.
 
-`04-a-rule-by-its-name` teaches the prover nothing: it changes what a lock keeps for a rule an aggregate lists by
-name, from the name to the rule's text where it is declared.
+Both change the prover's engine, `@alchemy.run/symbolic`. A patch to what a model's proof or search does with the
+engine is a patch to `@alchemy.run/domain`.
+
+`13-a-rule-reads-who-sent-it` teaches the prover nothing: it keeps something the library took away. Since
+[#4538](https://github.com/alchemy-run/alchemy/pull/4538) a transition may read only the state, the command and the
+events. Our rules of tenancy and role ask who sent the command, and the events do not all record it. The patch lets a
+transition read what its command's middleware provides, as before.
+
+`14-a-moment-is-one-a-clock-holds` corrects one the prover has: it took a date an input holds for any whole number of
+milliseconds. JavaScript holds none beyond a hundred million days from 1970, so the solver could answer with a moment
+no command can carry, and the search of a model then said that the real code disagreed with it.
 
 ## Making a patch
 
-For `@alchemy.run/domain`, whose folder is `alchemy-domain`:
+For `@alchemy.run/domain`, whose folder is `alchemy-domain` (the prover's engine is `@alchemy.run/symbolic`, in `alchemy-symbolic`):
 
 ```bash
 bun patch @alchemy.run/domain
@@ -210,7 +228,7 @@ git init -q node_modules/@alchemy.run/domain && git -C node_modules/@alchemy.run
 ```
 
 Edit the package there. Change what runs (`lib/*.js`) and the source shipped beside it (`src/*.ts`), and
-`lib/*.d.ts` when a type changes. Write the test under `packages/patches/test/alchemy-domain/03-what-it-fixes/` and
+`lib/*.d.ts` when a type changes. Write the test under `packages/patches/test/alchemy-domain/15-what-it-fixes/` and
 run it until it passes:
 
 ```bash
@@ -220,7 +238,7 @@ bun run --cwd packages/patches test
 Then keep the change as a patch, and let bun install it from there:
 
 ```bash
-git -C node_modules/@alchemy.run/domain diff > packages/patches/alchemy-domain/03-what-it-fixes.patch
+git -C node_modules/@alchemy.run/domain diff > packages/patches/alchemy-domain/15-what-it-fixes.patch
 ```
 
 ```bash

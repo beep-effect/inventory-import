@@ -31,6 +31,7 @@ const plan = S.String.check(S.isMinLength(1)).pipe(
  *
  * `ImportConfirmed` as the store writes it: the confirm, as writing, with no count.
  *
+ * @see {@link BatchConfirmed.Encoded} for fields such as `place` and `importId`
  * @category models
  */
 export class BatchConfirmed extends S.Opaque<BatchConfirmed, { readonly brand: unique symbol }>()(
@@ -58,6 +59,7 @@ export declare namespace BatchConfirmed {
   /**
    * The `BatchConfirmed` shape as it is encoded.
    *
+   * @see {@link BatchConfirmed} for the schema that checks fields such as `place` and `importId`
    * @category models
    */
   export interface Encoded {

@@ -23,6 +23,7 @@ import * as UploadExpired from "../events/UploadExpired.event.ts"
  * middleware, checks no permission and names no member. It never rejects, as a scheduled command must not: on an
  * upload that is no longer on its way it records nothing.
  *
+ * @see {@link Command.Encoded} for the `_tag` and `uploadId` fields
  * @category models
  */
 export class Command extends Domain.Command(
@@ -40,6 +41,7 @@ export declare namespace Command {
   /**
    * The `Command` shape as it is encoded.
    *
+   * @see {@link Command} for the schema that checks the `_tag` and `uploadId` fields
    * @category models
    */
   export interface Encoded {

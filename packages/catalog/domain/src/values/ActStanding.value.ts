@@ -18,10 +18,8 @@ import { $I } from "../internal/identity.ts"
 /**
  * Whether an act still gives its rows what it decided, or was undone
  *
- * **Details**
- *
- *
- *
+ * @see {@link ActStandingKind.Encoded} for the input alternatives `"InForce"` and `"Undone"`
+ * @see {@link ActStanding} for the union these tags distinguish
  * @category models
  */
 export const ActStandingKind = LiteralKit(["InForce", "Undone"]).pipe(
@@ -34,6 +32,7 @@ export declare namespace ActStandingKind {
   /**
    * The `ActStandingKind` shape as it is encoded.
    *
+   * @see {@link ActStandingKind} for the schema that distinguishes the cases `"InForce"` and `"Undone"`
    * @category models
    */
   export type Encoded = "InForce" | "Undone"
@@ -42,6 +41,7 @@ export declare namespace ActStandingKind {
 /**
  * An act that still gives its rows what it decided
  *
+ * @see {@link InForce.Encoded} for the `kind` field
  * @category models
  */
 export class InForce extends S.Opaque<InForce, { readonly brand: unique symbol }>()(
@@ -55,6 +55,7 @@ export declare namespace InForce {
   /**
    * The `InForce` shape as it is encoded.
    *
+   * @see {@link InForce} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -69,6 +70,7 @@ export declare namespace InForce {
  *
  * An act that was undone, and the change that undid it: a change is numbered from 1.
  *
+ * @see {@link Undone.Encoded} for the `kind` and `at` fields
  * @category models
  */
 export class Undone extends S.Opaque<Undone, { readonly brand: unique symbol }>()(
@@ -83,6 +85,7 @@ export declare namespace Undone {
   /**
    * The `Undone` shape as it is encoded.
    *
+   * @see {@link Undone} for the schema that checks the `kind` and `at` fields
    * @category models
    */
   export interface Encoded {
@@ -94,6 +97,7 @@ export declare namespace Undone {
 /**
  * Whether an act is in force or undone, read with the union's own `match` and `guards`.
  *
+ * @see {@link ActStanding.Encoded} for the input alternatives `InForce.Encoded` and `Undone.Encoded`
  * @category models
  */
 export const ActStanding = ActStandingKind.mapMembers(() => Tuple.make(InForce, Undone)).pipe(
@@ -111,6 +115,7 @@ export declare namespace ActStanding {
   /**
    * The `ActStanding` shape as it is encoded.
    *
+   * @see {@link ActStanding} for the schema that distinguishes the cases `InForce.Encoded` and `Undone.Encoded`
    * @category models
    */
   export type Encoded = InForce.Encoded | Undone.Encoded
@@ -121,12 +126,13 @@ export declare namespace ActStanding {
  *
  * **Details**
  *
- * An act's `undoneAt` read as its standing, and written back as the same number: 0 is in force, a change from 1 is
- * the change that undid it. A negative number is refused.
+ * An act's `undoneAt` read as its {@link ActStanding}, and written back as the same number: 0 is in force, a
+ * change from 1 is the change that undid it. A negative number is refused.
  *
  * The stored column and the state keep the number. The model's lock reads `undoneAt === 0` as written
- * (`DecideGroup.InForce`, `UndoGroup.AGroupIsTakenBackOnce`): moves those bodies here.
+ * (`DecideGroup.InForce`, `UndoGroup.AGroupIsTakenBackOnce`).
  *
+ * @see {@link ActStandingFromUndoneAt.Encoded} for the stored change number, with zero for an act still in force
  * @category models
  */
 export const ActStandingFromUndoneAt = S.Union([
@@ -156,6 +162,7 @@ export declare namespace ActStandingFromUndoneAt {
   /**
    * The `ActStandingFromUndoneAt` shape as it is encoded.
    *
+   * @see {@link ActStandingFromUndoneAt} for the schema that checks the act standing from undone at supplied as a number
    * @category models
    */
   export type Encoded = number

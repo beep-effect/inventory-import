@@ -51,6 +51,7 @@ const UPLOADS_BASE_URL = "https://uploads.github.com"
  * release.tag // => "v1.2.3"
  * ```
  *
+ * @see {@link ReleaseInfo.Encoded} for fields such as `id` and `tag`
  * @category models
  */
 export class ReleaseInfo extends S.Opaque<ReleaseInfo, { readonly brand: unique symbol }>()(
@@ -86,6 +87,7 @@ export declare namespace ReleaseInfo {
   /**
    * {@link ReleaseInfo} as it is encoded.
    *
+   * @see {@link ReleaseInfo} for the schema that checks fields such as `id` and `tag`
    * @category models
    */
   export interface Encoded {
@@ -111,6 +113,7 @@ export declare namespace ReleaseInfo {
  * ReleaseAsset.make({ id: 2, name: "app.zip", url: "https://example.com/app.zip", size: 1024 }).size // => 1024
  * ```
  *
+ * @see {@link ReleaseAsset.Encoded} for the `id`, `name`, `url` and `size` fields
  * @category models
  */
 export class ReleaseAsset extends S.Opaque<ReleaseAsset, { readonly brand: unique symbol }>()(
@@ -132,6 +135,7 @@ export declare namespace ReleaseAsset {
   /**
    * {@link ReleaseAsset} as it is encoded.
    *
+   * @see {@link ReleaseAsset} for the schema that checks the `id`, `name`, `url` and `size` fields
    * @category models
    */
   export interface Encoded {

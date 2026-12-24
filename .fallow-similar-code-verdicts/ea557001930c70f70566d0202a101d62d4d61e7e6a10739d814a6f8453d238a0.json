@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ea557001930c70f70566d0202a101d62d4d61e7e6a10739d814a6f8453d238a0",
+  "review_key": "similar-code:review:v1:d86c801e20d7683bcb49b8daf774c18f90cca4a715a649b625d4be06277c7a4b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Access mailOnAdd resolves the one user named by JoinCounted and sends the role with the event key. Catalog mailOnConfirm reads the completed plan or take-back from the import view. It tries every affected confirmer before reporting a failure and keys each correction by member so each retry reuses that member's receipt. Sharing the policy would couple two domains with different recipients and retry rules."
+}

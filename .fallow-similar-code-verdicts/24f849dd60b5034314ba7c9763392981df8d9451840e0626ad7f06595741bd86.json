@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:24f849dd60b5034314ba7c9763392981df8d9451840e0626ad7f06595741bd86",
+  "review_key": "similar-code:review:v1:755a0050af8be1e99603d05f9bf9c5f85f2d701ac8463d79ace37682686c86e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group undo restores topGroup to the previous group's under link. Import removal needs no items or confirms in force and a completed take-back, independent of the undo stack."
+}

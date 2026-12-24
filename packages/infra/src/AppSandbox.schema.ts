@@ -12,6 +12,7 @@ import { $I } from "./internal/identity.ts"
 /**
  * An app pinned to a published commit
  *
+ * @see {@link PublishedApp.Encoded} for the `app` and `version` fields
  * @category models
  */
 export class PublishedApp extends S.Opaque<PublishedApp, { readonly brand: unique symbol }>()(
@@ -21,7 +22,10 @@ export class PublishedApp extends S.Opaque<PublishedApp, { readonly brand: uniqu
   }).pipe($I.annotate("PublishedApp", { description: "An app pinned to a published commit" }))
 ) {}
 export declare namespace PublishedApp {
-  /** The publication on the wire.
+  /**
+   * The publication on the wire.
+   *
+   * @see {@link PublishedApp} for the schema that checks the `app` and `version` fields
    * @category models
    */
   export interface Encoded {
@@ -35,6 +39,7 @@ const budget = (maximum: number) => S.Int.check(S.isBetween({ minimum: 1, maximu
 /**
  * Execution budgets for a Dynamic Worker
  *
+ * @see {@link SandboxLimits.Encoded} for fields such as `cpuMs` and `subRequests`
  * @category models
  */
 export class SandboxLimits extends S.Opaque<SandboxLimits, { readonly brand: unique symbol }>()(
@@ -45,7 +50,10 @@ export class SandboxLimits extends S.Opaque<SandboxLimits, { readonly brand: uni
   }).pipe($I.annotate("SandboxLimits", { description: "Execution budgets for a Dynamic Worker" }))
 ) {}
 export declare namespace SandboxLimits {
-  /** The invocation budgets on the wire.
+  /**
+   * The invocation budgets on the wire.
+   *
+   * @see {@link SandboxLimits} for the schema that checks fields such as `cpuMs` and `subRequests`
    * @category models
    */
   export interface Encoded {
@@ -62,6 +70,7 @@ export declare namespace SandboxLimits {
  *
  * The failure omits guest code, provider messages and credentials.
  *
+ * @see {@link SandboxRefused.Encoded} for the `_tag` field
  * @category errors
  */
 export class SandboxRefused extends S.TaggedError<SandboxRefused, { readonly brand: unique symbol }>(
@@ -70,7 +79,10 @@ export class SandboxRefused extends S.TaggedError<SandboxRefused, { readonly bra
   static readonly is = S.is(this)
 }
 export declare namespace SandboxRefused {
-  /** The public failure.
+  /**
+   * The public failure.
+   *
+   * @see {@link SandboxRefused} for the schema that checks the `_tag` field
    * @category models
    */
   export interface Encoded {

@@ -61,6 +61,7 @@ import {
 } from "./Stage.schema.ts"
 import {
   accessEmailsFor,
+  databaseSeedFiles,
   givenPasswordSource,
   givenTestPassword,
   localWorkerName,
@@ -481,9 +482,13 @@ export const inventory = Effect.gen(function* () {
   const integration = integrationSite(switches)
   const standing = yield* standingAuthStore
 
+  const dev = yield* Alchemy.ALCHEMY_DEV
+  const kept = yield* KeptAcrossRestarts
+  const preview = yield* OfflinePreview
+  const seedFiles = databaseSeedFiles({ plan, dev, kept, offlinePreview: O.isSome(preview) })
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
-    importFiles: A.map(plan.seeds, (seed) => path.join(app, "seeds", `${seed}.sql`))
+    importFiles: A.map(seedFiles, (file) => path.join(app, "seeds", file))
   }).pipe(Alchemy.RemovalPolicy.protect(keepsStorage))
 
   const signInSecret = yield* workerSignInSecret
@@ -780,7 +785,6 @@ export const inventory = Effect.gen(function* () {
       "!/knowledge/sign/*"
     ]
   }
-  const preview = yield* OfflinePreview
   const buildRoot = O.match(preview, { onNone: () => app, onSome: (trial) => trial.root })
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {

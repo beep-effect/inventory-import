@@ -34,6 +34,7 @@ export const CUT = "Cut"
 /**
  * Text marking where a row's retained history was let go
  *
+ * @see {@link CutText.Encoded} for the input alternatives `"Cut"` and `"cut"`
  * @category models
  */
 // literal-case: Earlier row snapshots and undo events use the lowercase sentinel.
@@ -48,6 +49,7 @@ export declare namespace CutText {
   /**
    * The current and earlier stored spellings of a cut in the row's history.
    *
+   * @see {@link CutText} for the schema that distinguishes the cases `"Cut"` and `"cut"`
    * @category models
    */
   export type Encoded = "Cut" | "cut"
@@ -80,6 +82,7 @@ const canonicalHistory = (text: string): string => {
  * A length-prefixed frame is copied byte for byte. Only a lowercase terminal sentinel after all complete frames
  * is rewritten, so the lock compares the same text if the two sides were written with different sentinel spellings.
  *
+ * @see {@link SealedHistoryText.Encoded} for the sealed history text supplied as a string
  * @category models
  */
 export const SealedHistoryText = S.String.pipe(
@@ -100,6 +103,7 @@ export declare namespace SealedHistoryText {
   /**
    * The `SealedHistoryText` shape as it is encoded.
    *
+   * @see {@link SealedHistoryText} for the schema that checks the sealed history text supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -113,6 +117,8 @@ export declare namespace SealedHistoryText {
  * A history is sealed only while it is at most `MOST_BELOW` long, so no true `below` a sender brings is longer. Not for
  * the `below` a row or an undo's event holds: `seal` can grow a history past the bound before it is let go.
  *
+ * @see {@link Below.Encoded} for the below supplied as a string
+ * @see {@link SealedHistoryText} for the history text held by a row or an undo event
  * @category models
  */
 export const Below = SealedHistoryText.check(S.isMaxLength(MOST_BELOW)).pipe(
@@ -125,6 +131,7 @@ export declare namespace Below {
   /**
    * The `Below` shape as it is encoded.
    *
+   * @see {@link Below} for the schema that checks the below supplied as a string
    * @category models
    */
   export type Encoded = string
@@ -138,6 +145,7 @@ export declare namespace Below {
  * What a row's `below` text says: nothing below (`""`), a history that was let go (`CUT`), or a sealed history (a
  * seal starts with a number).
  *
+ * @see {@link BelowKind.Encoded} for the input alternatives including `"Nothing"` and `"Cut"`
  * @category models
  */
 export const BelowKind = LiteralKit(["Nothing", "Cut", "Sealed"]).pipe(
@@ -150,6 +158,7 @@ export declare namespace BelowKind {
   /**
    * The `BelowKind` shape as it is encoded.
    *
+   * @see {@link BelowKind} for the schema that distinguishes the cases including `"Nothing"` and `"Cut"`
    * @category models
    */
   export type Encoded = "Nothing" | "Cut" | "Sealed"
@@ -158,6 +167,7 @@ export declare namespace BelowKind {
 /**
  * Nothing below a row's decisions
  *
+ * @see {@link NothingBelow.Encoded} for the `kind` field
  * @category models
  */
 export class NothingBelow extends S.Opaque<NothingBelow, { readonly brand: unique symbol }>()(
@@ -171,6 +181,7 @@ export declare namespace NothingBelow {
   /**
    * The `NothingBelow` shape as it is encoded.
    *
+   * @see {@link NothingBelow} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -185,6 +196,7 @@ export declare namespace NothingBelow {
  *
  * A history below a row's decisions that was let go: an undo stops there.
  *
+ * @see {@link CutBelow.Encoded} for the `kind` field
  * @category models
  */
 export class CutBelow extends S.Opaque<CutBelow, { readonly brand: unique symbol }>()(
@@ -198,6 +210,7 @@ export declare namespace CutBelow {
   /**
    * The `CutBelow` shape as it is encoded.
    *
+   * @see {@link CutBelow} for the schema that checks the `kind` field
    * @category models
    */
   export interface Encoded {
@@ -212,6 +225,7 @@ export declare namespace CutBelow {
  *
  * A sealed history below a row's decisions, as `seal` wrote it.
  *
+ * @see {@link SealedBelow.Encoded} for the `kind` and `seal` fields
  * @category models
  */
 export class SealedBelow extends S.Opaque<SealedBelow, { readonly brand: unique symbol }>()(
@@ -226,6 +240,7 @@ export declare namespace SealedBelow {
   /**
    * The `SealedBelow` shape as it is encoded.
    *
+   * @see {@link SealedBelow} for the schema that checks the `kind` and `seal` fields
    * @category models
    */
   export interface Encoded {
@@ -237,6 +252,10 @@ export declare namespace SealedBelow {
 /**
  * What a row keeps below its decisions, as a union read with its own `match`.
  *
+ * @see {@link BelowState.Encoded} for the input alternatives including `NothingBelow.Encoded` and `CutBelow.Encoded`
+ * @see {@link NothingBelow} for the empty history case
+ * @see {@link CutBelow} for the truncated history case
+ * @see {@link SealedBelow} for the sealed history case
  * @category models
  */
 export const BelowState = BelowKind.mapMembers(() => Tuple.make(NothingBelow, CutBelow, SealedBelow)).pipe(
@@ -250,6 +269,7 @@ export declare namespace BelowState {
   /**
    * The `BelowState` shape as it is encoded.
    *
+   * @see {@link BelowState} for the schema that distinguishes the cases including `NothingBelow.Encoded` and `CutBelow.Encoded`
    * @category models
    */
   export type Encoded = NothingBelow.Encoded | CutBelow.Encoded | SealedBelow.Encoded
@@ -263,6 +283,8 @@ export declare namespace BelowState {
  * A row's `below` text read as what it keeps. An empty string is nothing, either sentinel is history let go,
  * and a text that starts with a number is a seal. Encoding uses `CUT` for history let go.
  *
+ * @see {@link BelowStateFromText.Encoded} for the below state from text supplied as a string
+ * @see {@link BelowState} for the three cases decoded from stored text
  * @category models
  */
 export const BelowStateFromText = S.Union([
@@ -297,6 +319,7 @@ export declare namespace BelowStateFromText {
   /**
    * The `BelowStateFromText` shape as it is encoded.
    *
+   * @see {@link BelowStateFromText} for the schema that checks the below state from text supplied as a string
    * @category models
    */
   export type Encoded = string

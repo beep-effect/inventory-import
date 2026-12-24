@@ -714,9 +714,11 @@ jobs:
   # (`bun run beep ci night-red`), opened when none is open. The merge gate reads the night itself, so the
   # issue says why merges stop; it does not stop them. The whole history, so git can list the merges since that night.
   night:
-    name: A red night opens its issue
-    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && contains(needs.*.result, 'failure') }}
-    needs: [plan, laws, parts, check, model, proofs, reason, similar-code-review, rehearsal]
+    name: Report the night on main
+    # A reporting outage must not block merges when every required job passed.
+    continue-on-error: true
+    if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
+    needs: [plan, laws, parts, verification, check, model, proofs, reason, similar-code-review, rehearsal]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -734,14 +736,24 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: Install GitHub CLI for nightly failure reporting
+      - name: Install GitHub CLI for nightly reporting
         uses: ./.github/actions/setup-fleet-tools
         with:
           gh: "true"
       - name: Open the issue, or add to it
+        if: contains(needs.*.result, 'failure')
         env:
           GH_TOKEN: ${{ github.token }}
         run: bun run beep ci night-red
+      # Only the deliberate failure rehearsal is normally skipped on a forced run.
+      - name: Close the issue if every required job passed
+        # The merge gate reads individual jobs. Keep a failed issue write visible in the step.
+        continue-on-error: true
+        if: needs.rehearsal.result == 'skipped' && !inputs.rehearse_red
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NIGHT_RESULTS: ${{ needs.plan.result }},${{ needs.laws.result }},${{ needs.parts.result }},${{ needs.verification.result }},${{ needs.check.result }},${{ needs.model.result }},${{ needs.proofs.result }},${{ needs.reason.result }},${{ needs.similar-code-review.result }}
+        run: bun run beep ci night-green
 
   # Weekly CI relevance cache warming and line check (goals/check-relevance, step 5; decision
   # 2026-12-15-weekly-relevance-warms-cache-nightly): each 03:17 UTC night warms `~/.cache/beep/ci-census` and

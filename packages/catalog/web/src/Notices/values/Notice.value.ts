@@ -31,6 +31,7 @@ const noticeTime = S.Finite.check(S.isBetween({ minimum: -8.64e15, maximum: 8.64
  * One thing a tab says until it is dismissed: rows of one import another tab of the person's took up, or decisions of
  * theirs let go because the import was removed. `at` is when, in milliseconds.
  *
+ * @see {@link Notice.Encoded} for the input alternatives `TakenUp.Encoded` and `Removed.Encoded`
  * @category models
  */
 export const Notice = S.TaggedUnion({
@@ -126,6 +127,7 @@ export declare namespace Notice {
   /**
    * The encoded form accepted by the `Notice` schema.
    *
+   * @see {@link Notice} for the schema that distinguishes the cases `TakenUp.Encoded` and `Removed.Encoded`
    * @category models
    */
   export type Encoded = TakenUp.Encoded | Removed.Encoded

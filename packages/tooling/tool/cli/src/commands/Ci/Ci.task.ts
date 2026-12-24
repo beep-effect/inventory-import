@@ -37,6 +37,7 @@ import {
   ledgerBase,
   ledgerBaseOutput,
   mergedPulls,
+  newerNightReported,
   nightRedBody,
   nightRedLabel,
   nightRedTitle,
@@ -47,6 +48,7 @@ import {
   pinOutput,
   pinRefused,
   plainPin,
+  recoveredLabel,
   redJobNames,
   refAt,
   referenceMove,
@@ -538,6 +540,14 @@ export const commentOrOpen = Effect.fn("Ci.commentOrOpen")(function* (input: {
   })
 })
 
+/** Only forced runs on the main branch own the nightly issues. */
+const reportsNight = Effect.gen(function* () {
+  const ref = yield* runnerSetting("GITHUB_REF")
+  if (ref !== "refs/heads/main") return false
+  const event = yield* runnerSetting("GITHUB_EVENT_NAME")
+  return event === "schedule" || event === "workflow_dispatch"
+})
+
 /**
  * `ci nightly-failed <sentence>`: a nightly job failed, so its sentence and the run's address go on the open issue
  * labelled `proofs-nightly`, or open one when none is open. Pull requests in the list are passed over.
@@ -548,6 +558,7 @@ export const nightlyFailedStep = Effect.fn("Ci.nightlyFailed")(function* (
   sentence: string
 ): Effect.fn.Return<void, RepoError, CiGitHub> {
   const run = yield* runOfStep
+  if (!(yield* reportsNight)) return
   yield* commentOrOpen({
     repository: run.repository,
     label: nightlyLabel,
@@ -567,6 +578,15 @@ const mergedAfter = Effect.fn("Ci.mergedAfter")(function* (
   )
 })
 
+const nightId = Config.Int("GITHUB_RUN_ID").pipe(
+  Effect.mapError(() =>
+    RepoError.make({
+      path: "GITHUB_RUN_ID",
+      message: "GITHUB_RUN_ID is not a run's id: it is read from GitHub Actions' runner"
+    })
+  )
+)
+
 /**
  * `ci night-red`: the nightly run of everything on `main` is red, so its red jobs and the pull requests merged since
  * the last green night go on the open issue labelled `main-nightly`, or open one when none is open. The run's jobs
@@ -578,14 +598,8 @@ const mergedAfter = Effect.fn("Ci.mergedAfter")(function* (
 export const nightRedStep = Effect.fn("Ci.nightRed")(function* (): Effect.fn.Return<void, RepoError, CiGitHub | Repo> {
   const github = yield* CiGitHub
   const run = yield* runOfStep
-  const id = yield* Config.Int("GITHUB_RUN_ID").pipe(
-    Effect.mapError(() =>
-      RepoError.make({
-        path: "GITHUB_RUN_ID",
-        message: "GITHUB_RUN_ID is not a run's id: it is read from GitHub Actions' runner"
-      })
-    )
-  )
+  if (!(yield* reportsNight)) return
+  const id = yield* nightId
   const jobs = yield* github.jobsOf(RunRef.make({ repository: run.repository, id }))
   const since = yield* github.greenNightHead("main")
   const merges = yield* O.match(since, {
@@ -598,4 +612,46 @@ export const nightRedStep = Effect.fn("Ci.nightRed")(function* (): Effect.fn.Ret
     title: nightRedTitle,
     body: nightRedBody({ address: runAddress(run), red: redJobNames(jobs), since, merges })
   })
+})
+
+/**
+ * Records a green night before closing its issue. A failed comment leaves the issue open.
+ *
+ * @category programs
+ */
+export const nightGreenStep = Effect.fn("Ci.nightGreen")(function* (): Effect.fn.Return<void, RepoError, CiGitHub> {
+  if (!(yield* reportsNight)) return
+  const workflow = yield* runnerSetting("GITHUB_WORKFLOW")
+  const results = yield* runnerSetting("NIGHT_RESULTS")
+  const label = recoveredLabel({ workflow, results })
+  if (O.isNone(label)) return
+  const github = yield* CiGitHub
+  const run = yield* runOfStep
+  const id = yield* nightId
+  const repository = run.repository
+  const open = yield* github.openWithLabel(LabelQuery.make({ repository, label: label.value }))
+  // Parallel failed shards may each have opened an issue before seeing the others.
+  for (const issue of open) {
+    if (issue.pullRequest) continue
+    const ref = IssueRef.make({ repository, number: issue.number })
+    const comments = yield* github.comments(ref)
+    if (
+      newerNightReported({
+        issue,
+        comments,
+        label: label.value,
+        prefix: `${run.server}/${repository}/actions/runs/`,
+        id
+      })
+    )
+      continue
+    yield* github.addComment(
+      NewComment.make({
+        repository,
+        number: ref.number,
+        body: `All required jobs passed on main. ${runAddress(run)}`
+      })
+    )
+    yield* github.closeIssue(ref)
+  }
 })

@@ -20,6 +20,7 @@ import { ExtraCell } from "./ExtraCell.value.ts"
  *
  * One data row. Blank rows are not rows; they are listed in a Note.
  *
+ * @see {@link Row.Encoded} for fields such as `rowNumber` and `cells`
  * @category models
  */
 export class Row extends S.Opaque<Row, { readonly brand: unique symbol }>()(
@@ -49,6 +50,7 @@ export declare namespace Row {
   /**
    * The `Row` shape as it is encoded.
    *
+   * @see {@link Row} for the schema that checks fields such as `rowNumber` and `cells`
    * @category models
    */
   export interface Encoded {

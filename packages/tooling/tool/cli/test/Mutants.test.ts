@@ -290,7 +290,12 @@ const standIn: {
       }))
       // The copy is as deep as the package: what the package reaches three folders up is the root from the copy too.
       const reachesRoot = yield* repo.exists(repo.join(request.copy, "../../../vitest.shared.ts"))
-      const source = yield* repo.text(repo.join(request.copy, "src/Shop.aggregate.ts"))
+      // Read through the nearest node_modules, as Prove does for an import by package name.
+      // Both the baseline and each changed source must agree with the file Vitest runs in this copy.
+      const named = repo.join(request.copy, "node_modules/@x/shop-model")
+      const source = yield* repo.text(repo.join(named, "src/Shop.aggregate.ts"))
+      const direct = yield* repo.text(repo.join(request.copy, "src/Shop.aggregate.ts"))
+      expect(source).toBe(direct)
       return yield* answer({
         copy: request.copy,
         files: request.files,
@@ -469,7 +474,7 @@ mutantTests("beep mutants <package>", (it) => {
   )
 
   it.effect(
-    "--sample runs the package's own sample, each held as its first run found, in copies made as deep as the package and removed after",
+    "--sample resolves the package name to each trial's own source and removes the copies afterwards",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
       const result = yield* run({ sample: true, jobs: 1 }, {})
       expect(result.report.failed).toBe(false)

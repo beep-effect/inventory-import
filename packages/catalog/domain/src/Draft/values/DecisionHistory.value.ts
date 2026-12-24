@@ -18,6 +18,7 @@ import { UndoLevel } from "./UndoLevel.value.ts"
  *
  * One stored decision, its author, and the undo input when it is the row's current decision.
  *
+ * @see {@link DecisionHistory.Encoded} for fields such as `by` and `entry`
  * @category models
  */
 export class DecisionHistory extends S.Opaque<DecisionHistory, { readonly brand: unique symbol }>()(
@@ -35,6 +36,7 @@ export declare namespace DecisionHistory {
   /**
    * The `DecisionHistory` shape as it is encoded.
    *
+   * @see {@link DecisionHistory} for the schema that checks fields such as `by` and `entry`
    * @category models
    */
   export interface Encoded {

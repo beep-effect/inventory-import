@@ -240,15 +240,31 @@ const organizations = [
 const sessionJson = (state: SessionState): string =>
   Result.getOrThrowWith(SessionState.FromJson.encodeResult(state), identity)
 
-/** The web fixtures' test accounts, used in session fixtures. */
+/**
+ * A web fixture's test account
+ *
+ * @see {@link TestAccount.Encoded} for the fixture accounts `Dana` and `Marcus`
+ * @category models
+ */
 export const TestAccount = LiteralKit(["Dana", "Marcus"]).annotate({ description: "A web fixture's test account" })
 /** The decoded value of `TestAccount`. */
 export type TestAccount = typeof TestAccount.Type
 /** The encoded value of `TestAccount`, written out. */
 export declare namespace TestAccount {
+  /**
+   * The input representation of `TestAccount`.
+   *
+   * @see {@link TestAccount} for the schema that checks the fixture accounts `Dana` and `Marcus`
+   * @category models
+   */
   export type Encoded = "Dana" | "Marcus"
 }
-/** The web fixtures' organizations, used in session fixtures. */
+/**
+ * A web fixture's organization
+ *
+ * @see {@link TestOrganization.Encoded} for the fixture organizations `Prairie` and `Northline`
+ * @category models
+ */
 export const TestOrganization = LiteralKit(["Prairie", "Northline"]).annotate({
   description: "A web fixture's organization"
 })
@@ -256,6 +272,12 @@ export const TestOrganization = LiteralKit(["Prairie", "Northline"]).annotate({
 export type TestOrganization = typeof TestOrganization.Type
 /** The encoded value of `TestOrganization`, written out. */
 export declare namespace TestOrganization {
+  /**
+   * The input representation of `TestOrganization`.
+   *
+   * @see {@link TestOrganization} for the schema that checks the fixture organizations `Prairie` and `Northline`
+   * @category models
+   */
   export type Encoded = "Prairie" | "Northline"
 }
 

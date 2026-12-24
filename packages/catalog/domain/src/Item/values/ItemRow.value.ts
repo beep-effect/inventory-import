@@ -22,6 +22,7 @@ import { ItemInstance } from "./ItemInstance.value.ts"
  * names the import that created it, which is what tells "created by this import" from "was there". An edit changes
  * the record, the version and the aisle label, which starts empty unless seeded.
  *
+ * @see {@link ItemRow.Encoded} for fields such as `item` and `organizationId`
  * @category models
  */
 export class ItemRow extends S.Opaque<ItemRow, { readonly brand: unique symbol }>()(
@@ -37,6 +38,7 @@ export declare namespace ItemRow {
   /**
    * The `ItemRow` shape as it is encoded.
    *
+   * @see {@link ItemRow} for the schema that checks fields such as `item` and `organizationId`
    * @category models
    */
   export interface Encoded {

@@ -228,6 +228,7 @@ const ProblemTone = LiteralKit(["Blocker", "Decision"])
  *
  * The tone distinguishes the reasons a reviewed row needs attention.
  *
+ * @see {@link Problem.Encoded} for the input alternatives `EncodedBlocker` and `EncodedDecision`
  * @category models
  */
 export const Problem = ProblemTone.mapMembers(() =>
@@ -270,15 +271,18 @@ export declare namespace Problem {
   /**
    * The review problem as it crosses a boundary.
    *
+   * @see {@link Problem} for the schema that distinguishes the cases `EncodedBlocker` and `EncodedDecision`
    * @category models
    */
   export type Encoded = EncodedBlocker | EncodedDecision
 }
 
 /**
- * The outcome of a row in the brief's words: the contract's `ReviewOutcome` (Ready, Needs a decision, Cannot import,
- * left out by the person, or already there), which the screens read without this package.
+ * The outcome of a row in the brief's words: the contract's {@link ReviewOutcome} (Ready, Needs a decision,
+ * Cannot import, left out by the person, or already there), which the screens read without this package.
  *
+ * @see {@link RowOutcome.Encoded} for the encoded outcome, which preserves the contract's five literal values
+ * @see {@link ReviewOutcome} for the contract that defines the five outcome cases
  * @category models
  */
 export const RowOutcome = ReviewOutcome
@@ -287,6 +291,7 @@ export declare namespace RowOutcome {
   /**
    * The `RowOutcome` shape as it is encoded.
    *
+   * @see {@link RowOutcome} for the schema that checks the `ReviewOutcome.Encoded` input for RowOutcome
    * @category models
    */
   export type Encoded = ReviewOutcome.Encoded
@@ -299,6 +304,7 @@ export declare namespace RowOutcome {
  *
  * One field where the stored item and the file's row say different things, each as the text a cell would hold.
  *
+ * @see {@link StoredDifference.Encoded} for fields such as `field` and `stored`
  * @category models
  */
 export class StoredDifference extends S.Opaque<StoredDifference, { readonly brand: unique symbol }>()(
@@ -314,6 +320,7 @@ export declare namespace StoredDifference {
   /**
    * The `StoredDifference` shape as it is encoded.
    *
+   * @see {@link StoredDifference} for the schema that checks fields such as `field` and `stored`
    * @category models
    */
   export interface Encoded {
@@ -519,6 +526,7 @@ class ReviewedAlready extends S.Opaque<ReviewedAlready, { readonly brand: unique
  *
  * One item of the file, with the fields allowed by its review outcome.
  *
+ * @see {@link ReviewedRow.Encoded} for the input alternatives including `Ready` and `Decision`
  * @category models
  */
 export const ReviewedRow = RowOutcome.mapMembers(() =>
@@ -598,6 +606,7 @@ export declare namespace ReviewedRow {
   /**
    * The `ReviewedRow` shape as it is encoded.
    *
+   * @see {@link ReviewedRow} for the schema that distinguishes the cases including `Ready` and `Decision`
    * @category models
    */
   export type Encoded = Ready | Decision | Cannot | Out | Already
@@ -610,6 +619,7 @@ export declare namespace ReviewedRow {
  *
  * A quantity added up in one unit of measure: totals never add different units.
  *
+ * @see {@link UnitTotal.Encoded} for the `unit` and `quantity` fields
  * @category models
  */
 export class UnitTotal extends S.Opaque<UnitTotal, { readonly brand: unique symbol }>()(
@@ -622,6 +632,7 @@ export declare namespace UnitTotal {
   /**
    * The `UnitTotal` shape as it is encoded.
    *
+   * @see {@link UnitTotal} for the schema that checks the `unit` and `quantity` fields
    * @category models
    */
   export interface Encoded {
@@ -716,6 +727,7 @@ export const rivalsNamed = (input: {
  *
  * The whole review of one file.
  *
+ * @see {@link Review.Encoded} for fields such as `mapping` and `unusedColumns`
  * @category models
  */
 export class Review extends S.Opaque<Review, { readonly brand: unique symbol }>()(
@@ -744,6 +756,7 @@ export declare namespace Review {
   /**
    * The `Review` shape as it is encoded.
    *
+   * @see {@link Review} for the schema that checks fields such as `mapping` and `unusedColumns`
    * @category models
    */
   export interface Encoded {
@@ -849,6 +862,7 @@ const rivalKey = (key: string): string => `sku:${key}`
  * others; decided on purpose some other way (a typed value, or an answer on a stored item); or undecided, which is
  * also a row whose only decisions are fixes accepted, by a person or with a group, whenever they were accepted.
  *
+ * @see {@link RivalStanding.Encoded} for the input alternatives including `"LeftOut"` and `"Kept"`
  * @category models
  */
 export const RivalStanding = LiteralKit(["LeftOut", "Kept", "Decided", "Undecided"]).pipe(
@@ -861,6 +875,7 @@ export declare namespace RivalStanding {
   /**
    * The `RivalStanding` shape as it is encoded.
    *
+   * @see {@link RivalStanding} for the schema that distinguishes the cases including `"LeftOut"` and `"Kept"`
    * @category models
    */
   export type Encoded = "LeftOut" | "Kept" | "Decided" | "Undecided"

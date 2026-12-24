@@ -18,6 +18,7 @@ import { LinesAction } from "./LinesAction.value.ts"
  *
  * The lines that ask the same: what they ask, each as it is said, and the presses that settle many.
  *
+ * @see {@link LineGroup.Encoded} for fields such as `asked` and `lines`
  * @category models
  */
 export class LineGroup extends S.Opaque<LineGroup, { readonly brand: unique symbol }>()(
@@ -35,6 +36,7 @@ export declare namespace LineGroup {
   /**
    * The encoded form accepted by the `LineGroup` schema.
    *
+   * @see {@link LineGroup} for the schema that checks fields such as `asked` and `lines`
    * @category models
    */
   export interface Encoded {

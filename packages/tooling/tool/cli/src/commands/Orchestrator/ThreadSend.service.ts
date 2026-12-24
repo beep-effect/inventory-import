@@ -22,8 +22,10 @@ import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { sendSteers } from "./T3Cli.rules.ts"
 import { runT3 } from "./T3Cli.task.ts"
+import { tellLookup } from "./TellLookup.task.ts"
 import { ThreadSendFailed } from "./Wake.errors.ts"
 import type { ThreadPost } from "./Wake.schema.ts"
+import { ThreadShow } from "./Wake.schema.ts"
 
 /**
  * The send's contract.
@@ -33,6 +35,8 @@ import type { ThreadPost } from "./Wake.schema.ts"
 export interface ThreadSendShape {
   /** Gives the message to the thread as its next turn; a busy thread gets it when its turn ends. */
   readonly send: (post: ThreadPost) => Effect.Effect<void, ThreadSendFailed>
+  /** Fails if the thread is waiting for the operator or its pending request count cannot be read. */
+  readonly checkReady: (threadId: string) => Effect.Effect<void, ThreadSendFailed>
   /** Gives the message to a busy thread inside its running turn when the CLI can, and as its next turn when not. */
   readonly steer: (post: ThreadPost) => Effect.Effect<void, ThreadSendFailed>
 }
@@ -66,8 +70,34 @@ export class ThreadSend extends Context.Service<ThreadSend, ThreadSendShape>()($
       Effect.orElseSucceed(() => false),
       Effect.provideService(Repo, repo)
     )
-    const steer: ThreadSendShape["steer"] = (post) =>
-      canSteer.pipe(Effect.flatMap((steers) => sendWith({ post, flags: steers ? ["--steer"] : [] })))
-    return ThreadSend.of({ send, steer })
+    const checkReady: ThreadSendShape["checkReady"] = Effect.fn("ThreadSend.checkReady")(function* (
+      threadId: string
+    ): Effect.fn.Return<void, ThreadSendFailed, never> {
+      const answer = yield* tellLookup({
+        read: runT3({
+          args: ["thread", "show", threadId, "--messages", "0", "--json"],
+          stdin: "",
+          failed: (said) => ThreadSendFailed.make({ said })
+        }).pipe(Effect.provideService(Repo, repo)),
+        timedOut: (seconds) =>
+          ThreadSendFailed.make({
+            said: `t3 thread show could not read the pending request count within ${seconds} seconds`
+          })
+      })
+      const { thread } = yield* ThreadShow.FromJson.decodeEffect(answer).pipe(
+        Effect.mapError(() => ThreadSendFailed.make({ said: "t3 thread show returned no valid pending request count" }))
+      )
+      if (thread.pendingRequestCount > 0) {
+        return yield* ThreadSendFailed.make({ said: "the thread is waiting for the operator" })
+      }
+    })
+    const steer: ThreadSendShape["steer"] = Effect.fn("ThreadSend.steer")(function* (
+      post: ThreadPost
+    ): Effect.fn.Return<void, ThreadSendFailed, never> {
+      const steers = yield* canSteer
+      yield* checkReady(post.threadId)
+      return yield* sendWith({ post, flags: steers ? ["--steer"] : [] })
+    })
+    return ThreadSend.of({ send, checkReady, steer })
   }).pipe(Layer.effect(ThreadSend))
 }

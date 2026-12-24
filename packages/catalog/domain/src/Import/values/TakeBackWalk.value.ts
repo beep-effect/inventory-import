@@ -22,6 +22,7 @@ import { RowKey } from "../../values/RowKey.id.ts"
  * Why a take-back kept an item: one the import created, or one it replaced, that someone changed since the import
  * wrote it (or that is no longer stored), so the item answered `Kept`.
  *
+ * @see {@link ItemKeptReason.Encoded} for the input alternatives `"CreatedChangedSince"` and `"ReplacedChangedSince"`
  * @category models
  */
 export const ItemKeptReason = LiteralKit(["CreatedChangedSince", "ReplacedChangedSince"]).pipe(
@@ -34,6 +35,7 @@ export declare namespace ItemKeptReason {
   /**
    * The `ItemKeptReason` shape as it is encoded.
    *
+   * @see {@link ItemKeptReason} for the schema that distinguishes the cases `"CreatedChangedSince"` and `"ReplacedChangedSince"`
    * @category models
    */
   export type Encoded = "CreatedChangedSince" | "ReplacedChangedSince"
@@ -47,6 +49,7 @@ export declare namespace ItemKeptReason {
  * One item a take-back kept: the row of the file it came from, named as `CreateItems` names a row it skips ("row-7",
  * "row-8.2"), and why.
  *
+ * @see {@link ItemKept.Encoded} for the `row` and `why` fields
  * @category models
  */
 export class ItemKept extends S.Opaque<ItemKept, { readonly brand: unique symbol }>()(
@@ -59,6 +62,7 @@ export declare namespace ItemKept {
   /**
    * The `ItemKept` shape as it is encoded.
    *
+   * @see {@link ItemKept} for the schema that checks the `row` and `why` fields
    * @category models
    */
   export interface Encoded {
@@ -75,6 +79,7 @@ export declare namespace ItemKept {
  * `removed` and `kept` are the items the import's confirms created; `restored` and `keptReplaced` the replacements
  * they made. `keptRows` names each kept one, of either kind.
  *
+ * @see {@link TakeBackWalk.Encoded} for fields such as `removed` and `restored`
  * @category models
  */
 export class TakeBackWalk extends S.Opaque<TakeBackWalk, { readonly brand: unique symbol }>()(
@@ -90,6 +95,7 @@ export declare namespace TakeBackWalk {
   /**
    * The `TakeBackWalk` shape as it is encoded.
    *
+   * @see {@link TakeBackWalk} for the schema that checks fields such as `removed` and `restored`
    * @category models
    */
   export interface Encoded {

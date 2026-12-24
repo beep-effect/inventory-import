@@ -46,6 +46,7 @@ export const maxVendors = 3
  * The popover's lines, one empty line when the cell names no vendor. Each box is read as its text: every rule of a
  * line is said across it (`vendorsAcrossFor`).
  *
+ * @see {@link VendorsForm.Encoded} for the `vendors` field
  * @category models
  */
 export class VendorsForm extends S.Opaque<VendorsForm, { readonly brand: unique symbol }>()(
@@ -61,6 +62,7 @@ export declare namespace VendorsForm {
   /**
    * What the vendors popover holds as typed: its lines of boxes.
    *
+   * @see {@link VendorsForm} for the schema that checks the `vendors` field
    * @category models
    */
   export interface Encoded {

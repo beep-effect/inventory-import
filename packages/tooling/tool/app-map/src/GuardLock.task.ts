@@ -36,6 +36,7 @@ import { contextHooks, gatedMethod, refusingMethod } from "./internal/locked.ts"
  *
  * A spec called a Playwright method that would send a request past the guard, or take the guard off: nothing is sent
  *
+ * @see {@link GuardBypassRefused.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class GuardBypassRefused extends S.TaggedError<GuardBypassRefused, { readonly brand: unique symbol }>(
@@ -52,6 +53,7 @@ export declare namespace GuardBypassRefused {
   /**
    * Fields carried by the encoded representation.
    *
+   * @see {@link GuardBypassRefused} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {

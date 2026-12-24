@@ -21,6 +21,7 @@ import { $I } from "../../internal/identity.ts"
  * Decisions of the person's to be named, row by row: one of each row, beside it whatever else of the same row was alive
  * (a closed tab's beside this tab's), each once; and, for a row decided since, what the import holds of it.
  *
+ * @see {@link Named.Encoded} for fields such as `rows` and `beside`
  * @category models
  */
 export class Named extends S.Opaque<Named, { readonly brand: unique symbol }>()(
@@ -46,6 +47,7 @@ export declare namespace Named {
   /**
    * The encoded form accepted by the `Named` schema, with `rows`, `beside`, `theirs`.
    *
+   * @see {@link Named} for the schema that checks fields such as `rows` and `beside`
    * @category models
    */
   export interface Encoded {

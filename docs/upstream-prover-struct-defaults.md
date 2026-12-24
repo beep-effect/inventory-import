@@ -9,10 +9,10 @@ tags: [tooling, dependencies, patches, verify]
 
 An issue for this is open upstream since 2026-11-29: https://github.com/alchemy-run/alchemy/issues/3861, "Domain
 Prove: State.make of a struct ignores constructor defaults, so every rule is read wrongly". The header of
-`packages/patches/alchemy-domain/05-a-structs-defaults.patch` holds that address in its `Upstream` line. This page
+`packages/patches/alchemy-symbolic/05-a-structs-defaults.patch` holds that address in its `Upstream` line. This page
 is the note behind it; the issue's own text was not compared with this page. The patch is a diff of
-`lib/Prove/internal/Interpreter.js` and `src/Prove/internal/Interpreter.ts`, against the build this repository pins
-(`vendor/alchemy/alchemy.run-domain-449ba5c.tgz`).
+`lib/Interpreter.js` and `src/Interpreter.ts` of `@alchemy.run/symbolic`, against the build this repository pins. Before
+the pin at `06c177d` they were `Prove/internal/Interpreter` of `@alchemy.run/domain`.
 
 ## What happens today
 
@@ -64,7 +64,7 @@ wrongly" for every rule with no word of why.
 
 ## How it was tested
 
-`packages/patches/test/alchemy-domain/05-a-structs-defaults/`, three aggregates:
+`packages/patches/test/alchemy-symbolic/05-a-structs-defaults/`, three aggregates:
 
 - `Meter`: a state made with only the fields that have no default. Four rules that rest on a default are proved (a
   number, a text, a truth, and a number in a struct held inside the state), two false ones are broken and shown

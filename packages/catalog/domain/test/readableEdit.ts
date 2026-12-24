@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
+// The mutant runner links this package name to the trial copy so Prove and Vitest read the same edit.
 import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
 import * as EditItem from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import * as ItemEdited from "@inventory/catalog-domain/Item/events/ItemEdited.event"

@@ -5,7 +5,7 @@
  *
  * **Details**
  *
- * Must not break: a job is told once, and only a job that ended within the window, so a new holder's machine, whose
+ * Must not break: a recorded job is never repeated, and only jobs within the window qualify, so a new holder's machine, whose
  * record is empty, does not tell old red jobs again. A pass reads at most `TELL_LOG_READS` logs and never more than
  * half of the core quota left, as the census's guard allows; the jobs over that wait for the next pass, untold.
  *
@@ -306,9 +306,11 @@ export const tellMessage = (ask: { readonly pull: PrNumber; readonly jobs: Reado
     "\n\n"
   )
 
-/** Whether a delivery leaves its pull request's jobs for the next pass: a send that failed, or a dry run's draft. */
+/** Whether a delivery leaves its pull request's jobs for the next pass: a failure, a stale target or a dry run. */
 const unfinished = (delivery: TellDelivery): boolean =>
-  TellDelivery.guards.SendFailed(delivery) || TellDelivery.guards.Drafted(delivery)
+  TellDelivery.guards.SendFailed(delivery) ||
+  TellDelivery.guards.Drafted(delivery) ||
+  TellDelivery.guards.Skipped(delivery)
 
 /** The keys of the jobs some deliveries name, each told to the delivery's pull request. */
 const keysOf = (deliveries: ReadonlyArray<TellDelivery>): HashSet.HashSet<string> =>
@@ -319,7 +321,7 @@ const keysOf = (deliveries: ReadonlyArray<TellDelivery>): HashSet.HashSet<string
 /**
  * The tell's record after a pass: the lines kept younger than `TELL_KEEP_HOURS`, and one line for each job of a pull
  * request whose every message reached its thread, or that found no thread. A pull request with any send that failed
- * has none of its jobs recorded, so the next pass tells them to every one of its threads again.
+ * has none of its jobs recorded, so a later pass can retry every thread while the jobs are within the window.
  *
  * @category constructors
  */
@@ -358,6 +360,8 @@ const jobWords = (jobs: ReadonlyArray<number>): string => A.join(A.map(jobs, Str
 /** What became of one message, in one line. */
 const deliveryLine = (delivery: TellDelivery): Line =>
   TellDelivery.match(delivery, {
+    Skipped: (skip) =>
+      out(`#${skip.pull}: skipped jobs ${jobWords(skip.jobs)} for thread ${skip.threadId}, ${skip.said}.`),
     Sent: (sent) => out(`#${sent.pull}: told thread ${sent.threadId} of jobs ${jobWords(sent.jobs)}.`),
     Drafted: (drafted) =>
       out(
@@ -365,7 +369,7 @@ const deliveryLine = (delivery: TellDelivery): Line =>
       ),
     SendFailed: (failed) =>
       out(
-        `#${failed.pull}: skipped, the T3 CLI did not take the message for thread ${failed.threadId} of jobs ${jobWords(failed.jobs)}, which the next pass tries again: ${failed.said}`
+        `#${failed.pull}: skipped, could not send the message for thread ${failed.threadId} of jobs ${jobWords(failed.jobs)}. ${failed.said}`
       ),
     Unreachable: (none) =>
       out(
@@ -375,7 +379,7 @@ const deliveryLine = (delivery: TellDelivery): Line =>
 
 /**
  * The lines a pass prints: why it read nothing, or when it read, one line per message, and the jobs left for the next
- * pass. A send the T3 CLI refused is a skip on standard output, so one owner's thread waiting on a question fails
+ * pass. A send the T3 CLI refused is a skip on standard output, so a failed lookup or send fails
  * neither the pass nor the other pull requests' messages.
  *
  * @category formatting
@@ -394,14 +398,14 @@ export const tellLines = (pass: OrchestratorTell): ReadonlyArray<Line> =>
       A.flatten([
         A.of(
           out(
-            `Tell at ${DateTime.formatIso(ran.at)}: ${A.length(ran.deliveries)} pull requests with red jobs not told before.`
+            `Tell at ${DateTime.formatIso(ran.at)}: ${A.length(A.dedupe(A.map(ran.deliveries, (delivery) => delivery.pull)))} pull requests with red jobs not told before.`
           )
         ),
         A.map(ran.deliveries, deliveryLine),
         ran.waiting > 0
           ? A.of(
               out(
-                `${ran.waiting} red jobs wait for the next pass, over its ${TELL_LOG_READS} reads of logs, half the core quota left, or the core quota under ${TELL_CORE_FLOOR}, or because their logs could not be read.`
+                `${ran.waiting} red jobs wait because of pending or unreadable thread requests, log read limits or unreadable logs. Jobs older than ${TELL_WINDOW_MINUTES} minutes expire untold.`
               )
             )
           : A.empty()

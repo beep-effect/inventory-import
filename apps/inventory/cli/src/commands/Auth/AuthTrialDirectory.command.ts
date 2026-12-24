@@ -131,7 +131,7 @@ const trial = Effect.gen(function* () {
       Effect.mapError(refused)
     )
   })
-  const roster = D1.queryDatabase({
+  const roster = D1.queryD1({
     accountId,
     databaseId,
     sql: "SELECT id, userId, role, removedAt FROM member WHERE id IN ('mem_dana','mem_dana_northline') ORDER BY id",
