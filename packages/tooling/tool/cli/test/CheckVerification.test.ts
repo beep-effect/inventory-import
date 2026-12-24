@@ -90,6 +90,27 @@ it.effect("CI skips unrelated work and selects a transitive input, a test and th
   )
 )
 
+it.effect("a lint setting selects no domain, while a test setting and an unlisted root file select every one", () =>
+  inGitTree(
+    tree,
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const selected = { ...scenario, base: O.some("main"), skipRefusal: true }
+      const lint = repo.join(repo.root, ".oxlintrc.json")
+      yield* repo.write(lint, "{}")
+      yield* verify(selected)
+      yield* repo.remove(lint)
+      for (const path of ["vitest.shared.ts", "unlisted.config.ts"]) {
+        const file = repo.join(repo.root, path)
+        yield* repo.write(file, "changed")
+        const changed = yield* Effect.flip(verify(selected))
+        expect(changed.message).toContain(spec.refusal.title)
+        yield* repo.remove(file)
+      }
+    })
+  )
+)
+
 it.effect("a pull request cannot hide a domain by removing its enrollment", () =>
   inGitTree(
     R.set(tree, registry, json([pricing, "packages/older/domain"])),
