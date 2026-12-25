@@ -41,7 +41,8 @@ Moved from ci-speed's acceptance as written there:
       passed `bun run check` locally replays those tasks and the proofs: "N cached" in its log.
       [#826](history/2026-12-03-step-7-readings.md) replayed 24 of 28 cacheable laws.
       [#2349](history/2026-12-22-team-and-replay.md#what-pull-request-2349-replayed) replayed six workstation
-      writes. [Both observations still owed](history/2026-12-22-team-and-replay.md#readings-for-acceptance).
+      writes. [December 25](history/2026-12-25-documents-and-the-checked-commit.md): #2393 replayed all 415 cacheable
+      tasks of a local check and the proofs. Nine documents-only pull requests each ran six to eight laws again.
 - [x] A push to main shows "0 cached" for the check job's tasks, and its results are what the next pull request
       replays.
 - [x] `test:slow` replays on CI when the app's closure is unchanged.
