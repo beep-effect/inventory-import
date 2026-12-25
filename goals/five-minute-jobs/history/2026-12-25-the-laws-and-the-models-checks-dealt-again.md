@@ -66,10 +66,9 @@ groups, the access model's in 4 of 12.
 
 A forced merge group starts 41 jobs, as it did before this change: 36 from the table, the plan, the domain
 verification, the similar code review and the two required names. The laws take one runner more, the model's checks one
-less. The [specification](../SPEC.md) asks for 40 or fewer, so that line is not met yet.
-
-The laws in one row fewer would give 40 and the times in the first two lines of the table above, 292 seconds at the
-slowest. The searches in one row fewer give 361.
+less. The specification asked for 40 or fewer. The laws in one row fewer would give 40 and the times in the first two
+lines of the table above, 292 seconds at the slowest. The searches in one row fewer give 361. Benjamin chose
+[41 at most](../../../explorations/ci-sharding/decisions/2026-12-25-a-merge-group-may-start-forty-one-jobs.md).
 
 ## When the measured window starts
 

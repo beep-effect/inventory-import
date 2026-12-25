@@ -32,7 +32,7 @@ It is reached in two stages:
 ## Constraints
 
 - **Cheaper before wider.** A task over the ceiling by itself is made cheaper first. It is split only when that is not
-  enough. A forced merge group starts about 40 jobs at most.
+  enough. A forced merge group starts 41 jobs at most.
 - **The same findings.** A law that is rewritten or split reports what it reported before: its findings on the whole
   repository are compared with the old code's, and a planted defect in each half is still refused.
 - **Runner speed varies 1.4 to 1.8 times.** A job is planned at 215 seconds or less at the median, forced and with its
@@ -46,7 +46,7 @@ It is reached in two stages:
 - [ ] `bun run beep ci census --ceiling 300` passes over a window that starts after the last change of the first stage
       and holds at least 20 answered runs of each event. It fails and names each job and event whose p95 is over.
 - [ ] The same reading covers the pull request hold, the Fallow push and the reference point.
-- [ ] A forced merge group that runs every partition starts 40 jobs or fewer, read from its run.
+- [ ] A forced merge group that runs every partition starts 41 jobs or fewer, read from its run.
 - [ ] For each law rewritten or split, a history file holds the comparison of its findings before and after, and a test
       refuses a planted defect.
 - [ ] Each nightly and weekly job passes the same ceiling.
@@ -60,3 +60,7 @@ In the exploration's `decisions/`, answered on 2026-12-24:
 - [Each job's p95 is at most 300 seconds, forced runs too](../../explorations/ci-sharding/decisions/2026-12-24-each-jobs-p95-is-at-most-five-minutes.md)
 - [Cheaper work first, then a split, on the free runners](../../explorations/ci-sharding/decisions/2026-12-24-cheaper-work-first-then-split-on-free-runners.md)
 - [This work goes before the shared measured week](../../explorations/ci-sharding/decisions/2026-12-24-the-five-minute-work-goes-before-the-measured-week.md)
+
+And on 2026-12-25:
+
+- [A merge group that runs every check may start 41 jobs](../../explorations/ci-sharding/decisions/2026-12-25-a-merge-group-may-start-forty-one-jobs.md)
