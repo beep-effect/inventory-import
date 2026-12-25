@@ -943,6 +943,24 @@ layer(TestConsole.layer)("ci nightly-failed", (it) => {
     )
   )
 
+  it.effect("a turn of the rotation has an issue of its own", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const ran = yield* step({
+          args: ["nightly-failed", "--rotation", sentence],
+          vars: run,
+          github: {
+            openWithLabel: (query) => Effect.succeed(query.label === "proofs-nightly" ? [reportedIssue(39)] : [])
+          }
+        })
+        expect(ran.writes).toEqual([
+          `open "A turn of the nightly mutants with every file failed" labelled proofs-rotation in o/r: ${sentence}: https://github.com/o/r/actions/runs/42`
+        ])
+      })
+    )
+  )
+
   it.effect("says which setting is missing off GitHub's runner, and writes nothing", () =>
     inTree(
       {},
@@ -1003,6 +1021,22 @@ layer(TestConsole.layer)("ci night-green", (it) => {
     )
   )
 
+  it.effect("a green night leaves the rotation's issue open, since it ran another turn", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const ran = yield* step({
+          args: ["night-green"],
+          vars: proofNight,
+          github: {
+            openWithLabel: (query) => Effect.succeed(query.label === "proofs-rotation" ? [reportedIssue(39)] : [])
+          }
+        })
+        expect(ran).toMatchObject({ ended: "ok", writes: [] })
+      })
+    )
+  )
+
   it.effect("clears duplicate reports, ignoring links in discussion but preserving a newer bot failure", () =>
     inTree(
       {},
@@ -1041,9 +1075,11 @@ layer(TestConsole.layer)("ci night-green", (it) => {
       Effect.gen(function* () {
         for (const results of [
           "success",
-          "success,success,success,success,success,success,failure",
-          "success,success,success,success,success,success,skipped",
-          "success,success,success,success,success,success,cancelled"
+          // One job short: the night's results as they were before a job joined it.
+          "success,success,success,success,success,success,success",
+          "success,success,success,success,success,success,success,failure",
+          "success,success,success,success,success,success,success,skipped",
+          "success,success,success,success,success,success,success,cancelled"
         ]) {
           const ran = yield* step({ args: ["night-green"], vars: { ...proofNight, NIGHT_RESULTS: results } })
           expect(ran).toMatchObject({ ended: "ok", writes: [] })

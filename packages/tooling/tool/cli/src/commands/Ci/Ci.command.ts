@@ -441,18 +441,24 @@ export const ciNightlyFailedCommand = Command.make(
   {
     sentence: Argument.String("sentence").pipe(
       Argument.withDescription("What failed, without the run's address, which is added after a colon")
+    ),
+    rotation: Flag.Boolean("rotation").pipe(
+      Flag.withDescription(
+        "The job ran a turn of the mutants' rotation: use the issue labelled proofs-rotation, which no green night closes"
+      ),
+      Flag.withDefault(false)
     )
   },
-  (args) => nightlyFailedStep(args.sentence)
+  nightlyFailedStep
 ).pipe(
   Command.withShortDescription(
     'A nightly job failed: comment on the open issue labelled proofs-nightly, or open "The nightly proofs failed"'
   ),
   Command.withDescription(
-    '`proofs-nightly.yml`, each job after a failure on main: comments `<sentence>: <the run\'s address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it.'
+    '`proofs-nightly.yml`, each job after a failure on main: comments `<sentence>: <the run\'s address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it. With `--rotation`, the issue is the one labelled `proofs-rotation`: the next night runs other mutants, so `ci night-green` never closes it, and a person does once the turn its log names passes (`--turn <index>/<total>`).'
   ),
   example({
-    words: '"The nightly run of the model\'s proofs and search failed"',
+    words: '"The nightly run of the usage model\'s mutants failed"',
     does: "Comments on the open proofs-nightly issue with this sentence, or opens the issue"
   })
 )

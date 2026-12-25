@@ -238,6 +238,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   The proofs workflow reports failures on `proofs-nightly`. Only scheduled or dispatched runs on `main` report
   to either issue. Once every required job passes, including all matrix shards, the workflow comments with the
   passing run and closes each labelled issue unless GitHub Actions reported a newer failure there.
+  A failed turn of the mutants' rotation goes on `proofs-rotation`, which a person closes once that turn passes: the
+  next night runs other mutants.
   `bun run beep laws ci-partitions` refuses a table that leaves a package task or a half of the laws out or holds one
   twice, and `bun run check:changed` and the pre-push hook run the plan's first stage alone (`firstStage`).
 - **Off CI, a check is as wide as its host allows, never a fixed count.** Every check that starts turbo goes through
