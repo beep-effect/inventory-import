@@ -113,13 +113,17 @@ const transcriptsIn = Effect.fn("ClaudeThreads.transcriptsIn")(function* (
       }
     })
   }
-  const unread = (folder: string, reason: string): Listing => ({ folder, listed: Result.fail(reason) })
 
   const entries = yield* fs.readDirectory(projects, { recursive: true }).pipe(Effect.option)
-  if (O.isNone(entries)) return [unread(projects, "it could not be listed")]
+  if (O.isNone(entries)) return [{ folder: projects, listed: Result.fail("it could not be listed") }]
   const transcripts = A.filter(entries.value, Str.endsWith(".jsonl"))
   if (A.some(transcripts, (entry) => isMisplaced(partsOf(entry))))
-    return [unread(projects, "it is not the folder right around the projects' own, so name that one")]
+    return [
+      {
+        folder: projects,
+        listed: Result.fail("it is not the folder right around the projects' own, so name that one")
+      }
+    ]
   const gone = yield* Effect.filter(
     // A project's folder, a session's and those right in one.
     A.filter(entries.value, (entry) => !Str.endsWith(".jsonl")(entry) && partsOf(entry).length <= 3),
@@ -132,7 +136,10 @@ const transcriptsIn = Effect.fn("ClaudeThreads.transcriptsIn")(function* (
   )
   return [
     { folder: projects, listed: Result.succeed(A.filterMap(transcripts, Filter.fromPredicateOption(sessionFileOf))) },
-    ...A.map(gone, (entry) => unread(path.join(projects, entry), "it leads nowhere"))
+    ...A.map(gone, (entry): Listing => ({
+      folder: path.join(projects, entry),
+      listed: Result.fail("it leads nowhere")
+    }))
   ]
 })
 
