@@ -1565,10 +1565,15 @@ export const ImportCommandsOverCatalog = Layer.effect(
     const heldConfirm: ImportCommandsShape["heldConfirm"] = Effect.fn("ImportCommands.heldConfirm")(function* (
       asked
     ): Effect.fn.Return<ConfirmHeld, StorageUnavailable, Scope.Scope> {
-      const waiting = yield* cutOffs.waiting(asked)
-      if (A.isReadonlyArrayEmpty(waiting)) return ConfirmHeld.cases.NotHeld.make({})
-      const cutOff = yield* cutOffs.ofImport(asked)
+      // Asked together, as every read of an open import asks both. The model's record of the confirm answers whenever it
+      // is there: a press stops counting as waiting once its plan has been kept for a day, finished or not. The waiting
+      // presses only decide whether the model's own state has to be read.
+      const { cutOff, waiting } = yield* Effect.all(
+        { cutOff: cutOffs.ofImport(asked), waiting: cutOffs.waiting(asked) },
+        { concurrency: "unbounded" }
+      )
       if (O.isSome(cutOff)) return yield* withItsPlan(cutOff.value)
+      if (A.isReadonlyArrayEmpty(waiting)) return ConfirmHeld.cases.NotHeld.make({})
       const headers = yield* carriedNow
       // The model may have refused the press, which leaves its plan staged: only its own state says a confirm stands.
       // Where that read fails, nobody knows whether it does, and the request fails, to be tried again.

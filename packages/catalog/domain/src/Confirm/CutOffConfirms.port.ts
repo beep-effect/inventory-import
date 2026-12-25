@@ -27,7 +27,8 @@ import type { CutOffConfirm } from "./values/CutOffConfirm.value.ts"
 export interface CutOffConfirmsShape {
   /**
    * The presses of one import staged for the model and settled neither way in today's tables: no confirm stored and no
-   * failure said. The model may have refused such a press, so this alone does not say a confirm stands.
+   * failure said. The model may have refused such a press, so this alone does not say a confirm stands. Nor does none
+   * say that none stands: a press is no longer among these once its plan was kept for good.
    */
   readonly waiting: (asked: {
     readonly organizationId: OrganizationId
@@ -38,8 +39,14 @@ export interface CutOffConfirmsShape {
     readonly organizationId: OrganizationId
     readonly importId: ImportId
   }) => Effect.Effect<O.Option<CutOffConfirm>, StorageUnavailable>
-  /** The cut-off confirms of every organization recorded at or before `at`, newest first, one bounded page. */
-  readonly before: (at: DateTime.Utc) => Effect.Effect<ReadonlyArray<CutOffConfirm>, StorageUnavailable>
+  /** How many cut-off confirms of every organization were recorded at or before `at`. */
+  readonly countBefore: (at: DateTime.Utc) => Effect.Effect<number, StorageUnavailable>
+  /** Those confirms, the longest waiting first: at most `take` of them, after the first `skip`. */
+  readonly before: (asked: {
+    readonly at: DateTime.Utc
+    readonly skip: number
+    readonly take: number
+  }) => Effect.Effect<ReadonlyArray<CutOffConfirm>, StorageUnavailable>
 }
 
 /**

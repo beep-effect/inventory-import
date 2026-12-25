@@ -23,6 +23,7 @@ import type { CutOffConfirm } from "./values/CutOffConfirm.value.ts"
 export const CutOffConfirmsNone: Layer.Layer<CutOffConfirms> = Layer.sync(CutOffConfirms, () => {
   const waiting: CutOffConfirmsShape["waiting"] = () => Effect.succeed(A.empty<ConfirmId>())
   const ofImport: CutOffConfirmsShape["ofImport"] = () => Effect.succeedNone
+  const countBefore: CutOffConfirmsShape["countBefore"] = () => Effect.succeed(0)
   const before: CutOffConfirmsShape["before"] = () => Effect.succeed(A.empty<CutOffConfirm>())
-  return CutOffConfirms.of({ waiting, ofImport, before })
+  return CutOffConfirms.of({ waiting, ofImport, countBefore, before })
 })

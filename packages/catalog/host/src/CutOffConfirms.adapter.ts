@@ -9,6 +9,7 @@
 
 import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -17,7 +18,7 @@ import * as S from "effect/Schema"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import type { SQL } from "drizzle-orm"
-import { and, desc, eq, isNull, lte, sql } from "drizzle-orm"
+import { and, asc, desc, eq, isNull, lte, sql } from "drizzle-orm"
 
 import type { D1 } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
@@ -50,8 +51,11 @@ class PressWaiting extends S.Opaque<PressWaiting, { readonly brand: unique symbo
   )
 ) {}
 
-/** The most cut-off confirms one run of the schedule is given: the next run is given the rest. */
-const mostFound = 100
+class CutOffPage extends S.Opaque<CutOffPage, { readonly brand: unique symbol }>()(
+  S.Struct({ at: CutOffConfirm.fields.confirmedAt, skip: S.Int, take: S.Int }).pipe(
+    $I.annotate("CutOffPage", { description: "Some of the confirms cut off by a moment, the longest waiting first" })
+  )
+) {}
 
 // True while today's tables hold neither the press's confirm nor the line saying it failed.
 const settledNeitherWay = (press: {
@@ -92,9 +96,28 @@ export const CutOffConfirmsD1: Layer.Layer<CutOffConfirms, never, D1Client.D1Cli
         )
     })
 
-    // The cut-off confirms among the ones `asked` narrows to, newest first: the model holds the import imported by this
-    // confirm and not taken back, and today's draft is still open.
-    const cutOffAmong = (asked: SQL | undefined) =>
+    // The model's record of a confirm of the draft's import.
+    const ofTheDraft = and(
+      eq(importBatchRow.organizationId, importDraft.organizationId),
+      eq(importBatchRow.importId, importDraft.id)
+    )
+    // A cut-off confirm among the ones `asked` narrows to: the model holds the import imported by this confirm and not
+    // taken back, and today's draft is still open.
+    const cutOff = (asked: SQL | undefined) =>
+      and(
+        asked,
+        eq(importDraft.status, "Open"),
+        eq(importDraft.draftStanding, "Imported"),
+        isNull(importBatchRow.takeBackId),
+        settledNeitherWay({ organizationId: importBatchRow.organizationId, id: importBatchRow.id })
+      )
+
+    const cutOffAmong = (among: {
+      readonly asked: SQL | undefined
+      readonly order: SQL
+      readonly skip: number
+      readonly take: number
+    }) =>
       query((db) =>
         db
           .select({
@@ -109,37 +132,43 @@ export const CutOffConfirmsD1: Layer.Layer<CutOffConfirms, never, D1Client.D1Cli
             revision: importDraft.revision
           })
           .from(importDraft)
-          .innerJoin(
-            importBatchRow,
-            and(
-              eq(importBatchRow.organizationId, importDraft.organizationId),
-              eq(importBatchRow.importId, importDraft.id)
-            )
-          )
-          .where(
-            and(
-              asked,
-              eq(importDraft.status, "Open"),
-              eq(importDraft.draftStanding, "Imported"),
-              isNull(importBatchRow.takeBackId),
-              settledNeitherWay({ organizationId: importBatchRow.organizationId, id: importBatchRow.id })
-            )
-          )
-          .orderBy(desc(importBatchRow.confirmedAt), importBatchRow.id)
-          .limit(mostFound)
+          .innerJoin(importBatchRow, ofTheDraft)
+          .where(cutOff(among.asked))
+          .orderBy(among.order, importBatchRow.id)
+          .limit(among.take)
+          .offset(among.skip)
       )
 
     const findOfImport = SqlSchema.findOneOption({
       Request: CutOffAsked,
       Result: CutOffConfirm,
       execute: ({ organizationId, importId }) =>
-        cutOffAmong(and(eq(importDraft.organizationId, organizationId), eq(importDraft.id, importId)))
+        cutOffAmong({
+          asked: and(eq(importDraft.organizationId, organizationId), eq(importDraft.id, importId)),
+          order: desc(importBatchRow.confirmedAt),
+          skip: 0,
+          take: 1
+        })
+    })
+
+    const countOf = SqlSchema.findOne({
+      Request: CutOffConfirm.fields.confirmedAt,
+      Result: S.Struct({ n: S.Int }),
+      execute: (at) =>
+        query((db) =>
+          db
+            .select({ n: sql<number>`COUNT(*)` })
+            .from(importDraft)
+            .innerJoin(importBatchRow, ofTheDraft)
+            .where(cutOff(lte(importBatchRow.confirmedAt, at)))
+        )
     })
 
     const findBefore = SqlSchema.findAll({
-      Request: CutOffConfirm.fields.confirmedAt,
+      Request: CutOffPage,
       Result: CutOffConfirm,
-      execute: (at) => cutOffAmong(lte(importBatchRow.confirmedAt, at))
+      execute: ({ at, skip, take }) =>
+        cutOffAmong({ asked: lte(importBatchRow.confirmedAt, at), order: asc(importBatchRow.confirmedAt), skip, take })
     })
 
     const waiting: CutOffConfirmsShape["waiting"] = Effect.fn("CutOffConfirms.waiting")(
@@ -158,12 +187,20 @@ export const CutOffConfirmsD1: Layer.Layer<CutOffConfirms, never, D1Client.D1Cli
     )
 
     const before: CutOffConfirmsShape["before"] = Effect.fn("CutOffConfirms.before")(
-      function* (at: DateTime.Utc): Effect.fn.Return<ReadonlyArray<CutOffConfirm>, S.SchemaError | D1Error> {
-        return yield* findBefore(at)
+      function* (asked): Effect.fn.Return<ReadonlyArray<CutOffConfirm>, S.SchemaError | D1Error> {
+        return yield* findBefore(CutOffPage.make(asked))
       },
       storageRefused({ step: "CutOffConfirms.before", during: "Read" })
     )
 
-    return CutOffConfirms.of({ waiting, ofImport, before })
+    const countBefore: CutOffConfirmsShape["countBefore"] = Effect.fn("CutOffConfirms.countBefore")(
+      function* (at: DateTime.Utc): Effect.fn.Return<number, S.SchemaError | D1Error | Cause.NoSuchElementError> {
+        const counted = yield* countOf(at)
+        return counted.n
+      },
+      storageRefused({ step: "CutOffConfirms.countBefore", during: "Read" })
+    )
+
+    return CutOffConfirms.of({ waiting, ofImport, countBefore, before })
   })
 ).pipe(Layer.provide(Drizzle.layer))

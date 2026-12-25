@@ -1,8 +1,9 @@
 /**
  * Activity reads the catalog model's confirm lines beside today's trail, on the real handlers, the catalog's model and
  * a fresh D1: a confirm the model took is said once, by the model's line, and today's confirm writes none; an import
- * the model has no record of keeps today's line; a recorded take-back shows its model line unless D1 already wrote one; a press whose D1 write was refused shows its failure line and no model line; and a page of both keeps the
- * newest 500 in order. The one thing not to break: every confirm and take-back is said once, and only once D1 holds it.
+ * the model has no record of keeps today's line; a recorded take-back shows its model line unless D1 already wrote one;
+ * a press whose D1 write was refused is said once, by the model's line, once the import is finished; a press once said to
+ * have failed shows that line and no model line; and a page of both keeps the newest 500 in order. The one thing not to break: every confirm and take-back is said once, and only once D1 holds it.
  *
  * @packageDocumentation
  */
@@ -32,7 +33,7 @@ import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Activity } from "@inventory/kernel/Activity"
-import { StorageUnavailable } from "@inventory/kernel/Storage"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -44,6 +45,7 @@ import { stage } from "./support/files.ts"
 import { marcus as marcusMember } from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, statusOf } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
+import { toldFailed } from "./support/toldFailed.ts"
 import { trailHolding } from "./support/trail.ts"
 import { stagedBeforeTheModel, upload } from "./support/upload.ts"
 
@@ -209,33 +211,74 @@ layer(TypedApp)("a confirm, then a take-back, both taken by the model", (it) => 
   )
 })
 
-layer(TypedApp)("a confirm the model took whose D1 write is refused", (it) => {
+/**
+ * `fileName` staged and pressed by Marcus while D1 refuses the insert of its items: the model takes the press, nothing
+ * of it is in D1, and D1 writes again afterwards. Answers the page's client, the import and the press.
+ */
+const pressedAndRefused = Effect.fn("test.pressedAndRefused")(function* (fileName: string): Effect.fn.Return<
+  { readonly client: TestClient; readonly staged: ImportView; readonly payload: ConfirmRequest },
+  Failure,
+  // literal-case: HttpApi group names.
+  TestApiNeeds<"activity" | "imports"> | SqlClient.SqlClient
+> {
+  const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
+  const sql = yield* SqlClient.SqlClient
+  const marcus = as("mem_marcus")
+  const table = yield* stage(new File([clean], fileName))
+  const staged = yield* upload({ client, table }).pipe(marcus)
+  const payload = confirmOf(staged)
+  yield* sql`CREATE TRIGGER confirm_refused BEFORE INSERT ON item
+    BEGIN SELECT RAISE(ABORT, 'the test refuses the insert'); END`
+  const answered = yield* client.imports.commit({ params: { id: staged.id }, payload }).pipe(marcus)
+  yield* sql`DROP TRIGGER confirm_refused`
+  expect([answered.status, O.isNone(answered.result)]).toEqual(["Imported", true])
+  return { client, staged, payload }
+})
+
+// decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
+layer(TypedApp, { buildPerTest: true })("a confirm the model took whose D1 write is refused", (it) => {
   it.effect(
-    "shows its failure line and no model line; the next press shows one",
+    "is said once, by the model's line, and never as failed",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Failure,
       // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports"> | Models | SqlClient.SqlClient
     > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
-      const sql = yield* SqlClient.SqlClient
+      const { client, staged } = yield* pressedAndRefused("finished.csv")
       const marcus = as("mem_marcus")
-      const table = yield* stage(new File([clean], "refused.csv"))
-      const staged = yield* upload({ client, table }).pipe(marcus)
-      // D1 refuses the batch's insert of the items: nothing of the confirm is stored.
-      yield* sql`CREATE TRIGGER confirm_refused BEFORE INSERT ON item
-        BEGIN SELECT RAISE(ABORT, 'the test refuses the insert'); END`
-      const refusedPress = confirmOf(staged)
-      const refused = yield* client.imports
-        .commit({ params: { id: staged.id }, payload: refusedPress })
-        .pipe(marcus, Effect.flip)
-      expect(StorageUnavailable.is(refused)).toBe(true)
-      yield* sql`DROP TRIGGER confirm_refused`
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      // The next read of the import finishes it, and Activity then says it.
+      const finished = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
+      const result = yield* Effect.fromOption(finished.result)
+      expect([finished.status, result.created]).toEqual(["Imported", 25])
+      const trail = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) => A.some(lines, importedFrom("finished.csv"))
+      })
+      expect(A.filter(trail, importedFrom("finished.csv")).length).toBe(1)
+      expect(A.filter(trail, (line) => line.action === "ImportFailed")).toEqual([])
+      const own = yield* ownLines({ actions: ["Imported", "ImportedItems"], fileName: "finished.csv" })
+      expect(own).toBe(0)
+    })
+  )
+
+  it.effect(
+    "once said to have failed, shows that line and no model line; the next press shows one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Failure,
+      // literal-case: HttpApi group names.
+      TestApiNeeds<"activity" | "imports"> | Models | ImportStore | SqlClient.SqlClient
+    > {
+      const sql = yield* SqlClient.SqlClient
+      const { client, staged, payload } = yield* pressedAndRefused("refused.csv")
+      const marcus = as("mem_marcus")
+      yield* toldFailed({ id: staged.id, confirm: payload.commandId, member: marcusMember })
       // A line naming the refused press, as the model writes one for a press it took.
       yield* sql`INSERT INTO importLineRow (organizationId, id, actorId, actorName, action, detail, createdAt, fact,
         pressId) VALUES ('org_prairie', '00000000-0000-4000-9000-000000000001', 'mem_marcus', 'Marcus Oyelaran',
-        'ImportedItems', 'refused.csv: the refused press', '2030-01-01T00:00:00.000Z', NULL, ${refusedPress.commandId})`
+        'ImportedItems', 'refused.csv: the refused press', '2030-01-01T00:00:00.000Z', NULL, ${payload.commandId})`
       const afterRefusal = yield* client.activity.recent().pipe(marcus)
       expect(
         A.map(

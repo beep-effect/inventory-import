@@ -158,7 +158,10 @@ can do about it.
   after the failed write and on its own (`ImportStore.failed`), so the write's rollback cannot take it along, and only
   while nothing the attempt sent is stored, checked in the same statement: a batch is all or nothing, but its answer
   is decoded after it ran, so a write can die after it landed, and then its own "Imported items" line says what it
-  did. The failure still goes to the person and the log as it was; an entry that cannot be written is logged at Warn
-  and never replaces it. Check: `apps/inventory/test/server/FailedWrites.slow.test.ts` breaks a confirm's and a
-  take-back's D1 batch part-way, and one after it landed; `packages/catalog/domain/test/FailedWrites.test.ts` the
+  did. A confirm the app had accepted before the write failed leaves no entry (Benjamin, 2026-12-25): it is finished
+  for the person and answered as the import it makes, and only the log says that its request failed. Any other failure
+  still goes to the person and the log as it was; an entry that cannot be written is logged at Warn and never replaces
+  it. Check: `apps/inventory/test/server/FailedWrites.slow.test.ts` breaks a confirm's and a take-back's D1 batch
+  part-way, and one after it landed; `apps/inventory/test/server/WorkerFaults.slow.test.ts` fails a confirm before it was
+  accepted; `packages/catalog/domain/test/FailedWrites.test.ts` the
   same over the twins, with a refusal and an entry that cannot be written.

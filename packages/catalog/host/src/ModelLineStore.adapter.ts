@@ -1,7 +1,7 @@
 /**
  * Reads Activity's confirm and take-back lines from `importLineRow`, where `ImportBatches` keeps them, each once today's tables hold
  * its press, and names the `activity` lines they stand in for. The memory store reads the twin's lines. The one thing
- * not to break: a press whose D1 write was refused shows no model line, and every press shows one line.
+ * not to break: a press shows no model line while D1 does not hold it, and never more than one line.
  *
  * **Details**
  *
@@ -10,8 +10,10 @@
  * decision: 2026-12-10-a-take-back-s-activity-line-stays-d1-s-until-edititem
  *
  * A model line names its press (`pressId`): the confirm's batch id, or the take-back's command id. It is read once
- * `importBatch` holds that press, so a confirm or take-back the model took and D1 then refused shows its failure line
- * and no model line; removing an import preserves committed lines into `activity` before erasing `importBatch`.
+ * `importBatch` holds that press. A confirm the model took and D1 then refused therefore shows no line until it is
+ * finished, and then the model's. A take-back D1 refused shows its failure line and no model line, as does a confirm
+ * that was once said to have failed. Removing an import preserves committed lines into `activity` before erasing
+ * `importBatch`.
  * A take-back keeps any original D1 line. Only confirms can stand in for an older line.
  *
  * **Gotchas**
