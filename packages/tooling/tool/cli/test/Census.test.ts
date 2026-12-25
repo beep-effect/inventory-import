@@ -29,6 +29,7 @@ import {
   censusOf,
   firstAttempts,
   halves,
+  notStarted,
   percentile,
   runListingCap,
   spanFits,
@@ -248,10 +249,10 @@ describe("the census", () => {
     expect(O.flatMap(laws, (tally) => secondsOf(tally.work.p50))).toEqual(O.some(480))
     expect(O.flatMap(laws, (tally) => secondsOf(tally.work.p95))).toEqual(O.some(600))
     const skipped = A.findFirst(found.jobs, (tally) => tally.name === "Two reviewers on one draft")
-    expect(O.map(skipped, (tally) => [tally.runs, tally.leftOut])).toEqual(O.some([1, 1]))
+    expect(O.map(skipped, (tally) => [tally.runs, tally.leftOut, tally.skipped])).toEqual(O.some([1, 1, 1]))
     expect(O.flatMap(skipped, (tally) => tally.work.p95)).toEqual(O.none())
     const cancelled = A.findFirst(found.jobs, (tally) => tally.event === "push" && tally.name === "The root laws")
-    expect(O.map(cancelled, (tally) => [tally.runs, tally.leftOut])).toEqual(O.some([1, 1]))
+    expect(O.map(cancelled, (tally) => [tally.runs, tally.leftOut, tally.skipped])).toEqual(O.some([1, 1, 0]))
   })
 
   it("prints jobs by name within each event", () => {
@@ -387,6 +388,18 @@ const dayOf = (input: { readonly merges: ReadonlyArray<number>; readonly answere
   return { reads, listed: A.map(reads, (read) => read.run) }
 }
 
+// The same day, each merge group's run holding these jobs too.
+const besideMerges =
+  (day: ReturnType<typeof dayOf>) =>
+  (jobsOf: (index: number) => ReadonlyArray<WorkflowJob>): ReturnType<typeof dayOf> => ({
+    listed: day.listed,
+    reads: A.map(day.reads, (read) =>
+      read.run.event === "merge_group"
+        ? RunRead.make({ run: read.run, jobs: [...read.jobs, ...jobsOf(read.run.id % 1000)] })
+        : read
+    )
+  })
+
 describe("the ceiling on a job's work", () => {
   const problems = (day: ReturnType<typeof dayOf>) =>
     ceilingProblems({ census: censusOf({ workflow: "ci.yml", span, ...day }), ceiling: Duration.seconds(300) })
@@ -406,8 +419,45 @@ describe("the ceiling on a job's work", () => {
     expect(problems(dayOf({ merges: [], answered: answeredFloor - 1 }))).toEqual([
       "pull_request: 19 answered runs in this window; a p95 needs 20.",
       "merge_group: 0 answered runs in this window; a p95 needs 20.",
-      "push: 19 answered runs in this window; a p95 needs 20."
+      "push: 19 answered runs in this window; a p95 needs 20.",
+      "pull_request: The root laws was measured in 19 of the 19 runs that started it; a p95 needs 20.",
+      "push: The root laws was measured in 19 of the 19 runs that started it; a p95 needs 20."
     ])
+  })
+
+  const whole = dayOf({ merges: merges([]), answered: answeredFloor })
+  const took = (name: string) => jobOf({ name, started: "2026-12-01T01:00:00Z", completed: "2026-12-01T01:01:00Z" })
+  const notStartedOn = (day: ReturnType<typeof dayOf>) => notStarted(censusOf({ workflow: "ci.yml", span, ...day }))
+
+  it("names a job measured too few times, on an event with enough answered runs", () => {
+    const thin = besideMerges(whole)((index) => (index < 3 ? [took("Fleet / The reasoner")] : A.empty()))
+    expect(problems(thin)).toEqual([
+      "merge_group: The reasoner was measured in 3 of the 3 runs that started it; a p95 needs 20."
+    ])
+  })
+
+  it("names a job that ran every time and never gave its times", () => {
+    const untimed = besideMerges(whole)(() => [jobOf({ name: "Fleet / The reasoner" })])
+    expect(problems(untimed)).toEqual([
+      "merge_group: The reasoner was measured in 0 of the 20 runs that started it; a p95 needs 20."
+    ])
+    expect(notStartedOn(untimed)).toEqual([])
+  })
+
+  it("does not judge a job the event only skipped, and lists it", () => {
+    const skipped = besideMerges(whole)(() => [jobOf({ name: "Fleet / Preview", conclusion: "skipped" })])
+    expect(problems(skipped)).toEqual([])
+    expect(notStartedOn(skipped)).toEqual(["merge_group: not started in this window, so not judged: Preview."])
+    expect(notStartedOn(whole)).toEqual([])
+  })
+
+  it("counts a job over every runner that held it, however the plan packed it", () => {
+    const packed = besideMerges(whole)((index) =>
+      index % 2 === 0
+        ? [took("Fleet / The model's proofs + The search of the model")]
+        : [took("Fleet / The model's proofs"), took("Fleet / The search of the model")]
+    )
+    expect(problems(packed)).toEqual([])
   })
 })
 
@@ -442,7 +492,9 @@ layer(TestConsole.layer)("the ceiling through the command's program", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, CheckFailed | RepoError | void> {
       yield* judged(twenty(299))(O.none())
       const passed = yield* TestConsole.logLines
-      expect(A.last(passed)).toEqual(O.some("Every job's work is at or under 300 s at p95 on each event."))
+      expect(A.last(passed)).toEqual(
+        O.some("Every job's work is at or under 300 s at p95 on each event that starts it.")
+      )
       const failed = yield* O.none().pipe(judged(twenty(420)), Effect.flip)
       expect(CheckFailed.is(failed)).toBe(true)
       const said = yield* TestConsole.errorLines

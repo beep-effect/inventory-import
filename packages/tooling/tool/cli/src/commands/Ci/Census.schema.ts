@@ -491,7 +491,8 @@ export declare namespace EventTally {
  *
  * The wait is a job's `started_at` less its `created_at`, the time it waited for a runner; the work is its
  * `completed_at` less its `started_at`. Both are measured over the jobs that were neither cancelled nor skipped and
- * have both times; the others are counted in `leftOut`.
+ * have both times; the others are counted in `leftOut`. A skipped job was asked nothing on that run, so `skipped` counts
+ * those apart: a job skipped in every run of an event was never started by it.
  *
  * @see {@link JobTally.Encoded} for fields such as `event` and `name`
  * @see {@link WorkflowJob} for the job counted in this tally
@@ -503,6 +504,7 @@ export class JobTally extends S.Opaque<JobTally, { readonly brand: unique symbol
     name: S.String.pipe(S.annotateKey({ description: "The job's name" })),
     runs: count("How many runs held the job"),
     leftOut: count("How many of those were cancelled, skipped or never ran, left out of the percentiles"),
+    skipped: count("How many of those left out were skipped, so the run never started the job"),
     wait: Spread,
     work: Spread
   }).pipe($I.annotate("JobTally", { description: "A job's wait and work on one event" }))
@@ -520,6 +522,7 @@ export declare namespace JobTally {
     readonly name: string
     readonly runs: number
     readonly leftOut: number
+    readonly skipped: number
     readonly wait: Spread.Encoded
     readonly work: Spread.Encoded
   }

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4a59922f399a86a46a3c30badb23034118ffa22a733d678aff1fee3de64c7c30",
+  "review_key": "similar-code:review:v1:7db1c55d51cff479d253a695e8adcc85017b9adf9806514dc680a1f6a7978f6e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both tally one event's runs for the census. jobTallies groups every job by its name and gives each a wait, a work time and counts of runs left out and skipped, over jobs neither cancelled nor skipped. answerTally follows one required name and times it from the run being made to its answer, over jobs that ended in success or failure. The times and the runs counted differ."
+}
