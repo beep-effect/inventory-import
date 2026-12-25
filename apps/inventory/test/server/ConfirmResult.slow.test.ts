@@ -20,6 +20,7 @@
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as O from "effect/Option"
@@ -347,13 +348,22 @@ layer(testAppOn(replayed.models))("a run of the item writer that is started agai
       const table = yield* stage(new File([messy], "items_messy.csv"))
       const staged = yield* delivering(upload({ client, table }).pipe(as("mem_marcus")))
       yield* confirm({ client, staged })
-      const sentTimes = (times: number) => Effect.map(replayed.resent, (sent) => sent.length >= times)
-      yield* delivering(tick.pipe(Effect.andThen(sentTimes(1)), Effect.repeat({ until: Boolean })))
-      yield* TestClock.adjust("1 second").pipe(
-        Effect.andThen(tick),
-        Effect.andThen(sentTimes(4)),
-        Effect.repeat({ until: Boolean, times: 1000 })
-      )
+      // The lost command's sends once it went out `times` times, or after 2000 steps of the clock.
+      const sentTimes = ({ times, step }: { readonly times: number; readonly step: Duration.Input }) =>
+        TestClock.adjust(step).pipe(
+          Effect.andThen(tick),
+          Effect.andThen(replayed.resent),
+          Effect.repeat({ until: (sent) => sent.length >= times, times: 2000 }),
+          Effect.map((sent) => sent.length)
+        )
+      const first = yield* sentTimes({ times: 1, step: "25 millis" })
+      const third = yield* sentTimes({ times: 3, step: "1 second" })
+      const readsBefore = yield* replayed.planReads
+      const fourth = yield* sentTimes({ times: 4, step: "1 second" })
+      const readsAfter = yield* replayed.planReads
+      expect([first, third, fourth]).toEqual([1, 3, 4])
+      // The run was started again before the fourth try: it read the confirm's plan once more.
+      expect(readsAfter - readsBefore).toBe(1)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
 
       // The lost command went out four times under one id. The first piece was finished before it: the replay sent

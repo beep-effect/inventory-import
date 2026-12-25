@@ -374,8 +374,8 @@ Four are left out. The search stops a policy at the first thing it cannot read, 
 | `SuggestionDeadline` | It encodes the pass's outcome | `SuggestionDeadline.story.test.ts` |
 | `TellTheChannel` | It asks `SessionLookup`, a service the search has no value for | `TellTheChannel.story.test.ts` |
 
-An answer to the aggregate read alone brings neither writer into the search. It was tried with a patched explorer that
-answers the state its sequence holds: `SuggestOnAsk` then stops where it starts its saga, `SuggestionPass` stops at
+An answer to the aggregate read alone brings neither writer into the search. It was tried at depth 3 on 2026-12-24, with
+an explorer patched to answer the state its sequence holds: `SuggestOnAsk` then stops where it starts its saga, `SuggestionPass` stops at
 `DraftStore`, and `WriteOnConfirm` stops at the id as before. The library would also have to answer a model's own
 ports, as it answers an external system.
 
