@@ -20,9 +20,10 @@ import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
@@ -39,24 +40,43 @@ import type {
 } from "@beep/agent-record/AgentRecordTool"
 import { RebuildStopped, RefusalsStopped } from "@beep/agent-record/AgentRecordTool"
 import { projectFolder } from "@beep/agent-record/ClaudeCodeReader"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { agentsCaptureCommand } from "../src/Agents.command.ts"
 import { readReference } from "../src/OnePassword.task.ts"
 import { refusedCommand } from "../src/Refused.command.ts"
-import { heldUntil, refusesEvidence, refusesFile } from "../src/RefusedSessions.rules.ts"
-import type { RefusedSessions } from "../src/RefusedSessions.schema.ts"
-import { heldRefusals, pullRefusals } from "../src/RefusedSessions.task.ts"
+import type { RefusalChange } from "../src/RefusedSessions.rules.ts"
+import { heldUntil, refusesEvidence, refusesFile, withChange } from "../src/RefusedSessions.rules.ts"
+import { RefusedSession, RefusedSessions } from "../src/RefusedSessions.schema.ts"
+import { heldRefusals, pullRefusals, writeRefusals } from "../src/RefusedSessions.task.ts"
 import { unheldStore } from "../src/SharedRebuild.task.ts"
 import { withLines } from "./support/Lines.fixture.ts"
-import { effectfulSpawner, saidFailure } from "./support/Processes.fixture.ts"
-import { listOn, listReference, refusedList, refusedSession, refusedText } from "./support/Refused.fixture.ts"
+import { printed as answered, effectfulSpawner, saidFailure } from "./support/Processes.fixture.ts"
+import type { OpCommand } from "./support/Refused.fixture.ts"
+import {
+  editsList,
+  itemText,
+  listOn,
+  listReference,
+  opOver,
+  refusedList,
+  refusedSession,
+  refusedText
+} from "./support/Refused.fixture.ts"
 
 const url = "https://record.example.test"
 const other = "https://other.example.test"
 const setUpArgs = ["--worker", url, "--reference", listReference]
 const unread = RefusalsStopped.make({ reason: "The list of erased sessions could not be read from 1Password." })
 
+const unwritten = RefusalsStopped.make({
+  reason: "The list of erased sessions could not be written to 1Password and read back."
+})
+
 const idsOf = (list: Pick<RefusedSessions, "entries">) => A.map(list.entries, (entry) => entry.sessionId)
+
+/** A stand-in for the `op` command. */
+type Op = ReturnType<typeof opOver>
 
 /** The commands and tasks at work in one home folder, over one 1Password field. */
 const machineAt = ({ home, field }: { readonly home: string; readonly field: Ref.Ref<O.Option<string>> }) => {
@@ -69,6 +89,13 @@ const machineAt = ({ home, field }: { readonly home: string; readonly field: Ref
       Command.runWith(refusedCommand, { version: "0.0.0" })(args).pipe(listOn(field), atHome),
     captured: Command.runWith(agentsCaptureCommand, { version: "0.0.0" })([]).pipe(atHome),
     pulled: pullRefusals(url).pipe(Effect.map(O.map(idsOf)), listOn(field), atHome),
+    /** Write a change through the stand-in for `op`, or through the one a test gives. */
+    written: ({ change, op = opOver(field) }: { readonly change: RefusalChange; readonly op?: Op }) =>
+      writeRefusals({ url, change }).pipe(
+        Effect.map(O.map(idsOf)),
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, effectfulSpawner(op)),
+        atHome
+      ),
     unheld: unheldStore(url).pipe(Effect.flatten, listOn(field), atHome),
     held: (from: string) => heldRefusals(from).pipe(Effect.map(O.map((copy) => idsOf(copy.list))), atHome)
   }
@@ -85,6 +112,32 @@ const setUp = Effect.fnUntraced(function* (): Effect.fn.Return<
   const first = yield* refusedText({ entries: [refusedSession({ sessionId: "first" })] })
   const field = yield* Ref.make(O.some(first))
   return machineAt({ home, field })
+})
+
+/** An erase that refuses the sessions given, and holds until `ends` hours from now while `ends` is given. */
+const changeOf = Effect.fnUntraced(function* (input: {
+  readonly ids: ReadonlyArray<string>
+  readonly ends?: number
+}): Effect.fn.Return<RefusalChange, S.SchemaError> {
+  const now = yield* DateTime.now
+  const entries = yield* Effect.forEach(
+    input.ids,
+    (sessionId) => S.decodeEffect(RefusedSession)(refusedSession({ sessionId })),
+    { concurrency: 1 }
+  )
+  const hold = O.map(O.fromUndefinedOr(input.ends), (hours) => ({
+    until: DateTime.add(now, { hours }),
+    enough: DateTime.add(now, { hours: 1 })
+  }))
+  return { id: "this-erase", entries, hold }
+})
+
+/** The commands that a stand-in for `op` got, beside the stand-in itself. */
+const watched = Effect.fnUntraced(function* (
+  op: Op
+): Effect.fn.Return<{ readonly seen: Ref.Ref<ReadonlyArray<OpCommand>>; readonly op: Op }> {
+  const seen = yield* Ref.make<ReadonlyArray<OpCommand>>([])
+  return { seen, op: (command) => Ref.update(seen, A.append(command)).pipe(Effect.andThen(op(command))) }
 })
 
 type Stops =
@@ -202,6 +255,141 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
       yield* machine.refused(setUpArgs)
       const repaired = yield* machine.held(url)
       assertSome(repaired, ["again"])
+    })
+  )
+
+  it.effect(
+    "changes only its own hold, keeps every entry with its first time, and drops a hold a day after it ended",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const now = DateTime.makeUnsafe("2031-02-02T00:00:00.000Z")
+      const later = { ...refusedSession({ sessionId: "first" }), refusedAt: "2031-02-01T00:00:00.000Z" }
+      const read = yield* S.decodeEffect(RefusedSessions)({
+        writtenAt: "2031-01-01T00:00:00.000Z",
+        holds: [
+          { id: "this-erase", until: "2031-02-02T00:10:00.000Z" },
+          { id: "at-work", until: "2031-02-02T01:00:00.000Z" },
+          { id: "just-ended", until: "2031-02-01T00:00:01.000Z" },
+          { id: "long-ended", until: "2031-02-01T00:00:00.000Z" }
+        ],
+        entries: [refusedSession({ sessionId: "first" })]
+      })
+      const known = yield* refusedList({ entries: [refusedSession({ sessionId: "known" })] })
+      const entries = yield* Effect.forEach(
+        [later, refusedSession({ sessionId: "new" })],
+        (entry) => S.decodeEffect(RefusedSession)(entry),
+        {
+          concurrency: 1
+        }
+      )
+      const until = DateTime.add(now, { hours: 2 })
+      const change = { id: "this-erase", entries, hold: O.some({ until, enough: until }) }
+      const list = withChange({ read, known, change, now })
+      const holds = (of: RefusedSessions) => A.map(of.holds, ({ id }) => id)
+      deepStrictEqual(holds(list), ["at-work", "just-ended", "this-erase"])
+      assertSome(heldUntil({ list, now }), until)
+      deepStrictEqual(A.sort(idsOf(list), Str.Order), ["first", "known", "new"])
+      const first = A.findFirst(list.entries, ({ sessionId }) => sessionId === "first")
+      assertSome(
+        O.map(first, ({ refusedAt }) => DateTime.formatIso(refusedAt)),
+        "2031-01-01T00:00:00.000Z"
+      )
+      const lifted = withChange({ read: list, known, change: Struct.assign(change, { hold: O.none() }), now })
+      deepStrictEqual(holds(lifted), ["at-work", "just-ended"])
+    })
+  )
+
+  it.effect(
+    "writes an erase's change on standard input alone, and leaves the item's other fields as they were",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Services> {
+      const machine = yield* setUp()
+      const change = yield* changeOf({ ids: ["second"], ends: 2 })
+      const nowhere = yield* machine.written({ change })
+      assertNone(nowhere)
+      yield* machine.refused(setUpArgs)
+      const { seen, op } = yield* machine.field.pipe(opOver, watched)
+      const ids = yield* machine.written({ change, op })
+      assertSome(ids, ["second", "first"])
+      const here = yield* machine.held(url)
+      assertSome(here, ["second", "first"])
+      const commands = yield* Ref.get(seen)
+      const [edit, ...more] = A.filter(commands, editsList)
+      strictEqual(more.length, 0)
+      const list = yield* machine.field.pipe(Ref.get, Effect.map(O.getOrElse(() => "")))
+      const expected = yield* itemText({ list }).pipe(Effect.flatMap(UnknownValue.FromJson.decodeEffect))
+      const sent = yield* UnknownValue.FromJson.decodeEffect(edit?.stdin ?? "")
+      deepStrictEqual(sent, expected)
+      const words = A.flatMap(commands, ({ args }) => args)
+      assertTrue(!A.some(words, (word) => Str.includes("second")(word) || Str.includes("first")(word)))
+    })
+  )
+
+  it.effect(
+    "writes a hold again only when under an hour of it is left",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Services> {
+      const machine = yield* setUp()
+      yield* machine.refused(setUpArgs)
+      const { seen, op } = yield* machine.field.pipe(opOver, watched)
+      const edits = Ref.get(seen).pipe(Effect.map((commands) => A.filter(commands, editsList).length))
+      const hold = changeOf({ ids: [], ends: 2 }).pipe(
+        Effect.flatMap((change) => machine.written({ change, op })),
+        Effect.andThen(edits)
+      )
+      const first = yield* hold
+      yield* TestClock.adjust("30 minutes")
+      const early = yield* hold
+      yield* TestClock.adjust("1 hour")
+      const late = yield* hold
+      deepStrictEqual([first, early, late], [1, 1, 2])
+      const lifted = yield* changeOf({ ids: [] })
+      yield* machine.written({ change: lifted, op })
+      yield* machine.unheld
+    })
+  )
+
+  it.effect(
+    "keeps another machine's entry that lands while it writes, and writes one that only this machine knew",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Services> {
+      const machine = yield* setUp()
+      yield* machine.refused(setUpArgs)
+      const elsewhere = yield* refusedText({ entries: [refusedSession({ sessionId: "elsewhere" })] })
+      const landed = yield* Ref.make(false)
+      const op = opOver(machine.field)
+      const change = yield* changeOf({ ids: ["second"] })
+      const interrupted = Effect.fnUntraced(function* (
+        command: OpCommand
+      ): Effect.fn.Return<Effect.Success<ReturnType<Op>>> {
+        const lands = A.contains(command.args, "get") && !(yield* Ref.getAndSet(landed, true))
+        if (lands) yield* Ref.set(machine.field, O.some(elsewhere))
+        return yield* op(command)
+      })
+      const ids = yield* machine.written({ change, op: interrupted })
+      assertSome(O.map(ids, A.sort(Str.Order)), ["elsewhere", "first", "second"])
+    })
+  )
+
+  it.effect(
+    "stops after three writes when 1Password says yes and stores nothing, and when two fields hold the list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Services> {
+      const machine = yield* setUp()
+      yield* machine.refused(setUpArgs)
+      const change = yield* changeOf({ ids: ["second"] })
+      const over = opOver(machine.field)
+      const deaf = yield* watched((command) => (editsList(command) ? Effect.succeed(answered("")) : over(command)))
+      const unstored = yield* Effect.result(machine.written({ change, op: deaf.op }))
+      assertFailure(unstored, unwritten)
+      const tries = yield* Ref.get(deaf.seen)
+      strictEqual(A.filter(tries, editsList).length, 3)
+      const list = yield* machine.field.pipe(Ref.get, Effect.map(O.getOrElse(() => "")))
+      const twice = yield* itemText({ list, other: list })
+      const doubled = yield* watched((command) =>
+        A.contains(command.args, "get") ? Effect.succeed(answered(twice)) : over(command)
+      )
+      const unclear = yield* Effect.result(machine.written({ change, op: doubled.op }))
+      assertFailure(unclear, unwritten)
+      const asked = yield* Ref.get(doubled.seen)
+      strictEqual(A.filter(asked, editsList).length, 0)
+      const here = yield* machine.held(url)
+      assertSome(here, ["first"])
     })
   )
 
