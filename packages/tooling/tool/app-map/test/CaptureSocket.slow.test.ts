@@ -83,6 +83,27 @@ const html = HttpServerResponse.html(`<output></output><script>
 </script>`)
 
 layer(NodeServices.layer)("capture WebSocket", (it) => {
+  // Chrome deletes a profile's session cookies shortly after its last window closes. A launch that left no page open
+  // raced that deletion with the cookie a trial added next, and a handshake went out without its session.
+  it.effect(
+    "hands out an owned browser with its blank page open, launched online or offline, so a session cookie is kept",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const opened = (offline: boolean) =>
+        fixtureBrowser({ offline }).pipe(
+          Effect.map(({ context }) => A.map(context.pages(), (page) => page.url())),
+          Effect.scoped
+        )
+      const online = yield* opened(false)
+      expect(online).toEqual(["about:blank"])
+      const offline = yield* opened(true)
+      expect(offline).toEqual(["about:blank"])
+    }),
+    { timeout: 20000 }
+  )
   it.effect(
     "binds subscriptions to their sending document, checks every ancestor and releases the peer",
     Effect.fnUntraced(function* (): Effect.fn.Return<
