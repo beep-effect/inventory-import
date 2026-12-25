@@ -37,7 +37,7 @@ jobs joined by `needs` would say the same with the job written out four times.
 The merge gate reads every job of the night on main and refuses merges on a failed one. A job past its time limit is
 cancelled, and the gate then passes the whole night over. So the report cannot use a red job:
 
-- Every step of the reading jobs may fail (`continue-on-error`) and has its own limit; the limits add up to 16 minutes
+- Every step of the reading jobs may fail (`continue-on-error`) and has its own limit; the limits add up to 17 minutes
   and the job's is 20.
 - `Weekly CI relevance` runs only when a step said it printed the report. Otherwise it is skipped, which shows grey.
 - `Weekly CI relevance is UNFINISHED` runs only on the other nights, and puts an error and a line in the run's summary.
@@ -48,7 +48,9 @@ counts.
 
 A restore of the cache that fails or runs out of its two minutes ends that step's work: it reads and saves nothing, and
 the next step starts from the last good cache. Otherwise a nearly empty cache would be the newest, and every later step
-and night would start from it.
+and night would start from it. The cache action hides a failed download: it logs the error, says no cache was found and succeeds.
+So a step whose restore brought nothing looks for the cache again without downloading it, and works from an empty folder
+only when that finds none. A cache service that answers neither time still looks like a first night.
 
 ## What a night can read
 

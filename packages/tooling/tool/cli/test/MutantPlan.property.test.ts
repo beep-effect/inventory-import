@@ -9,6 +9,7 @@
 import { describe, expect, it, prop } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -16,7 +17,7 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { partOf, partOn } from "../src/commands/Mutants/MutantPlan.rules.ts"
+import { nightOf, partOf, partOn } from "../src/commands/Mutants/MutantPlan.rules.ts"
 import { Holder, JudgeMode, Mutant, Observation, ObservedFile } from "../src/commands/Mutants/Mutants.schema.ts"
 import { generates } from "./support/properties.ts"
 
@@ -82,6 +83,22 @@ prop(
     expect(A.sort(taken, Order.Number)).toEqual(A.range(1, total))
   }
 )
+
+describe("the night a run belongs to", () => {
+  const nightAt = (instant: string) =>
+    DateTime.makeUnsafe(instant).pipe(DateTime.toEpochMillis, Duration.millis, nightOf)
+
+  it.each([
+    { when: "two runs start on one date", first: "2026-12-13T00:19:00Z", second: "2026-12-13T23:55:00Z" },
+    { when: "a date has no run", first: "2026-12-09T23:33:00Z", second: "2026-12-11T01:44:00Z" }
+  ])("is the next one when $when", ({ first, second }) => {
+    expect(nightAt(second)).toBe(nightAt(first) + 1)
+  })
+
+  it("does not change when the run crosses midnight", () => {
+    expect(nightAt("2026-12-14T00:20:00Z")).toBe(nightAt("2026-12-13T23:55:00Z"))
+  })
+})
 
 describe("a comparing run's file", () => {
   it.effect(

@@ -712,7 +712,9 @@ jobs:
         with:
           gh: "true"
       # A restore that fails or is stopped leaves an empty folder. Nothing is read or saved after it, or the empty folder
-      # would be the newest cache, and the next step and the next night would start from nothing.
+      # would be the newest cache, and the next step and the next night would start from nothing. The action says a
+      # failed download was a cache not found, and succeeds, so the step after it asks again without downloading. A cache
+      # service that answers neither time still looks like a first night.
       - name: Restore the relevance cache
         id: restore
         continue-on-error: true
@@ -726,9 +728,24 @@ jobs:
           restore-keys: |
             ci-relevance-cache-${{ github.run_id }}-
             ci-relevance-cache-
+      - name: Look for a cache the restore did not bring
+        id: kept
+        if: ${{ steps.restore.outcome == 'success' && steps.restore.outputs.cache-matched-key == '' }}
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/beep/ci-census
+            ~/.cache/beep/ci-relevance
+          key: ci-relevance-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.step }}
+          restore-keys: |
+            ci-relevance-cache-${{ github.run_id }}-
+            ci-relevance-cache-
+          lookup-only: true
       - name: Read what is left and print the report once nothing is
         id: weekly
-        if: ${{ steps.restore.outcome == 'success' }}
+        if: ${{ steps.restore.outcome == 'success' && (steps.restore.outputs.cache-matched-key != '' || (steps.kept.outcome == 'success' && steps.kept.outputs.cache-matched-key == '')) }}
         continue-on-error: true
         timeout-minutes: 5
         env:
@@ -741,7 +758,7 @@ jobs:
         # not stop. Setup takes 46 seconds at the median and 64 at p95, so a job stopped that way ends within 300.
         run: timeout --kill-after=5s 205s bun run beep ci relevance-weekly --within 180
       - name: Save the relevance cache
-        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' && (steps.restore.outputs.cache-matched-key != '' || (steps.kept.outcome == 'success' && steps.kept.outputs.cache-matched-key == '')) }}
         continue-on-error: true
         timeout-minutes: 2
         uses: actions/cache/save@v6
@@ -1116,7 +1133,9 @@ jobs:
 
   # The night's scan of the whole repository, one runner for each part: a pair no change touched, and one a skipped
   # review left out, is found here. Every part cuts the same list of source files into the same slices and scans each
-  # eighth one (`scanSlices`), so together the parts compare every pair, and a red part makes the night red.
+  # eighth one (`scanSlices`), so together the parts scan each slice once, and a red part makes the night red. fallow
+  # reads at most 10,000 functions a run, a slice's own first and then the rest in path order, so two functions past
+  # that limit are compared only when one slice holds both. Each run warns with the count (`input-limit`).
   similar-code-night:
     name: Fallow similar code, part ${{ matrix.part }} of 8
     needs: plan

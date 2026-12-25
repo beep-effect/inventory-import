@@ -60,7 +60,7 @@ import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { stopwatch } from "../../internal/time.ts"
 import type { GivenFiles, Part, Turn } from "./MutantPlan.rules.ts"
-import { evidenceOf, fileOf, labelOf, partIn, partOf, partOn, turnIn } from "./MutantPlan.rules.ts"
+import { evidenceOf, fileOf, labelOf, nightOf, partIn, partOf, partOn, turnIn } from "./MutantPlan.rules.ts"
 import type { Mutant, VitestReport } from "./Mutants.schema.ts"
 import { classOf, keysIn, noteOf, passThroughTrial, tookOf, trialClassWords, verdictWords } from "./Mutants.schema.ts"
 import {
@@ -2258,10 +2258,8 @@ const writeObserved = Effect.fnUntraced(function* (input: {
   yield* repo.write(path, `${text}\n`)
 })
 
-/** The day a rotation is counted from, in whole days. */
-const today = Effect.map(DateTime.now, (now) =>
-  now.pipe(DateTime.toEpochMillis, Duration.millis, Duration.toDays, Math.floor)
-)
+/** The night a rotation is counted from, in whole days. */
+const tonight = Effect.map(DateTime.now, (now) => now.pipe(DateTime.toEpochMillis, Duration.millis, nightOf))
 
 /** The mutants that did better than their trial, as one finding, or none. */
 const improvedFindings = (improved: ReadonlyArray<string>): ReadonlyArray<MutantsFinding> =>
@@ -2337,7 +2335,7 @@ export const mutants: {
     const fileName = repo.relative(repo.join(packageFolder, mutantsFile), repo.root)
     const file = yield* repo.json(MutantsFile)(repo.join(packageFolder, mutantsFile))
 
-    const picked = pickedRun({ file, fileName, flags, day: yield* today })
+    const picked = pickedRun({ file, fileName, flags, day: yield* tonight })
     if (Result.isFailure(picked)) return alone(picked.failure)
     const { selection, chosen, leftOut, parts } = picked.success
     if (A.isReadonlyArrayNonEmpty(leftOut)) yield* say(cases.LeftOut.make({ keys: leftOut }))

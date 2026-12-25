@@ -287,6 +287,33 @@ export const turnIn = (raw: string): O.Option<Turn> =>
     ? O.map(partIn(raw), ({ index, total }) => ({ index: O.some(index), total }))
     : O.map(counted(Str.trim(raw)), (total) => ({ index: O.none(), total }))
 
+/** When a night starts, after midnight UTC: a little before the hour the nightly run is scheduled for. */
+const nightStarts = Duration.hours(8)
+
+/**
+ * The night an instant belongs to, in whole days, from the time since the epoch.
+ *
+ * **Details**
+ *
+ * GitHub starts a scheduled run up to most of a day late, so a night counted from midnight would be skipped when its
+ * run started after the next one, and the following date would have two. Counted from the hour of the schedule, a late
+ * start is still its own night's, and so is a run that crosses midnight.
+ *
+ * **Example** (A run that started on time, and one that started after midnight)
+ *
+ * ```ts
+ * import * as Duration from "effect/Duration"
+ * import { nightOf } from "./MutantPlan.rules.ts"
+ *
+ * nightOf(Duration.hours(24 * 5 + 9)) // => 5
+ * nightOf(Duration.hours(24 * 6 + 2)) // => 5
+ * ```
+ *
+ * @category getters
+ */
+export const nightOf = (sinceEpoch: Duration.Duration): number =>
+  Math.floor(sinceEpoch.pipe(Duration.subtract(nightStarts), Duration.toDays))
+
 /**
  * The part a turn runs on a day, counted in whole days: each day's is the one after the day before's, and the first
  * follows the last.

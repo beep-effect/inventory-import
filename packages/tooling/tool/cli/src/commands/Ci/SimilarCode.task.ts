@@ -1079,9 +1079,14 @@ export const scanSlices = (input: {
 
 /**
  * `ci similar-code-full [--part <n>] <dir>`: fallow's similar-code discovery of the whole repository, in slices of
- * source files, so every pair of functions is compared under fallow's fixed comparison limit. Each slice's discovery
- * is a JSON file in `dir`, for `ci similar-code` to review; a pair across two slices is listed by both. With a part,
- * only that part's slices are scanned.
+ * source files, so that no run reaches fallow's fixed comparison limit. Each slice's discovery is a JSON file in `dir`,
+ * for `ci similar-code` to review; a pair across two slices is listed by both. With a part, only that part's slices are
+ * scanned.
+ *
+ * **Gotchas**
+ *
+ * fallow reads at most 10,000 functions a run, the slice's own first and then the rest in path order. Two functions
+ * past that limit are compared only when one slice holds both; `ci similar-code` warns with the count.
  *
  * @category programs
  */
