@@ -548,7 +548,7 @@ const handlersOn = <E, R, ME, MR, AE, AR>({ ai, around, auth, models }: Handlers
 }
 
 /** No AI key: the state the app must be complete in. */
-const noAi = OpenRouterTest.off("NoKey", ModelId.make(testSettings.AI_MODEL))
+export const noAi = OpenRouterTest.off("NoKey", ModelId.make(testSettings.AI_MODEL))
 
 /**
  * The handlers on a fresh test database with the real services and the given model (none, unless the test scripts
@@ -579,14 +579,12 @@ export const SignedInTypedApp = handlersOn({
 export const testAppOn = <ME, MR>(models: Layer.Layer<Models, ME, MR>) =>
   handlersOn({ ai: noAi, around: O.none(), auth: TestAuth(authStart), models })
 
-/** `testAppOn` with a model `ai` stands for: a feature that asks one, over models a test gives. Slow, as `testAppOn`. */
-export const testAppWithOn = <E, R, ME, MR>({
-  ai,
-  models
-}: {
-  readonly ai: Layer.Layer<OpenRouter, E, R>
-  readonly models: Layer.Layer<Models, ME, MR>
-}) => handlersOn({ ai, around: O.none(), auth: TestAuth(authStart), models })
+/**
+ * `testAppOn` with a model `ai` stands for, a feature that asks one, or a stand-in `around` the import store, as
+ * `testAppAround` takes it. Slow, as `testAppOn`.
+ */
+export const testAppWithOn = <E, R, ME, MR>(options: Omit<HandlersOptions<E, R, ME, MR, never, never>, "auth">) =>
+  handlersOn({ ...options, auth: TestAuth(authStart) })
 
 /** Keep the real store and let a test hold a read or a write across a model command. */
 export const aroundWrites = (wrap: {
@@ -668,16 +666,7 @@ export const aroundWrites = (wrap: {
  * `*.slow.test.ts`.
  */
 export const testAppAround = (around: Layer.Layer<ImportStore, never, StoreNeeds>) =>
-  testAppAroundOn({ around, models: ModelsInMemory })
-
-/** `testAppAround` with the app's models on a platform or stores a test gives. Slow, as `testAppOn`. */
-export const testAppAroundOn = <ME, MR>({
-  around,
-  models
-}: {
-  readonly around: Layer.Layer<ImportStore, never, StoreNeeds>
-  readonly models: Layer.Layer<Models, ME, MR>
-}) => handlersOn({ ai: noAi, around: O.some(around), auth: TestAuth(authStart), models })
+  testAppWithOn({ ai: noAi, around: O.some(around), models: ModelsInMemory })
 
 /**
  * `ModelsInMemory` on `catalogStores`, with the list of an organization's records written as each view applies an

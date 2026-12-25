@@ -53,7 +53,7 @@ import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
-import { aroundWrites, as, heldStores, modelsRemembering, testAppAround, testAppAroundOn } from "./support/app.ts"
+import { aroundWrites, as, heldStores, modelsRemembering, noAi, testAppAround, testAppWithOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { pressed } from "./support/press.ts"
 import { trailHolding } from "./support/trail.ts"
@@ -63,7 +63,7 @@ import { upload } from "./support/upload.ts"
 const movedOnce = MutableRef.make(false)
 /** While true, every confirm write answers that an item its judgement read changed, and writes nothing. */
 const itemsKeepChanging = MutableRef.make(false)
-/** While true, each write of an import into the list of the organization's records takes a second of its two. */
+/** While true, each write into the list of the organization's records takes a second of its two. */
 const slowDirectory = MutableRef.make(false)
 /** What a confirm that reached D1's write waits for before it writes; none when it writes at once. */
 const waitsBeforeD1 = MutableRef.make(O.none<Effect.Effect<void>>())
@@ -198,7 +198,7 @@ class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(
     batches: S.Int.pipe(S.annotateKey({ description: "Rows of importBatch, one for each confirm written" })),
     outcomes: S.Int.pipe(S.annotateKey({ description: "Rows of importOutcome" })),
     owned: S.Int.pipe(S.annotateKey({ description: "Imports in the list of the organization's records" })),
-    draft: S.String.pipe(S.annotateKey({ description: "The import draft's status" }))
+    draft: S.String.pipe(S.annotateKey({ description: "The import drafts' statuses, empty before one is staged" }))
   }).annotate({ description: "What D1 holds of a test's one import, counted from its tables" })
 ) {}
 declare namespace Stored {
@@ -225,7 +225,7 @@ const stored = Effect.fn("test.confirmCutOff.stored")(function* (): Effect.fn.Re
         (SELECT count(*) FROM importBatch) AS batches,
         (SELECT count(*) FROM importOutcome) AS outcomes,
         (SELECT count(*) FROM organizationRecord WHERE aggregate = 'Import') AS owned,
-        (SELECT group_concat(status) FROM importDraft) AS draft`
+        (SELECT coalesce(group_concat(status), '') FROM importDraft) AS draft`
   })(undefined)
 })
 
@@ -262,7 +262,7 @@ const SlowDirectory = modelsRemembering({
   catalogStores: reloaded.catalogStores,
   remember: (next) => (keys) =>
     Effect.suspend(() => {
-      if (!MutableRef.get(slowDirectory) || !A.some(keys, (key) => key.aggregate === "Import")) return next(keys)
+      if (!MutableRef.get(slowDirectory)) return next(keys)
       MutableRef.update(slowed, Num.increment)
       return Effect.delay(next(keys), "1 second")
     })
@@ -313,7 +313,10 @@ const pressedUpToD1 = Effect.fn("test.confirmCutOff.pressedUpToD1")(function* ({
 > {
   const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
   const table = yield* stage(new File([clean], fileName))
-  const view = yield* upload({ client, table }).pipe(as("mem_marcus"))
+  // The clock moves while the upload is staged: staging waits, in real time, for the model's deliveries, and a slow
+  // write into the organization's records sleeps on the test's clock with the deliveries behind it.
+  MutableRef.set(slowDirectory, true)
+  const view = yield* upload({ client, table }).pipe(as("mem_marcus"), whileDelivering)
   yield* reached.close
   MutableRef.set(waitsBeforeD1, O.some(wait))
   const waiting = yield* Effect.forkChild(press({ client, view }))
@@ -340,7 +343,7 @@ const cutOffConfirm = Effect.fn("test.confirmCutOff.cutOffConfirm")(function* (r
   return page
 })
 
-layer(testAppAroundOn({ around: CutOff, models: SlowDirectory }), { timeout: "60 seconds" })(
+layer(testAppWithOn({ ai: noAi, around: O.some(CutOff), models: SlowDirectory }), { timeout: "60 seconds" })(
   "a confirm the model took, whose request ends before D1's write, then the import read",
   (it) => {
     it.effect(
@@ -355,7 +358,6 @@ layer(testAppAroundOn({ around: CutOff, models: SlowDirectory }), { timeout: "60
         // literal-case: HttpApi group names.
         TestApiNeeds<"imports" | "activity"> | SqlClient.SqlClient
       > {
-        MutableRef.set(slowDirectory, true)
         const page = yield* cutOffConfirm(reloaded.batchesConfirmed)
         expect(MutableRef.get(slowed)).toBeGreaterThan(0)
 
@@ -414,7 +416,11 @@ layer(testAppAroundOn({ around: CutOff, models: SlowDirectory }), { timeout: "60
           Effect.repeat({ until: (one) => O.isSome(one.result), times: 200 }),
           whileDelivering
         )
-        expect(read.status).toBe("Imported")
+        // The read wrote it: the result is there, and in D1 once, with the request still held.
+        const byTheRead = yield* Effect.fromOption(read.result)
+        expect([read.status, byTheRead.created + byTheRead.already]).toEqual(["Imported", 25])
+        const whileHeld = yield* stored()
+        expect(A.map(whileHeld, (one) => one.batches)).toEqual(A.map(before, (one) => one.batches + 1))
         // The request reaches D1 last: it writes nothing more, and the person who pressed is answered with the import.
         yield* release.open
         const answered = yield* waiting.pipe(Fiber.join, whileDelivering)
@@ -435,7 +441,7 @@ layer(testAppAroundOn({ around: CutOff, models: SlowDirectory }), { timeout: "60
 // The schedule's own stores beside the app's, as the model Worker gives them to its cron.
 const Scheduled = Layer.mergeAll(CutOffConfirmsD1, ImportStoreD1, CatalogStoresD1).pipe(
   Layer.provideMerge(SecureRandom.layerWebCrypto),
-  Layer.provideMerge(testAppAroundOn({ around: CutOff, models: closed.models }))
+  Layer.provideMerge(testAppWithOn({ ai: noAi, around: O.some(CutOff), models: closed.models }))
 )
 
 layer(Scheduled, { timeout: "60 seconds" })(
