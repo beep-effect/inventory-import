@@ -68,6 +68,7 @@ import {
   decisionLanded
 } from "@inventory/catalog-domain/Catalog.memory"
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
+import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/ConfirmReplacement.value"
 import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -1145,9 +1146,12 @@ describe("a stored item edited after the press that replaces it", () => {
   const reopen: ImportCommandsShape["reopen"] = () => Effect.void
   const remove: ImportCommandsShape["remove"] = () => Effect.void
 
-  /** An import that replaces the stored AAA-0001 and brings AAA-0002, open, and Dana's edit of AAA-0001. */
+  /**
+   * An import that replaces the stored AAA-0001 and brings AAA-0002, open, Dana's edit of AAA-0001, and what a press
+   * made before that edit is staged to replace.
+   */
   const replacing = Effect.fnUntraced(function* (): Effect.fn.Return<
-    { readonly id: ImportId; readonly edit: Effect.Effect<void> },
+    { readonly id: ImportId; readonly edit: Effect.Effect<void>; readonly replacements: ConfirmTaken["replacements"] },
     Cause.NoSuchElementError,
     Effect.Services<typeof importsEndpoints> | CatalogMemoryRef | Effect.Services<ReturnType<typeof editsOverTwin>>
   > {
@@ -1187,7 +1191,10 @@ describe("a stored item edited after the press that replaces it", () => {
     const edit = items
       .save(ItemEdit.make(Struct.assign(held, { name: "Oak Crate, repainted" })))
       .pipe(Effect.orDie, Effect.asVoid)
-    return { id: second.id, edit }
+    const replacements = [
+      ConfirmReplacement.make({ row: RowId.make("row-2"), itemId: held.id, revision: held.revision })
+    ]
+    return { id: second.id, edit, replacements }
   })
 
   /** The edit stands in the item, the row says why it was left out, and the new item is in. */
@@ -1223,9 +1230,9 @@ describe("a stored item edited after the press that replaces it", () => {
         | InstrumentedImports
         | Effect.Services<ReturnType<typeof editsOverTwin>>
       > {
-        const { id, edit } = yield* replacing()
+        const { id, edit, replacements } = yield* replacing()
         const confirm: ImportCommandsShape["confirm"] = () =>
-          Effect.as(edit, ConfirmTaken.make({ line: LineKept.Enum.ByTheModel }))
+          Effect.as(edit, ConfirmTaken.make({ line: LineKept.Enum.ByTheModel, replacements }))
         const model = ImportCommands.of({
           press,
           confirm,

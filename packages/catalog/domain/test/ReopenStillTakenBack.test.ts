@@ -56,8 +56,9 @@ import { as, confirmPress, fiveLines, marcus, stage, storedOfActor, tableOf, tak
 
 /** The catalog's model while it still walks the take-back: every send goes through, a reopen is refused. */
 const press: ImportCommandsShape["press"] = () => Effect.succeedNone
+// Every import here only brings new items.
 const confirm: ImportCommandsShape["confirm"] = () =>
-  Effect.succeed(ConfirmTaken.make({ line: LineKept.Enum.ByTheModel }))
+  Effect.succeed(ConfirmTaken.make({ line: LineKept.Enum.ByTheModel, replacements: [] }))
 const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
 const takeBackSeeded: ImportCommandsShape["takeBackSeeded"] = () => Effect.succeed(nothingTakenBack)
 // Still walking, with D1's take-back written by the twins: a reopen has nothing to finish first.

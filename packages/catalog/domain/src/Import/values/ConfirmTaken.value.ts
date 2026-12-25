@@ -6,10 +6,9 @@
  * @packageDocumentation
  */
 
-import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { StagedReplacement } from "../../Confirm/values/StagedReplacement.value.ts"
+import { ConfirmReplacement } from "../../Confirm/values/ConfirmReplacement.value.ts"
 import { $I } from "../../internal/identity.ts"
 import { LineKept } from "./LineKept.value.ts"
 
@@ -18,8 +17,8 @@ import { LineKept } from "./LineKept.value.ts"
  *
  * **Details**
  *
- * `replacements` is none where no plan was staged for the press, as on a server that runs no model: the items are then
- * those the write's own review read.
+ * `replacements` is empty for a press that replaces nothing. On a server that runs no model no plan is staged, and they
+ * are the items the write's own review read.
  *
  * @see {@link ConfirmTaken.Encoded} for the fields `line` and `replacements`
  * @category models
@@ -27,13 +26,9 @@ import { LineKept } from "./LineKept.value.ts"
 export class ConfirmTaken extends S.Opaque<ConfirmTaken, { readonly brand: unique symbol }>()(
   S.Struct({
     line: LineKept.pipe(S.annotateKey({ description: "Where the confirm's Activity line is kept" })),
-    replacements: StagedReplacement.pipe(
+    replacements: ConfirmReplacement.pipe(
       S.Array,
-      S.OptionFromNullOr,
-      S.annotateKey({
-        description: "The stored items the press replaces, as its plan was staged with them; none where none was staged"
-      }),
-      S.withConstructorDefault(Effect.succeedNone)
+      S.annotateKey({ description: "The stored items the press replaces, as its plan was staged with them" })
     )
   }).pipe(
     $I.annotate("ConfirmTaken", {
@@ -52,6 +47,6 @@ export declare namespace ConfirmTaken {
    */
   export interface Encoded {
     readonly line: LineKept.Encoded
-    readonly replacements: ReadonlyArray<StagedReplacement.Encoded> | null
+    readonly replacements: ReadonlyArray<ConfirmReplacement.Encoded>
   }
 }

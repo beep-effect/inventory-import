@@ -74,6 +74,7 @@ import { prepareConfirm, pressPicture, waitForDraftRows } from "@inventory/catal
 import { ConfirmStillSaving } from "@inventory/catalog-domain/Confirm/ConfirmStillSaving.rejection"
 import { CutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.port"
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
+import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/ConfirmReplacement.value"
 import type { CutOffConfirm } from "@inventory/catalog-domain/Confirm/values/CutOffConfirm.value"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
@@ -1352,7 +1353,13 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.provideService(ItemRowStore, itemRows)
       )
       yield* namesFlow(commandId)
-      const taken = (line: LineKept): ConfirmTaken => ConfirmTaken.make({ line, replacements: O.some(replacements) })
+      const taken = (line: LineKept): ConfirmTaken =>
+        ConfirmTaken.make({
+          line,
+          replacements: A.map(replacements, ({ row, itemId, revision }) =>
+            ConfirmReplacement.make({ row, itemId, revision })
+          )
+        })
       return yield* server.ConfirmImport(command, { commandId, headers }).pipe(
         Effect.catchIf(
           ConfirmRefusal.is,

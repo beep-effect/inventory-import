@@ -46,6 +46,7 @@ import { AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { FinishingNeeds } from "@inventory/catalog-domain/Confirm/CutOffConfirms.handler"
 import { finishCutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.handler"
 import { CutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.port"
@@ -178,6 +179,27 @@ const replacedNames = Effect.fn("test.confirmRefused.replacedNames")(function* (
   return [shown.name, written.name]
 })
 
+/** The press `payload` of the import `id`, which the model takes or lets through and D1 refuses: nothing is written. */
+const refusedByD1 = Effect.fn("test.confirmRefused.refusedByD1")(function* ({
+  client,
+  id,
+  payload
+}: {
+  readonly client: TestClient
+  readonly id: ImportId
+  readonly payload: ConfirmRequest
+}): Effect.fn.Return<
+  void,
+  ImportView,
+  // literal-case: HttpApi group names.
+  TestApiNeeds<"imports" | "activity">
+> {
+  MutableRef.set(movedOnce, true)
+  const refused = yield* client.imports.commit({ params: { id }, payload }).pipe(as("mem_marcus"), Effect.flip)
+  assertTrue(DraftMoved.is(refused), "expected the press refused as DraftMoved")
+  assertFalse(MutableRef.get(movedOnce), "expected the store's confirm write to have run")
+})
+
 /**
  * The clean sample imported, then the changed file pressed with Replace chosen for its one changed row, the model
  * having taken that press and D1 refused it. Answers the press, and the import as Marcus reads it after the refusal.
@@ -208,10 +230,7 @@ const refusedReplace = Effect.fn("test.confirmRefused.refusedReplace")(function*
   })
   const preview = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
   const payload = ConfirmRequest.make(pressed(preview))
-  MutableRef.set(movedOnce, true)
-  const refused = yield* client.imports.commit({ params, payload }).pipe(marcus, Effect.flip)
-  assertTrue(DraftMoved.is(refused), "expected the first press refused as DraftMoved")
-  assertFalse(MutableRef.get(movedOnce), "expected the store's confirm write to have run")
+  yield* refusedByD1({ client, id: staged.id, payload })
   // The model took that press, and writes its replacement before anybody edits the item.
   yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
   const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
@@ -279,6 +298,28 @@ layer(testAppAround(Around), { buildPerTest: true, timeout: "60 seconds" })(
       "keeps the edit and leaves the row out when the same press is sent again after it",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedReplaceFailure, RefusedReplaceNeeds> {
         const { client, payload, after } = yield* refusedReplace()
+        yield* renamed()
+        const confirmed = yield* client.imports.commit({ params: { id: after.id }, payload }).pipe(as("mem_marcus"))
+        const result = yield* Effect.fromOption(confirmed.result)
+        expect([confirmed.status, result.created, result.updated, result.already, result.notImported]).toEqual([
+          "Imported",
+          0,
+          0,
+          24,
+          1
+        ])
+        const names = yield* replacedNames()
+        expect(names).toEqual(["Oak Foam Insert, edited", "Oak Foam Insert, edited"])
+      })
+    )
+
+    // The model holds the first press's confirm, so it lets the second through and keeps nothing of it but its plan.
+    it.effect(
+      "keeps the edit and leaves the row out when a second press, refused by D1 too, is sent again after it",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedReplaceFailure, RefusedReplaceNeeds> {
+        const { client, after } = yield* refusedReplace()
+        const payload = ConfirmRequest.make(pressed(after))
+        yield* refusedByD1({ client, id: after.id, payload })
         yield* renamed()
         const confirmed = yield* client.imports.commit({ params: { id: after.id }, payload }).pipe(as("mem_marcus"))
         const result = yield* Effect.fromOption(confirmed.result)
