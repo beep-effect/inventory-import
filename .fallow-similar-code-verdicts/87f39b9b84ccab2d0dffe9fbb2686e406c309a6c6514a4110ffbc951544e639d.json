@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:87f39b9b84ccab2d0dffe9fbb2686e406c309a6c6514a4110ffbc951544e639d",
+  "review_key": "similar-code:review:v1:7ad9c00def49deebb1f64fef87ba7a2dc141e6e788992a35426315e528e17f9c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "retryAfterSeconds (M365) gives a whole number of seconds for the Throttled error's field and none for an HTTP-date, as RetryAfterSeconds documents; parseRetryAfter (QuickBooks) gives a Duration and also counts an HTTP-date down from now. An HTTP-date separates them, and so does the result's type."
+}
