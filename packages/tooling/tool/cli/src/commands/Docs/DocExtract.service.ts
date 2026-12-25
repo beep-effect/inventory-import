@@ -37,6 +37,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { Project, ts } from "ts-morph"
 
@@ -243,7 +244,7 @@ const moduleIn =
 export const publishedOf = (packages: ReadonlyArray<DocPackage>): ReadonlyArray<DocPackage> =>
   A.filter(
     A.map(packages, (pkg) =>
-      DocPackage.make({ ...pkg, files: A.filter(pkg.files, (file) => moduleIn(pkg)(file).exported) })
+      DocPackage.make(Struct.assign(pkg, { files: A.filter(pkg.files, (file) => moduleIn(pkg)(file).exported) }))
     ),
     (pkg) => A.isReadonlyArrayNonEmpty(pkg.files)
   )
