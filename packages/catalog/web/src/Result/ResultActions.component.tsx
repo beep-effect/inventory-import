@@ -1,6 +1,7 @@
 /**
  * The Result step's actions: after a take-back, view the items or review again; otherwise download and fix what was
- * not imported, take the import back, and view the items.
+ * not imported, take the import back, and view the items. An import from before the catalog's model has no review to
+ * open, so neither way into it is offered; its rows not imported can still be downloaded.
  *
  * @packageDocumentation
  */
@@ -45,7 +46,7 @@ const viewItems = () => navigate("/items", { replace: false })
  *
  * @category models
  */
-type TakenBackActionsProps = { readonly canImport: boolean; readonly onReopen: () => void }
+type TakenBackActionsProps = { readonly canReopen: boolean; readonly onReopen: () => void }
 
 function TakenBackActions(props: TakenBackActionsProps) {
   const reopening = useAtomValue(reopenImport).waiting
@@ -54,7 +55,7 @@ function TakenBackActions(props: TakenBackActionsProps) {
       <Button variant="outline" onClick={viewItems}>
         View items
       </Button>
-      {props.canImport ? (
+      {props.canReopen ? (
         <Button disabled={reopening} onClick={() => props.onReopen()}>
           {reopening ? "Opening the review" : "Review again"}
         </Button>
@@ -142,12 +143,13 @@ function ImportedActions(props: ImportedActionsProps) {
  */
 export function ResultActions(props: ResultActionsProps) {
   const { canImport, ...rest } = props
+  const canReopen = canImport && !props.view.legacyReview
   return (
     <PageHeaderActions>
       {ImportStatus.is.TakenBack(props.view.status) ? (
-        <TakenBackActions canImport={canImport} onReopen={props.onReopen} />
+        <TakenBackActions canReopen={canReopen} onReopen={props.onReopen} />
       ) : (
-        <ImportedActions {...rest} canFix={canImport && props.result.notImported > 0} />
+        <ImportedActions {...rest} canFix={canReopen && props.result.notImported > 0} />
       )}
     </PageHeaderActions>
   )
