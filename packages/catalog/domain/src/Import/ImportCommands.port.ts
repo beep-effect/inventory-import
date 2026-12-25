@@ -143,10 +143,10 @@ export interface ImportCommandsShape {
   /**
    * Where the model's view of the import holds its take-back (`TakeBackHeld`): `Walked` is what a take-back cut off
    * between the model's write and D1's leaves behind once the model is done with it. `NotHeld` for every other state,
-   * for an import the model has no record of, and for a read that fails, which is logged: a failed read finishes
-   * nothing and fails no request.
+   * and for an import the model has no record of. If the view cannot be read, nobody knows whether a take-back stands:
+   * the read is logged and fails `StorageUnavailable`, and never answers `NotHeld`.
    */
-  readonly heldTakenBack: (input: { readonly importId: ImportId }) => Effect.Effect<TakeBackHeld>
+  readonly heldTakenBack: (input: { readonly importId: ImportId }) => Effect.Effect<TakeBackHeld, StorageUnavailable>
   /**
    * Where the model holds the confirm of an import today's tables still show open (`ConfirmHeld`): `CutOff`, with the
    * plan it took, once it wrote its own record of the confirm, however old the press is; `Writing` before that. The

@@ -20,8 +20,10 @@ import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { active, discontinued } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { failedAction } from "@inventory/catalog-domain/Import/values/FailedKind.value"
 import { FailedWrite } from "@inventory/catalog-domain/Import/values/FailedWrite.value"
@@ -48,6 +50,41 @@ const original = ItemFields.make({
   firstReceivedOn: O.none(),
   dimensions: O.none(),
   vendors: []
+})
+
+/** Everything the store holds of a take-back: the items, and the import's own status, history and outcomes. */
+const heldOf = Effect.fnUntraced(function* (draft: ImportId): Effect.fn.Return<
+  {
+    readonly items: Effect.Success<ReturnType<ImportStoreShape["items"]>>
+    readonly draft: Effect.Success<ReturnType<ImportStoreShape["find"]>>
+    readonly history: Effect.Success<ReturnType<ImportStoreShape["history"]>>
+    readonly outcomes: Effect.Success<ReturnType<ImportStoreShape["outcomes"]>>
+  },
+  StorageUnavailable,
+  ImportStore
+> {
+  const store = yield* ImportStore
+  return yield* Effect.all(
+    {
+      items: store.items(editor.organizationId),
+      draft: store.find(draft, editor.organizationId),
+      history: store.history(draft, editor.organizationId),
+      outcomes: store.outcomes(draft, editor.organizationId)
+    },
+    { concurrency: 1 }
+  )
+})
+
+/** The take-back `write` sent once more after it landed: it finds nothing in force, and changes nothing that is held. */
+const expectNothingAgain = Effect.fnUntraced(function* (
+  write: TakeBackWrite
+): Effect.fn.Return<void, StorageUnavailable, ImportStore> {
+  const store = yield* ImportStore
+  const held = yield* heldOf(write.draft)
+  const again = yield* store.takeBack(write)
+  expect(TookBack.guards.NothingInForce(again)).toBe(true)
+  const after = yield* heldOf(write.draft)
+  expect(after).toEqual(held)
 })
 
 const restoreChain = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -110,6 +147,7 @@ const restoreChain = Effect.fnUntraced(function* (): Effect.fn.Return<
   expect(A.map(reversed, ({ restored, kept }) => [restored, kept])).toEqual([[numbers.length, 0]])
   const outcomes = yield* store.outcomes(draft, editor.organizationId)
   expect(A.map(A.filter(outcomes, RowOutcome.guards.TakenBack), ({ rowNumber }) => rowNumber)).toEqual(numbers)
+  yield* expectNothingAgain(write)
 })
 
 layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("memory take-back", (it) => {
@@ -329,6 +367,71 @@ layer(stores)("D1 take-back", (it) => {
       expect(TookBack.guards.TookBack(outcome)).toBe(true)
       const after = yield* imports.takeBackState(draft, organizationId)
       expect([after.keptCount, after.kept, after.changedCount, after.removable]).toEqual([21, expected, 0, 0])
+    })
+  )
+
+  it.effect(
+    "keeps its counts, and an edit made since, when the same take-back is sent again after it landed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable | Cause.NoSuchElementError,
+      ImportStore | Effect.Services<typeof edits> | SecureRandom.SecureRandom
+    > {
+      const store = yield* ImportStore
+      const random = yield* SecureRandom.SecureRandom
+      const fieldsOf = (named: { readonly sku: string; readonly name: string }) =>
+        ItemFields.make(Struct.assign(original, named))
+      const older = fieldsOf({ sku: "TWC-0001", name: "Before the import" })
+      const replacing = fieldsOf({ sku: older.sku, name: "As the import replaced it" })
+      const created = fieldsOf({ sku: "TWC-0002", name: "Created by the import" })
+      const planned = { rowNumber: 2, part: 0, changes: [] }
+      const initial = yield* startDraft
+      const draft = yield* startDraft
+      const olderId = yield* random.uuidV4()
+      const createdId = yield* random.uuidV4()
+      yield* confirm({
+        draft: initial,
+        itemIds: [ItemId.make(olderId)],
+        rows: [PlannedRow.cases.Ready.make({ ...planned, sku: older.sku, name: older.name, item: older })]
+      })
+      const batch = yield* confirm({
+        draft,
+        itemIds: [ItemId.make(createdId)],
+        rows: [
+          PlannedRow.cases.Update.make({ ...planned, sku: replacing.sku, name: replacing.name, item: replacing }),
+          PlannedRow.cases.Ready.make({
+            ...planned,
+            rowNumber: 3,
+            sku: created.sku,
+            name: created.name,
+            item: created
+          })
+        ]
+      })
+      // The model keeps the line of this one, so no line's own id stands in the way of a second write.
+      const write = TakeBackWrite.make({
+        line: "ByTheModel",
+        draft,
+        fileName: head.fileName,
+        confirms: [batch],
+        takeBack: yield* random.uuidV4(),
+        audit: yield* audit("TookBackAnImport")
+      })
+      const first = yield* store.takeBack(write)
+      expect(TookBack.guards.TookBack(first)).toBe(true)
+      // One edit brings the item it put back to the revision the import had left it at.
+      const stored = yield* store.items(editor.organizationId)
+      const putBack = yield* Effect.fromOption(A.findFirst(stored, (item) => item.sku === older.sku))
+      expect(putBack.name).toBe(older.name)
+      const items = yield* edits
+      const name = "Edited after the take-back"
+      yield* items.save(ItemEdit.make(Struct.assign(putBack, { name }))).pipe(Effect.orDie)
+      yield* expectNothingAgain(write)
+      const { items: after, history } = yield* heldOf(draft)
+      const own = A.filter(after, (item) => Str.startsWith("TWC-")(item.sku))
+      expect(A.map(own, (item) => [item.sku, item.name])).toEqual([[older.sku, name]])
+      const reversed = A.filter(history, ImportEvent.guards.TakenBack)
+      expect(A.map(reversed, ({ removed, restored, kept }) => [removed, restored, kept])).toEqual([[1, 1, 0]])
     })
   )
 

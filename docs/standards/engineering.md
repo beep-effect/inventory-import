@@ -150,7 +150,7 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   one core of four (`goals/ci-speed`, step 15).
   The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for ten groups
   selected by `--part`. They cover the CLI (`rest-longest`), the catalog's domain (`rest-catalog-domain`), drivers
-  without `@beep/github-actions` and with `@beep/epistemics` (`rest-drivers`), the other modeling packages with five
+  without `@beep/github-actions` and with `@beep/epistemics` (`rest-drivers`), the other modeling packages with three
   packages moved from `rest-others` (`rest-modeling-heavy` and `rest-modeling`), the documentation site
   (`rest-docs`), the app alone (`rest-app`), its companions with `@beep/github-actions`
   (`rest-app-companions`), the data table and the config file reader (`rest-short`) and the remaining packages
@@ -191,7 +191,11 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   alone runs it and no other part, so a law that reads a document belongs there (`test/LawDocuments.test.ts`).
   The plan puts short parts on one runner while their work stays within the job's ceiling (`packingCeilings`: 140 seconds
   for the laws, 170 for the other parts, 190 for the model's checks): a job is held to five minutes at its 95th
-  percentile, setup included.
+  percentile, setup included. `bun run beep ci census --ceiling 300` names each job that takes longer. A fifth to a
+  third of a long job is setup. The rest is mostly one kind of work: the app's slow tests against a real database, the
+  documentation laws' one TypeScript pass, a law that parses the whole repository, or a browser journey
+  ([times](../../goals/five-minute-jobs/history/2026-12-25-the-first-scheduled-nights.md#where-the-longest-jobs-time-goes)).
+  A slow test file that grows makes its set longer, so deal the sets again (`SlowSets.data.ts`) when the census names one.
   The CLI runs at most four root laws at once on four cores. With ten scans together the runner had
   just 1.1 GiB available at its lowest in run 51472294207. The TypeScript program for `schema-operations`
   stays in memory for the whole scan, so `laws-operations` has a runner of its own, and where the first stage combines

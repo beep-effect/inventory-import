@@ -94,7 +94,7 @@ export const failedOf = Effect.fnUntraced(function* (
           )
       })
   })
-  // A take-back landed when a confirm is marked with its id: its batch marks them first, and acts only on those.
+  // A take-back landed when a confirm is marked with its id: its one atomic batch marks them last.
   const takeBackLine = yield* Drizzle.statement({
     Request: S.Struct({ line: ActivityLine, draft: S.String, takeBack: S.String }),
     Result: Ids,
