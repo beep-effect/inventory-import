@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aef0aa054a5f01c2f7c7e9651762850f5048727354af4f4c55358a52f794673d",
+  "review_key": "similar-code:review:v1:f64ec357bc3230a4f6e12ff06094563a81cb5ec3d15e3a25aa215e60a0d777a9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isIn (a WrittenPaths test) takes a listed folder: the folder itself counts, and a star at its end stands for any name that begins so. under (memory file system) is strictly below a real folder, leaves the folder itself out, knows no star and treats the root apart."
+}

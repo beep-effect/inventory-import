@@ -532,8 +532,8 @@ export const makeWrittenPaths = (input: {
       ({ listed }) => listed
     )
 
-  const readText = ({ text, from, isPath }: Written & { readonly isPath: boolean }): Read => {
-    const words = plain(text)
+  /** The folders that the words of a text may start in, and the paths they name from there. */
+  const placesIn = ({ words, text, from }: Written & { readonly words: string }) => {
     const changes = changedTo(words)
     const changed = A.flatMap(from, (base) => [
       // Each change starts from the one before it, or from where the command began.
@@ -559,15 +559,27 @@ export const makeWrittenPaths = (input: {
     const tops = Str.includes(topWritten)(text) ? distinct(A.flatMap(from, aroundOf)) : []
     const fromTops = resolvedFrom(tops)
     const above = A.contains(named, "..") ? A.map(bases, (base) => path.dirname(base)) : []
-    const goneOn = isPath ? [] : goneOnIn(text)
+    return {
+      bases,
+      relative,
+      fromTops,
+      paths: [...(A.isReadonlyArrayEmpty(changes) ? [] : changed), ...absolute, ...resolved],
+      near: [...bases, ...absolute, ...resolved, ...above, ...tops, ...fromTops],
+      /** The folders it changed to that are not known. */
+      lost: distinct(A.filter(changes, (to) => isOpen.test(to)))
+    }
+  }
+
+  const readText = ({ text, from, isPath }: Written & { readonly isPath: boolean }): Read => {
+    const words = plain(text)
+    const { bases, relative, fromTops, near, lost, ...places } = placesIn({ words, text, from })
     // Where the key says that the text is one path, a longer name is another folder.
+    const goneOn = isPath ? [] : goneOnIn(text)
     const [ended, unended] = A.partition(
       isPath ? [] : spacedIn({ text: words, from: bases, given: text }),
       ({ at, isEnd }) => (isEnd ? Result.succeed(at) : Result.fail(at))
     )
-    const paths = distinct([...(A.isReadonlyArrayEmpty(changes) ? [] : changed), ...absolute, ...resolved, ...ended])
-    const near = [...bases, ...absolute, ...resolved, ...above, ...tops, ...fromTops]
-    const lost = distinct(A.filter(changes, (to) => isOpen.test(to)))
+    const paths = distinct([...places.paths, ...ended])
     const isPathUnclear =
       A.some(paths, (at) => A.contains(goneOn, at)) ||
       A.some([...fromTops, ...unended], isClients) ||
@@ -578,7 +590,7 @@ export const makeWrittenPaths = (input: {
         relative
       })
     return {
-      paths: A.isReadonlyArrayEmpty(goneOn) ? paths : A.filter(paths, (at) => !A.contains(goneOn, at)),
+      paths: A.filter(paths, (at) => !A.contains(goneOn, at)),
       isPathUnclear,
       isUnclear:
         isPathUnclear ||
