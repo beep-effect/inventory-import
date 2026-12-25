@@ -44,7 +44,6 @@ export const writingSentence = (fileName: string): string =>
  *
  * @category formatting
  */
-// decision: 2026-12-25-an-import-unfinished-for-an-hour-says-it-cannot-be-taken-back-yet
 export const notTakenBackYetSentence = (fileName: string): string =>
   `The items from ${fileName} are in. Taking this import back is not possible yet because of a problem on our side that we are working on.`
 

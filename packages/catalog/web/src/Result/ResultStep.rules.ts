@@ -237,7 +237,8 @@ export const takeBackOffered = (input: { readonly view: ImportView; readonly can
  */
 export const unwritten = (view: ImportView): boolean => ImportStatus.is.Imported(view.status) && O.isNone(view.result)
 
-/** How long an import whose items are in may stay unfinished before the step says why it cannot be taken back. */
+// How long an import whose items are in may stay unfinished before the step says why it cannot be taken back.
+// decision: 2026-12-25-an-import-unfinished-for-an-hour-says-it-cannot-be-taken-back-yet
 const unfinishedSaidAfter = { hours: 1 } as const
 
 /**
@@ -246,7 +247,6 @@ const unfinishedSaidAfter = { hours: 1 } as const
  *
  * @category formatting
  */
-// decision: 2026-12-25-an-import-unfinished-for-an-hour-says-it-cannot-be-taken-back-yet
 export const unfinishedSentence = (input: {
   readonly view: ImportView
   readonly result: ImportResult
