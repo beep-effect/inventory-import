@@ -43,7 +43,7 @@ Twenty-two answers, 2026-12-03, each a file in `decisions/`:
 - No trace viewer runs all the time; a command exports a session into one started when wanted.
 - The MCP server gives prebuilt briefings and read-only SQL, and takes no writes.
 - The out-of-band agent changes the harness only by opening a pull request a person merges.
-- A machine collects only the sessions of the repositories it has enrolled.
+- A machine collects only the sessions of the repositories it has enrolled (superseded on 2026-12-24, below).
 - Redaction replaces each secret with a typed placeholder and counts it; the session still uploads.
 - The model has one neutral unit of work; each repository declares its kinds.
 - The first slice is Claude Code alone, from capture to one true number.
@@ -53,6 +53,19 @@ Twenty-two answers, 2026-12-03, each a file in `decisions/`:
 - The work is four goals in order: `agent-record`, `agent-outcomes`, `agent-briefings`, `agent-loop`.
 - The brief matches, and with it two rules it proposed: an outcome never defaults to success, and a session is
   linked to a merge by evidence with a confidence. The goals are seeded and none is started.
+
+Five more, 2026-12-24:
+
+- [Every thread is kept](decisions/2026-12-24-every-thread-is-kept-in-its-owners-store.md), each in the store of its
+  one owner: Benjamin, a client or private.
+- [Compressed plain files on R2](decisions/2026-12-24-plain-files-on-r2-with-a-store-for-each-owner.md), a separate
+  store for each owner. The Iceberg catalog gets a trial when a second learning pass starts writing.
+- [The stores are the backup](decisions/2026-12-24-the-stores-are-the-backup.md); there is no nightly copy of the
+  harness folders.
+- [The first learning pass](decisions/2026-12-24-the-first-learning-pass-is-my-corrections.md) looks for Benjamin's
+  corrections to agents.
+- [Only a general lesson he signs](decisions/2026-12-24-only-general-lessons-i-sign-leave-a-clients-store.md) leaves a
+  client's store.
 
 ## Open questions
 
@@ -87,3 +100,6 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
   kept and erased by command, four goals in order. The brief written.
 - 2026-12-03: Benjamin signed the brief. Graduated to `agent-record`, `agent-outcomes`, `agent-briefings` and
   `agent-loop`, seeded and not started.
+- 2026-12-24: Benjamin asked whether whole threads are kept for later learning. Five decisions answered: every thread
+  kept in its owner's store, plain files on R2 for each owner, the stores as the backup, his corrections as the first
+  learning pass, and only general lessons he signs leaving a client's store.
