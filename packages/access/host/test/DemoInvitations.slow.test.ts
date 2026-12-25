@@ -338,6 +338,26 @@ const reuseMailbox = Effect.gen(function* () {
 
 layer(departure, { timeout: "120 seconds" })("retired invitation", (it) => {
   it.effect(
+    "removes the departed workspace's invitation and leaves another reviewer's row as it was",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Layer.Success<typeof departure>> {
+      const { ledger, issue } = yield* setup
+      const sql = yield* SqlClient.SqlClient
+      const stayingProof = yield* issue(mailbox("staying-reviewer"))
+      const staying = yield* ledger.redeem(stayingProof.ticket)
+      const leavingProof = yield* issue(mailbox("leaving-reviewer"))
+      const leaving = yield* ledger.redeem(leavingProof.ticket)
+      const kept = staying.grant.invitationId
+      const invitations = sql`SELECT * FROM demoInvitation WHERE invitationId IN (${kept},${leaving.grant.invitationId})`
+      const before = yield* invitations
+      expect(before).toHaveLength(2)
+      yield* retire(leaving.grant)
+      const after = yield* invitations
+      expect(after).toHaveLength(1)
+      expect(after).toEqual(A.filter(before, ({ invitationId }) => invitationId === kept))
+    })
+  )
+
+  it.effect(
     "replaces a departed reviewer's stale proof when another account holds the mailbox",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Layer.Success<typeof departure>> {
       const { email, ledger, latest, current, proof } = yield* reuseMailbox
