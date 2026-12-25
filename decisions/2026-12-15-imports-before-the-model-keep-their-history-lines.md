@@ -2,7 +2,7 @@
 type: Decision
 title: "Imports confirmed before the model keep today's history lines"
 date: 2026-12-15
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -11,6 +11,8 @@ options:
 recommended: "Keep today's lines"
 answer: "Keep today's lines"
 decides: goals/alchemy-domain-uptake#5
+superseded_by:
+  - "decisions/2026-12-25-imports-the-model-has-no-record-of-are-retired"
 ---
 
 **Decision:** imports confirmed before the model have no history stream. What does their Result step's history show?

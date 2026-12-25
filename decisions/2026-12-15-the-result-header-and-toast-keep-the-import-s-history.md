@@ -11,6 +11,8 @@ options:
 recommended: "Leave them as they are"
 answer: "Leave them as they are"
 decides: goals/alchemy-domain-uptake#5
+superseded_by:
+  - "decisions/2026-12-25-a-take-back-says-it-started-then-gives-its-numbers#the take-back toast has its numbers in the same answer as the press"
 ---
 
 **Decision:** the history list reads the stream, but the Result step's header line, the take-back toast and the finished-late notice read the import's own history field. Where do they read from?
