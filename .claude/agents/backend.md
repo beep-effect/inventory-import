@@ -58,11 +58,12 @@ Write these correctly the first time. Each one costs a fix cycle.
    (`S.decodeTo` with `SchemaTransformation` or `SchemaGetter`). A handler decodes once at its boundary and trusts the
    type after that line. No `??`, no `|| ""`, no `O.getOrElse`, no `=== undefined`, no `=== null`, no `O.getOrUndefined`, no `Str.trim` or
    `.toLowerCase()` outside a schema: `defaults:check` refuses a new one, and the edit hook says so at once with the
-   line. An old one in a file you are changing is not yours to clean unless the brief says so. The shape, from
-   `packages/catalog/host/src/ImportStore.adapter.ts`: a column that may be NULL is `lastSavedById:
-   S.OptionFromNullOr(S.String)` in the read's `Result`, and the code after it reads `A.fromOption(row.lastSavedById)`;
-   a bind that may be none is `S.OptionFromNullOr(S.Int)` in the `Request`, and the SQL says what none means
-   (`revision = coalesce(${r.expected}, revision)`), so no `=== null` is written on either side.
+   line. An old one in a file you are changing is not yours to clean unless the brief says so. The shape: a
+   column that may be NULL is `takeBackId: S.OptionFromNullOr(S.String)` in the read's `Result`
+   (`packages/catalog/host/src/internal/importKit.ts`), and the code after it reads `O.map(row.takeBackId, ...)`
+   (`internal/importTakeBack.ts`); a bind that may be none is `after: S.OptionFromNullOr(S.String)` in the `Request`,
+   and the SQL says what none means (`${after} IS NULL OR ...`, `ItemPages.adapter.ts`), so no `=== null` is written
+   on either side.
 4. **Emptiness tests and module headers** (`docs/standards/idioms.md`, `schema-first.md` SF-10). A list or a text
    that must not be empty says so in the schema where it comes in (`S.NonEmptyArray`, `S.NonEmptyString`,
    `.check(S.isNonEmpty())`), and the code trusts the type after that line. Every other emptiness test is a predicate:

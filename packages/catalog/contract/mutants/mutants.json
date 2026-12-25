@@ -6,7 +6,6 @@
     "test/Change.test.ts",
     "test/ColumnCatalog.test.ts",
     "test/CountsAddUp.test.ts",
-    "test/DecisionBounds.test.ts",
     "test/Decision.property.test.ts",
     "test/FileProblem.test.ts",
     "test/ImportResult.property.test.ts",
