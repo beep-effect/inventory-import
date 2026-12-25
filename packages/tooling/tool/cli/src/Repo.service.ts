@@ -22,6 +22,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import * as Random from "effect/Random"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -276,6 +277,12 @@ export interface RepoShape {
      */
     (self: string, text: string): Effect.Effect<void, RepoError>
   }
+  /**
+   * Puts a whole file in place in one step, making its folder first: the text is written elsewhere in the repository
+   * and moved over the path. A process that reads the path meanwhile gets the old text or the new, never a part, so
+   * two processes may put the same files in place at once.
+   */
+  readonly replace: (input: { readonly path: string; readonly text: string }) => Effect.Effect<void, RepoError>
   /** Writes a file's bytes, making its folder first. */
   readonly writeBytes: {
     /**
@@ -438,6 +445,29 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
               RepoError.mapWriteError({ path: file, root: displayRoot })
             )
         )
+        const replace: RepoShape["replace"] = Effect.fn("Repo.replace")(function* ({
+          path: file,
+          text: content
+        }): Effect.fn.Return<void, RepoError> {
+          // Inside the repository, so the move stays on one file system, and in the folder turbo keeps its own files
+          // in, which no law reads: a file left by a stopped process is in nobody's way.
+          const folder = path.join(root, ".turbo", "replacing")
+          const name = `${yield* Random.nextIntBetween(0, Number.MAX_SAFE_INTEGER)}`
+          const whole = path.join(folder, name)
+          yield* fs.makeDirectory(folder, { recursive: true }).pipe(
+            Effect.andThen(fs.makeDirectory(path.dirname(file), { recursive: true })),
+            Effect.andThen(fs.writeFileString(whole, content)),
+            Effect.andThen(fs.rename(whole, file)),
+            Effect.onError(() =>
+              fs
+                .remove(whole, { force: true })
+                .pipe(
+                  Effect.ignore({ log: "Debug", message: "The text written to replace a file could not be removed" })
+                )
+            ),
+            RepoError.mapWriteError({ path: file, root: displayRoot })
+          )
+        })
         const writeData: RepoShape["writeBytes"] = dual(2, (file: string, data: Uint8Array) =>
           fs
             .makeDirectory(path.dirname(file), { recursive: true })
@@ -624,6 +654,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
           text,
           bytes,
           write,
+          replace,
           writeBytes,
           remove,
           normalize,

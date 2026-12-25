@@ -374,7 +374,7 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
       if (O.isNone(wanted)) return yield* unneeded({ there, path, target })
       if (O.contains(now, wanted.value)) return []
       if (write) {
-        yield* repo.write(path, wanted.value)
+        yield* repo.replace({ path, text: wanted.value })
         return [EncodedFinding.cases.Wrote.make({ file: target })]
       }
       return [

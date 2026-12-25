@@ -13,7 +13,9 @@
     // A Git listing skips generated example modules and test collectors. Their source comments remain inputs.
     // Git also skips Encoded tests, documentation outputs and cache files. The uncached tracked-ignored
     // law reserves these paths even if ignore rules change. Keep real .gitignore files in the hash.
-    // A compiler that opens the entire project or a disk walk can still read generated tests.
+    // A compiler that opens the entire project or a disk walk still reads the generated tests, and one checkout has them
+    // where another does not yet. A law of that kind waits for `generated:write` and names them in a `jit` entry, which
+    // turbo hashes after the write, and leaves them out of the entries it hashes before anything ran.
     //
     // The Alchemy packages kept as files are the ones `vendor/alchemy/sources.json` names, hash for hash, and the
     // overrides, every package.json git lists, the README's table and the lockfile agree with it (`beep vendor alchemy
@@ -127,9 +129,12 @@
     },
     // Which package may import which (`beep laws boundaries`): every package.json and every import under src and test.
     "boundaries:check": {
+      "dependsOn": ["@inventory/patches#generated:write"],
       // What the law reads: every manifest, every file under src and test, and for the scratchpad's rule also each
       // workspace's scripts, its root files and stylesheets, and the repository's own root files and manifest.
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        { "mode": "jit", "globs": ["$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts"] },
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/*.{ts,tsx,mts,cts,js,mjs,cjs}",
         "$TURBO_ROOT$/apps/**/package.json",
@@ -471,8 +476,16 @@
     // in the main checkout holds every other checkout of this repository).
     "deprecated:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["@inventory/patches#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        {
+          "mode": "jit",
+          "globs": [
+            "$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+            "$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+          ]
+        },
         "$TURBO_ROOT$/.oxlintrc.deprecated-apis.jsonc",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -560,8 +573,16 @@
     },
     // A thunk's return type can change in a different package from the call that discards it.
     "discarded-nested-effect:check": {
-      "dependsOn": ["@inventory/patches#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        {
+          "mode": "jit",
+          "globs": [
+            "$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+            "$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+          ]
+        },
         "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/package.json",
@@ -1045,8 +1066,16 @@
     // of this repository).
     "misused-spread:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["@inventory/patches#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        {
+          "mode": "jit",
+          "globs": [
+            "$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+            "$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+          ]
+        },
         "$TURBO_ROOT$/.oxlintrc.misused-spread.jsonc",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -1073,7 +1102,13 @@
     // task of its package that reads it: verify, the mutants, prove (`beep laws model-inputs`). The walk can leave a
     // package's src, so every code file under packages/ is read.
     "model-inputs:check": {
+      "dependsOn": ["@inventory/patches#generated:write"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        {
+          "mode": "jit",
+          "globs": ["$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"]
+        },
         "$TURBO_ROOT$/packages/**/package.json",
         "$TURBO_ROOT$/packages/**/turbo.json",
         // The mutants' tasks walk from each package's mutants file and the files it names.
@@ -1327,8 +1362,16 @@
     // every line, so node_modules is not excluded whole: only its code files and tsconfigs are.
     "promises:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["@inventory/patches#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        {
+          "mode": "jit",
+          "globs": [
+            "$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+            "$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+          ]
+        },
         "$TURBO_ROOT$/.oxlintrc.promises.jsonc",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -2140,8 +2183,16 @@
     // the law does not read (`.agents`, and `.claude`, which in the main checkout holds every other checkout).
     "typed-lint:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["@inventory/patches#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        {
+          "mode": "jit",
+          "globs": [
+            "$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+            "$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+          ]
+        },
         "$TURBO_ROOT$/.oxlintrc.typed-lint.jsonc",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",

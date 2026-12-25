@@ -601,9 +601,6 @@ layer(here)("turbo's results, shared between machines", (it) => {
       expect(inputs("vendor:check")).toContain(
         "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}"
       )
-      expect(inputs("typed-lint:check")).not.toContain(
-        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}"
-      )
       for (const task of ["tags:check", "fallow-projects:check"]) {
         expect(inputs(task)).toContain("!$TURBO_ROOT$/scratchpad/**/node_modules/**")
         expect(inputs(task)).toContain("$TURBO_ROOT$/**/.gitignore")
@@ -717,6 +714,37 @@ layer(here)("turbo's results, shared between machines", (it) => {
           A.filter(R.keys(decoded.tasks), (key) => /(?:^|#)(?:encoded|examples):write$/.test(key))
         )
       ).toEqual([])
+    })
+  )
+
+  const encodedGlob = "$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts"
+  const examplesGlob = "$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+  // Which generated tests a law reads: a type engine opens both kinds, the boundaries walk skips the examples it knows
+  // as written, and the walk of the models' inputs skips the Encoded tests.
+  it.effect.each([
+    { law: "boundaries:check", reads: [encodedGlob] },
+    { law: "deprecated:check", reads: [encodedGlob, examplesGlob] },
+    { law: "discarded-nested-effect:check", reads: [encodedGlob, examplesGlob] },
+    { law: "misused-spread:check", reads: [encodedGlob, examplesGlob] },
+    { law: "model-inputs:check", reads: [examplesGlob] },
+    { law: "promises:check", reads: [encodedGlob, examplesGlob] },
+    { law: "typed-lint:check", reads: [encodedGlob, examplesGlob] }
+  ])(
+    "$law hashes the generated tests it reads after they are written, never as an earlier run left them",
+    Effect.fnUntraced(function* ({ law, reads }): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      const task = A.flatMap(files, ({ file, decoded }) =>
+        file === "packages/tooling/tool/cli/turbo.json" ? O.toArray(R.get(decoded.tasks, law)) : []
+      )
+      expect(task).toHaveLength(1)
+      const inputs = A.flatMap(task, (one) => one.inputs.pipe(O.toArray, A.flatten))
+      // What turbo hashes before any task ran leaves them out: a new checkout has none of them yet.
+      expect(inputs).toContain("!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}")
+      // What it hashes once the writer is done names them, so a change of one still runs the law again.
+      expect(A.flatMap(inputs, (entry) => (typeof entry === "string" ? [] : entry.globs))).toEqual(reads)
+      expect(A.flatMap(task, (one) => one.dependsOn.pipe(O.toArray, A.flatten))).toContain(
+        "@inventory/patches#generated:write"
+      )
     })
   )
 

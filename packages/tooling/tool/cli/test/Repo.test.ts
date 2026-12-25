@@ -33,6 +33,33 @@ describe("repository operation call forms", () => {
     )
   )
 
+  // A second name of the old file keeps its text only where the new text took the path in one move: written in place,
+  // the file would be cut short first, and a reader at that moment would see a part.
+  it.effect("replaces a file in one step, and leaves nothing of the text it moved", () =>
+    inTree(
+      { "docs/note.txt": "first" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const fs = yield* FileSystem.FileSystem
+        const file = repo.join(repo.root, "docs/note.txt")
+        const before = repo.join(repo.root, "before.txt")
+        yield* fs.link(file, before)
+        yield* repo.replace({ path: file, text: "second" })
+        const texts = yield* Effect.forEach([before, file], repo.text, { concurrency: 1 })
+        expect(texts).toEqual(["first", "second"])
+        const made = repo.join(repo.root, "made/here/note.txt")
+        yield* repo.replace({ path: made, text: "new" })
+        const text = yield* repo.text(made)
+        expect(text).toBe("new")
+        // A path that is a folder takes no file: the failure names the path, and the text written for it goes.
+        const refused = yield* repo.replace({ path: repo.join(repo.root, "docs"), text: "third" }).pipe(Effect.flip)
+        expect(refused.path).toBe("./docs")
+        const left = yield* repo.files(repo.join(repo.root, ".turbo"))
+        expect(left).toEqual([])
+      })
+    )
+  )
+
   it.effect("starts the same tool with optional settings in either form", () =>
     inTree(
       {},
