@@ -19,7 +19,6 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
-import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
@@ -29,7 +28,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
@@ -38,8 +36,7 @@ import { ModelItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payloa
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
-import { WritePlace } from "@inventory/kernel/EventPlace"
-import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { ImportLine } from "@inventory/kernel/ImportLine"
 import { Invariant, ownValue } from "@inventory/kernel/Invariant"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -53,85 +50,11 @@ import { ItemRowStore } from "./ItemRowStore.port.ts"
 import { editLineId, onlyOfOrganization } from "./ItemRowWrite.rules.ts"
 import type { Version } from "./ItemText.schema.ts"
 import { LegacyMemory } from "./LegacyMemory.port.ts"
-import { ItemInstance } from "./values/ItemInstance.value.ts"
+import type { ItemInstance } from "./values/ItemInstance.value.ts"
 import { ItemRow } from "./values/ItemRow.value.ts"
 import { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
+import { ItemRowsState, RowStanding } from "./values/ItemRowsState.value.ts"
 import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
-
-/**
- * When a stored item was created and how many changes it has had since
- *
- * **Details**
- *
- * What D1 keeps beside a row in its `createdAt` and `revision` columns: the date the create carries, or else its
- * commit time, and 1 as the create made it, one more for each replace, restore and edit.
- *
- * @see {@link RowStanding.Encoded} for the `createdAt` and `revision` fields
- * @category models
- */
-export class RowStanding extends S.Opaque<RowStanding, { readonly brand: unique symbol }>()(
-  S.Struct({
-    createdAt: S.DateTimeUtc.pipe(
-      S.annotateKey({ description: "When the item was created: the date its create carries, or else its commit" })
-    ),
-    revision: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
-      S.annotateKey({ description: "1 as the create made it, one more for each replace, restore and edit since" })
-    )
-  }).pipe(
-    $I.annotate("RowStanding", {
-      description: "When a stored item was created and how many changes it has had since"
-    })
-  )
-) {}
-export declare namespace RowStanding {
-  /**
-   * The `RowStanding` shape as it is encoded.
-   *
-   * @see {@link RowStanding} for the schema that checks the `createdAt` and `revision` fields
-   * @category models
-   */
-  export interface Encoded {
-    readonly createdAt: DateTime.Utc
-    readonly revision: number
-  }
-}
-
-/**
- * The item projection's in-memory records and write marks.
- *
- * **Details**
- *
- * What the item rows in memory hold: each stored item's row by its instance, when it was created and how many changes
- * it has had (`standing`, by the same instance), every copy a replace put aside in the order they were written, and
- * the edit lines by Activity id and the place of every write already made.
- *
- * @see {@link ItemRowsState.Encoded} for the encoded state
- * @category models
- */
-export class ItemRowsState extends S.Opaque<ItemRowsState, { readonly brand: unique symbol }>()(
-  S.Struct({
-    rows: S.HashMap(ItemInstance, ItemRow).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
-    standing: S.HashMap(ItemInstance, RowStanding).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
-    copies: S.Array(ReplacedCopy).pipe(S.withConstructorDefault(Effect.sync(A.empty<ReplacedCopy>))),
-    editLines: S.HashMap(ActivityId, ImportLine).pipe(S.withConstructorDefault(Effect.sync(HashMap.empty))),
-    marks: S.HashSet(WritePlace).pipe(S.withConstructorDefault(Effect.sync(HashSet.empty)))
-  }).pipe($I.annotate("ItemRowsState", { description: "The item projection's in-memory records and write marks." }))
-) {}
-export declare namespace ItemRowsState {
-  /**
-   * The `ItemRowsState` shape as it is encoded.
-   *
-   * @see {@link ItemRowsState} for the decoded state
-   * @category models
-   */
-  export interface Encoded {
-    readonly rows: HashMap.HashMap<ItemInstance.Encoded, ItemRow.Encoded>
-    readonly standing: HashMap.HashMap<ItemInstance.Encoded, RowStanding.Encoded>
-    readonly copies: ReadonlyArray<ReplacedCopy.Encoded>
-    readonly editLines: HashMap.HashMap<ActivityId.Encoded, ImportLine.Encoded>
-    readonly marks: HashSet.HashSet<WritePlace.Encoded>
-  }
-}
 
 const empty = ItemRowsState.make({})
 
@@ -265,7 +188,7 @@ export const writeOnce: {
    * ```ts
    * import * as DateTime from "effect/DateTime"
    * import * as HashMap from "effect/HashMap"
-   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/values/ItemRowsState.value"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
@@ -297,7 +220,7 @@ export const writeOnce: {
    * ```ts
    * import * as DateTime from "effect/DateTime"
    * import * as HashMap from "effect/HashMap"
-   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/values/ItemRowsState.value"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
    * import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
@@ -345,7 +268,7 @@ export const versionsIn: {
    * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
-   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/values/ItemRowsState.value"
    * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
@@ -383,7 +306,7 @@ export const versionsIn: {
    * import * as DateTime from "effect/DateTime"
    * import * as O from "effect/Option"
    * import * as HashMap from "effect/HashMap"
-   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/values/ItemRowsState.value"
    * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"

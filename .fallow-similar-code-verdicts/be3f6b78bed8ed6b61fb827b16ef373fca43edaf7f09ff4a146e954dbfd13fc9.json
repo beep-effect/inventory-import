@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be3f6b78bed8ed6b61fb827b16ef373fca43edaf7f09ff4a146e954dbfd13fc9",
+  "review_key": "similar-code:review:v1:77e9047f20eaf31d8fa821a2f8d84230d121984b2fc827bae8f013145459fff2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "bracket in apps/inventory/test/server/ImportsTwin.test.ts makes a decoded ItemFields (a BigDecimal cost, Options) of one fixed bracket under a SKU, for a file the test uploads, whereas recordFields is private to packages/catalog/domain/test/support.ts and returns the encoded record an item's create carries, with the name, cost and quantity its caller gives. An app's test cannot import another package's test support."
+}

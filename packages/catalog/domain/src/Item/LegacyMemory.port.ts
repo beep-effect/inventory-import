@@ -10,8 +10,8 @@ import type * as Effect from "effect/Effect"
 import type * as HashSet from "effect/HashSet"
 
 import { $I } from "../internal/identity.ts"
-import type { ItemRowsState } from "./ItemRowStore.memory.ts"
 import type { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
+import type { ItemRowsState } from "./values/ItemRowsState.value.ts"
 
 /**
  * Hand over the model's rows as a batch left them, with the edits it accepted, and identify the take-back presses
