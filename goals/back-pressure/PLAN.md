@@ -32,7 +32,16 @@ the workflow keeps it off during local-only operation.
 Steps 0 and 1 are done. Step 2 still needs the [edit time and memory limits](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md)
 met across a week. On December 24 the newest version read 9,642 ms and 2.79 GiB at the 95th percentile over 254 calls
 on a loaded machine. The orchestrator took the [proposal](history/2026-12-24-hook-cost-and-late-shares.md#proposal-taken-on-december-24) that
-day instead of waiting for December 31, and the week restarts at the first UTC midnight after the change is live.
+day instead of waiting for December 31. The changed hook landed in [#2361](https://github.com/beep-effect/inventory-import/pull/2361)
+at 2026-12-24T20:13Z, so the measured weeks restarted at the next UTC midnight:
+
+- **Week A** runs from 2026-12-25T00:00Z to 2027-01-01T00:00Z.
+- **Week B** runs from 2027-01-01T00:00Z to 2027-01-08T00:00Z.
+
+Until week B ends no pull request may change the 13 files behind the hook's version (`hookDigestOf` in
+[EditOnce.task.ts](../../packages/tooling/tool/cli/src/commands/Hook/EditOnce.task.ts)). A change to any of them starts
+a new version, and the weeks would have to start again.
+
 For step 3, [two live sessions](history/2026-12-21-step-3-live-sessions.md) received type
 errors from one temporary server. Benjamin chose a permanent ceiling of 2 GiB on DankStation.
 Per [Benjamin's 2026-12-15 split-tracks ruling](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md),
