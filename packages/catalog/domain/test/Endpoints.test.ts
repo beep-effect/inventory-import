@@ -864,7 +864,7 @@ layer(Layer.fresh(App))("item facets, as the store counts them", (it) => {
   )
 })
 
-layer(Layer.fresh(App))("decision history after take-back", (it) => {
+layer(ImportListStoreMemory.pipe(Layer.provideMerge(Layer.fresh(App))))("decision history after take-back", (it) => {
   it.effect(
     "only the decision for the removed item is marked taken back",
     Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -877,6 +877,7 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
       | Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor>
       | Effect.Services<ReturnType<typeof editsOverTwin>>
       | ImportStore
+      | ImportListStore
       | CatalogMemoryRef
     > {
       const imports = yield* importsEndpoints
@@ -902,7 +903,7 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
           payload: ConfirmRequest.make(confirmPress())
         })
         .pipe(as(marcus))
-      const lists = yield* ImportListStore.pipe(Effect.provide(ImportListStoreMemory))
+      const lists = yield* ImportListStore
       const history = yield* lists.changes(marcus.organizationId)
       expect(O.getOrThrow(A.findFirst(history, ({ sku }) => sku === "AAA-0001"))).toMatchObject({
         change: {
