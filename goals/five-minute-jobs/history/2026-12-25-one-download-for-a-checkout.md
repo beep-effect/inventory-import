@@ -58,7 +58,7 @@ commits. No job keeps the filter.
 
 The first proof of that was wrong. It printed the plan from 50 commits and from all 15,008, on a checkout of `main`, and
 the two were the same. The jobs also compare the plan with the workflow file on `origin/main`, and a checkout of 50
-commits fetches no other branch. The whole check, run from the branch's own workflow (run 51751355220), refused all 35
+commits fetches no other branch. The whole check, run from the branch's own workflow (run 51751355220), refused all 34
 jobs that derive the plan. This pull request's own run would have passed, because it uses the workflow of `main`, and
 the next one would have failed. So those jobs fetch 50 commits of `main` too, three tries at most. One commit would not
 do: on a push the tip of `main` is the commit under test, and it would lose its parent.
