@@ -86,6 +86,33 @@ it.effect(
   })
 )
 
+it.effect.each([
+  { refused: "a stored item changed, lists what importing", samePlace: true, listed: true },
+  {
+    refused: "the import changed and no newer picture came, does not list what importing",
+    samePlace: false,
+    listed: false
+  }
+])(
+  "a confirm not made because $refused would replace",
+  Effect.fnUntraced(function* ({
+    samePlace,
+    listed
+  }): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
+    const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { imports: {} } })
+    const why = HeldBack.make({ read: true, said: O.some("The server's own words."), samePlace })
+    const html = yield* rendered(
+      React.createElement(
+        RegistryContext,
+        { value: registry },
+        React.createElement(NotImportedYet, { why: O.some(why), replacing: ["SHH-9574: Name differs"] })
+      )
+    )
+    expect(html).toMatch(/role="alert".*own words\./s)
+    expect([/Importing would replace:/.test(html), /SHH-9574: Name differs/.test(html)]).toEqual([listed, listed])
+  })
+)
+
 it.effect(
   "reads an import response from before the routing field as not legacy",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {

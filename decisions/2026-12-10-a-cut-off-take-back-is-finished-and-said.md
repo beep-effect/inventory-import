@@ -17,6 +17,8 @@ governs:
   - packages/catalog/domain/test/Endpoints.test.ts
   - apps/inventory/test/server/FailedWrites.slow.test.ts
   - apps/inventory/test/server/ConfirmRefusedAfterModel.slow.test.ts
+superseded_by:
+  - "decisions/2026-12-25-finished-late-means-over-a-minute-after-the-press#a take-back is said to be finished late only where its request was cut off, however soon it was finished"
 ---
 
 # A cut-off take-back is finished for the person, and said

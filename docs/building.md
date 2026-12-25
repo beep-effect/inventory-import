@@ -28,10 +28,10 @@ corresponding path.
    payloads, every expected failure as a `Schema.TaggedError` with an `httpApiStatus`. Pattern 2 in
    `docs/patterns.md` has a path parameter and several failures.
 3. **Port and adapter**: the port (a `Context.Service` with no Layer) in the domain package
-   (`Item/ItemStore.port.ts`), its Layer on D1 in the host package (`ItemStore.adapter.ts`). SQL lives in the host only, every
+   (`Item/ItemPages.port.ts`), its Layer on D1 in the host package (`ItemPages.adapter.ts`). SQL lives in the host only, every
    statement through a Schema (`SqlSchema` for a read, `D1.statement` run with `run` or `batch` of `@beep/d1/D1` for a write).
    Another package imports a domain's or a contract's file by its path and kind, through the package's pattern key:
-   `@inventory/catalog-domain/Item/ItemStore.port`.
+   `@inventory/catalog-domain/Item/ItemPages.port`.
 4. **Handler** for a Save in `Item/commands/EditItem.command.ts`. For HTTP, see the domain package
    (`Import/Imports.handler.ts`: what each endpoint does, the ports resolved once);
    the group Layer is built in `src/server/App.handlers.ts`, and the adapter added to `servicesWith` in

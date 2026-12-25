@@ -16,7 +16,6 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as P from "effect/Predicate"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -24,11 +23,11 @@ import type * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestClock from "effect/testing/TestClock"
-import * as TestConsole from "effect/testing/TestConsole"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { ownersCommand } from "../src/Owners.command.ts"
+import { withLines } from "./support/Lines.fixture.ts"
 import { answerOf, scriptedSpawner } from "./support/Processes.fixture.ts"
 
 const now = DateTime.makeUnsafe("2031-01-02T00:00:00Z")
@@ -92,13 +91,11 @@ const makeHome = Effect.fnUntraced(function* (
     run: Effect.fnUntraced(function* (
       args: ReadonlyArray<string>
     ): Effect.fn.Return<ReadonlyArray<string>, Fails, Needs> {
-      // The tests of a layer share one console.
-      const before = yield* TestConsole.logLines
-      yield* Command.runWith(ownersCommand, { version: "0.0.0" })(args).pipe(
-        Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: home }))
+      const { lines } = yield* Command.runWith(ownersCommand, { version: "0.0.0" })(args).pipe(
+        Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: home })),
+        withLines
       )
-      const after = yield* TestConsole.logLines
-      return A.filter(A.drop(after, before.length), P.isString)
+      return lines
     })
   }
 })

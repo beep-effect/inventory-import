@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual, pipe } from "effect/Function"
@@ -15,18 +16,18 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
-import type * as Scope from "effect/Scope"
-import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import type * as HttpClient from "effect/http/HttpClient"
-import * as ChildProcess from "effect/process/ChildProcess"
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import type { RefusalsStopped } from "./AgentRecordTool.errors.ts"
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { examples } from "./Door.data.ts"
 import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
+import { readReference } from "./OnePassword.task.ts"
+import { heldRefusals, pullRefusals } from "./RefusedSessions.task.ts"
 import { enroll, send } from "./Transfer.task.ts"
 
 const enrollment = Flag.String("enrollment").pipe(
@@ -108,18 +109,15 @@ const resolveAdmin = Effect.fn("agents.resolveAdmin")(function* (
 ): Effect.fn.Return<
   Redacted.Redacted<string>,
   TransferStopped | PlatformError.PlatformError,
-  ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+  ChildProcessSpawner.ChildProcessSpawner
 > {
   const reference = Redacted.value(configured)
   if (!Str.startsWith("op://")(reference)) return configured
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const child = yield* spawner.spawn(
-    ChildProcess.make("op", ["read", "--no-newline", reference], { stdin: "ignore", stderr: "ignore" })
-  )
-  const secret = yield* child.stdout.pipe(Stream.decodeText(), Stream.mkString, Effect.map(Redacted.make))
-  const code = yield* child.exitCode
-  if (code !== 0) return yield* TransferStopped.make({ reason: "The op shim could not resolve AGENT_RECORD_ADMIN." })
-  return secret
+  const secret = yield* readReference({ reference })
+  return yield* O.match(secret, {
+    onNone: () => Effect.fail(TransferStopped.make({ reason: "The op shim could not resolve AGENT_RECORD_ADMIN." })),
+    onSome: (value) => Effect.succeed(Redacted.make(value))
+  })
 })
 
 /**
@@ -166,7 +164,7 @@ export const enrollCommand = Command.make(
       repositories: groupClones(repositories)
     }).pipe(Effect.mapError(() => TransferStopped.make({ reason: "Invalid person, machine or repository clone." })))
     const configured = yield* Config.Redacted("AGENT_RECORD_ADMIN")
-    const admin = yield* pipe(configured, resolveAdmin, Effect.scoped)
+    const admin = yield* resolveAdmin(configured)
     yield* enroll({ ...locations, url, local, admin })
     yield* Console.log("The machine is enrolled.")
   })
@@ -197,6 +195,15 @@ const groupClones = (pairs: ReadonlyArray<{ readonly repository: string; readonl
     })
   )
 
+/** The store's list for a sending. It is read at most once a minute, since a long queue asks before every run. */
+const sendingRefusals = (url: string) =>
+  pullRefusals(url).pipe(
+    Effect.catchTag("RefusalsStopped", ({ reason }) =>
+      Effect.fail(TransferStopped.make({ reason: `${reason} The runs not sent yet stay in the outbox.` }))
+    ),
+    Effect.cachedWithTTL("1 minute")
+  )
+
 const quantity = (count: number) => (unit: string) => `${count} ${unit}${count === 1 ? "" : "s"}`
 
 /**
@@ -215,7 +222,7 @@ export const sendCommand = Command.make(
       Flag.optional
     )
   },
-  Effect.fnUntraced(function* (args): Effect.fn.Return<void, CommandError, Services> {
+  Effect.fnUntraced(function* (args): Effect.fn.Return<void, CommandError | RefusalsStopped, Services> {
     const locations = yield* files(args)
     const given = yield* O.match(args.worker, {
       onSome: Effect.succeed,
@@ -223,10 +230,20 @@ export const sendCommand = Command.make(
         savedWorker(locations.enrollmentFile, "Unable to read the enrollment; give --worker or check the enrollment.")
     })
     const url = yield* urlOf(given)
-    const summary = yield* send({ ...locations, url, data: O.getOrElse(args.data, () => locations.data) })
+    const copy = yield* heldRefusals(url)
+    if (O.isNone(copy))
+      yield* Console.log(
+        "No list of erased sessions is set up for this store, so none is left out. See agents refused."
+      )
+    const refusals = yield* sendingRefusals(url)
+    const summary = yield* send({ ...locations, url, data: O.getOrElse(args.data, () => locations.data), refusals })
     yield* Console.log(
       `Sent ${quantity(summary.runs)("run")}, ${quantity(summary.objects)("object")}, ${quantity(summary.bytes)("byte")}.`
     )
+    if (O.isSome(summary.heldUntil))
+      yield* Console.log(
+        `An erase holds the queue until ${DateTime.formatIso(summary.heldUntil.value)} at the latest. The runs left wait for the next sending.`
+      )
   })
 ).pipe(
   Command.withDescription("Send queued runs oldest first and archive each acknowledged run"),

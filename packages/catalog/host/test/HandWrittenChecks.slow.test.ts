@@ -4,8 +4,9 @@
  * and its three counts together and only after a take-back; on `item`, a discontinued item never active. Each property
  * writes a row on a fresh D1 with the migrations applied, every value valid on its own and only which ones are NULL
  * drawn, and says the table takes it exactly when the rule says so, and otherwise dies as `D1CheckRefused` by the
- * rule's own name. `importBatchRow`'s rule is its row schema's; the other two are written here in TypeScript. Last, an
- * item's aisle label is held exactly when its schema takes it, white space at either end refused by its trimmed check.
+ * rule's own name. `importBatchRow`'s rule is its row schema's; the other two are written here in TypeScript. An item's
+ * aisle label is held exactly when its schema takes it, white space at either end refused by its trimmed check. Last,
+ * `importWriteList` holds each list an import's writes stage and refuses `Sets` and `Clears`, which nothing stages.
  *
  * @packageDocumentation
  */
@@ -245,5 +246,28 @@ layer(databaseServices, { timeout: "120 seconds" })("catalog's hand-written chec
       expect(refusedName(outcome)).toEqual(S.is(AisleLabel)(aisleLabel) ? O.none() : O.some("item_aisleLabel_trimmed"))
     }),
     runs
+  )
+
+  it.effect.each([
+    { list: "Keys", refused: false },
+    { list: "Items", refused: false },
+    { list: "Created", refused: false },
+    { list: "Suggestions", refused: false },
+    { list: "Sets", refused: true },
+    { list: "Clears", refused: true }
+  ])(
+    "importWriteList stages the list $list: refused is $refused",
+    Effect.fnUntraced(function* ({ list, refused }): Effect.fn.Return<void, D1Error | S.SchemaError, D1 | Drizzle> {
+      yield* parents
+      const outcome = yield* written({
+        table: tables.importWriteList,
+        key: tables.importWriteList.writeId,
+        row: { ...rows.importWriteList, writeId: id, list }
+      })
+      // Two checks name the lists, the column's encoded one and the hand-written one: either may be the one D1 names.
+      expect(O.map(outcome, ({ check }) => [check.table, check.column])).toEqual(
+        refused ? O.some(["importWriteList", "list"]) : O.none()
+      )
+    })
   )
 })

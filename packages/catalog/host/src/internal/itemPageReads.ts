@@ -1,7 +1,7 @@
 /**
  * The Items table's questions, answered in SQL over one source of items: one page of an organization's items,
- * searched, sorted and filtered, and what the table's filters can offer. Today's `item` table (`ItemStoreD1`) and the
- * rows the catalog's model writes (`ItemPagesD1`) are each a source, so both answer the same question the same way.
+ * searched, sorted and filtered, and what the table's filters can offer. The source is the
+ * rows the catalog's model writes (`ItemPagesD1`).
  * The one rule not to break: nothing from the request is ever SQL text. A column id becomes a column only through the
  * source's fixed table of columns, every value is a bound parameter, and the organization's condition and the search
  * are AND-ed outside the filters' group, so an "or" between filters can never reach another organization or bring

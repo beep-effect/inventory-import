@@ -297,7 +297,11 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
           .pipe(marcus, Effect.result)
         assertFailure(
           conflict,
-          DraftMoved.make({ revision: uploaded.revision, detail: ReviewFailure.cases.MovedReviewDownload.make({}) })
+          DraftMoved.make({
+            change: uploaded.change,
+            revision: uploaded.revision,
+            detail: ReviewFailure.cases.MovedReviewDownload.make({})
+          })
         )
         const sql = yield* SqlClient.SqlClient
         const receipts = yield* sql`SELECT action, actorId, detail, json_extract(fact, '$.locale') AS locale,
@@ -430,7 +434,11 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         const changed = yield* Effect.result(issue)
         assertFailure(
           changed,
-          DraftMoved.make({ revision: view.revision, detail: ReviewFailure.cases.MovedDownload.make({}) })
+          DraftMoved.make({
+            change: view.change,
+            revision: view.revision,
+            detail: ReviewFailure.cases.MovedDownload.make({})
+          })
         )
         const refused = A.findLast(recording.spans(), (span) => span.name === "imports.download")
         assertSome(

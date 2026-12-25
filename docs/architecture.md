@@ -311,7 +311,7 @@ sign-in secret into `.dev.vars` the first time. [Local development in a worktree
   (`packages/catalog/host/src/ImportStore.adapter.ts`, and `packages/catalog/domain/src/Import/Imports.handler.ts`). Loading the same file again creates nothing: its rows are "Already
   there", counted from the stored SKU keys.
 - **The Items page** (`packages/catalog/web/src/Items/ItemsPage.screen.tsx`): the data table paged, sorted and filtered by the server
-  (`packages/catalog/host/src/ItemStore.adapter.ts`), one search box that finds every word in any order and forgives one wrong letter (a
+  (`packages/catalog/host/src/ItemPages.adapter.ts`), one search box that finds every word in any order and forgives one wrong letter (a
   full-text index in the migration, `packages/catalog/domain/src/Item/ItemSearch.rules.ts`), the table assistant (a request in words becomes a
   checked change to the view: `packages/catalog/web/src/Assistant/TableAssistant.component.tsx`, `packages/catalog/domain/src/Assistant/Assistant.handler.ts`), and an
   editor for one item (`Items/ItemEditor.component.tsx`, editors and admins). With no key the assistant's fixed rules answer and
@@ -589,6 +589,9 @@ belongs to several senders, pass both `--person` and `--machine` to select one. 
 SHA-256 digest, the original UTF-8 byte length and the rolling checksum that `bun run beep agents fingerprint`
 prints. The erase hashes only where the checksum agrees, and the hash alone decides a match. Supply a reason suitable for the permanent tombstone.
 After an interrupted operation, rerun the identical command to resume its journal and finish rebuilding Witness.
+A private list in 1Password names the sessions a store refuses. `bun run beep agents refused` sets a machine up to read
+it. Then a capture and a sending on that machine leave those sessions out, and so does a rebuild from the Worker. The
+erase does not write the list yet.
 The same erase, with the same credential, deletes the agent loop's replay candidates under `loop/candidates/`: for a
 session erase, every candidate of that harness and session id in any repository; for a fingerprint erase, every
 candidate cut from a segment it deleted. The tombstone counts them in `candidates`. The erase leaves a mark under
@@ -713,7 +716,7 @@ a model aggregate, api, command, context, event, handler, handlers, memory, midd
 reference, rejection, rules, state, value and view; a contract contract, id, payload, port, read, rejection, rules
 and value. A package opens only the kinds another package reads, so the catalog's model has 14 pattern keys, its
 contract 7, access's model 7 and contract 5, usage's model 9 and contract 3. `bun run beep laws boundaries` refuses
-in a domain or a contract a key that names one file (`"./ItemStore": "./src/Item/ItemStore.port.ts"`) and a pattern
+in a domain or a contract a key that names one file (`"./ItemPages": "./src/Item/ItemPages.port.ts"`) and a pattern
 of a kind the registry does not open to that layer. It resolves each import of a context's package, by the key as
 written or by the pattern, to its file, and the file's ending is its kind: a port, a handler, an in-memory twin, a
 policy or a saga is never loaded by a screen. A slice's web package may open screen, component, atoms, runtime,

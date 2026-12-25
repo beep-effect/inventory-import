@@ -399,6 +399,9 @@ const captureEdits = Effect.fnUntraced(function* ({
  *
  * A part of the secret at the edge of a hole is not found, because its other part is what the hash also needs.
  *
+ * Where two readings of a place disagree, the ranges that spell the secret out are the ones removed. A reading that ends
+ * inside the secret, or hides the rest of it, keeps the part that it holds.
+ *
  * @see {@link incomplete} for what stops it
  * @category getters
  */

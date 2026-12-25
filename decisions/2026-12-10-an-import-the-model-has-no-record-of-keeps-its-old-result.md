@@ -2,7 +2,7 @@
 type: Decision
 title: "An import the model has no record of keeps its old Result"
 date: 2026-12-10
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -12,6 +12,8 @@ options:
 recommended: "Keep the old read for those"
 answer: "Keep the old read for those"
 decides: goals/alchemy-domain-uptake#3
+superseded_by:
+  - "decisions/2026-12-25-imports-the-model-has-no-record-of-are-retired"
 ---
 
 # An import the model has no record of keeps its old Result

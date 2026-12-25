@@ -77,6 +77,13 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
     confirmed: S.OptionFromNullOr(DraftStampJson).pipe(
       S.annotateKey({ description: "Who confirmed the import and when; none for an import never confirmed" })
     ),
+    change: S.Int.pipe(
+      S.annotateKey({
+        description:
+          "The import's last change the stored rows have caught up with: a decision or a match moves it and leaves `revision`"
+      }),
+      S.withConstructorDefault(Effect.succeed(0))
+    ),
     revision: S.Int,
     needsAtStart: S.Int,
     modelStaged: S.BooleanFromBit.pipe(
@@ -123,6 +130,7 @@ export declare namespace Draft {
     readonly actorName: string
     readonly createdAt: Instant.Encoded
     readonly confirmed: DraftStampJson.Encoded | null
+    readonly change: number
     readonly revision: number
     readonly needsAtStart: number
     readonly modelStaged?: 0 | 1

@@ -59,9 +59,9 @@ export const commitReview = (input: {
 }): void => {
   const { registry, id } = input
   if (!registry.get(liveReviewReadyOf(id)) || registry.get(liveReviewWaitingOf(id)) > 0) return
-  // The confirm names the read's own press. A refusal is placed by the revision of the import's view (what the held-back
-  // press waits for), so it goes only once that view has reached the read's place; the view's press is read here for
-  // nothing else.
+  // The confirm names the read's own press. A refusal is placed by change, then revision (what the held-back press waits
+  // for): the change is the read's and the revision the import's view's, so it goes only once that view has reached the
+  // read's place; the view's press is read here for nothing else.
   const aligned = O.all({
     read: importReviewOf(id).peek(registry),
     press: O.flatMap(importViewOf(id).peek(registry), (view) => view.press)

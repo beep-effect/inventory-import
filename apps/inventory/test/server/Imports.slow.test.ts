@@ -61,7 +61,7 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
-import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { facetsOf, pageOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import { PurchasingSample } from "@inventory/catalog-host/PurchasingSample"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { OrganizationId } from "@inventory/kernel/Ids"
@@ -113,12 +113,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       | HttpClientError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      | TestApiNeeds<"activity" | "imports">
-      | Models
-      | ImportStore
-      | ItemStore
-      | ChildProcessSpawner.ChildProcessSpawner
-      | Path.Path
+      TestApiNeeds<"activity" | "imports"> | Models | ImportStore | ChildProcessSpawner.ChildProcessSpawner | Path.Path
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
@@ -242,10 +237,10 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       // "Internal Notes" was never stored: no item carries the text.
       expect(A.some(stored, (item) => O.exists(item.description, Str.includes("purchasing")))).toBe(false)
 
-      // The Items table's questions run in SQL on D1's store: a cost filter, a select, a search and the facets.
-      const items = yield* ItemStore
-      const prairie = OrganizationId.make("org_prairie")
-      const page = yield* items.page(
+      // The Items table's questions, worked out here over the stored items: a cost filter, a select, a search and the
+      // facets. The Items page answers the same query in SQL below.
+      const page = pageOf(
+        legacy,
         ItemQuery.make({
           page: 1,
           perPage: 10,
@@ -256,8 +251,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
           ],
           joinOperator: "and",
           search: "oak"
-        }),
-        prairie
+        })
       )
       expect(page.total).toBeGreaterThan(0)
       expect(
@@ -294,7 +288,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
           }
         })
       )
-      const facets = yield* items.facets(prairie)
+      const facets = facetsOf(legacy)
       expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
 
       // The same file again: nothing is created twice. All 155 items it created are already there: row 55 too,
@@ -627,6 +621,7 @@ layer(TypedApp)("a removal sent to the catalog's model (host-18)", (it) => {
         Result.fail(
           DraftMoved.make({
             detail: ReviewFailure.cases.MovedRemove.make({ fileName: staged.fileName }),
+            change: current.change,
             revision: current.revision
           })
         )

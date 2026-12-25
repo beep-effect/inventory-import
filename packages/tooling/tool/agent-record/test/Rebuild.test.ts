@@ -6,7 +6,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
-import { assertEquals, assertTrue } from "@effect/vitest/utils"
+import { assertEquals, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -15,6 +15,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -28,8 +29,11 @@ import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
 import { parseTranscript } from "@beep/agent-record/ClaudeWitness"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { openParquet } from "../src/Parquet.task.ts"
 import { rebuild } from "../src/Rebuild.task.ts"
 import { packSegment } from "../src/SegmentBytes.rules.ts"
+import { queueRun, runNamed } from "./support/Queue.fixture.ts"
+import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
 
 type Needs = Digest.Digest
 type Fails = S.SchemaError
@@ -50,6 +54,7 @@ const part = Effect.fnUntraced(function* (input: {
   readonly text: string
   readonly from: number
   readonly to?: number
+  readonly capturedAt?: string
 }): Effect.fn.Return<{ readonly segment: Segment; readonly bytes: Uint8Array }, S.SchemaError, Digest.Digest> {
   const digest = yield* Digest.Digest
   const bytes = new TextEncoder().encode(input.text)
@@ -66,7 +71,7 @@ const part = Effect.fnUntraced(function* (input: {
     cursor: { kind: "Bytes", from: input.from, to: input.to ?? input.from + bytes.length },
     sha256,
     size: bytes.length,
-    capturedAt: "2031-01-03T00:00:00Z"
+    capturedAt: input.capturedAt ?? "2031-01-03T00:00:00Z"
   })
   return { segment, bytes }
 })
@@ -184,6 +189,95 @@ layer(services)("Witness rebuild", (it) => {
         assertTrue(Str.includes(`Read 1 session (session 1, turn ${turns},`)(said))
         assertTrue(Str.includes("with 0 unread rows.")(said))
       }
+    })
+  )
+
+  it.effect(
+    "keeps both readings of a place when the newer one ends sooner, since the file was replaced and not read again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Fails | PlatformError.PlatformError | RebuildStopped,
+      Needs | FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      const line = lines[0] ?? ""
+      const readings = [
+        { text: `${line}\n`, to: 1000, capturedAt: "2031-01-03T00:00:00Z" },
+        { text: `${Str.replace("23:59:00", "23:59:30")(line)}\n`, to: 600, capturedAt: "2031-01-04T00:00:00Z" }
+      ]
+      for (const [index, reading] of readings.entries()) {
+        const { segment, bytes } = yield* part({ file: "sample.jsonl", from: 0, ...reading })
+        const run = `2031-01-01T00-00-00-000Z-00000${index + 1}`
+        yield* store({ data, segment, run, machine: "sample", stored: packSegment(bytes) })
+      }
+      const said = yield* rebuild({ data })
+      assertTrue(Str.includes("Read 1 session (session 1, turn 2,")(said))
+    })
+  )
+
+  it.effect(
+    "leaves out what is still stored of an erased session, and says how much, with its sub-agents' files",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Fails | PlatformError.PlatformError | RebuildStopped,
+      Needs | FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      const opened = yield* Ref.make(A.empty<string>())
+      for (const [index, { file, machine }] of [
+        { file: "erased.jsonl", machine: "one" },
+        { file: "erased/subagents/agent-a.jsonl", machine: "one" },
+        { file: "erased.jsonl", machine: "two" },
+        { file: "sample.jsonl", machine: "one" }
+      ].entries()) {
+        const { segment, bytes } = yield* part({ file, text: `${lines[0]}\n`, from: 0 })
+        const run = `2031-01-01T00-00-00-000Z-00000${index + 1}`
+        yield* store({ data, segment, run, machine, stored: packSegment(bytes) })
+      }
+      const { entries } = yield* refusedList({
+        entries: [{ ...refusedSession({ sessionId: "erased" }), sender: { person: "invented", machine: "one" } }]
+      })
+      const said = yield* rebuild({
+        data,
+        refused: { entries },
+        keepSegment: ({ segment }) => Ref.update(opened, A.append(`${segment.writer.machine}/${segment.file}`))
+      })
+      assertTrue(Str.includes("Read 2 sessions (session 2, turn 2,")(said))
+      assertTrue(Str.includes("with 0 unread rows.")(said))
+      assertTrue(Str.includes(" Segments of erased sessions still stored and left out here: 2.")(said))
+      const read = yield* Ref.get(opened)
+      deepStrictEqual(A.sort(read, Str.Order), ["one/sample.jsonl", "two/erased.jsonl"])
+      const everything = yield* rebuild({ data })
+      assertTrue(!Str.includes("erased sessions")(everything))
+    })
+  )
+
+  it.effect(
+    "takes an erased session's name out of the reason why a source could not be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Fails | PlatformError.PlatformError | RebuildStopped,
+      Needs | FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      yield* queueRun({
+        data,
+        run: runNamed(1),
+        found: [
+          { root: "/a", harness: "Codex", reason: "Could not read /a/erased.jsonl" },
+          { root: "/b", harness: "Codex", reason: "Could not read /b/stays.jsonl" }
+        ]
+      })
+      const refused = yield* refusedList({ entries: [refusedSession({ sessionId: "erased", harness: "Codex" })] })
+      yield* rebuild({ data, refused })
+      const connection = yield* openParquet()
+      const unread = yield* Effect.promise(() =>
+        connection.runAndReadAll("SELECT reason FROM read_parquet(?) ORDER BY 1", [`${data}/tables/unread/*/*.parquet`])
+      )
+      deepStrictEqual(unread.getRows(), [["A file could not be read."], ["Could not read /b/stays.jsonl"]])
     })
   )
 

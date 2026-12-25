@@ -187,6 +187,7 @@ describe("removing an open import", () => {
       assertSome(t.listed(), ["b.csv"])
       const moved = DraftMoved.make({
         detail: ReviewFailure.cases.MovedRemove.make({ fileName: t.first.fileName }),
+        change: 5,
         revision: 2
       })
       yield* Deferred.fail(answer, moved)

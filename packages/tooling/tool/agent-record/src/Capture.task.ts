@@ -44,6 +44,8 @@ import { ReadRequest, SourceReader } from "@beep/agent-record-model/SourceReader
 import { CaptureInvariant, LedgerUnreadable, OutboxUnwritable } from "./AgentRecordTool.errors.ts"
 import { CaptureLedger, LedgerEntry, lastCapture, record } from "./CaptureLedger.schema.ts"
 import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
+import { refusesFile } from "./RefusedSessions.rules.ts"
+import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 import { packSegment } from "./SegmentBytes.rules.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -68,14 +70,17 @@ export class CaptureSummary extends S.Opaque<CaptureSummary, { readonly brand: u
     absent: $Natural.pipe(S.annotateKey({ description: "Sources not on the machine" })),
     segments: $Natural.pipe(S.annotateKey({ description: "Segments written" })),
     size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "Bytes captured in segments, before compression" })),
-    unjudged: $Natural.pipe(S.annotateKey({ description: "Sessions left out: their repository could not be told" }))
+    unjudged: $Natural.pipe(S.annotateKey({ description: "Sessions left out: their repository could not be told" })),
+    refused: $Natural.pipe(S.annotateKey({ description: "Files left out: their session was erased from the store" }))
   }).pipe($I.annotate("CaptureSummary", { description: "What a capture run did" }))
 ) {
   /** Counts what the run captured and reports the sources it could not judge. */
   static readonly sentence = (self: CaptureSummary): string =>
     `Captured ${self.segments} segment${self.segments === 1 ? "" : "s"} (${ByteSize.format(self.size)}) into ${self.run}. ` +
     `Sources: ${self.covered} covered, ${self.idle} idle, ${self.unparsed} could not be read, ${self.absent} absent. ` +
-    `Sessions left out because their repository could not be told: ${self.unjudged}. Nothing left the machine.`
+    `Sessions left out because their repository could not be told: ${self.unjudged}. ` +
+    (self.refused === 0 ? "" : `Files of erased sessions left out: ${self.refused}. `) +
+    "Nothing left the machine."
 }
 
 export declare namespace CaptureSummary {
@@ -94,16 +99,18 @@ export declare namespace CaptureSummary {
     readonly segments: number
     readonly size: number
     readonly unjudged: number
+    readonly refused: number
   }
 }
 
-/** What capturing one source gave: its receipt, segments, redaction counts, ledger entries and unjudged sessions. */
+/** What capturing one source gave: its receipt, segments, redaction counts, ledger entries, unjudged sessions and refused files. */
 interface SourceCapture {
   readonly receipt: Receipt
   readonly segments: ReadonlyArray<Segment>
   readonly redactions: ReadonlyArray<RedactionCount>
   readonly entries: ReadonlyArray<LedgerEntry>
   readonly unjudged: number
+  readonly refused: number
 }
 
 /** What capturing one file gave: its segments, their redaction counts, and its ledger entry when it moved on. */
@@ -123,6 +130,8 @@ export const capture = Effect.fn("capture")(function* (input: {
   readonly enrollment: LocalEnrollment
   /** The folder the outbox and the ledger are kept in. */
   readonly data: string
+  /** The store's list of erased sessions. Nothing of them is captured, and only the summary on this machine counts their files. */
+  readonly refused?: Pick<RefusedSessions, "entries">
 }): Effect.fn.Return<
   CaptureSummary,
   LedgerUnreadable | OutboxUnwritable | SourceUnreadable,
@@ -134,6 +143,7 @@ export const capture = Effect.fn("capture")(function* (input: {
   const reader = yield* SourceReader
   const redactor = yield* Redactor
   const now = yield* DateTime.now
+  const refuses = refusesFile(input.refused ?? { entries: [] })
 
   const sha256 = (bytes: Uint8Array) =>
     Effect.flatMap(digest.digestHex(Digest.sha256, bytes), (hex) =>
@@ -254,14 +264,20 @@ export const capture = Effect.fn("capture")(function* (input: {
       entries: A.empty<LedgerEntry>()
     }
     if (!(yield* fs.exists(source.root).pipe(Effect.orElseSucceed(() => false)))) {
-      return { ...nothing, receipt: receipt(Absent.make({})), unjudged: 0 }
+      return { ...nothing, receipt: receipt(Absent.make({})), unjudged: 0, refused: 0 }
     }
     const listed: Result.Result<SourceFiles, SourceUnreadable> = yield* Effect.result(reader.files(source))
     if (Result.isFailure(listed)) {
-      return { ...nothing, receipt: receipt(Unparsed.make({ reason: listed.failure.message })), unjudged: 0 }
+      return {
+        ...nothing,
+        receipt: receipt(Unparsed.make({ reason: listed.failure.message })),
+        unjudged: 0,
+        refused: 0
+      }
     }
+    const allowed = A.filter(listed.success.files, (file) => !refuses({ harness: source.harness, file }))
     const results = yield* Effect.forEach(
-      listed.success.files,
+      allowed,
       (file) =>
         // A file that cannot be read is counted on the receipt; an outbox that cannot be written stops the run.
         captureFile({ source, file }).pipe(
@@ -291,7 +307,14 @@ export const capture = Effect.fn("capture")(function* (input: {
             `${segments.length} segment${segments.length === 1 ? " was" : "s were"} still kept`
         })
     })
-    return { segments, redactions, entries, receipt: receipt(coverage), unjudged: listed.success.unjudged }
+    return {
+      segments,
+      redactions,
+      entries,
+      receipt: receipt(coverage),
+      unjudged: listed.success.unjudged,
+      refused: listed.success.files.length - allowed.length
+    }
   })
 
   const sources = yield* reader.sources(LocalEnrollment.toEnrollment(input.enrollment))
@@ -364,6 +387,7 @@ export const capture = Effect.fn("capture")(function* (input: {
     absent: count(Coverage.guards.Absent),
     segments: segments.length,
     size: ByteSize.bytes(A.reduce(segments, 0, (total, segment) => total + Number(ByteSize.toBigInt(segment.size)))),
-    unjudged: A.reduce(bySource, 0, (total, one) => total + one.unjudged)
+    unjudged: A.reduce(bySource, 0, (total, one) => total + one.unjudged),
+    refused: A.reduce(bySource, 0, (total, one) => total + one.refused)
   })
 })

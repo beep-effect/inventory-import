@@ -43,7 +43,7 @@ import type { WitnessSession } from "@beep/agent-record-model/Witness"
 import { helpTreeCommand } from "@beep/cli-help/Mount"
 import { machineSecrets, makeRedactor } from "@beep/redaction/Redaction"
 
-import type { LedgerUnreadable, OutboxUnwritable, ViewStopped } from "./AgentRecordTool.errors.ts"
+import type { LedgerUnreadable, OutboxUnwritable, RefusalsStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
 import { CaptureStopped, EnrollmentUnreadable, RebuildStopped, TransferStopped } from "./AgentRecordTool.errors.ts"
 import { briefingReadsCommand } from "./BriefingReads.command.ts"
 import { briefingsCommand } from "./Briefings.command.ts"
@@ -66,6 +66,8 @@ import { outcomeRates } from "./OutcomeRates.task.ts"
 import { sweep } from "./Outcomes.task.ts"
 import { ownersCommand } from "./Owners.command.ts"
 import { rebuild } from "./Rebuild.task.ts"
+import { refusedCommand } from "./Refused.command.ts"
+import { heldRefusals, refusalsAtHand } from "./RefusedSessions.task.ts"
 import { cutLines, replayCandidates, weeklyReplayCandidates } from "./ReplayCut.task.ts"
 import { repositorySessions } from "./RepositorySessions.task.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
@@ -147,7 +149,9 @@ export const agentsCaptureCommand = Command.make(
     | CaptureStopped
     | EnrollmentUnreadable
     | LedgerUnreadable
-    | OutboxUnwritable,
+    | OutboxUnwritable
+    | RefusalsStopped
+    | PlatformError.PlatformError,
     FileSystem.FileSystem | Path.Path | Digest.Digest
   > {
     const where = yield* folders(args)
@@ -184,7 +188,9 @@ export const agentsCaptureCommand = Command.make(
     const read: SourceReaderShape["read"] = (request) => readerFor(request.source.harness).read(request)
     const reader = SourceReader.of({ sources, files, read })
     const secrets = yield* machineSecrets
-    const summary = yield* capture({ enrollment, data: where.data }).pipe(
+    const held = yield* pipe(O.fromUndefinedOr(enrollment.worker), O.map(heldRefusals), Effect.transposeOption)
+    const refused = held.pipe(O.flatten, O.match({ onNone: () => ({ entries: [] }), onSome: (copy) => copy.list }))
+    const summary = yield* capture({ enrollment, data: where.data, refused }).pipe(
       Effect.provideService(SourceReader, reader),
       Effect.provideService(Redactor, makeRedactor({ machineSecrets: secrets })),
       Effect.catchTag("SourceUnreadable", (error) => Effect.fail(CaptureStopped.make({ reason: error.message })))
@@ -293,6 +299,7 @@ const buildBriefingsCommand = Command.make(
     | EnrollmentUnreadable
     | TransferStopped
     | RebuildStopped
+    | RefusalsStopped
     | ViewStopped
     | S.SchemaError
     | PlatformError.PlatformError,
@@ -306,9 +313,11 @@ const buildBriefingsCommand = Command.make(
   > {
     const { file, data: directory, enrollment, url } = yield* rebuildMachine(args)
     const kept = yield* keptEvidenceFolder(url)
+    const refused = yield* refusalsAtHand(url)
     const publication = yield* publishSharedRebuild({
       url,
       kept,
+      refused,
       local: { directory, repositories: A.map(enrollment.repositories, (row) => row.repository) },
       build: ({ data, unread, publish }) =>
         Effect.forEach(
@@ -635,6 +644,7 @@ export const agentsCommand = Command.make("agents").pipe(
       rebuildCommand,
       eraseCommand,
       fingerprintCommand,
+      refusedCommand,
       viewCommand,
       briefingsCommand,
       briefingReadsCommand,

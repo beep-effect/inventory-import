@@ -97,9 +97,9 @@ import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWri
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
+import { facetsOf, pageOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
-import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
@@ -159,7 +159,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         | HttpClientError
         | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"imports"> | ImportStore | ItemStore | CatalogMemoryRef | DraftRowsMemory | Models | Scope.Scope
+        TestApiNeeds<"imports"> | ImportStore | CatalogMemoryRef | DraftRowsMemory | Models | Scope.Scope
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports"])
         const table = yield* stage(new File([messy], "items_messy.csv"))
@@ -246,12 +246,11 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         ])
         const past = yield* pastImportsOf(marcus.organizationId)
         expect(A.map(past, (row) => [row.status, row.items, row.notImported])).toEqual([["Imported", 155, 45]])
-        // The Items table's questions, on the twin of D1's store.
-        const items = yield* ItemStore
-        const prairie = marcus.organizationId
-        const facets = yield* items.facets(prairie)
+        // The Items table's questions over the items the twin stored.
+        const facets = facetsOf(stored)
         expect([facets.total, A.reduce(facets.uom, 0, (n, row) => n + row.count)]).toEqual([155, 155])
-        const page = yield* items.page(
+        const page = pageOf(
+          stored,
           ItemQuery.make({
             page: 1,
             perPage: 10,
@@ -261,8 +260,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
             ],
             joinOperator: "and",
             search: "oak"
-          }),
-          prairie
+          })
         )
         expect(page.total).toBeGreaterThan(0)
         expect(A.every(page.data, (item) => item.category === "FinishedGoods" && Str.includes("Oak")(item.name))).toBe(

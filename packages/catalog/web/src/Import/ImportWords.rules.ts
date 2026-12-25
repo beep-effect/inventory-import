@@ -71,8 +71,9 @@ export const leftToDecide = (progress: {
  * What the Review step says when a confirm was not made: nothing was imported, and why. Until the newer picture is
  * read it says only that it is being read (the totals below are not the import's yet); then how many rows it decides
  * otherwise (none where only a column was matched). It never says where the change was made: the person's own match on
- * this screen can be the cause. Where the import had not changed
- * but a stored item the confirm compares with had, it says the server's sentence, which names the item (`said`).
+ * this screen can be the cause. It says the server's sentence (`said`) where the import had not changed but a stored
+ * item the confirm compares with had, which that sentence names, and where the import had changed and no newer picture
+ * came in time.
  *
  * **Example** (Preserving the reason supplied for a refused import)
  *

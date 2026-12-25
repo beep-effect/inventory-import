@@ -37,7 +37,7 @@ const decisionFlags = ["out", "kept", "accepted", "reverted", "edits", "stored"]
 
 describe("the catalog groups' API document", () => {
   it.effect.each([
-    { schema: component($I.id("MappingChoice")), key: "at", starts: "The first revision of the draft" },
+    { schema: component($I.id("MappingChoice")), key: "at", starts: "The first matching of the import" },
     { schema: component($I.id("RowDecisionFlags")), key: "out", starts: "True: the person left the row out" },
     { schema: component($I.id("RowDecisionFlags")), key: "kept", starts: "True: the person kept this row" },
     {

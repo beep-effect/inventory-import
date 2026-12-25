@@ -29,6 +29,6 @@ export const importWriteList = sqliteTable(
     ...catalogChecks({ table: "importWriteList", columns: t }),
     primaryKey({ columns: [t.organizationId, t.writeId, t.list, t.seq] }),
     ...draftLinks(t),
-    check("importWriteList_list_known", sql`${t.list} IN ('Sets', 'Clears', 'Keys', 'Items', 'Created', 'Suggestions')`)
+    check("importWriteList_list_known", sql`${t.list} IN ('Keys', 'Items', 'Created', 'Suggestions')`)
   ]
 )

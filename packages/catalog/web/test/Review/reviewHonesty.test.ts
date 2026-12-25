@@ -557,7 +557,9 @@ describe("status words", () => {
         endpoints: {
           imports: {
             recordReviewDownload: () =>
-              Effect.fail(DraftMoved.make({ detail: ReviewFailure.cases.MovedReviewDownload.make({}), revision: 8 }))
+              Effect.fail(
+                DraftMoved.make({ detail: ReviewFailure.cases.MovedReviewDownload.make({}), change: 8, revision: 8 })
+              )
           }
         }
       })

@@ -150,7 +150,7 @@ export const removeImportOf = perKey((id: ImportId) =>
 /**
  * Puts a view the screen already has in place for the next screen (the card's Continue): one write for every card,
  * so a card mounts no read of its own and the first screen asks for no import it only lists. Never over a later
- * revision the tab already holds, like every other answer put in place: the list the card comes from can be behind
+ * picture the tab already holds, like every other answer put in place: the list the card comes from can be behind
  * what the import's own screens have since been told.
  *
  * @category programs

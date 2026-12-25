@@ -2,7 +2,9 @@
 type: Decision
 title: "Confirm, Take back and Remove on an import the model has no record of do today's write, and log it"
 date: 2026-11-30
-state: answered
+state: superseded
+superseded_by:
+  - "decisions/2026-12-25-imports-the-model-has-no-record-of-are-retired"
 ---
 
 **Decision:** Since host-18 part 2, Confirm, Take back and Remove send their commands to the import's model first.

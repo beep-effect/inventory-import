@@ -32,7 +32,6 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
-import * as TestConsole from "effect/testing/TestConsole"
 
 import { DuckDBInstance } from "@duckdb/node-api"
 import * as Toml from "@iarna/toml"
@@ -41,7 +40,7 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 import { Briefing, BriefingCandidate, buildBriefing } from "@beep/agent-record-model/Briefing"
 import { Sha256 } from "@beep/agent-record-model/Common"
 import { WitnessSqlResult } from "@beep/agent-record-model/WitnessSql"
-import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
+import type { RebuildStopped, RefusalsStopped } from "@beep/agent-record/AgentRecordTool"
 import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
 import { LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 import { UnknownValue } from "@beep/schema/Wire"
@@ -51,6 +50,7 @@ import { publishSharedRebuild } from "../src/SharedRebuild.task.ts"
 import { enrollCommand, sendCommand, urlOf } from "../src/Transfer.command.ts"
 import { send } from "../src/Transfer.task.ts"
 import { $I } from "../src/internal/identity.ts"
+import { withLines } from "./support/Lines.fixture.ts"
 import { workerScript } from "./support/Worker.fixture.ts"
 
 const run = "2026-12-03T01-00-00-000Z-000001"
@@ -111,6 +111,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       | PlatformError.PlatformError
       | TransferStopped
       | RebuildStopped
+      | RefusalsStopped
       | McpClientError,
       | Scope.Scope
       | Path.Path
@@ -203,12 +204,11 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       yield* fs.writeFileString(path.join(folder, "segments", segment), "bytes")
       yield* fs.writeFileString(path.join(folder, "receipts.json"), "first")
       yield* fs.writeFileString(path.join(folder, "manifest.json"), "{}")
-      const deliver = send({ data: root, url, tokenFile })
+      const deliver = send({ data: root, url, tokenFile, refusals: Effect.succeedNone })
       const sendCli = Command.runWith(sendCommand, { version: "0.0.0" })(["--data", root]).pipe(
         Effect.provideService(ConfigProvider.ConfigProvider, config)
       )
-      yield* sendCli
-      const lines = yield* TestConsole.logLines
+      const { lines } = yield* withLines(sendCli)
       assertTrue(A.contains(lines, "Sent 1 run, 3 objects, 12 bytes."))
       const remaining = yield* fs.readDirectory(path.join(root, "outbox"))
       deepStrictEqual(remaining, [])
@@ -216,7 +216,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       assertTrue(archived)
       yield* sendCli
       const second = yield* deliver
-      deepStrictEqual(second, { runs: 0, objects: 0, bytes: 0 })
+      deepStrictEqual(second, { runs: 0, objects: 0, bytes: 0, heldUntil: O.none() })
       const list = `${url}/rebuild/evidence`
       for (const credential of [token, admin]) {
         strictEqual((yield* call({ method: "GET", target: list, credential })).status, 401)
@@ -318,6 +318,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       const publication = yield* publishSharedRebuild({
         url,
         kept: shelf,
+        refused: O.none(),
         local,
         build: ({ publish, unread }) =>
           publish(
@@ -349,6 +350,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         publishSharedRebuild({
           url,
           kept: shelf,
+          refused: O.none(),
           local,
           build: () => Effect.fail(failedBuild)
         })
@@ -563,6 +565,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           const refreshed = yield* publishSharedRebuild({
             url,
             kept: shelf,
+            refused: O.none(),
             local: { directory, repositories: [] }
           }).pipe(
             Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
@@ -601,7 +604,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           }
         })
       )
-      const erased = yield* publishSharedRebuild({ url, kept: shelf, erase: true }).pipe(
+      const erased = yield* publishSharedRebuild({ url, kept: shelf, refused: O.none(), erase: true }).pipe(
         Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
         Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig)
       )
@@ -625,7 +628,9 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       const rejected = yield* Effect.result(deliver)
       assertFailure(
         rejected,
-        TransferStopped.make({ reason: `The Worker did not acknowledge ${run}/segments/${segment}.` })
+        TransferStopped.make({
+          reason: `The Worker did not acknowledge ${run}/segments/${segment}, or an erase is running; the run stays in the outbox.`
+        })
       )
       const pending = yield* fs.readDirectory(path.join(root, "outbox"))
       deepStrictEqual(pending, [run])

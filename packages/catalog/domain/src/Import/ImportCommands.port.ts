@@ -121,7 +121,10 @@ export interface ImportCommandsShape {
     readonly seen: number
     readonly shown: string
   }) => Effect.Effect<ConfirmTaken, ConfirmRefused | StorageUnavailable>
-  /** Sends `TakeBackImport` with what D1 counts of the changed items, under the press's id. */
+  /**
+   * Sends `TakeBackImport` with what D1 counts of the changed items, under the press's id. A press the model accepted
+   * is answered with its first receipt when it is sent again with the same input, whatever the import did since.
+   */
   readonly takeBack: (input: {
     readonly importId: ImportId
     readonly commandId: string
@@ -142,9 +145,10 @@ export interface ImportCommandsShape {
   }) => Effect.Effect<SeededTakeBack>
   /**
    * Where the model's view of the import holds its take-back (`TakeBackHeld`): `Walked` is what a take-back cut off
-   * between the model's write and D1's leaves behind once the model is done with it. `NotHeld` for every other state,
-   * and for an import the model has no record of. If the view cannot be read, nobody knows whether a take-back stands:
-   * the read is logged and fails `StorageUnavailable`, and never answers `NotHeld`.
+   * between the model's write and D1's leaves behind once the model is done with it. `NoRecord` for an import the model
+   * has no record of, and `NotHeld` for every other state: the view may be behind a take-back the model has just taken,
+   * so it does not say that a press whose answer was lost was not taken. If the view cannot be read, nobody knows
+   * whether a take-back stands: the read is logged and fails `StorageUnavailable`, and answers neither.
    */
   readonly heldTakenBack: (input: { readonly importId: ImportId }) => Effect.Effect<TakeBackHeld, StorageUnavailable>
   /**

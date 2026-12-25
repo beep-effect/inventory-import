@@ -49,9 +49,7 @@ it.each([
 })
 
 it.effect.each([
-  { list: "Sets", piece: '[{"rowId":"row-1","json":"{}"}]' },
   { list: "Keys", piece: '["key"]' },
-  { list: "Clears", piece: '["row-1"]' },
   { list: "Suggestions", piece: '["suggestion"]' },
   { list: "Items", piece: '[{"id":"7c13a2c8-b43c-4cea-b100-b7b6713a90b3","revision":1}]' },
   { list: "Created", piece: '[{"rowNumber":1,"part":0}]' }

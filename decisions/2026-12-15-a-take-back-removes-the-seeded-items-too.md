@@ -2,7 +2,7 @@
 type: Decision
 title: "A take-back removes the seeded items too"
 date: 2026-12-15
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -17,6 +17,8 @@ governs:
   - apps/inventory/test/server/TakeBackSeeded.slow.test.ts
   - apps/inventory/test/server/FailedWrites.slow.test.ts
   - packages/catalog/domain/src/Import/Imports.handler.ts#importsEndpoints
+superseded_by:
+  - "decisions/2026-12-25-imports-the-model-has-no-record-of-are-retired"
 ---
 
 **Decision:** items stored before the catalog model are copied into it once so the Items page shows them. When an

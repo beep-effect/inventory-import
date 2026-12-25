@@ -47,7 +47,7 @@ JSON membership subqueries, and the FTS queries. I found these additional statem
 
 | Location | SQL left out of TB-18 |
 | --- | --- |
-| [ItemStore](../../../packages/catalog/host/src/ItemStore.adapter.ts#L438) | `EXISTS (SELECT 1 FROM json_each(?) WHERE …)` for text alternatives. The bound JSON source is listed, but the hand-written SELECT with its predicate is distinct from the membership and FTS statements the table names. |
+| [ItemStore](https://github.com/beep-effect/inventory-import/blob/3e87f32934008e2b5bc887b69a4171f87afd814b/packages/catalog/host/src/ItemStore.adapter.ts#L438) | `EXISTS (SELECT 1 FROM json_each(?) WHERE …)` for text alternatives. The bound JSON source is listed, but the hand-written SELECT with its predicate is distinct from the membership and FTS statements the table names. |
 | [importLists](../../../packages/catalog/host/src/internal/importLists.ts#L61) | `json_each(importWriteList.piece)` joins to the stored list column. The table describes JSON sources bound as a single parameter. |
 | [importConfirm](../../../packages/catalog/host/src/internal/importConfirm.ts#L317) and [replacement source](../../../packages/catalog/host/src/internal/importConfirm.ts#L341) | A raw JSON-to-item `CROSS JOIN` supplies the replacement snapshot. A separate hand-written `SELECT found.rowid … CROSS JOIN … LIMIT -1` supplies the update. The source comment says the limit keeps the subquery whole. TB-18's JSON list entry covers the parameter only. |
 

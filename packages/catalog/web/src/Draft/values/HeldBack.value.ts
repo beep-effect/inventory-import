@@ -17,8 +17,9 @@ import { $I } from "../../internal/identity.ts"
  *
  * Why the last confirm was not made, as the screen says it: nothing was imported, and the newer picture is being
  * read (`read` false: the button waits for it) or has been read, with how many rows it decides otherwise (`apart`; a
- * match changes no row). Where the import had not changed but a stored item the confirm compares with had, the
- * server's sentence naming it (`said`).
+ * match changes no row). The server's sentence (`said`) is there in two cases: the import had not changed but a stored
+ * item the confirm compares with had, and the sentence names it (`samePlace`), or the import had changed and no newer
+ * picture came in time.
  *
  * @see {@link HeldBack.Encoded} for fields such as `read` and `apart`
  * @category models
@@ -35,9 +36,17 @@ export class HeldBack extends S.Opaque<HeldBack, { readonly brand: unique symbol
     ),
     said: S.Option(S.String).pipe(
       S.annotateKey({
-        description: "The server's words when a stored item the confirm compares with changed, not the import"
+        description:
+          "The server's words: a stored item the confirm compares with changed, or the import did and no newer picture came in time"
       }),
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    samePlace: S.Boolean.pipe(
+      S.annotateKey({
+        description:
+          "The import is still where the press named it, so what changed is a stored item: the screen lists what the confirm would replace"
+      }),
+      S.withConstructorDefault(Effect.succeed(false))
     )
   }).pipe($I.annotate("HeldBack", { description: "A confirm held until its newer picture has been read" }))
 ) {}
@@ -52,5 +61,6 @@ export declare namespace HeldBack {
     readonly read: boolean
     readonly apart: number
     readonly said: O.Option<string>
+    readonly samePlace: boolean
   }
 }

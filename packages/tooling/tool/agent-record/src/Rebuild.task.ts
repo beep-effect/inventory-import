@@ -41,6 +41,8 @@ import { codexThreadOf } from "./CodexCapture.schema.ts"
 import { codexParserVersion, parseCodex } from "./CodexWitness.task.ts"
 import { grokParserVersion, grokSessionOf, parseGrok } from "./GrokWitness.task.ts"
 import { openParquet, writePartition } from "./Parquet.task.ts"
+import { refusesEvidence, withoutRefusedName } from "./RefusedSessions.rules.ts"
+import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 import { unpackSegment } from "./SegmentBytes.rules.ts"
 import { t3ThreadFile, t3ThreadOf } from "./T3Capture.schema.ts"
 import { parseT3, t3ParserVersion } from "./T3Witness.task.ts"
@@ -71,15 +73,20 @@ const byReach = Order.combineAll<LoadedPart>([
   Order.mapInput(Str.Order, ({ text }) => text)
 ])
 
-/** Whether a range that can be read holds the lines of another from the same place. The offsets tell, not the text. */
+/**
+ * Whether a range that can be read holds the lines of another from the same place: it reaches at least as far and was
+ * captured no earlier. A transcript only grows, so a newer reading that ends sooner is of another file at that path.
+ */
 const outgrows = ({ later, earlier }: { readonly later: LoadedPart; readonly earlier: LoadedPart }): boolean =>
   A.every([later, earlier], ({ segment, bytes }) => Cursor.guards.Bytes(segment.cursor) && O.isSome(bytes)) &&
+  DateTime.isGreaterThanOrEqualTo(later.segment.capturedAt, earlier.segment.capturedAt) &&
   Order.isGreaterThan(byReach)(later, earlier)
 
 /**
  * Leave out each range that another one outgrows. A capture that stopped before it wrote its ledger leaves its range
  * stored, and the next one reads the same lines again with those added since. Its text may differ in the lines they
- * share, when the redactor changed in between.
+ * share, when the redactor changed in between. For the same reason a file that was replaced by one at least as long
+ * looks like a file that grew: a range stores its offsets and its time, and nothing that names the file behind the path.
  */
 const withoutRetries = (parts: ReadonlyArray<LoadedPart>) => {
   const places = A.groupBy(parts, placeOf)
@@ -196,10 +203,12 @@ const expectsManifest = ({
 
 const receiptNotices = ({
   receipts,
-  run
+  run,
+  refused
 }: {
   readonly receipts: O.Option<ReadonlyArray<Receipt>>
   readonly run: string
+  readonly refused: RebuildInput["refused"]
 }): ReadonlyArray<WitnessUnread> =>
   receipts.pipe(
     O.getOrElse(() => A.empty<Receipt>()),
@@ -212,7 +221,7 @@ const receiptNotices = ({
                 harness: source.harness,
                 file: `${run}/receipts.json`,
                 evidence: [],
-                reason: coverage.reason
+                reason: withoutRefusedName(refused ?? { entries: [] })(coverage.reason)
               })
             )
           : O.none()
@@ -286,6 +295,7 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   readonly run: string
   readonly sender: O.Option<{ readonly person: GitHubLogin; readonly machine: MachineName }>
   readonly observeUnread: ObserveUnread | undefined
+  readonly refused: RebuildInput["refused"]
 }): Effect.fn.Return<
   { readonly segments: ReadonlyArray<Located>; readonly notice: DatedRows },
   PlatformError.PlatformError,
@@ -302,7 +312,7 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
     .readFileString(path.join(folder, "receipts.json"))
     .pipe(Effect.option, Effect.map(O.flatMap(receiptsJson.decodeOption)))
   observeUnparsedReceipts({ receipts, run, observeUnread: input.observeUnread })
-  const receiptRows = receiptNotices({ receipts, run })
+  const receiptRows = receiptNotices({ receipts, run, refused: input.refused })
   const segmentNames = yield* fs.readDirectory(path.join(folder, "segments")).pipe(Effect.option)
   const entries = O.match(segmentNames, { onNone: () => [], onSome: (values) => A.sort(values, Str.Order) })
   const segments = O.match(manifest, {
@@ -346,11 +356,37 @@ interface RebuildInput {
     readonly file: string
   }) => Effect.Effect<void, Failure>
   readonly senders?: HashMap.HashMap<string, { readonly person: GitHubLogin; readonly machine: MachineName }>
+  /** The store's list of erased sessions. What it refuses is never opened or named, and the summary counts it. */
+  readonly refused?: Pick<RefusedSessions, "entries">
 }
+
+/** Set the segments of refused sessions apart from the rest, by the sender that the store verified. */
+const withoutRefused = ({
+  segments,
+  refused
+}: {
+  readonly segments: ReadonlyArray<Located>
+  readonly refused: RebuildInput["refused"]
+}): { readonly segments: ReadonlyArray<Located>; readonly stillStored: number } => {
+  const refuses = refusesEvidence(refused ?? { entries: [] })
+  const allowed = A.filter(
+    segments,
+    ({ segment }) => !refuses({ harness: segment.source.harness, file: segment.file, sender: segment.writer })
+  )
+  return { segments: allowed, stillStored: segments.length - allowed.length }
+}
+
+/** What the summary says when an erased session came back into the store, and nothing when none did. */
+const refusedNotice = (stillStored: number): string =>
+  stillStored === 0
+    ? ""
+    : ` Segments of erased sessions still stored and left out here: ${stillStored}. Rerun the erase to remove them.`
+
 const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
   data,
   senders,
-  observeUnread
+  observeUnread,
+  refused
 }: RebuildInput): Effect.fn.Return<
   { readonly segments: ReadonlyArray<Located>; readonly notices: ReadonlyArray<DatedRows> },
   PlatformError.PlatformError,
@@ -376,15 +412,17 @@ const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
       const sender = senders === undefined ? O.none() : HashMap.get(senders, run)
       const sent = path.join(data, "sent", run)
       const evidence = (yield* fs.exists(sent))
-        ? yield* runEvidence({ folder: sent, run, sender, observeUnread })
-        : yield* runEvidence({ folder: path.join(data, "outbox", run), run, sender, observeUnread }).pipe(
+        ? yield* runEvidence({ folder: sent, run, sender, observeUnread, refused })
+        : yield* runEvidence({ folder: path.join(data, "outbox", run), run, sender, observeUnread, refused }).pipe(
             Effect.result,
             Effect.flatMap((attempt) =>
               fs
                 .exists(sent)
                 .pipe(
                   Effect.flatMap((moved) =>
-                    moved ? runEvidence({ folder: sent, run, sender, observeUnread }) : Effect.fromResult(attempt)
+                    moved
+                      ? runEvidence({ folder: sent, run, sender, observeUnread, refused })
+                      : Effect.fromResult(attempt)
                   )
                 )
             )
@@ -412,7 +450,8 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
   const { data, publishRepositoryPartition, observeUnread } = input
   const digest = yield* Digest.Digest
   const hash = (bytes: Uint8Array) => digest.digestHex(Digest.sha256, bytes)
-  const { segments, notices } = yield* collectEvidence(input)
+  const { segments: stored, notices } = yield* collectEvidence(input)
+  const { segments, stillStored } = withoutRefused({ segments: stored, refused: input.refused })
   yield* fs.makeDirectory(data, { recursive: true })
   const staging = yield* fs.makeTempDirectoryScoped({ directory: data, prefix: ".rebuild-" })
   const tables = path.join(staging, "tables")
@@ -599,5 +638,5 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     ", "
   )
   const byHarness = Str.isNonEmpty(unreadTally) ? ` Unread by harness: ${unreadTally}.` : ""
-  return `Read ${counts.session} ${counts.session === 1 ? "session" : "sessions"} (${tally}), with ${counts.unread} unread ${counts.unread === 1 ? "row" : "rows"}. Wrote ${claims.length} claims; ${unmatched} sub-agent or workflow files without a resolved parent.${byHarness}`
+  return `Read ${counts.session} ${counts.session === 1 ? "session" : "sessions"} (${tally}), with ${counts.unread} unread ${counts.unread === 1 ? "row" : "rows"}. Wrote ${claims.length} claims; ${unmatched} sub-agent or workflow files without a resolved parent.${byHarness}${refusedNotice(stillStored)}`
 })

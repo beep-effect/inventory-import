@@ -10,10 +10,10 @@ import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.conte
 import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { seededEdits } from "@inventory/catalog-domain/Item/ItemEdit.memory"
 import { HeldItemsD1 } from "@inventory/catalog-host/HeldItemsD1"
+import { ImportListStoreD1 } from "@inventory/catalog-host/ImportListStoreD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { ItemPagesD1 } from "@inventory/catalog-host/ItemPagesD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
-import { ItemStoreD1 } from "@inventory/catalog-host/ItemStoreD1"
 import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -33,8 +33,8 @@ export const databaseServices = Layer.merge(database, SecureRandom.layerWebCrypt
 
 /** Host adapters served by one fresh D1 database. */
 export const stores = Layer.mergeAll(
+  ImportListStoreD1,
   ImportStoreD1,
-  ItemStoreD1,
   HeldItemsD1,
   ItemPagesD1,
   ItemRowStoreD1,

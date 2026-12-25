@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d9f319c53c7fa06707f870085685fcfd7a192672aec2ccbdef944751c35efd33",
+  "review_key": "similar-code:review:v1:e5842b546e4ae8479892ad5051018c3a64b01b6a5040df1547ed72f849730808",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both leave out the segments of erased sessions. withoutRefused, for a rebuild, matches by the sender that the store verified as well as the session, and counts what is still stored so the summary can ask for the erase again. keptOf, for a run queued on this machine, matches by harness and session id alone, since a queued segment has no verified sender. A shared function would take the matching rule and the shape of a segment as parameters, and passing the wrong rule would hide another machine's session or send an erased one."
+}

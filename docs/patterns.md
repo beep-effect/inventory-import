@@ -404,7 +404,9 @@ A confirmed import can be taken back while the records it created are unchanged.
 `POST /api/v1/imports/:id/commit` is the Confirm, `POST /api/v1/imports/:id/take-back` the take-back, and the Result
 step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will do and shows what it did. Files:
 `migrations/20261118191225_0001_init/migration.sql` (`importBatch`, `record.batchId` and `revision`), `packages/catalog/host/src/ImportStore.adapter.ts` (`commit`,
-`takeBack`, the `TakeBackState` in each view), `packages/catalog/host/src/ItemStore.adapter.ts` (`edit`), `test/server/Imports.slow.test.ts`.
+`takeBack`, the `TakeBackState` in each view), `packages/catalog/domain/src/Item/commands/EditItem.command.ts` (an edit, on the version the person saw),
+`packages/catalog/host/src/ItemRowStore.adapter.ts` (`mirror`: the edit moves the item's `revision`),
+`test/server/Imports.slow.test.ts`.
 
 - **Each Confirm is a recorded batch.** One `importBatch` row per Confirm; each record it creates names it
   (`batchId`) and starts at `revision` 1. Records, outcomes, changes, the audit line and the import's status are one
@@ -431,7 +433,7 @@ step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will
   (`ReviewMovedOn`), or whose counts are not the ones the server works out now (`NotWhatWasShown`), and nothing is
   written. The batch's first statement writes the confirm's row only while the import is open at the revision the
   handler read, and everything after it checks for that row: overtaken there, nothing is written either and the answer
-  is `DraftMoved` (409) with the revision the draft is at. The screen then reads the import again, says what changed
+  is `DraftMoved` (409) with the change and the revision the import is at. The screen then reads the import again, says what changed
   above the review, and the person confirms again. An import loaded before the model kept imports cannot be confirmed:
   its page and the refusal both say to load the file again, and nothing is written.
 - **A change to a record moves its revision** (`Records.edit`, made on the revision the person saw; the same edit
@@ -440,10 +442,14 @@ step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will
 - **What a take-back would do is worked out from what is stored**: `TakeBackState` in every import's view says which
   confirms are still in force, how many of their records are still at revision 1, and names the ones someone changed
   (at most 20, the rest counted), so the screen says exactly what the press will do.
-- **The take-back is one atomic write** with a marker: mark the confirms the screen offered with a fresh `takeBackId`
-  (counting what it removes and keeps while every record is still there), write the audit line, delete the records
-  at revision 1, each statement after the first guarded by "this take-back marked it". A second press, or one from
-  another tab, finds them marked and changes nothing; the answer is read back from what is stored.
+- **The take-back is one atomic write that marks last**: it names the confirms it takes back, and every statement acts
+  only on those of them still in force (no `takeBackId` yet). It puts replaced records back, counts what it removes,
+  restores and keeps while the records are still there, writes the audit line where the model does not keep it,
+  deletes the records at revision 1, and only then marks the confirms with the press's `takeBackId`. Marking last is
+  what makes the same write safe to send again: once it landed, none of its confirms is in force, so a second send, a
+  second press or another tab changes nothing, and the counts and the line stay as first written. A guard on the
+  write's own id would let its second send through, to count again after the records are gone. The answer is read back
+  from what is stored.
 - **When nothing can be taken back** (every record changed since), the screen says so and offers no button; the
   server writes nothing.
 - **Who may**: an editor or above (`requireRole`); another organization gets 404, never 403, so it learns nothing.
