@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:1fc8d027572c4875e47f11b1f20b425618d3238afa82c33585cbf9b8e75a0bab",
-  "review_key": "similar-code:review:v1:f34bd8a9b5f06ff2b66022f504482bc1504b206480cb61f7a47f22f83d295733",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "readsOf builds the reads of a draft and its batches. preserveConfirmLines builds one write, which copies an import's confirm and take-back lines into Activity before its batch rows are deleted. They name the same tables and share no statement."
-}

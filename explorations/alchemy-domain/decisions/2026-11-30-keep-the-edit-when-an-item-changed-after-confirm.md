@@ -5,6 +5,8 @@ date: 2026-11-30
 state: answered
 governs:
   - packages/catalog/domain/src/Confirm/CutOffConfirms.handler.ts#planAgainst
+  - packages/catalog/domain/src/Import/Imports.handler.ts
+  - packages/catalog/domain/test/Endpoints.test.ts
 reversal: "Keep the import waiting on that write, or ask the reviewer to decide again against the newer item."
 ---
 

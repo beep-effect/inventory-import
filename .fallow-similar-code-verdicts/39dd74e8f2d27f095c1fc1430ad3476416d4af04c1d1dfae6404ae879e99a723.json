@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:39dd74e8f2d27f095c1fc1430ad3476416d4af04c1d1dfae6404ae879e99a723",
+  "review_key": "similar-code:review:v1:987c36e35d1ef846d1339f4e268cec30d6d6ddf4663f4a138ddadb47b9ef6bec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readsOf declares reads, each decoded through a Schema. preserveConfirmLines returns one unrun INSERT into activity, in one of three forms, which keeps an import's confirm and take-back lines before its batches are deleted. Both read importDraft and importBatch, but one answers rows to the store and the other writes history, so there is no statement to share."
+}
