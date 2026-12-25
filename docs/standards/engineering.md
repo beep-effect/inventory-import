@@ -191,8 +191,9 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   alone runs it and no other part, so a law that reads a document belongs there (`test/LawDocuments.test.ts`).
   The plan puts short parts on one runner while their work stays within the job's ceiling (`packingCeilings`: 140 seconds
   for the laws, 170 for the other parts, 190 for the model's checks): a job is held to five minutes at its 95th
-  percentile, setup included. `bun run beep ci census --ceiling 300` names each job that takes longer. A fifth to a
-  third of a long job is setup. The rest is mostly one kind of work: the app's slow tests against a real database, the
+  percentile, setup included. `bun run beep ci census --ceiling 300` names each job of `ci.yml` that takes longer;
+  `--workflow fallow.yml` (or `hold.yml`, `reference.yml`) reads another workflow's jobs instead. A fifth to a third of
+  a long job is setup. The rest is mostly one kind of work: the app's slow tests against a real database, the
   documentation laws' one TypeScript pass, a law that parses the whole repository, or a browser journey
   ([times](../../goals/five-minute-jobs/history/2026-12-25-the-first-scheduled-nights.md#where-the-longest-jobs-time-goes)).
   A slow test file that grows makes its set longer, so deal the sets again (`SlowSets.data.ts`) when the census names one.
