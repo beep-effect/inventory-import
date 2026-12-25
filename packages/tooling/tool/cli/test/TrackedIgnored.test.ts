@@ -48,6 +48,7 @@ describe("laws tracked-ignored", () => {
     ".fallow/graph-cache.bin",
     ".fallow/cache/dupes-tokens-v36/.gitignore",
     "packages/a/.turbo/turbo-check.log",
+    "apps/taxonomy/.generated/terms.public-index.json",
     "packages/patches/.mutants/results.json",
     "apps/a/node_modules/.mf/cf.json",
     "apps/a/node_modules/.tmp/tsconfig.app.tsbuildinfo",

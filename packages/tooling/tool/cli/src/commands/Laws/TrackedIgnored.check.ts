@@ -148,6 +148,7 @@ const reserved: ReadonlyArray<string> = [
   "**/test/doc-examples/**",
   "**/test/Encoded.types.test.ts",
   "**/.data/docs/**",
+  "/apps/taxonomy/.generated/**",
   "**/.turbo/**",
   "/.fallow/**",
   "/packages/patches/.mutants/**",

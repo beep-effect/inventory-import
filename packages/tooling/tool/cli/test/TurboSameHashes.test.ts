@@ -98,6 +98,7 @@ const leftBehind: Tree = {
   "apps/inventory/.wrangler/state/rows.sqlite": "old\n",
   "apps/inventory/.dev.vars": "KEY=old\n",
   "apps/inventory/.dev.vars.backup": "KEY=old\n",
+  "apps/taxonomy/.generated/terms.public-index.json": "{}\n",
   "packages/infra/env/op.env.local": "KEY=old\n",
   "packages/infra/env/op.env.local.backup": "KEY=old\n",
   ".scratch/copy/packages/kernel/src/Kernel.ts": "export const old = 1\n",
@@ -238,6 +239,8 @@ const checkout = Layer.effect(
         "\n"
       ),
       "packages/kernel/.gitignore": "coverage\n",
+      // Its generated index is ignored by a file of its own, as in the repository.
+      "apps/taxonomy/.gitignore": ".generated/\n",
       "packages/kernel/src/Kernel.ts": "export const kernel = 1\n",
       "packages/infra/env/op.env": "KEY=\n",
       ".claude/settings.json": "{}\n",
