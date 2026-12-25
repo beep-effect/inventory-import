@@ -22,6 +22,7 @@ refusals by check, and is what every later step is compared with.
 | 5 | The red job told: the failing job's refusal lines reach the session that owns the pull request, which asks GitHub nothing more for them | the two minutes between asks, and the read of a log, gone | step 0 | done [told whole](history/2026-12-14-step-5-done.md) |
 | 6 | The "after" week against the line, the documents, and the closing note | the goal's proof | steps 1 to 5 | todo |
 | 7 | The two checks around each shell command, the push guard (`hook bash`) and the secret hiding (`hook redact`), started from [one small prebuilt file](#step-7-the-two-shell-checks) | about 0.3 s less on every shell command | the end of week B | todo |
+| 8 | The edit check (`hook edit`) made faster, in [two parts](#step-8-a-faster-edit-check): the repository's files listed once per call, then one warm process a checkout | a faster start for every edit check, and perhaps room for the schema hint within the limits | the end of week B; Benjamin, for the server's memory limit | todo |
 
 ## Blocker
 
@@ -103,10 +104,54 @@ and not to 0.04 s.
 4. Record which version answered, so that times before and after are not mixed. The edit record has a version for
    `hook edit` only, so these two need a record of their own.
 
+## Step 8, a faster edit check
+
+The same audit of slow tool calls on DankStation handed this step over on December 25. The audit reports that Benjamin
+chose to have it done. It was agreed that this goal builds it after the measured weeks. Nothing of it is built before
+week B ends, because both parts change files behind the hook's version.
+
+It has two purposes. Every edit check starts faster, and the schema hint, which left the edit check for CI because of
+its cost, may come back if it then fits the limits. The numbers to improve on are those of the two measured weeks. About
+3,192 ms and 333 MiB at the 95th percentile are expected, as read over 386 calls that built no program.
+
+**What was measured on December 25.** A throwaway clone at `76f7f60c0e`, hook version `fcd63ba1d1`, three files, on a
+loaded machine (load about 45). Nothing was written to the edit record.
+
+- A whole call in a new process took 1.76 to 3.03 s over nine runs, with a peak of 195 to 360 MiB.
+- The same call in a process that was already warm took about 1.1 to 1.6 s in the same conditions. A warm process alone
+  saves about 40%, so nobody should plan for ten times.
+- One call starts 34 to 36 programs, nearly all of them git. Nine of them list files across the whole repository, at 30
+  to 50 ms each. Together they took 300 to 470 ms of a warm call of 620 to 1,210 ms.
+- Five of the nine are the same command, `git ls-files -z --cached --others --exclude-standard --deduplicate`, and took
+  185 to 325 ms. Listing once should save an estimated 0.15 to 0.25 s per edit. That is an estimate: it was not built.
+
+**Where the five come from**, traced by reading the code at `8b63250f1d`. Each is a `readLedger` that lists every file
+to find the parts of one ledger (`ledgerPartsIn` in `Laws/internal/ledger.ts`).
+
+- Four are in the fix stage: `ledgersOf` in `Fix/SafeFixes.service.ts`, once for each safe fix whose law has a ledger.
+- One is in the laws stage: `unionsFiles` in `Laws/Unions.check.ts`. When the edited file compares a word by hand, that
+  law also lists every code file, so such an edit has one listing more.
+
+**What to build first: list the files once per call.**
+
+1. Read the list once and let the ledgers of that call share it.
+2. Read it again after the fix stage has changed which files exist. The part is done when a test fails without that
+   second read.
+
+**What to build second: a warm process.**
+
+1. One process a checkout, never shared between checkouts, because each has its own laws and ledgers.
+2. Keep today's command as the fallback when the process is missing, does not answer or is older than its sources.
+3. Record the server's memory as well as the client's. The edit record measures the calling process only, so a small
+   client would otherwise hide a large server.
+4. Its memory limit is an [open question for Benjamin](#benjamins), asked in January with measured numbers.
+
 ## Benjamin's
 
 - **Step 3’s ceiling.** On December 21 Benjamin chose [2 GiB on DankStation](../../explorations/check-selection/decisions/2026-12-21-limit-the-shared-type-checker-to-two-gib.md)
   after the [initial measurement](history/2026-12-20-step-3-measurement.md) and the [live session results](history/2026-12-21-step-3-live-sessions.md).
+- **The memory limit of step 8's process**, asked in January with measured numbers. It is one process a checkout, so
+  what counts is the sum over the checkouts in use, beside the 2 GiB of the shared type checker.
 - **The ceiling of a call**, answered 2026-12-17: 5 seconds and 1 GiB, each read at the 95th percentile of one hook
   version's calls
   ([decision](../../explorations/check-selection/decisions/2026-12-17-the-edit-call-ceiling-is-read-at-the-95th-percentile.md)).
