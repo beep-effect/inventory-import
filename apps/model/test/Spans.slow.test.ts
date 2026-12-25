@@ -9,11 +9,10 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as S from "effect/Schema"
-import * as Tracer from "effect/Tracer"
+import type * as Tracer from "effect/Tracer"
 import * as HttpClient from "effect/http/HttpClient"
 
 import * as Domain from "@alchemy.run/domain"
@@ -38,7 +37,7 @@ import { at, membershipOf, signedInWorker, stageRequest, workerForMember } from 
 import type { SiteAuthError } from "./support/signIn.ts"
 import { SignUp, authStore, signedInMember, siteSecret, withWorkerSettings } from "./support/signIn.ts"
 import type { Recorded } from "./support/spans.ts"
-import { personalAttributes, seenOf, spanFixture } from "./support/spans.ts"
+import { commandCount, personalAttributes, recordInto, seenOf, spanFixture } from "./support/spans.ts"
 import { saidPerCall } from "./support/throughBinding.ts"
 
 /** A call taken: the receipt `TakeCall` answers with, which the viewer's refused suggestions' call makes a failure. */
@@ -77,26 +76,8 @@ const danaName = "Dana Ferreira"
 const vicName = "Vic Moreau"
 const organizationName = "Prairie Hardware (test)"
 
-/** The library's count of the allowance's `TakeCall` with `outcome`, read from the metric registry. */
-const takeCalls = (outcome: string) =>
-  Domain.Telemetry.commands.pipe(
-    Metric.withAttributes({
-      "domain.aggregate": "Allowance",
-      "domain.command": "TakeCall",
-      "domain.outcome": outcome
-    }),
-    Metric.value,
-    Effect.map((state) => state.count)
-  )
-
-const recordInto = (spans: Array<Tracer.NativeSpan>) =>
-  Tracer.make({
-    span: (options) => {
-      const span = new Tracer.NativeSpan(options)
-      spans.push(span)
-      return span
-    }
-  })
+/** The count of the allowance's `TakeCall` with `outcome`. */
+const takeCalls = (outcome: string) => commandCount({ decider: "Allowance", command: "TakeCall", outcome })
 
 /**
  * One editor's call taken and read, and one viewer's suggestions' call refused, through the Worker's own `fetch`,

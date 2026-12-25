@@ -3,7 +3,8 @@
  * served entry with the Worker's middleware and check the event log after every call. A member can read
  * their own people and activity. An admin's change of role is read back once `MemberRows` wrote it, never
  * before, and only within the reader's own organization. The platform is the memory host run by hand, so a read sent
- * with a receipt is seen waiting, on the test clock, until the projection's deliveries are drained.
+ * with a receipt is seen waiting, on the test clock, until the projection's deliveries are drained. A command's spans
+ * and the library's count of it are recorded as an exporter would see them.
  *
  * @packageDocumentation
  */
@@ -20,7 +21,9 @@ import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import type * as Tracer from "effect/Tracer"
 import * as Command from "effect/cli/Command"
 import * as Headers from "effect/http/Headers"
 import * as TestClock from "effect/testing/TestClock"
@@ -56,6 +59,7 @@ import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/
 import { Actor } from "@inventory/usage-domain/Actor/Actor.context"
 
 import { CatalogTwins, PeopleStillIn, ana, as, hal, sessionsForMembers } from "./support/binding.ts"
+import { commandCount, recordInto, seenOf, spanFixture } from "./support/spans.ts"
 
 /** The operator who founds both organizations. */
 const operator = Operator.make({ userId: UserId.make("u-op") })
@@ -146,6 +150,15 @@ const hosted = Effect.fnUntraced(function* (
   const adminClient = yield* AccessAdminApi.clientInProcess.pipe(Effect.provideContext(access))
   return { member, server, admin: adminClient, control: memory.control }
 })
+
+/** How many adds the library has counted so far: accepted, and refused for the sender's role. */
+const addsCounted = Effect.all(
+  {
+    accepted: commandCount({ decider: "AddMember", command: "AddMember", outcome: "accepted" }),
+    refused: commandCount({ decider: "AddMember", command: "AddMember", outcome: "NotPermitted" })
+  },
+  { concurrency: 1 }
+)
 
 describe("the access model on the model's Worker", () => {
   it.live.each([
@@ -255,6 +268,43 @@ describe("the access model on the model's Worker", () => {
         .AuditTrail({ reader: O.none() }, { ...as(hal), atLeast: receipt.commits })
         .pipe(Effect.orDie)
       expect(A.head(trail).pipe(O.map((line) => line.action))).toEqual(O.some("ChangedRole"))
+    })
+  )
+
+  it.effect(
+    "traces an add from its send to its decision and counts it by its outcome, with no span for a view's events",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const before = yield* addsCounted
+      const spans: Array<Tracer.NativeSpan> = []
+      yield* Effect.gen(function* () {
+        // Hal adds Ivy here. Ana's session says editor, so Ana may not add anyone.
+        const { server } = yield* hosted(PeopleStillIn)
+        const refused = yield* server
+          .AddMember(
+            AddMember.Command.make({
+              organizationId: ana.organizationId,
+              memberId: MemberId.make("bo"),
+              by: ana.memberId,
+              userId: UserId.make("u-bo"),
+              role: "editor"
+            }),
+            as(ana)
+          )
+          .pipe(Effect.flip, Effect.orDie)
+        expect(refused).toBeInstanceOf(NotPermitted)
+      }).pipe(Effect.withTracer(recordInto(spans)), Effect.scoped)
+      const after = yield* addsCounted
+      const counted = { accepted: after.accepted - before.accepted, refused: after.refused - before.refused }
+      expect(counted).toEqual({ accepted: 1, refused: 1 })
+      const recorded = spanFixture.Recorded.make({ spans: A.map(spans, seenOf), counted })
+      const send = spanFixture.named(recorded, "Domain.send AddMember")
+      const decide = spanFixture.named(recorded, "Domain.decide AddMember")
+      expect(send.attributes).toMatchObject({ "domain.decision": "AddMember", "domain.outcome": "accepted" })
+      expect(decide.attributes).toMatchObject({ "domain.command": "AddMember", "domain.outcome": "accepted" })
+      expect(decide.traceId).toBe(send.traceId)
+      // The model's views are hosted untraced: one span for each event of each view would drown the commands.
+      const views = A.filter(recorded.spans, (span) => Str.startsWith("Domain.view ")(span.name))
+      expect(views).toEqual([])
     })
   )
 })
