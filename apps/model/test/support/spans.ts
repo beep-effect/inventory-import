@@ -1,15 +1,48 @@
-/** Span snapshots and attribute inspection shared by the model Worker tests. */
+/** The spans a test records, the library's count of commands, and attribute inspection for the model Worker tests. */
 
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
+import * as Metric from "effect/Metric"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import type * as Tracer from "effect/Tracer"
+import * as Tracer from "effect/Tracer"
 import * as OtlpResource from "effect/observability/OtlpResource"
+
+import * as Domain from "@alchemy.run/domain"
+
+/** A tracer that keeps every span it starts in `spans`. */
+export const recordInto = (spans: Array<Tracer.NativeSpan>) =>
+  Tracer.make({
+    span: (options) => {
+      const span = new Tracer.NativeSpan(options)
+      spans.push(span)
+      return span
+    }
+  })
+
+/**
+ * The library's count of `command` with `outcome`, read from the metric registry. `decider` is the aggregate or the
+ * decision that decides the command, by its name.
+ */
+export const commandCount = ({
+  decider,
+  command,
+  outcome
+}: {
+  readonly decider: string
+  readonly command: string
+  readonly outcome: string
+}) =>
+  Domain.Telemetry.commands.pipe(
+    Metric.withAttributes({ "domain.aggregate": decider, "domain.command": command, "domain.outcome": outcome }),
+    Metric.value,
+    Effect.map((state) => state.count)
+  )
 
 /** A span as the test compares it: its name, its trace, and its original attributes. */
 class Seen extends S.Opaque<Seen, { readonly brand: unique symbol }>()(

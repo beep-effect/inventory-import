@@ -1,5 +1,5 @@
 /**
- * The {@link Sessions} answer as {@link accessServices} builds it, over the in-memory twins ({@link accessMemory})
+ * The {@link Sessions} answer as {@link accessServices} builds it, over the in-memory {@link MemberDirectory}
  * with nobody signed in ({@link BetterAuthTest.signedOut}): what the settings turn on is what the sign-in page is
  * told, and a production build offers no test accounts.
  *
@@ -18,7 +18,8 @@ import type * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
-import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { accessServices } from "@inventory/access-host/Host"
 import { Sessions } from "@inventory/access-host/SessionIdentity"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -40,7 +41,7 @@ const app: {
     settings: Record<string, string>
   ): Layer.Layer<SecureRandom.SecureRandom | Sessions, Config.ConfigError> =>
     accessServices(build).pipe(
-      Layer.provide(accessMemory()),
+      Layer.provide(MemberDirectory.memory.pipe(Layer.provide(AccessMemoryRef.seeded()))),
       Layer.provide(BetterAuthTest.signedOut),
       Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ ...settings })))
     )

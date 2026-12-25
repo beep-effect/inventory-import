@@ -41,12 +41,14 @@ export type Watched<A, E> = Atom.Atom<AsyncResult.AsyncResult<A, E | Cause.NoSuc
  * member's atom is forgotten whenever nothing holds it any more, so a later look opens a new one for the member as
  * the page knows them then. `forgetReads` forgets every member's, and a screen that still shows this key lets go of
  * the watch it followed, which closes it, and opens none: it shows nothing (waiting) until the page's member changes
- * or the key is refreshed, so no watch is opened again for the person the page is leaving.
+ * or the key is refreshed, so no watch is opened again for the person the page is leaving. `open` is also given `last`:
+ * the last value this member's read delivered to the page that opens it, none when it starts from nothing, so a read
+ * opened again can go on from there. It is forgotten with the member's atom.
  *
  * @category constructors
  */
 export const watchOne = <A, E, R>(
-  open: (who: O.Option<Member>) => Stream.Stream<A, E, R | AtomRegistry.AtomRegistry>
+  open: (who: O.Option<Member>, last: () => O.Option<A>) => Stream.Stream<A, E, R | AtomRegistry.AtomRegistry>
 ): Watched<A, E> => {
   // Each member's watch, and what opens it again after a failure that may pass, made with it.
   const perMember = MutableHashMap.empty<
@@ -87,7 +89,13 @@ export const watchOne = <A, E, R>(
         O.match({
           onSome: (made) => made,
           onNone: () => {
-            const read: Watched<A, E> = apiRuntime.atom(open(who)).pipe(Atom.setIdleTTL(Duration.zero))
+            const read: Watched<A, E> = apiRuntime
+              .atom((get) =>
+                open(who, () =>
+                  O.flatMap(get.self<AsyncResult.AsyncResult<A, E | Cause.NoSuchElementError>>(), AsyncResult.value)
+                )
+              )
+              .pipe(Atom.setIdleTTL(Duration.zero))
             const back = askedAgainWhenBack({
               read,
               askAgain: (registry) => registry.refresh(read),

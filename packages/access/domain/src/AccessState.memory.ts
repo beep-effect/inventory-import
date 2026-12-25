@@ -1,8 +1,8 @@
 /**
- * The four ports share one {@link AccessMemoryState}, so a person added through the people store can sign in
- * through the directory and their audit line reads back from the audit trail, as on D1. Public because
- * `Access.memory.ts` and the four ports' memory layers name its types; the one thing not to break is that the four
- * twins share this one state.
+ * The four ports' memory layers share one {@link AccessMemoryState}, so a person added through the people store can
+ * sign in through the directory and their audit line reads back from the audit trail, as on D1. A test seeds that
+ * state once with {@link AccessMemoryRef.seeded} and adds the memory layers of the ports it uses; the one thing not
+ * to break is that they share this one state.
  *
  * @packageDocumentation
  */
@@ -29,6 +29,7 @@ import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -585,6 +586,45 @@ export declare namespace AccessMemoryState {
 }
 
 /**
+ * The twin seed boundary, normalizing account keys and filling absent tables
+ *
+ * **Details**
+ *
+ * The access twin starts with the tables defined by {@link AccessMemoryState}. For each account supplied,
+ * {@link SeedAccount} derives the normalized lookup key from the email address. Missing tables start empty.
+ *
+ * @see {@link AccessSeedInput.Encoded} for the tables a test can supply to the access services
+ * @category models
+ */
+export class AccessSeedInput extends S.Opaque<AccessSeedInput, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...AccessMemoryState.fields,
+    accounts: emptyTable(SeedAccount)
+  }).pipe(
+    $I.annotate("AccessSeedInput", {
+      description: "The twin seed boundary, normalizing account keys and filling absent tables"
+    })
+  )
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
+
+export declare namespace AccessSeedInput {
+  /**
+   * The optional seed tables supplied to the in-memory services. Email lookup keys are derived during decoding.
+   *
+   * @see {@link AccessSeedInput} for how missing tables and account keys are filled in
+   * @category models
+   */
+  export interface Encoded {
+    readonly accounts?: ReadonlyArray<SeedAccount.Encoded>
+    readonly memberships?: ReadonlyArray<MemoryMembership.Encoded>
+    readonly lines?: ReadonlyArray<Activity>
+    readonly memberRowsWritten?: ReadonlyArray<OrganizationId.Encoded>
+  }
+}
+
+/**
  * One shared reference to the tables in {@link AccessMemoryState}.
  *
  * @category services
@@ -601,4 +641,12 @@ export class AccessMemoryRef extends Context.Service<AccessMemoryRef, AccessMemo
 ) {
   /** A fresh state holding `seed`. */
   static readonly layer = (seed: AccessMemoryState) => Layer.effect(AccessMemoryRef, Ref.make(seed))
+
+  /** A fresh state starting from {@link AccessSeedInput}, empty without a seed, for the memory layers of the ports. */
+  static readonly seeded = (seed?: AccessSeedInput.Encoded): Layer.Layer<AccessMemoryRef> =>
+    AccessSeedInput.decodeEffect({ ...seed }).pipe(
+      Effect.catchTag("SchemaError", () => Effect.die(Invariant.make({ message: "Invalid access memory seed" }))),
+      Effect.map((state) => AccessMemoryRef.layer(AccessMemoryState.make(state))),
+      Layer.unwrap
+    )
 }

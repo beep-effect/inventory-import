@@ -26,8 +26,9 @@ import { Memory } from "@alchemy.run/better-auth/Memory"
 import * as Domain from "@alchemy.run/domain"
 import type { MemoryDB } from "better-auth/adapters/memory"
 
-import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
+import { AccessMemoryRef, MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -168,7 +169,7 @@ export const signedInWorker = Effect.fnUntraced(function* ({
     platform: Domain.InMemory,
     sessions: sessionsOver({
       auth: Memory(store),
-      directory: accessMemory({ memberships: seeds }),
+      directory: MemberDirectory.memory.pipe(Layer.provide(AccessMemoryRef.seeded({ memberships: seeds }))),
       secureCookies: false
     }),
     catalogStores: CatalogTwins,

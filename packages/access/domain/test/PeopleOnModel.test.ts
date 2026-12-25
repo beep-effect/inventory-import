@@ -1,6 +1,6 @@
 /**
  * The People page's acts for an organization the access model holds as founded use the in-memory twins
- * ({@link accessMemory}) and a stub of the model's commands ({@link MemberCommands}). An add ({@link addPerson}),
+ * ({@link siteStores}) and a stub of the model's commands ({@link MemberCommands}). An add ({@link addPerson}),
  * a role change ({@link changeRoleOf}) and a removal ({@link removePerson}) go to the model and are
  * answered from its list. An organization the model does not hold
  * is written as today. Two admins adding one account settle on the first; a
@@ -32,7 +32,7 @@ import { AddPerson, ChangeRole } from "@inventory/access-contract/People/People.
 import { PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
-import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef, MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
 import { removedMeanwhile } from "@inventory/access-domain/People/AddPerson.rules"
 import { personNotFoundSentence } from "@inventory/access-domain/People/LastAdmin.rules"
 import {
@@ -55,9 +55,12 @@ import { MemberId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { as, dana, marcus, seed } from "./support.ts"
+import { as, dana, marcus, seed, siteStores } from "./support.ts"
 
-const App = Layer.mergeAll(accessMemory(seed), SecureRandom.layerWebCrypto)
+const App = Layer.mergeAll(
+  siteStores.pipe(Layer.provideMerge(AccessMemoryRef.seeded(seed))),
+  SecureRandom.layerWebCrypto
+)
 const sam = DisplayName.make("Sam Okafor")
 
 /** An act the test did not expect the model to be sent. */
@@ -116,7 +119,7 @@ const samRow = MemoryMembership.make({
   joinedAt: O.none()
 })
 const WithStoredSam = Layer.mergeAll(
-  accessMemory({ ...seed, memberships: [...seed.memberships, samRow] }),
+  siteStores.pipe(Layer.provideMerge(AccessMemoryRef.seeded({ ...seed, memberships: [...seed.memberships, samRow] }))),
   SecureRandom.layerWebCrypto
 )
 
@@ -125,7 +128,9 @@ const WithStoredSam = Layer.mergeAll(
  * {@link PeopleStoreShape.rowsWritten} reads that marker.
  */
 const RowsWritten = Layer.mergeAll(
-  accessMemory({ ...seed, memberRowsWritten: [dana.member.organizationId] }),
+  siteStores.pipe(
+    Layer.provideMerge(AccessMemoryRef.seeded({ ...seed, memberRowsWritten: [dana.member.organizationId] }))
+  ),
   SecureRandom.layerWebCrypto
 )
 

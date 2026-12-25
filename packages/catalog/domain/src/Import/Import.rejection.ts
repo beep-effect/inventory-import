@@ -45,6 +45,7 @@ export class NotPermitted extends Domain.Rejection(
   override readonly [ErrorReporter.severity]?: LogLevel.Severity = "Info"
 
   static readonly is = S.is(this)
+  static readonly encodeEffect = S.encodeEffect(this)
 }
 
 /**

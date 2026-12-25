@@ -1,6 +1,6 @@
 /**
  * Tests of {@link SessionLookupLive} for every model's `Session` middleware, using the twins from
- * {@link accessMemory} and sessions from {@link BetterAuthTest}: who a session acts as, the page that names
+ * {@link MemberDirectory} and sessions from {@link BetterAuthTest}: who a session acts as, the page that names
  * somebody else, the minute a verdict is trusted for, and whether a member is still in the organization a
  * guarded read asks about. Before founding, the model's Worker uses {@link SessionLookupOnBinding} to check
  * whether the caller is a named operator by session or MCP bearer token.
@@ -29,7 +29,8 @@ import { AuthEmail, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuth
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
 import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
-import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef, MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { authRowsBy } from "@inventory/access-host/AccessTest"
 import { SessionLookupLive, SessionLookupOnBinding, foundingIssuerHeader } from "@inventory/access-host/SessionLookup"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -70,10 +71,14 @@ const priya = Member.make({
   organizationName: "Example Works (test)"
 })
 
-const twins = accessMemory({
-  accounts: [danaAccount],
-  memberships: [danaMembership, membership(elena, false), membership(priya, true)]
-})
+const twins = MemberDirectory.memory.pipe(
+  Layer.provide(
+    AccessMemoryRef.seeded({
+      accounts: [danaAccount],
+      memberships: [danaMembership, membership(elena, false), membership(priya, true)]
+    })
+  )
+)
 
 const lookupOver = (auth: Layer.Layer<BetterAuth>) => SessionLookupLive.pipe(Layer.provide(Layer.merge(twins, auth)))
 
