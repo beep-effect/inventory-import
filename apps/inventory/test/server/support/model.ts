@@ -18,6 +18,8 @@ import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
 
+import * as Aggregate from "@alchemy.run/domain/Aggregate"
+
 import type { OpenRouterShape } from "@beep/openrouter/OpenRouter"
 import { OpenRouter } from "@beep/openrouter/OpenRouter"
 import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
@@ -28,8 +30,10 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { Models } from "../../../src/server/Models.service.ts"
@@ -115,6 +119,27 @@ export const itemsWritten = Effect.fn("test.itemsWritten")(function* (
   )
   assertTrue(complete(state), "expected the model item writer to finish")
 })
+
+/**
+ * Wait until the import's items are written and the confirm's own row (`ImportBatches`) holds their counts, which is
+ * when the import's view says what a take-back would do. `itemsWritten` alone reads only the import, and the row comes a
+ * moment after it. The read waits on the place of the last `ItemsWritten` in the import's stream, so nothing is polled.
+ */
+export const resultWritten = Effect.fn("test.resultWritten")(function* (
+  input: Parameters<typeof statusOf>[0]
+): Effect.fn.Return<void, never, Models | Scope.Scope> {
+  yield* itemsWritten(input)
+  const models = yield* Models
+  const member = yield* models.catalogMember
+  const headers = R.singleton(actingAsHeader, input.memberId)
+  const history = yield* member.ImportStatus.list(input.importId, { headers }).pipe(Effect.orDie)
+  const last = A.findLast(history.entries, ({ event }) => ItemsWritten.Event.is(event))
+  const written = yield* Effect.fromOption(last).pipe(Effect.orDie)
+  const receipt = { stream: Aggregate.streamOf(Import.ref(input.importId)), version: written.envelope.seq }
+  yield* member
+    .ImportResultCounts({ importId: input.importId }, { headers, atLeast: receipt })
+    .pipe(Effect.orDie, Effect.asVoid)
+}, Effect.scoped)
 
 /**
  * Wait for the walk of the import's last take-back (`TakeBackItems`) to be recorded, and answer the import as the

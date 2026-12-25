@@ -15,6 +15,7 @@ import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -59,6 +60,7 @@ import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewO
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { OutcomeReason, RowOutcome, sayOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
+import type { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -107,6 +109,7 @@ import type { ImportCommandsShape } from "./ImportCommands.port.ts"
 import { ImportCommands } from "./ImportCommands.port.ts"
 import { ImportStore, draftTries } from "./ImportStore.port.ts"
 import { StageUpload } from "./StageUpload.port.ts"
+import { TakeBackPreviewStore } from "./TakeBackPreviewStore.port.ts"
 import { ConfirmTaken } from "./values/ConfirmTaken.value.ts"
 import { ConfirmWrite } from "./values/ConfirmWrite.value.ts"
 import { Confirmed } from "./values/Confirmed.value.ts"
@@ -120,6 +123,7 @@ import { LineKept, takeBackLineKept } from "./values/LineKept.value.ts"
 import { outcomeWord } from "./values/OutcomeWord.value.ts"
 import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
 import { TakeBackHeld } from "./values/TakeBackHeld.value.ts"
+import { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
 import { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
 import { TookBack } from "./values/TookBack.value.ts"
 import type { Upload } from "./values/Upload.value.ts"
@@ -248,6 +252,8 @@ export const importsEndpoints = Effect.gen(function* () {
   const commands = yield* Effect.serviceOption(ImportCommands)
   // An upload's beginning and its cancelling are recorded in the catalog's model first where the server runs one.
   const uploads = yield* Effect.serviceOption(UploadCommands)
+  // What a take-back would do now is read from the model's rows where the server holds them.
+  const previews = yield* Effect.serviceOption(TakeBackPreviewStore)
 
   // The audit line of something the actor did to an import, stamped now. Its detail is the store's to fill in, from
   // what the write counted.
@@ -480,6 +486,32 @@ export const importsEndpoints = Effect.gen(function* () {
     )
   )
 
+  // What the view says a take-back would do, read from the model's rows. The import store answers instead for an import
+  // the model holds no confirm of, so its Take back button stays, and in two cases where its last event is a take-back:
+  // its walk is not recorded by the model yet, though the take-back is done for the person and its items kept are named
+  // at once; or it was finished late, which can keep an item changed since that the model's walk had already removed.
+  const takeBackShown = Effect.fn("imports.takeBackShown")(function* ({
+    actor,
+    draft,
+    history
+  }: {
+    readonly actor: Member
+    readonly draft: Draft
+    readonly history: ReadonlyArray<ImportEvent>
+  }): Effect.fn.Return<TakeBackState, StorageUnavailable> {
+    const read = O.isSome(previews) ? yield* previews.value.preview(draft.id, actor.organizationId) : O.none()
+    const tookBack = O.filter(A.last(history), ImportEvent.guards.TakenBack)
+    const behind = ({ confirms }: TakeBackPreviewRead): boolean =>
+      O.exists(tookBack, ({ finishedLate }) => finishedLate || A.isReadonlyArrayNonEmpty(confirms))
+    return yield* read.pipe(
+      O.filter(P.not(behind)),
+      O.match({
+        onNone: () => imports.takeBackState(draft.id, actor.organizationId),
+        onSome: (known) => Effect.succeed(TakeBackPreviewRead.toState(known))
+      })
+    )
+  })
+
   const reviewView = Effect.fn("imports.reviewView")(function* ({
     actor,
     draft,
@@ -498,7 +530,7 @@ export const importsEndpoints = Effect.gen(function* () {
     const confirmed = !DraftStatus.is.Open(draft.status)
     const outcomes = confirmed ? yield* imports.outcomes(draft.id, actor.organizationId) : []
     const history = yield* imports.history(draft.id, actor.organizationId)
-    const takeBack = yield* imports.takeBackState(draft.id, actor.organizationId)
+    const takeBack = yield* takeBackShown({ actor, draft, history })
     // What matches took back is named only while the import is open: once confirmed there is nothing left to decide.
     const takenBack = confirmed ? [] : draft.takenBack
     const fixed = confirmed ? yield* imports.fixed(draft.id, actor.organizationId) : { rows: 0, cells: 0 }

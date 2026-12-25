@@ -1,10 +1,10 @@
 /**
  * `TakeBackPreview` hosted on D1: the messy sample confirmed through the app, as a person confirms it, its items written
  * by the catalog's model, and then what a take-back would do now asked through the member's Api of the models the app
- * hosts on the test database (`CatalogStoresD1`, which gives the query `TakeBackPreviewStoreD1`), against the
- * `takeBack` today's import view answers for the same import. The one thing not to break: the query answers what the
- * Result step reads today, number for number and item for item. After a member edit the projection must keep
- * that item, and the other organization must still read the import as missing.
+ * hosts on the test database (`CatalogStoresD1`, which gives the query `TakeBackPreviewStoreD1`), against what the
+ * import store says from its own tables (`takeBackState`) and what the import's view answers. The one thing not to
+ * break: all three agree, number for number and item for item. After a member edit the projection must keep that item,
+ * and the other organization must still read the import as missing.
  *
  * @packageDocumentation
  */
@@ -36,8 +36,10 @@ import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
-import type { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
+import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -46,9 +48,10 @@ import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
-import { itemsWritten } from "./support/model.ts"
+import { resultWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
 import { editAsMarcus, itemsAs } from "./support/stored.ts"
+import { takeBackNamed } from "./support/takeBackNamed.ts"
 import { upload } from "./support/upload.ts"
 
 /** `TakeBackPreview` as the member named reads it now, waiting for nothing. */
@@ -69,9 +72,9 @@ const previewOf = Effect.fn("test.previewOf")(function* (input: {
     )
 })
 
-layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it) => {
+layer(TypedApp)("TakeBackPreview hosted on D1, beside the import store and the import's view", (it) => {
   it.effect(
-    "the messy sample confirmed: the member's Api answers what today's view says a take-back would do",
+    "the messy sample confirmed: the member's Api answers what the import store and the view say a take-back would do",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | Cause.NoSuchElementError
@@ -91,7 +94,7 @@ layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it)
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError,
-      TestApiNeeds<"imports"> | Models | Scope.Scope
+      TestApiNeeds<"imports"> | ImportStore | Models | Scope.Scope
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports"])
       const marcus = as("mem_marcus")
@@ -103,28 +106,17 @@ layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it)
           payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
-      // Today's confirm answered its result: what follows reads the import it wrote.
+      // The confirm answered its result: what follows reads the import it wrote.
       yield* Effect.fromOption(committed.result)
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      yield* resultWritten({ importId: staged.id, memberId: "mem_marcus" })
 
-      const today = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
+      const view = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
+      const imports = yield* ImportStore
+      const state = yield* imports.takeBackState(staged.id, OrganizationId.make("org_prairie"))
       const preview = yield* previewOf({ importId: staged.id, memberId: "mem_marcus" })
       expect([preview.removable, preview.restorable, preview.changedCount, preview.keptCount]).toEqual([155, 0, 0, 0])
-      expect({
-        removable: preview.removable,
-        restorable: preview.restorable,
-        changed: preview.changed,
-        changedCount: preview.changedCount,
-        kept: preview.kept,
-        keptCount: preview.keptCount
-      }).toEqual({
-        removable: today.takeBack.removable,
-        restorable: today.takeBack.restorable,
-        changed: today.takeBack.changed,
-        changedCount: today.takeBack.changedCount,
-        kept: today.takeBack.kept,
-        keptCount: today.takeBack.keptCount
-      })
+      expect(takeBackNamed(preview)).toEqual(takeBackNamed(state))
+      expect(TakeBackPreviewRead.toState(preview)).toEqual(view.takeBack)
       expect(preview.changedCreatedCount + preview.changedReplacedCount).toBe(preview.changedCount)
 
       const first = yield* Effect.head(itemsAs("mem_marcus"))

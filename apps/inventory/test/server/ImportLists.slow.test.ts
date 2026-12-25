@@ -43,7 +43,7 @@ import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { ModelsInMemory, as, testAppOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
-import { itemsTakenBack, itemsWritten } from "./support/model.ts"
+import { itemsTakenBack, resultWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { editAsMarcus, itemsAs } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
@@ -151,7 +151,7 @@ const confirmedAs = Effect.fn("test.confirmedAs")(function* (input: {
     A.some(past.imports, (line) => line.id === staged.id),
     "the import must already be listed at its confirm receipt"
   )
-  yield* itemsWritten({ importId: staged.id, memberId })
+  yield* resultWritten({ importId: staged.id, memberId })
   return { staged, created: result.created }
 })
 

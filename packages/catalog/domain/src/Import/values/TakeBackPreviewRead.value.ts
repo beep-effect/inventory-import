@@ -1,12 +1,13 @@
 /**
- * What taking an import back would do now, as the query `TakeBackPreview` answers it: today's `TakeBackState` field for
- * field, with its descriptions, minus `confirms`, and the two counts the take-back's command carries. The one thing
+ * What taking an import back would do now, as the query `TakeBackPreview` answers it: the import view's `TakeBackState`
+ * field for field, with its descriptions, and the two counts the take-back's command carries. The one thing
  * not to break: an item someone changed is kept, and named, and the two counts split `changedCount`, never add to it.
  *
  * @packageDocumentation
  */
 
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import type { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
 import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
@@ -21,9 +22,10 @@ import type { TakeBackCounts } from "./TakeBackCounts.value.ts"
  *
  * What a take-back of every confirm still in force would do now.
  *
- * `removable`, `restorable`, `changed`, `changedCount`, `kept` and `keptCount` are {@link TakeBackState}'s own fields, read
- * from it so their descriptions are its. `confirms` is left out: the model takes back everything in force, and whether
- * anything is left to take back is the import's own standing count (`ImportStatus`). `changedCreatedCount` and
+ * `confirms`, `removable`, `restorable`, `changed`, `changedCount`, `kept` and `keptCount` are {@link TakeBackState}'s own
+ * fields, read from it so their descriptions are its. A confirm stays in `confirms` until its take-back's walk has
+ * recorded its numbers, and while a confirm's items are still being written it is listed with nothing counted.
+ * `changedCreatedCount` and
  * `changedReplacedCount` are what the take-back's handler sends as `TakeBackImport`'s `kept` and `keptReplaced`,
  * renamed here because `kept` is already the list of items an earlier take-back kept.
  *
@@ -34,11 +36,12 @@ import type { TakeBackCounts } from "./TakeBackCounts.value.ts"
  * replaced; the review counts a row an earlier confirm created as already there, so a test that sees them differ has
  * found such an item.
  *
- * @see {@link TakeBackPreviewRead.Encoded} for fields such as `removable` and `restorable`
+ * @see {@link TakeBackPreviewRead.Encoded} for fields such as `confirms` and `removable`
  * @category models
  */
 export class TakeBackPreviewRead extends S.Opaque<TakeBackPreviewRead, { readonly brand: unique symbol }>()(
   S.Struct({
+    confirms: TakeBackState.fields.confirms,
     removable: TakeBackState.fields.removable,
     restorable: TakeBackState.fields.restorable,
     changed: TakeBackState.fields.changed,
@@ -82,6 +85,7 @@ export class TakeBackPreviewRead extends S.Opaque<TakeBackPreviewRead, { readonl
     readonly counts: TakeBackCounts
   }): TakeBackPreviewRead =>
     TakeBackPreviewRead.make({
+      confirms: read.state.confirms,
       removable: read.state.removable,
       restorable: read.state.restorable,
       changed: read.state.changed,
@@ -91,15 +95,54 @@ export class TakeBackPreviewRead extends S.Opaque<TakeBackPreviewRead, { readonl
       changedCreatedCount: read.counts.kept,
       changedReplacedCount: read.counts.keptReplaced
     })
+
+  /**
+   * The preview of an import with no confirm: nothing in force, removed, put back or kept.
+   *
+   * **Example** (Preview an import nobody confirmed)
+   *
+   * ```ts
+   * import { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
+   *
+   * TakeBackPreviewRead.nothing().confirms // => []
+   * ```
+   */
+  static readonly nothing = (): TakeBackPreviewRead =>
+    TakeBackPreviewRead.make({
+      confirms: [],
+      removable: 0,
+      restorable: 0,
+      changed: [],
+      changedCount: 0,
+      kept: [],
+      keptCount: 0,
+      changedCreatedCount: 0,
+      changedReplacedCount: 0
+    })
+
+  /**
+   * The state the import's view carries: the preview without the command's two counts.
+   *
+   * **Example** (Carry the preview on the import's view)
+   *
+   * ```ts
+   * import { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
+   *
+   * TakeBackPreviewRead.toState(TakeBackPreviewRead.nothing()).removable // => 0
+   * ```
+   */
+  static readonly toState = (read: TakeBackPreviewRead): TakeBackState =>
+    TakeBackState.make(Struct.omit(read, ["changedCreatedCount", "changedReplacedCount"]))
 }
 export declare namespace TakeBackPreviewRead {
   /**
    * The `TakeBackPreviewRead` shape as it is encoded.
    *
-   * @see {@link TakeBackPreviewRead} for the schema that checks fields such as `removable` and `restorable`
+   * @see {@link TakeBackPreviewRead} for the schema that checks fields such as `confirms` and `removable`
    * @category models
    */
   export interface Encoded {
+    readonly confirms: ReadonlyArray<string>
     readonly removable: number
     readonly restorable: number
     readonly changed: ReadonlyArray<ChangedItem.Encoded>

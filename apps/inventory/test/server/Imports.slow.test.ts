@@ -80,7 +80,7 @@ import { TestFetch, TypedApp, as, send, testOrigin } from "./support/app.ts"
 import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
-import { itemsTakenBack, itemsWritten, recorded } from "./support/model.ts"
+import { itemsTakenBack, itemsWritten, recorded, resultWritten } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
 import { editAsMarcus, itemsAs, storedItems } from "./support/stored.ts"
@@ -323,7 +323,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       const third = yield* upload({ client, table: changed }).pipe(marcus)
       expect([third.progress.decision, third.storedItems.length]).toEqual([1, 25])
       // Replace is chosen as the screen sends it, an act before the press, once the first import's items are written.
-      yield* itemsWritten({ importId: first.id, memberId: "mem_marcus" })
+      yield* resultWritten({ importId: first.id, memberId: "mem_marcus" })
       yield* savedBy({
         who: Members.marcus,
         id: third.id,
@@ -338,7 +338,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         .pipe(marcus)
       const replacedResult = yield* Effect.fromOption(replaced.result)
       expect([replacedResult.updated, replacedResult.already, replacedResult.created]).toEqual([1, 24, 0])
-      yield* itemsWritten({ importId: third.id, memberId: "mem_marcus" })
+      yield* resultWritten({ importId: third.id, memberId: "mem_marcus" })
       const after = yield* itemsAs("mem_marcus")
       const insert = yield* Effect.fromOption(A.findFirst(after, (item) => item.sku === "SHH-9574"))
       expect([insert.name, insert.revision, after.length]).toEqual(["Oak Foam Insert XL", 2, 181])
@@ -489,8 +489,9 @@ layer(PurchasingSampleApp)("the food supplier sample", (it) => {
           payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
-      yield* waitForMarcus.written(staged.id)
-      const batchId = yield* Effect.fromOption(A.last(saved.takeBack.confirms))
+      yield* resultWritten({ importId: staged.id, memberId: "mem_marcus" })
+      const written = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
+      const batchId = yield* Effect.fromOption(A.last(written.takeBack.confirms))
       const scope = { organizationId: OrganizationId.make("org_prairie"), importId: saved.id, batchId }
       const found = yield* readSample(scope)
       const confirmed = yield* Effect.fromOption(found)
