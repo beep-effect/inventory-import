@@ -343,6 +343,22 @@ export const finishedLateSentence = (view: ImportView): O.Option<string> =>
   )
 
 /**
+ * The import's last confirm, when the server finished it late (`finishedLate`), in one sentence with the counts it
+ * stored: the press answered nothing, so this is where the person learns the import went in. None for a confirm
+ * finished in time, and none once the import is taken back or open again.
+ *
+ * @category formatting
+ */
+export const importFinishedLateSentence = (view: ImportView): O.Option<string> =>
+  A.findLast(view.history, ImportEvent.guards.Confirmed).pipe(
+    O.filter((event) => event.finishedLate && ImportStatus.is.Imported(view.status)),
+    O.map(
+      (event) =>
+        `The import of ${view.fileName} was interrupted and has now finished: created ${items(event.created)}${event.updated === 0 ? "" : `, replaced ${event.updated}`}.`
+    )
+  )
+
+/**
  * The toast after a take-back: the whole take-back's numbers, over every confirm it undid.
  *
  * @category formatting

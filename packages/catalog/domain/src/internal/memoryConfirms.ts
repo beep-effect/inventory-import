@@ -132,7 +132,8 @@ export const memoryConfirms = ({
           created: row.created,
           updated: row.updated,
           already: row.already,
-          notImported: row.notImported
+          notImported: row.notImported,
+          finishedLate: row.finishedLate
         }),
         ...O.match(row.takeBack, {
           onNone: A.empty<ImportEvent>,

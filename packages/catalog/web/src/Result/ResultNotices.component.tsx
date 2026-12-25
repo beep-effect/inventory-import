@@ -1,7 +1,7 @@
 /**
  * The lines between the Result step's header and its table: whether Take back is ready, the items changed since the
- * import, a take-back that was cut off and finished later, the items a take-back kept, what was not imported, and the
- * import's history.
+ * import, an import or a take-back that was cut off and finished later, the items a take-back kept, what was not
+ * imported, and the import's history.
  *
  * @packageDocumentation
  */
@@ -29,6 +29,7 @@ import {
   finishedLateSentence,
   historyLines,
   historyShown,
+  importFinishedLateSentence,
   items,
   noLongerTakenBack,
   omittedSentence,
@@ -74,14 +75,15 @@ function TakeBackWait(props: TakeBackWaitProps) {
 }
 
 /**
- * The taken-back import whose take-back was cut off and finished later; nothing is drawn otherwise.
+ * The import whose confirm, or whose take-back, was cut off and finished later; nothing is drawn otherwise.
  *
  * @category models
  */
 type FinishedLateProps = { readonly view: ImportView }
 
 function FinishedLate(props: FinishedLateProps) {
-  return O.match(finishedLateSentence(props.view), {
+  const sentence = O.orElse(finishedLateSentence(props.view), () => importFinishedLateSentence(props.view))
+  return O.match(sentence, {
     onNone: () => null,
     onSome: (sentence) => (
       <div className="px-4 pb-3 sm:px-9">

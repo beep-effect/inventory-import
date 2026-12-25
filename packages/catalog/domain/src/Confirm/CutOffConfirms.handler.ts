@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
@@ -44,7 +45,10 @@ import { CutOffConfirms } from "./CutOffConfirms.port.ts"
 import type { CutOffConfirm } from "./values/CutOffConfirm.value.ts"
 import type { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
 
-/** How long a confirm is left to the request that pressed it before the schedule finishes it. */
+/**
+ * How long a confirm is left to the request that pressed it before the schedule finishes it. One finished later than
+ * this is said to the person; one finished sooner looks like any other.
+ */
 const leftToItsRequest = { minutes: 1 } as const
 
 type ToFinish = {
@@ -115,6 +119,20 @@ const comparedNow = Effect.fnUntraced(function* ({
   }
 })
 
+// The line of a confirm finished late: who pressed Import, and when it was finished. None for one finished in time.
+// decision: 2026-12-25-a-confirm-finished-late-is-said
+const lateLine = Effect.fnUntraced(function* (
+  audit: Activity
+): Effect.fn.Return<O.Option<Activity>, never, SecureRandom.SecureRandom> {
+  const now = yield* DateTime.now
+  if (!DateTime.isGreaterThan(now, DateTime.add(audit.createdAt, leftToItsRequest))) return O.none()
+  const random = yield* SecureRandom.SecureRandom
+  const id = yield* random.uuidV4()
+  return O.some(
+    Activity.make(Struct.assign(audit, { id: ActivityId.make(id), action: "FinishedACutOffImport", createdAt: now }))
+  )
+})
+
 /**
  * Write a cut-off confirm in today's tables, from the plan the model took.
  *
@@ -122,6 +140,8 @@ const comparedNow = Effect.fnUntraced(function* ({
  *
  * Answers whether the import is confirmed there now, by this write or by one that came first. `false` when the draft or
  * a stored item changed while this was worked out: nothing was written, and the next try reads them again.
+ *
+ * Written later than a minute after the press, the same batch says so in a second Activity line.
  *
  * @category programs
  */
@@ -149,6 +169,7 @@ export const finishCutOffConfirm = Effect.fn("CutOffConfirms.finish")(function* 
     operator: cutOff.confirmedOperator,
     createdAt: cutOff.confirmedAt
   })
+  const finishedLate = yield* lateLine(audit)
   const write = imports.commit(
     ConfirmWrite.make({
       draft: cutOff.importId,
@@ -163,7 +184,8 @@ export const finishCutOffConfirm = Effect.fn("CutOffConfirms.finish")(function* 
       itemIds,
       audit,
       // The model took the press, so it keeps the line.
-      line: LineKept.Enum.ByTheModel
+      line: LineKept.Enum.ByTheModel,
+      finishedLate
     })
   )
   // An operator reading the import is not the one who pressed Import.

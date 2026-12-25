@@ -9,8 +9,9 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { and, desc, eq, isNotNull, notExists, sql } from "drizzle-orm"
+import { and, desc, eq, exists, isNotNull, notExists, sql } from "drizzle-orm"
 
+import { activity } from "@inventory/access-host/Activity.table"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { SavedDecisionRow } from "@inventory/catalog-domain/Import/values/StoredDecisions.value"
 import { Upload } from "@inventory/catalog-domain/Import/values/Upload.value"
@@ -302,7 +303,21 @@ export const readsOf = (kit: ImportStoreKit) => {
             removed: importBatch.removed,
             restored: importBatch.restored,
             kept: importBatch.kept,
-            takenBackLate: importBatch.takenBackLate
+            takenBackLate: importBatch.takenBackLate,
+            confirmedLate: exists(
+              db
+                .select({ one: sql`1` })
+                .from(activity)
+                .where(
+                  and(
+                    eq(activity.organizationId, importBatch.organizationId),
+                    eq(activity.pressId, importBatch.id),
+                    eq(activity.action, "FinishedImport")
+                  )
+                )
+            )
+              .mapWith(Number)
+              .as("confirmedLate")
           })
           .from(importBatch)
           .where(and(eq(importBatch.organizationId, org), eq(importBatch.importId, id)))
