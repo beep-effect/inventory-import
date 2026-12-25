@@ -33,6 +33,7 @@ import { ParserVersion, WitnessRow, WitnessTable, WitnessUnread } from "@beep/ag
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RebuildStopped } from "./AgentRecordTool.errors.ts"
+import { startsWith } from "./CaptureRanges.rules.ts"
 import type { ObservedFile } from "./Claims.rules.ts"
 import { observeFile, relateFiles } from "./Claims.rules.ts"
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
@@ -62,6 +63,25 @@ const offset = ({ segment }: Pick<Located, "segment">) =>
     Whole: () => 0
   })
 const byOffset = Order.mapInput(Num.Order, offset)
+const placeOf = (part: LoadedPart) => `${part.segment.file}:${offset(part)}`
+
+/** Whether a range of a file holds all of another from the same place, and more. */
+const outgrows = (input: { readonly later: LoadedPart; readonly earlier: LoadedPart }): boolean => {
+  const { later, earlier } = input
+  if (!Cursor.guards.Bytes(later.segment.cursor) || !Cursor.guards.Bytes(earlier.segment.cursor)) return false
+  if (O.isNone(later.bytes) || O.isNone(earlier.bytes)) return false
+  const [longer, shorter] = [later.bytes.value, earlier.bytes.value]
+  return longer.length > shorter.length && startsWith({ longer, shorter })
+}
+
+/**
+ * Leave out each range that another one outgrows. A capture that stopped before it wrote its ledger leaves its range
+ * stored, and the next one reads the same lines again with those added since.
+ */
+const withoutRetries = (parts: ReadonlyArray<LoadedPart>) => {
+  const places = A.groupBy(parts, placeOf)
+  return A.filter(parts, (earlier) => !A.some(places[placeOf(earlier)] ?? [], (later) => outgrows({ later, earlier })))
+}
 type ObserveUnread = (input: { readonly repository: RepositoryName; readonly source: string }) => void
 const manifestJson = S.fromJsonString(Manifest).pipe(
   withStatics((schema) => ({
@@ -498,9 +518,8 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
       )
       const copies = yield* Effect.forEach(R.values(replicas), loadPart, { concurrency: 1 })
       // One range kept plain and compressed, or by two versions of the compressor, is still one range.
-      const loaded = A.map(
-        R.values(A.groupBy(copies, (copy) => `${copy.segment.file}:${offset(copy)}:${copy.text}`)),
-        A.headNonEmpty
+      const loaded = withoutRetries(
+        A.map(R.values(A.groupBy(copies, (copy) => `${placeOf(copy)}:${copy.text}`)), A.headNonEmpty)
       )
       if (!A.isArrayNonEmpty(loaded)) return state
       const location = A.headNonEmpty(group)
