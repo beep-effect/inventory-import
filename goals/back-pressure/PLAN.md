@@ -44,7 +44,7 @@ Version `fcd63ba1d1` was over both limits in its [first four hours](history/2026
 schema ownership hint. On December 25 Benjamin chose to
 [leave that hint to CI](../../explorations/check-selection/decisions/2026-12-25-leave-the-schema-ownership-hint-to-ci.md)
 before the weeks start. That landed in [#2394](https://github.com/beep-effect/inventory-import/pull/2394) at
-2026-12-25T07:58Z. The two weeks measure the version without the hint, `e0cba2a014`. Its calls are expected to read
+2026-12-25T08:05Z. The two weeks measure the version without the hint, `e0cba2a014`. Its calls are expected to read
 about 3,192 ms and 333 MiB, as the calls that built no program did. The weeks have to show it.
 
 - **Week A** runs from 2026-12-26T00:00Z to 2027-01-02T00:00Z.
