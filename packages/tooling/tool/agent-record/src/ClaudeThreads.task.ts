@@ -109,14 +109,24 @@ const beganAt = ({ got }: { readonly got: O.Option<FileRead> }): O.Option<DateTi
 
 /**
  * Whether all that a session's own transcripts hold comes after a compaction. One that begins with a message is the
- * beginning, unless a half has a time and nobody can say that the message is as old.
+ * beginning, unless a half has a time and nobody can say that the message is as old. The time of a half that follows
+ * another transcript counts too, because the one that it follows may have none.
  */
-const beginsHalfway = (mains: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>): boolean => {
-  const halves = A.filter(mains, isLaterHalf)
-  const first = pipe(A.filterMap(halves, Filter.fromPredicateOption(beganAt)), A.sort(DateTime.Order), A.head)
+const beginsHalfway = (input: {
+  readonly mains: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
+  /** Those of them that follow no other. */
+  readonly starts: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
+}): boolean => {
+  const { mains, starts } = input
+  const first = pipe(
+    A.filter(mains, isLaterHalf),
+    A.filterMap(Filter.fromPredicateOption(beganAt)),
+    A.sort(DateTime.Order),
+    A.head
+  )
   return (
-    A.isReadonlyArrayNonEmpty(halves) &&
-    A.every(A.filter(mains, canBegin), (one) =>
+    A.some(starts, isLaterHalf) &&
+    A.every(A.filter(starts, canBegin), (one) =>
       O.exists(first, (half) => !O.exists(beganAt(one), DateTime.isLessThanOrEqualTo(half)))
     )
   )
@@ -173,7 +183,8 @@ const areUnordered = (beginnings: ReadonlyArray<Beginning>): boolean => {
 
 /**
  * A session's own transcripts without each later half that follows another of them. That one holds the mark which the
- * half begins at and what came before it, so it is older, whatever their times say.
+ * half begins at and what came before it, so it is older, whatever their times say. Where each follows another one, none
+ * of them is the first, and all are kept.
  */
 const withoutFollowers = <File extends { readonly got: O.Option<FileRead> }>(
   mains: ReadonlyArray<File>
@@ -184,7 +195,8 @@ const withoutFollowers = <File extends { readonly got: O.Option<FileRead> }>(
       return A.filter(shownOf(one).compactions, (mark) => !O.contains(first, mark))
     })
   )
-  return A.filter(mains, (one) => !O.exists(compactionOf(one), (mark) => HashSet.has(originals, mark)))
+  const starts = A.filter(mains, (one) => !O.exists(compactionOf(one), (mark) => HashSet.has(originals, mark)))
+  return A.isReadonlyArrayNonEmpty(starts) ? starts : mains
 }
 
 /** The sessions whose own transcripts were all read and hold no message and no compaction. */
@@ -403,7 +415,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     // A session can have a transcript in two folders, and one of them may hold what the other leaves out.
     const mains = A.filter(own, ({ isMain }) => isMain)
     const starts = withoutFollowers(mains)
-    const isHalf = beginsHalfway(starts)
+    const isHalf = beginsHalfway({ mains, starts })
     const beginnings = beginningsOf(starts)
     const needsSource = isHalf || isLeftToChildren(own)
     const marked = A.filter(
@@ -411,11 +423,12 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       (other) => other !== session
     )
     // Another later half of the same thread holds the mark too, and says as little about what came before. Two of its own
-    // transcripts can begin at two marks, and then each of them needs its first half.
+    // transcripts can begin at two marks, and then each of them needs its first half, which none of its own holds.
+    const isFirstHalf = (holder: Holder) => holder.isOriginal && holder.session !== session
     const hasFirstHalf =
       isHalf &&
-      A.every(A.filter(mains, isLaterHalf), (one) =>
-        O.exists(compactionOf(one), (mark) => A.some(holding(mark), ({ isOriginal }) => isOriginal))
+      A.every(A.filter(starts, isLaterHalf), (one) =>
+        O.exists(compactionOf(one), (mark) => A.some(holding(mark), isFirstHalf))
       )
     const hasSource = A.isReadonlyArrayNonEmpty(sources) || hasFirstHalf
     return {

@@ -271,7 +271,8 @@ const meaningOf = (input: {
 /**
  * Which thread each name of T3 Code stands for. Every thread that it started tells who may have sent its first message,
  * and only the starter is among them each time. A name that contradicts itself, or two names for one thread, show that a
- * match was wrong, so none of them is followed.
+ * match was wrong, so none of them is followed. A name counts for a thread as soon as one message under it can only have
+ * come from there, even where the others show that the name stands for no thread.
  *
  * A message that another thread may have begun with teaches no name. A session that goes on from the thread is another
  * part of it, so one that such a part may have sent does not tell where the thread began either. Both can still show that
@@ -300,14 +301,17 @@ const namedThreads = (input: {
       )
       const taught = meaningOf({ name, senders: A.map(teachers, ({ one }) => one.candidates) })
       const senders = A.map(started, ({ one }) => HashSet.difference(one.candidates, parts))
+      const learnt = O.flatMap(taught, (one) => one.thread)
       return O.map(meaningOf({ name, senders }), ({ thread }) => ({
         name,
         thread,
-        isTaught: O.exists(taught, (one) => O.isSome(one.thread))
+        isTaught: O.isSome(learnt),
+        claimed: HashSet.fromIterable(A.getSomes([thread, learnt, ...A.map(senders, sole)]))
       }))
     })
   )
-  const isNamedOnce = (thread: string): boolean => A.countBy(meanings, (one) => O.contains(one.thread, thread)) === 1
+  const isNamedOnce = (thread: string): boolean =>
+    A.countBy(meanings, ({ claimed }) => HashSet.has(claimed, thread)) === 1
   const judged = A.map(meanings, ({ name, thread, isTaught }) => ({
     name,
     thread: O.filter(thread, isNamedOnce),

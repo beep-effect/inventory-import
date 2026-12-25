@@ -1515,6 +1515,15 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const held = { ...markOf("held"), ...timed }
       yield* plant({ file: "-a/followed.jsonl", records: [held, typed({ says: "go", ...timed })] })
       yield* plant({ file: "-b/followed.jsonl", records: [typed({ says: sent }), held] })
+      // The first of these halves has no time. The one that follows it has, and the message is younger still.
+      const second = { ...markOf("second"), ...timed }
+      yield* plant({ file: "-a/younger.jsonl", records: [markOf("lost"), typed({ says: "go" }), second] })
+      yield* plant({ file: "-b/younger.jsonl", records: [second, typed({ says: "go", ...timed })] })
+      const on = typed({ says: "on", timestamp: "2031-01-01T05:00:00Z" })
+      yield* plant({ file: "-c/younger.jsonl", records: [on] })
+      // Each half follows the other, so neither shows how the session began.
+      yield* plant({ file: "-a/ring.jsonl", records: [markOf("x"), typed({ says: "go" }), markOf("y")] })
+      yield* plant({ file: "-b/ring.jsonl", records: [markOf("y"), typed({ says: "go" }), markOf("x")] })
       const found = yield* placed(list)
       deepStrictEqual(found, [
         ["bare", "private", "StarterUnknown"],
@@ -1522,7 +1531,9 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
         ["followed", "private", "StarterUnknown"],
         ["half", "private", "HalfMissing"],
         ["mixed", "private", "StarterUnknown"],
-        ["untimed", "private", "StarterUnknown"]
+        ["ring", "private", "HalfMissing"],
+        ["untimed", "private", "StarterUnknown"],
+        ["younger", "private", "HalfMissing"]
       ])
     })
   )

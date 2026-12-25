@@ -289,6 +289,32 @@ describe("which thread started another", () => {
     ])
   })
 
+  it("counts a name for a thread that one message gives it, also where another message shows that it is wrong", () => {
+    const page = "Read the page of the handbook on the menu"
+    const tells = [
+      { words: page, at: 0 },
+      { words: other, at: 1000 },
+      { words: task, at: 1000 }
+    ]
+    const first = session({ name: "first", says: "Go", tells })
+    const second = session({ name: "second", says: "Go on", tells: [{ words: page, at: 1000 }] })
+    // The second name fits the first thread by one message and the second thread by the other.
+    const started = [
+      session({ name: "a", says: `${sentBy("t-1")} ${task}`, at: 1001 }),
+      session({ name: "b", says: `${sentBy("t-2")} ${other}`, at: 1001 }),
+      session({ name: "c", says: `${sentBy("t-2")} ${page}`, at: 1001 })
+    ]
+    const byTool = "[T3 Code: this message came through T3 Code's tools, not from the user typing in this chat.]"
+    const rival = session({ name: "rival", says: `${byTool} ${page}`, at: 1003 })
+    deepStrictEqual(
+      A.map([started, [...started, rival]], (others) => linkThreads([first, second, ...others]).starters),
+      [
+        { found: 0, unknown: 0, uncertain: 3 },
+        { found: 0, unknown: 0, uncertain: 4 }
+      ]
+    )
+  })
+
   it("looks for the whole message, and lets only the words that T3 Code sets apart as a person's follow it", () => {
     const page = "Read the page of the handbook on the menu, number 1"
     const lead = session({
