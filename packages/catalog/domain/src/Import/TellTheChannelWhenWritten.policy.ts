@@ -14,6 +14,8 @@ import type { RuntimeContext } from "alchemy/RuntimeContext"
 import { teamChannelWords } from "../Words.rules.ts"
 import { channelNotice } from "../internal/channelNotice.ts"
 import { $I } from "../internal/identity.ts"
+import { Import } from "./Import.aggregate.ts"
+import * as ImportState from "./Import.state.ts"
 import { ImportNoticeRecipient } from "./ImportNoticeRecipient.view.ts"
 import { writtenNotice } from "./WrittenNotice.rules.ts"
 import * as ItemsWritten from "./events/ItemsWritten.event.ts"
@@ -47,7 +49,13 @@ export class TellTheChannelWhenWritten extends Domain.Policy(
  * A notice is skipped when the organization has no team channel or the confirmer's name is unavailable. A failed
  * delivery surfaces to the platform, which can redeliver the event under the same key.
  *
+ * Each run first reads the import as it is now, and posts nothing for a confirmation that has since been taken back.
+ * A plan confirmed after the take-back has a later change number and gets its own notice.
+ *
  * **Gotchas**
+ *
+ * The take-back's notice is another policy's, and the two run in no set order. A take-back committed after the read
+ * can still be told first while this notice is on its way to the channel.
  *
  * A confirmation without a change number was recorded while the channel was still told at the press. Its notice has
  * gone out or is queued, so its completion posts nothing.
@@ -57,8 +65,10 @@ export class TellTheChannelWhenWritten extends Domain.Policy(
  */
 export const TellTheChannelWhenWrittenLive = TellTheChannelWhenWritten.toLayer(
   Effect.gen(function* () {
+    const imports = yield* Import
     const post = yield* channelNotice
     return Effect.fn("TellTheChannelWhenWritten.post")(function* ({
+      source,
       state,
       event,
       envelope
@@ -66,6 +76,11 @@ export const TellTheChannelWhenWrittenLive = TellTheChannelWhenWritten.toLayer(
       const due = O.filter(writtenNotice({ state, event }), ({ pressed }) => O.isSome(pressed.change))
       if (O.isNone(due)) return
       const { organizationId, pressed, notice } = due.value
+      // The delivery holds the state at the completion, which a later take-back does not change.
+      const current = yield* imports.get(source)
+      // An import is removed only when no confirmation stands.
+      if (ImportState.guards.Unstaged(current) || ImportState.guards.Removed(current)) return
+      if (O.exists(pressed.change, (change) => current.tookBackAt > change)) return
       yield* post({
         organizationId,
         by: pressed.by,
