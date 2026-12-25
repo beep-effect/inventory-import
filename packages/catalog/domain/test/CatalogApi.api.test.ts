@@ -47,8 +47,13 @@ import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
-import type { ImportNotFound, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
-import { MatchedSince, NoImportThere, ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
+import {
+  MatchedSince,
+  NoImportThere,
+  NotPermitted,
+  ReviewMovedOn
+} from "@inventory/catalog-domain/Import/Import.rejection"
 import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
@@ -722,7 +727,8 @@ describe("CatalogApi, served in process through Session", () => {
         }),
         ({ dispose }) => Effect.promise(() => dispose())
       )
-      expect(refused).toEqual({ status: 403, said: { _tag: "NotPermitted", required: "editor" } })
+      const declared = yield* S.encodeEffect(NotPermitted)(NotPermitted.make({ required: "editor" })).pipe(Effect.orDie)
+      expect(refused).toEqual({ status: 403, said: declared })
       expect(control.commits.length).toBe(staged)
     }, Effect.scoped)
   )
