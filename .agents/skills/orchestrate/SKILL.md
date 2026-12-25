@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: Hold the orchestrator role of this repository, the one session that routes red checks, conflicts and review threads to the session that owns each pull request, fixes an inherited red on main once, merges through the gate and relays Benjamin's decisions. Three procedures on `bun run beep orchestrator`, for Claude and Codex alike - take over (who, a send check, claim, the broadcast), run (the sweep every 30 minutes, renewing, the event table) and hand off (convert in-process units, handover, the brief). Use on /orchestrate, when asked to take over, run or hand off the orchestrator role, when a thread is started with a lapsed record, or when the timer's sweep arrives in this thread.
+description: Hold the orchestrator role of this repository, the one session that routes red checks, conflicts and review threads to the session that owns each pull request, fixes an inherited red on main once, keeps merging every pull request that is ready through the gate and relays Benjamin's decisions. Three procedures on `bun run beep orchestrator`, for Claude and Codex alike - take over (who, a send check, claim, the broadcast), run (the sweep every 30 minutes, renewing, the event table, keep merging) and hand off (convert in-process units, handover, the brief). Use on /orchestrate, when asked to take over, run or hand off the orchestrator role, when a thread is started with a lapsed record, or when the timer's sweep arrives in this thread.
 ---
 
 # Orchestrate
@@ -80,12 +80,46 @@ record names. The sweep renews nothing. When it arrives:
 | Cancelled and superseded (a "not held" job included) | the pull request's runs | Nothing. The newer run speaks for the head |
 | Conflicting | the pull request | `route <n>`, then ask the owner to merge `main` into its branch and push |
 | Waiting on review threads | the threads on GitHub | `route <n>`, then send the owner the thread count. The owner answers each one on GitHub |
-| Green, no open threads | the pull request | The owner merges its own. The holder merges only through `bun run beep pr merge <n> --wait --head <sha>`, run in the background; the fence lets the owner or the holder through and refuses everyone else |
+| Green, no open threads | the pull request | The holder merges it, by "Keep merging" below. The owner may merge its own first; the fence lets either through and refuses everyone else |
 | A decision of Benjamin's | a decision file: the root's `decisions/` for a product decision, the exploration's or goal's `decisions/` for an architecture one (`CLAUDE.md`, "Decisions by dialog") | Send the owner the file's path, never his words alone. Never a second log |
 | A new lane, before its pull request | the register: `register add --id <name> --kind thread --address <thread> --machine <machine> --owns "<what>" --orphan-plan "<plan>"` | The first row needs an orphan plan: what to do when nobody can reach the unit |
 | A unit silent past its lease (the sweep lists it) | the register | Read its thread (only after your last message), then follow its orphan plan; `register convert` or `register retire` as it says |
 | A unit moved (a new thread, a new machine, an account spent and moved by account-pool) | the register | `register convert --id <name> --address <thread>` (and `--machine`, `--state`) |
 | A unit retiring | the register | `register retire --id <name>`. The ref's history keeps its row |
+
+### Keep merging
+
+Merging is the holder's standing work, not a favour to an owner who has finished
+([decided](../../../goals/orchestrate/decisions/2026-12-25-the-holder-keeps-merging-ready-pull-requests.md)). Do it at every
+wake: the sweep, a pull request's watch, a child's hand-back, an owner's message, the end of a merge.
+
+1. List the open pull requests. Call `watch_pull_request` with `until: "merged"` once for each one not watched yet.
+   A check that ends or a conflict then wakes this thread at once, and nothing waits for the next sweep. T3 keeps the
+   watch across pushes. Where T3's tools are missing, the sweep is the wake.
+2. A pull request is ready when all of these hold:
+   - It is not a draft and has no `hold` label.
+   - It has no conflict and no unresolved review thread.
+   - Every check on its current head has ended and none is red. Read the whole rollup, since T3's notice of the
+     required checks comes first. A cancelled run that a newer run of the same workflow replaced does not count.
+   - It changes no file that a decision or a goal's plan has frozen.
+3. Merge each ready one the same turn, in the background: `bun run beep pr merge <n> --wait --head <sha>`, with the
+   head you read. Do not wait for the owner to ask. Do not wait for one merge before starting the next: `main`'s merge
+   queue tests each head merged with the ones ahead of it. When order matters, start the later one after the earlier
+   one has landed.
+4. Route each one that is not ready by the table above in the same turn, so it becomes ready.
+5. When the queue drops an entry, read why. Run a job again if it stopped at its time limit before it ran anything.
+   A real failure goes to the owner.
+6. When `main` is red the gate refuses every pull request but the one that mends it. Mending `main` comes first, as
+   one pull request whose body says `Mends main: <job>`.
+7. When one lands, tell its owner, who cleans up the worktree, and retire its register row if it has one.
+
+A wait is written on the pull request, not remembered, so the next holder sees it. It is a draft, or the `hold` label
+with a comment that says why and what ends it. The holder takes off only a hold it set, once its reason has ended. A
+hold of Benjamin's names his decision.
+
+Merging deploys nothing. This section gives no leave for a deployment, a release or a merge by any other command.
+
+### When the sweep stops
 
 `bun run beep orchestrator timer status` says whether the timer is installed and when it last and next fires. If the
 sweep stopped arriving, check it there first.
@@ -99,9 +133,10 @@ sweep stopped arriving, check it there first.
    and the sweep's target together. The next timer firing reaches the successor with nothing rebound. The successor
    must be a top-level thread. The CLI refuses delegated T3 targets before moving the lease and refuses writes
    from a delegated T3 thread before looking up its parent.
-3. Send the successor a brief: the promises made, the next actions, and anything waiting on Benjamin. The brief is
-   prose and goes by `t3_thread_send` only. It never goes on the ref, which is public: no environment id, host
-   address, token or account there. Ask the successor to run this skill's take-over; its `claim` completes the move.
+3. Send the successor a brief: the promises made, the next actions, the pull requests on `hold` and what each waits
+   for, and anything waiting on Benjamin. The brief is prose and goes by `t3_thread_send` only. It never goes on the
+   ref, which is public: no environment id, host address, token or account there. Ask the successor to run this
+   skill's take-over; its `claim` completes the move.
 4. Broadcast as in take-over step 4, naming the successor's thread.
 
 To stop without a successor, `bun run beep orchestrator release` lets any session claim at once. A holder that just

@@ -184,7 +184,9 @@ what the repository claims, what would disprove it and what is weak today.
   `main` has no queue, `gh pr merge --match-head-commit`); when `main` has moved since that run,
   `main`'s merge queue checks the head merged with it before it lands (Benjamin, 2026-12-04; where `main` has no
   queue, the gate checks that merge here first). It deletes the branch. `--auto` is gone: it merged later, on a `main`
-  nobody checked (Benjamin, 2026-11-30). The Bash hook refuses `gh pr merge`.
+  nobody checked (Benjamin, 2026-11-30). The Bash hook refuses `gh pr merge`. The orchestrator merges every ready pull
+  request without being asked, so one that must wait is a draft or carries `hold` with a comment saying why
+  (Benjamin, 2026-12-25); you may still merge your own first.
 
 ## Rules for an import
 
