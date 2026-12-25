@@ -557,11 +557,24 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
     }),
     (opened) => Effect.promise(() => opened.close())
   )
-  if (input.offline) yield* nameLaunchedOffline(context)
-  const chrome = yield* browserProcess(context)
-  yield* lease.registerBrowser(chrome.id)
-  if (input.offline) yield* sealBrowser(context)
+  yield* takeOwnership({ context, lease, offline: input.offline })
   return context
+})
+
+// Record the launched browser in the session lock. Launched offline, its startup page is refused sockets first and the
+// browser is sealed last, so a seal that fails still leaves a lock receipt that names the browser.
+const takeOwnership = Effect.fnUntraced(function* (input: {
+  readonly context: BrowserContext
+  readonly lease: SessionLease
+  readonly offline: boolean
+}): Effect.fn.Return<void, string | PlatformError.PlatformError, FileSystem.FileSystem | Scope.Scope> {
+  const register = browserProcess(input.context).pipe(
+    Effect.flatMap((chrome) => input.lease.registerBrowser(chrome.id))
+  )
+  if (!input.offline) return yield* register
+  yield* nameLaunchedOffline(input.context)
+  yield* register
+  yield* sealBrowser(input.context)
 })
 
 // The owned browser's own process, as Chrome reports it, for the session lock to record.
