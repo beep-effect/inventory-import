@@ -207,7 +207,6 @@ describe("a row's decision", () => {
   )
 })
 
-// The model's `sameDecision` (`Rematch.rules.ts`) is this equivalence; the contract cannot import the model.
 const DecisionText = S.fromJsonString(RowDecision).pipe(
   withStatics((schema) => ({
     decodeEffect: S.decodeEffect(schema),

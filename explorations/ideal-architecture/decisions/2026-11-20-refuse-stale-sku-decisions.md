@@ -11,7 +11,7 @@ options:
 recommended: "Server refuses, says so"
 answer: "Server refuses, says so"
 governs:
-  - packages/catalog/contract/src/Import/values/StaleAccept.value.ts
+  - packages/catalog/domain/src/Import/Rematch.rules.ts
 ---
 
 The row may now identify a different stored item. The server leaves it undecided and the screen explains the take-back.

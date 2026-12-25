@@ -1,63 +1,71 @@
 /**
- * What a draft keeps of its matches' take-backs (every entry while the import is open, counted only by the rows it can
- * name), and what a judgement read and whether it is still so. What a match takes back is tested in the model's reader
- * (`OutOfForce.test.ts`); the match is the model's `MatchColumn`, so no case here sends one.
+ * What one match took back, part by part, then what a judgement of stored decisions read, and whether it is still so.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
-import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
-import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import { stillAsRead, takenBackOfMatch, withTakeBacks } from "@inventory/catalog-domain/Import/Rematch.rules"
+import { stillAsRead } from "@inventory/catalog-domain/Import/Rematch.rules"
+import { readAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 
-import { as } from "./support.ts"
+import { headings, matchings, named, none, ownRows, pick, read, reviewed, to } from "./matchedColumns.ts"
 
-describe("what a draft keeps of its matches' take-backs", () => {
-  const entry = (revision: number): MatchTakeBack =>
-    MatchTakeBack.make({
-      revision,
-      by: "Dana Whitfield",
-      field: "unitCost",
-      kind: "Accept",
-      count: 1,
-      rows: [RowId.make("row-2")],
-      matched: O.none(),
-      reads: O.none(),
-      saved: O.none()
+describe("what one match took back, part by part", () => {
+  const sku = matchings(reviewed, [[to("sku", "Alt code")]])
+
+  it("a SKU re-match: the Replaces and Keep-storeds, and the keeps of one of two; an edit stands", () => {
+    const found = read({
+      columnsAt: sku,
+      own: ownRows(
+        {
+          "row-3": { stored: "Replace" },
+          "row-2": { stored: "Keep" },
+          "row-4": { kept: true },
+          "row-5": { out: true, kept: true },
+          "row-6": { edits: { name: "Hemp Rope 10m" } }
+        },
+        0
+      )
     })
-  it("keeps every entry while the import is open: a 101st does not let go of the first", () => {
-    const kept = A.makeBy(100, (index) => entry(index + 1))
-    const after = withTakeBacks({ kept, added: [entry(101)] })
-    expect([after.length, A.head(after), A.last(after)]).toEqual([101, O.some(entry(1)), O.some(entry(101))])
+    expect(named(found)).toEqual([
+      ["row-3", "sku", "Stored", 1, none],
+      ["row-2", "sku", "Stored", 1, none],
+      ["row-4", "sku", "Twin", 1, none],
+      ["row-5", "sku", "Twin", 1, none]
+    ])
   })
 
-  it("counts only the rows it can name: a taken-back key that is not a row id is neither counted nor named", () => {
-    const entries = takenBackOfMatch({
-      revision: 13,
-      by: "Dana Whitfield",
-      matched: "sku",
-      reads: () => true,
-      savedAt: { "row-9": 11, "row-4": 6 },
-      notApplied: [
-        StaleAccept.make({ rowId: "row-9", field: "sku", kind: "Stored" }, { disableChecks: true }),
-        StaleAccept.make({ rowId: "not-a-row", field: "sku", kind: "Stored" }, { disableChecks: true }),
-        StaleAccept.make({ rowId: "row-4", field: "sku", kind: "Stored" }, { disableChecks: true }),
-        // A field and kind with no row the screen can show has no entry at all.
-        StaleAccept.make({ rowId: "row-0", field: "uom", kind: "Accept" }, { disableChecks: true })
-      ]
+  it("whether the field named reads a column after it: one that lost its column, and one given it back", () => {
+    const columnsAt = matchings(reviewed, [[to("name", "uom")], [pick("name", O.none())]])
+    const reads: {
+      (field: Field): (matching: number) => boolean
+      (matching: number, field: Field): boolean
+    } = dual(2, (matching: number, field: Field): boolean =>
+      O.isSome(readAt(columnsAt, { matching, columnCount: headings.length })(field))
+    )
+    const found = read({
+      columnsAt,
+      own: {
+        ...ownRows({ "row-2": { accepted: ["uom", "name"] } }, 0),
+        ...ownRows({ "row-3": { accepted: ["uom", "name"] } }, 1)
+      }
     })
-    expect(A.map(entries, (taken) => [taken.field, taken.kind, taken.count, taken.rows, taken.saved])).toEqual([
-      ["sku", "Stored", 2, ["row-4", "row-9"], O.some({ "row-4": 6, "row-9": 11 })]
+    expect(named(found)).toEqual([
+      ["row-2", "uom", "Accept", 1, none],
+      ["row-2", "name", "Accept", 1, none],
+      ["row-3", "uom", "Accept", 2, none],
+      ["row-3", "name", "Accept", 2, none]
     ])
+    expect([reads(1, "name"), reads(1, "uom"), reads(2, "name"), reads(2, "uom")]).toEqual([true, false, false, true])
   })
 })
 

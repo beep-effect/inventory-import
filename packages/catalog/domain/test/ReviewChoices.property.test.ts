@@ -1,14 +1,13 @@
 /**
- * The choices `ImportReview` reads back from an import's columns (`choicesAt`) against the choices a draft stores
- * today: over any run of matches, each worked out by `planMatch` (the plan both of today's stores write) and recorded
- * as a matching whenever it changes the columns, `review` reads the file the same from either. The columns each match
- * records are what a screen sends: the review's mapping under the stored choices, a choice of none kept as none on
- * purpose.
+ * The choices `ImportReview` reads back from an import's columns (`choicesAt`) against the choices the person made:
+ * over any run of matches, each recorded as a matching whenever it changes the columns, `review` reads the file the
+ * same from either. The columns each match records are what a screen sends: the review's mapping under the person's
+ * choices, a choice of none kept as none on purpose.
  *
  * The one known divergence: a field picked by hand to the column its heading already gives reads `how: "heading"` from
- * the derived choices and `how: "person"` from today's, the column the same. So the reading compared is every row,
+ * the derived choices and `how: "person"` from the person's, the column the same. So the reading compared is every row,
  * count and unused column, and each field's column, the mapping's `how` left to the derivation. `at` is not compared
- * either: today's is a draft revision, the derived one a matching number, and `review` reads neither.
+ * either: `review` does not read it.
  *
  * @packageDocumentation
  */
@@ -30,14 +29,13 @@ import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHea
 import { fields } from "@inventory/catalog-contract/values/Field.value"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { choicesAt } from "@inventory/catalog-domain/Draft/ReviewChoices.rules"
-import { noComparison, planMatch, sameColumn } from "@inventory/catalog-domain/Import/Rematch.rules"
+import { sameColumn } from "@inventory/catalog-domain/Import/Rematch.rules"
 import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
 import type { FieldColumns } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 const labels = ["Name", "Cost", "SKU", "Unit", "Tags", "Bin", "Shelf", "Remark", "Supplier ref", "Notes"]
 const lines = [
@@ -82,51 +80,43 @@ const columnsUnder = (choices: ReadonlyArray<MappingChoice>): FieldColumns =>
     )
   ])
 
-/**
- * Today's stored choices after the picks, the columns at each matching the picks recorded, and the last of them.
- */
+/** The person's choices after the picks, the columns at each matching the picks recorded, and the last of them. */
 type Run = {
-  readonly stored: ReadonlyArray<MappingChoice>
+  readonly picked: ReadonlyArray<MappingChoice>
   readonly columnsAt: ColumnsAt
   readonly last: MatchingColumns
-  readonly revision: number
 }
 
 const staged = MatchingColumns.make({ matching: 0, change: 0, columns: columnsUnder([]) })
 
-/** One pick on a run so far: what the store keeps after it, and the matching it records when the columns change. */
+/** One pick on a run so far: the field's newest choice, and the matching it records when the columns change. */
 const step: {
-  (pick: Pick): (sofar: Run) => Effect.Effect<Run, S.SchemaError | StorageUnavailable>
-  (sofar: Run, pick: Pick): Effect.Effect<Run, S.SchemaError | StorageUnavailable>
+  (pick: Pick): (sofar: Run) => Effect.Effect<Run, S.SchemaError>
+  (sofar: Run, pick: Pick): Effect.Effect<Run, S.SchemaError>
 } = dual(
   2,
-  Effect.fnUntraced(function* (sofar: Run, pick: Pick): Effect.fn.Return<Run, S.SchemaError | StorageUnavailable> {
-    // The memory store's "same": a choice already so is no match.
-    if (A.some(sofar.stored, (old) => old.field === pick.field && sameColumn(old.column, pick.column))) return sofar
-    const plan = yield* planMatch({
-      head,
-      choices: sofar.stored,
-      moves: [],
-      decisions: {},
-      savedAt: {},
-      choice: { field: pick.field, column: pick.column },
-      revision: sofar.revision,
-      compare: noComparison
-    })
-    const columns = columnsUnder(plan.choices)
+  Effect.fnUntraced(function* (sofar: Run, pick: Pick): Effect.fn.Return<Run, S.SchemaError> {
+    // A choice already so is no match.
+    if (A.some(sofar.picked, (old) => old.field === pick.field && sameColumn(old.column, pick.column))) return sofar
+    const matching = sofar.last.matching + 1
+    const picked = [
+      ...A.filter(sofar.picked, (old) => old.field !== pick.field),
+      MappingChoice.make({ field: pick.field, column: pick.column, by: "Person", at: matching })
+    ]
+    const columns = columnsUnder(picked)
     const now = yield* ColumnsText.encodeEffect(columns)
     const before = yield* ColumnsText.encodeEffect(sofar.last.columns)
     // The same columns again are no match: `MatchColumn` records nothing, so the matching does not move.
-    if (now === before) return { ...sofar, stored: plan.choices, revision: plan.at }
-    const matched = MatchingColumns.make({ matching: sofar.last.matching + 1, change: plan.at, columns })
-    return { stored: plan.choices, revision: plan.at, columnsAt: [...sofar.columnsAt, matched], last: matched }
+    if (now === before) return { ...sofar, picked }
+    const matched = MatchingColumns.make({ matching, change: matching, columns })
+    return { picked, columnsAt: [...sofar.columnsAt, matched], last: matched }
   })
 )
 
-const run = (picks: ReadonlyArray<Pick>): Effect.Effect<Run, S.SchemaError | StorageUnavailable> =>
+const run = (picks: ReadonlyArray<Pick>): Effect.Effect<Run, S.SchemaError> =>
   Effect.reduce(
     picks,
-    (): Run => ({ stored: [], columnsAt: [staged], last: staged, revision: 0 }),
+    (): Run => ({ picked: [], columnsAt: [staged], last: staged }),
     (sofar, pick) => step(sofar, pick)
   )
 
@@ -150,12 +140,12 @@ const readingUnder = (choices: ReadonlyArray<MappingChoice>) => {
 
 describe("the choices read back from the columns", () => {
   it.effect.prop(
-    "give `review` the same reading of the file as the choices a draft stores today, over any matches",
+    "give `review` the same reading of the file as the choices the person made, over any matches",
     [Arbitrary.schema(Picks)],
-    Effect.fnUntraced(function* ([picks]): Effect.fn.Return<void, S.SchemaError | StorageUnavailable> {
-      const { stored, columnsAt } = yield* run(picks)
+    Effect.fnUntraced(function* ([picks]): Effect.fn.Return<void, S.SchemaError> {
+      const { picked, columnsAt } = yield* run(picks)
       const derived = choicesAt({ head, columnsAt })
-      expect(readingUnder(derived)).toEqual(readingUnder(stored))
+      expect(readingUnder(derived)).toEqual(readingUnder(picked))
     }),
     { arbitrary: { runs: 500 } }
   )

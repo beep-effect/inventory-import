@@ -1,25 +1,18 @@
 /**
  * The reader of what a match put out of force (`outOfForce` in `Rematch`), over the columns at each matching and every
  * decision with the matching it was made on. One case for each kind of part (an accept, an undone fix, a Replace, a
- * Keep-stored, a keep of one of two, and a group's patch), then the cases of `StaleDecisions.test.ts` and
- * `MatchTakeBacks.test.ts` that are about what a match takes back, read again by matching. Not carried: the tries of
- * one optimistic write (`heldToTries`, `answeredAcrossTries`, `stillAsRead`, `DraftBusy`), an import matched before
- * moves were kept (every matching's columns are on the import's events), a row a save names on no revision (every
- * decision has its matching), a `madeOn` key beside a save, the save's and the confirm's refusals, and the draft's own
- * list of take-backs: those are the D1 write's, and stay with it until it goes.
+ * Keep-stored, a keep of one of two, and a group's patch), then what a match takes back and what it leaves: a field
+ * matched away and back, a field moved off its column by another's match, a stored item compared otherwise. The sentence
+ * a person reads of it is the web package's (`Review/TakeBack.test.ts`).
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -27,207 +20,41 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import type { ReaderLocale } from "@beep/locale/ReaderLocale"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
-import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import type { CompareAtMatch } from "@inventory/catalog-domain/Import/Rematch.rules"
-import {
-  Compared,
-  columnsAtOf,
-  comparisonsChanged,
-  outOfForce,
-  planMatch,
-  takenBackAt,
-  takenBackOfMatch
-} from "@inventory/catalog-domain/Import/Rematch.rules"
+import { columnsAtOf } from "@inventory/catalog-domain/Import/Rematch.rules"
 import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
-import type { ColumnsAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
-import { MatchingColumns, readAt } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
-import type { GroupMade, OwnMade } from "@inventory/catalog-domain/Import/values/DecisionsMade.value"
-import { DecisionsMade } from "@inventory/catalog-domain/Import/values/DecisionsMade.value"
-import { ColumnsText, FieldColumns, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
-import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
-import { Patch } from "@inventory/catalog-domain/Review/values/Patch.value"
+import { MatchingColumns } from "@inventory/catalog-domain/Import/values/ColumnsAt.value"
+import { ColumnsText } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import type { CurrentActor } from "@inventory/kernel/Actor"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { as, confirmPress, marcus, stage, stagedTableOf } from "./support.ts"
+import {
+  acceptOf,
+  columnsUnder,
+  editOf,
+  group,
+  item,
+  keep,
+  matchings,
+  named,
+  none,
+  ownRows,
+  pick,
+  read,
+  reviewed,
+  stocked,
+  storedOf,
+  tableOf,
+  to
+} from "./matchedColumns.ts"
+import { as, confirmPress, marcus, stage } from "./support.ts"
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
-
-/** The headings of `StaleDecisions.test.ts`'s file, the same columns in the same places. */
-const headings = [
-  "sku",
-  "name",
-  "description",
-  "category",
-  "uom",
-  "unit_cost",
-  "quantity_on_hand",
-  "Alt code",
-  "List cost",
-  "Net cost",
-  "Pack unit"
-] as const
-type Heading = (typeof headings)[number]
-type Line = Partial<Record<Heading, string>>
-const column = (heading: Heading): number => O.getOrThrow(A.findFirstIndex(headings, (one) => one === heading))
-const tableOf: {
-  (fileName: string): (lines: ReadonlyArray<Line>) => StagedTable
-  (lines: ReadonlyArray<Line>, fileName: string): StagedTable
-} = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable => stagedTableOf({ fileName, headings, lines }))
-
-const item = { category: "packaging", uom: "EA", quantity_on_hand: "10" }
-/** What the organization already has: two items, confirmed from a first file. */
-const stocked = tableOf(
-  [
-    { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
-    { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
-  ],
-  "stocked.csv"
-)
-/**
- * Row 2's cost differs from the stored item's in every cost column; row 3's cost reads the stored 3 only in "List
- * cost". Rows 4 and 5 share a SKU, but not an alternative code. Row 6 has a unit a rule fixes, and "kg" in "Pack unit".
- */
-const reviewed = tableOf(
-  [
-    {
-      ...item,
-      sku: "AAA-0001",
-      name: "Oak Crate",
-      unit_cost: "99.00",
-      "List cost": "99.00",
-      "Net cost": "99.00",
-      "Alt code": "ZZZ-0001"
-    },
-    {
-      ...item,
-      sku: "AAA-0002",
-      name: "Steel Bolt",
-      unit_cost: "9.00",
-      "List cost": "3",
-      "Net cost": "9.00",
-      "Alt code": "ZZZ-0002"
-    },
-    { ...item, sku: "BBB-0001", name: "Twin A", unit_cost: "1", "Alt code": "YYY-0001" },
-    { ...item, sku: "BBB-0001", name: "Twin B", unit_cost: "2", "Alt code": "YYY-0002" },
-    {
-      ...item,
-      sku: "CCC-0001",
-      name: "Hemp Rope",
-      uom: "each",
-      unit_cost: "4",
-      "Alt code": "XXX-0001",
-      "Pack unit": "kg"
-    }
-  ],
-  "reviewed.csv"
-)
-
-/** A pick by hand of a heading's column for a field, or of none. */
-const pick: {
-  (heading: O.Option<Heading>): (field: Field) => MappingChoice
-  (field: Field, heading: O.Option<Heading>): MappingChoice
-} = dual(2, (field: Field, heading: O.Option<Heading>): MappingChoice =>
-  MappingChoice.make({
-    field,
-    column: O.map(heading, column),
-    by: "Person",
-    at: 0
-  })
-)
-const to: {
-  (heading: Heading): (field: Field) => MappingChoice
-  (field: Field, heading: Heading): MappingChoice
-} = dual(2, (field: Field, heading: Heading): MappingChoice => pick(field, O.some(heading)))
-
-/** What fills each field under these picks of `table`, as a screen writes it into a match. */
-const columnsUnder: {
-  (choices: ReadonlyArray<MappingChoice>): (table: StagedTable) => FieldColumns
-  (table: StagedTable, choices: ReadonlyArray<MappingChoice>): FieldColumns
-} = dual(2, (table: StagedTable, choices: ReadonlyArray<MappingChoice>): FieldColumns =>
-  fieldColumnsOf(matchColumns({ table, choices }))
-)
-
-/** The import's matchings: the staging's (matching 0), then one for each list of picks, the change 10 times the match. */
-const matchings: {
-  (matches: ReadonlyArray<ReadonlyArray<MappingChoice>>): (table: StagedTable) => ColumnsAt
-  (table: StagedTable, matches: ReadonlyArray<ReadonlyArray<MappingChoice>>): ColumnsAt
-} = dual(2, (table: StagedTable, matches: ReadonlyArray<ReadonlyArray<MappingChoice>>): ColumnsAt =>
-  A.map([[], ...matches], (choices, matching) =>
-    MatchingColumns.make({ matching, change: matching * 10, columns: columnsUnder(table, choices) })
-  )
-)
-
-const own: {
-  (flags: RowDecisionFlags.Encoded): (madeOn: number) => OwnMade
-  (madeOn: number, flags: RowDecisionFlags.Encoded): OwnMade
-} = dual(2, (madeOn: number, flags: RowDecisionFlags.Encoded): OwnMade => ({
-  change: madeOn * 10 + 1,
-  madeOn,
-  decision: RowDecision.fromFlags(flags)
-}))
-const ownRows: {
-  (madeOn: number): (set: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>) => Record<string, OwnMade>
-  (set: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>, madeOn: number): Record<string, OwnMade>
-} = dual(2, (set: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>, madeOn: number): Record<string, OwnMade> =>
-  R.map(set, (flags) => own(madeOn, flags))
-)
-
-const group = (input: {
-  readonly change: number
-  readonly madeOn: number
-  readonly undoneAt?: number
-  readonly parts: ReadonlyArray<{ readonly patch: Patch; readonly rows: ReadonlyArray<string> }>
-}): GroupMade => ({ undoneAt: 0, ...input })
-
-const acceptOf = (column: Field) => Patch.cases.Accept.make({ kind: "Accept", column, lift: false })
-const editOf: {
-  (value: string): (column: Field) => Extract<Patch, { readonly kind: "Edit" }>
-  (column: Field, value: string): Extract<Patch, { readonly kind: "Edit" }>
-} = dual(2, (column: Field, value: string): Extract<Patch, { readonly kind: "Edit" }> =>
-  Patch.cases.Edit.make({ kind: "Edit", column, value })
-)
-const storedOf = (choice: "Keep" | "Replace") => Patch.cases.Stored.make({ kind: "Stored", choice })
-const keep = Patch.cases.Keep.make({ kind: "Keep" })
-
-/** The reader over `table`, comparing with `storedItems` (none unless a case needs them). */
-const read = (input: {
-  readonly table?: StagedTable
-  readonly storedItems?: ReadonlyArray<ItemFields>
-  readonly columnsAt: ColumnsAt
-  readonly own?: R.ReadonlyRecord<string, OwnMade>
-  readonly groups?: ReadonlyArray<GroupMade>
-}) => {
-  const given = { table: reviewed, storedItems: [], own: {}, groups: [], ...input }
-  return outOfForce({
-    table: given.table,
-    storedItems: given.storedItems,
-    createdIds: [],
-    suggestions: [],
-    itemsOf: itemsOfRow,
-    columnsAt: given.columnsAt,
-    made: DecisionsMade.make({ own: given.own, groups: given.groups })
-  })
-}
-
-/** Each part taken back as `[row, field, kind, matching, group's change or none]`. */
-const named = (found: ReturnType<typeof read>) =>
-  A.map(found.takenBack, (part) => [part.rowId, part.field, part.kind, part.matching, part.group] as const)
-
-const none = O.none<number>()
 
 type Staging = ReturnType<typeof stage>
 type Committing = ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>
@@ -392,67 +219,6 @@ describe("a group in force when a match lands", () => {
   })
 })
 
-describe("accepts made before their field's column was matched again", () => {
-  // The unit matched at 1, the cost at 2.
-  const columnsAt = matchings(reviewed, [
-    [to("uom", "Pack unit")],
-    [to("uom", "Pack unit"), to("unitCost", "Net cost")]
-  ])
-  const set = {
-    "row-55": { accepted: ["unitCost", "uom"], edits: { name: "Steel Tube 1in" } },
-    "row-18": { reverted: ["name"] }
-  }
-
-  it("are taken out and named; the rest of the decision, and every other row, is in force", () => {
-    const found = read({ columnsAt, own: ownRows(set, 1) })
-    expect(named(found)).toEqual([["row-55", "unitCost", "Accept", 2, none]])
-    expect(found.reads).toEqual({
-      "row-55": RowDecision.fromFlags({ accepted: ["uom"], edits: { name: "Steel Tube 1in" } }),
-      "row-18": RowDecision.fromFlags({ reverted: ["name"] })
-    })
-  })
-
-  it("are in force when the row was decided on the matching that has the match, or a later one", () => {
-    expect(read({ columnsAt, own: ownRows(set, 2) }).takenBack).toEqual([])
-  })
-
-  it("names every accept of every field matched since, on a row decided before any match", () => {
-    expect(named(read({ columnsAt, own: ownRows(set, 0) }))).toEqual([
-      ["row-55", "uom", "Accept", 1, none],
-      ["row-55", "unitCost", "Accept", 2, none]
-    ])
-  })
-
-  it("are judged row by row: an older row never makes a newer row's accept stale", () => {
-    const found = read({
-      columnsAt,
-      own: {
-        ...ownRows({ "row-55": { accepted: ["unitCost"] } }, 2),
-        ...ownRows({ "row-9": { accepted: ["unitCost"] } }, 1)
-      }
-    })
-    expect(named(found)).toEqual([["row-9", "unitCost", "Accept", 2, none]])
-  })
-
-  it("are stale too when their field only moved off its column (another field took it), with no pick of its own", () => {
-    const found = read({
-      columnsAt: matchings(reviewed, [[to("name", "uom")]]),
-      own: ownRows(
-        {
-          "row-55": { accepted: ["uom"] },
-          "row-6": { reverted: ["uom"] },
-          "row-2": { accepted: ["tags"] }
-        },
-        0
-      )
-    })
-    expect(named(found)).toEqual([
-      ["row-55", "uom", "Accept", 1, none],
-      ["row-6", "uom", "Undo", 1, none]
-    ])
-  })
-})
-
 describe("a field matched to the column it already reads, or away and back", () => {
   const everyKind = {
     "row-2": { stored: "Replace", accepted: ["unitCost"] },
@@ -499,7 +265,6 @@ describe("a field matched to the column it already reads, or away and back", () 
   })
 
   it("the SKU and then the unit away and back: each part of each kind made before all four is taken back once", () => {
-    // The retired D1 re-match test, "a field matched to another column and back to the one it read", at the match.
     const found = read({
       columnsAt: matchings(reviewed, [
         [to("sku", "Alt code")],
@@ -571,8 +336,7 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
         const made = (madeOn: number) =>
           named(read({ storedItems, columnsAt, own: ownRows({ "row-3": { stored: "Replace" } }, madeOn) }))
         // Made on 0: the first match changed the comparison, so it was taken back then; the second does not put it
-        // back. (A save's judgement of a decision waiting across both, `withoutStaleDecisions`, compares 0 with now and
-        // lets it stand: in the model no act waits across a match, it is refused `MatchedSince`.)
+        // back. No act waits across a match: one made on an older matching is refused `MatchedSince`.
         expect(made(0)).toEqual([["row-3", "unitCost", "Stored", 1, none]])
         // Made while the cost read "List cost": the second match changed the comparison.
         expect(made(1)).toEqual([["row-3", "unitCost", "Stored", 2, none]])
@@ -723,101 +487,6 @@ describe("an undone fix, and a field moved off its column, across a re-match", (
   })
 })
 
-describe("what one match took back, as the view names it", () => {
-  const sku = matchings(reviewed, [[to("sku", "Alt code")]])
-
-  it("a SKU re-match: the Replaces and Keep-storeds, and the keeps of one of two, each with its rows", () => {
-    const found = read({
-      columnsAt: sku,
-      own: ownRows(
-        {
-          "row-3": { stored: "Replace" },
-          "row-2": { stored: "Keep" },
-          "row-4": { kept: true },
-          "row-5": { out: true, kept: true },
-          "row-6": { edits: { name: "Hemp Rope 10m" } }
-        },
-        0
-      )
-    })
-    const entries = takenBackOfMatch({
-      revision: 10,
-      by: "Dana Whitfield",
-      matched: "sku",
-      reads: (field) => O.isSome(readAt(sku, { matching: 1, columnCount: headings.length })(field)),
-      savedAt: {},
-      notApplied: takenBackAt(found, 1)
-    })
-    expect(A.map(entries, (entry) => [entry.field, entry.kind, entry.count, entry.rows, entry.reads])).toEqual([
-      ["sku", "Stored", 2, ["row-2", "row-3"], O.some(true)],
-      ["sku", "Twin", 2, ["row-4", "row-5"], O.some(true)]
-    ])
-    // A second match names nothing more of what was taken already.
-    expect(takenBackAt(found, 2)).toEqual([])
-  })
-
-  it("names at most 200 rows, the first in the file's order, and counts them all", () => {
-    const rows = A.reverse(A.makeBy(205, (index) => `row-${index + 2}`))
-    const found = read({
-      columnsAt: matchings(reviewed, [[to("uom", "Net cost")]]),
-      own: R.fromIterableWith(rows, (row) => [row, own(0, { accepted: ["uom"] })] as const)
-    })
-    const [only] = takenBackOfMatch({
-      revision: 10,
-      by: "Dana Whitfield",
-      matched: "uom",
-      reads: () => true,
-      savedAt: {},
-      notApplied: takenBackAt(found, 1)
-    })
-    expect([only?.kind, only?.count, only?.rows.length, only?.rows[0], only?.rows[9], only?.rows[199]]).toEqual([
-      "Accept",
-      205,
-      200,
-      "row-2",
-      "row-11",
-      "row-201"
-    ])
-  })
-
-  it("counts only the rows it can name: a decision under a key that is no row id is neither counted nor named", () => {
-    const found = read({ columnsAt: sku, own: ownRows({ "row-2": { kept: true }, "not-a-row": { kept: true } }, 0) })
-    const entries = takenBackOfMatch({
-      revision: 10,
-      by: "Dana Whitfield",
-      matched: "sku",
-      reads: () => true,
-      savedAt: {},
-      notApplied: takenBackAt(found, 1)
-    })
-    expect(A.map(entries, (entry) => [entry.count, entry.rows])).toEqual([[1, ["row-2"]]])
-  })
-
-  it("whether the field named reads a column after it: one that lost its column, and one given it back", () => {
-    const columnsAt = matchings(reviewed, [[to("name", "uom")], [pick("name", O.none())]])
-    const reads: {
-      (field: Field): (matching: number) => boolean
-      (matching: number, field: Field): boolean
-    } = dual(2, (matching: number, field: Field): boolean =>
-      O.isSome(readAt(columnsAt, { matching, columnCount: headings.length })(field))
-    )
-    const found = read({
-      columnsAt,
-      own: {
-        ...ownRows({ "row-2": { accepted: ["uom", "name"] } }, 0),
-        ...ownRows({ "row-3": { accepted: ["uom", "name"] } }, 1)
-      }
-    })
-    expect(named(found)).toEqual([
-      ["row-2", "uom", "Accept", 1, none],
-      ["row-2", "name", "Accept", 1, none],
-      ["row-3", "uom", "Accept", 2, none],
-      ["row-3", "name", "Accept", 2, none]
-    ])
-    expect([reads(1, "name"), reads(1, "uom"), reads(2, "name"), reads(2, "uom")]).toEqual([true, false, false, true])
-  })
-})
-
 describe("the columns at each matching, from the import's events", () => {
   it.effect(
     "are the staging's, then each match's, each read by the one encoder",
@@ -848,171 +517,4 @@ describe("the columns at each matching, from the import's events", () => {
       expect(refused).toBeInstanceOf(S.SchemaError)
     })
   )
-})
-
-// One step of a review: a match of a field to a column (or none, -1), or a decision on a row of one kind.
-const kinds: ReadonlyArray<RowDecisionFlags.Encoded> = [
-  { stored: "Replace" },
-  { stored: "Keep" },
-  { kept: true },
-  { out: true, kept: true },
-  { accepted: ["uom"] },
-  { reverted: ["uom"] },
-  { stored: "Replace", accepted: ["unitCost"] },
-  { stored: "Keep", reverted: ["name"] },
-  { accepted: ["sku", "name"], edits: { name: "Typed" } }
-]
-class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
-  S.Struct({
-    match: S.Boolean.pipe(S.annotateKey({ description: "A match, or else a decision" })),
-    // literal-case: These are field keys as they appear in the stored record.
-    field: S.Literals(["sku", "name", "uom", "unitCost", "quantityOnHand"]).pipe(
-      S.annotateKey({ description: "The field matched" })
-    ),
-    column: S.Int.check(S.isBetween({ minimum: -1, maximum: headings.length - 1 })).pipe(
-      S.annotateKey({ description: "The column it is matched to; -1 for none" })
-    ),
-    row: S.Int.check(S.isBetween({ minimum: 0, maximum: reviewed.rows.length - 1 })).pipe(
-      S.annotateKey({ description: "The row decided, from 0" })
-    ),
-    kind: S.Int.check(S.isBetween({ minimum: 0, maximum: kinds.length - 1 })).pipe(
-      S.annotateKey({ description: "Which of the kinds of decision" })
-    )
-  }).annotate({ description: "One step of a review: a match or a decision" })
-) {}
-type Taken = {
-  readonly rowId: string
-  readonly field: string
-  readonly kind: string
-  readonly matching: number
-}
-const keyOf = (part: Taken) => `${part.matching}:${part.rowId}:${part.field}:${part.kind}`
-
-describe("what a match took back, read from the columns at each matching", () => {
-  layer(App)("is what today's match takes back from the stored decisions", (it) => {
-    // Today's match (`planMatch`, which judges with `withoutStaleDecisions`) over the stored decisions, one match after
-    // another, beside the reader over the same matches as their columns and the same decisions with their matchings.
-    // Each row is decided once: the reader reads the decisions that stand, and today's store rewrites a decision a
-    // match took from. Groups are not in it: today's store has none, so a group's parts are the cases above alone.
-    it.effect(
-      "for any matches and decisions on the file, in any order",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, StoringError, StoringNeeds> {
-        const storedItems = yield* storedFor(reviewed)
-        const { rows: _rows, ...fromTable } = reviewed
-        const head = StagedHead.make(fromTable)
-        const compare: CompareAtMatch = (asked) =>
-          Effect.succeed(
-            Compared.make({
-              changed: comparisonsChanged({
-                table: reviewed,
-                ...asked,
-                storedItems,
-                createdIds: [],
-                suggestions: [],
-                itemsOf: itemsOfRow
-              }),
-              read: noItemsRead
-            })
-          )
-        const property = Effect.fn("property")(function* (
-          steps: ReadonlyArray<Step>
-        ): Effect.fn.Return<boolean, StorageUnavailable> {
-          const startChoices: ReadonlyArray<MappingChoice> = []
-          const startMoves: ReadonlyArray<ColumnMove> = []
-          const startDecisions: SavedDecisions = R.empty()
-          const startTaken: ReadonlyArray<Taken> = []
-          const startOwn: R.ReadonlyRecord<string, OwnMade> = R.empty<string, OwnMade>()
-          const initial = {
-            today: {
-              choices: startChoices,
-              moves: startMoves,
-              decisions: startDecisions,
-              revision: 0,
-              takenBack: startTaken
-            },
-            model: {
-              change: 0,
-              matching: 0,
-              columns: columnsUnder(reviewed, []),
-              columnsAt: matchings(reviewed, []),
-              own: startOwn
-            }
-          }
-          const { today, model } = yield* Effect.reduce(
-            steps,
-            () => initial,
-            Effect.fnUntraced(function* (
-              state: typeof initial,
-              step: Step
-            ): Effect.fn.Return<typeof initial, StorageUnavailable> {
-              const { today, model } = state
-              if (step.match) {
-                const planned = yield* planMatch({
-                  head,
-                  choices: today.choices,
-                  moves: today.moves,
-                  decisions: today.decisions,
-                  savedAt: {},
-                  choice: { field: step.field, column: step.column < 0 ? O.none() : O.some(step.column) },
-                  revision: today.revision,
-                  compare
-                })
-                const columns = columnsUnder(reviewed, planned.choices)
-                const change = model.change + 1
-                const matching = model.matching + 1
-                // The same columns again are no match: the model records nothing.
-                const next = FieldColumns.equivalence(model.columns, columns)
-                  ? model
-                  : {
-                      ...model,
-                      change,
-                      matching,
-                      columns,
-                      columnsAt: [...model.columnsAt, MatchingColumns.make({ matching, change, columns })]
-                    }
-                return {
-                  model: next,
-                  today: {
-                    choices: planned.choices,
-                    moves: planned.moves,
-                    decisions: R.union(today.decisions, planned.rewrites, (_, next) => next),
-                    revision: planned.at,
-                    takenBack: [
-                      ...today.takenBack,
-                      ...A.map(planned.notApplied, (part) => Struct.assign(part, { matching: next.matching }))
-                    ]
-                  }
-                }
-              }
-              const rowId = `row-${step.row + 2}`
-              if (R.has(model.own, rowId)) return state
-              const decision = A.get(kinds, step.kind).pipe(O.getOrThrow, RowDecision.fromFlags)
-              const change = model.change + 1
-              return {
-                model: {
-                  ...model,
-                  change,
-                  own: R.set(model.own, rowId, { change, madeOn: model.matching, decision })
-                },
-                today: { ...today, decisions: R.set(today.decisions, rowId, decision), revision: today.revision + 1 }
-              }
-            })
-          )
-          const found = read({ storedItems, columnsAt: model.columnsAt, own: model.own })
-          const sorted = (parts: ReadonlyArray<Taken>) => A.sort(A.map(parts, keyOf), Order.String)
-          expect(sorted(found.takenBack)).toEqual(sorted(today.takenBack))
-          expect(found.reads).toEqual(today.decisions)
-          return true
-        })
-        const result = yield* Arbitrary.checkEffect(
-          Arbitrary.array(Arbitrary.schema(Step), { maxLength: 8 }),
-          property,
-          {
-            runs: 200
-          }
-        )
-        expect(Arbitrary.formatCheckFailure(result)).toBeUndefined()
-      })
-    )
-  })
 })

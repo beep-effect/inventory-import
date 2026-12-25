@@ -423,8 +423,9 @@ step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will
   `packages/catalog/domain/src/Import/Rematch.rules.ts`). A decision made before a match loses the part that rests on
   a column the match moved, of four kinds: an accept or an undone fix of that field (`accept`, `undo`), a Replace,
   Keep-stored or keep-one-of-two after the SKU's column (`stored`, `twin`), a Replace or Keep-stored after another
-  column where the row now compares otherwise with its stored item (`stored`). The import names what it took back by
-  field and kind (`ImportView.takenBack`, the first 200 rows named and all counted), so every screen says it.
+  column where the row now compares otherwise with its stored item (`stored`). The review carries
+  each part it took back (`ImportReview`'s `takenBack`), so every screen says it by field and kind, with its rows
+  counted.
 - **A Confirm names what its screen was shown.** The import refuses one made before its last change
   (`ReviewMovedOn`), or whose counts are not the ones the server works out now (`NotWhatWasShown`), and nothing is
   written. The batch's first statement writes the confirm's row only while the import is open at the revision the
