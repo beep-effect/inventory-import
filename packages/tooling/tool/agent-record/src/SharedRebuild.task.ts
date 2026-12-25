@@ -26,6 +26,8 @@ import { GenerationTable } from "@beep/agent-record-model/RebuildApi"
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { fetchEvidence, keptEvidenceFolder } from "./KeptEvidence.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
+import type { RefusedSessions } from "./RefusedSessions.schema.ts"
+import { refusalsAtHand } from "./RefusedSessions.task.ts"
 import { remote } from "./Transfer.task.ts"
 
 type Services =
@@ -158,6 +160,8 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
   readonly url: string
   readonly kept: string
   readonly erase?: true
+  /** The store's list of erased sessions, or nothing when none is set up on this machine. */
+  readonly refused: O.Option<Pick<RefusedSessions, "entries">>
   readonly local?: LocalEvidence
   readonly build?: (input: {
     readonly data: string
@@ -190,6 +194,7 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
   const summary = yield* rebuild({
     data,
     senders,
+    refused: O.getOrElse(input.refused, () => ({ entries: [] })),
     keepSegment: local.keepSegment,
     observeUnread: ({ repository, source }) => {
       unreadByRepository = HashMap.modifyAt(unreadByRepository, repository, (sources) =>
@@ -239,7 +244,7 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
  * @category programs
  */
 export const sharedRebuild = (url: string) =>
-  keptEvidenceFolder(url).pipe(
-    Effect.flatMap((kept) => publishSharedRebuild({ url, kept })),
+  Effect.all({ kept: keptEvidenceFolder(url), refused: refusalsAtHand(url) }, { concurrency: 2 }).pipe(
+    Effect.flatMap(({ kept, refused }) => publishSharedRebuild({ url, kept, refused })),
     Effect.map((result) => result.summary)
   )

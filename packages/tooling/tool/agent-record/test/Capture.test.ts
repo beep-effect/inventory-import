@@ -36,13 +36,14 @@ import type { Chunk } from "@beep/agent-record-model/SourceReader"
 import { SourceReader } from "@beep/agent-record-model/SourceReader"
 import type { OutboxUnwritable } from "@beep/agent-record/AgentRecordTool"
 import { CaptureInvariant, LedgerUnreadable } from "@beep/agent-record/AgentRecordTool"
-import type { CaptureSummary } from "@beep/agent-record/Capture"
-import { capture } from "@beep/agent-record/Capture"
+import { CaptureSummary, capture } from "@beep/agent-record/Capture"
 import { makeClaudeCodeReader, projectFolder } from "@beep/agent-record/ClaudeCodeReader"
 import { EnrolledRepository, LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 import { makeRedactor } from "@beep/agent-record/Redaction"
 
+import type { RefusedSessions } from "../src/RefusedSessions.schema.ts"
 import { unpackSegment } from "../src/SegmentBytes.rules.ts"
+import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
 
 /** What a test may fail with, and what it runs with. */
 type Fails = PlatformError.PlatformError | S.SchemaError | LedgerUnreadable | OutboxUnwritable | SourceUnreadable
@@ -109,9 +110,10 @@ const run = (where: {
   readonly projects: string
   readonly data: string
   readonly machineSecrets?: ReadonlyArray<string>
+  readonly refused?: Pick<RefusedSessions, "entries">
 }) =>
   Effect.flatMap(makeClaudeCodeReader({ projects: where.projects, enrollment }), (reader) =>
-    capture({ enrollment, data: where.data }).pipe(
+    capture({ enrollment, data: where.data, refused: where.refused ?? { entries: [] } }).pipe(
       Effect.provideService(SourceReader, reader),
       Effect.provideService(Redactor, makeRedactor({ machineSecrets: where.machineSecrets ?? [] }))
     )
@@ -283,6 +285,31 @@ layer(services)("agents capture", (it) => {
       const changed = yield* run(where)
       const manifest = yield* manifestOf(changed)
       expect(A.map(manifest.segments, (segment) => segment.file)).toStrictEqual(["s1/workflows/wf_x.json"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "reads nothing of an erased session, its sub-agents and its next lines, and says so on this machine alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      const refused = yield* refusedList({ entries: [refusedSession({ sessionId: "s1" })] })
+      const summary = yield* run({ ...where, refused })
+      const manifest = yield* manifestOf(summary)
+      expect(A.map(manifest.segments, (segment) => segment.file)).toStrictEqual(["s2.jsonl"])
+      expect([summary.covered, summary.idle, summary.refused]).toStrictEqual([1, 5, 5])
+      assertTrue(Str.includes("Files of erased sessions left out: 5.")(CaptureSummary.sentence(summary)))
+      // The receipt is sent, so a source that held only the erased session reads like one with nothing new.
+      const receipts = yield* receiptsOf(summary)
+      assertTrue(!A.some(receipts, (receipt) => Coverage.guards.Unparsed(receipt.coverage)))
+      const transcript = path.join(where.projects, projectFolder("/work/widgets"), "s1.jsonl")
+      const text = yield* fs.readFileString(transcript)
+      yield* fs.writeFileString(transcript, `${text}${line({ type: "assistant" })}`)
+      const next = yield* run({ ...where, refused })
+      expect([next.segments, next.covered]).toStrictEqual([0, 0])
+      const others = yield* run(where)
+      assertTrue(!Str.includes("erased sessions")(CaptureSummary.sentence(others)))
     }, Effect.scoped)
   )
 

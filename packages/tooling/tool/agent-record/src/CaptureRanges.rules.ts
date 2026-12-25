@@ -36,9 +36,13 @@ const startsWith = (input: { readonly longer: Uint8Array; readonly shorter: Uint
   input.longer.length >= input.shorter.length &&
   Bytes.Equivalence(input.longer.subarray(0, input.shorter.length), input.shorter)
 
-/** Whether one reading holds all the text of another and reaches as far into the file. */
-const covers = <Owner>(input: { readonly wide: Reading<Owner>; readonly narrow: Reading<Owner> }): boolean =>
-  input.wide.to >= input.narrow.to && startsWith({ longer: input.wide.bytes, shorter: input.narrow.bytes })
+/**
+ * Whether one reading makes another needless: it begins with all its text and reaches further, or both are the same.
+ * With one end and more text it does not, because the next range goes on from the end of each.
+ */
+const covers = <Owner>({ wide, narrow }: { readonly wide: Reading<Owner>; readonly narrow: Reading<Owner> }): boolean =>
+  startsWith({ longer: wide.bytes, shorter: narrow.bytes }) &&
+  (wide.to > narrow.to || (wide.to === narrow.to && wide.bytes.length === narrow.bytes.length))
 
 /** Cut readings that each begin with the shorter ones where a shorter one ends. */
 const piecesOf = <Owner>(nested: ReadonlyArray<Reading<Owner>>): ReadonlyArray<Piece<Owner>> => {

@@ -68,6 +68,13 @@ type Failure = PlatformError.PlatformError | RebuildStopped
 const working = ".run-"
 
 /**
+ * One store's name on this machine: the host of its Worker, made fit for a file name.
+ *
+ * @category formatting
+ */
+export const storeName = (url: string): string => Str.replaceAll(":", "_")(new URL(url).host)
+
+/**
  * The folder that keeps one Worker's evidence, in the private cache that the weekly loop cannot see.
  *
  * **Details**
@@ -82,8 +89,7 @@ export const keptEvidenceFolder = Effect.fn("agents.keptEvidenceFolder")(functio
 ): Effect.fn.Return<string, Config.ConfigError, Path.Path> {
   const path = yield* Path.Path
   const home = yield* Config.String("HOME")
-  const worker = Str.replaceAll(":", "_")(new URL(url).host)
-  return path.join(home, ".cache", "agent-record", "evidence", worker)
+  return path.join(home, ".cache", "agent-record", "evidence", storeName(url))
 })
 
 /**

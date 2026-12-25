@@ -1,0 +1,131 @@
+/**
+ * What a list of refused sessions refuses, and how two readings of one list come together. A refusal is for good: no
+ * rule here takes an entry off a list.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
+import { pipe } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Str from "effect/String"
+
+import type { GitHubLogin, Harness, MachineName } from "@beep/agent-record-model/Common"
+
+import { RefusedSessions } from "./RefusedSessions.schema.ts"
+import { sessionOf } from "./SessionFile.rules.ts"
+
+/** A file as its harness names it. */
+interface HarnessFile {
+  readonly harness: Harness
+  readonly file: string
+}
+
+/** The person and machine that sent a session. */
+interface Sender {
+  readonly person: GitHubLogin
+  readonly machine: MachineName
+}
+
+/** A session by its harness alone. The id comes last, since only it can hold a slash. */
+const sessionKey = (session: { readonly harness: Harness; readonly sessionId: string }): string =>
+  `${session.harness}/${session.sessionId}`
+
+/** A session by the person and machine that sent it. A GitHub login is the same in any case. */
+const senderKey = (session: {
+  readonly harness: Harness
+  readonly sender: Sender
+  readonly sessionId: string
+}): string => `${Str.toLowerCase(session.sender.person)}/${session.sender.machine}/${sessionKey(session)}`
+
+/**
+ * Tell whether a file on this machine belongs to a refused session.
+ *
+ * **Details**
+ *
+ * The sender is left out. A machine that was enrolled again under another name still holds the same session.
+ *
+ * @category predicates
+ */
+export const refusesFile = (list: Pick<RefusedSessions, "entries">): ((file: HarnessFile) => boolean) => {
+  const refused = HashSet.fromIterable(A.map(list.entries, sessionKey))
+  return ({ harness, file }) =>
+    O.exists(sessionOf({ harness, file }), (sessionId) => HashSet.has(refused, sessionKey({ harness, sessionId })))
+}
+
+/**
+ * Tell whether stored evidence belongs to a refused session of the same sender.
+ *
+ * **Details**
+ *
+ * The store knows who sent each segment, so another machine's session with the same id stays.
+ *
+ * @category predicates
+ */
+export const refusesEvidence = (
+  list: Pick<RefusedSessions, "entries">
+): ((segment: HarnessFile & { readonly sender: Sender }) => boolean) => {
+  const refused = HashSet.fromIterable(A.map(list.entries, senderKey))
+  return ({ harness, file, sender }) =>
+    O.exists(sessionOf({ harness, file }), (sessionId) =>
+      HashSet.has(refused, senderKey({ harness, sender, sessionId }))
+    )
+}
+
+/**
+ * The reason why a source could not be read, in general words when the given one names a refused session.
+ *
+ * **Details**
+ *
+ * Such a reason quotes a file's path, and a session's path holds its id.
+ *
+ * @category formatting
+ */
+export const withoutRefusedName =
+  (list: Pick<RefusedSessions, "entries">): ((reason: string) => string) =>
+  (reason) =>
+    A.some(list.entries, ({ sessionId }) => Str.includes(sessionId)(reason)) ? "A file could not be read." : reason
+
+/**
+ * When the last erase at work ends at the latest, or nothing when none is.
+ *
+ * @category getters
+ */
+export const heldUntil = ({
+  list,
+  now
+}: {
+  readonly list: Pick<RefusedSessions, "holds">
+  readonly now: DateTime.Utc
+}): O.Option<DateTime.Utc> =>
+  pipe(
+    A.map(list.holds, (hold) => hold.until),
+    A.filter(DateTime.isGreaterThan(now)),
+    A.match({ onEmpty: O.none, onNonEmpty: (ends) => O.some(A.max(ends, DateTime.Order)) })
+  )
+
+/**
+ * The list just read, with every entry that this machine already knew.
+ *
+ * **Details**
+ *
+ * 1Password can answer with an older list for a while. Keeping the entries of both means that an older answer never
+ * lets a session back in. The holds come from the list just read alone, or a lifted hold would stay.
+ *
+ * @category converting
+ */
+export const withKnown = ({
+  read,
+  held
+}: {
+  readonly read: RefusedSessions
+  readonly held: Pick<RefusedSessions, "entries">
+}): RefusedSessions =>
+  RefusedSessions.make({
+    writtenAt: read.writtenAt,
+    holds: read.holds,
+    entries: R.values(R.fromIterableBy([...held.entries, ...read.entries], senderKey))
+  })

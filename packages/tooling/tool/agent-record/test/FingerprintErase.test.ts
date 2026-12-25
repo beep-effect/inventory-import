@@ -363,6 +363,29 @@ layer(services)("an erase by fingerprint over compressed segments", (it) => {
   )
 
   it.effect(
+    "finds a secret that goes on from the reading with less text, where another ends at the same offset with more",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RebuildStopped, Needs> {
+      const next = bytesOf("☃-secret\n")
+      const { snapshot, keys } = yield* snapshotOf([
+        [{ file: "one.jsonl", cursor: leftRange, ...packed(bytesOf("token invented-")) }],
+        [{ file: "one.jsonl", cursor: leftRange, ...packed(bytesOf("token invented-[redacted:Token]")) }],
+        [{ file: "one.jsonl", cursor: bytesFrom({ from: 400, to: 400 + next.length }), ...packed(next) }]
+      ])
+      const fingerprint = yield* target
+      const { edits, gaps } = yield* fingerprintEdits({ snapshot, target: fingerprint })
+      const [spelled, , ending] = keys
+      deepStrictEqual(
+        editedKeys(edits),
+        A.sort(
+          [`${rootOf(1)}/manifest.json`, `${rootOf(3)}/manifest.json`, ...(spelled ?? []), ...(ending ?? [])],
+          Str.Order
+        )
+      )
+      deepStrictEqual(gaps, [])
+    })
+  )
+
+  it.effect(
     "reads three nested readings once and goes on with the next range, keeping the readings the secret is not in",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RebuildStopped, Needs> {
       const readings = ["first\n", "first\nsecond\n", "first\nsecond\nthird invented-"]

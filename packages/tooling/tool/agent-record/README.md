@@ -164,8 +164,12 @@ run sent later can bring the secret back.
 
 The erase looks for the secret in every stored object, and across the ranges of one file as one text. It removes each
 range that holds a part of it. Where a run was cut short and tried again, one place in a file has two readings, and both
-are searched even if the redactor changed in between. A secret written again later is captured again, unless the redactor
-knows it by then.
+are searched even if the redactor changed in between. If the two disagree, only the one that spells the secret out is
+removed, and the other can keep a part of it. A secret written again later is captured again, unless the redactor knows it
+by then.
+
+An erased session's transcript stays on its own machine and can still grow. To keep its next lines out, set up the
+[list of erased sessions](#keep-an-erased-session-out).
 
 An erase, of a session or a secret, covers the shared store only. Each capturing machine keeps its own copy of what it
 sent in `sent/<run>` under its data folder. Nothing removes that copy, and `agents rebuild --data` over that folder reads
@@ -184,6 +188,59 @@ These stop it before anything changes:
 - A range is missing or ambiguous, or an object cannot be opened. The message gives its key.
 
 If it stops after that, run the same command again to finish.
+
+### Keep an erased session out
+
+Each store has one private list of its erased sessions, in a field of one 1Password item. The erase does not write it
+yet: add the session to the field yourself, before you erase it. The field holds JSON:
+
+```json
+{
+  "writtenAt": "2031-01-01T00:00:00.000Z",
+  "holds": [],
+  "entries": [
+    {
+      "harness": "ClaudeCode",
+      "sender": { "person": "example", "machine": "laptop" },
+      "sessionId": "the-session-id",
+      "refusedAt": "2031-01-01T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+`sessionId` is the harness's own id, with no path and no file ending. A list with any other is not taken. Leave `holds`
+empty. It is for the erase to write.
+
+Run `agents refused --worker <origin> --reference op://<vault>/<item>/<field>` once on every machine that captures or
+rebuilds. It keeps a copy that only you can read, and prints how many sessions this machine now refuses, never which. A
+capture finds the copy by the `worker` in the machine's enrollment, which `agents enroll` writes. Update the checkout
+that rebuilds before any that captures. From then on:
+
+- A capture keeps nothing of a session on its machine's copy. For Claude Code that includes the session's sub-agents. A
+  Codex sub-agent is a thread of its own, so erase and list each one by its own id. Capture and `agents send` go by the
+  harness and session id alone, whichever sender the entry names.
+- `agents send` reads the list again first. It takes the session out of each queued run whose sending has not begun.
+- A run whose sending was tried goes first, as it was, since a part of it may already be stored. That holds even if the
+  Worker answered with a failure on its first file, as it does while an erase runs. Only when the Worker refused the
+  machine's token there is nothing of the run stored, and the session is still taken out. The oldest queued run also goes
+  as it was at the first sending after this update, because nothing tells whether it was begun. If such a run holds a
+  listed session, `agents send` warns how many of its segments went with it. Erase that session again then.
+- A rebuild from the Worker leaves out what is still stored of the session from the sender its entry names, and says so.
+  Erase it again to remove that. `agents rebuild --data` does not use the list, and still reads the session from `sent/`.
+
+If `agents send` cannot read the list, it sends nothing and the runs stay in the outbox. An `op` that gives no answer
+within a minute counts as one that cannot be read. A rebuild then uses the machine's copy and warns. The daily timer
+finds `op` only if the PATH of your systemd user manager has its folder.
+
+An entry in `holds` keeps each machine with the list from beginning another run until its time. A machine sees the hold
+within about a minute, and finishes a run that is under way. On a machine where no list is set up, nothing is left out,
+and `agents send` says so.
+
+A session taken off the field stays refused on each machine that has read it. The same goes for a list read from a wrong
+`--reference`: its sessions stay in this store's copy. To undo that, delete the copy, which is the file with the store's
+host in its name under `~/.config/agent-record/refused/`, and run `agents refused` again with the right reference. Do so
+before the next capture, which leaves those sessions out for as long as the copy names them.
 
 ## Verify
 

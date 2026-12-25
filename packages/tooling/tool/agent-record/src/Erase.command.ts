@@ -24,6 +24,7 @@ import * as Flag from "effect/cli/Flag"
 import * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import type * as HttpClient from "effect/http/HttpClient"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { Sha256 } from "@beep/agent-record-model/Common"
 import { EraseBatch, EraseEdit } from "@beep/agent-record-model/EraseApi"
@@ -31,7 +32,7 @@ import { Erased } from "@beep/agent-record-model/Evidence"
 import { ErasedSecret, ErasedSession, EvidenceSender, Manifest } from "@beep/agent-record-model/Evidence"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import type { TransferStopped } from "./AgentRecordTool.errors.ts"
+import type { RefusalsStopped, TransferStopped } from "./AgentRecordTool.errors.ts"
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { example } from "./Door.data.ts"
 import { selectSession } from "./Erase.rules.ts"
@@ -41,6 +42,8 @@ import { Fingerprint, RollingChecksum } from "./Fingerprint.schema.ts"
 import { scanChunks } from "./Fingerprint.task.ts"
 import { fingerprintEdits } from "./FingerprintErase.task.ts"
 import { keptEvidenceFolder, readerFolders } from "./KeptEvidence.task.ts"
+import { BareSessionId } from "./RefusedSessions.schema.ts"
+import { refusalsAtHand } from "./RefusedSessions.task.ts"
 import { publishSharedRebuild } from "./SharedRebuild.task.ts"
 import { urlOf } from "./Transfer.command.ts"
 import { remote } from "./Transfer.task.ts"
@@ -52,8 +55,15 @@ type Needs =
   | HttpClient.HttpClient
   | FileSystem.FileSystem
   | Path.Path
+  | ChildProcessSpawner.ChildProcessSpawner
   | Scope.Scope
-type Failure = Config.ConfigError | S.SchemaError | RebuildStopped | PlatformError.PlatformError | TransferStopped
+type Failure =
+  | Config.ConfigError
+  | S.SchemaError
+  | RebuildStopped
+  | RefusalsStopped
+  | PlatformError.PlatformError
+  | TransferStopped
 
 /** What an erase was asked for on the command line. */
 interface EraseInput {
@@ -114,9 +124,6 @@ const checkFlags = (input: EraseInput): Effect.Effect<void, RebuildStopped> => {
   return O.isSome(broken) ? Effect.fail(stop(broken.value[1])) : Effect.void
 }
 
-/** Whether a session identifier is a bare name, no path. */
-const isBareSession = (session: string): boolean => session !== "." && session !== ".." && /^[^/\\\s]+$/.test(session)
-
 /** A session to erase, from the sender the flags name when they name one. */
 const sessionTarget = Effect.fnUntraced(function* ({
   input,
@@ -125,7 +132,7 @@ const sessionTarget = Effect.fnUntraced(function* ({
   readonly input: EraseInput
   readonly session: string
 }): Effect.fn.Return<Target, S.SchemaError | RebuildStopped> {
-  if (!isBareSession(session)) return yield* stop("Give a session identifier without a path.")
+  if (!BareSessionId.is(session)) return yield* stop("Give a session identifier without a path or a file ending.")
   const sender =
     O.isSome(input.person) && O.isSome(input.machine)
       ? yield* EvidenceSender.decodeEffect({ person: input.person.value, machine: input.machine.value })
@@ -137,6 +144,13 @@ const sessionTarget = Effect.fnUntraced(function* ({
   })
   return { erased, fingerprint: undefined }
 })
+
+/** The reason with the escapes of a transcript undone, when it reads as the inside of a JSON string. */
+const unescaped = (reason: string): O.Option<string> => {
+  // A quote typed as it is would end the string, so it gets the backslash that a transcript gives it.
+  const inside = Str.replaceAll(/(?<=(?<!\\)(?:\\\\)*)"/g, '\\"')(reason)
+  return O.filter(UnknownValue.FromJson.decodeOption(`"${inside}"`), Str.isString)
+}
 
 /** A secret to erase by its fingerprint, refused when the reason itself holds it. */
 const secretTarget = Effect.fnUntraced(function* ({
@@ -157,10 +171,10 @@ const secretTarget = Effect.fnUntraced(function* ({
     Effect.transposeOption
   )
   const target = Fingerprint.make({ fingerprint: value, byteLength, checksum: given })
-  // As typed, and as a transcript writes it: the fingerprint may be the one of the escaped form.
+  // As typed, as a transcript writes it and as it reads there: the fingerprint and the reason may each be escaped.
   const quoted = yield* UnknownValue.FromJson.encodeEffect(reason)
   const matches = yield* Effect.forEach(
-    [reason, quoted],
+    [reason, quoted, ...O.toArray(unescaped(reason))],
     (text) =>
       // Hashed at every offset, so that a mistyped checksum cannot let the value through.
       scanChunks({
@@ -355,6 +369,8 @@ const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect
   if (state.operation !== undefined && state.request !== request)
     return yield* stop("Another erase is unfinished. Resume its original command first.")
   const kept = yield* keptEvidenceFolder(url)
+  // Read before anything is removed, so a list that cannot be read never leaves an erase half done.
+  const refused = yield* refusalsAtHand(url)
   // The plan's copies of the evidence go with this scope, before the rebuild takes its own.
   const { operation, gaps } =
     state.operation === undefined
@@ -363,7 +379,7 @@ const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect
         )
       : { operation: state.operation, gaps: A.empty<string>() }
   yield* applyAll({ client, operation })
-  const published = yield* publishSharedRebuild({ url, kept, erase: true }).pipe(Effect.scoped)
+  const published = yield* publishSharedRebuild({ url, kept, refused, erase: true }).pipe(Effect.scoped)
   // This erase's own folders are gone by now, so any that is left belongs to another run.
   const others = yield* readerFolders(kept)
   yield* client
