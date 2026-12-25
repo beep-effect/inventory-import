@@ -20,6 +20,7 @@ import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
@@ -1065,6 +1066,67 @@ it.effect(
       choicesAfter: expect.arrayContaining(["Keep this tab's", "Use the closed tab's"]),
       savedCommands: [localAct.commandId, closedAct.commandId]
     })
+  })
+)
+
+it.effect(
+  "Save again is offered for a decision whose reply was lost, and not for one the server refused for the role",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    yield* installTabStorage()
+    const world = yield* modelWorld({ importId, table: threeRows, owner: ana, members: [ana] })
+    const sender = yield* world.memberAs(ana)
+    const denied = NotPermitted.make({ required: "editor" })
+    const lost = RpcClientError.RpcClientError.make({
+      reason: RpcClientError.RpcClientDefect.make({ message: "The reply to DecideRow was lost", cause: undefined })
+    })
+    const registry = yield* world.registryOver({
+      who: ana,
+      client: { ...sender, DecideRow: ({ row }) => Effect.fail(row === press.row ? denied : lost) }
+    })
+    const read = importReviewOf(importId)
+    yield* Effect.acquireRelease(
+      Effect.sync(() => registry.mount(read)),
+      (release) => Effect.sync(release)
+    )
+    yield* AtomRegistry.getResult(registry, read, { suspendOnWaiting: true }).pipe(Effect.orDie)
+    const offers: Array<number> = []
+    yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        registry.subscribe(liveReviewNotSavedOf(importId), (count) => offers.push(count), { immediate: true })
+      ),
+      (release) => Effect.sync(release)
+    )
+    const leaveOut = (row: string) =>
+      registry.set(
+        liveReviewPressOf(importId),
+        Act.cases.Row.make({
+          type: "Row",
+          step: `leave-out-${row}`,
+          row,
+          label: "Leave out a row",
+          decision: ReviewDecision.make({ place: { kind: "LeftOut", wasKept: false } })
+        })
+      )
+
+    leaveOut(press.row)
+    yield* AtomRegistry.toStream(registry, liveReviewLinesOf(importId)).pipe(
+      Stream.filter((rows) =>
+        O.exists(R.get(rows, press.row), (line) => A.some(line.sides, (side) => O.isSome(side.refused)))
+      ),
+      Stream.take(1),
+      Stream.runDrain
+    )
+    expect(offers).toEqual([0])
+
+    // Its reply is lost, so the tab stops sending with both decisions kept: only this one can still be saved.
+    leaveOut("row-3")
+    yield* AtomRegistry.toStream(registry, liveReviewNotSavedOf(importId)).pipe(
+      Stream.filter((count) => count > 0),
+      Stream.take(1),
+      Stream.runDrain
+    )
+    expect(offers).toEqual([0, 1])
+    expect(registry.get(liveReviewWaitingOf(importId))).toBe(2)
   })
 )
 

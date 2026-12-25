@@ -145,14 +145,17 @@ export const liveReviewReadyOf = perKey((id: ImportId) =>
  */
 export const liveReviewWaitingOf = perKey((id: ImportId) => Atom.map(keptQueue(id), (queue) => queue.length))
 
+/** A decision the server refused for good. Its row or its notice says why, and sending it again cannot save it. */
+const isRefusedForGood = (entry: ReviewActEntry) => ReviewActEntry.guards.NotSaved(entry) && O.isSome(entry.refusal)
+
 /**
- * Count refusals immediately. Other queued decisions need a retry once their sender has stopped.
+ * The decisions "Save again" can still save. Count held ones immediately, others once their sender has stopped.
  *
  * @category getters
  */
 export const liveReviewNotSavedOf = perKey((id: ImportId) =>
   Atom.readable((get) => {
-    const queue = get(keptQueue(id))
+    const queue = A.filter(get(keptQueue(id)), (entry) => !isRefusedForGood(entry))
     const sending = O.exists(get(queueKey(id)), (key) => get(activeRunsOf(key)) > 0)
     return sending ? A.countBy(queue, ReviewActEntry.isRefused) : queue.length
   })
