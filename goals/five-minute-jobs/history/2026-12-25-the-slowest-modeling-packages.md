@@ -22,4 +22,11 @@ merge groups. The last one, #2376's own (run 51725006771), ran without `@beep/an
 The job now runs two test runs at a time with two workers each. That is still at most four test processes on four cores,
 so a test that holds a time limit has as much of a core as before, and the last test run has two workers.
 
-Not measured yet: the times after the change come from its own pull request and merge group.
+## After the change
+
+The job took 178 seconds in #2381's own merge group (run 51728105952), its 20 tasks all run and none from the cache.
+That is one run.
+
+The slowest job of that merge group took 321 seconds for another reason: its runner spent 232 seconds in `bun install`.
+Of the 1,378 installs in the last 45 runs, half took 20 seconds or less and 95 in 100 took 26 or less. Three took over a
+minute, so nothing was changed for it.

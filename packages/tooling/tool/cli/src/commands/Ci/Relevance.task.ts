@@ -334,6 +334,13 @@ export const budgetedDownload = (input: {
     Effect.retry({ times: 2, schedule: Schedule.exponential("1 second"), while: transientDownload })
   )
 
+/**
+ * How many runs' turbo times are downloaded at once. A download waits on GitHub, not on the runner: four at once
+ * read about thirty runs in a night's step, no more in a night than a busy day adds. Eight keep a night's four steps
+ * within the 5,000 calls GitHub allows an hour.
+ */
+const downloadsAtOnce = 8
+
 /** Reads cached or fresh turbo times up to the configured quota budget, while the time allows. */
 const readKeptTimes = Effect.fn("Relevance.readKeptTimes")(function* (input: {
   readonly repository: string
@@ -385,7 +392,7 @@ const readKeptTimes = Effect.fn("Relevance.readKeptTimes")(function* (input: {
         Effect.map(O.flatten),
         Effect.map(O.map((times: RunTimes) => ({ id: want.read.run.id, times })))
       ),
-    { concurrency: ghAtOnce }
+    { concurrency: downloadsAtOnce }
   ).pipe(Effect.map(A.getSomes))
   const timesMade = yield* Ref.get(spent)
   const after = yield* github.coreQuota

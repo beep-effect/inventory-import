@@ -18,6 +18,10 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: "1"
   FALLOW_UPDATE_CHECK: "off"
+  # git gives up on a connection that sends nothing for 30 seconds, and actions/checkout then tries again, twice at most.
+  # Three checkouts of 25 December stood still for five to eight minutes.
+  GIT_HTTP_LOW_SPEED_LIMIT: "1"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
 
 jobs:
   badge:
@@ -87,13 +91,13 @@ jobs:
           restore-keys: |
             fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
             fallow-similar-code-vectors-
-      # The scan a merge queue group runs, of main's last five merges: fallow embeds every function of the repository
-      # to compare the changed ones with, and the scan runs again while any lacks a vector. A scan of the push alone
-      # embeds nothing when the push touched no function, and `fallow similar-code --file` embedded only a part
-      # (6 MB of the 21 MB a group's scan leaves, 2026-12-10).
+      # Every function's, also those past the 10,000 fallow reads in a run, or a pull request, a merge group and each part
+      # of the night's scan would make them again.
+      # Its own limit is under the job's, so what a cold cache was given is still saved.
       - name: Every function's vector
+        timeout-minutes: 65
         continue-on-error: true
-        run: bun run beep ci similar-code-scan HEAD~5 "$RUNNER_TEMP/similar-code"
+        run: bun run beep ci similar-code-vectors "$RUNNER_TEMP/similar-code"
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.vectors.outputs.cache-hit != 'true' }}
         with:

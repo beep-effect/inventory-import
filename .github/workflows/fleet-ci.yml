@@ -35,6 +35,11 @@ env:
   GROUP_BASE: ${{ github.event.merge_group.base_sha }}
   QUEUE_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name == 'github-merge-queue[bot]' && 'true' || '' }}
   PUSH_BASE: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
+  # git gives up on a connection that sends nothing for 30 seconds, and actions/checkout then fetches again, twice at
+  # most. It does not try again when the files themselves are late, as under `filter: blob:none`, so those jobs check out
+  # a second time. Three checkouts of 25 December stood still for five to eight minutes.
+  GIT_HTTP_LOW_SPEED_LIMIT: "1"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
 
 jobs:
   # The plan of the run: which partitions of the check it gives a runner, read from the partition table in the
@@ -324,6 +329,14 @@ jobs:
       # The whole history, so the change can be compared with the commit it started from. An old file's text is
       # fetched when git asks for it.
       - uses: actions/checkout@v7
+        id: checkout
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check out again when a connection stood still
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           filter: blob:none
@@ -458,6 +471,14 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check out again when a connection stood still
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           filter: blob:none
@@ -538,6 +559,14 @@ jobs:
       # The whole history, so the change can be compared with the commit it started from. An old file's text is
       # fetched when git asks for it.
       - uses: actions/checkout@v7
+        id: checkout
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check out again when a connection stood still
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           filter: blob:none
@@ -814,6 +843,14 @@ jobs:
       # The whole history, so the change can be compared with the commit it started from. An old file's text is
       # fetched when git asks for it.
       - uses: actions/checkout@v7
+        id: checkout
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check out again when a connection stood still
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           filter: blob:none
@@ -1141,8 +1178,8 @@ jobs:
     needs: plan
     if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
     runs-on: ubuntu-latest
-    # The two long steps stop first. A step past its own limit fails the job, so the night is red and the part's vectors
-    # are still saved; a job past its limit is cancelled, and the merge gate passes a cancelled night over.
+    # The two long steps stop first. A step past its own limit fails the job, so the night is red; a job past its limit is
+    # cancelled, and the merge gate passes a cancelled night over.
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -1155,6 +1192,14 @@ jobs:
       FALLOW_UPDATE_CHECK: "off"
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check out again when a connection stood still
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           filter: blob:none
@@ -1184,9 +1229,8 @@ jobs:
         with:
           path: ~/.cache/fallow/similar-code/models
           key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
-      # Main's newest vectors, not this part's from last night: the vectors are one file, so only one copy can be
-      # restored, and a day of merges changes many more functions than the few of a part's slices that main's scan
-      # leaves out at fallow's limit of 10,000 functions.
+      # Main's newest vectors. They hold every function, those past fallow's limit of 10,000 a run too (fallow.yml,
+      # `similar-code-vectors`), so a part makes only what changed since, and saves none.
       - uses: actions/cache/restore@v6
         with:
           path: ~/.cache/fallow/similar-code/vectors
@@ -1197,13 +1241,6 @@ jobs:
       - name: Similar functions across the repository
         timeout-minutes: 8
         run: bun run beep ci similar-code-full --part ${{ matrix.part }} "$RUNNER_TEMP/similar-code"
-      # Under a key of the part's own, with the prefix main's next push restores its newest vectors by, so the functions
-      # beyond the limit reach main's copy instead of being embedded every night.
-      - uses: actions/cache/save@v6
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
-        with:
-          path: ~/.cache/fallow/similar-code/vectors
-          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}-night-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Every candidate has a verdict
         timeout-minutes: 4
         run: bun run beep ci similar-code "$RUNNER_TEMP/similar-code"
