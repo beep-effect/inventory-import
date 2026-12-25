@@ -19,10 +19,11 @@
  *   comment.
  * - `ci similar-code-scan <base> <dir>` (ci.yml, `similar-code-review`): fallow's similar-code discovery of a change,
  *   run again while its run limit left functions without a vector, and in halves when it reached the comparison limit.
- * - `ci similar-code-full <dir>` (fallow.yml, `similar-code`): fallow's similar-code discovery of the whole repository,
- *   in slices of source files, so every pair is compared under fallow's comparison limit.
- * - `ci similar-code <candidates>...` (ci.yml, `similar-code-review`): complete similar-code discoveries, each of
- *   their candidates with a verdict.
+ * - `ci similar-code-full [--part <n>] <dir>` (ci.yml, `similar-code-night`): fallow's similar-code discovery of the
+ *   whole repository, or of one part of it, in slices of source files, so every pair is compared under fallow's
+ *   comparison limit.
+ * - `ci similar-code <candidates>...` (ci.yml, `similar-code-review` and `similar-code-night`): complete similar-code
+ *   discoveries, each of their candidates with a verdict.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, on main): the issue a failed night opens or comments on.
  * - `ci night-red` (ci.yml, `night`): the issue a red nightly run of everything on main opens or comments on, naming
  *   its red jobs and the merges since the last green night.
@@ -54,7 +55,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
-import { example } from "../../Door.data.ts"
+import { example, examples } from "../../Door.data.ts"
 import { LocalStage } from "../Check/CheckChanged.schema.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
 import { ciCensusCommand } from "./Census.command.ts"
@@ -84,8 +85,10 @@ import { PrePushLeases, ciLeftovers } from "./PrePushLeases.service.ts"
 import { ciRelevanceCommand, ciRelevanceWeeklyCommand } from "./Relevance.command.ts"
 import { RunnerLive } from "./Runner.service.ts"
 import {
+  ScanPart,
   formerVerdictsFile,
   scanAttempts,
+  scanParts,
   similarCodeFullStep,
   similarCodeScanStep,
   similarCodeSplitStep,
@@ -297,27 +300,40 @@ export const ciSimilarCodeScanCommand = Command.make(
 )
 
 /**
- * `ci similar-code-full <dir>`.
+ * `ci similar-code-full [--part <n>] <dir>`.
  *
  * @category programs
  */
 export const ciSimilarCodeFullCommand = Command.make(
   "similar-code-full",
   {
-    dir: Argument.String("dir").pipe(Argument.withDescription("The folder each slice's discovery JSON is written to"))
+    dir: Argument.String("dir").pipe(Argument.withDescription("The folder each slice's discovery JSON is written to")),
+    part: Flag.Int("part").pipe(
+      Flag.withSchema(ScanPart),
+      Flag.withDescription(
+        `The part to scan, 1 to ${scanParts}: every ${scanParts}th slice, from this one. Without it, every slice`
+      ),
+      Flag.optional
+    )
   },
-  ({ dir }) => similarCodeFullStep(dir)
+  ({ dir, part }) => similarCodeFullStep({ dir, part })
 ).pipe(
   Command.withShortDescription(
     "fallow's similar-code discovery of the whole repository, in slices of source files, every pair compared"
   ),
   Command.withDescription(
-    `\`fallow.yml\`, job \`similar-code\`: lists every tracked TypeScript and JavaScript source file but declarations (\`sources.txt\` in <dir>), cuts them into slices of ${sliceFiles} files in git's order, and runs \`fallow similar-code --file <each file of the slice> --top 4096 --format json\` for each into <dir>/slice-NNN.json. fallow compares the pairs touching a slice's files, so a slice stays under the 1,000,000 comparisons fallow fixes for one run; a slice that still reaches that limit is halved until it does not, or is one file. Each run resumes, as \`similar-code-scan\` does, while functions lack a vector. A pair across two slices is listed by both. \`ci similar-code <dir>\` then reviews every candidate.`
+    `\`ci.yml\`, job \`similar-code-night\`, one runner for each of ${scanParts} parts: lists every tracked TypeScript and JavaScript source file but declarations (\`sources.txt\` in <dir>), cuts them into slices of ${sliceFiles} files in git's order, and runs \`fallow similar-code --file <each file of the slice> --top 4096 --format json\` for each into <dir>/slice-NNN.json. fallow compares the pairs touching a slice's files, so a slice stays under the 1,000,000 comparisons fallow fixes for one run; a slice that still reaches that limit is halved until it does not, or is one file. Each run resumes, as \`similar-code-scan\` does, while functions lack a vector. A pair across two slices is listed by both. With --part, only every ${scanParts}th slice is scanned, from that one, under the name it has in the whole scan: the ${scanParts} parts together hold each slice once. \`ci similar-code <dir>\` then reviews every candidate.`
   ),
-  example({
-    words: '"$RUNNER_TEMP/similar-code"',
-    does: "Writes one discovery for each slice of the repository's source files, every pair of functions compared"
-  })
+  examples([
+    {
+      words: '"$RUNNER_TEMP/similar-code"',
+      does: "Writes one discovery for each slice of the repository's source files, every pair of functions compared"
+    },
+    {
+      words: '--part 3 "$RUNNER_TEMP/similar-code"',
+      does: "Writes the discoveries of the third part's slices alone"
+    }
+  ])
 )
 
 /**
@@ -356,7 +372,7 @@ export const ciSimilarCodeCommand = Command.make(
     `Each similar-code discovery is complete and each of its candidates has a verdict in ${verdictsFolder}; exit 1 with what is open`
   ),
   Command.withDescription(
-    `\`ci.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan, or every discovery of a folder, which fails when it holds none; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped, and fails when it left functions without a vector, which a run on a warmer cache would compare; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against the verdicts of ${verdictsFolder}, one file for each verdict named by its candidate id's last part (a file named otherwise fails), failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
+    `\`ci.yml\`, jobs \`similar-code-review\` and \`similar-code-night\`: reads one or more discovery files, one for each shard of the scan, or every discovery of a folder, which fails when it holds none; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped, and fails when it left functions without a vector, which a run on a warmer cache would compare; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against the verdicts of ${verdictsFolder}, one file for each verdict named by its candidate id's last part (a file named otherwise fails), and, where that refuses, the review again without the requirement, failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
   ),
   example({
     words: '"$RUNNER_TEMP/similar-code"',
