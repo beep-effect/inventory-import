@@ -216,7 +216,8 @@
     "alchemy@vendor/alchemy/alchemy-06c177d.tgz": "packages/patches/alchemy.patch",
     "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
     "@types/compression@1.8.1": "packages/patches/types-compression.patch",
-    "miniflare@5.20261217.1": "packages/patches/miniflare.patch"
+    "miniflare@5.20261217.1": "packages/patches/miniflare.patch",
+    "z3-solver@5.3.3": "packages/patches/z3-solver.patch"
   },
   "trustedDependencies": [
     "esbuild",

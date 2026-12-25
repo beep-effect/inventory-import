@@ -15,6 +15,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
@@ -32,6 +33,9 @@ import { parse } from "yaml"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { nightRedLabel, recoveredLabel } from "../src/commands/Ci/Ci.rules.ts"
+import { fallowGroups } from "../src/commands/Ci/FallowGroups.data.ts"
+import { scanParts } from "../src/commands/Ci/SimilarCode.task.ts"
 import { TESTED_MAIN_STEP } from "../src/commands/Pr/PrMerge.rules.ts"
 import { backfillWaitSource, modelRuntimeSource, workflowsFolder } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
@@ -932,7 +936,124 @@ layer(here)("the deploy workflow", (it) => {
   )
 
   it.effect(
-    "the weekly relevance job warms its cache every night and rehearsal without blocking merges or the red-night issue",
+    "the night scans the repository in every part the CLI deals, and is green only when each job it waits for passed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const steps = S.Array(
+        S.Struct({
+          name: S.optionalKey(S.String),
+          run: S.optionalKey(S.String),
+          env: S.optionalKey(S.Record(S.String, S.String)),
+          "timeout-minutes": S.optionalKey(S.Int)
+        })
+      )
+      const source = yield* text("fleet-ci.yml")
+      const { jobs } = yield* S.decodeUnknownEffect(
+        S.Struct({
+          jobs: S.Struct({
+            night: S.Struct({ needs: S.Array(S.String), steps }),
+            "similar-code-review": S.Struct({ name: S.String, if: S.String, steps }),
+            "similar-code-night": S.Struct({
+              name: S.String,
+              if: S.String,
+              "timeout-minutes": S.Int,
+              strategy: S.Struct({
+                "fail-fast": S.Boolean,
+                "max-parallel": S.Int,
+                matrix: S.Struct({ part: S.Array(S.Int) })
+              }),
+              steps
+            })
+          })
+        })
+      )(parse(source))
+      const scan = jobs["similar-code-night"]
+      const runs = A.flatMap(scan.steps, (step) => O.toArray(O.fromUndefinedOr(step.run)))
+      expect(scan.strategy).toEqual({
+        "fail-fast": false,
+        "max-parallel": 4,
+        matrix: { part: A.range(1, scanParts) }
+      })
+      // A step past its limit fails the job; a job past its own is cancelled, and the merge gate skips that night.
+      const limits = A.flatMap(scan.steps, (step) => O.toArray(O.fromUndefinedOr(step["timeout-minutes"])))
+      expect(limits).toHaveLength(2)
+      expect(Num.sumAll(limits)).toBeLessThan(scan["timeout-minutes"])
+      expect(scan.name).toBe(`Fallow similar code, part \${{ matrix.part }} of ${scanParts}`)
+      expect(runs).toContain('bun run beep ci similar-code-full --part ${{ matrix.part }} "$RUNNER_TEMP/similar-code"')
+      expect(runs).toContain('bun run beep ci similar-code "$RUNNER_TEMP/similar-code"')
+      expect(scan.if).toContain("(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')")
+      expect(jobs["similar-code-review"].name).toBe("Fallow similar code review")
+      expect(jobs["similar-code-review"].if).toContain(
+        "(github.event_name == 'pull_request' || github.event_name == 'merge_group')"
+      )
+      const waited = A.filter(jobs.night.needs, (job) => job !== "rehearsal")
+      const results = A.findFirst(jobs.night.steps, (step) => step.run === "bun run beep ci night-green").pipe(
+        O.flatMap((step) => O.fromUndefinedOr(step.env?.NIGHT_RESULTS))
+      )
+      expect(waited).toContain("similar-code-night")
+      expect(results).toEqual(
+        O.some(
+          A.join(
+            A.map(waited, (job) => `\${{ needs.${job}.result }}`),
+            ","
+          )
+        )
+      )
+      const said = (last: string) =>
+        recoveredLabel({ workflow: "CI", results: A.join([...A.map(A.drop(waited, 1), () => "success"), last], ",") })
+      assertSome(said("success"), nightRedLabel)
+      assertNone(said("failure"))
+    })
+  )
+
+  it.effect(
+    "fallow's nightly mutates every group the CLI deals, a few at a time, and saves only a finished run's answers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const source = yield* text("fleet-fallow.yml")
+      const { jobs } = yield* S.decodeUnknownEffect(
+        S.Struct({
+          jobs: S.Struct({
+            mutation: S.Struct({
+              strategy: S.Struct({
+                "fail-fast": S.Boolean,
+                "max-parallel": S.Int,
+                matrix: S.Struct({ group: S.Array(S.String) })
+              }),
+              steps: S.Array(
+                S.Struct({
+                  id: S.optionalKey(S.String),
+                  if: S.optionalKey(S.String),
+                  uses: S.optionalKey(S.String),
+                  run: S.optionalKey(S.String),
+                  "continue-on-error": S.optionalKey(S.Boolean),
+                  with: S.optionalKey(S.Record(S.String, S.Unknown))
+                })
+              )
+            })
+          })
+        })
+      )(parse(source))
+      const { steps, strategy } = jobs.mutation
+      expect(strategy.matrix.group).toEqual(A.map(fallowGroups, (group) => group.id))
+      expect(A.dedupe(strategy.matrix.group)).toHaveLength(fallowGroups.length)
+      expect(strategy["fail-fast"]).toBe(false)
+      expect(strategy["max-parallel"]).toBeLessThan(fallowGroups.length)
+      const run = A.findFirst(steps, (step) => step.id === "mutants")
+      expect(O.map(run, (step) => [step.run, step["continue-on-error"]])).toEqual(
+        O.some(['bun run beep ci fallow-mutation ${{ matrix.group }} "$RUNNER_TEMP/mutation.json"', true])
+      )
+      const using = (action: string) => A.findFirst(steps, (step) => step.uses === action)
+      const saved = using("actions/cache/save@v6")
+      expect(O.flatMap(saved, (step) => O.fromUndefinedOr(step.if))).toEqual(
+        O.some("steps.mutants.outcome == 'success'")
+      )
+      expect(
+        O.flatMap(using("actions/cache/restore@v6"), (step) => O.fromUndefinedOr(step.with?.["restore-keys"]))
+      ).toEqual(O.some("${{ steps.group.outputs.restore }}"))
+    })
+  )
+
+  it.effect(
+    "the weekly relevance report is read in steps every night and rehearsal, none of which can fail the night",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const source = yield* text("fleet-ci.yml")
       const ci = yield* S.decodeUnknownEffect(
@@ -944,26 +1065,61 @@ layer(here)("the deploy workflow", (it) => {
               if: S.String,
               "runs-on": S.String,
               "timeout-minutes": S.Int,
+              strategy: S.Struct({
+                "fail-fast": S.Boolean,
+                "max-parallel": S.Int,
+                matrix: S.Struct({ step: S.Array(S.Int) })
+              }),
+              outputs: S.Record(S.String, S.String),
               permissions: S.Record(S.String, S.String),
               steps: S.Array(
                 S.Struct({
                   name: S.optionalKey(S.String),
+                  id: S.optionalKey(S.String),
                   if: S.optionalKey(S.String),
                   uses: S.optionalKey(S.String),
                   run: S.optionalKey(S.String),
                   "continue-on-error": S.optionalKey(S.Boolean),
+                  "timeout-minutes": S.optionalKey(S.Int),
                   with: S.optionalKey(S.Record(S.String, S.Unknown)),
                   env: S.optionalKey(S.Record(S.String, S.String))
                 })
               )
+            }),
+            "relevance-report": S.Struct({ name: S.String, needs: S.String, if: S.String }),
+            "relevance-unfinished": S.Struct({
+              name: S.String,
+              needs: S.String,
+              if: S.String,
+              steps: S.Array(S.Struct({ run: S.String }))
             })
           })
         })
       )(parse(source))
-      expect(ci.jobs.night.needs).not.toContain("relevance")
+      const reading = ["relevance", "relevance-report", "relevance-unfinished"]
+      expect(A.intersection(ci.jobs.night.needs, reading)).toEqual([])
       const job = ci.jobs.relevance
-      expect(job.name).toBe("Weekly CI relevance")
-      expect(job["timeout-minutes"]).toBe(30)
+      expect(job.strategy["max-parallel"]).toBe(1)
+      expect(job.strategy["fail-fast"]).toBe(false)
+      expect(job.strategy.matrix.step).toEqual(A.makeBy(job.strategy.matrix.step.length, Num.increment))
+      // A step that fails, or passes its own limit, leaves the job green; a job past its limit would be cancelled.
+      expect(A.map(job.steps, (step) => step["continue-on-error"])).toEqual(A.map(job.steps, () => true))
+      const limits = A.flatMap(job.steps, (step) => O.toArray(O.fromUndefinedOr(step["timeout-minutes"])))
+      expect(limits).toHaveLength(job.steps.length)
+      expect(Num.sumAll(limits)).toBeLessThan(job["timeout-minutes"])
+      // Only a printed report has the green job; the night without one has the job that says so as an error.
+      expect(job.outputs).toEqual({ report: "${{ steps.weekly.outputs.report }}" })
+      expect(ci.jobs["relevance-report"]).toEqual({
+        name: "Weekly CI relevance",
+        needs: "relevance",
+        if: "${{ !cancelled() && needs.relevance.outputs.report == 'printed' }}"
+      })
+      const unfinished = ci.jobs["relevance-unfinished"]
+      expect(unfinished.needs).toBe("relevance")
+      expect(unfinished.if).toBe(
+        "${{ !cancelled() && needs.relevance.result != 'skipped' && needs.relevance.outputs.report != 'printed' }}"
+      )
+      expect(A.map(unfinished.steps, (step) => Str.startsWith('echo "::error ')(step.run))).toEqual([true])
       expect(job.if).toBe(
         "${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}"
       )
@@ -974,28 +1130,40 @@ layer(here)("the deploy workflow", (it) => {
         issues: "write"
       })
       const restore = A.findFirst(job.steps, (step) => step.name === "Restore the relevance cache")
-      const run = A.findFirst(job.steps, (step) => step.name === "Warm the relevance cache and check the weekly line")
+      const run = A.findFirst(job.steps, (step) => step.id === "weekly")
       const save = A.findFirst(job.steps, (step) => step.name === "Save the relevance cache")
-      expect(O.map(restore, (step) => ({ uses: step.uses, with: step.with }))).toEqual(
+      const asked = {
+        path: "~/.cache/beep/ci-census\n~/.cache/beep/ci-relevance\n",
+        key: "ci-relevance-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.step }}",
+        "restore-keys": "ci-relevance-cache-${{ github.run_id }}-\nci-relevance-cache-\n"
+      }
+      expect(O.map(restore, (step) => ({ id: step.id, uses: step.uses, with: step.with }))).toEqual(
+        O.some({ id: "restore", uses: "actions/cache/restore@v6", with: asked })
+      )
+      // The restore succeeds on a failed download too, as if there were no cache. The same question asked again, without
+      // the download, tells the two apart: an empty folder is read into and saved only when no cache is there.
+      const kept = A.findFirst(job.steps, (step) => step.id === "kept")
+      expect(O.map(kept, (step) => ({ if: step.if, uses: step.uses, with: step.with }))).toEqual(
         O.some({
+          if: "${{ steps.restore.outcome == 'success' && steps.restore.outputs.cache-matched-key == '' }}",
           uses: "actions/cache/restore@v6",
-          with: {
-            path: "~/.cache/beep/ci-census\n~/.cache/beep/ci-relevance\n",
-            key: "ci-relevance-cache-${{ github.run_id }}",
-            "restore-keys": "ci-relevance-cache-\n"
-          }
+          with: { ...asked, "lookup-only": true }
         })
       )
+      const known =
+        "steps.restore.outcome == 'success' && (steps.restore.outputs.cache-matched-key != '' || (steps.kept.outcome == 'success' && steps.kept.outputs.cache-matched-key == ''))"
       expect(
         O.map(run, (step) => ({
           continueOnError: step["continue-on-error"],
+          if: step.if,
           run: step.run,
           xdg: step.env?.XDG_CACHE_HOME
         }))
       ).toEqual(
         O.some({
           continueOnError: true,
-          run: "timeout --kill-after=30s 24m bun run beep ci relevance-weekly --budget 800",
+          if: `\${{ ${known} }}`,
+          run: "timeout --kill-after=5s 205s bun run beep ci relevance-weekly --within 180",
           xdg: ""
         })
       )
@@ -1010,10 +1178,10 @@ layer(here)("the deploy workflow", (it) => {
         O.some({
           uses: "actions/cache/save@v6",
           continueOnError: true,
-          if: "${{ !cancelled() }}",
+          if: `\${{ !cancelled() && ${known} }}`,
           with: {
             path: "~/.cache/beep/ci-census\n~/.cache/beep/ci-relevance\n",
-            key: "ci-relevance-cache-${{ github.run_id }}"
+            key: "ci-relevance-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.step }}"
           }
         })
       )

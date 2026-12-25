@@ -356,18 +356,36 @@ export declare namespace JobTimes {
 }
 
 /**
+ * The version of the computation that makes a run's kept facts from turbo's times (`taskFactsOf`).
+ *
+ * **Gotchas**
+ *
+ * Raise it with any change to what that computation answers for the same times and paths. Facts kept by another version
+ * are read again from GitHub; without the change the old answers would be reused for as long as they are kept.
+ *
+ * @category constants
+ */
+export const runTimesVersion = 1
+
+/**
  * The kept times read for one run attempt, as the cache keeps them
  *
  * **Details**
  *
  * One entry for each artifact asked for and found; an artifact asked for and not found (expired, or never uploaded)
- * is named in `missing`.
+ * is named in `missing`. `version` says which version of the computation made the facts; a file written before files
+ * named one is version 1.
  *
- * @see {@link RunTimes.Encoded} for the `jobs` and `missing` fields
+ * @see {@link RunTimes.Encoded} for fields such as `version` and `jobs`
  * @category models
  */
 export class RunTimes extends S.Opaque<RunTimes, { readonly brand: unique symbol }>()(
   S.Struct({
+    version: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
+      S.annotateKey({ description: "The version of the computation that made the facts" }),
+      S.withConstructorDefault(Effect.succeed(runTimesVersion)),
+      S.withDecodingDefaultTypeKey(Effect.succeed(1))
+    ),
     jobs: S.Array(JobTimes).pipe(S.annotateKey({ description: "The jobs whose times were found" })),
     missing: S.Array(S.String).pipe(S.annotateKey({ description: "The artifacts asked for and not found" }))
   }).pipe($I.annotate("RunTimes", { description: "The kept times read for one run attempt, as the cache keeps them" }))
@@ -381,10 +399,11 @@ export declare namespace RunTimes {
   /**
    * `RunTimes` on the wire.
    *
-   * @see {@link RunTimes} for the schema that checks the `jobs` and `missing` fields
+   * @see {@link RunTimes} for the schema that checks fields such as `version` and `jobs`
    * @category models
    */
   export interface Encoded {
+    readonly version?: number
     readonly jobs: ReadonlyArray<JobTimes.Encoded>
     readonly missing: ReadonlyArray<string>
   }

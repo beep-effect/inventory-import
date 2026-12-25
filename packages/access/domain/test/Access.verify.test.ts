@@ -1,11 +1,11 @@
 /**
  * The {@link Access} model under Verify: each decision's proof again, then a search of every sequence of up to
  * three commands through {@link AccessMemberApi}, {@link AccessServerApi} and {@link AccessAdminApi}. Each event
- * is delivered twice. The search also runs 200 longer walks, each on the
- * model in memory as a story. What comes back is said plainly: the rules of the three aggregates, of the four
- * decisions and the relation of an organization and its members are proved for every state and every input; the two
- * invariants over every instance at once (the counts are the members, the claims are the members) are only
- * searched; and the four `sometimes` rules are reached, which means one sequence was found for each.
+ * is delivered twice. `AccessWalks.verify.test.ts` runs longer sequences, beside this file. What comes back is said
+ * plainly: the rules of the three aggregates, of the four decisions and the relation of an organization and its
+ * members are proved for every state and every input; the two invariants over every instance at once (the counts are
+ * the members, the claims are the members) are only searched; and the four `sometimes` rules are reached, which means
+ * one sequence was found for each.
  *
  * `Access.lock.json` beside this test keeps each rule's text as written, in the form Verify writes it: in CI a rule it
  * does not list fails, a rule taken out or renamed fails, and so does one whose text changed (but for an aggregate's
@@ -85,6 +85,8 @@ layer(NodeServices.layer)("Access", (it) => {
         story,
         source: new URL("../src/Access.model.ts", import.meta.url),
         depth: DEPTH,
+        // The longer sequences are a test file of their own, which runs beside this one.
+        walks: { count: 0 },
         lock: "./Access.lock.json",
         require: { proved: mustStayProved },
         // MailOnAdd reads its recipient through a port the search cannot follow. MailOnAdd.story.test.ts runs it.

@@ -106,6 +106,63 @@ const safeRepository = (repository: string): boolean =>
   /^[\w.-]+\/[\w.-]+$/.test(repository) && !Str.includes("..")(repository)
 
 /**
+ * A folder of the cache home with a folder for each repository in it: where a file is, what it holds, and its writing.
+ *
+ * @category models
+ */
+export interface CacheFolder {
+  /** Where a repository's file is; none without a cache home or for a repository name that is not safe. */
+  readonly fileOf: (named: { readonly repository: string; readonly name: string }) => O.Option<string>
+  /** What a file holds, decoded; none when there is no file, or it cannot be read or decoded. */
+  readonly read: <A, E>(input: {
+    readonly file: O.Option<string>
+    readonly decode: (text: string) => Effect.Effect<A, E>
+  }) => Effect.Effect<O.Option<A>>
+  /** Writes a file, the folders made first. */
+  readonly write: (kept: {
+    readonly file: string
+    readonly text: string
+  }) => Effect.Effect<void, PlatformError.PlatformError>
+}
+
+/**
+ * The folder `beep/<folder>` of the cache home, a repository's files under `<owner>/<name>` in it: `XDG_CACHE_HOME`
+ * when it names a folder, `$HOME/.cache` when not, and nowhere when neither does.
+ *
+ * @category constructors
+ */
+export const cacheFolderOf = Effect.fn("CensusCache.cacheFolderOf")(function* (
+  folderName: string
+): Effect.fn.Return<CacheFolder, never, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const cacheHome = yield* folderVariable("XDG_CACHE_HOME")
+  const home = yield* folderVariable("HOME")
+  const folder = cacheHome.pipe(
+    O.orElse(() => O.map(home, (dir) => path.join(dir, ".cache"))),
+    O.map((cache) => path.join(cache, "beep", folderName))
+  )
+  const fileOf: CacheFolder["fileOf"] = ({ repository, name }) =>
+    folder.pipe(
+      O.filter(() => safeRepository(repository)),
+      O.map((root) => path.join(root, repository, name))
+    )
+  const read: CacheFolder["read"] = ({ file, decode }) =>
+    O.match(file, {
+      onNone: () => Effect.succeedNone,
+      onSome: (at) =>
+        fs.readFileString(at).pipe(
+          Effect.flatMap(decode),
+          Effect.asSome,
+          Effect.orElseSucceed(() => O.none())
+        )
+    })
+  const write: CacheFolder["write"] = ({ file, text }) =>
+    fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(Effect.andThen(fs.writeFileString(file, text)))
+  return { fileOf, read, write }
+})
+
+/**
  * One file for each run attempt, under a folder of the cache home: where an attempt's file is, and what it holds.
  *
  * @category models
@@ -118,6 +175,8 @@ export interface AttemptStore {
     readonly attempt: AttemptRef
     readonly decode: (text: string) => Effect.Effect<A, E>
   }) => Effect.Effect<O.Option<A>>
+  /** Writes an attempt's file, the folders made first. */
+  readonly write: CacheFolder["write"]
 }
 
 /**
@@ -129,30 +188,11 @@ export interface AttemptStore {
 export const attemptStoreOf = Effect.fn("CensusCache.attemptStoreOf")(function* (
   folderName: string
 ): Effect.fn.Return<AttemptStore, never, FileSystem.FileSystem | Path.Path> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const cacheHome = yield* folderVariable("XDG_CACHE_HOME")
-  const home = yield* folderVariable("HOME")
-  const folder = cacheHome.pipe(
-    O.orElse(() => O.map(home, (dir) => path.join(dir, ".cache"))),
-    O.map((cache) => path.join(cache, "beep", folderName))
-  )
+  const folder = yield* cacheFolderOf(folderName)
   const fileOf: AttemptStore["fileOf"] = (attempt) =>
-    folder.pipe(
-      O.filter(() => safeRepository(attempt.repository)),
-      O.map((root) => path.join(root, attempt.repository, `${attempt.id}-${attempt.attempt}.json`))
-    )
-  const read: AttemptStore["read"] = ({ attempt, decode }) =>
-    O.match(fileOf(attempt), {
-      onNone: () => Effect.succeedNone,
-      onSome: (file) =>
-        fs.readFileString(file).pipe(
-          Effect.flatMap(decode),
-          Effect.asSome,
-          Effect.orElseSucceed(() => O.none())
-        )
-    })
-  return { fileOf, read }
+    folder.fileOf({ repository: attempt.repository, name: `${attempt.id}-${attempt.attempt}.json` })
+  const read: AttemptStore["read"] = ({ attempt, decode }) => folder.read({ file: fileOf(attempt), decode })
+  return { fileOf, read, write: folder.write }
 })
 
 /**
@@ -162,9 +202,7 @@ export const attemptStoreOf = Effect.fn("CensusCache.attemptStoreOf")(function* 
  */
 export const makeCensusCache: Effect.Effect<CensusCacheShape, never, FileSystem.FileSystem | Path.Path> = Effect.gen(
   function* () {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    const { fileOf, read } = yield* attemptStoreOf("ci-census")
+    const { fileOf, read, write } = yield* attemptStoreOf("ci-census")
 
     const kept: CensusCacheShape["kept"] = (attempt: AttemptRef) =>
       read({ attempt, decode: (text) => JobsPage.FromJson.decodeEffect(text).pipe(Effect.map((page) => page.jobs)) })
@@ -175,8 +213,7 @@ export const makeCensusCache: Effect.Effect<CensusCacheShape, never, FileSystem.
       readonly jobs: ReadonlyArray<WorkflowJob>
     }): Effect.fn.Return<void, PlatformError.PlatformError | S.SchemaError> {
       const text = yield* JobsPage.FromJson.encodeEffect(JobsPage.make({ jobs: stored.jobs }))
-      yield* fs.makeDirectory(path.dirname(stored.file), { recursive: true })
-      yield* fs.writeFileString(stored.file, text)
+      yield* write({ file: stored.file, text })
     })
 
     const through: CensusCacheShape["through"] = Effect.fn("CensusCache.through")(function* (
