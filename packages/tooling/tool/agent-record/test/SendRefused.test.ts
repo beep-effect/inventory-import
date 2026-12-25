@@ -27,7 +27,6 @@ import type * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 import * as TestClock from "effect/testing/TestClock"
-import * as TestConsole from "effect/testing/TestConsole"
 
 import type { RebuildStopped, RefusalsStopped } from "@beep/agent-record/AgentRecordTool"
 import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
@@ -38,6 +37,7 @@ import type { RefusedSessions } from "../src/RefusedSessions.schema.ts"
 import { sendCommand } from "../src/Transfer.command.ts"
 import type { Sent } from "../src/Transfer.task.ts"
 import { send } from "../src/Transfer.task.ts"
+import { withLines } from "./support/Lines.fixture.ts"
 import { saidFailure } from "./support/Processes.fixture.ts"
 import { queueRun, runNamed, workerTaking } from "./support/Queue.fixture.ts"
 import { listOn, listReference, refusedList, refusedSession, refusedText } from "./support/Refused.fixture.ts"
@@ -154,14 +154,13 @@ layer(services)("sending with a list of erased sessions", (it) => {
       // A clock set back gives a later run an earlier name.
       const later = yield* queueRun({ data: home, run: first, found })
       const list = yield* refusedList({ entries: [erased] })
-      yield* sending({ list: O.some(list) })
+      const { lines } = yield* withLines(sending({ list: O.some(list) }))
       const all = yield* Ref.get(taken)
       deepStrictEqual(all, [
         ...A.map([...segmentsOf(half), "receipts.json", "manifest.json"], (file) => `${second}/${file}`),
         ...A.map([...segmentsOf(A.take(later, 1)), "receipts.json", "manifest.json"], (file) => `${first}/${file}`)
       ])
-      const said = yield* TestConsole.logLines
-      assertTrue(A.contains(said, wentWith({ run: second, segments: 1 })))
+      assertTrue(A.contains(lines, wentWith({ run: second, segments: 1 })))
     })
   )
 
@@ -215,14 +214,13 @@ layer(services)("sending with a list of erased sessions", (it) => {
       const oldest = yield* queueRun({ data: home, run: first, found })
       const next = yield* queueRun({ data: home, run: second, found })
       const list = yield* refusedList({ entries: [erased] })
-      yield* sending({ list: O.some(list) })
+      const { lines } = yield* withLines(sending({ list: O.some(list) }))
       const whole = yield* takenOf({ taken, run: first })
       deepStrictEqual(whole, [...segmentsOf(oldest), "receipts.json", "manifest.json"])
       const trimmed = yield* takenOf({ taken, run: second })
       deepStrictEqual(trimmed, [...segmentsOf(A.take(next, 1)), "receipts.json", "manifest.json"])
-      const said = yield* TestConsole.logLines
-      assertTrue(A.contains(said, wentWith({ run: first, segments: 1 })))
-      assertTrue(!A.contains(said, wentWith({ run: second, segments: 1 })))
+      assertTrue(A.contains(lines, wentWith({ run: first, segments: 1 })))
+      assertTrue(!A.contains(lines, wentWith({ run: second, segments: 1 })))
     })
   )
 
@@ -283,11 +281,10 @@ layer(services)("sending with a list of erased sessions", (it) => {
       const waiting = fs.readDirectory(`${home}/outbox`)
 
       yield* queueRun({ data: home, run: first, found: [{ root: "/a", files: ["gone.jsonl"] }] })
-      yield* sendAll
-      const unlisted = yield* TestConsole.logLines
+      const unlisted = yield* withLines(sendAll)
       assertTrue(
         A.contains(
-          unlisted,
+          unlisted.lines,
           "No list of erased sessions is set up for this store, so none is left out. See agents refused."
         )
       )
@@ -312,11 +309,10 @@ layer(services)("sending with a list of erased sessions", (it) => {
       })
 
       yield* Ref.set(field, O.some(holding))
-      yield* sendAll
-      const held = yield* TestConsole.logLines
+      const held = yield* withLines(sendAll)
       assertTrue(
         A.contains(
-          held,
+          held.lines,
           "An erase holds the queue until 1970-01-02T00:00:00.000Z at the latest. The runs left wait for the next sending."
         )
       )

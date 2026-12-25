@@ -32,7 +32,6 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
-import * as TestConsole from "effect/testing/TestConsole"
 
 import { DuckDBInstance } from "@duckdb/node-api"
 import * as Toml from "@iarna/toml"
@@ -51,6 +50,7 @@ import { publishSharedRebuild } from "../src/SharedRebuild.task.ts"
 import { enrollCommand, sendCommand, urlOf } from "../src/Transfer.command.ts"
 import { send } from "../src/Transfer.task.ts"
 import { $I } from "../src/internal/identity.ts"
+import { withLines } from "./support/Lines.fixture.ts"
 import { workerScript } from "./support/Worker.fixture.ts"
 
 const run = "2026-12-03T01-00-00-000Z-000001"
@@ -208,8 +208,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       const sendCli = Command.runWith(sendCommand, { version: "0.0.0" })(["--data", root]).pipe(
         Effect.provideService(ConfigProvider.ConfigProvider, config)
       )
-      yield* sendCli
-      const lines = yield* TestConsole.logLines
+      const { lines } = yield* withLines(sendCli)
       assertTrue(A.contains(lines, "Sent 1 run, 3 objects, 12 bytes."))
       const remaining = yield* fs.readDirectory(path.join(root, "outbox"))
       deepStrictEqual(remaining, [])

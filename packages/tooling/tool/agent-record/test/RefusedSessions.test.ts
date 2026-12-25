@@ -28,7 +28,6 @@ import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestClock from "effect/testing/TestClock"
-import * as TestConsole from "effect/testing/TestConsole"
 
 import { EvidenceSender, Manifest } from "@beep/agent-record-model/Evidence"
 import type {
@@ -47,6 +46,7 @@ import { refusedCommand } from "../src/Refused.command.ts"
 import { heldUntil, refusesEvidence, refusesFile } from "../src/RefusedSessions.rules.ts"
 import type { RefusedSessions } from "../src/RefusedSessions.schema.ts"
 import { heldRefusals, pullRefusals } from "../src/RefusedSessions.task.ts"
+import { withLines } from "./support/Lines.fixture.ts"
 import { effectfulSpawner, saidFailure } from "./support/Processes.fixture.ts"
 import { listOn, listReference, refusedList, refusedSession, refusedText } from "./support/Refused.fixture.ts"
 
@@ -145,9 +145,8 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Services> {
       const fs = yield* FileSystem.FileSystem
       const machine = yield* setUp()
-      yield* machine.refused(setUpArgs)
-      const printed = yield* TestConsole.logLines
-      deepStrictEqual(printed, ["1 session refused, list written 2031-01-01T00:00:00.000Z."])
+      const printed = yield* withLines(machine.refused(setUpArgs))
+      deepStrictEqual(printed.lines, ["1 session refused, list written 2031-01-01T00:00:00.000Z."])
       const { mode } = yield* fs.stat(machine.copy)
       strictEqual(mode & 0o777, 0o600)
       const here = yield* machine.held(url)
@@ -271,7 +270,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
         `${machine.home}/.config/agent-record/enrollment.json`,
         `{"person":"octocat","machine":"invented","worker":"${url}","repositories":[{"repository":"invented/widgets","clones":["/invented/widgets"]}]}`
       )
-      yield* machine.captured
+      const { lines } = yield* withLines(machine.captured)
       const outbox = `${machine.home}/.local/share/agent-record/outbox`
       const runs = yield* fs.readDirectory(outbox)
       const captured = yield* Effect.forEach(
@@ -285,10 +284,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
         ({ file }) => file
       )
       deepStrictEqual(files, ["stays.jsonl"])
-      const said = yield* TestConsole.logLines
-      assertTrue(
-        A.some(said, (line) => Str.isString(line) && Str.includes("Files of erased sessions left out: 1.")(line))
-      )
+      assertTrue(A.some(lines, Str.includes("Files of erased sessions left out: 1.")))
     })
   )
 })

@@ -19,7 +19,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -31,7 +30,6 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestClock from "effect/testing/TestClock"
-import * as TestConsole from "effect/testing/TestConsole"
 
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
@@ -44,6 +42,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { agentsCommand } from "../src/Agents.command.ts"
 import { workerStore } from "../src/LoopStore.service.ts"
 import { openParquet, writePartition } from "../src/Parquet.task.ts"
+import { withLines } from "./support/Lines.fixture.ts"
 import { answerOf, effectfulSpawner, printed, saidFailure, scriptedSpawner } from "./support/Processes.fixture.ts"
 import { workerScript } from "./support/Worker.fixture.ts"
 
@@ -107,17 +106,6 @@ const loopScript = (openPulls: string) =>
 
 /** Publication's processes, with `openPulls` as GitHub's open pull requests. */
 const publication = (openPulls: string) => scriptedSpawner(loopScript(openPulls))
-
-/** Run `effect`, and give what it returned with the lines it printed. */
-const withLines = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  TestConsole.logLines.pipe(
-    Effect.flatMap((before) =>
-      Effect.zipWith(effect, TestConsole.logLines, (value, after) => ({
-        value,
-        lines: A.filter(A.drop(after, before.length), P.isString)
-      }))
-    )
-  )
 
 /** Run `bun run beep agents …` in process, as the person in `home` with the loop credential given. */
 const runAgents = (input: {
