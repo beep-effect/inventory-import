@@ -234,6 +234,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
         "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/**/{.data,.turbo,.scratch,dist,coverage}/**",
+        "!$TURBO_ROOT$/apps/**/.cloudflare/**",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/.claude/worktrees/**"
       ])
