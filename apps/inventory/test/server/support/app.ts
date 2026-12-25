@@ -79,7 +79,7 @@ import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/Confir
 import type { ConfirmPlanStoreShape } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { CutOffConfirmsNone } from "@inventory/catalog-domain/Confirm/CutOffConfirms.memory"
-import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
+import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ImportBatchStoreShape } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
@@ -369,7 +369,10 @@ const InMemoryAccess = (member: Member) =>
  */
 const InMemoryModels = ModelAllowanceOverUsage.pipe(
   Layer.provideMerge(Models.inMemoryOn({ platform: clockedPlatform, catalogStores: CatalogTwins })),
-  Layer.provideMerge(HeaderSessions)
+  Layer.provideMerge(HeaderSessions),
+  // The models build their stores in a memo map of their own, which only reuses what stands outside it: built here
+  // first, the twins the models write are the ones `ImportCommandsOverCatalog` reads and stages a confirm's plan in.
+  Layer.provide(CatalogTwins)
 )
 
 /** The catalog's stores in memory, on one state of their own. */
@@ -387,7 +390,8 @@ const InMemoryStores = Layer.mergeAll(
  * The catalog's stores for the in-memory app: its twins, on one state of their own. The model, the table assistant's
  * model and the allowance are the real adapters, on the test's model service and the in-memory models. Confirm, Take
  * back and Remove send their commands to the in-memory models as the Worker's do, over the same twins of the model's
- * rows; an upload here is not recorded in the model, so each uses the fallback write when the model has no record.
+ * rows. An upload here is not recorded in the model, so its confirm is refused unless the test records it there first
+ * (`stagedInTheModel`).
  * The knowledge routes reach the in-memory knowledge model as the Worker's do.
  */
 const InMemoryStorage = Layer.mergeAll(
@@ -492,7 +496,9 @@ export const inMemoryHandlers = <E, R>({
     Layer.provideMerge(access),
     Layer.provide(SignedOutAuth),
     Layer.provide(ai),
-    Layer.provideMerge(HttpServer.layerServices)
+    Layer.provideMerge(HttpServer.layerServices),
+    // Merged, so a test gives the model's review what it compares an import with (`stagedInTheModel`).
+    Layer.provideMerge(DraftRowsMemory.layer)
   )
 }
 

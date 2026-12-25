@@ -278,7 +278,11 @@ class Written extends S.Opaque<Written, { readonly brand: unique symbol }>()(
   })
 ) {}
 
-/** What a confirm left of an import: its items and changed values of this description, its outcomes and its decisions. */
+/**
+ * What a confirm left of an import: the organization's items of this description, the import's changed values that read
+ * it, its outcomes and its decisions. The items are counted in the organization, because a replaced item stays under
+ * the import that created it.
+ */
 const writtenFor = Effect.fn("writtenFor")(function* (input: {
   readonly id: ImportId
   readonly description: string
@@ -289,7 +293,7 @@ const writtenFor = Effect.fn("writtenFor")(function* (input: {
     Request: S.Void,
     Result: Written,
     execute: () => sql`SELECT
-      (SELECT COUNT(*) FROM item WHERE importId = ${id} AND description = ${description}) AS items,
+      (SELECT COUNT(*) FROM item WHERE organizationId = ${org} AND description = ${description}) AS items,
       (SELECT COUNT(*) FROM importChange WHERE importId = ${id} AND toValue = ${description}) AS changes,
       (SELECT COUNT(*) FROM importOutcome WHERE importId = ${id}) AS outcomes,
       (SELECT COUNT(*) FROM importDecision WHERE importId = ${id}) AS decisions`

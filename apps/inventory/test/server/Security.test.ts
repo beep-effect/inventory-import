@@ -450,9 +450,8 @@ layer(App)("the API over HTTP", (it) => {
         description: "The stock level to reorder at; null for none",
         examples: [402]
       })
-      expect(spec.components.schemas["NewSavedDecisions"]).toMatchObject({
-        description: "Decisions that are new or different, by row id (`row-7`)",
-        examples: [{ "row-55": { accepted: ["unitCost"] }, "row-142": { edits: { name: "Steel Tube 1in" } } }]
+      expect(spec.components.schemas["SavedDecisions"]).toMatchObject({
+        description: "Every row's decision by row id (`row-56`)"
       })
       expect(R.keys(spec.components.securitySchemes)).toEqual(["sessionCookie"])
       const operations = A.flatMap(R.values(spec.paths), (item) => R.toEntries(item))
