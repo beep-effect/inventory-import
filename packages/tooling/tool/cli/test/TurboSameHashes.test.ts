@@ -75,6 +75,8 @@ const leftBehind: Tree = {
   "packages/kernel/node_modules/.vitest-cache/module.js": "old\n",
   "packages/infra/.alchemy/log/run.json": "{}\n",
   "apps/inventory/node_modules/.vite/deps/library.js": "old\n",
+  "apps/inventory/node_modules/.vite-temp/vite.config.mjs": "old\n",
+  "apps/inventory/node_modules/.mf/cf.json": "{}\n",
   "apps/inventory/node_modules/.tmp/tsconfig.app.tsbuildinfo": "old\n",
   "apps/inventory/dist/index.js": "old\n",
   "apps/inventory/.cloudflare/output/worker.js": "old\n",

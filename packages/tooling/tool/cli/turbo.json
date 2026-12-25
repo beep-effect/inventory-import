@@ -841,6 +841,7 @@
     "imports:check": {
       "inputs": [
         "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/.vite-temp/**",
         "$TURBO_ROOT$/scratchpad/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/apps/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/packages/**/*.{ts,tsx,mts,mjs}",
@@ -1623,7 +1624,7 @@
         // The program starts from the files git lists. What an install put in node_modules stays an input, since a
         // type can come from it: only what a test or a type check writes there is left out, and what a build, a local
         // stack or a person's own secrets leave beside an app. `.dev.vars.example` is in git, and stays.
-        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.vite,.vitest-cache,.tmp}/**",
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "!$TURBO_ROOT$/apps/*/{dist,.scratch,.alchemy,.wrangler}/**",
         "!$TURBO_ROOT$/packages/infra/env/op.env.local*",
         "!$TURBO_ROOT$/packages/infra/.alchemy/**",
