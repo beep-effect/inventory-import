@@ -1,0 +1,195 @@
+/**
+ * Where a thread is kept, and by which rule. What its files show is gathered as signs, the signs of one thread are added
+ * up, what the thread that started it was is added too, and one rule decides from the sum.
+ *
+ * **Details**
+ *
+ * The one thing not to break: a sign is never taken away by another. One line in a client's folder outweighs any number
+ * of lines elsewhere, so a thread can move to a client's store or to the private one as it grows, and never out of one.
+ *
+ * @see {@link OwnerSigns} for what the files show
+ * @see {@link Placement} for the decision
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { ClientName, ClientOwner, MineOwner, Owner, PrivateOwner } from "./Owner.schema.ts"
+import { $I } from "./internal/identity.ts"
+
+/**
+ * Why a thread's owner is not certain when no client's file was opened
+ *
+ * **Details**
+ *
+ * A shared server read mail or files whose owner no folder tells. A person typed a client's name. The thread was started
+ * by another one that was not found.
+ *
+ * @see {@link Doubt.Encoded} for the accepted values
+ * @category models
+ */
+export const Doubt = LiteralKit(["StarterUnknown", "SharedServer", "ClientNamed"]).pipe(
+  $I.annotate("Doubt", { description: "Why a thread's owner is not certain when no client's file was opened" })
+)
+export type Doubt = typeof Doubt.Type
+export declare namespace Doubt {
+  /**
+   * The encoded form accepted by the `Doubt` schema.
+   *
+   * @see {@link Doubt} for the schema that checks it
+   * @category models
+   */
+  export type Encoded = typeof Doubt.Encoded
+}
+
+const Home = LiteralKit(["ListedPrivate", "Mine", "Nowhere"]).pipe(
+  $I.annotate("Home", { description: "Whose the folder is that most of a thread ran in" })
+)
+
+const Lines = S.Natural.pipe(S.withConstructorDefault(Effect.succeed(0)))
+
+/** How many lines of a thread ran in folders of the person, in folders listed private, and in any other. */
+class LinesRan extends S.Opaque<LinesRan, { readonly brand: unique symbol }>()(
+  S.Struct({
+    mine: Lines.pipe(S.annotateKey({ description: "Lines that ran in a folder of the person's" })),
+    listedPrivate: Lines.pipe(S.annotateKey({ description: "Lines that ran in a folder listed private" })),
+    elsewhere: Lines.pipe(S.annotateKey({ description: "Lines that ran in a folder nobody is listed for" }))
+  }).pipe($I.annotate("LinesRan", { description: "How many lines of a thread ran in whose folders" }))
+) {}
+
+/**
+ * What a thread's files show about its owner
+ *
+ * @see {@link Placement.decide} for the decision made from them
+ * @category models
+ */
+export class OwnerSigns extends S.Opaque<OwnerSigns, { readonly brand: unique symbol }>()(
+  S.Struct({
+    clients: S.Array(ClientName).pipe(
+      S.annotateKey({ description: "The clients in whose folder it ran or whose files it opened" }),
+      S.withConstructorDefault(Effect.succeed([]))
+    ),
+    doubts: S.Array(Doubt).pipe(
+      S.annotateKey({ description: "What makes its owner uncertain" }),
+      S.withConstructorDefault(Effect.succeed([]))
+    ),
+    ran: LinesRan.pipe(
+      S.annotateKey({ description: "Where its lines ran" }),
+      S.withConstructorDefault(Effect.sync(() => LinesRan.make({})))
+    )
+  }).pipe($I.annotate("OwnerSigns", { description: "What a thread's files show about its owner" }))
+) {
+  /** The signs of several files of one thread as the signs of the thread. */
+  static readonly sum = (signs: ReadonlyArray<OwnerSigns>): OwnerSigns =>
+    OwnerSigns.make({
+      clients: A.sort(A.dedupe(A.flatMap(signs, ({ clients }) => clients)), Str.Order),
+      doubts: A.dedupe(A.flatMap(signs, ({ doubts }) => doubts)),
+      ran: LinesRan.make({
+        mine: Num.sumAll(A.map(signs, ({ ran }) => ran.mine)),
+        listedPrivate: Num.sumAll(A.map(signs, ({ ran }) => ran.listedPrivate)),
+        elsewhere: Num.sumAll(A.map(signs, ({ ran }) => ran.elsewhere))
+      })
+    })
+}
+
+/** Whose the folder is that most of a thread ran in. The person's own only when more lines ran there than in either
+ * other kind, so a tie is private. */
+const homeOf = ({ ran }: OwnerSigns): typeof Home.Type => {
+  const most = Math.max(ran.listedPrivate, ran.elsewhere)
+  if (ran.mine > most) return Home.Enum.Mine
+  return ran.listedPrivate > 0 && ran.listedPrivate === most ? Home.Enum.ListedPrivate : Home.Enum.Nowhere
+}
+
+/**
+ * The rule that placed a thread
+ *
+ * @see {@link PlacementRule.Encoded} for the accepted values
+ * @category models
+ */
+export const PlacementRule = LiteralKit([
+  "TwoClients",
+  "ClientFiles",
+  ...Doubt.literals,
+  "ListedPrivate",
+  "OwnFolder",
+  "NoOwner"
+]).pipe($I.annotate("PlacementRule", { description: "The rule that placed a thread" }))
+export type PlacementRule = typeof PlacementRule.Type
+export declare namespace PlacementRule {
+  /**
+   * The encoded form accepted by the `PlacementRule` schema.
+   *
+   * @see {@link PlacementRule} for the schema that checks it
+   * @category models
+   */
+  export type Encoded = typeof PlacementRule.Encoded
+}
+
+/**
+ * Where a thread is kept, and the rule that put it there
+ *
+ * @see {@link Placement.Encoded} for the `owner` and `rule` fields
+ * @category models
+ */
+export class Placement extends S.Opaque<Placement, { readonly brand: unique symbol }>()(
+  S.Struct({
+    owner: Owner.pipe(S.annotateKey({ description: "In whose store it is kept" })),
+    rule: PlacementRule.pipe(S.annotateKey({ description: "The rule that decided" }))
+  }).pipe($I.annotate("Placement", { description: "Where a thread is kept, and the rule that put it there" }))
+) {
+  /**
+   * Decide from a thread's own signs first, then those of every thread it descends from.
+   *
+   * A thread's client and its doubts come from the whole line, because a started thread carries its starter's words. Its
+   * home is its own when it has one: the starter's counts only when nobody is listed for the folder it ran in, or when
+   * the starter's is listed private.
+   */
+  static readonly decide = (line: A.NonEmptyReadonlyArray<OwnerSigns>): Placement => {
+    const { clients, doubts } = OwnerSigns.sum(line)
+    const homes = A.map(line, homeOf)
+    const toPrivate = (rule: PlacementRule) => Placement.make({ owner: PrivateOwner.make({}), rule })
+    const withoutClient = () =>
+      pipe(
+        A.findFirst(Doubt.literals, (doubt) => A.contains(doubts, doubt)),
+        O.map(toPrivate),
+        O.getOrElse(() =>
+          A.contains(homes, Home.Enum.ListedPrivate)
+            ? toPrivate(PlacementRule.Enum.ListedPrivate)
+            : A.contains(homes, Home.Enum.Mine)
+              ? Placement.make({ owner: MineOwner.make({}), rule: PlacementRule.Enum.OwnFolder })
+              : toPrivate(PlacementRule.Enum.NoOwner)
+        )
+      )
+    return A.match(clients, {
+      onEmpty: withoutClient,
+      onNonEmpty: ([name, ...others]) =>
+        A.isArrayNonEmpty(others)
+          ? toPrivate(PlacementRule.Enum.TwoClients)
+          : Placement.make({ owner: ClientOwner.make({ name }), rule: PlacementRule.Enum.ClientFiles })
+    })
+  }
+
+  /** Whether the thread is in the private store because its owner is not certain. */
+  static readonly isToSort = ({ rule }: Placement): boolean => rule === PlacementRule.Enum.TwoClients || Doubt.is(rule)
+}
+
+export declare namespace Placement {
+  /**
+   * `Placement` as written out.
+   *
+   * @see {@link Placement} for the schema that checks the `owner` and `rule` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly owner: Owner.Encoded
+    readonly rule: PlacementRule.Encoded
+  }
+}
