@@ -15,6 +15,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
@@ -32,6 +33,8 @@ import { parse } from "yaml"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { recoveredLabel } from "../src/commands/Ci/Ci.rules.ts"
+import { scanParts } from "../src/commands/Ci/SimilarCode.task.ts"
 import { TESTED_MAIN_STEP } from "../src/commands/Pr/PrMerge.rules.ts"
 import { backfillWaitSource, modelRuntimeSource, workflowsFolder } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
@@ -866,6 +869,62 @@ layer(here)("the deploy workflow", (it) => {
       expect(O.flatMap(asked, (index) => O.fromUndefinedOr(steps[index + 1]?.name))).toEqual(
         O.some(`${TESTED_MAIN_STEP}\${{ steps.tested.outputs.main }}`)
       )
+    })
+  )
+
+  it.effect(
+    "the night scans the repository in every part the CLI deals, and is green only when each job it waits for passed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const steps = S.Array(
+        S.Struct({
+          name: S.optionalKey(S.String),
+          run: S.optionalKey(S.String),
+          env: S.optionalKey(S.Record(S.String, S.String))
+        })
+      )
+      const source = yield* text("fleet-ci.yml")
+      const { jobs } = yield* S.decodeUnknownEffect(
+        S.Struct({
+          jobs: S.Struct({
+            night: S.Struct({ needs: S.Array(S.String), steps }),
+            "similar-code-review": S.Struct({ name: S.String, if: S.String, steps }),
+            "similar-code-night": S.Struct({
+              name: S.String,
+              if: S.String,
+              strategy: S.Struct({ "fail-fast": S.Boolean, matrix: S.Struct({ part: S.Array(S.Int) }) }),
+              steps
+            })
+          })
+        })
+      )(parse(source))
+      const scan = jobs["similar-code-night"]
+      const runs = A.flatMap(scan.steps, (step) => O.toArray(O.fromUndefinedOr(step.run)))
+      expect(scan.strategy).toEqual({ "fail-fast": false, matrix: { part: A.range(1, scanParts) } })
+      expect(scan.name).toBe(`Fallow similar code, part \${{ matrix.part }} of ${scanParts}`)
+      expect(runs).toContain('bun run beep ci similar-code-full --part ${{ matrix.part }} "$RUNNER_TEMP/similar-code"')
+      expect(runs).toContain('bun run beep ci similar-code "$RUNNER_TEMP/similar-code"')
+      expect(scan.if).toContain("(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')")
+      expect(jobs["similar-code-review"].name).toBe("Fallow similar code review")
+      expect(jobs["similar-code-review"].if).toContain(
+        "(github.event_name == 'pull_request' || github.event_name == 'merge_group')"
+      )
+      const waited = A.filter(jobs.night.needs, (job) => job !== "rehearsal")
+      const results = A.findFirst(jobs.night.steps, (step) => step.run === "bun run beep ci night-green").pipe(
+        O.flatMap((step) => O.fromUndefinedOr(step.env?.NIGHT_RESULTS))
+      )
+      expect(waited).toContain("similar-code-night")
+      expect(results).toEqual(
+        O.some(
+          A.join(
+            A.map(waited, (job) => `\${{ needs.${job}.result }}`),
+            ","
+          )
+        )
+      )
+      const said = (last: string) =>
+        recoveredLabel({ workflow: "CI", results: A.join([...A.map(A.drop(waited, 1), () => "success"), last], ",") })
+      expect(O.isSome(said("success"))).toBe(true)
+      assertNone(said("failure"))
     })
   )
 

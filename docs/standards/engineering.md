@@ -232,7 +232,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   runner derives the plan again (`bun run beep ci plan --verify <partition>`) and fails on any gap. "Check, test and
   build" and "Proofs and search of the model" pass a job skipped by the plan and fail on a failed `plan` or any planned
   job that failed, was cancelled, or never reported. Every night at 03:17 UTC (and on `workflow_dispatch`), `ci.yml`
-  runs every task forced on `main` including `similar-code-review` (`ci similar-code-full` + `ci similar-code`); a red
+  runs every task forced on `main` including the similar-code scan of the whole repository, in eight parts
+  (`similar-code-night`: `ci similar-code-full --part <n>` + `ci similar-code`); a red
   night opens or updates the `main-nightly` issue and blocks `bun run beep pr merge` until a green night clears it.
   The proofs workflow reports failures on `proofs-nightly`. Only scheduled or dispatched runs on `main` report
   to either issue. Once every required job passes, including all matrix shards, the workflow comments with the

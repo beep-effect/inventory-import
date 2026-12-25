@@ -624,7 +624,7 @@ jobs:
     # A reporting outage must not block merges when every required job passed.
     continue-on-error: true
     if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
-    needs: [plan, laws, parts, verification, check, model, proofs, reason, similar-code-review, rehearsal]
+    needs: [plan, laws, parts, verification, check, model, proofs, reason, similar-code-night, rehearsal]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -658,7 +658,7 @@ jobs:
         if: needs.rehearsal.result == 'skipped' && !inputs.rehearse_red
         env:
           GH_TOKEN: ${{ github.token }}
-          NIGHT_RESULTS: ${{ needs.plan.result }},${{ needs.laws.result }},${{ needs.parts.result }},${{ needs.verification.result }},${{ needs.check.result }},${{ needs.model.result }},${{ needs.proofs.result }},${{ needs.reason.result }},${{ needs.similar-code-review.result }}
+          NIGHT_RESULTS: ${{ needs.plan.result }},${{ needs.laws.result }},${{ needs.parts.result }},${{ needs.verification.result }},${{ needs.check.result }},${{ needs.model.result }},${{ needs.proofs.result }},${{ needs.reason.result }},${{ needs.similar-code-night.result }}
         run: bun run beep ci night-green
 
   # Weekly CI relevance cache warming and line check (goals/check-relevance, step 5; decision
@@ -997,7 +997,7 @@ jobs:
   similar-code-review:
     name: Fallow similar code review
     needs: plan
-    if: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
+    if: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -1022,20 +1022,14 @@ jobs:
         run: bun run beep ci plan --verify similar-code-review "$BASE"
       # The pinned local model, from the cache the nightly job keeps, under the same key (decision 6).
       - uses: actions/cache/restore@v6
-        id: model
         with:
           path: ~/.cache/fallow/similar-code/models
           key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
           restore-keys: fallow-similar-code-model-
       - run: bunx fallow similar-code setup --local --yes
-      # Saved from main only. Each pull request and each queue group saved its own copy of the 282 MB model whenever
-      # its lockfile differed from main's, 34 copies of one model on 2026-12-10, and the repository's 10 GB of caches
-      # then dropped main's vectors. A change restores main's model by the prefix.
-      - uses: actions/cache/save@v6
-        if: ${{ steps.model.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
-        with:
-          path: ~/.cache/fallow/similar-code/models
-          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+      # Never saved here, nor are the vectors below: main saves both. Each pull request and each queue group saved its
+      # own copy of the 282 MB model whenever its lockfile differed from main's, 34 copies of one model on 2026-12-10,
+      # and the repository's 10 GB of caches then dropped main's vectors. A change restores main's by the prefix.
       # fallow's vectors of each function, keyed by its source, kept between runs: a function the base already had
       # reuses its vector, so only the changed ones go through the model. Main's push saves them under its own commit
       # (fallow.yml, `similar-code-vectors`), the key a group or pull request built on that commit asks for first. A
@@ -1044,7 +1038,6 @@ jobs:
       # functions again, fifty minutes each. A new major version of fallow reads none of them and starts an empty
       # store, so the change that brings one embeds every function until main has saved the new vectors.
       - uses: actions/cache/restore@v6
-        id: vectors
         with:
           path: ~/.cache/fallow/similar-code/vectors
           key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
@@ -1052,17 +1045,7 @@ jobs:
             fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
             fallow-similar-code-vectors-
       - name: Similar functions
-        if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
         run: bun run beep ci similar-code-scan HEAD^1 "$RUNNER_TEMP/similar-code"
-      - name: Similar functions across the repository
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-        run: bun run beep ci similar-code-full "$RUNNER_TEMP/similar-code"
-      # Only persist shared vectors. A pull request or queue ref would save a private copy.
-      - uses: actions/cache/save@v6
-        if: ${{ !cancelled() && steps.vectors.outputs.cache-hit != 'true' && github.event_name != 'merge_group' && github.event_name != 'pull_request' }}
-        with:
-          path: ~/.cache/fallow/similar-code/vectors
-          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
       # Fails on each candidate with no verdict, naming its two functions and how to record one; warns of a partial
       # discovery, naming what stopped it.
       - name: Every candidate has a verdict
@@ -1071,5 +1054,82 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: fallow-similar-code-review
+          path: ${{ runner.temp }}/similar-code/*.json
+          if-no-files-found: warn
+
+  # The night's scan of the whole repository, one runner for each part: a pair no change touched, and one a skipped
+  # review left out, is found here. Every part cuts the same list of source files into the same slices and scans each
+  # eighth one (`scanSlices`), so together the parts compare every pair, and a red part makes the night red.
+  similar-code-night:
+    name: Fallow similar code, part ${{ matrix.part }} of 8
+    needs: plan
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
+    runs-on: ubuntu-latest
+    # Twice what a part should take. A part that must embed many functions is slow once, and stopping it would leave
+    # its vectors unsaved and the night red.
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      FALLOW_TELEMETRY_DISABLED: "1"
+      FALLOW_UPDATE_CHECK: "off"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      # The plan derived again, when the plan job gave one.
+      - name: The plan holds this job's work
+        env:
+          BASE: HEAD^1
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: bun run beep ci plan --verify similar-code-review "$BASE"
+      - uses: actions/cache/restore@v6
+        id: model
+        with:
+          path: ~/.cache/fallow/similar-code/models
+          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+          restore-keys: fallow-similar-code-model-
+      - run: bunx fallow similar-code setup --local --yes
+      # One part saves the model for them all.
+      - uses: actions/cache/save@v6
+        if: ${{ matrix.part == 1 && steps.model.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' }}
+        with:
+          path: ~/.cache/fallow/similar-code/models
+          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+      # Main's newest vectors, not this part's from last night: the vectors are one file, so only one copy can be
+      # restored, and a day of merges changes many more functions than the few of a part's slices that main's scan
+      # leaves out at fallow's limit of 10,000 functions.
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}
+          restore-keys: |
+            fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
+            fallow-similar-code-vectors-
+      - name: Similar functions across the repository
+        run: bun run beep ci similar-code-full --part ${{ matrix.part }} "$RUNNER_TEMP/similar-code"
+      # Under a key of the part's own, with the prefix main's next push restores its newest vectors by, so the functions
+      # beyond the limit reach main's copy instead of being embedded every night.
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}-night-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Every candidate has a verdict
+        run: bun run beep ci similar-code "$RUNNER_TEMP/similar-code"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fallow-similar-code-night-${{ matrix.part }}
           path: ${{ runner.temp }}/similar-code/*.json
           if-no-files-found: warn
