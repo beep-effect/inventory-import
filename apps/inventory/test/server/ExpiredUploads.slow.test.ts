@@ -1,6 +1,7 @@
 /**
  * The batch that deletes an expired upload's rows, on a fresh local D1: it deletes the upload and its pieces in the
- * upload's own organization, leaves no Activity line, and handed the same event twice deletes once.
+ * upload's own organization, leaves the organization's other uploads and no Activity line, and handed the same event
+ * twice deletes once.
  *
  * @packageDocumentation
  */
@@ -35,7 +36,7 @@ const draftDatabase = DraftStoreD1.pipe(Layer.provide(SecureRandom.layerWebCrypt
 
 layer(draftDatabase, { timeout: "60 seconds" })("expired uploads on D1", (it) => {
   it.effect(
-    "deletes an expired upload and its pieces once, in its own organization, with no Activity line",
+    "deletes an expired upload and its pieces once, in its own organization, and leaves another upload there",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       SqlError.SqlError | S.SchemaError | StorageUnavailable,
@@ -44,27 +45,32 @@ layer(draftDatabase, { timeout: "60 seconds" })("expired uploads on D1", (it) =>
       const d1 = yield* DraftStore
       const sql = yield* SqlClient.SqlClient
       const id = yield* Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
+      const otherId = yield* Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
       const table = yield* stage(
         new File(["SKU,Name,Category,UOM,Unit Cost\nABC-1234,Bracket,components,EA,1.20"], fileName)
       )
       const { rows, ...head } = table
       const headJson = yield* StagedHeadJson.encodeEffect(StagedHead.make(head))
       const rowsJson = yield* StagedRow.Collection.FromJson.encodeEffect(rows)
-      const begin = Effect.gen(function* () {
+      const begin = Effect.fnUntraced(function* (uploadId: ImportId): Effect.fn.Return<void, SqlError.SqlError> {
         yield* sql`INSERT INTO importUpload
           (organizationId, id, actorId, actorName, requestKey, fileName, headJson, rowCount, chunkCount, createdAt)
-          VALUES (${org}, ${id}, ${dana}, 'Dana Whitfield', ${id}, ${fileName}, ${headJson}, 1, 1, ${at})`
+          VALUES (${org}, ${uploadId}, ${dana}, 'Dana Whitfield', ${uploadId}, ${fileName}, ${headJson}, 1, 1, ${at})`
         yield* sql`INSERT INTO importUploadChunk (organizationId, uploadId, seq, rowCount, rowsJson)
-          VALUES (${org}, ${id}, 0, 1, ${rowsJson})`
+          VALUES (${org}, ${uploadId}, 0, 1, ${rowsJson})`
       })
-      const stored = Effect.gen(function* () {
-        const uploads = yield* sql`SELECT id FROM importUpload WHERE organizationId = ${org} AND id = ${id}`
-        const pieces = yield* sql`SELECT seq FROM importUploadChunk WHERE organizationId = ${org} AND uploadId = ${id}`
+      const stored = Effect.fnUntraced(function* (
+        uploadId: ImportId
+      ): Effect.fn.Return<{ readonly uploads: number; readonly pieces: number }, SqlError.SqlError> {
+        const uploads = yield* sql`SELECT id FROM importUpload WHERE organizationId = ${org} AND id = ${uploadId}`
+        const pieces =
+          yield* sql`SELECT seq FROM importUploadChunk WHERE organizationId = ${org} AND uploadId = ${uploadId}`
         return { uploads: uploads.length, pieces: pieces.length }
       })
       const lines = sql`SELECT id FROM activity WHERE organizationId = ${org}`
       const place = InputPlace.make({ stream: `Upload/${id}`, seq: 2 })
-      yield* begin
+      yield* begin(id)
+      yield* begin(otherId)
       const linesBefore = yield* lines
 
       // The event names its organization: one that names another deletes nothing of this one.
@@ -73,19 +79,22 @@ layer(draftDatabase, { timeout: "60 seconds" })("expired uploads on D1", (it) =>
         uploadId: id,
         organizationId: otherOrg
       })
-      const seen1 = yield* stored
+      const seen1 = yield* stored(id)
       expect(seen1).toEqual({ uploads: 1, pieces: 1 })
 
       yield* d1.dropExpiredUpload({ place, uploadId: id, organizationId: org })
-      const seen2 = yield* stored
+      const seen2 = yield* stored(id)
       expect(seen2).toEqual({ uploads: 0, pieces: 0 })
+      // Another upload of the same organization is still on its way: it keeps its row and its piece.
+      const otherUpload = yield* stored(otherId)
+      expect(otherUpload).toEqual({ uploads: 1, pieces: 1 })
       const seen3 = yield* lines
       expect(seen3).toEqual(linesBefore)
 
       // The same event handed again deletes nothing: rows stored since under that id stay.
-      yield* begin
+      yield* begin(id)
       yield* d1.dropExpiredUpload({ place, uploadId: id, organizationId: org })
-      const seen4 = yield* stored
+      const seen4 = yield* stored(id)
       expect(seen4).toEqual({ uploads: 1, pieces: 1 })
     })
   )
