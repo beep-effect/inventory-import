@@ -1,8 +1,10 @@
 /**
- * Lists the confirmed imports and the values imports wrote from the same statements that list them for `ImportStore`:
- * `importDraft` joined to its last `importBatch` with the items counted from `item`, and at most 5,000 rows of
- * `importChange` joined to its draft and its confirm, newest first. An import those tables hold no confirm of is read
- * from the catalog model's `importBatchRow` and `importChangeRow` in the same statements (`internal/modelAlone.ts`).
+ * Lists the confirmed imports and the values imports wrote from today's tables: the statement `ImportStore`'s
+ * `listPast` runs, `importDraft` joined to its last `importBatch` with the items counted from `item`, and at most
+ * 5,000 rows of `importChange` joined to its draft and its confirm, newest first.
+ *
+ * An import those tables hold no confirm of is read from the catalog model's `importBatchRow` and `importChangeRow` in
+ * the same statements (`internal/modelAlone.ts`).
  *
  * @packageDocumentation
  */
