@@ -10,6 +10,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as Ref from "effect/Ref"
@@ -28,6 +29,7 @@ import type { CutOffConfirmsShape } from "@inventory/catalog-domain/Confirm/CutO
 import { CutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.port"
 import { CutOffConfirm } from "@inventory/catalog-domain/Confirm/values/CutOffConfirm.value"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { HostedModels } from "@inventory/model-app/Models"
 
@@ -75,7 +77,7 @@ layer(Layer.merge(Hosted, Stores))("the cut-off confirms on the model Worker's c
   )
 
   it.effect(
-    "goes on to the next one when a plan cannot be read",
+    "goes on to the next one when a plan cannot be read, and leaves no write of the organization's unended",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | StorageUnavailable, FinishingNeeds> {
       const found = [yield* cutOffAs(damaged), yield* cutOffAs(sound)]
       const waiting: CutOffConfirmsShape["waiting"] = () => Effect.succeed([])
@@ -90,12 +92,23 @@ layer(Layer.merge(Hosted, Stores))("the cut-off confirms on the model Worker's c
             : Effect.succeedNone
         )
       const plans = yield* ConfirmPlanStore
-      yield* finishCutOffConfirms().pipe(
+      // The organization's records keep the ticket of a write that dies, and a ticket kept blocks closing it.
+      const ended = yield* Ref.make<ReadonlyArray<boolean>>([])
+      const write: OrganizationRecordsShape["write"] = ({ run }) =>
+        run.pipe(
+          Effect.onExit((exit) => Ref.update(ended, A.append(Exit.isSuccess(exit)))),
+          Effect.asSome
+        )
+      const finished = yield* finishCutOffConfirms({ write }).pipe(
         Effect.provideService(CutOffConfirms, CutOffConfirms.of({ waiting, ofImport, before })),
         Effect.provideService(ConfirmPlanStore, ConfirmPlanStore.of(Struct.assign(plans, { get })))
       )
       const read = yield* Ref.get(asked)
       expect(read).toEqual([damaged, sound])
+      const writes = yield* Ref.get(ended)
+      expect(writes).toEqual([true, true])
+      // Neither had a plan to be finished from.
+      expect(finished).toBe(0)
     })
   )
 })

@@ -226,26 +226,36 @@ export const finishCutOffConfirms = Effect.fn("CutOffConfirms.finishAll")(functi
   const now = yield* DateTime.now
   const found = yield* cutOffs.before(DateTime.subtract(now, leftToItsRequest))
   // Whatever stops one, a store that is away or a record that cannot be read, is logged and costs the others nothing.
+  // Only what kind of thing it was is said: a defect can quote what is stored.
   const leftForNext = Effect.fnUntraced(function* ({
     cutOff,
-    why
+    errorType
   }: {
     readonly cutOff: CutOffConfirm
-    readonly why: unknown
+    readonly errorType: string
   }): Effect.fn.Return<boolean> {
-    yield* Effect.logWarning("A cut-off confirm could not be finished; the next run tries again", why).pipe(
-      Effect.annotateLogs({ "import.id": cutOff.importId, "domain.correlation_id": cutOff.confirm })
+    yield* Effect.logWarning("A cut-off confirm could not be finished; the next run tries again").pipe(
+      Effect.annotateLogs({
+        "import.id": cutOff.importId,
+        "domain.correlation_id": cutOff.confirm,
+        "error.type": errorType
+      })
     )
     return false
   })
   const finished = yield* Effect.forEach(
     found,
     (cutOff) =>
-      scheduledWrite({ records, organizationId: cutOff.organizationId, run: finishFound(cutOff) }).pipe(
+      scheduledWrite({
+        records,
+        organizationId: cutOff.organizationId,
+        // Caught inside the write: a run that dies keeps its writer's ticket, and a ticket kept blocks closing the
+        // organization.
+        run: finishFound(cutOff).pipe(Effect.catchDefect(() => leftForNext({ cutOff, errorType: "Defect" })))
+      }).pipe(
         // A closed organization has nothing left to finish.
         Effect.map(O.contains(true)),
-        Effect.catchTag("StorageUnavailable", (why) => leftForNext({ cutOff, why })),
-        Effect.catchDefect((why) => leftForNext({ cutOff, why }))
+        Effect.catchTag("StorageUnavailable", () => leftForNext({ cutOff, errorType: "StorageUnavailable" }))
       ),
     { concurrency: 1 }
   )
