@@ -53,7 +53,7 @@ const foldersIn = Effect.fnUntraced(function* (input: {
  * **Details**
  *
  * One that a link leads to is given once, by its real path. A configuration folder without projects is left out. A
- * listed folder never is, so one that is gone is still named as not read.
+ * listed folder never is, nor a link whose target is gone, so each is still named as not read.
  *
  * @see {@link unreadPlaces} for the places it does not know
  * @category programs
@@ -78,8 +78,13 @@ export const claudePlaces = Effect.fn("ThreadPlaces.claudePlaces")(function* (in
     (folder) =>
       fs.realPath(folder).pipe(
         Effect.map(A.of),
-        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed([])),
-        // One that is shut is kept, so that reading it says so.
+        // A link whose target is gone looks the same as no folder at all, and only its name in the folder around tells.
+        Effect.catchReason("PlatformError", "NotFound", () =>
+          Effect.map(fs.readDirectory(path.dirname(folder)), (names) =>
+            A.contains(names, path.basename(folder)) ? [folder] : []
+          )
+        ),
+        // One that is shut or gone is kept, so that reading it says so.
         Effect.orElseSucceed(() => [folder])
       ),
     { concurrency: 1 }
@@ -121,7 +126,7 @@ export interface UnreadPlace {
   readonly what: string
 }
 
-/** A session's own transcript, by a name that only a session has. */
+/** A session's own transcript, by the shape of its name. */
 const sessionFile = /\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl$/
 const sessionsIn = (files: ReadonlyArray<string>) =>
   A.filterMap(
@@ -129,13 +134,20 @@ const sessionsIn = (files: ReadonlyArray<string>) =>
     Filter.fromPredicateOption((file) => O.fromNullishOr(sessionFile.exec(file)?.[1]))
   )
 
+/** A Codex thread's file, with the folders of its day. */
+const codexFile = /(?:\/\d{4}\/\d{2}\/\d{2})?\/rollout-[^/]+\.jsonl$/
+
 /**
- * The folders of projects that hold a session's transcript and that nobody named, by the files on the machine.
+ * The folders that hold threads of Claude Code or Codex and that nobody named, by the files on the machine.
  *
  * **Details**
  *
  * A folder of projects is two above a transcript, whatever its name. How many of its sessions no place that was read
  * holds tells a copy from threads that are missing here.
+ *
+ * **Gotchas**
+ *
+ * A folder that holds sub-agents' files alone is not found.
  *
  * @category converting
  */
@@ -143,41 +155,47 @@ export const unnamedPlaces = (input: {
   readonly files: ReadonlyArray<string>
   /** The places that are read or already named as not read. */
   readonly named: ReadonlyArray<string>
-  /** The sessions that were read. */
+  /** The sessions whose own transcript was read. */
   readonly sessions: HashSet.HashSet<string>
 }): ReadonlyArray<UnreadPlace> => {
   const isNamed = (file: string) => A.some(input.named, (place) => Str.startsWith(`${place}/`)(file))
-  const transcripts = A.filter(input.files, (file) => sessionFile.test(file) && !isNamed(file))
-  const places = A.groupBy(transcripts, Str.replace(/\/[^/]+\/[^/]+$/, ""))
+  const unnamed = A.filter(input.files, (file) => !isNamed(file))
+  const places = A.groupBy(
+    A.filter(unnamed, (file) => sessionFile.test(file)),
+    Str.replace(/\/[^/]+\/[^/]+$/, "")
+  )
+  const codex = A.groupBy(
+    A.filter(unnamed, (file) => codexFile.test(file)),
+    Str.replace(codexFile, "")
+  )
   return pipe(
     A.map(R.toEntries(places), ([place, held]): UnreadPlace => {
       const sessions = HashSet.fromIterable(sessionsIn(held))
       const missing = sessions.pipe(HashSet.difference(input.sessions), HashSet.size)
       return { place, what: `${HashSet.size(sessions)} sessions, ${missing} of them in no place that was read` }
     }),
+    A.appendAll(A.map(R.keys(codex), (place): UnreadPlace => ({ place, what: "threads of Codex" }))),
     A.sort(Order.mapInput(Str.Order, ({ place }: UnreadPlace) => place))
   )
 }
 
 /**
- * The files that the machine's file index holds with a session's name, or none where it gives no answer.
- *
- * It is asked for a plain pattern, because it takes a minute of work for a regular expression.
+ * The files whose name the machine's file index holds, or nothing where it has none or gives no answer: it says both in
+ * one way. It is asked for a plain pattern, because it takes a minute of work for a regular expression.
  */
-const indexedSessions = (home: string) =>
-  runOutcomeReader({
-    program: "plocate",
-    cwd: home,
-    args: ["--existing", "*-????-????-????-????????????.jsonl"]
-  }).pipe(Effect.map(Str.split("\n")), Effect.option)
+const indexed = ({ home, name }: { readonly home: string; readonly name: string }) =>
+  runOutcomeReader({ program: "plocate", cwd: home, args: ["--existing", "--basename", name] }).pipe(
+    Effect.map(Str.split("\n")),
+    Effect.option
+  )
 
 /**
- * Name every place that holds threads and was not read: the other harnesses' own, and any other folder in which the
- * machine's file index knows a session's transcript.
+ * Name the places that hold threads and were not read: the other harnesses' own, any other folder in which the machine's
+ * file index knows a session's transcript, and each archive named like one of Claude Code's projects.
  *
  * **Gotchas**
  *
- * The index is as old as its last update and leaves some folders out, caches and temporary ones among them.
+ * The index is as old as its last update and leaves some folders out: caches, temporary ones and other disks among them.
  *
  * @see {@link claudePlaces} for the places to read
  * @category programs
@@ -186,6 +204,7 @@ export const unreadPlaces = Effect.fn("ThreadPlaces.unreadPlaces")(function* (in
   readonly home: string
   /** The folders of projects that were read, or that are named as not read already. */
   readonly projects: ReadonlyArray<string>
+  /** The sessions whose own transcript was read. */
   readonly sessions: HashSet.HashSet<string>
 }): Effect.fn.Return<
   { readonly places: ReadonlyArray<UnreadPlace>; readonly isIndexRead: boolean },
@@ -203,11 +222,21 @@ export const unreadPlaces = Effect.fn("ThreadPlaces.unreadPlaces")(function* (in
     ({ place }) => fs.exists(place).pipe(Effect.orElseSucceed(() => true)),
     { concurrency: 1 }
   )
-  const files = yield* indexedSessions(input.home)
+  const files = yield* indexed({ home: input.home, name: "*-????-????-????-????????????.jsonl" })
+  const archives = yield* indexed({ home: input.home, name: "*claude*projects*.tar*" })
   const unnamed = unnamedPlaces({
     files: O.getOrElse(files, A.empty<string>),
-    named: [...input.projects, ...A.map(others, ({ place }) => place)],
+    named: [
+      ...input.projects,
+      ...A.map(others, ({ place }) => place),
+      // T3 Code's samples of what was used have names like a session's, and they are no transcripts.
+      path.join(input.home, ".t3", "userdata", "usage")
+    ],
     sessions: input.sessions
   })
-  return { places: [...others, ...unnamed], isIndexRead: O.isSome(files) }
+  const packed = archives.pipe(
+    O.getOrElse(A.empty<string>),
+    A.map((place): UnreadPlace => ({ place, what: "an archive that may hold sessions" }))
+  )
+  return { places: [...others, ...unnamed, ...packed], isIndexRead: O.isSome(files) }
 })

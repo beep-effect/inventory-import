@@ -26,16 +26,18 @@ const one = "00000001-0000-4000-8000-000000000000"
 const two = "00000002-0000-4000-8000-000000000000"
 
 describe("the places that nobody named", () => {
-  it("are the folders two above a session's transcript, each with what is missing elsewhere", () => {
+  it("are the folders of Codex and those two above a session's transcript, each with what is missing elsewhere", () => {
     const found = unnamedPlaces({
       files: [
         `/kept/b/-x/${one}.jsonl`,
         `/kept/a/-x/${one}.jsonl`,
         `/kept/a/-y/${one}.jsonl`,
         `/kept/a/-y/${two}.jsonl`,
-        // No session has a name like these, or its children's.
+        // Codex keeps a folder for each day.
+        `/kept/codex/2031/01/02/rollout-2031-01-02T00-00-00-${one}.jsonl`,
+        `/kept/codex/2031/01/03/rollout-2031-01-03T00-00-00-${two}.jsonl`,
+        // No session has a name like these.
         "/kept/c/-x/notes.jsonl",
-        `/kept/d/-x/rollout-${one}.jsonl`,
         `/kept/e/-x/${one}/subagents/agent-1.jsonl`,
         ""
       ],
@@ -44,17 +46,18 @@ describe("the places that nobody named", () => {
     })
     deepStrictEqual(found, [
       { place: "/kept/a", what: "2 sessions, 1 of them in no place that was read" },
-      { place: "/kept/b", what: "1 sessions, 0 of them in no place that was read" }
+      { place: "/kept/b", what: "1 sessions, 0 of them in no place that was read" },
+      { place: "/kept/codex", what: "threads of Codex" }
     ])
   })
 
   it("leave out what is under a named place, and not a folder whose name only begins like one", () => {
     const found = unnamedPlaces({
-      files: [`/home/x/projects/-a/${one}.jsonl`, `/home/x/projects-old/-a/${one}.jsonl`],
-      named: ["/home/x/projects"],
+      files: [`/kept/projects/-a/${one}.jsonl`, `/kept/projects-old/-a/${one}.jsonl`],
+      named: ["/kept/projects"],
       sessions: HashSet.empty()
     })
-    deepStrictEqual(found, [{ place: "/home/x/projects-old", what: "1 sessions, 1 of them in no place that was read" }])
+    deepStrictEqual(found, [{ place: "/kept/projects-old", what: "1 sessions, 1 of them in no place that was read" }])
   })
 })
 
@@ -104,6 +107,10 @@ layer(NodeServices.layer)("the folders of projects on a machine", (it) => {
       yield* fs.writeFileString(at(".claude-settings"), "a file")
       yield* fs.symlink(at(".claude-b"), at(".claude-link"))
       yield* fs.symlink(at("copies"), at("copies-link"))
+      // Two links to a disk that is not there.
+      yield* fs.symlink("/nowhere/claude", at(".claude-c"))
+      yield* fs.makeDirectory(at(".claude-d"))
+      yield* fs.symlink("/nowhere/projects", at(".claude-d/projects"))
       const found = yield* claudePlaces({
         home: at(),
         listed: [at("copies-link"), at("gone"), at(".claude/projects")]
@@ -114,6 +121,8 @@ layer(NodeServices.layer)("the folders of projects on a machine", (it) => {
           [
             ".claude/projects",
             ".claude-b/projects",
+            ".claude-c/projects",
+            ".claude-d/projects",
             ".t3/userdata/claude-usage/me/projects",
             "chosen/projects",
             "copies",

@@ -13,9 +13,9 @@ import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
@@ -41,7 +41,7 @@ const why = PlacementRule.match({
   SharedServer: () => "to sort: it read mail or files of an unknown owner",
   FolderUnclear: () => "to sort: a tool was given what may be a client's folder",
   ClientNamed: () => "to sort: a listed name or folder was typed in it",
-  PartUnread: () => "to sort: a part of it could not be read",
+  PartUnread: () => "to sort: a part of it, or a place that may hold one, could not be read",
   ListedPrivate: () => "it ran in a folder listed private",
   OwnFolder: () => "it ran mostly in your folders",
   NoOwner: () => "it ran mostly in folders nobody is listed for"
@@ -98,9 +98,9 @@ const sayAll = (lines: ReadonlyArray<string>) =>
   Effect.forEach(lines, (line) => Console.log(line), { discard: true, concurrency: 1 })
 
 const placeRead = ({ folder, sessions }: PlaceRead): string =>
-  O.match(sessions, {
-    onNone: () => `Not read: ${folder}: it could not be listed`,
-    onSome: (count) => `Read: ${folder}: ${count} sessions`
+  Result.match(sessions, {
+    onFailure: (reason) => `Not read: ${folder}: ${reason}`,
+    onSuccess: (count) => `Read: ${folder}: ${count} sessions`
   })
 
 /**
@@ -111,8 +111,8 @@ const placeRead = ({ folder, sessions }: PlaceRead): string =>
 export const unreadLines = (found: Effect.Success<ReturnType<typeof unreadPlaces>>): ReadonlyArray<string> => [
   ...A.map(found.places, ({ place, what }) => `Not read: ${place}: ${what}`),
   found.isIndexRead
-    ? "The file index was asked for more places. It is as old as its last update and leaves out caches and temporary folders."
-    : "The file index gave no answer, so there may be places that nobody named."
+    ? "The file index was asked for more places. It is as old as its last update and leaves out caches, temporary folders and other disks."
+    : "The file index knew no session or gave no answer, so there may be places that nobody named."
 ]
 
 /**
@@ -153,7 +153,7 @@ export const ownersCommand = Command.make(
     )
     const isChosen = A.isReadonlyArrayNonEmpty(args.projects)
     const projects = isChosen ? args.projects : yield* claudePlaces({ home, listed: list.otherProjects })
-    const { parts, places, ...unread } = yield* readClaudeParts({ projects, list, home })
+    const { parts, places, transcripts, ...unread } = yield* readClaudeParts({ projects, list, home })
     const threads = placeThreads(parts)
     const now = yield* DateTime.now
     yield* Console.log(`${parts.length} sessions are ${threads.length} threads. Nothing was written or sent.`)
@@ -166,8 +166,7 @@ export const ownersCommand = Command.make(
     )
     yield* sayAll(A.map(places, placeRead))
     if (isChosen) return yield* Console.log("Only the folders given were read, and no others were looked for.")
-    const sessions = HashSet.fromIterable(A.map(parts, ({ session }) => session))
-    const others = yield* unreadPlaces({ home, projects, sessions })
+    const others = yield* unreadPlaces({ home, projects, sessions: transcripts })
     yield* sayAll(unreadLines(others))
   })
 ).pipe(

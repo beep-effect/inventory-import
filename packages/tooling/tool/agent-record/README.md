@@ -39,14 +39,22 @@ every configuration folder in the home (`~/.claude`, `~/.claude-*` and the one `
 account that T3 Code runs under (`~/.t3/userdata/claude-usage/*`). List any other, such as an older copy, by its absolute
 path under `otherProjects`. With `--projects` it reads the folders given and no others.
 
-Copies of one session in several places count once: its size is the longest copy's, and a sign of a client in any of them
-counts. After the counts it prints each place it read, with how many sessions have a file there, and each it did not:
+A session in several places counts once, and a sign of a client in any of its copies counts. Its size is the longest
+copy's where they have one path under their projects folders. Transcripts in the folders of two projects are added,
+because a session can go on in another one. After the counts it prints each place it read, with how many sessions have a
+file there, and each it did not:
 
-- a folder that could not be listed, a listed one that is gone among them;
+- a folder that could not be listed, a listed one that is gone, and one that is not the folder right around the projects'
+  own. What it holds may show a client in any session, so until it is read or taken off the list, every thread without
+  a client's file is to sort;
 - where Codex, T3 Code and other harnesses keep threads, because it reads Claude Code's alone;
-- any other folder in which the machine's file index (`plocate`) knows a session's transcript, with how many of its
-  sessions are in no place that was read. The index is as old as its last update and leaves out caches and temporary
-  folders, so a place there is missed. The report says when the index gave no answer.
+- any other folder in which the machine's file index (`plocate`) knows a transcript of Claude Code or Codex. For Claude
+  Code's it says how many sessions have their own transcript in no place that was read;
+- an archive with `claude` and `projects` in its name.
+
+The index is as old as its last update and leaves out caches, temporary folders and other disks, so a place there is
+missed. So is a folder that holds sub-agents' files alone, or an archive with another name. The report says when the index
+knew no session or gave no answer.
 
 These lines name folders, and a folder can name a client, so the report stays on the machine as the list does. The list,
 `~/.config/agent-record/owners.json`, names clients, so it stays on the machine and out of every repository. Each entry

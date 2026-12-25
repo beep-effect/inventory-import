@@ -16,6 +16,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -1231,8 +1232,8 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
         ["kept", "mine"]
       ])
       deepStrictEqual(places, [
-        { folder: projects, sessions: O.some(2) },
-        { folder: older, sessions: O.some(3) }
+        { folder: projects, sessions: Result.succeed(2) },
+        { folder: older, sessions: Result.succeed(3) }
       ])
     })
   )
@@ -1244,10 +1245,47 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* plant({ file: "-a/one.jsonl", records: [typed({ says: "go" })] })
       const { parts, places } = yield* readClaudeParts({ projects: [`${root}/gone`, projects], list, home })
       deepStrictEqual(places, [
-        { folder: `${root}/gone`, sessions: O.none() },
-        { folder: projects, sessions: O.some(1) }
+        { folder: `${root}/gone`, sessions: Result.fail("it could not be listed") },
+        { folder: projects, sessions: Result.succeed(1) }
       ])
-      deepStrictEqual(parts.length, 1)
+      // The folder that is gone may have shown a client in it.
+      deepStrictEqual(
+        A.map(parts, ({ signs }) => signs.doubts),
+        [["PartUnread"]]
+      )
+    })
+  )
+
+  it.effect(
+    "reads no folder that stands further out or further in than the projects do",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const path = yield* Path.Path
+      const { root, projects, plant } = yield* makePlaces()
+      yield* plant({ file: "-a/00000001-0000-4000-8000-000000000000.jsonl", records: [typed({ says: "go" })] })
+      yield* plant({ file: "-b/one/subagents/agent-1.jsonl", records: [typed({ says: "go" })] })
+      const further = [root, path.join(projects, "-a"), path.join(projects, "-b")]
+      const { parts, places } = yield* readClaudeParts({ projects: further, list, home })
+      deepStrictEqual(parts, [])
+      deepStrictEqual(
+        places,
+        A.map(further, (folder) => ({
+          folder,
+          sessions: Result.fail("it is not the folder right around the projects' own, so name that one")
+        }))
+      )
+    })
+  )
+
+  it.effect(
+    "counts a line that could not be read once for all the copies of its file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { root, projects, write } = yield* makePlaces()
+      yield* write({ file: "-a/one.jsonl", lines: "{ cut off\n" })
+      yield* fs.copy(projects, path.join(root, "older"))
+      const { unreadLines } = yield* readClaudeParts({ projects: [projects, path.join(root, "older")], list, home })
+      deepStrictEqual(unreadLines, 1)
     })
   )
 })

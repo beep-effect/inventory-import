@@ -92,10 +92,13 @@ const makeHome = Effect.fnUntraced(function* (
     run: Effect.fnUntraced(function* (
       args: ReadonlyArray<string>
     ): Effect.fn.Return<ReadonlyArray<string>, Fails, Needs> {
+      // The tests of a layer share one console.
+      const before = yield* TestConsole.logLines
       yield* Command.runWith(ownersCommand, { version: "0.0.0" })(args).pipe(
         Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: home }))
       )
-      return yield* Effect.map(TestConsole.logLines, A.filter(P.isString))
+      const after = yield* TestConsole.logLines
+      return A.filter(A.drop(after, before.length), P.isString)
     })
   }
 })
@@ -105,13 +108,22 @@ const startedBy = (id: string | null) => ({ type: "derived-from", sessions: [{ i
 const sizeOf = (files: number) => Str.padStart(12)(ByteSize.format(ByteSize.bytes(files * size)))
 const legend = "Active: a line was added in the last twelve hours. As starter: it follows the thread that started it."
 
-/** Stand in for the machine's file index, which knows these files. Every other program fails. */
-const indexOf = (files: ReadonlyArray<string>) =>
+/** Stand in for the machine's file index, which knows these files and archives. Every other program fails. */
+const indexOf = ({
+  files,
+  archives
+}: {
+  readonly files: ReadonlyArray<string>
+  readonly archives: ReadonlyArray<string>
+}) =>
   Effect.provideService(
     ChildProcessSpawner.ChildProcessSpawner,
     scriptedSpawner(
       answerOf({
-        exact: { "plocate --existing *-????-????-????-????????????.jsonl": A.join(files, "\n") },
+        exact: {
+          "plocate --existing --basename *-????-????-????-????????????.jsonl": A.join(files, "\n"),
+          "plocate --existing --basename *claude*projects*.tar*": A.join(archives, "\n")
+        },
         prefixes: []
       })
     )
@@ -144,7 +156,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
       // One that nobody gave.
       yield* plant({ file: ".claude/projects/-a/session-six.jsonl", hours: 13, records: [ran(work)] })
 
-      const printed = yield* run(["--projects", at("first"), "--projects", at("second"), "--projects", at("gone")])
+      const printed = yield* run(["--projects", at("first"), "--projects", at("second")])
       deepStrictEqual(printed, [
         "5 sessions are 4 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
@@ -155,7 +167,6 @@ layer(NodeServices.layer)("agents owners", (it) => {
         legend,
         `Read: ${at("first")}: 4 sessions`,
         `Read: ${at("second")}: 2 sessions`,
-        `Not read: ${at("gone")}: it could not be listed`,
         "Only the folders given were read, and no others were looked for."
       ])
     })
@@ -165,7 +176,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
     "reads every place it finds, once each, and names each that holds threads and was not read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
-      const { work, at, plant, run } = yield* makeHome({ otherProjects: ["copies", "gone"] })
+      const { work, at, plant, run } = yield* makeHome({ otherProjects: ["copies"] })
       const account = ".t3/userdata/claude-usage/second/projects"
       yield* plant({ file: `.claude/projects/-a/${sessionFile(1)}`, hours: 13, records: [ran(work)] })
       yield* plant({ file: `.claude-old/projects/-a/${sessionFile(2)}`, hours: 13, records: [ran(work)] })
@@ -176,12 +187,17 @@ layer(NodeServices.layer)("agents owners", (it) => {
       yield* fs.makeDirectory(at(".codex/sessions"), { recursive: true })
 
       const printed = yield* run([]).pipe(
-        indexOf([
-          at(".claude/projects/-a", sessionFile(1)),
-          at(".codex/sessions/-a", sessionFile(5)),
-          at("kept/claude/-a", sessionFile(1)),
-          at("kept/claude/-b", sessionFile(6))
-        ])
+        indexOf({
+          files: [
+            at(".claude/projects/-a", sessionFile(1)),
+            at(".codex/sessions/-a", sessionFile(5)),
+            at("kept/claude/-a", sessionFile(1)),
+            at("kept/claude/-b", sessionFile(6)),
+            // T3 Code's samples of what was used, which are no transcripts.
+            at(".t3/userdata/usage/codex-samples/one", sessionFile(7))
+          ],
+          archives: [at("kept/claude-projects-1.tar.zst")]
+        })
       )
       deepStrictEqual(printed, [
         "4 sessions are 4 threads. Nothing was written or sent.",
@@ -193,10 +209,10 @@ layer(NodeServices.layer)("agents owners", (it) => {
         `Read: ${at(".claude-old/projects")}: 1 sessions`,
         `Read: ${at(account)}: 1 sessions`,
         `Read: ${at("copies")}: 1 sessions`,
-        `Not read: ${at("gone")}: it could not be listed`,
         `Not read: ${at(".codex/sessions")}: threads of Codex`,
         `Not read: ${at("kept/claude")}: 2 sessions, 1 of them in no place that was read`,
-        "The file index was asked for more places. It is as old as its last update and leaves out caches and temporary folders."
+        `Not read: ${at("kept/claude-projects-1.tar.zst")}: an archive that may hold sessions`,
+        "The file index was asked for more places. It is as old as its last update and leaves out caches, temporary folders and other disks."
       ])
     })
   )
@@ -209,8 +225,41 @@ layer(NodeServices.layer)("agents owners", (it) => {
       const printed = yield* noIndex(run([]))
       deepStrictEqual(
         A.last(printed),
-        O.some("The file index gave no answer, so there may be places that nobody named.")
+        O.some("The file index knew no session or gave no answer, so there may be places that nobody named.")
       )
+    })
+  )
+
+  it.effect(
+    "keeps every thread without a client's file to sort while a listed place is not read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { work, at, plant, run } = yield* makeHome({ otherProjects: ["gone"] })
+      yield* plant({ file: `.claude/projects/-a/${sessionFile(1)}`, hours: 13, records: [ran(work)] })
+      yield* plant({ file: `.claude/projects/-a/${sessionFile(2)}`, hours: 13, records: [ran(at("acme"))] })
+      const printed = yield* noIndex(run([]))
+      deepStrictEqual(A.take(printed, 7), [
+        "2 sessions are 2 threads. Nothing was written or sent.",
+        "Store                    Threads        Size  Active   As starter  Why",
+        `client-acme                    1${sizeOf(1)}       0            0  it ran in the client's folder or opened its files`,
+        `private                        1${sizeOf(1)}       0            0  to sort: a part of it, or a place that may hold one, could not be read`,
+        "Could not be read: 0 files, 0 lines and 0 repositories.",
+        legend,
+        `Read: ${at(".claude/projects")}: 2 sessions`
+      ])
+      deepStrictEqual(A.get(printed, 7), O.some(`Not read: ${at("gone")}: it could not be listed`))
+    })
+  )
+
+  it.effect(
+    "tells a session's own transcript apart from its sub-agents' when it says what is missing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { work, at, plant, run } = yield* makeHome()
+      const session = Str.replace(/\.jsonl$/, "")(sessionFile(1))
+      yield* plant({ file: `.claude/projects/-a/${session}/subagents/agent-1.jsonl`, hours: 13, records: [ran(work)] })
+      const printed = yield* run([]).pipe(indexOf({ files: [at("kept/-a", sessionFile(1))], archives: [] }))
+      deepStrictEqual(A.filter(printed, Str.startsWith("Not read")), [
+        `Not read: ${at("kept")}: 1 sessions, 1 of them in no place that was read`
+      ])
     })
   )
 })
