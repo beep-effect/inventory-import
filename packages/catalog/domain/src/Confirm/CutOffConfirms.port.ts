@@ -38,8 +38,14 @@ export interface CutOffConfirmsShape {
     readonly organizationId: OrganizationId
     readonly importId: ImportId
   }) => Effect.Effect<O.Option<CutOffConfirm>, StorageUnavailable>
-  /** The cut-off confirms of every organization recorded at or before `at`, newest first, one bounded page. */
-  readonly before: (at: DateTime.Utc) => Effect.Effect<ReadonlyArray<CutOffConfirm>, StorageUnavailable>
+  /** How many cut-off confirms of every organization were recorded at or before `at`. */
+  readonly countBefore: (at: DateTime.Utc) => Effect.Effect<number, StorageUnavailable>
+  /** Those confirms, the longest waiting first: at most `take` of them, after the first `skip`. */
+  readonly before: (asked: {
+    readonly at: DateTime.Utc
+    readonly skip: number
+    readonly take: number
+  }) => Effect.Effect<ReadonlyArray<CutOffConfirm>, StorageUnavailable>
 }
 
 /**

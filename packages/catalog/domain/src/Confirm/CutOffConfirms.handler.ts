@@ -11,6 +11,7 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -52,6 +53,12 @@ import type { StagedReplacement } from "./values/StagedReplacement.value.ts"
  * this is said to the person; one finished sooner looks like any other.
  */
 const leftToItsRequest = { minutes: 1 } as const
+
+/** How long a confirm may wait to be finished before the log says it as an error, for an operator to look at. */
+const longestWait = { hours: 1 } as const
+
+/** The most cut-off confirms one run of the schedule tries. */
+const mostInOneRun = 100
 
 type ToFinish = {
   readonly cutOff: CutOffConfirm
@@ -265,12 +272,73 @@ const finishFound = Effect.fnUntraced(function* (
   return yield* finishCutOffConfirm({ cutOff, staged: staged.value })
 })
 
+// How many of the `waiting` confirms this run passes over. Of more than one run can try, each minute's run takes the next
+// hundred and then starts again, so confirms that fail every time never keep the others from being tried.
+const passedOver = ({ now, waiting }: { readonly now: DateTime.Utc; readonly waiting: number }): number => {
+  const minute = now.pipe(DateTime.startOf("day"), DateTime.distance(now), Duration.toMinutes, Math.floor)
+  return (minute % Math.ceil(waiting / mostInOneRun)) * mostInOneRun
+}
+
+// Whatever stops one, a store that is away or a record that cannot be read, is logged and costs the others nothing.
+// Only what kind of thing it was is said: a defect can quote what is stored.
+const leftForNext = Effect.fnUntraced(function* ({
+  cutOff,
+  errorType
+}: {
+  readonly cutOff: CutOffConfirm
+  readonly errorType: string
+}): Effect.fn.Return<boolean> {
+  yield* Effect.logWarning("A cut-off confirm could not be finished; the next run tries again").pipe(
+    Effect.annotateLogs({
+      "import.id": cutOff.importId,
+      "domain.correlation_id": cutOff.confirm,
+      "error.type": errorType
+    })
+  )
+  return false
+})
+
+// One confirm tried by a run at `now`: whether it is finished. The person is told that an import waiting this long is a
+// problem on our side that is being worked on, so the log says it as an error, in the same words each time.
+// decision: 2026-12-25-an-import-unfinished-for-an-hour-says-it-cannot-be-taken-back-yet
+const triedAt = Effect.fnUntraced(function* ({
+  cutOff,
+  now,
+  records
+}: {
+  readonly cutOff: CutOffConfirm
+  readonly now: DateTime.Utc
+  readonly records: Pick<OrganizationRecordsShape, "write"> | undefined
+}): Effect.fn.Return<boolean, never, FinishingNeeds> {
+  const tried = yield* scheduledWrite({
+    records,
+    organizationId: cutOff.organizationId,
+    // Caught inside the write: a run that dies keeps its writer's ticket, and a ticket kept blocks closing the
+    // organization.
+    run: finishFound(cutOff).pipe(Effect.catchDefect(() => leftForNext({ cutOff, errorType: "Defect" })))
+  }).pipe(
+    Effect.catchTag("StorageUnavailable", () => Effect.asSome(leftForNext({ cutOff, errorType: "StorageUnavailable" })))
+  )
+  // A closed organization has nothing left to finish, and answers none.
+  if (O.contains(tried, false) && DateTime.isGreaterThan(now, DateTime.add(cutOff.confirmedAt, longestWait))) {
+    yield* Effect.logError("A confirm the catalog's model took has waited more than an hour to be finished").pipe(
+      Effect.annotateLogs({ "import.id": cutOff.importId, "domain.correlation_id": cutOff.confirm })
+    )
+  }
+  return O.contains(tried, true)
+})
+
 /**
  * Finish every confirm cut off at least a minute ago, in every organization, and answer how many were.
  *
  * **When to use**
  *
  * On a schedule, so a confirm is finished with no page open. A read of the import finishes its own sooner.
+ *
+ * **Details**
+ *
+ * One run tries at most a hundred, the longest waiting first; of more, the runs of the following minutes take the rest
+ * in turn. One still not finished an hour after it was confirmed is said as an error at each try.
  *
  * @category programs
  */
@@ -279,40 +347,10 @@ export const finishCutOffConfirms = Effect.fn("CutOffConfirms.finishAll")(functi
 ): Effect.fn.Return<number, StorageUnavailable, CutOffConfirms | FinishingNeeds> {
   const cutOffs = yield* CutOffConfirms
   const now = yield* DateTime.now
-  const found = yield* cutOffs.before(DateTime.subtract(now, leftToItsRequest))
-  // Whatever stops one, a store that is away or a record that cannot be read, is logged and costs the others nothing.
-  // Only what kind of thing it was is said: a defect can quote what is stored.
-  const leftForNext = Effect.fnUntraced(function* ({
-    cutOff,
-    errorType
-  }: {
-    readonly cutOff: CutOffConfirm
-    readonly errorType: string
-  }): Effect.fn.Return<boolean> {
-    yield* Effect.logWarning("A cut-off confirm could not be finished; the next run tries again").pipe(
-      Effect.annotateLogs({
-        "import.id": cutOff.importId,
-        "domain.correlation_id": cutOff.confirm,
-        "error.type": errorType
-      })
-    )
-    return false
-  })
-  const finished = yield* Effect.forEach(
-    found,
-    (cutOff) =>
-      scheduledWrite({
-        records,
-        organizationId: cutOff.organizationId,
-        // Caught inside the write: a run that dies keeps its writer's ticket, and a ticket kept blocks closing the
-        // organization.
-        run: finishFound(cutOff).pipe(Effect.catchDefect(() => leftForNext({ cutOff, errorType: "Defect" })))
-      }).pipe(
-        // A closed organization has nothing left to finish.
-        Effect.map(O.contains(true)),
-        Effect.catchTag("StorageUnavailable", () => leftForNext({ cutOff, errorType: "StorageUnavailable" }))
-      ),
-    { concurrency: 1 }
-  )
+  const at = DateTime.subtract(now, leftToItsRequest)
+  const waiting = yield* cutOffs.countBefore(at)
+  if (waiting === 0) return 0
+  const found = yield* cutOffs.before({ at, skip: passedOver({ now, waiting }), take: mostInOneRun })
+  const finished = yield* Effect.forEach(found, (cutOff) => triedAt({ cutOff, now, records }), { concurrency: 1 })
   return A.filter(finished, (one) => one).length
 })

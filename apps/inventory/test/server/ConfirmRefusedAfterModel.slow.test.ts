@@ -782,8 +782,8 @@ layer(Scheduled, { timeout: "60 seconds" })(
         yield* closed.batchesConfirmed.open
         const cutOffs = yield* CutOffConfirms
         yield* DateTime.now.pipe(
-          Effect.flatMap(cutOffs.before),
-          Effect.repeat({ until: A.isReadonlyArrayNonEmpty, times: 200 }),
+          Effect.flatMap(cutOffs.countBefore),
+          Effect.repeat({ until: Num.isGreaterThan(0), times: 200 }),
           whileDelivering
         )
         const early = yield* finishCutOffConfirms()
