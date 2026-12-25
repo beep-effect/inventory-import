@@ -263,14 +263,15 @@ export const importsEndpoints = Effect.gen(function* () {
     })
   )
 
-  // A confirm or take-back that fails on our side leaves its audit line ("ImportFailed"), so the
-  // person and their colleagues see in Activity that it was tried and that nothing changed. A defect does, and so does
-  // the records not being reached (`StorageUnavailable`), which was a defect until it was typed: the other typed
-  // failures are refusals the person reads (not allowed, the import gone or no longer open, busy, a row the review
-  // refused, a draft moved on) and leave nothing, as before, and an interrupt is not a failure. The line is
-  // written after the failed write and on its own, so the write's rollback cannot take it along, and the store writes
-  // it only while nothing the attempt sent is stored. The failure goes on to the person and to the log as it was:
-  // the line never replaces it, and a line that cannot be written is logged at Warn and let go.
+  // A take-back that fails on our side leaves its audit line ("ImportFailed"), so the person and their colleagues see
+  // in Activity that it was tried and that nothing changed. So does a confirm where no model runs; where one does, only
+  // a confirm the model is known not to hold leaves it, and none is left when that cannot be read (`finishedOrFailed`).
+  // Failing on our side is a defect, or the records not being reached (`StorageUnavailable`), which was a defect until
+  // it was typed: the other typed failures are refusals the person reads (not allowed, the import gone or no longer
+  // open, busy, a row the review refused, a draft moved on) and leave nothing, and an interrupt is not a failure. The
+  // line is written after the failed write and on its own, so the write's rollback cannot take it along, and the store
+  // writes it only while nothing the attempt sent is stored. The failure goes on to the person and to the log as it
+  // was: the line never replaces it, and a line that cannot be written is logged at Warn and let go.
   const failedOnOurSide = <E>(cause: Cause.Cause<E>): boolean =>
     Cause.hasDies(cause) || cause.pipe(Cause.findErrorOption, O.exists(StorageUnavailable.is))
   /** Whether today's tables refused a write because the draft, or a stored item it was compared with, moved. */
@@ -685,20 +686,40 @@ export const importsEndpoints = Effect.gen(function* () {
   // waits and the model cannot be read, nobody knows which of the two it is: the request fails, to be tried again, and
   // the draft is not answered as open. A reopened draft still carries the stamp of the confirm before, which is not
   // this one's.
+  const heldOf = ({
+    actor,
+    draft
+  }: {
+    readonly actor: Member
+    readonly draft: Draft
+  }): Effect.Effect<ConfirmHeld, StorageUnavailable> =>
+    O.isNone(commands) || !DraftStatus.is.Open(draft.status)
+      ? Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
+      : commands.value.heldConfirm({ importId: draft.id, organizationId: actor.organizationId })
+  const finishedAs = Effect.fn("imports.finishCutOffConfirm")(function* ({
+    actor,
+    draft,
+    held
+  }: {
+    readonly actor: Member
+    readonly draft: Draft
+    readonly held: ConfirmHeld
+  }): Effect.fn.Return<Draft, ImportNotFound | StorageUnavailable> {
+    if (ConfirmHeld.guards.NotHeld(held)) return draft
+    if (ConfirmHeld.guards.CutOff(held) && (yield* finishedNow(held))) return yield* find(actor, draft.id)
+    return Struct.assign(draft, { status: DraftStatus.Enum.Imported, confirmed: O.none() })
+  })
   const confirmFinished: {
     (draft: Draft): (actor: Member) => Effect.Effect<Draft, ImportNotFound | StorageUnavailable>
     (actor: Member, draft: Draft): Effect.Effect<Draft, ImportNotFound | StorageUnavailable>
   } = dual(
     2,
-    Effect.fn("imports.finishCutOffConfirm")(function* (
+    Effect.fnUntraced(function* (
       actor: Member,
       draft: Draft
     ): Effect.fn.Return<Draft, ImportNotFound | StorageUnavailable> {
-      if (O.isNone(commands) || !DraftStatus.is.Open(draft.status)) return draft
-      const held = yield* commands.value.heldConfirm({ importId: draft.id, organizationId: actor.organizationId })
-      if (ConfirmHeld.guards.NotHeld(held)) return draft
-      if (ConfirmHeld.guards.CutOff(held) && (yield* finishedNow(held))) return yield* find(actor, draft.id)
-      return Struct.assign(draft, { status: DraftStatus.Enum.Imported, confirmed: O.none() })
+      const held = yield* heldOf({ actor, draft })
+      return yield* finishedAs({ actor, draft, held })
     })
   )
 
@@ -772,7 +793,7 @@ export const importsEndpoints = Effect.gen(function* () {
         itemsChanged: itemsChangedFailure({ rows: current.rows, storedItems }),
         reviewed
       })
-      // Kept before it is sent: a write that dies leaves its line only while no confirm this request sent is stored.
+      // Kept before it is sent: from here on the model may hold this press, so a refusal by today's tables is asked about.
       yield* Ref.update(tried, A.append(confirmId))
       const written = comparedNow({
         importId: draft.id,
@@ -1174,6 +1195,17 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* changed((yield* find(actor, params.id)).revision)
   }, Span.outcome())
 
+  // Whether the model holds a confirm of a draft in the list. Where that cannot be read, the draft is listed as it is
+  // stored, so one import never hides the others: opening it asks again, and fails there while nobody can tell.
+  const heldInList = (input: { readonly actor: Member; readonly draft: Draft }): Effect.Effect<ConfirmHeld> =>
+    heldOf(input).pipe(
+      Effect.catchTag("StorageUnavailable", () =>
+        Effect.logWarning(
+          "Whether an open import's confirm stands could not be read: it is listed as it is stored"
+        ).pipe(Effect.annotateLogs("import.id", input.draft.id), Effect.as(ConfirmHeld.cases.NotHeld.make({})))
+      )
+    )
+
   // Any member may read the list. Each view runs the full review of its file, which is why only the newest
   // `openImportsShown` are sent and the rest are counted.
   const open = Effect.fn("imports.open")(function* (): Effect.fn.Return<OpenImports, StorageUnavailable, CurrentActor> {
@@ -1189,7 +1221,8 @@ export const importsEndpoints = Effect.gen(function* () {
     const asTheyStand = yield* Effect.forEach(
       drafts,
       (draft) =>
-        confirmFinished(actor, draft).pipe(
+        heldInList({ actor, draft }).pipe(
+          Effect.flatMap((held) => finishedAs({ actor, draft, held })),
           Effect.asSome,
           Effect.catchTag("ImportNotFound", () => Effect.succeedNone)
         ),
@@ -1237,8 +1270,9 @@ export const importsEndpoints = Effect.gen(function* () {
   )
 
   // The import as a press the model took leaves it, asked after the press's own request failed: closed by that press
-  // where only the answer was lost, else finished now from the plan the model took, or answered as being written. None
-  // where the model holds no confirm of it: nothing of the press was written. Where that cannot be told, the request
+  // where only the answer was lost, else finished now from the plan the model took, or answered as being written. Another
+  // reader may finish it between the two reads, which leaves nothing to finish here, so one still open is read once more.
+  // None where the model holds no confirm of it: nothing of the press was written. Where that cannot be told, the request
   // fails as a read that did not go through, and never says that nothing was saved.
   const standingAfterFailure = Effect.fnUntraced(
     function* ({
@@ -1252,8 +1286,13 @@ export const importsEndpoints = Effect.gen(function* () {
     }): Effect.fn.Return<O.Option<Draft>, ImportNotFound | StorageUnavailable> {
       const found = yield* find(actor, id)
       if (yield* confirmedBy(actor, found, commandId)) return O.some(found)
+      // Closed by another press.
+      if (!DraftStatus.is.Open(found.status)) return O.none()
       const finished = yield* confirmFinished(actor, found)
-      return DraftStatus.is.Open(found.status) && !DraftStatus.is.Open(finished.status) ? O.some(finished) : O.none()
+      if (!DraftStatus.is.Open(finished.status)) return O.some(finished)
+      const again = yield* find(actor, id)
+      const ours = yield* confirmedBy(actor, again, commandId)
+      return ours ? O.some(again) : O.none()
     },
     Effect.catchDefect(() =>
       Effect.logWarning("Whether a failed confirm was taken by the catalog's model could not be read").pipe(
@@ -1311,17 +1350,14 @@ export const importsEndpoints = Effect.gen(function* () {
     const stamp = stampFor((yield* ReaderLocale).reader.tag)
     const tried = yield* Ref.make<ReadonlyArray<ConfirmId>>([])
     // The line carries the press's id as its own, so a later press can know this one failed and nothing of it was
-    // written.
+    // written. It names the press also where this request never came to write it: another reader may have finished it.
     const failedConfirm = (line: Activity): Effect.Effect<FailedWrite> =>
-      tried.pipe(
-        Ref.get,
-        Effect.map((confirms) =>
-          FailedWrite.cases.Confirm.make({
-            draft: params.id,
-            confirms,
-            line: Activity.make(Struct.assign(line, { id: ActivityId.make(payload.commandId) }))
-          })
-        )
+      Effect.succeed(
+        FailedWrite.cases.Confirm.make({
+          draft: params.id,
+          confirms: [payload.commandId],
+          line: Activity.make(Struct.assign(line, { id: ActivityId.make(payload.commandId) }))
+        })
       )
     const press = { importId: params.id, actor, commandId: payload.commandId, seen: payload.seen, shown: payload.shown }
     if (O.isNone(commands)) {

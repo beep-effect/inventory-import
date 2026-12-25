@@ -22,7 +22,7 @@ class ConfirmFailed extends S.Opaque<ConfirmFailed, { readonly brand: unique sym
     confirms: S.Array(ConfirmId).pipe(
       S.annotateKey({
         description:
-          "The confirms the request sent to be written, one per try; none when it died before it sent one. The line is written only while none of them is stored"
+          "The confirms the request was made for, whether or not it came to write them. The line is written only while none of them is stored"
       })
     ),
     line: Activity.pipe(

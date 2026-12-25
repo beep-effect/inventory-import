@@ -17,6 +17,7 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
@@ -35,7 +36,7 @@ import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values
 import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type { ImportView, OpenImports } from "@inventory/catalog-contract/Import/Import.read"
 import { pastImportsShown } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportKept, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import {
@@ -1167,9 +1168,13 @@ const takingEveryPress = ImportCommands.of({
 // decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
 describe("a confirm that failed on our side", () => {
   /** Marcus's press on a new import whose answer from the model is lost, the model then answering `heldConfirm` so. */
-  const pressedAndLost = Effect.fnUntraced(function* (
-    heldConfirm: ImportCommandsShape["heldConfirm"]
-  ): Effect.fn.Return<
+  const pressedAndLost = Effect.fnUntraced(function* ({
+    heldConfirm,
+    payload
+  }: {
+    readonly heldConfirm: ImportCommandsShape["heldConfirm"]
+    readonly payload: ConfirmRequest
+  }): Effect.fn.Return<
     ImportView,
     Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>,
     Effect.Services<typeof importsEndpoints>
@@ -1178,9 +1183,15 @@ describe("a confirm that failed on our side", () => {
     const confirm: ImportCommandsShape["confirm"] = () => Effect.fail(StorageUnavailable.make({ during: "Write" }))
     const model = ImportCommands.of(Struct.assign(takingEveryPress, { confirm, heldConfirm }))
     const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, model))
-    return yield* imports
-      .commit({ params: { id: view.id }, payload: ConfirmRequest.make(confirmPress()) })
-      .pipe(as(marcus))
+    return yield* imports.commit({ params: { id: view.id }, payload }).pipe(as(marcus))
+  })
+
+  /** Writes the press `payload` of an import as another request does, which finishes it while the press is still out. */
+  const writtenElsewhere = Effect.fnUntraced(function* (
+    payload: ConfirmRequest
+  ): Effect.fn.Return<(id: ImportId) => Effect.Effect<ImportView>, never, Effect.Services<typeof importsEndpoints>> {
+    const other = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, takingEveryPress))
+    return (id) => other.commit({ params: { id }, payload }).pipe(as(marcus), Effect.orDie)
   })
 
   layer(App, { buildPerTest: true })("the model's answer to the press lost", (it) => {
@@ -1191,7 +1202,10 @@ describe("a confirm that failed on our side", () => {
         Effect.Error<ReturnType<typeof pressedAndLost>>,
         Effect.Services<ReturnType<typeof pressedAndLost>> | CatalogMemoryRef
       > {
-        const answered = yield* pressedAndLost(() => Effect.succeed(ConfirmHeld.cases.Writing.make({})))
+        const answered = yield* pressedAndLost({
+          heldConfirm: () => Effect.succeed(ConfirmHeld.cases.Writing.make({})),
+          payload: ConfirmRequest.make(confirmPress())
+        })
         expect([answered.status, O.isNone(answered.result)]).toEqual(["Imported", true])
         const failed = yield* said("failed")
         expect(failed).toEqual([])
@@ -1205,9 +1219,10 @@ describe("a confirm that failed on our side", () => {
         ImportView,
         Effect.Services<ReturnType<typeof pressedAndLost>> | CatalogMemoryRef
       > {
-        const refused = yield* pressedAndLost(() => Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))).pipe(
-          Effect.flip
-        )
+        const refused = yield* pressedAndLost({
+          heldConfirm: noneHeld,
+          payload: ConfirmRequest.make(confirmPress())
+        }).pipe(Effect.flip)
         expect(refused).toEqual(StorageUnavailable.make({ during: "Write" }))
         const failed = yield* said("failed")
         expect(failed).toEqual(["Marcus Oyelaran: Import failed, nothing was written: five.csv"])
@@ -1221,12 +1236,90 @@ describe("a confirm that failed on our side", () => {
         ImportView,
         Effect.Services<ReturnType<typeof pressedAndLost>> | CatalogMemoryRef
       > {
-        const refused = yield* pressedAndLost(() => Effect.fail(StorageUnavailable.make({ during: "Read" }))).pipe(
-          Effect.flip
-        )
+        const refused = yield* pressedAndLost({
+          heldConfirm: () => Effect.fail(StorageUnavailable.make({ during: "Read" })),
+          payload: ConfirmRequest.make(confirmPress())
+        }).pipe(Effect.flip)
         expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
         const failed = yield* said("failed")
         expect(failed).toEqual([])
+      })
+    )
+
+    it.effect(
+      "is answered as imported when another reader finishes it while this request asks",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Effect.Error<ReturnType<typeof pressedAndLost>>,
+        Effect.Services<ReturnType<typeof pressedAndLost>> | CatalogMemoryRef
+      > {
+        const payload = ConfirmRequest.make(confirmPress())
+        const write = yield* writtenElsewhere(payload)
+        const answered = yield* pressedAndLost({
+          // Written after this request read the import as open, so nothing is held by the time the model answers.
+          heldConfirm: ({ importId }) => Effect.as(write(importId), ConfirmHeld.cases.NotHeld.make({})),
+          payload
+        })
+        expect([answered.status, O.isSome(answered.result)]).toEqual(["Imported", true])
+        const failed = yield* said("failed")
+        expect(failed).toEqual([])
+      })
+    )
+
+    it.effect(
+      "leaves no line saying it failed when another reader finishes it right before the line is written",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        ImportView,
+        Effect.Services<ReturnType<typeof pressedAndLost>> | CatalogMemoryRef
+      > {
+        const payload = ConfirmRequest.make(confirmPress())
+        const write = yield* writtenElsewhere(payload)
+        const inner = yield* ImportStore
+        const failed: ImportStoreShape["failed"] = (line) => Effect.andThen(write(line.draft), inner.failed(line))
+        yield* pressedAndLost({ heldConfirm: noneHeld, payload }).pipe(
+          Effect.provideService(ImportStore, ImportStore.of({ ...inner, failed })),
+          Effect.flip
+        )
+        const imported = yield* said("Imported items")
+        const failures = yield* said("failed")
+        expect([imported.length, failures]).toEqual([1, []])
+      })
+    )
+  })
+
+  layer(App, { buildPerTest: true })("the list of open imports", (it) => {
+    it.effect(
+      "still lists every import when the model cannot be read for one of them",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Effect.Error<ReturnType<typeof stage>>,
+        Effect.Services<typeof importsEndpoints>
+      > {
+        const unread = yield* stage(tableOf({ fileName: "unread.csv", lines: fiveLines })).pipe(as(marcus))
+        yield* stage(tableOf({ fileName: "read.csv", lines: fiveLines })).pipe(as(marcus))
+        const heldConfirm: ImportCommandsShape["heldConfirm"] = (asked) =>
+          asked.importId === unread.id ? Effect.fail(StorageUnavailable.make({ during: "Read" })) : noneHeld(asked)
+        const imports = yield* importsEndpoints.pipe(
+          Effect.provideService(ImportCommands, ImportCommands.of(Struct.assign(takingEveryPress, { heldConfirm })))
+        )
+        const listed = yield* imports.open().pipe(as(marcus))
+        const names = A.map(listed.views, (view) => view.fileName)
+        expect(A.sort(names, Order.String)).toEqual(["read.csv", "unread.csv"])
+      })
+    )
+
+    it.effect(
+      "fails when the list itself cannot be read",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, OpenImports, Effect.Services<typeof importsEndpoints>> {
+        const inner = yield* ImportStore
+        const listOpen: ImportStoreShape["listOpen"] = () => Effect.fail(StorageUnavailable.make({ during: "Read" }))
+        const imports = yield* importsEndpoints.pipe(
+          Effect.provideService(ImportCommands, takingEveryPress),
+          Effect.provideService(ImportStore, ImportStore.of({ ...inner, listOpen }))
+        )
+        const refused = yield* imports.open().pipe(as(marcus), Effect.flip)
+        expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
       })
     )
   })
