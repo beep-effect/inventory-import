@@ -4,7 +4,7 @@ title: Agent metrics
 description: A coding-agent metrics and eval system designed from first principles for a team on many harnesses and providers; how agent behaviour is modelled, where the record lives, and how the evidence improves the harness.
 status: graduated
 stage: graduated
-next: agent-record, agent-outcomes and agent-briefings are done; agent-loop waits on Benjamin's step 1.
+next: agent-record, agent-outcomes and agent-briefings are done; agent-loop waits on Benjamin's step 1; agent-threads is at step 1.
 ---
 
 # Agent metrics
@@ -67,6 +67,18 @@ Five more, 2026-12-24:
 - [Only a general lesson he signs](decisions/2026-12-24-only-general-lessons-i-sign-leave-a-clients-store.md) leaves a
   client's store.
 
+Eight more the same day, once the threads had been counted:
+
+- [Who counts as a client](decisions/2026-12-24-who-counts-as-a-client-is-a-private-list.md) is answered, and the list is
+  private. [A repository of his can be on it as private](decisions/2026-12-24-a-repository-of-mine-can-be-listed-private.md),
+  and [a client's own clients share its store](decisions/2026-12-24-a-clients-own-clients-share-its-store.md).
+- [A thread with no certain owner](decisions/2026-12-24-a-thread-with-no-certain-owner-goes-to-private.md) goes to the
+  private store, marked to sort.
+- [A thread is sorted and sent](decisions/2026-12-24-a-thread-is-sent-after-twelve-quiet-hours.md) after twelve quiet
+  hours, and [one in the wrong store is moved](decisions/2026-12-24-a-thread-in-the-wrong-store-is-moved.md).
+- [The client stores and the private store are encrypted on the machine](decisions/2026-12-24-client-and-private-stores-are-encrypted-on-the-machine.md),
+  and each is [a bucket with no Worker in front](decisions/2026-12-24-a-bucket-for-each-client-with-no-worker.md).
+
 ## Open questions
 
 None blocks the first goal.
@@ -103,3 +115,5 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
 - 2026-12-24: Benjamin asked whether whole threads are kept for later learning. Five decisions answered: every thread
   kept in its owner's store, plain files on R2 for each owner, the stores as the backup, his corrections as the first
   learning pass, and only general lessons he signs leaving a client's store.
+- 2026-12-24: the threads were counted and the owner rule tried on them. Eight more decisions answered in two rounds.
+  `agent-threads` seeded, with its first step under way.
