@@ -139,6 +139,7 @@ describe("taking back from the Result", () => {
     const stillWriting = DraftBusy.make({ detail: ReviewFailure.cases.StillWriting.make({ fileName: "items.csv" }) })
     const moved = DraftMoved.make({
       detail: ReviewFailure.cases.MovedTakeBack.make({ fileName: "items.csv" }),
+      change: 5,
       revision: 2
     })
     const registry = AtomRegistry.make()

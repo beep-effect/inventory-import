@@ -22,6 +22,7 @@ import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 
@@ -351,7 +352,7 @@ describe("the review's confirm", () => {
       const first = yield* Effect.fromOption(A.head(t.confirms))
       yield* Deferred.fail(
         first.answer,
-        DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), revision: 11 })
+        DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), change: 1, revision: 11 })
       )
       yield* settle
       expect([t.confirming(), t.heldBack(), page.said, page.went]).toEqual([
@@ -366,7 +367,7 @@ describe("the review's confirm", () => {
       yield* settle
       expect(t.confirms.length).toBe(1)
       const newer = yield* Effect.fromOption(A.last(t.gets))
-      yield* Deferred.succeed(newer, t.atRevision({ revision: 11 }))
+      yield* Deferred.succeed(newer, t.atRevision({ change: 1, revision: 11 }))
       yield* settle
       expect([t.confirming(), t.heldBack()]).toEqual([false, O.some({ read: true, apart: 0, said: O.none() })])
       // Confirmed again on the newer revision: the words above the review go.
@@ -427,7 +428,7 @@ describe("the review's confirm", () => {
       })
       yield* Deferred.fail(
         first.answer,
-        DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), revision: 11 })
+        DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), change: 8, revision: 11 })
       )
       yield* settle
       const after = yield* readNow
@@ -448,6 +449,118 @@ describe("the review's confirm", () => {
   )
 
   it.effect(
+    "refused at the revision it was pressed on, because a colleague decided a row, waits for the newer change",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const t = yield* world(importNo(80))
+      t.press()
+      yield* settle
+      const asked = t.gets.length
+      const first = yield* Effect.fromOption(A.head(t.confirms))
+      // A decision moves the import's change and leaves its revision where it was.
+      yield* Deferred.fail(
+        first.answer,
+        DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), change: 1, revision: 10 })
+      )
+      yield* settle
+      expect([t.confirming(), t.heldBack()]).toEqual([true, O.some({ read: false, apart: 0, said: O.none() })])
+      // The stored rows have not caught up: the read taken anew answers the picture that was refused.
+      const behind = yield* Effect.fromOption(A.last(t.gets))
+      yield* Deferred.succeed(behind, t.atRevision({ revision: 10 }))
+      yield* settle
+      t.press()
+      yield* settle
+      expect([t.confirming(), t.confirms.length]).toEqual([true, 1])
+      // Asked for again by itself, and this time the newer picture is there.
+      yield* TestClock.adjust("2 seconds")
+      yield* settle
+      expect(t.gets.length).toBe(asked + 2)
+      const newer = yield* Effect.fromOption(A.last(t.gets))
+      yield* Deferred.succeed(newer, t.atRevision({ change: 1, revision: 10 }))
+      yield* settle
+      expect([t.confirming(), t.heldBack()]).toEqual([false, O.some({ read: true, apart: 0, said: O.none() })])
+      t.press()
+      yield* settle
+      expect(t.confirms.length).toBe(2)
+    })
+  )
+
+  it.effect(
+    "refused because the import moved on, waits for the review its rows are drawn from, not for the import's view alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const id = importNo(84)
+      const model = yield* modelWorld({ importId: id, table, owner, members: [owner] })
+      const member = yield* model.memberAs(owner)
+      const named = yield* Ref.make(PressPicture.make({ seen: 7, shown: "the digest at the press" }))
+      const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
+        Effect.zipWith(member.ImportReview(...args), Ref.get(named), (read, press) => Struct.assign(read, { press }))
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      t.registry.set(importViewOf(id), t.atRevision({ change: 7, revision: 10 }))
+      t.registry.mount(importReviewOf(id))
+      const readNow = AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
+        Effect.orDie
+      )
+      yield* readNow
+      yield* settle
+      t.press()
+      yield* settle
+      const first = yield* Effect.fromOption(A.head(t.confirms))
+      yield* Deferred.fail(
+        first.answer,
+        DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), change: 8, revision: 10 })
+      )
+      yield* settle
+      const refused = yield* readNow
+      expect(refused.press.seen).toBe(7)
+      // The view is the newer one. A press would still name the review's change, the one refused.
+      const viewed = yield* Effect.fromOption(A.last(t.gets))
+      yield* Deferred.succeed(viewed, t.atRevision({ change: 8, revision: 10 }))
+      yield* settle
+      t.press()
+      yield* settle
+      expect([t.confirming(), t.confirms.length]).toEqual([true, 1])
+      yield* Ref.set(named, PressPicture.make({ seen: 8, shown: "the digest after it" }))
+      yield* TestClock.adjust("2 seconds")
+      yield* settle
+      const newer = yield* readNow
+      yield* settle
+      expect([newer.press.seen, t.confirming()]).toEqual([8, false])
+      t.press()
+      yield* settle
+      const second = yield* Effect.fromOption(A.last(t.confirms))
+      expect([t.confirms.length, second.payload.seen]).toEqual([2, 8])
+    })
+  )
+
+  it.effect(
+    "refused because the import moved on, with no newer picture coming, gives the button back with the server's words",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const t = yield* world(importNo(85))
+      t.press()
+      yield* settle
+      const first = yield* Effect.fromOption(A.head(t.confirms))
+      const refusal = DraftMoved.make({
+        detail: ReviewFailure.cases.MovedConfirm.make({}),
+        change: 1,
+        revision: 10
+      })
+      yield* Deferred.fail(first.answer, refusal)
+      yield* settle
+      // The read taken anew is never answered.
+      const wait = TestClock.adjust("2 seconds").pipe(Effect.andThen(settle))
+      yield* Effect.repeat(wait, { times: 3 })
+      expect([t.confirming(), t.heldBack()]).toEqual([true, O.some({ read: false, apart: 0, said: O.none() })])
+      yield* wait
+      expect([t.confirming(), t.heldBack()]).toEqual([
+        false,
+        O.some({ read: true, apart: 0, said: O.some(refusal.reason) })
+      ])
+      t.press()
+      yield* settle
+      expect([t.confirms.length, t.heldBack()]).toEqual([2, O.none()])
+    })
+  )
+
+  it.effect(
     "refused at the revision it was pressed on, because a stored item changed, says the server's words and waits for nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const t = yield* world(importNo(64))
@@ -456,6 +569,7 @@ describe("the review's confirm", () => {
       const first = yield* Effect.fromOption(A.head(t.confirms))
       const refusal = DraftMoved.make({
         detail: ReviewFailure.cases.ChangedItem.make({ sku: "SHH-9574", name: "Oak Foam Insert, edited" }),
+        change: 0,
         revision: 10
       })
       yield* Deferred.fail(first.answer, refusal)

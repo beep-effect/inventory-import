@@ -396,6 +396,7 @@ export const importNo = (n: number): ImportId =>
 export const viewAt = (parts: Partial<ImportView> & { readonly revision: number }): ImportView =>
   ImportView.make({
     id: importId,
+    change: 0,
     fileName: "items.csv",
     status: "Open",
     decisions: {},

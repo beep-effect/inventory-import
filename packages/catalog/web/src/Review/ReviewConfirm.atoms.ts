@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -26,6 +27,7 @@ import { DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/I
 import type { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewNotice, reviewNotices } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
+import { ImportPlace } from "@inventory/catalog-contract/Import/values/ImportPlace.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { registryOf } from "@inventory/client/Api.atoms"
@@ -53,15 +55,36 @@ import { ConfirmHold } from "./values/ConfirmHold.value.ts"
 /** Where each import's confirm stands in this tab: kept while a confirm is out, whatever screen is drawn. */
 const holdOf = perKey((_id: ImportId) => Atom.make(ConfirmHold.make({})).pipe(Atom.keepAlive))
 
-/** The revision of the picture the screen holds of the import, once it holds one. */
-const heldRevision: {
+/** How long a held-back confirm waits before the newer picture is asked for again. */
+const heldAskedAgainAfter = "2 seconds"
+
+/** How many times it is asked for again before the button is given back without it. */
+const heldAsksAgain = 4
+
+/**
+ * Whether the screen holds the picture a held-back confirm waits for: the import's view has reached its place, and so
+ * has the review the rows are drawn from, where the screen holds one (`seen`, the change its press names). A press
+ * names the review's change, so a newer view beside the refused review is not enough.
+ */
+const pictureReached = (input: {
+  readonly until: ImportPlace.Encoded
+  readonly viewed: O.Option<ImportPlace.Encoded>
+  readonly seen: O.Option<number>
+}): boolean =>
+  O.exists(input.viewed, Order.isGreaterThanOrEqualTo(ImportPlace.Order)(input.until)) &&
+  O.match(input.seen, { onNone: () => true, onSome: (seen) => seen >= input.until.change })
+
+/** The change the review on screen names in a press. Looked at only where the page reads the review: none is asked for. */
+const reviewSeen: {
   (id: ImportId): (get: Atom.AtomContext) => O.Option<number>
   (get: Atom.AtomContext, id: ImportId): O.Option<number>
 } = dual(2, (get: Atom.AtomContext, id: ImportId): O.Option<number> =>
-  get(importViewOf(id)).pipe(
-    AsyncResult.value,
-    O.map((view) => view.revision)
-  )
+  get.registry.getNodes().has(importReviewOf(id))
+    ? get(importReviewOf(id)).pipe(
+        AsyncResult.value,
+        O.map((read) => read.press.seen)
+      )
+    : O.none()
 )
 
 /** True when the two are the same member of the same organization. */
@@ -78,16 +101,17 @@ const signedIn = (registry: AtomRegistry.AtomRegistry): O.Option<MemberRef> => O
 
 /**
  * Why the last confirm was not made, as the screen says it above the review: read once the picture the screen holds
- * has reached the revision it waits for. None once the person presses again.
+ * has reached the place it waits for, or once that picture was waited for long enough (`followHeld`). None once the
+ * person presses again.
  *
  * @category getters
  */
 export const confirmHeldBackOf = perKey((id: ImportId) =>
   Atom.readable((get): O.Option<HeldBack> => {
     const hold = get(holdOf(id))
-    const revision = heldRevision(get, id)
+    const viewed = AsyncResult.value(get(importViewOf(id)))
     return O.map(hold.heldBack, (why) =>
-      why.read || O.exists(revision, (at) => at >= hold.heldUntil)
+      why.read || pictureReached({ until: hold.heldUntil, viewed, seen: reviewSeen(get, id) })
         ? HeldBack.make(Struct.assign(why, { read: true }))
         : why
     )
@@ -96,7 +120,7 @@ export const confirmHeldBackOf = perKey((id: ImportId) =>
 
 /**
  * True from the press of Import until the server has answered it, and while a confirm that was not made waits for the
- * newer picture to be read: the button waits.
+ * newer picture to be read: the button waits, for about ten seconds at most after the refusal.
  *
  * @category getters
  */
@@ -152,37 +176,104 @@ export const confirmOnScreenOf = perKey((id: ImportId) =>
   })
 )
 
-/** Not made, and held back until the screen has read the revision `until`: the import is asked for again. */
-const heldBackUntil = (input: {
+/** What a refusal leaves to follow: the import, the place its newer picture has at least, and the server's words. */
+interface Refused {
   readonly registry: AtomRegistry.AtomRegistry
   readonly id: ImportId
-  readonly until: number
-  readonly said: O.Option<string>
-}): void =>
-  input.registry.update(holdOf(input.id), (now) =>
-    ConfirmHold.make(
-      Struct.assign(now, {
-        out: false,
-        heldUntil: input.until,
-        heldBack: O.some(HeldBack.make({ read: false, said: input.said }))
-      })
-    )
+  readonly until: ImportPlace
+  readonly reason: string
+}
+
+/** Whether this refusal still holds the button back: not pressed again, not refused since at another place. */
+const stillHeld = ({ registry, id, until }: Refused): boolean => {
+  const hold = registry.get(holdOf(id))
+  return ImportPlace.same(hold.heldUntil, until) && O.exists(hold.heldBack, (why) => !why.read)
+}
+
+/** Whether the page's reads, looked at without asking, hold the newer picture. */
+const newerHeld = ({ registry, id, until }: Refused): boolean =>
+  pictureReached({
+    until,
+    viewed: importViewOf(id).peek(registry),
+    seen: O.map(importReviewOf(id).peek(registry), (read) => read.press.seen)
+  })
+
+/** Asks again for the review the page reads, unless an answer is on its way. A page that reads none asks for none. */
+const askReviewAgain = ({ registry, id }: Refused): void => {
+  const review = importReviewOf(id)
+  if (registry.getNodes().has(review) && !registry.get(review).waiting) registry.refresh(review)
+}
+
+/** Gives the button back for good: with nothing more said where the newer picture came, else with the server's words. */
+const release = (refused: Refused): void => {
+  if (!stillHeld(refused)) return
+  const said = newerHeld(refused) ? O.none<string>() : O.some(refused.reason)
+  refused.registry.update(holdOf(refused.id), (now) =>
+    ConfirmHold.make(Struct.assign(now, { heldBack: O.some(HeldBack.make({ read: true, said })) }))
   )
+}
 
 /**
- * Sends the confirm the person pressed, as `owner`, and does what its answer says. `revision` is the picture's the
- * press was made on: it is not sent, and says whether a refusal is about a newer one. `named` is what the review on
- * screen named when Import was pressed: a review that changes while this waits for who is signed in is not what the
- * person confirmed.
+ * What ends a held-back confirm where no newer picture comes: the reads failed, never answer, or answer from rows that
+ * have not caught up. The picture is asked for again a few times, and then the button is the person's again, whatever
+ * the reads did. The server still refuses a press on the picture it refused before.
+ */
+const followHeld = Effect.fnUntraced(function* (refused: Refused): Effect.fn.Return<void> {
+  const { registry, id } = refused
+  const refusedAt = apiNow(registry)
+  const askedAgain = Effect.sync(() => {
+    if (!stillHeld(refused) || newerHeld(refused)) return false
+    // A read that left after the refusal is not asked behind: its answer is still to come.
+    importViewOf(id).askAgain(registry, O.some(refusedAt))
+    askReviewAgain(refused)
+    return true
+  })
+  const waiting = yield* Effect.delay(askedAgain, heldAskedAgainAfter).pipe(
+    Effect.repeat({ times: heldAsksAgain - 1, while: (asked: boolean) => asked })
+  )
+  if (waiting) yield* Effect.sleep(heldAskedAgainAfter)
+  yield* Effect.sync(() => release(refused))
+})
+
+/**
+ * Not made: the import, or a stored item the confirm compares with, changed since this screen read it, and both reads
+ * are taken anew. Refused at a later place than the one pressed on, the button waits for a picture of that place. At
+ * the same place only a stored item changed: the server's words name it, and nothing newer is waited for.
+ */
+const heldBackBy = (input: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly id: ImportId
+  readonly pressedOn: ImportPlace
+  readonly error: DraftMoved
+}): void => {
+  const { registry, id, pressedOn, error } = input
+  importViewOf(id).askAgain(registry, O.none())
+  if (registry.getNodes().has(importReviewOf(id))) registry.refresh(importReviewOf(id))
+  const until = ImportPlace.make({ change: error.change, revision: error.revision })
+  const newer = error.change > pressedOn.change || error.revision > pressedOn.revision
+  const heldBack = newer
+    ? HeldBack.make({ read: false, said: O.none() })
+    : HeldBack.make({ read: true, said: O.some(error.reason) })
+  registry.update(holdOf(id), (now) =>
+    ConfirmHold.make(Struct.assign(now, { out: false, heldUntil: until, heldBack: O.some(heldBack) }))
+  )
+  if (newer) catalogRuntime().runFork(followHeld({ registry, id, until, reason: error.reason }))
+}
+
+/**
+ * Sends the confirm the person pressed, as `owner`, and does what its answer says. `pressedOn` is the place of the
+ * picture the press was made on: it is not sent, and says whether a refusal is about a newer one. `named` is what the
+ * review on screen named when Import was pressed: a review that changes while this waits for who is signed in is not
+ * what the person confirmed.
  */
 const send = Effect.fnUntraced(function* (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly id: ImportId
-  readonly revision: number
+  readonly pressedOn: ImportPlace
   readonly named: PressPicture
   readonly owner: O.Option<MemberRef>
 }): Effect.fn.Return<void> {
-  const { registry, id, revision, named, owner } = input
+  const { registry, id, pressedOn, named, owner } = input
   const sayNotice = (notice: ReviewNotice) => registry.get(readerWording).say(notice, reviewNotices)
   // Asked again no older than the server's answer: a read that left before it may be served the import as it was.
   const askAgain = () => importViewOf(id).askAgain(registry, O.some(apiNow(registry)))
@@ -238,16 +329,7 @@ const send = Effect.fnUntraced(function* (input: {
               // Cut off (the page's runtime let go): nothing is said, and the import's picture says what was written.
               onNone: failed,
               onSome: (error) => {
-                if (DraftMoved.is(error)) {
-                  // The import, or a stored item the confirm compares with, changed since this screen read it: both
-                  // reads are taken anew. Past the revision the person pressed on, the newer picture is one after it at
-                  // least; still at it, only a stored item changed, and the server's words name it.
-                  importViewOf(id).askAgain(registry, O.none())
-                  if (registry.getNodes().has(importReviewOf(id))) registry.refresh(importReviewOf(id))
-                  return error.revision > revision
-                    ? heldBackUntil({ registry, id, until: revision + 1, said: O.none() })
-                    : heldBackUntil({ registry, id, until: revision, said: O.some(error.reason) })
-                }
+                if (DraftMoved.is(error)) return heldBackBy({ registry, id, pressedOn, error })
                 // Closed already, or the answer was lost: said, and the import's picture says what was written.
                 const reader = registry.get(readerWording)
                 toastError(error, { lead: O.none(), reader, refusal: importRefusalFor(reader) })
@@ -273,8 +355,8 @@ export const pressConfirmOf = perKey((id: ImportId) =>
     (ctx, _pressed: void) => {
       const registry = ctx.get(registryOf)
       const hold = registry.get(holdOf(id))
-      const revision = O.map(importViewOf(id).peek(registry), (view) => view.revision)
-      if (hold.out || O.isNone(revision) || registry.get(confirmingOf(id))) return
+      const viewed = importViewOf(id).peek(registry)
+      if (hold.out || O.isNone(viewed) || registry.get(confirmingOf(id))) return
       const now = signedIn(registry)
       if (O.exists(hold.owner, (owner) => O.exists(now, (actor) => !sameMember(owner, actor)))) {
         const words = registry.get(readerWording)
@@ -288,17 +370,18 @@ export const pressConfirmOf = perKey((id: ImportId) =>
       // What the model's read of the review, as the screen holds it, names of the import (its last change, and what a
       // confirm would do): the catalog's model refuses a confirm of anything else than the screen was shown. Looked at
       // without asking: with no read held the press names none, and the model refuses it as moved on.
-      const named = importReviewOf(id)
-        .peek(registry)
-        .pipe(
-          O.map((read) => read.press),
-          pressOf
-        )
+      const press = O.map(importReviewOf(id).peek(registry), (read) => read.press)
+      const named = pressOf(press)
+      // The review's change where the screen holds one: the import's view can be a read behind it.
+      const pressedOn = ImportPlace.make({
+        change: O.match(press, { onNone: () => viewed.value.change, onSome: ({ seen }) => seen }),
+        revision: viewed.value.revision
+      })
       registry.set(
         holdOf(id),
-        ConfirmHold.make(Struct.assign(hold, { out: true, heldBack: O.none(), confirmOn: revision.value, owner }))
+        ConfirmHold.make(Struct.assign(hold, { out: true, heldBack: O.none(), confirmOn: pressedOn, owner }))
       )
-      catalogRuntime().runFork(send({ registry, id, revision: revision.value, named, owner }))
+      catalogRuntime().runFork(send({ registry, id, pressedOn, named, owner }))
     }
   )
 )

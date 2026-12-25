@@ -113,10 +113,12 @@ export declare namespace AlreadyImported {
  * A confirm, a download, a take-back or a remove named an older draft than the one stored, or a stored item, a
  * comparison or a replacement its screen had seen has changed: somebody else decided a row or matched a column since
  * the screen that confirmed last read the import (storing a suggestion does not move the draft). Nothing was written, not an item and not
- * a decision: a confirm writes only what its screen showed. `revision` is where the draft is now, so the screen reads
- * the import again, shows what changed with its new totals, and the person confirms again. A confirm of an import
- * started before an update (`StartedBeforeUpdate`) is refused this way too: read again, its page offers no Confirm and
- * says to load the file again.
+ * a decision: a confirm writes only what its screen showed. `change` and `revision` are where the import is now, so the
+ * screen reads it again until it is as far, shows what changed with its new totals, and the person confirms again. A
+ * decision or a match moves `change` alone. A press that named an older change is told a later one than it named, also
+ * while the stored draft has not caught up with the import's last change. A confirm of an import started before an
+ * update (`StartedBeforeUpdate`) is refused this way too: read again, its page offers no Confirm and says to load the
+ * file again.
  *
  * @see {@link DraftMoved.Encoded} for fields such as `_tag` and `detail`
  * @category errors
@@ -135,7 +137,14 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
       ReviewFailure.cases.ChangedCompared,
       ReviewFailure.cases.ChangedReplacement
     ]),
-    revision: S.Int.annotateKey({ description: "The draft's revision now: later than the one the confirm named" })
+    change: S.Int.annotateKey({
+      description:
+        "The import's last change now, as far as the server knows: later than a press that named an older one"
+    }),
+    revision: S.Int.annotateKey({
+      description:
+        "The draft's revision now. The same as the screen's where only a decision or a match was made, or only a stored item changed"
+    })
   },
   {
     description:
@@ -178,6 +187,7 @@ export declare namespace DraftMoved {
           | "ChangedReplacement"
       }
     >
+    readonly change: number
     readonly revision: number
   }
 }

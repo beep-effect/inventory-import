@@ -51,6 +51,7 @@ import type {
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { CatalogStamp, stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { ImportPlace } from "@inventory/catalog-contract/Import/values/ImportPlace.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
@@ -518,6 +519,7 @@ export const importsEndpoints = Effect.gen(function* () {
       createdIds,
       decisions,
       suggestions,
+      change: draft.change,
       revision: draft.revision,
       progress: {
         needsAtStart: draft.needsAtStart,
@@ -834,7 +836,7 @@ export const importsEndpoints = Effect.gen(function* () {
         // Counted once the store has written, from the plan it wrote: a press that wrote nothing counts nothing.
         Confirmed: () => Effect.as(countRows({ counts: current.counts, plan: writtenPlan }), draft),
         Closed: () => Effect.fail(closed(draft)),
-        Moved: (now) => Effect.fail(moved(now.revision)),
+        Moved: (now) => Effect.fail(moved({ change: draft.change, revision: now.revision })),
         // Overtaken on every try: a press the model holds is finished for the person from there (`commit`).
         ItemsChanged: () => Effect.fail(keptChanging())
       })
@@ -866,11 +868,24 @@ export const importsEndpoints = Effect.gen(function* () {
   const closed = (draft: Draft) =>
     AlreadyImported.make({ detail: failure.AlreadyImported.make({ fileName: draft.fileName }) })
 
-  const moved = (revision: number) =>
+  const moved = (place: ImportPlace.Encoded) =>
     DraftMoved.make({
       detail: failure.MovedConfirm.make({}),
-      revision
+      change: place.change,
+      revision: place.revision
     })
+
+  // Where an import is once the model refused a press as behind it (`ReviewMovedOn`): the change the model names. It is
+  // never one the press had already named, whatever the stored rows have caught up with, so the screen waits for a
+  // newer picture than the one it was refused on.
+  const placeMovedOn = (input: {
+    readonly draft: Draft
+    readonly seen: number
+    readonly last: number
+  }): ImportPlace.Encoded => ({
+    change: Math.max(input.last, input.draft.change, input.seen + 1),
+    revision: input.draft.revision
+  })
 
   // The model has no record of the import, so nobody can judge the press: the confirm is refused before anything is
   // written. An import staged before the model says what its page says, to load the file again. One staged with the
@@ -891,6 +906,7 @@ export const importsEndpoints = Effect.gen(function* () {
       ? ImportNotFound.make({ detail: failure.MissingImport.make({}), organizationId: actor.organizationId })
       : DraftMoved.make({
           detail: failure.StartedBeforeUpdate.make({ fileName: draft.fileName }),
+          change: draft.change,
           revision: draft.revision
         })
   })
@@ -1059,10 +1075,10 @@ export const importsEndpoints = Effect.gen(function* () {
     const written = yield* confirmFinished(actor, found)
     const draft = yield* finishedIfCutOff(actor, written)
     const view = yield* viewOf(actor, draft)
-    if (O.isNone(commands) || DraftStatus.is.Open(draft.status)) return view
-    // A reopen can commit between the closed draft and the press read at the end of the view.
+    // The draft, its choices and its decisions are separate reads: a decision, a match or a reopen can land between
+    // them. Read once more then, so the view does not mix the import before it with the import after it.
     const after = yield* find(actor, draft.id)
-    return after.revision === draft.revision ? view : yield* viewOf(actor, after)
+    return ImportPlace.same(after, draft) ? view : yield* viewOf(actor, after)
   })
 
   const readSparseView = Effect.fn("imports.get")(function* ({
@@ -1073,7 +1089,7 @@ export const importsEndpoints = Effect.gen(function* () {
     // A take-back cut off between the model and D1 is finished first, once, before the reads below.
     const found = yield* find(actor, params.id)
     yield* finishedIfCutOff(actor, found)
-    // Choices and decisions are separate reads. Only return the details if the draft stayed at this revision.
+    // Choices and decisions are separate reads. Only return the details if the draft stayed at this place.
     const attempt = Effect.fnUntraced(function* (): Effect.fn.Return<
       ImportView,
       DraftContention | ImportNotFound | StorageUnavailable
@@ -1082,7 +1098,7 @@ export const importsEndpoints = Effect.gen(function* () {
       const draft = yield* confirmFinished(actor, stored)
       const view = yield* reviewView({ actor, draft, requested: query.row })
       const after = yield* find(actor, draft.id)
-      if (after.revision !== draft.revision) return yield* DraftContention.make({})
+      if (!ImportPlace.same(after, draft)) return yield* DraftContention.make({})
       return view
     })
     return yield* attempt().pipe(
@@ -1140,10 +1156,11 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly payload: DownloadRequest
   }): Effect.fn.Return<string, ImportNotFound | DraftMoved | StorageUnavailable, CurrentActor | ReaderLocale> {
     yield* Span.note({ "import.id": params.id, "import.revision": payload.revision })
-    const changed = (revision: number) => DraftMoved.make({ detail: failure.MovedDownload.make({}), revision })
+    const changed = ({ change, revision }: Draft) =>
+      DraftMoved.make({ detail: failure.MovedDownload.make({}), change, revision })
     const actor = yield* CurrentActor
     const draft = yield* find(actor, params.id)
-    if (draft.revision !== payload.revision || DraftStatus.is.Open(draft.status)) return yield* changed(draft.revision)
+    if (draft.revision !== payload.revision || DraftStatus.is.Open(draft.status)) return yield* changed(draft)
     const reader = yield* ReaderLocale
     const words = wordsFor(reader.formatters)
     const outcomes = yield* imports.outcomes(draft.id, actor.organizationId)
@@ -1167,7 +1184,8 @@ export const importsEndpoints = Effect.gen(function* () {
       })
     )
     if (yield* recordCsv({ actor, press: payload.commandId, fact })) return csv
-    return yield* changed((yield* find(actor, params.id)).revision)
+    const now = yield* find(actor, params.id)
+    return yield* changed(now)
   }, Span.outcome())
 
   const recordReviewDownload = Effect.fn("imports.recordReviewDownload")(function* ({
@@ -1178,10 +1196,11 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly payload: ReviewDownloadRequest
   }): Effect.fn.Return<void, ImportNotFound | DraftMoved | StorageUnavailable, CurrentActor | ReaderLocale> {
     yield* Span.note({ "import.id": params.id, "import.revision": payload.revision })
-    const changed = (revision: number) => DraftMoved.make({ detail: failure.MovedReviewDownload.make({}), revision })
+    const changed = ({ change, revision }: Draft) =>
+      DraftMoved.make({ detail: failure.MovedReviewDownload.make({}), change, revision })
     const actor = yield* CurrentActor
     const draft = yield* find(actor, params.id)
-    if (draft.revision !== payload.revision || !DraftStatus.is.Open(draft.status)) return yield* changed(draft.revision)
+    if (draft.revision !== payload.revision || !DraftStatus.is.Open(draft.status)) return yield* changed(draft)
     const fact = ActivityFact.cases.ReviewDownload.make({
       importId: draft.id,
       revision: draft.revision,
@@ -1192,7 +1211,8 @@ export const importsEndpoints = Effect.gen(function* () {
       csvHash: payload.csvHash
     })
     if (yield* recordCsv({ actor, press: payload.commandId, fact })) return
-    return yield* changed((yield* find(actor, params.id)).revision)
+    const now = yield* find(actor, params.id)
+    return yield* changed(now)
   }, Span.outcome())
 
   // Whether the model holds a confirm of a draft in the list. Where that cannot be read, the draft is listed as it is
@@ -1396,19 +1416,20 @@ export const importsEndpoints = Effect.gen(function* () {
             NotOpen: () => Effect.fail(closed(draft)),
             ...pendingWrites,
             StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
-            ConfirmPlanExpired: () => Effect.fail(moved(draft.revision)),
+            ConfirmPlanExpired: () => Effect.fail(moved(draft)),
             // The screen had read the import's last change (`ReviewMovedOn` otherwise), so what changed is a stored
             // item it compares with: the refusal names what the server knows of it.
             NotWhatWasShown: () =>
               input.itemsChanged.pipe(
                 O.match({
-                  onNone: () => moved(draft.revision),
-                  onSome: (detail) => DraftMoved.make({ detail, revision: draft.revision })
+                  onNone: () => moved(draft),
+                  onSome: (detail) => DraftMoved.make({ detail, change: draft.change, revision: draft.revision })
                 }),
                 Effect.fail
               ),
-            PlanBehind: () => Effect.fail(moved(draft.revision)),
-            ReviewMovedOn: () => Effect.fail(moved(draft.revision))
+            PlanBehind: ({ last }) =>
+              Effect.fail(moved({ change: Math.max(last, draft.change), revision: draft.revision })),
+            ReviewMovedOn: ({ last }) => Effect.fail(moved(placeMovedOn({ draft, seen: payload.seen, last })))
           })
         )
       const before = yield* find(actor, params.id)
@@ -1531,13 +1552,11 @@ export const importsEndpoints = Effect.gen(function* () {
                         detail: failure.StillWriting.make({ fileName: draft.fileName })
                       })
                     ),
-                  ReviewMovedOn: () =>
-                    Effect.fail(
-                      DraftMoved.make({
-                        detail: failure.MovedTakeBack.make({ fileName: draft.fileName }),
-                        revision: draft.revision
-                      })
-                    )
+                  ReviewMovedOn: ({ last }) => {
+                    const { change, revision } = placeMovedOn({ draft, seen: payload.seen, last })
+                    const detail = failure.MovedTakeBack.make({ fileName: draft.fileName })
+                    return Effect.fail(DraftMoved.make({ detail, change, revision }))
+                  }
                 })
               )
           )
@@ -1696,13 +1715,11 @@ export const importsEndpoints = Effect.gen(function* () {
             // Logged with both where it was sent; D1's removal goes ahead.
             NotOpen: () => Effect.succeed(false),
             HasItemsInForce: () => Effect.succeed(false),
-            ReviewMovedOn: () =>
-              Effect.fail(
-                DraftMoved.make({
-                  detail: failure.MovedRemove.make({ fileName: draft.fileName }),
-                  revision: draft.revision
-                })
-              )
+            ReviewMovedOn: ({ last }) => {
+              const { change, revision } = placeMovedOn({ draft, seen: payload.seen, last })
+              const detail = failure.MovedRemove.make({ fileName: draft.fileName })
+              return Effect.fail(DraftMoved.make({ detail, change, revision }))
+            }
           })
         )
       // `DraftRows` removes the draft's rows (every table today's batch deletes from, and the facts besides) and writes

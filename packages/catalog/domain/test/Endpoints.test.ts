@@ -45,7 +45,7 @@ import {
   DraftMoved,
   ImportNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import { RemoveRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
+import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -76,6 +76,7 @@ import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/Con
 import { CutOffConfirm } from "@inventory/catalog-domain/Confirm/values/CutOffConfirm.value"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { importRows } from "@inventory/catalog-domain/Import/Import.metrics"
+import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -164,6 +165,23 @@ const landed = (input: {
   readonly row: string
   readonly decision: RowDecision
 }) => decisionLanded({ ...input, author: dana })
+
+/**
+ * The same decision as the catalog's model leaves it: the import one change on, and its revision where it was.
+ */
+const decidedInModel = Effect.fnUntraced(function* (input: Parameters<typeof landed>[0]): Effect.fn.Return<void> {
+  yield* landed(input)
+  yield* Ref.update(input.memory, (state) =>
+    Struct.assign(state, {
+      drafts: A.map(state.drafts, (entry) => {
+        if (entry.draft.id !== input.id) return entry
+        const { change, revision } = entry.draft
+        const moved = Struct.assign(entry.draft, { change: change + 1, revision: revision - 1 })
+        return Struct.assign(entry, { draft: Draft.make(moved) })
+      })
+    })
+  )
+})
 
 layer(App)("confirmed import history", (it) => {
   it.effect(
@@ -583,6 +601,62 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
       assertFailure(busy, DraftBusy.make({ detail: ReviewFailure.cases.BusyDraft.make({}) }))
       const busyReads = yield* Ref.get(calls)
       expect(busyReads).toBe(4 + draftTries)
+    })
+  )
+
+  it.effect(
+    "reads the import again when a decision that leaves its revision lands between the draft and its decisions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | DraftBusy
+      | FileProblem
+      | Forbidden
+      | UploadNotFound
+      | ImportNotFound
+      | Cause.NoSuchElementError
+      | StorageUnavailable,
+      | SecureRandom.SecureRandom
+      | ImportStore
+      | SuggestionStore
+      | ModelAllowance
+      | CatalogMemoryRef
+      | InstrumentedImports
+    > {
+      const inner = yield* ImportStore
+      const memory = yield* CatalogMemoryRef
+      const fixture = yield* InstrumentedImports
+      const staged = yield* stage(tableOf({ fileName: "decided-between-reads.csv", lines: fiveLines })).pipe(as(marcus))
+      // The row a colleague decides at the next read of the decisions, once.
+      const next = yield* Ref.make(O.none<string>())
+      const decisions: ImportStoreShape["decisions"] = dual(
+        2,
+        Effect.fnUntraced(function* (
+          ...[id, organizationId]: Parameters<ImportStoreShape["decisions"]>
+        ): Effect.fn.Return<Effect.Success<ReturnType<ImportStoreShape["decisions"]>>, StorageUnavailable> {
+          const due = yield* Ref.getAndSet(next, O.none())
+          yield* O.match(due, {
+            onNone: () => Effect.void,
+            onSome: (row) => decidedInModel({ memory, id, row, decision: RowDecision.fromFlags({ out: true }) })
+          })
+          return yield* inner.decisions(id, organizationId)
+        })
+      )
+      const imports = fixture.withImportStore(ImportStore.of({ ...inner, decisions }))
+      const params = { id: staged.id }
+      yield* Ref.set(next, O.some("row-2"))
+      const whole = yield* imports.get({ params, query: { row: [] } }).pipe(as(marcus))
+      expect([whole.change, whole.revision, R.keys(whole.decisions)]).toEqual([
+        staged.change + 1,
+        staged.revision,
+        ["row-2"]
+      ])
+      yield* Ref.set(next, O.some("row-5"))
+      const sparse = yield* imports.get({ params, query: { row: [RowId.make("row-5")] } }).pipe(as(marcus))
+      expect([sparse.change, sparse.revision, R.keys(sparse.decisions)]).toEqual([
+        staged.change + 2,
+        staged.revision,
+        ["row-2", "row-5"]
+      ])
     })
   )
 })
@@ -1161,6 +1235,55 @@ const takingEveryPress = ImportCommands.of({
   heldConfirm: noneHeld,
   reopen,
   remove
+})
+
+// The model refuses a press behind the import's last change at once; the stored rows can still be waiting for that
+// change. The screen waits for the change the refusal names, so it has to be one the press had not seen.
+describe("a press the model refuses as behind the import, while the stored rows have not caught up", () => {
+  layer(App, { buildPerTest: true })("the place the refusal names", (it) => {
+    it.effect.each([
+      { last: 9, named: 9 },
+      // Never the change the press was made on, whatever the model answers.
+      { last: 7, named: 8 }
+    ])(
+      "is change $named where the press saw 7 and the model is at $last",
+      Effect.fnUntraced(function* ({
+        last,
+        named
+      }): Effect.fn.Return<
+        void,
+        | void
+        | ImportView
+        | Effect.Error<ReturnType<typeof stage>>
+        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>,
+        Effect.Services<typeof importsEndpoints>
+      > {
+        const movedOn = () => Effect.fail(ReviewMovedOn.make({ last }))
+        const taking = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, takingEveryPress))
+        const model = ImportCommands.of(
+          Struct.assign(takingEveryPress, { confirm: movedOn, takeBack: movedOn, remove: movedOn })
+        )
+        const refusing = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, model))
+        const view = yield* stage(tableOf({ fileName: "behind.csv", lines: fiveLines })).pipe(as(marcus))
+        expect(view.change).toBe(0)
+        const params = { id: view.id }
+        const commandId = SecureRandom.uuidV4Unsafe()
+        const confirm = yield* refusing
+          .commit({ params, payload: ConfirmRequest.make(Struct.assign(confirmPress(), { seen: 7 })) })
+          .pipe(as(marcus), Effect.flip)
+        const remove = yield* refusing
+          .remove({ params, payload: RemoveRequest.make({ commandId, seen: 7 }) })
+          .pipe(as(marcus), Effect.flip)
+        yield* taking.commit({ params, payload: ConfirmRequest.make(confirmPress()) }).pipe(as(marcus))
+        const takeBack = yield* refusing
+          .takeBack({ params, payload: TakeBackRequest.make({ commandId, seen: 7 }) })
+          .pipe(as(marcus), Effect.flip)
+        expect(
+          A.map([confirm, remove, takeBack], (refused) => (DraftMoved.is(refused) ? refused.change : refused))
+        ).toEqual([named, named, named])
+      })
+    )
+  })
 })
 
 // The request that pressed Import can lose the model's answer, or its own write. Whether the press was taken is then
