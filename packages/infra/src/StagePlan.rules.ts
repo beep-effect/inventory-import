@@ -350,10 +350,11 @@ export const givenTestPassword = <Password>(input: {
   )
 
 /**
- * The settings `bun run dev` hands the site's Worker from the app's `.dev.vars` (documented in `.dev.vars.example`),
- * as the Cloudflare plugin did when Vite ran the Worker alone: the model's key and choice, the logs, sign-in's
- * switches and its Google and Microsoft credentials, the developer tools and telemetry. Not the sign-in secret, which the stack is given apart
- * (`GivenSignInSecret`), and not `BETTER_AUTH_URL` or `TEST_ACCOUNT_PASSWORD`, which the stack decides.
+ * The settings `bun run dev` reads from the app's `.dev.vars` (documented in `.dev.vars.example`) for the site's and
+ * the model's Workers: the model's key and choice, the scoring key, the team channel's bot token, the logs, sign-in's
+ * switches and its Google, Microsoft and Discord credentials, the developer tools and telemetry. The stack decides
+ * which Worker is given each one. Not the sign-in secret, which the stack is given apart (`GivenSignInSecret`), and
+ * not `BETTER_AUTH_URL` or `TEST_ACCOUNT_PASSWORD`, which the stack decides.
  *
  * @category constants
  */
@@ -362,6 +363,8 @@ export const localSettingNames = [
   "AI_ENABLED",
   "AI_MODEL",
   "AI_FALLBACK_MODELS",
+  "TYPESAFE_AI_API_KEY",
+  "DISCORD_BOT_TOKEN",
   "LOG_LEVEL",
   "LOG_FORMAT",
   "PWNED_PASSWORD_CHECK",
@@ -371,6 +374,8 @@ export const localSettingNames = [
   "GOOGLE_CLIENT_SECRET",
   "MICROSOFT_CLIENT_ID",
   "MICROSOFT_CLIENT_SECRET",
+  "DISCORD_CLIENT_ID",
+  "DISCORD_CLIENT_SECRET",
   "EFFECT_DEVTOOLS_URL",
   "OTEL_EXPORTER_OTLP_ENDPOINT",
   "OTEL_EXPORTER_OTLP_HEADERS",

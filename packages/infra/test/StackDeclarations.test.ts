@@ -811,35 +811,40 @@ layer(
   )
 
   it.effect(
-    "gives the model Worker the AI settings the site is given, and no other secret of the file",
+    "gives both local Workers the AI settings, and each one alone the secrets only it uses",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       RenderError,
       Effect.Services<typeof localInventory> | Alchemy.Stack | State
     > {
-      const given = {
+      const shared = {
         OPENROUTER_API_KEY: modelKeyValue,
         AI_ENABLED: "false",
         AI_MODEL: "synthetic/model",
         AI_FALLBACK_MODELS: "synthetic/fallback"
       }
+      const modelOnly = { TYPESAFE_AI_API_KEY: scoreKeyValue, DISCORD_BOT_TOKEN: channelTokenValue }
+      const siteOnly = { ...discordSettings, GOOGLE_CLIENT_SECRET: "synthetic-google-secret" }
+      const forModel = { ...shared, ...modelOnly }
+      const forSite = { ...shared, ...siteOnly }
       yield* localInventory.pipe(
         Effect.provideService(
           GivenLocalSettings,
-          R.map({ ...given, GOOGLE_CLIENT_SECRET: "synthetic-google-secret" }, (value) => Redacted.make(value))
+          R.map({ ...forModel, ...siteOnly }, (value) => Redacted.make(value))
         )
       )
       const stack = yield* Alchemy.Stack
       const model = stack.resources.ModelWorker
       assertDefined(model)
       const site = websiteEnv(stack)
-      const modelReads = yield* Effect.forEach(R.keys(given), (name) => readSecret(model.Props.env[name]), {
+      const modelReads = yield* Effect.forEach(R.keys(forModel), (name) => readSecret(model.Props.env[name]), {
         concurrency: 1
       })
-      const siteReads = yield* Effect.forEach(R.keys(given), (name) => readSecret(site[name]), { concurrency: 1 })
-      expect(modelReads).toEqual(R.values(given))
-      expect(siteReads).toEqual(R.values(given))
-      expect(model.Props.env).not.toHaveProperty("GOOGLE_CLIENT_SECRET")
+      const siteReads = yield* Effect.forEach(R.keys(forSite), (name) => readSecret(site[name]), { concurrency: 1 })
+      expect(modelReads).toEqual(R.values(forModel))
+      expect(siteReads).toEqual(R.values(forSite))
+      expect(A.intersection(R.keys(model.Props.env), R.keys(siteOnly))).toEqual([])
+      expect(A.intersection(R.keys(site), R.keys(modelOnly))).toEqual([])
     })
   )
 
