@@ -6,8 +6,6 @@
  *
  * **Details**
  *
- * decision: 2026-12-19-a-past-take-back-keeps-the-counts-d1-wrote
- *
  * `importDraft.importedAt` is stamped by the batch that commits a confirm and stays through a take-back and a reopen.
  * An import without it was never confirmed, whatever the model holds of a press on it.
  *

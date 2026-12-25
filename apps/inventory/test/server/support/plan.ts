@@ -26,17 +26,17 @@ class PlanRow extends S.Opaque<PlanRow, { readonly brand: unique symbol }>()(
 /** The planner's steps for `query`, with its `params`, joined in order with "; ". */
 export const planOf: {
   (
-    params: ReadonlyArray<string>
+    params: ReadonlyArray<unknown>
   ): (query: string) => Effect.Effect<string, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient>
   (
     query: string,
-    params: ReadonlyArray<string>
+    params: ReadonlyArray<unknown>
   ): Effect.Effect<string, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient>
 } = dual(
   2,
   Effect.fnUntraced(function* (
     query: string,
-    params: ReadonlyArray<string>
+    params: ReadonlyArray<unknown>
   ): Effect.fn.Return<string, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
     const sql = yield* SqlClient.SqlClient
     const rows = yield* sql.unsafe(`EXPLAIN QUERY PLAN ${query}`, params)

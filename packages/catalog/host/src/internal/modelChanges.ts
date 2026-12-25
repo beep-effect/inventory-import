@@ -95,17 +95,18 @@ export const changesOfModel = ({ db, org }: { readonly db: Selects; readonly org
       part: sql<number>`${importChangeRow.part}`.as("part"),
       takenBack: sql<number>`(${valueTakenBack(db)})`.as("takenBack")
     })
-    .from(importChangeRow)
-    .innerJoin(
-      importDraft,
-      and(eq(importDraft.organizationId, importChangeRow.organizationId), eq(importDraft.id, importChangeRow.importId))
-    )
-    .innerJoin(
-      importBatchRow,
+    // CROSS JOIN keeps the order: the organization's drafts first, each judged before any value of it is read, then
+    // that import's values by `importChangeRow_import`, then the press of each. Left to itself SQLite may begin with
+    // `importChangeRow` and read every value of the organization to find none.
+    .from(importDraft)
+    .crossJoin(importChangeRow)
+    .crossJoin(importBatchRow)
+    .where(
       and(
-        eq(importBatchRow.organizationId, importChangeRow.organizationId),
+        eq(importDraft.organizationId, org),
+        eq(importChangeRow.organizationId, importDraft.organizationId),
+        eq(importChangeRow.importId, importDraft.id),
         eq(importBatchRow.id, importChangeRow.batch),
         pressHeldByModelAlone(db)
       )
     )
-    .where(eq(importChangeRow.organizationId, org))

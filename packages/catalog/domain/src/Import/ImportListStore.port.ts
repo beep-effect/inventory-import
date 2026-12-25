@@ -2,8 +2,9 @@
  * Where `PastImports` and `ImportChanges` read the organization's confirmed imports and the values its imports wrote.
  * Read as a namespace named `ImportListStore`. Both read today's tables: the first with the statement
  * `ImportStore`'s `listPast` runs, `importDraft` joined to its last `importBatch` with the items counted from `item` as
- * stored now, the second with `importChange` joined to its draft and its confirm. The one thing not to break: a list
- * holds one organization's lines only, the one the caller names.
+ * stored now, the second with `importChange` joined to its draft and its confirm. An import with no `importBatch` left
+ * is read by both from the rows `ImportBatches` writes, so each list keeps it as it was. The one thing not to break: a
+ * list holds one organization's lines only, the one the caller names.
  *
  * @packageDocumentation
  */
@@ -18,9 +19,6 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
 import type { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
-
-// An import today's tables hold no confirm of is read from the tables `ImportBatches` writes, so both lists keep it as
-// it was.
 
 /**
  * What `ImportListStore` does.

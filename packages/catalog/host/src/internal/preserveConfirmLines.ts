@@ -1,7 +1,8 @@
 /**
  * Preserves committed confirm and take-back lines into `activity` in the same D1 batch before an import's removal erases
  * `importBatch`. A confirm whose D1 write was refused holds no `importBatch` row and is never copied. An import only the
- * model's tables hold keeps the lines the model wrote for its presses, a refused press's apart (`modelAlone.ts`).
+ * model's tables hold keeps the lines the model wrote for its presses, a refused press's apart: `pressHeldByModelAlone`
+ * says which presses.
  *
  * @packageDocumentation
  */
