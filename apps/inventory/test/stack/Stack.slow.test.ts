@@ -392,9 +392,15 @@ const modelWorkerUrl = Effect.gen(function* () {
   return Str.replace(/\/$/, "")(served.attr.url)
 })
 
+/** The stream of an organization's own record, which every founding, join, role change and removal is written to. */
+const recordStreamOf = (organizationId: string) =>
+  Aggregate.streamOf(Organization.ref(OrganizationId.make(organizationId)))
+
 /**
  * What the seed left of the organization `cookie`'s admin acts for: its record on the model's Worker, its people and
- * its activity, each read once the seed's last event is in it.
+ * its activity. Each read asks for one event more than the seed records. The library takes a version past the
+ * stream's last as the last, so a read waits for every event the stream holds, one the seed should not have added
+ * among them.
  */
 const seededOf = ({ url, cookie }: { readonly url: string; readonly cookie: string }) =>
   Effect.all(
@@ -409,16 +415,12 @@ const seededOf = ({ url, cookie }: { readonly url: string; readonly cookie: stri
   ).pipe(
     Effect.flatMap(({ admin, server, throughSite }) => {
       const headers = { origin: url, cookie, [pageMemberHeader]: `${admin.id}/${admin.organizationId}` }
-      const stream = Aggregate.streamOf(Organization.ref(admin.organizationId))
-      const atLeast = { stream, version: seededEvents }
+      const stream = recordStreamOf(admin.organizationId)
+      const atLeast = { stream, version: seededEvents + 1 }
       return Effect.all(
         {
           organizationId: Effect.succeed(admin.organizationId),
           record: server.OrganizationRecord.snapshot(admin.organizationId, { atLeast }),
-          // Every join, role change and removal is counted here, so a fourth event would be anything the seed added.
-          further: server.OrganizationRecord.snapshot(admin.organizationId, {
-            atLeast: { stream, version: seededEvents + 1 }
-          }).pipe(Effect.timeoutOption("3 seconds")),
           people: throughSite.People({}, { headers, atLeast }),
           lines: throughSite.AuditTrail({ reader: O.none() }, { headers, atLeast })
         },
@@ -516,10 +518,10 @@ test(
     const { once, twice } = seededRuns
     // What the first run wrote, so that two empty answers cannot agree.
     deepStrictEqual(
-      A.map(once, ({ organizationId, record, further, people }) => ({
+      A.map(once, ({ organizationId, record, people }) => ({
         organizationId: `${organizationId}`,
         state: record.state,
-        furtherEvent: O.isSome(further),
+        position: record.position,
         people: A.sort(
           A.map(people, (person) => `${person.memberId} ${person.role}`),
           Order.String
@@ -529,13 +531,13 @@ test(
         {
           organizationId: "org_prairie",
           state: Founded.make({ admins: 1 }),
-          furtherEvent: false,
+          position: { stream: recordStreamOf("org_prairie"), seq: seededEvents },
           people: ["mem_dana admin", "mem_marcus editor", "mem_priya viewer"]
         },
         {
           organizationId: "org_northline",
           state: Founded.make({ admins: 1 }),
-          furtherEvent: false,
+          position: { stream: recordStreamOf("org_northline"), seq: seededEvents },
           people: ["mem_dana_northline viewer", "mem_elena admin", "mem_tom editor"]
         }
       ]
