@@ -31,6 +31,7 @@ layer(NodeFileSystem.layer)("domain exports", (it) => {
         "model",
         "port",
         "rejection",
+        "rewrite",
         "rules",
         "state",
         "value",

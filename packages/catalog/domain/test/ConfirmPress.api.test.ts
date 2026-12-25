@@ -138,7 +138,8 @@ const hosted = Effect.fnUntraced(function* ({
   const projection = DraftRows.toLayer(
     Effect.gen(function* () {
       const real = yield* DraftRows
-      return Effect.fn("Test.deliverDraft")(function* (
+      const rewrite = yield* Effect.fromOption(O.fromUndefinedOr(real.rewrite)).pipe(Effect.orDie)
+      const write = Effect.fn("Test.deliverDraft")(function* (
         batch: ReadonlyArray<DraftRowsInput>
       ): Effect.fn.Return<void, never, RuntimeContext> {
         const ordinary = A.filter(batch, (input) => !isGroupRows(input))
@@ -150,6 +151,7 @@ const hosted = Effect.fnUntraced(function* ({
         }
         yield* real.handle(ordinary)
       })
+      return { write, rewrite }
     }),
     { version: 1 }
   ).pipe(Layer.provide(DraftRowsLive))

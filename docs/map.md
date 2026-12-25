@@ -42,7 +42,7 @@ A file's ending says what it is. Each row is one ending: what a file of it decla
 | `.projection.ts` | one Domain.Projection | domain | [`packages/catalog/domain/src/Item/ItemRows.projection.ts`](../packages/catalog/domain/src/Item/ItemRows.projection.ts) | `block-files`, `boundaries`, `model-inputs` |
 | `.policy.ts` | one Domain.Policy | domain | [`packages/catalog/domain/src/Item/WriteOnConfirm.policy.ts`](../packages/catalog/domain/src/Item/WriteOnConfirm.policy.ts) | `block-files`, `boundaries`, `model-inputs` |
 | `.saga.ts` | one Domain.Saga | domain | [`packages/catalog/domain/src/Item/CreateItems.saga.ts`](../packages/catalog/domain/src/Item/CreateItems.saga.ts) | `block-files`, `boundaries`, `model-inputs` |
-| `.rewrite.ts` | one Domain.Rewrite | domain | none yet | `block-files`, `boundaries`, `model-inputs` |
+| `.rewrite.ts` | one Domain.Rewrite | domain | [`packages/catalog/domain/src/Item/ForgetItem.rewrite.ts`](../packages/catalog/domain/src/Item/ForgetItem.rewrite.ts) | `block-files`, `boundaries`, `model-inputs` |
 | `.compaction.ts` | one Domain.Compaction | domain | none yet | `block-files`, `boundaries`, `model-inputs` |
 | `.external.ts` | one Domain.ExternalSystem | contract, domain | none yet | `block-files`, `boundaries`, `model-inputs` |
 | `.port.ts` | one Context.Service the model asks for | contract, domain, kernel | [`packages/catalog/domain/src/Item/ItemStore.port.ts`](../packages/catalog/domain/src/Item/ItemStore.port.ts) | `block-files`, `boundaries`, `service-shape` |

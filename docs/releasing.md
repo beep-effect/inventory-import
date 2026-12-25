@@ -11,18 +11,19 @@ Trunk, with release branches (Benjamin's decision "releases and deploys", in
 `explorations/ideal-architecture/DECISIONS.md`). Work lands on `main` and nowhere else. `main` never deploys
 production.
 
+**No deployments until further notice** ([the decision](../decisions/2026-12-24-no-deployments-until-further-notice.md)).
+The app has no production, staging or preview. Every deploy job's condition begins `false &&`, production's included.
+Nobody deploys by hand, applies the GitHub stack or cuts a release. The rest of this page says how a deploy works
+when one is made.
+
 | What happens | What it deploys |
 | --- | --- |
 | A pull request is opened or pushed to | Its preview, `pr-<number>`, destroyed when it closes |
 | After [staging cutover](#staging), a push to `main` passes CI and no newer commit of `main` has passed CI already | The `staging` stage, at the commit CI checked |
 | A push to `release/<major>.<minor>` passes CI, and the branch's head carries its tag `v<major>.<minor>.<patch>` | Production, at that commit, once the `production` environment's reviewer approves |
 
-While the app is local-only, with no Cloudflare account to deploy to, the preview, its removal and the staging deploy start
-on no event: each job's condition begins `false &&` ([the decision](../explorations/check-selection/decisions/2026-12-19-preview-and-deploys-are-off-while-the-app-is-local-only.md)).
-
-Agents can deploy staging, previews and the GitHub stack. Use Alchemy or the API first, and record the change in
-the goal plan. The [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) governs who may deploy and configure accounts, including the
-staging setup described below. Benjamin approves each production release and production data export.
+Agents deploy nothing until further notice. When deployments resume, Benjamin approves each production release and
+production data export.
 
 ## The version
 
@@ -243,7 +244,7 @@ removing the old `ProductionDeployToken` resource, stop and review that retireme
 
 ## Staging
 
-Staging runs on workers.dev. It has two test organizations and can also hold accounts for people on the staging sign-up list. Its model calls use the rules. Only main can use the staging GitHub environment.
+There is no staging now. When it is deployed, it runs on workers.dev. It has two test organizations and can also hold accounts for people on the staging sign-up list. Its model calls use the rules. Only main can use the staging GitHub environment.
 
 The [staging isolation decision](../explorations/ideal-architecture/decisions/2026-12-04-isolate-staging-from-pull-request-previews.md) requires a separate Cloudflare account, deploy token and test account password for staging. A preview job receives only preview credentials. Existing deployments in the preview account need a cutover. Changing a GitHub variable does not move D1 records, Durable Objects or the site's address. The [security audit plan](../goals/security-audit/PLAN.md) records the migration steps and the evidence still needed.
 

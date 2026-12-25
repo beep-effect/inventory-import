@@ -12,7 +12,7 @@ import type * as Path from "effect/Path"
 
 import * as Prove from "@alchemy.run/domain/Prove"
 
-import { ForgetWorkItem } from "../src/WorkItem/ForgetWorkItem.rewrite.ts"
+import { ForgetWorkItem } from "@inventory/knowledge-domain/WorkItem/ForgetWorkItem.rewrite"
 
 layer(NodeServices.layer)("Departure", (it) => {
   it.effect(

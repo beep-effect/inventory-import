@@ -24,6 +24,7 @@ import { DecisionStep } from "@inventory/catalog-domain/Draft/values/DecisionSte
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
 import * as GroupDecided from "@inventory/catalog-domain/Group/events/GroupDecided.event"
 import * as GroupUndone from "@inventory/catalog-domain/Group/events/GroupUndone.event"
+import { CatalogRecords } from "@inventory/catalog-domain/Import/CatalogRecords.view"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import {
   ConfirmedSince,
@@ -326,6 +327,7 @@ it.effect("ImportActs records a row act and both parts of a group act once befor
     Story.given(life, staged),
     Story.provide(CurrentActor, ana),
     Story.streamed(ImportActs, life),
+    Story.view(CatalogRecords, `org_prairie|Import|${id}`, (count) => expect(count).toBe(1)),
     Story.view(ImportStatus, life, { status: "Open", changes: 0 }),
     Story.query(ImportReview, { importId: id }, (read) => expect(reviewed(read)).toEqual({ place: 0, rows: [] })),
     Story.when(act({ step: rowAct.step, saw: 0, sawGroup: 0, covered: false, flags: rowAct.flags })),

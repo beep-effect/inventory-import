@@ -16,6 +16,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64Url from "effect/encoding/Base64Url"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as HttpRouter from "effect/http/HttpRouter"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import * as Domain from "@alchemy.run/domain"
 import * as DomainAi from "@alchemy.run/domain/Ai"
@@ -55,6 +56,7 @@ import type { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/Sugge
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { ViewReaderFromSettings, serveAssistant } from "@inventory/catalog-host/ViewReader"
 import { Invariant } from "@inventory/kernel/Invariant"
+import { ItemPieceWrites } from "@inventory/kernel/OrganizationRecords"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { KnowledgeModelPorts } from "@inventory/knowledge-domain/Knowledge.model"
 import { KnowledgeMember } from "@inventory/knowledge-domain/KnowledgeMember.api"
@@ -65,9 +67,12 @@ import { CallAllowanceOverUsage } from "./CallAllowance.layer.ts"
 import { CatalogHosted } from "./Catalog.host.ts"
 import { CatalogMcp, catalogMcpSession, itemReads } from "./CatalogMcp.layer.ts"
 import { serveDemoFounding } from "./DemoFounding.host.ts"
+import type { Departure } from "./Departure.host.ts"
+import { serveDeparture } from "./Departure.host.ts"
 import { KnowledgeHosted } from "./Knowledge.host.ts"
 import type { HostedApis } from "./Model.route.ts"
 import { routeByModel } from "./Model.route.ts"
+import { itemPieceWrites, protectPlatform } from "./OrganizationWrites.host.ts"
 import { AccessAdminSession, AccessSession, CatalogSession, KnowledgeSession, UsageSession } from "./Session.layer.ts"
 import { UsageHosted, usageServed } from "./Usage.host.ts"
 import { $I } from "./internal/identity.ts"
@@ -87,11 +92,18 @@ export { catalogMcpRequest } from "./CatalogMcp.layer.ts"
 export { serveMemberRequest } from "./Session.layer.ts"
 
 /**
- * Where the access model's three Apis are served on the model's Worker, for the site that reaches them.
+ * Build and serve the operator's removal coordinator.
+ *
+ * @category constructors
+ */
+export { depart, departureOn } from "./Departure.host.ts"
+
+/**
+ * Private paths for history, removal and the access model's three APIs.
  *
  * @category constants
  */
-export { accessAdminPath, accessMemberPath, accessServerPath } from "./Model.route.ts"
+export { accessAdminPath, accessMemberPath, accessServerPath, departurePath, historyPath } from "./Model.route.ts"
 
 /**
  * Only the two item queries, using the headers of each request.
@@ -153,6 +165,8 @@ export interface HostedModelsShape {
   readonly catalog: Context.Context<Layer.Success<typeof catalogModel> | Domain.ReceiptKey>
   /** The access model, its session and its internals. */
   readonly access: Context.Context<Layer.Success<typeof accessModel> | Domain.ReceiptKey>
+  /** Organization departure is available only with the associated write gate. */
+  readonly departure: O.Option<Departure>
   /** The access model's private operation for verified demo claims. */
   readonly demoFounding: DemoFoundingShape
   /** The knowledge model, its session and its internals. */
@@ -192,12 +206,13 @@ type CatalogHostServices =
  * the receipt key.
  */
 type ModelsHost<A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6> = {
-  readonly platform: Layer.Layer<A, E, R>
+  readonly platform: Layer.Layer<A | Domain.Platform, E, R>
   readonly sessions: Layer.Layer<SessionLookup, E2, R2>
   readonly catalogStores: Layer.Layer<CatalogHostServices, E3, R3>
   readonly receipts: Layer.Layer<Domain.ReceiptKey, E4, R4>
   readonly accessStores: Layer.Layer<AccessModelPorts, E5, R5>
   readonly knowledgeStores: Layer.Layer<KnowledgeModelPorts, E6, R6>
+  readonly departure?: Departure
   readonly demoClaims?: DemoClaimsShape
 }
 
@@ -223,16 +238,33 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
   Layer.effect(
     HostedModels,
     Effect.gen(function* () {
-      const shared = yield* Layer.build(
+      const built = yield* Layer.build(
         Layer.mergeAll(host.platform, host.sessions, host.catalogStores, host.accessStores, host.knowledgeStores)
       )
+      const departure: HostedModelsShape["departure"] = O.fromUndefinedOr(host.departure)
+      const shared = O.isNone(departure)
+        ? built
+        : Context.add(
+            built,
+            Domain.Platform,
+            protectPlatform({
+              platform: Context.get(built, Domain.Platform),
+              records: departure.value.records,
+              stores: departure.value.stores
+            })
+          )
       const receipts = yield* Layer.build(host.receipts)
       const usageBuilt = yield* Layer.build(usageModel).pipe(Effect.provideContext(shared))
       const usage: HostedModelsShape["usage"] = Context.merge(usageBuilt, receipts)
       // The catalog's passes take their model calls from the usage model built here, not over a binding.
       const allowance = yield* Layer.build(CallAllowanceOverUsage).pipe(Effect.provideContext(usageBuilt))
+      const catalogContext = Context.merge(shared, allowance)
       const catalogBuilt = yield* Layer.build(catalogModel).pipe(
-        Effect.provideContext(Context.merge(shared, allowance))
+        Effect.provideContext(
+          O.isNone(departure)
+            ? catalogContext
+            : Context.add(catalogContext, ItemPieceWrites, itemPieceWrites(departure.value.records))
+        )
       )
       const catalog: HostedModelsShape["catalog"] = Context.merge(catalogBuilt, receipts)
       const toolContext = yield* Layer.build(assistantTools.layer).pipe(
@@ -267,6 +299,7 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
       const knowledgeBuilt = yield* Layer.build(knowledgeModel).pipe(Effect.provideContext(shared))
       const knowledge: HostedModelsShape["knowledge"] = Context.merge(knowledgeBuilt, receipts)
       return HostedModels.of({
+        departure,
         assistant,
         reader,
         sessions,
@@ -304,6 +337,15 @@ export const modelsWorker = Effect.gen(function* () {
       server: yield* Effect.provideContext(AccessServerApi, models.access)
     },
     accessAdmin: yield* Effect.provideContext(AccessAdminApi, models.access),
+    history: O.match(models.departure, {
+      onNone: () => Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+      onSome: ({ history, records }) =>
+        O.match(history, {
+          onNone: () => Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+          onSome: (git) => git.serve({ records, sessions: models.sessions })
+        })
+    }),
+    departure: serveDeparture(models),
     demoFounding: serveDemoFounding(models.demoFounding.found),
     knowledge: {
       member: yield* Effect.provideContext(KnowledgeMember, models.knowledge),

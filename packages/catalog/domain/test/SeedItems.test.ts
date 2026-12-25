@@ -180,6 +180,31 @@ const hosted = Effect.fn("test.hosted")(function* (
 
 describe("The seed of the items stored before the model", () => {
   it.effect(
+    "skips a closed organization and seeds and repairs the next one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | StorageUnavailable, Scope.Scope> {
+      const item = yield* before({
+        id: "00000000-0000-4000-8000-000000000005",
+        sku: "PIN-0004",
+        aisleLabel: null,
+        row: 2
+      })
+      const { context, quiet, unstore } = yield* hosted([
+        ["org_prairie", [item]],
+        ["org_northline", [item]]
+      ])
+      const run = seedItems({
+        write: ({ organizationId, run }) => (organizationId === "org_prairie" ? Effect.succeedNone : Effect.asSome(run))
+      }).pipe(Effect.provideContext(context))
+      const first = yield* run
+      expect(first.created).toBe(1)
+      yield* quiet
+      yield* unstore(`org_northline/${skuKey(item.item)}`)
+      const repaired = yield* run
+      expect(repaired.removed).toBe(1)
+      expect(repaired.created).toBe(0)
+    })
+  )
+  it.effect(
     "creates each listed item as its import's confirm would have, gives its aisle label, and changes nothing when run again",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f4ecf97d7927c263b1c88b2b5d628eb021897fb070a3436c5c0b5c54b8cdd4d",
+  "review_key": "similar-code:review:v1:e4bb8f342e7c5e2c4ccf5a5eea7120285e1029a53683f461b94bb52cffdfee8d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "recordOf refuses every sign-in and returns a viewer for any requested member until the test removes that id. sessionsForMembers signs in known actors and looks up their original roles in a fixed roster. That roster cannot model losing membership during review."
+}

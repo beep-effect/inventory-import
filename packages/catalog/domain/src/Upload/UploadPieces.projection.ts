@@ -71,9 +71,13 @@ export const UploadPiecesLive = UploadPieces.toLayer(
         organizationId: input.event.organizationId
       })
     }, storageInBackground)
-    return Effect.fn("UploadPieces.drop")(function* (batch: ReadonlyArray<UploadPiecesInput>): Effect.fn.Return<void> {
+    const write = Effect.fn("UploadPieces.drop")(function* (
+      batch: ReadonlyArray<UploadPiecesInput>
+    ): Effect.fn.Return<void> {
       yield* Effect.forEach(batch, dropOne, { concurrency: 1, discard: true })
     })
+    // Organization departure sweeps the rows and markers together after every model has settled.
+    return { write, rewrite: () => Effect.void }
   }),
   { batch: { size: 1 }, version: 1 }
 )

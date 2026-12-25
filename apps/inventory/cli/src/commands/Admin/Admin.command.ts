@@ -15,15 +15,18 @@ import * as Flag from "effect/cli/Flag"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import { RequestId } from "@inventory/kernel/Ids"
+import { DepartureReport, DepartureRequest, DepartureStatus } from "@inventory/kernel/OrganizationRecords"
 
 import {
   Founded,
   FoundingAsked,
   FoundingMessage,
   StoredFoundingAsked,
-  adminRoute
+  adminRoute,
+  departureRoute
 } from "../../../../src/api/Founding.contract.ts"
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
@@ -63,6 +66,16 @@ const refusal = (status: number) => {
   return `The site refused the founding (HTTP ${status}).`
 }
 
+// Both commands send a bearer. Allow plain HTTP only for a site on this machine.
+const requireSecureSite = (url: URL) =>
+  url.protocol === "https:" || (url.protocol === "http:" && A.contains(loopbackHosts, url.hostname))
+    ? Effect.void
+    : Effect.fail(failed("Give an HTTPS site URL; plain HTTP is accepted only for localhost."))
+
+const operatorToken = Config.Redacted("INVENTORY_OPERATOR_TOKEN").pipe(
+  Effect.mapError(() => failed("Set INVENTORY_OPERATOR_TOKEN to the operator's OAuth bearer."))
+)
+
 const found = Command.make(
   "found-organization",
   {
@@ -85,17 +98,10 @@ const found = Command.make(
     readonly organization: O.Option<string>
     readonly idempotencyKey: O.Option<string>
   }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
-    // The bearer goes in the request, so plain HTTP is only for a site on this machine.
-    if (
-      flags.url.protocol !== "https:" &&
-      !(flags.url.protocol === "http:" && A.contains(loopbackHosts, flags.url.hostname))
-    )
-      return yield* failed("Give an HTTPS site URL; plain HTTP is accepted only for localhost.")
+    yield* requireSecureSite(flags.url)
     const key = O.getOrElse(flags.idempotencyKey, () => RequestId.make(SecureRandom.uuidV4Unsafe()))
     const body = yield* foundingBody({ ...flags, idempotencyKey: key })
-    const token = yield* Config.Redacted("INVENTORY_OPERATOR_TOKEN").pipe(
-      Effect.mapError(() => failed("Set INVENTORY_OPERATOR_TOKEN to the operator's OAuth bearer."))
-    )
+    const token = yield* operatorToken
     const request = yield* HttpClientRequest.post(new URL(adminRoute, flags.url)).pipe(
       HttpClientRequest.bodyJson(body),
       Effect.mapError(() => failed("The founding request could not be written."))
@@ -126,9 +132,110 @@ const found = Command.make(
   })
 )
 
+const accountHistory = "We keep the record of what operators did to people's accounts because it names no organization."
+
+const inconsistentStatus = "The site returned an inconsistent removal status."
+
+const removalRefusals = {
+  More: inconsistentStatus,
+  BusyWriter:
+    "Retry after the write finishes. An interrupted write can delay the start of removal for up to an hour. People can still write meanwhile.",
+  BusyRemoval: "Another removal is running. Retry after it finishes.",
+  RetainedCopy: "Staging keeps a second PostgreSQL copy. Deploy the Postgres phase and run the same command again.",
+  Missing: "No organization has that id.",
+  WrongSlug: "The slug does not match this organization."
+}
+
+const removalConflict = (reply: DepartureStatus) => {
+  if (reply.reason === "AlreadyRemoved") return Console.log(`This organization was already removed. ${accountHistory}`)
+  if (reply.reason === "StillSettling")
+    return Effect.fail(
+      failed(
+        `A decision is still settling${reply.stream === undefined ? "" : ` on ${reply.stream}`}. Retry with the same id and slug.`
+      )
+    )
+  return Effect.fail(failed(removalRefusals[reply.reason]))
+}
+
+/** Only a 202 carrying More permits another request. A 409 always stops the loop. */
+const removalStatus = Effect.fnUntraced(function* (
+  response: HttpClientResponse.HttpClientResponse
+): Effect.fn.Return<O.Option<DepartureStatus>, CommandFailed> {
+  const reply = yield* response.text.pipe(
+    Effect.flatMap(DepartureStatus.decodeJsonEffect),
+    Effect.mapError(() => failed("The site did not return a valid removal status."))
+  )
+  if (response.status === 409) return O.some(reply)
+  if (reply.reason !== "More") return yield* failed(inconsistentStatus)
+  return O.none()
+})
+
+const removalReceipt = Effect.fnUntraced(function* (
+  response: HttpClientResponse.HttpClientResponse
+): Effect.fn.Return<void, CommandFailed> {
+  if (response.status === 502 || response.status === 503)
+    return yield* failed(
+      "Removal may have started and writes to this organization may be closed. Storage is still being erased or could not be reached. Run the same command again with the same id and slug."
+    )
+  if (response.status !== 200) return yield* failed(`The site did not confirm deletion (HTTP ${response.status}).`)
+  const report = yield* response.text.pipe(
+    Effect.flatMap(DepartureReport.decodeJsonEffect),
+    Effect.mapError(() => failed("The site did not return a departure report."))
+  )
+  return yield* Console.log(
+    `Organization removed. Abandoned writes: ${report.abandoned}. Unassigned historical records retained: ${report.unresolved}. Personal keys without readable ownership retained: ${report.unreadableKeys}. ${accountHistory}`
+  )
+})
+
+const remove = Command.make(
+  "remove-organization",
+  {
+    url: Flag.String("url").pipe(Flag.withSchema(S.URLFromString), Flag.withDescription("The inventory site URL")),
+    organization: Flag.String("organization").pipe(Flag.withDescription("The organization id to erase")),
+    slug: Flag.String("slug").pipe(
+      Flag.withDescription(`Type the exact stored slug to confirm permanent deletion. ${accountHistory}`)
+    )
+  },
+  Effect.fn("admin.removeOrganization")(function* (flags: {
+    readonly url: URL
+    readonly organization: string
+    readonly slug: string
+  }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+    yield* requireSecureSite(flags.url)
+    yield* Console.log(accountHistory)
+    const body = yield* DepartureRequest.decodeEffect({ organizationId: flags.organization, slug: flags.slug }).pipe(
+      Effect.mapError(() => failed("Give the organization id and type its exact slug to confirm deletion."))
+    )
+    const token = yield* operatorToken
+    const request = yield* HttpClientRequest.post(new URL(departureRoute, flags.url)).pipe(
+      HttpClientRequest.schemaBodyJson(DepartureRequest)(body),
+      Effect.mapError(() => failed("The departure request could not be written."))
+    )
+    const send = request.pipe(
+      HttpClientRequest.bearerToken(token),
+      HttpClient.execute,
+      Effect.mapError(() => failed("The site did not answer. Retry with the same id and slug."))
+    )
+    for (;;) {
+      const response = yield* send
+      if (!A.contains([202, 409], response.status)) return yield* removalReceipt(response)
+      const conflict = yield* removalStatus(response)
+      if (O.isSome(conflict)) return yield* removalConflict(conflict.value)
+    }
+  })
+).pipe(
+  Command.withDescription(
+    "Permanently delete one organization after typing its exact slug using INVENTORY_OPERATOR_TOKEN"
+  ),
+  example({
+    words: "--url https://inventory.example --organization org_harbor --slug harbor",
+    does: "Confirms permanent removal of the Harbor organization"
+  })
+)
+
 /** The operator's commands. @category programs */
 export const adminCommand = Command.make("admin").pipe(
   Command.withDescription("Manage organizations as a verified operator"),
   example({ words: "--help", does: "Lists the operator's commands" }),
-  Command.withSubcommands([found])
+  Command.withSubcommands([found, remove])
 )

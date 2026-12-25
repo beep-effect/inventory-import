@@ -99,6 +99,8 @@ const RecordingModels = Layer.sync(Models, () => {
   const knowledgeMember: ModelsShape["knowledgeMember"] = Effect.die(
     Invariant.make({ message: "The route never builds a knowledge client." })
   )
+  const removeOrganization: ModelsShape["removeOrganization"] = ({ request }) =>
+    Effect.succeed(HttpServerResponse.empty({ status: request.slug === "Harbor" ? 200 : 409 }))
   const found: ModelsShape["found"] = Effect.fn("RecordingModels.found")(function* ({
     command,
     commandId
@@ -120,6 +122,7 @@ const RecordingModels = Layer.sync(Models, () => {
     accessMember,
     knowledgeServer,
     knowledgeMember,
+    removeOrganization,
     found
   })
 })
@@ -347,6 +350,32 @@ layer(App)("the route a page reaches the models by", (it) => {
         })
         expect([read.status, read.forwarded]).toEqual([404, []])
       }
+    })
+  )
+
+  it.effect(
+    "only an operator can send an exact, unmixed departure over a safe request",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const exact = '{"organizationId":"org_harbor","slug":"Harbor"}'
+      const post = (headers: Record<string, string>) => (body: string) =>
+        sent("/api/model/access/admin/departure", {
+          method: "POST",
+          headers: { "content-type": "application/json", ...headers },
+          body
+        })
+      const bearer = { ...from("Other"), authorization: "Bearer operator" }
+      const anonymous = yield* post({})(exact)
+      expect(anonymous.status).toBe(404)
+      const member = yield* post({ authorization: "Bearer member" })(exact)
+      expect(member.status).toBe(404)
+      const mixed = yield* post({ ...bearer, cookie: "session=browser" })(exact)
+      expect(mixed.status).toBe(403)
+      const forged = yield* post(bearer)('{"organizationId":"org_harbor","slug":"Harbor","by":"forged"}')
+      expect(forged.status).toBe(400)
+      const wrong = yield* post(bearer)('{"organizationId":"org_harbor","slug":"harbor"}')
+      expect(wrong.status).toBe(409)
+      const confirmed = yield* post(bearer)(exact)
+      expect(confirmed.status).toBe(200)
     })
   )
 

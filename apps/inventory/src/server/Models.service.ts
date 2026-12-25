@@ -36,6 +36,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as RpcClientError from "effect/rpc/RpcClientError"
 import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
+import type { Platform } from "@alchemy.run/domain"
 import type { ApiServer, ClientOf } from "@alchemy.run/domain/Api"
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 import type * as Query from "@alchemy.run/domain/Query"
@@ -139,6 +140,7 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
+import { DepartureRequest } from "@inventory/kernel/OrganizationRecords"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageStep } from "@inventory/kernel/Storage"
@@ -155,6 +157,10 @@ import {
   accessMemberPath,
   accessServerPath,
   catalogMcpRequest,
+  depart,
+  departureOn,
+  departurePath,
+  historyPath,
   modelsOn,
   processReceiptKey,
   serveMemberRequest
@@ -274,6 +280,10 @@ export declare namespace ModelsUnreachable {
  * @category services
  */
 export interface ModelsShape {
+  /** The real binding alone can reach the private Git host. */
+  readonly history?: (
+    request: HttpServerRequest.HttpServerRequest
+  ) => Effect.Effect<HttpServerResponse.HttpServerResponse>
   /** The view call on the host of the catalog, using the site's provider when hosted in memory. */
   readonly assistant: (reader: ViewReaderShape) => ViewReaderShape["read"]
   /** The usage model's server Api, for one call: built in the caller's scope and gone with it. */
@@ -310,6 +320,10 @@ export interface ModelsShape {
    * the idempotent command id. A refusal the command declares comes back typed;
    * anything else (the model not reached, a session it refuses) is the records not reached.
    */
+  readonly removeOrganization: (input: {
+    readonly request: DepartureRequest
+    readonly headers: Headers.Headers
+  }) => Effect.Effect<HttpServerResponse.HttpServerResponse>
   readonly found: (founding: {
     readonly commandId: string
     readonly command: FoundOrganization.Command
@@ -347,7 +361,8 @@ const answeredOver =
 
 /** A memory host `platform` and the catalog's `catalogStores`, which the models in this Worker's memory are hosted on. */
 type MemoryHost<A, E, R, E2, R2> = {
-  readonly platform: Layer.Layer<A, E, R>
+  readonly departure?: Effect.Success<ReturnType<typeof departureOn>>
+  readonly platform: Layer.Layer<A | Platform, E, R>
   readonly catalogStores: Layer.Layer<
     | DraftStore
     | ItemRowStore
@@ -429,6 +444,29 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           )
         })
         const answered = answeredOver(binding)
+        const removeOrganization: ModelsShape["removeOrganization"] = Effect.fn("Models.removeOrganization")(
+          function* ({ request, headers }): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
+            const body = yield* DepartureRequest.encodeJsonEffect(request).pipe(
+              Effect.catch(() =>
+                Effect.die(Invariant.make({ message: "The validated organization removal request did not encode" }))
+              )
+            )
+            const credentials = operatorCredentials({ headers, issuer: O.fromUndefinedOr(binding.siteIssuer) })
+            return yield* answered(
+              new Request(`${bound}${departurePath}`, {
+                method: "POST",
+                body,
+                headers: { ...credentials, "content-type": "application/json" }
+              })
+            )
+          }
+        )
+        const history: ModelsShape["history"] = (request) =>
+          O.match(HttpServerRequest.toURL(request), {
+            onNone: () => Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+            onSome: ({ search }) =>
+              answered(new Request(bound + historyPath + search, { headers: carriedOf(request.headers) }))
+          })
         const catalogMcp: ModelsShape["catalogMcp"] = (call) => answered(catalogMcpRequest(call))
         const member: ModelsShape["member"] = Effect.fnUntraced(function* ({
           model,
@@ -447,6 +485,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
         })
         const assistant: ModelsShape["assistant"] = () => remoteReader({ http, origin: bound, headers: carriedNow })
         return Models.of({
+          history,
           assistant,
           usageServer,
           catalogServer,
@@ -457,6 +496,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           accessMember,
           knowledgeServer,
           knowledgeMember,
+          removeOrganization,
           found
         })
       })
@@ -482,6 +522,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
    */
   static readonly hostedInMemory = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
     modelsOn({
+      ...R.getSomes({ departure: O.fromUndefinedOr(host.departure) }),
       platform: host.platform,
       sessions: Layer.effect(
         SessionLookup,
@@ -507,6 +548,8 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
       Effect.gen(function* () {
         const perCall = yield* Effect.context<RpcMiddleware.ForClient<Session>>()
         const hosted = yield* HostedModels
+        const removeOrganization: ModelsShape["removeOrganization"] = ({ request, headers }) =>
+          depart({ request, headers: operatorCredentials({ headers, issuer: O.none() }), models: hosted })
         const catalogMcp: ModelsShape["catalogMcp"] = (call) =>
           answeredInMemory({
             serve: hosted.catalogMcp,
@@ -576,6 +619,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           accessMember,
           knowledgeServer,
           knowledgeMember,
+          removeOrganization,
           found
         })
       })
@@ -662,7 +706,12 @@ export const inMemoryHost = () => {
       idle ? Effect.void : settleTick.pipe(Effect.sleep, Effect.andThen(wait))
     )
   }).pipe(Effect.timeoutOption(settleLimit), Effect.asVoid)
-  return { models: Models.inMemoryOn({ platform: made.layer, catalogStores: CatalogStoresD1 }), settled }
+  const models = Layer.unwrap(
+    departureOn({ trial: () => O.none(), history: O.none() }).pipe(
+      Effect.map((departure) => Models.inMemoryOn({ platform: made.layer, catalogStores: CatalogStoresD1, departure }))
+    )
+  )
+  return { models, settled }
 }
 
 /**
@@ -823,6 +872,19 @@ const FoundingRefused = S.Union([...FoundOrganization.Command.rejects]).pipe(
   withStatics((schema) => ({ is: S.is(schema) }))
 )
 
+// The site, never the caller, supplies the bearer issuer.
+const operatorCredentials = ({
+  headers,
+  issuer
+}: {
+  readonly headers: Headers.Headers
+  readonly issuer: O.Option<string>
+}) =>
+  O.match(Headers.get(headers, "authorization"), {
+    onNone: () => carriedOf(headers),
+    onSome: (authorization) => Headers.fromInput({ authorization, ...R.getSomes({ [foundingIssuerHeader]: issuer }) })
+  })
+
 /**
  * `found` over the access model's admin Api, however this Worker reaches it: the founding sent with only the headers
  * a model call carries, its declared refusals typed, anything else the records not reached.
@@ -841,10 +903,7 @@ const foundOver = ({
   }): Effect.fn.Return<void, FoundOrganization.Refusal | StorageUnavailable, Scope.Scope> {
     const client = yield* admin
     // Never copy a caller-supplied issuer or identity. Only the admin RPC carries the bearer.
-    const credentials = O.match(Headers.get(headers, "authorization"), {
-      onNone: () => carriedOf(headers),
-      onSome: (authorization) => Headers.fromInput({ authorization, ...R.getSomes({ [foundingIssuerHeader]: issuer }) })
-    })
+    const credentials = operatorCredentials({ headers, issuer })
     yield* client
       .FoundOrganization(command, { commandId, headers: credentials })
       .pipe(Effect.catchIf(FoundingRefused.is, Effect.fail, workerFailed({ step: "Models.found", during: "Write" })))

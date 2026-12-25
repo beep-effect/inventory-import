@@ -11,6 +11,8 @@ options:
   - "Hold those PRs to Dec 24"
 recommended: "Turn off Preview and deploys"
 answer: "Turn off Preview and deploys"
+superseded_by:
+  - "decisions/2026-12-24-no-deployments-until-further-notice#production stays as it was, and how to deploy again"
 ---
 
 # The preview and the deploys are off while the app is local-only

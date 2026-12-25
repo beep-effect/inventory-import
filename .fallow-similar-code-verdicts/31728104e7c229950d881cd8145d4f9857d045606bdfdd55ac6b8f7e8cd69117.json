@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:31728104e7c229950d881cd8145d4f9857d045606bdfdd55ac6b8f7e8cd69117",
+  "review_key": "similar-code:review:v1:91b1ca9aecbfefd35cd060f08841be2195aa07c2d700c902aaffb8de3061099b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "signIn calls authRules to translate the site's choices into Better Auth settings. authRules defines shared session hooks, admission checks and rate limits for both stores. signIn resolves the Worker settings, selects D1 plugins, supplies the database and wraps the request handler with the organization writer gate. Combining them would make PostgreSQL callers depend on the D1 site layer and conflate the session check with acquiring a writer ticket."
+}

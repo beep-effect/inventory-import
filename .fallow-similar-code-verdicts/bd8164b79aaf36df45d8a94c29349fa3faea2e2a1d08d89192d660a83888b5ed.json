@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bd8164b79aaf36df45d8a94c29349fa3faea2e2a1d08d89192d660a83888b5ed",
+  "review_key": "similar-code:review:v1:0b308d1d883db3aa95fc427852fa8c5bcc9ab98e6d2788222bdc07bad813eaa4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "byKey establishes ownership for organization and member streams even after a claim is released, distinguishing a foreign key from a malformed local key. addressAgrees checks item prefixes and allowance addresses only after state establishes ownership. Its boolean alone cannot prove who owns a released claim."
+}

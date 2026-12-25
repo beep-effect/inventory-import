@@ -88,6 +88,7 @@ export const modelWorkerEnv = (bound: {
   readonly secret: Cloudflare.WorkerBindingResource
   readonly receiptKey: Cloudflare.WorkerBindingResource
   readonly secureCookies: boolean
+  readonly retainedCopy?: boolean
   readonly authDatabase?: Cloudflare.Hyperdrive.Connection
   readonly operators?: Redacted.Redacted<string>
   readonly localTelemetry?: {
@@ -99,6 +100,7 @@ export const modelWorkerEnv = (bound: {
     readonly fallbackModels: string
     readonly key?: Cloudflare.WorkerBindingResource
   }
+  readonly catalogue?: Cloudflare.WorkerBindingResource
   readonly scoreKey?: Cloudflare.WorkerBindingResource
   readonly channelToken?: Cloudflare.WorkerBindingResource
   readonly noticeKey?: Cloudflare.WorkerBindingResource
@@ -126,10 +128,13 @@ export const modelWorkerEnv = (bound: {
       ...R.getSomes({ OPENROUTER_API_KEY: O.fromUndefinedOr(key) })
     })
   }),
+  // Staging alone binds the private Git Worker for organization import history.
+  ...R.getSomes({ CATALOGUE: O.fromUndefinedOr(bound.catalogue) }),
   // The key the Decider scores a model fix with, read by `DeciderFromSettings`; none, and no fix shows a score.
   ...R.getSomes({ TYPESAFE_AI_API_KEY: O.fromUndefinedOr(bound.scoreKey) }),
   // The token the team channel's notice is posted with, read by `TeamChannelFromSettings`; none, and no channel is told.
   ...R.getSomes({ DISCORD_BOT_TOKEN: O.fromUndefinedOr(bound.channelToken) }),
+  ...(bound.retainedCopy === true ? { AUTH_RETAINED_COPY: "true" } : {}),
   // The key import and membership notices are sent with, read by `NoticeMailersFromSettings`; none, and none is sent.
   ...R.getSomes({ NOTICE_RESEND_KEY: O.fromUndefinedOr(bound.noticeKey) }),
   ...R.getSomes({ AUTH_DATABASE: O.fromUndefinedOr(bound.authDatabase) }),

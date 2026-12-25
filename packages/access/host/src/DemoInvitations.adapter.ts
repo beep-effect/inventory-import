@@ -7,6 +7,7 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -34,6 +35,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { demoInvitation } from "./DemoInvitation.table.ts"
 import { demoInvitationStatements } from "./internal/demoInvitationStatements.ts"
+import { Writer, boundedWrite, releaseWriter } from "./internal/organizationWriter.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
 
 const overDatabase = (db: D1Database) => {
@@ -115,21 +117,35 @@ export const demoInvitations = ({
   const request: DemoInvitationsShape["request"] = Effect.fn("DemoInvitations.request")(function* (
     email: Parameters<DemoInvitationsShape["request"]>[0]
   ): Effect.fn.Return<void, Effect.Error<ReturnType<DemoInvitationsShape["request"]>>, D1 | Drizzle> {
-    const { run } = yield* D1
+    const { batch } = yield* D1
     const statements = yield* demoInvitationStatements
     const { ticket, digest } = yield* newProof(origin)
     const now = yield* DateTime.now
-    const rows = yield* run(
-      statements.request({
-        origin,
-        email,
-        digest,
-        now,
-        expiresAt: DateTime.add(now, { minutes: 10 }),
-        resendAt: DateTime.add(now, { minutes: 1 })
-      })
-    ).pipe(writeRefused("DemoInvitations.request"))
-    if (A.isReadonlyArrayNonEmpty(rows)) yield* delivery.deliver({ to: email, ticket, firstUse: false })
+    const input = {
+      origin,
+      email,
+      digest,
+      now,
+      expiresAt: DateTime.add(now, { minutes: 10 }),
+      resendAt: DateTime.add(now, { minutes: 1 })
+    }
+    const [live, retired] = yield* batch([statements.request(input), statements.requestAccount(input)]).pipe(
+      writeRefused("DemoInvitations.request")
+    )
+    if (A.isReadonlyArrayNonEmpty(live) || A.isReadonlyArrayNonEmpty(retired))
+      yield* delivery.deliver({ to: email, ticket, firstUse: false })
+  }, execute)
+  const redeemAccount: DemoInvitationsShape["redeemAccount"] = Effect.fn("DemoInvitations.redeemAccount")(function* (
+    ticket: Parameters<DemoInvitationsShape["redeemAccount"]>[0]
+  ): Effect.fn.Return<O.Option<UserId>, Effect.Error<ReturnType<DemoInvitationsShape["redeemAccount"]>>, D1 | Drizzle> {
+    const { run } = yield* D1
+    const statements = yield* demoInvitationStatements
+    const digest = yield* digestAt({ origin, ticket })
+    const now = yield* DateTime.now
+    const rows = yield* run(statements.redeemAccount({ origin, digest, now })).pipe(
+      writeRefused("DemoInvitations.redeemAccount")
+    )
+    return O.map(A.head(rows), (row) => row.userId)
   }, execute)
   const redeem: DemoInvitationsShape["redeem"] = Effect.fn("DemoInvitations.redeem")(function* (
     ticket: Parameters<DemoInvitationsShape["redeem"]>[0]
@@ -151,7 +167,30 @@ export const demoInvitations = ({
       Effect.mapError(refuse)
     )
   }, execute)
-  return { issue, revoke, request, redeem }
+  const withWorkspace: DemoInvitationsShape["withWorkspace"] = ({ grant, run: open }) =>
+    execute(
+      Effect.gen(function* () {
+        const { run } = yield* D1
+        const { admit, leave } = yield* demoInvitationStatements
+        const writer = Writer.make({
+          organizationId: DemoGrant.workspace(grant).organizationId,
+          ticket: SecureRandom.uuidV4Unsafe()
+        })
+        const claim = run(admit({ origin, grant, writer })).pipe(
+          writeRefused("DemoInvitations.admit"),
+          Effect.filterOrFail(A.isReadonlyArrayNonEmpty, refuse)
+        )
+        return yield* Effect.acquireUseRelease(
+          claim,
+          () => open.pipe(Effect.result, boundedWrite),
+          (_, exit) =>
+            Exit.isSuccess(exit)
+              ? run(leave(writer)).pipe(writeRefused("DemoInvitations.leave"), releaseWriter)
+              : Effect.void
+        ).pipe(Effect.flatMap(Effect.fromResult))
+      })
+    )
+  return { issue, revoke, request, redeemAccount, withWorkspace, redeem }
 }
 
 /**

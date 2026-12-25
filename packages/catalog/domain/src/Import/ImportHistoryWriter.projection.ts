@@ -26,6 +26,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
+import type * as DomainStream from "@alchemy.run/domain/Stream"
 
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -242,11 +243,15 @@ export const ImportHistoryWriterLive = ImportHistoryWriter.toLayer(
         A.map(entries, (entry): Kept => ({ entry, at: input.envelope.at }))
       )
     }, storageInBackground)
-    return Effect.fn("ImportHistoryWriter.write")(function* (
+    const write = Effect.fn("ImportHistoryWriter.write")(function* (
       batch: ReadonlyArray<ImportHistoryWriterInput>
     ): Effect.fn.Return<void> {
       yield* Effect.reduce(batch, nothingHeld, (held, input) => writeOne({ held, input }))
     })
+    // Deletion is the only rewrite. Replace every append from this input with no entries.
+    const rewrite = (batch: ReadonlyArray<DomainStream.Origin<typeof Import>>) =>
+      Effect.forEach(batch, (input) => history.rewrite(input), { concurrency: 1, discard: true })
+    return { write, rewrite }
   }),
   { version: 1 }
 )

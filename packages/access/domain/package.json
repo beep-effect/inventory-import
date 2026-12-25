@@ -16,6 +16,7 @@
     "./*.api": "./src/*.api.ts",
     "./*.handler": "./src/*.handler.ts",
     "./*.external": "./src/*.external.ts",
+    "./*.rewrite": "./src/*.rewrite.ts",
     "./*.model": "./src/*.model.ts",
     "./*.memory": "./src/*.memory.ts",
     "./*.port": "./src/*.port.ts",

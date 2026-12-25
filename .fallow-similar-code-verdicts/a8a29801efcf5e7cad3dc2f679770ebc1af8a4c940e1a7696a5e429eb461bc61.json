@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a8a29801efcf5e7cad3dc2f679770ebc1af8a4c940e1a7696a5e429eb461bc61",
+  "review_key": "similar-code:review:v1:8442b11123cd70f25e298f375bf5465ad136af0b4ceab4b3b67dccc865c756e7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "trialSignIn opens request-scoped PostgreSQL drivers for browser and directory traffic and refuses new accounts. signIn binds D1, applies the site's sign-up policy and selects demo and profile plugins by origin. Both already use authRules and composeAuth for shared policy and plugin assembly."
+}

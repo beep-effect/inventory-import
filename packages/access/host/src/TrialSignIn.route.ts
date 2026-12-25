@@ -53,6 +53,7 @@ import {
   trialDirectoryDatabase
 } from "./TrialPostgres.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
+import { protectOrganizationWrites } from "./internal/protectOrganizationWrites.ts"
 
 /** Browser operations used by the existing-account trial. Access owns the product roster. */
 const browserPaths = HashSet.fromIterable([
@@ -489,7 +490,7 @@ export const trialSignIn = (input: {
         input.directory && isDirectoryWrite(input)
           ? Effect.map(directoryCaptured(input.pool), (captured) => (captured ? input.response : retryShortly()))
           : Effect.succeed(input.response)
-      const handle: BetterAuthShape["handle"] = Effect.fn("Trial.handle")(function* (
+      const unguarded: BetterAuthShape["handle"] = Effect.fn("Trial.handle")(function* (
         request: Request
       ): Effect.fn.Return<Response, BetterAuthError, Scope.Scope> {
         const path = new URL(request.url).pathname
@@ -502,6 +503,12 @@ export const trialSignIn = (input: {
       }, Effect.scoped)
       // The request opens the selected driver. Until then there is no registered route to report. Every PostgreSQL
       // stage grants agents their tokens, so every one verifies them.
+      const handle: BetterAuthShape["handle"] = protectOrganizationWrites({
+        database: input.d1,
+        adapter,
+        handle: unguarded,
+        session
+      })
       return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter, mcpBearer })
     })
   )

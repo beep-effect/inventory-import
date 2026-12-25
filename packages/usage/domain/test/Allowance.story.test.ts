@@ -37,12 +37,12 @@ import {
   OpenDay
 } from "@inventory/usage-domain/Allowance/AllowanceDays.view"
 import { AllowanceToday, AllowanceTodayState } from "@inventory/usage-domain/Allowance/AllowanceToday.view"
+import { ForgetAllowance } from "@inventory/usage-domain/Allowance/ForgetAllowance.rewrite"
 import * as TakeCall from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import * as CallTaken from "@inventory/usage-domain/Allowance/events/CallTaken.event"
 import * as DayClosed from "@inventory/usage-domain/Allowance/events/DayClosed.event"
 import { Usage } from "@inventory/usage-domain/Usage.model"
 
-import { ForgetAllowance } from "../src/Allowance/ForgetAllowance.rewrite.ts"
 import { ReadsAnyone, ana, hal, vic } from "./session.ts"
 
 const story = Story.make(Usage, { layer: ReadsAnyone })

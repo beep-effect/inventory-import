@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:567d581c3b454f79ed0c905d438801609b7d5f8554d49812ba9058ff4cb030a9",
+  "review_key": "similar-code:review:v1:345544e73995309aab17fc1bede89488443f53636b3dd852351a98ad04290ee2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lookupSeeing records the forwarded headers, requires Ana's cookie and refuses a page naming another member. sessionsForMembers selects any supplied actor by a test header and checks their organization on each member lookup. Substituting it would lose the gateway's cookie and page checks."
+}

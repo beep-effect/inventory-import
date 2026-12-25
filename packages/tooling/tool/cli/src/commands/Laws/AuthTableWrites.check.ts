@@ -6,11 +6,11 @@
  *
  * **Details**
  *
- * Five files hold named exceptions with exact place counts. `PeopleStore.remove` preserves foreign keys on
+ * Seven files hold named exceptions with exact place counts. `PeopleStore.remove` preserves foreign keys on
  * unlink. `GroupStore.grant` and `revoke` set the custom `member.definedRole`. `AccountRecovery.reset` clears
  * the second factor in a single PostgreSQL statement. `MemberRowStore.write` projects organization events to
  * member rows and their anchor. The first demo claim inserts one verified account in the same batch that
- * spends the invitation proof.
+ * spends the invitation proof. Each departure adapter deletes only scoped keys, the roster and the organization.
  *
  * decision: account-recovery-user-write-stays-ours
  *
@@ -21,7 +21,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import { authTableWritePlaces } from "./internal/authTableWritesCode.ts"
+import { authTableWritePlaces, departureWritePlaces } from "./internal/authTableWritesCode.ts"
 import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
 import type { Node } from "./internal/tryCode.ts"
@@ -40,8 +40,25 @@ export const authTableWritesSpec: ListedSpec = {
   leftOut: [],
   leavesHashedKit: false,
   readsFile: Str.startsWith("packages/access/host/src/"),
-  offsets: dual(2, (program: Node, _read: ListedSource): ReadonlyArray<number> => authTableWritePlaces(program)),
+  offsets: dual(2, (program: Node, read: ListedSource): ReadonlyArray<number> =>
+    read.file === "packages/access/host/src/AccessDeparture.adapter.ts" ||
+    read.file === "packages/access/host/src/TrialDeparture.adapter.ts"
+      ? departureWritePlaces(program)
+      : authTableWritePlaces(program)
+  ),
   exceptions: [
+    {
+      file: "packages/access/host/src/AccessDeparture.adapter.ts",
+      places: 3,
+      reason:
+        "The guarded D1 departure batch deletes apikey, member and organization once each after operator confirmation (decision 2026-12-24-only-departure-deletes-the-organizations-auth-rows)."
+    },
+    {
+      file: "packages/access/host/src/TrialDeparture.adapter.ts",
+      places: 3,
+      reason:
+        "The locked trial transaction deletes apikey, member and organization once each after operator confirmation (decision 2026-12-24-only-departure-deletes-the-organizations-auth-rows)."
+    },
     {
       file: "packages/access/host/src/PeopleStore.adapter.ts",
       places: 1,

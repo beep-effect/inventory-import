@@ -58,6 +58,7 @@ import type { TestApiNeeds } from "./support/app.ts"
 import { ModelsInMemory, as, testAppWithOn } from "./support/app.ts"
 import { items } from "./support/columns.ts"
 import { stage } from "./support/files.ts"
+import { itemsWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
@@ -110,6 +111,7 @@ const FailingModels = Layer.effect(
     const accessMember: ModelsShape["accessMember"] = real.accessMember
     const knowledgeServer: ModelsShape["knowledgeServer"] = real.knowledgeServer
     const knowledgeMember: ModelsShape["knowledgeMember"] = real.knowledgeMember
+    const removeOrganization: ModelsShape["removeOrganization"] = real.removeOrganization
     const found: ModelsShape["found"] = real.found
     return Models.of({
       assistant,
@@ -122,6 +124,7 @@ const FailingModels = Layer.effect(
       accessMember,
       knowledgeServer,
       knowledgeMember,
+      removeOrganization,
       found
     })
   })
@@ -219,7 +222,7 @@ layer(testAppWithOn({ ai: sorting.layer, models: FailingModels }))(
         | HttpClientError
         | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"activity" | "imports"> | ImportStore
+        TestApiNeeds<"activity" | "imports"> | ImportStore | Models
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
         const marcus = as("mem_marcus")
@@ -233,6 +236,7 @@ layer(testAppWithOn({ ai: sorting.layer, models: FailingModels }))(
           clear: []
         })
         const confirmed = yield* client.imports.commit({ params, payload }).pipe(marcus)
+        yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
         const itemsBefore = yield* storedItems("org_prairie")
         yield* arm("TakeBack")
         const refused = yield* client.imports

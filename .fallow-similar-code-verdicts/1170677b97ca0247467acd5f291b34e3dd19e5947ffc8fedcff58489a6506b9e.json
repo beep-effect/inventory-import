@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1170677b97ca0247467acd5f291b34e3dd19e5947ffc8fedcff58489a6506b9e",
+  "review_key": "similar-code:review:v1:08c8e79f39adc1b9fae8b0a89a3dbea865a229340826988057a219ed11c2f784",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both builders compose Better Auth plugins and guard organization writes. trialSignIn selects the browser or SCIM adapter per request, opens a PostgreSQL connection and waits for directory intent capture before acknowledging a directory write. It supplies the adapter for SSO ownership lookup. signIn binds one D1 layer and enables demo and profile flows for matching origins. Substituting one builder for the other would change which routes are served and when writes are acknowledged."
+}

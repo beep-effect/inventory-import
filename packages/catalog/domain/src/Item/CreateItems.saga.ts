@@ -15,30 +15,37 @@ import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
 import * as Domain from "@alchemy.run/domain"
+import type { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { storageInBackground } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
-import { ConfirmPlanStore } from "../Confirm/ConfirmPlanStore.port.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import * as ImportState from "../Import/Import.state.ts"
 import * as MarkItemsWritten from "../Import/commands/MarkItemsWritten.command.ts"
 import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
+import { CatalogueKey } from "../Import/values/CatalogueEntry.value.ts"
 import { ItemWriteSkip, ItemWriteTotals, skippedWrites } from "../Import/values/ItemWriteTotals.value.ts"
+import { WriteOutcome } from "../internal/catalogueSteps.ts"
 import { $I } from "../internal/identity.ts"
+import { itemSagaServices } from "../internal/itemSagaServices.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
-import { retriedStep, stepSchedule } from "../internal/stepRetry.ts"
+import { historySchedule, retriedStep, stepSchedule } from "../internal/stepRetry.ts"
+import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { splitPartOf } from "../values/SplitPart.value.ts"
-import { Item } from "./Item.aggregate.ts"
-import { ItemRows, pieceCaughtUp } from "./ItemRows.projection.ts"
+import { confirmedEntry } from "./CatalogueCapture.rules.ts"
+import { pieceCaughtUp } from "./ItemRows.projection.ts"
+import { itemKeyOf } from "./ItemText.schema.ts"
 import * as CreateItem from "./commands/CreateItem.command.ts"
 import * as ReplaceItem from "./commands/ReplaceItem.command.ts"
 import { CreateVersion } from "./values/CreateVersion.value.ts"
@@ -56,8 +63,11 @@ const result = {
   notImported: S.Natural.annotateKey({ description: "Rows that did not write an item and were not already there" })
 }
 
-const WriteOutcome = S.TaggedUnion({ Created: {}, Updated: {}, Skipped: { detail: ItemWriteSkip } })
-type WriteOutcome = typeof WriteOutcome.Type
+// Only the result needs to survive removal of the plan while Git is unavailable.
+// Never copy the plan or its item fields into the workflow journal.
+const savedResult = (execute: Effect.Effect<S.Struct.Type<typeof result>>) =>
+  Activity.make({ name: "CreateItems.result", success: S.Struct(result), execute })
+
 const pieceResult = S.Array(WriteOutcome)
 const byPlace = Order.mapInput(Order.Number, ([place]: readonly [number, unknown]) => place)
 
@@ -94,10 +104,65 @@ export class CreateItems extends Domain.Saga(
  */
 export const CreateItemsLive = CreateItems.toLayer(
   Effect.gen(function* () {
-    const imports = yield* Import
-    const items = yield* Item
-    const itemRows = yield* ItemRows.Progress
-    const plans = yield* ConfirmPlanStore
+    const { gate, history, imports, items, itemRows, plans } = yield* itemSagaServices
+    type Press = { readonly organizationId: string; readonly importId: ImportKey; readonly confirmId: ConfirmId }
+    type Steps = RuntimeContext | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
+    const acceptedPress = Effect.fn("CreateItems.acceptedPress")(function* ({
+      organizationId,
+      importId,
+      confirmId
+    }: Press): Effect.fn.Return<number, never, Steps> {
+      // Keep the press number across retries. A later reopen, take-back or ordinary Remove may
+      // change the import before the Git receipt arrives. The accepted plan itself is immutable.
+      const press = imports
+        .get(Import.ref(importId))
+        .pipe(
+          Effect.flatMap((accepted) =>
+            (ImportState.guards.Imported(accepted) || ImportState.guards.Open(accepted)) &&
+            accepted.organizationId === organizationId &&
+            O.contains(accepted.confirmedPlan, confirmId)
+              ? Effect.succeed(accepted.writtenAt === accepted.confirmedAt ? 0 : accepted.confirmedAt)
+              : Effect.die(Invariant.make({ message: "The confirmed import has no matching press" }))
+          )
+        )
+      return yield* O.isSome(history)
+        ? Activity.make({ name: "CreateItems.press", success: S.Natural, execute: press })
+        : press
+    })
+    const appendHistory = Effect.fn("CreateItems.appendHistory")(function* ({
+      change,
+      organizationId,
+      importId,
+      confirmId,
+      plan,
+      outcomes,
+      final
+    }: Press & {
+      readonly change: number
+      readonly plan: ConfirmPlan
+      readonly outcomes: ReadonlyArray<WriteOutcome>
+      readonly final: S.Struct.Type<typeof result>
+    }): Effect.fn.Return<void, never, Steps> {
+      if (O.isSome(history) && change > 0) {
+        yield* savedResult(Effect.succeed(final))
+        const key = CatalogueKey.make({ organizationId: OrganizationId.make(organizationId), importId, change })
+        const entry = yield* confirmedEntry({
+          key,
+          owner: { organizationId: OrganizationId.make(organizationId), importId },
+          plan,
+          confirmId,
+          outcomes,
+          result: final
+        }).pipe(stepDefect({ step: "CreateItems.history", why: "the accepted item version could not be read" }))
+        yield* retriedStep({
+          name: "CreateItems.history",
+          success: S.Void,
+          execute: history.value.write({ entry }).pipe(Effect.asVoid),
+          why: "the Git Worker did not acknowledge the confirmation",
+          schedule: historySchedule
+        })
+      }
+    })
     return Effect.fn("CreateItems.run")(function* ({
       importId,
       organizationId,
@@ -106,19 +171,19 @@ export const CreateItemsLive = CreateItems.toLayer(
     }): Effect.fn.Return<
       S.Struct.Type<typeof result>,
       never,
-      WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
+      RuntimeContext | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
     > {
-      const accepted = yield* imports.get(Import.ref(importId))
+      const change = yield* acceptedPress({ importId, organizationId, confirmId })
       const staged = yield* plans.get({ organizationId, commandId: confirmId }).pipe(storageInBackground)
-      if (
-        (!ImportState.guards.Imported(accepted) && !ImportState.guards.Open(accepted)) ||
-        accepted.organizationId !== organizationId ||
-        !O.contains(accepted.confirmedPlan, confirmId) ||
-        O.isNone(staged) ||
-        staged.value.plan.draft !== importId
-      ) {
-        return yield* Effect.die(Invariant.make({ message: "The confirmed import has no matching staged plan" }))
+      const missing = Effect.die(Invariant.make({ message: "The confirmed import has no matching staged plan" }))
+      if (O.isNone(staged)) {
+        // Departure deletes the import before it sweeps its plans. Only an already completed
+        // run has a saved result. A missing plan before completion still fails the invariant.
+        const state = yield* imports.get(Import.ref(importId))
+        if (O.isSome(history) && ImportState.guards.Unstaged(state)) return yield* savedResult(missing)
+        return yield* missing
       }
+      if (staged.value.plan.draft !== importId) return yield* missing
       const { rows } = staged.value.plan
       const versions = R.fromIterableWith(staged.value.replacements, ({ row, version }) => [row, version] as const)
       const actor = Actor.make({ organizationId, memberId: by, name: "Create items", role: "editor", agent: O.none() })
@@ -189,12 +254,12 @@ export const CreateItemsLive = CreateItems.toLayer(
       // its item's events to the organization's key of `ItemRows` and holds until that key has handled them.
       const writePiece = Effect.fn("CreateItems.writePiece")(function* (
         rows: ReadonlyArray<PlannedReady | PlannedUpdate>
-      ): Effect.fn.Return<ReadonlyArray<WriteOutcome>, Domain.ConsistencyTimeout> {
+      ): Effect.fn.Return<ReadonlyArray<WriteOutcome>, Domain.ConsistencyTimeout | StorageUnavailable> {
         const bySku = A.groupBy(
           A.map(rows, (row, place) => [place, row] as const),
           ([, row]) => skuKey(row.item)
         )
-        const bySkuSent = yield* Effect.forEach(
+        const run = Effect.forEach(
           R.values(bySku),
           (sameSku) =>
             Effect.forEach(sameSku, ([place, row]) => Effect.map(send(row), (one) => [place, one] as const), {
@@ -202,6 +267,13 @@ export const CreateItemsLive = CreateItems.toLayer(
             }),
           { concurrency: sendsAtOnce }
         )
+        const bySkuSent = yield* O.isNone(gate)
+          ? run
+          : gate.value.write({
+              organizationId: OrganizationId.make(organizationId),
+              instances: A.map(R.keys(bySku), (sku) => itemKeyOf({ organizationId, sku })),
+              run
+            })
         const sent = A.flatten(bySkuSent)
         yield* pieceCaughtUp({ progress: itemRows, sent, concurrency: sendsAtOnce, patience: piecePatience })
         return A.map(A.sort(sent, byPlace), ([, one]) => one.outcome)
@@ -226,27 +298,34 @@ export const CreateItemsLive = CreateItems.toLayer(
         updated: A.filter(outcomes, WriteOutcome.guards.Updated).length,
         skipped: A.map(A.filter(outcomes, WriteOutcome.guards.Skipped), ({ detail }) => detail)
       })
-      yield* Activity.make({
-        name: "CreateItems.finished",
-        execute: imports
-          .send(MarkItemsWritten.Command.make(Struct.assign({ importId, plan: confirmId }, totals)), {
-            commandId: `items-written/${confirmId}`
-          })
-          .pipe(
-            Effect.provideService(CurrentActor, actor),
-            stepDefect({ step: "CreateItems.finished", why: "the confirmed import refused being marked written" }),
-            Effect.flatMap((receipt) =>
-              A.some(receipt.events, ItemsWritten.Event.is)
-                ? Effect.void
-                : Effect.die(Invariant.make({ message: "The confirmed import did not record item write completion" }))
+      // A replay of a press already marked written has no new completion to send or publish.
+      if (change > 0)
+        yield* retriedStep({
+          name: "CreateItems.finished",
+          success: S.Void,
+          schedule: stepSchedule,
+          why: "the import could not be marked written",
+          execute: imports
+            .send(MarkItemsWritten.Command.make(Struct.assign({ importId, plan: confirmId }, totals)), {
+              commandId: `items-written/${confirmId}`
+            })
+            .pipe(
+              Effect.provideService(CurrentActor, actor),
+              stepDefect({ step: "CreateItems.finished", why: "the confirmed import refused being marked written" }),
+              Effect.flatMap((receipt) =>
+                A.some(receipt.events, ItemsWritten.Event.is)
+                  ? Effect.void
+                  : Effect.die(Invariant.make({ message: "The confirmed import did not record item write completion" }))
+              )
             )
-          )
-      })
+        })
       const skipped = skippedWrites(totals)
-      return Struct.assign(totals, {
+      const final = Struct.assign(totals, {
         already: A.filter(rows, PlannedRow.guards.Already).length + skipped.alreadyThere,
         notImported: A.filter(rows, PlannedRow.guards.NotImported).length + skipped.changedSince
       })
+      yield* appendHistory({ change, organizationId, importId, confirmId, plan: staged.value.plan, outcomes, final })
+      return final
     })
   })
 )

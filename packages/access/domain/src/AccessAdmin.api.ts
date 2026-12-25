@@ -11,7 +11,7 @@ import { Access } from "./Access.model.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * What an operator may send to the access model: found an organization with its first admin
+ * What an operator may send to the access model: found an organization with its first admin or record its departure
  *
  * **Details**
  *
@@ -24,12 +24,13 @@ export class AccessAdminApi extends Domain.Api(
   "AccessAdminApi",
   {
     model: Access,
-    commands: ["FoundOrganization"],
+    commands: ["FoundOrganization", "RemoveOrganization"],
     views: [],
     streams: [],
     queries: []
   },
   $I.named("AccessAdminApi", {
-    description: "What an operator may send to the access model: found an organization with its first admin"
+    description:
+      "What an operator may send to the access model: found an organization with its first admin or record its departure"
   })
 ) {}

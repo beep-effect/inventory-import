@@ -22,6 +22,7 @@ import { D1 } from "@beep/d1/D1"
 import { withAuthReference } from "@inventory/access-host/AuthReference"
 import { AccessLive } from "@inventory/access-host/Host"
 import { integrationSwitches } from "@inventory/access-host/IntegrationStage"
+import { OrganizationRecordsD1 } from "@inventory/access-host/OrganizationRecordsD1"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { localPasskeySite, signIn } from "@inventory/access-host/SignIn"
@@ -170,7 +171,7 @@ export const makeWorkerApp = (afterAnswer: (work: Effect.Effect<void>) => void) 
       }),
     database: D1.layer({ db: env.DB }),
     // Sign-in: the actor comes from the session cookie (@inventory/access-host), and Better Auth answers /api/auth/*.
-    identity: SessionIdentityLive,
+    identity: SessionIdentityLive.pipe(Layer.provide(OrganizationRecordsD1)),
     purchasing: env.PURCHASING,
     auth: auth.pipe(Layer.provide(usernameDirectory)),
     production: import.meta.env.PROD,

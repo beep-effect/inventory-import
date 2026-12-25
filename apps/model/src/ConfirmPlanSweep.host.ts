@@ -22,6 +22,8 @@ import {
   ExpiringConfirmPlan
 } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import { Invariant } from "@inventory/kernel/Invariant"
+import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
+import { scheduledWrite } from "@inventory/kernel/OrganizationRecords"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { HostedModels } from "./Models.host.ts"
@@ -199,7 +201,9 @@ const deferred = ({ step, tag }: { readonly step: string; readonly tag: string }
  *
  * @category programs
  */
-export const makeConfirmPlanSweep = Effect.gen(function* () {
+export const sweepWith = Effect.fn("ConfirmPlanSweep.build")(function* (
+  records?: Pick<OrganizationRecordsShape, "write">
+): Effect.fn.Return<() => Effect.Effect<void, never, WorkflowStep>, never, HostedModels | ConfirmPlanStore> {
   const plans = yield* ConfirmPlanStore
   const { catalog } = yield* HostedModels
   const services = Context.add(catalog, ConfirmPlanStore, plans)
@@ -256,7 +260,11 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
           // or an interruption reaches the workflow, which stops the run where it is seen.
           return Cloudflare.Workflows.task(
             step,
-            sweepConfirmPlan(candidate).pipe(
+            scheduledWrite({
+              records,
+              organizationId: candidate.organizationId,
+              run: sweepConfirmPlan(candidate)
+            }).pipe(
               Effect.provideContext(services),
               Effect.asVoid,
               Effect.catchTag("StorageUnavailable", d1Failed(step))
@@ -276,6 +284,13 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
     }
   })
 })
+
+/** Use the same admission gate as the model host on every scheduled step.
+ * @category programs
+ */
+export const makeConfirmPlanSweep = Effect.flatMap(HostedModels, ({ departure }) =>
+  O.match(departure, { onNone: () => sweepWith(), onSome: ({ records }) => sweepWith(records) })
+)
 
 /**
  * One hourly sweep, with its cutoff and each page recorded before it asks the imports.

@@ -7,10 +7,10 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { and, eq, exists, isNull, lte, or, sql } from "drizzle-orm"
+import { and, eq, exists, gt, isNull, lte, notExists, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
 
-import { D1 } from "@beep/d1/D1"
+import { D1, NoRows } from "@beep/d1/D1"
 import { D1Instant } from "@beep/d1/D1Instant"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
 import { Drizzle } from "@beep/d1/Drizzle"
@@ -20,9 +20,13 @@ import { DemoGrant } from "@inventory/access-domain/Session/values/DemoGrant.val
 import { RequestId, UserId } from "@inventory/kernel/Ids"
 
 import { demoInvitation } from "../DemoInvitation.table.ts"
+import { demoReturn } from "../DemoReturn.table.ts"
+import { organizationDeparture } from "../OrganizationDeparture.table.ts"
+import { organizationWriter } from "../OrganizationWriter.table.ts"
 import { user } from "../User.table.ts"
 import { Redeem, liveProof, newDemoAccount, unoccupied } from "./demoAccount.ts"
 import { DemoDigest } from "./demoInvitationRows.ts"
+import { Writer } from "./organizationWriter.ts"
 
 const invitation = demoInvitation
 const account = alias(user, "demoAccount")
@@ -47,20 +51,36 @@ const invitationIds = S.Array(
 )
 const grants = S.Array(DemoGrant)
 
-const eligible = ({ db, now }: { readonly db: DrizzleBuilders; readonly now: string }) =>
+const eligible = ({
+  db,
+  now,
+  ledger
+}: {
+  readonly db: DrizzleBuilders
+  readonly now: string
+  readonly ledger: typeof invitation | typeof demoReturn
+}) =>
   exists(
     db
       .select({ one: sql`1` })
       .from(account)
       .where(
         and(
-          eq(account.id, invitation.userId),
-          eq(account.email, invitation.email),
+          eq(account.id, ledger.userId),
+          eq(account.email, ledger.email),
           eq(account.emailVerified, 1),
           or(isNull(account.role), eq(account.role, "user")),
           or(isNull(account.banned), eq(account.banned, 0), lte(account.banExpires, now))
         )
       )
+  )
+
+const stillOpen = (db: DrizzleBuilders) =>
+  notExists(
+    db
+      .select({ one: sql`1` })
+      .from(organizationDeparture)
+      .where(eq(organizationDeparture.organizationId, sql`'org_demo_' || ${invitation.invitationId}`))
   )
 
 /**
@@ -118,13 +138,14 @@ export const demoInvitationStatements = Effect.gen(function* () {
         .returning({ invitationId: invitation.invitationId })
   })
 
+  const requestFields = {
+    ...mailbox,
+    ...proof,
+    now: D1Instant.pipe(S.annotateKey({ description: "When the return link was requested" })),
+    resendAt: D1Instant.pipe(S.annotateKey({ description: "The end of the new mail cooldown" }))
+  }
   const request = yield* Drizzle.statement({
-    Request: S.Struct({
-      ...mailbox,
-      ...proof,
-      now: D1Instant.pipe(S.annotateKey({ description: "When the return link was requested" })),
-      resendAt: D1Instant.pipe(S.annotateKey({ description: "The end of the new mail cooldown" }))
-    }),
+    Request: S.Struct(requestFields),
     Result: invitationIds,
     build: ({ db, request: { origin, email, now, digest, expiresAt, resendAt } }) =>
       db
@@ -134,11 +155,88 @@ export const demoInvitationStatements = Effect.gen(function* () {
           and(
             eq(invitation.origin, origin),
             eq(invitation.email, email),
-            eligible({ db, now }),
+            stillOpen(db),
+            eligible({ db, now, ledger: invitation }),
             or(isNull(invitation.resendAt), lte(invitation.resendAt, now))
           )
         )
         .returning({ invitationId: invitation.invitationId })
+  })
+
+  const accounts = S.Array(S.Struct({ userId: UserId }))
+  const requestAccount = yield* Drizzle.statement({
+    Request: S.Struct(requestFields),
+    Result: accounts,
+    build: ({ db, request: { origin, email, now, digest, expiresAt, resendAt } }) =>
+      db
+        .update(demoReturn)
+        .set({ digest, expiresAt, resendAt })
+        .where(
+          and(
+            eq(demoReturn.origin, origin),
+            eq(demoReturn.email, email),
+            eligible({ db, now, ledger: demoReturn }),
+            or(isNull(demoReturn.resendAt), lte(demoReturn.resendAt, now))
+          )
+        )
+        .returning({ userId: demoReturn.userId })
+  })
+  const redeemAccount = yield* Drizzle.statement({
+    Request: S.Struct({ origin: mailbox.origin, digest: proof.digest, now: D1Instant }),
+    Result: accounts,
+    build: ({ db, request: { origin, digest, now } }) =>
+      db
+        .update(demoReturn)
+        .set({ digest: null, expiresAt: null })
+        .where(
+          and(
+            eq(demoReturn.origin, origin),
+            eq(demoReturn.digest, digest),
+            gt(demoReturn.expiresAt, now),
+            eligible({ db, now, ledger: demoReturn })
+          )
+        )
+        .returning({ userId: demoReturn.userId })
+  })
+  const admit = yield* Drizzle.statement({
+    Request: S.Struct({ grant: DemoGrant, writer: Writer, origin: mailbox.origin }),
+    Result: S.Array(S.Struct({ ticket: S.NonEmptyString })),
+    build: ({ db, request: { grant, writer, origin } }) =>
+      db
+        .insert(organizationWriter)
+        .select(
+          db
+            .select({
+              organizationId: sql<string>`${writer.organizationId}`.as("organizationId"),
+              ticket: sql<string>`${writer.ticket}`.as("ticket"),
+              admittedAt: sql<number>`unixepoch()`.as("admittedAt"),
+              stream: sql<string>`''`.as("stream")
+            })
+            .from(invitation)
+            .where(
+              and(
+                eq(invitation.invitationId, grant.invitationId),
+                eq(invitation.issuerId, grant.issuerId),
+                eq(invitation.userId, grant.userId),
+                eq(invitation.origin, origin),
+                stillOpen(db)
+              )
+            )
+        )
+        .returning({ ticket: organizationWriter.ticket })
+  })
+  const leave = yield* Drizzle.statement({
+    Request: Writer,
+    Result: NoRows,
+    build: ({ db, request: writer }) =>
+      db
+        .delete(organizationWriter)
+        .where(
+          and(
+            eq(organizationWriter.organizationId, writer.organizationId),
+            eq(organizationWriter.ticket, writer.ticket)
+          )
+        )
   })
 
   const createUser = yield* newDemoAccount
@@ -163,7 +261,7 @@ export const demoInvitationStatements = Effect.gen(function* () {
       db
         .update(invitation)
         .set({ digest: null, expiresAt: null })
-        .where(and(liveProof(request), eligible({ db, now: request.now })))
+        .where(and(liveProof(request), stillOpen(db), eligible({ db, now: request.now, ledger: invitation })))
         .returning(grantColumns)
   })
 
@@ -172,5 +270,5 @@ export const demoInvitationStatements = Effect.gen(function* () {
     return batch([createUser(redemption), complete(redemption), reopen(redemption)])
   }
 
-  return { issue, revoke, request, redeem }
+  return { issue, revoke, request, requestAccount, redeemAccount, admit, leave, redeem }
 })
