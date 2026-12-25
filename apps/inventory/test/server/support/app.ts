@@ -75,6 +75,8 @@ import {
   SuggestionStoreMemory
 } from "@inventory/catalog-domain/Catalog.memory"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
+import type { ConfirmPlanStoreShape } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
+import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
@@ -784,12 +786,19 @@ export const heldStores = () => {
 }
 
 /**
- * The app's models on the fixture's D1 and clock, whose host loses one answer of the item writer's: the `nth` command
- * sent to an item is carried out and its answer never comes back, once, so the step that sent it fails and is run
- * again. `sent` reads the id of every command sent to an item so far, in order. Each call counts from nothing.
+ * The app's models on the fixture's D1 and clock, whose host loses answers of the item writer's: the `nth` command
+ * sent to an item is carried out and its answer never comes back, the first `times` times it is sent, so the step that
+ * sent it fails and is run again. `sent` reads the id of every command sent to an item so far, in order, and
+ * `resent` the ids of each time the lost command was sent. `planReads` is how often a confirm's plan was read: the item
+ * writer reads it at the start of every run, outside its recorded steps. Each call counts from nothing.
  */
-export const losingAnItemsAnswer = (nth: number) => {
+export const losingAnItemsAnswer = ({ nth, times }: { readonly nth: number; readonly times: number }) => {
   const ids = MutableRef.make<ReadonlyArray<string>>([])
+  const ofTheLost = () => {
+    const all = MutableRef.get(ids)
+    const lost = A.get(all, nth - 1)
+    return A.filter(all, (id) => O.contains(lost, id))
+  }
   const losing = (base: ModelHost): ModelHost => ({
     ...base,
     aggregate: (definition, kit) =>
@@ -800,9 +809,9 @@ export const losingAnItemsAnswer = (nth: number) => {
             const answered = store.send(id, command, meta)
             if (definition.aggregateName !== "Item") return answered
             return Effect.suspend(() => {
-              const before = MutableRef.get(ids)
-              MutableRef.set(ids, A.append(before, meta.commandId))
-              if (before.length !== nth - 1) return answered
+              MutableRef.update(ids, A.append(meta.commandId))
+              const tries = ofTheLost()
+              if (!A.contains(tries, meta.commandId) || tries.length > times) return answered
               const lost = Effect.fail(StorageUnavailable.make({ during: "Write" }))
               return answered.pipe(Effect.andThen(lost), storageInBackground)
             })
@@ -816,7 +825,26 @@ export const losingAnItemsAnswer = (nth: number) => {
     Layer.provideMerge(clockedPlatform)
   )
   const sent: Effect.Effect<ReadonlyArray<string>> = Effect.sync(() => MutableRef.get(ids))
-  return { models: Models.inMemoryOn({ platform, catalogStores: CatalogStoresD1 }), sent }
+  const resent: Effect.Effect<ReadonlyArray<string>> = Effect.sync(ofTheLost)
+  const reads = MutableRef.make(0)
+  const countedPlans = Layer.effect(
+    ConfirmPlanStore,
+    Effect.gen(function* () {
+      const real = yield* ConfirmPlanStore
+      const get: ConfirmPlanStoreShape["get"] = Effect.fn("ConfirmPlanStore.get")(
+        (key: Parameters<ConfirmPlanStoreShape["get"]>[0]) =>
+          Effect.sync(() => MutableRef.increment(reads)).pipe(Effect.andThen(real.get(key)))
+      )
+      const stage: ConfirmPlanStoreShape["stage"] = real.stage
+      const expired: ConfirmPlanStoreShape["expired"] = real.expired
+      const keepAccepted: ConfirmPlanStoreShape["keepAccepted"] = real.keepAccepted
+      const removeExpired: ConfirmPlanStoreShape["removeExpired"] = real.removeExpired
+      return ConfirmPlanStore.of({ stage, get, expired, keepAccepted, removeExpired })
+    })
+  ).pipe(Layer.provide(CatalogStoresD1))
+  const planReads: Effect.Effect<number> = Effect.sync(() => MutableRef.get(reads))
+  const catalogStores = Layer.merge(CatalogStoresD1, countedPlans)
+  return { models: Models.inMemoryOn({ platform, catalogStores }), sent, resent, planReads }
 }
 
 /** The members provided by `TestFetch`. */
