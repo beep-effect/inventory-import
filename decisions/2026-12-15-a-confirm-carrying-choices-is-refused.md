@@ -13,9 +13,9 @@ recommended: "Refuse it"
 answer: "Refuse it"
 decides: goals/alchemy-domain-uptake#4
 governs:
-  - apps/inventory/test/server/ConfirmRevision.slow.test.ts
+  - apps/inventory/test/server/Security.test.ts
   - packages/catalog/contract/src/Import/Decision.payload.ts#ConfirmRequest
-  - packages/catalog/domain/src/Import/Imports.handler.ts#importsEndpoints
+  - packages/catalog/contract/src/Catalog.contract.ts#ImportsApi
 ---
 
 **Decision:** the import's confirm still accepted Replace and Keep choices carried inside it (its `set`). The screen

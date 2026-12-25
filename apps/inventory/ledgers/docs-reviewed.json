@@ -140,7 +140,6 @@
     "RootDeclaration:Value:@inventory/app/server/Telemetry.layer.RequestMetrics": "4279f5f57a8fe7f6f3e8b670f18a928b7265e5117cb4c4657bcaf8df5ae790ff:e6a1277598f7bff445902770a6166c1cac7f3fd6c61f316a8be92a6c305a4ca7",
     "RootDeclaration:Value:@inventory/app/server/Telemetry.layer.RequestReference": "99b1757623da21311c64067a2a7536ab5d06898423bf3095d939b69e3dcc0809:1bcc9f57abf95c4ceb0a0e6b5e94d5f9db27ee09cec2649132680816e6a82f91",
     "RootDeclaration:Value:@inventory/app/server/Telemetry.layer.collector": "3232393e3948e95e67fef21d55766b3fc39990f2b0a46f60a96d89a09f196790:25e37d312a13cea44e93c55f810cfc179fc86c6a11d1470dc1e9095c8661f633",
-    "RootDeclaration:Value:@inventory/app/server/Telemetry.layer.currentReference": "774bc779577a19c20124cce9a1ae2240ddb6e5177283c688cc3627628b48ed75:dc3eea0c3874ab5495596b7b7b6222546345bf4c16a38fa7ea81e5769bac8fb6",
     "RootDeclaration:Value:@inventory/app/server/Telemetry.layer.routeOf": "814f0cbe07a0130a1f7e04fff47e1f24cd07cae7674bac8156ea40c4dbd46fec:fa48ad3daa9f9e383942e118209ee2f8c8f55199041d1cb1b8d631fdbd0fb691",
     "RootDeclaration:Value:@inventory/app/server/Telemetry.metrics.httpDuration": "ade4e8a5bb2fcd6f1c9ec72a84bb090c4f894c0992ef6980cc689532b3e41439:450f1d0e305ce7f2f0fbb4cb4dff0bb88b4e13af56cab062f3afe5d3305bfb1c",
     "RootDeclaration:Value:@inventory/app/server/Telemetry.metrics.httpRequests": "887096eb25a3df397bc5067200315e46300fd0f49ed3dfff5c8ca8bc424ac22d:30826d1f56d71fe888db8d5a28e232b3a286216bf037edc672f334efcd726340",

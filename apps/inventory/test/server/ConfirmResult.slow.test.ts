@@ -44,13 +44,10 @@ import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -157,13 +154,7 @@ const confirm = Effect.fn("test.confirm")(function* ({
   Effect.Error<ReturnType<TestClient["imports"]["commit"]>>,
   SqlClient.SqlClient | Effect.Services<ReturnType<TestClient["imports"]["commit"]>>
 > {
-  const payload = ConfirmRequest.make({
-    ...pressed(staged),
-    revision: staged.revision,
-    madeOn: {},
-    set: {},
-    clear: []
-  })
+  const payload = ConfirmRequest.make(pressed(staged))
   yield* client.imports.commit({ params: { id: staged.id }, payload }).pipe(as("mem_marcus"), delivering)
 })
 
@@ -196,10 +187,7 @@ type ConfirmErrors =
   | ImportNotFound
   | AlreadyImported
   | DraftBusy
-  | RevisionAhead
-  | DecisionsInConfirm
   | DraftMoved
-  | AcceptsTakenBack
   | BadRequestProblem
   | RequestRejected
   | InternalServerErrorProblem

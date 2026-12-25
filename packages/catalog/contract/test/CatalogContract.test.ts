@@ -29,6 +29,7 @@ import { ViewOperator } from "@inventory/catalog-contract/Assistant/values/ViewO
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
+import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -36,7 +37,6 @@ import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/Prop
 import { RowDecision, RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
@@ -97,7 +97,8 @@ const schemas: R.ReadonlyRecord<string, S.Top> = {
   TakeBackState,
   UploadDiscard,
   ViewChange,
-  AnsweredBy
+  AnsweredBy,
+  ColumnMove
 }
 
 describe("every schema generates only valid values", () => {
@@ -439,19 +440,6 @@ describe("stored change provenance", () => {
       })
     )
   })
-})
-
-describe("a decision invalidated by a rematch", () => {
-  it.effect(
-    "defaults an older response to accept and preserves an explicit undo",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const decoding = new TestSchema.Asserts(StaleAccept).decoding()
-      const legacy = { rowId: RowId.make("row-7"), field: Field.make("unitCost") }
-      yield* decoding.succeedEffect(legacy, StaleAccept.make({ ...legacy, kind: "Accept" }))
-      const undo = { ...legacy, kind: "Undo" } as const
-      yield* decoding.succeedEffect(undo, StaleAccept.make(undo))
-    })
-  )
 })
 
 describe("the table assistant request", () => {

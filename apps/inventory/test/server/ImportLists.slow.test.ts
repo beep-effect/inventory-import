@@ -140,13 +140,7 @@ const confirmedAs = Effect.fn("test.confirmedAs")(function* (input: {
   const confirmed = yield* client.imports
     .commit({
       params: { id: staged.id },
-      payload: ConfirmRequest.make({
-        ...pressed(staged),
-        revision: staged.revision,
-        madeOn: {},
-        set: {},
-        clear: []
-      })
+      payload: ConfirmRequest.make(pressed(staged))
     })
     .pipe(acting)
   const result = yield* Effect.fromOption(confirmed.result)

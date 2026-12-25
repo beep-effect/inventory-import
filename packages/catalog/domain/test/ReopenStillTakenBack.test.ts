@@ -28,12 +28,9 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftMoved,
   ImportNotFound,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -124,9 +121,6 @@ describe("Reopen while the import is still being taken back", () => {
         | AlreadyImported
         | DraftBusy
         | ImportNotFound
-        | RevisionAhead
-        | DecisionsInConfirm
-        | AcceptsTakenBack
         | DraftMoved
         | ImportView
         | Cause.NoSuchElementError
@@ -139,10 +133,7 @@ describe("Reopen while the import is still being taken back", () => {
         yield* imports
           .commit({
             params,
-            payload: ConfirmRequest.make(
-              { ...confirmPress(), set: {}, clear: [], revision: view.revision, madeOn: {} },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make(confirmPress())
           })
           .pipe(as(marcus))
         yield* imports.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus))
@@ -167,9 +158,6 @@ describe("Reopen while the import is still being taken back", () => {
         | AlreadyImported
         | DraftBusy
         | ImportNotFound
-        | RevisionAhead
-        | DecisionsInConfirm
-        | AcceptsTakenBack
         | DraftMoved
         | ImportView
         | Cause.NoSuchElementError
@@ -182,10 +170,7 @@ describe("Reopen while the import is still being taken back", () => {
         const imported = yield* imports
           .commit({
             params,
-            payload: ConfirmRequest.make(
-              { ...confirmPress(), set: {}, clear: [], revision: view.revision, madeOn: {} },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make(confirmPress())
           })
           .pipe(as(marcus))
         const reopens = yield* Ref.make(0)
@@ -210,9 +195,6 @@ describe("Reopen while the import is still being taken back", () => {
         | AlreadyImported
         | DraftBusy
         | ImportNotFound
-        | RevisionAhead
-        | DecisionsInConfirm
-        | AcceptsTakenBack
         | DraftMoved
         | ImportView
         | Cause.NoSuchElementError
@@ -225,10 +207,7 @@ describe("Reopen while the import is still being taken back", () => {
         const confirmed = yield* imports
           .commit({
             params,
-            payload: ConfirmRequest.make(
-              { ...confirmPress(), set: {}, clear: [], revision: view.revision, madeOn: {} },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make(confirmPress())
           })
           .pipe(as(marcus))
         const reopened = yield* imports.reopen({ params }).pipe(as(marcus))

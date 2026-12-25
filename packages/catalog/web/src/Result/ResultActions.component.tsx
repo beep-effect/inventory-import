@@ -1,6 +1,8 @@
 /**
  * The Result step's actions: after a take-back, view the items or review again; otherwise download and fix what was
- * not imported, take the import back, and view the items.
+ * not imported, take the import back, and view the items. An import from before the catalog's model has no review left
+ * to fix rows in, so Fix is never offered on it; its rows not imported can still be downloaded. Taken back, it offers
+ * Review again only when none of its items still stands: opening it again is then the way to remove it.
  *
  * @packageDocumentation
  */
@@ -19,6 +21,7 @@ import { navigate } from "@inventory/ui/Route.browser"
 import { Button } from "@inventory/ui/components/button"
 
 import { reopenImport } from "../Import/Imports.atoms.ts"
+import { removeOffered } from "../Upload/UploadStep.rules.ts"
 import { openPurchasing } from "./Purchasing.atoms.ts"
 import { saveNotImported } from "./ResultStep.atoms.ts"
 import { ResultTakeBack } from "./ResultTakeBack.component.tsx"
@@ -45,7 +48,7 @@ const viewItems = () => navigate("/items", { replace: false })
  *
  * @category models
  */
-type TakenBackActionsProps = { readonly canImport: boolean; readonly onReopen: () => void }
+type TakenBackActionsProps = { readonly canReopen: boolean; readonly onReopen: () => void }
 
 function TakenBackActions(props: TakenBackActionsProps) {
   const reopening = useAtomValue(reopenImport).waiting
@@ -54,7 +57,7 @@ function TakenBackActions(props: TakenBackActionsProps) {
       <Button variant="outline" onClick={viewItems}>
         View items
       </Button>
-      {props.canImport ? (
+      {props.canReopen ? (
         <Button disabled={reopening} onClick={() => props.onReopen()}>
           {reopening ? "Opening the review" : "Review again"}
         </Button>
@@ -142,12 +145,15 @@ function ImportedActions(props: ImportedActionsProps) {
  */
 export function ResultActions(props: ResultActionsProps) {
   const { canImport, ...rest } = props
+  const { legacyReview } = props.view
+  const canReopen = canImport && (!legacyReview || removeOffered(props.view))
+  const canFix = canImport && !legacyReview && props.result.notImported > 0
   return (
     <PageHeaderActions>
       {ImportStatus.is.TakenBack(props.view.status) ? (
-        <TakenBackActions canImport={canImport} onReopen={props.onReopen} />
+        <TakenBackActions canReopen={canReopen} onReopen={props.onReopen} />
       ) : (
-        <ImportedActions {...rest} canFix={canImport && props.result.notImported > 0} />
+        <ImportedActions {...rest} canFix={canFix} />
       )}
     </PageHeaderActions>
   )

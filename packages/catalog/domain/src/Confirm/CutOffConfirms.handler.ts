@@ -19,13 +19,14 @@ import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActingOperator } from "@inventory/kernel/Actor"
+import type { OrganizationId } from "@inventory/kernel/Ids"
 import { ActivityId } from "@inventory/kernel/Ids"
 import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
 import { scheduledWrite } from "@inventory/kernel/OrganizationRecords"
@@ -44,6 +45,7 @@ import { ConfirmPlanStore } from "./ConfirmPlanStore.port.ts"
 import { CutOffConfirms } from "./CutOffConfirms.port.ts"
 import type { CutOffConfirm } from "./values/CutOffConfirm.value.ts"
 import type { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
+import type { StagedReplacement } from "./values/StagedReplacement.value.ts"
 
 /**
  * How long a confirm is left to the request that pressed it before the schedule finishes it. One finished later than
@@ -56,26 +58,37 @@ type ToFinish = {
   readonly staged: StagedConfirmPlan
 }
 
-// The staged plan, with each replacement whose stored item is no longer the one the person was shown left out and said
-// so: the stored item keeps the later change.
+/** The row of a plan that replaces a stored item, and that item at the revision the person was shown. */
+type Replacing = Pick<StagedReplacement, "row" | "itemId" | "revision">
+
+/** A confirm's plan to compare with what is stored now. */
+type ToCompare = {
+  readonly importId: ImportId
+  readonly organizationId: OrganizationId
+  readonly plan: ConfirmPlan
+  readonly replacements: ReadonlyArray<Replacing>
+}
+
+// The plan, with each replacement whose stored item is no longer the one the person was shown left out and said so: the
+// stored item keeps the later change.
 // decision: 2026-11-30-keep-the-edit-when-an-item-changed-after-confirm
 const planAgainst = ({
-  staged,
+  plan,
+  replacements,
   stored
-}: {
-  readonly staged: StagedConfirmPlan
+}: Pick<ToCompare, "plan" | "replacements"> & {
   readonly stored: ReadonlyArray<StoredItem>
 }): ConfirmPlan => {
   const revisions = HashMap.fromIterable(A.map(stored, (item) => [item.id, item.revision] as const))
   const standing = HashSet.fromIterable(
     A.map(
-      A.filter(staged.replacements, (one) => O.contains(HashMap.get(revisions, one.itemId), one.revision)),
+      A.filter(replacements, (one) => O.contains(HashMap.get(revisions, one.itemId), one.revision)),
       (one) => one.row
     )
   )
   return ConfirmPlan.make({
-    draft: staged.plan.draft,
-    rows: A.map(staged.plan.rows, (row) =>
+    draft: plan.draft,
+    rows: A.map(plan.rows, (row) =>
       !PlannedRow.guards.Update(row) || HashSet.has(standing, skipKeyOf(row))
         ? row
         : PlannedNotImported.make({
@@ -90,26 +103,42 @@ const planAgainst = ({
   })
 }
 
-// The plan as it can be written now, with what it was compared with, which the store checks again in its batch. A plan
-// that replaces nothing depends on no stored item.
-const comparedNow = Effect.fnUntraced(function* ({
-  cutOff,
-  staged
-}: ToFinish): Effect.fn.Return<
+/**
+ * Compare a confirm's plan with the stored items as they are now, right before it is written.
+ *
+ * **When to use**
+ *
+ * Use to work out what a confirm the model already took may still write: an item edited since the person was shown it
+ * keeps the edit, and its row is left out and says so.
+ *
+ * **Details**
+ *
+ * Answers the plan as it can be written, with what it was compared with, which the store checks again in its batch: on
+ * `ItemsChanged` nothing was written, so compare again. A plan that replaces nothing depends on no stored item.
+ *
+ * @see {@link finishCutOffConfirm} for the write of a confirm its own request did not finish
+ * @category programs
+ */
+export const comparedNow = Effect.fnUntraced(function* ({
+  importId,
+  organizationId,
+  plan,
+  replacements
+}: ToCompare): Effect.fn.Return<
   { readonly plan: ConfirmPlan; readonly read: ItemsAsRead },
   StorageUnavailable,
   ImportStore | SuggestionStore
 > {
-  const replaced = A.filter(staged.plan.rows, PlannedRow.guards.Update)
-  if (A.isReadonlyArrayEmpty(replaced)) return { plan: staged.plan, read: noItemsRead }
+  const replaced = A.filter(plan.rows, PlannedRow.guards.Update)
+  if (A.isReadonlyArrayEmpty(replaced)) return { plan, read: noItemsRead }
   const imports = yield* ImportStore
   const suggestionStore = yield* SuggestionStore
   const keys = A.dedupe(A.map(replaced, (row) => skuKey(row.item)))
-  const stored = yield* imports.storedAmong(keys, cutOff.organizationId)
-  const created = yield* imports.createdRows(cutOff.importId, cutOff.organizationId)
-  const suggestions = yield* suggestionStore.list(cutOff.importId, cutOff.organizationId)
+  const stored = yield* imports.storedAmong(keys, organizationId)
+  const created = yield* imports.createdRows(importId, organizationId)
+  const suggestions = yield* suggestionStore.list(importId, organizationId)
   return {
-    plan: planAgainst({ staged, stored }),
+    plan: planAgainst({ plan, replacements, stored }),
     read: ItemsAsRead.cases.Performed.make({
       keys,
       items: A.map(stored, (item) => ({ id: item.id, revision: item.revision })),
@@ -151,7 +180,12 @@ export const finishCutOffConfirm = Effect.fn("CutOffConfirms.finish")(function* 
 }: ToFinish): Effect.fn.Return<boolean, StorageUnavailable, ImportStore | SuggestionStore | SecureRandom.SecureRandom> {
   const imports = yield* ImportStore
   const random = yield* SecureRandom.SecureRandom
-  const { plan, read } = yield* comparedNow({ cutOff, staged })
+  const { plan, read } = yield* comparedNow({
+    importId: cutOff.importId,
+    organizationId: cutOff.organizationId,
+    plan: staged.plan,
+    replacements: staged.replacements
+  })
   const itemIds = yield* Effect.forEach(
     A.filter(plan.rows, PlannedRow.guards.Ready),
     () => Effect.map(random.uuidV4(), (id) => ItemId.make(id)),
@@ -178,7 +212,6 @@ export const finishCutOffConfirm = Effect.fn("CutOffConfirms.finish")(function* 
       // The plan does not keep the language of the press, and a guess would be stored as a fact.
       stamp: O.none(),
       expected: cutOff.revision,
-      unsaved: DecisionDelta.make({ set: {}, clear: [] }),
       read,
       plan,
       itemIds,

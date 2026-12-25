@@ -111,12 +111,12 @@ export const inForce = (confirm: MemConfirm): boolean => O.isNone(confirm.takeBa
  * const draft = Draft.make({
  *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
  *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
- *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+ *   choicesJson: "[]", moves: [], takenBack: []
  * })
  * const after = Effect.gen(function* () {
  *   const store = yield* ImportStore
  *   const memory = yield* CatalogMemoryRef
- *   const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+ *   const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
  *   yield* Ref.set(memory, CatalogState.make({ drafts: [entry] }))
  *   const owned = yield* store.find(importId, organizationId)
  *   const elsewhere = yield* store.find(importId, OrganizationId.make("org-2"))
@@ -148,9 +148,9 @@ export const sameDraft: {
    * const draft = Draft.make({
    *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
    *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
-   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   *   choicesJson: "[]", moves: [], takenBack: []
    * })
-   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
    * const after = sameDraft(importId)(OrganizationId.make("org-2"))
    *
    * after(entry) // => false
@@ -176,9 +176,9 @@ export const sameDraft: {
    * const draft = Draft.make({
    *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
    *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
-   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   *   choicesJson: "[]", moves: [], takenBack: []
    * })
-   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
    * const after = sameDraft(OrganizationId.make("org-2"), importId)
    *
    * after(entry) // => false
@@ -212,9 +212,9 @@ export const sameDraft: {
  * const draft = Draft.make({
  *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
  *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
- *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+ *   choicesJson: "[]", moves: [], takenBack: []
  * })
- * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+ * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
  * const state = CatalogState.make({ drafts: [entry] })
  * const after = mapDraft(state, organizationId, importId, (held) => ({
  *   ...held,
@@ -247,13 +247,13 @@ export const mapDraft: {
    * const draft = Draft.make({
    *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
    *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
-   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   *   choicesJson: "[]", moves: [], takenBack: []
    * })
-   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
    * const state = CatalogState.make({ drafts: [entry] })
-   * const after = mapDraft(organizationId, importId, (held) => ({ ...held, saves: 1 }))(state)
+   * const after = mapDraft(organizationId, importId, (held) => ({ ...held, draft: { ...held.draft, revision: 1 } }))(state)
    *
-   * after.drafts[0]?.saves // => 1
+   * after.drafts[0]?.draft.revision // => 1
    * ```
    */
   (
@@ -281,13 +281,13 @@ export const mapDraft: {
    * const draft = Draft.make({
    *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
    *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
-   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   *   choicesJson: "[]", moves: [], takenBack: []
    * })
-   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
    * const state = CatalogState.make({ drafts: [entry] })
-   * const after = mapDraft(state, organizationId, importId, (held) => ({ ...held, saves: 1 }))
+   * const after = mapDraft(state, organizationId, importId, (held) => ({ ...held, draft: { ...held.draft, revision: 1 } }))
    *
-   * after.drafts[0]?.saves // => 1
+   * after.drafts[0]?.draft.revision // => 1
    * ```
    */
   (state: CatalogState, organizationId: OrganizationId, id: string, change: (entry: MemDraft) => MemDraft): CatalogState
@@ -328,12 +328,12 @@ export const mapDraft: {
  * const draft = Draft.make({
  *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
  *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
- *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+ *   choicesJson: "[]", moves: [], takenBack: []
  * })
  * const after = Effect.gen(function* () {
  *   const store = yield* ImportStore
  *   const memory = yield* CatalogMemoryRef
- *   const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+ *   const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
  *   yield* Ref.set(memory, CatalogState.make({ drafts: [entry] }))
  *   const actor = Member.make({
  *     id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor"
@@ -367,9 +367,9 @@ export const isOpen: {
    * const draft = Draft.make({
    *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
    *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
-   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   *   choicesJson: "[]", moves: [], takenBack: []
    * })
-   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
    * const state = CatalogState.make({ drafts: [entry] })
    * const after = isOpen(organizationId, importId)(state)
    *
@@ -397,9 +397,9 @@ export const isOpen: {
    * const draft = Draft.make({
    *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
    *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
-   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   *   choicesJson: "[]", moves: [], takenBack: []
    * })
-   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
    * const state = CatalogState.make({ drafts: [entry] })
    * const after = isOpen(state, organizationId, importId)
    *
@@ -523,9 +523,9 @@ export const createdRowsOf: {
  * const draft = Draft.make({
  *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
  *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
- *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+ *   choicesJson: "[]", moves: [], takenBack: []
  * })
- * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+ * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
  * const state = CatalogState.make({ drafts: [entry] })
  * const read = ItemsAsRead.cases.Performed.make({ keys: [], items: [], created: [], suggestions: [] })
  * const after = stillAsRead(read)(readNow(state, organizationId, importId))
@@ -556,9 +556,9 @@ export const readNow: {
    * const draft = Draft.make({
    *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
    *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
-   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   *   choicesJson: "[]", moves: [], takenBack: []
    * })
-   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
    * const state = CatalogState.make({ drafts: [entry] })
    * const after = readNow(organizationId, importId)(state)
    *
@@ -588,9 +588,9 @@ export const readNow: {
    * const draft = Draft.make({
    *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
    *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
-   *   choicesJson: "[]", moves: [], takenBack: [], takenBackFrom: 0
+   *   choicesJson: "[]", moves: [], takenBack: []
    * })
-   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [], saves: 0 })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
    * const state = CatalogState.make({ drafts: [entry] })
    * const after = readNow(state, organizationId, importId)
    *

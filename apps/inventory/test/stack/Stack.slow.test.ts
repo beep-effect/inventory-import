@@ -562,7 +562,7 @@ test(
     const press = pressed(staged)
     const confirmed = yield* client.imports.commit({
       params: { id: staged.id },
-      payload: ConfirmRequest.make({ ...press, revision: staged.revision, madeOn: {}, set: {}, clear: [] })
+      payload: ConfirmRequest.make(press)
     })
     assertSome(
       O.map(confirmed.result, (result) => result.created),
@@ -711,7 +711,7 @@ test(
     const press = pressed(reviewed)
     yield* client.imports.commit({
       params,
-      payload: ConfirmRequest.make({ ...press, revision: reviewed.revision, madeOn: {}, set: {}, clear: [] })
+      payload: ConfirmRequest.make(press)
     })
 
     const completion = yield* member.ImportStatus.events(staged.id, { headers }).pipe(

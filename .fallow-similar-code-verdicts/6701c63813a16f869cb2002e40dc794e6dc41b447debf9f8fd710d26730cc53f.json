@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6701c63813a16f869cb2002e40dc794e6dc41b447debf9f8fd710d26730cc53f",
+  "review_key": "similar-code:review:v1:fe019cf7129013cf398185b4aca65208816a5063982ebd1af93b7fd705bc95e4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readsOf declares the statements the import store's parts share: drafts, decisions, changes, outcomes, items, batches and upload pieces. columnsOf is handed two of them, findCreatedRows and findStored, and wraps them as store members, sending the keys in pieces and naming the storage failure. Its one statement of its own counts the cells and rows a rule fixed, which readsOf does not hold. The shared part is already shared, by passing it in."
+}

@@ -112,7 +112,8 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
         "What each match of this open import took back from the stored decisions, oldest first: what a screen names as taken back. Empty once the import is confirmed"
     }),
     legacyReview: BoolKeyDefaultFalse.annotateKey({
-      description: "The server accepts row edits through the legacy save for this draft"
+      description:
+        "The import was started before an update and the catalog's model has no record of it: its page offers no Confirm and says to load the file again"
     }),
     press: PressPicture.pipe(
       nullAsNone({

@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
 import type { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
 
@@ -53,6 +54,14 @@ export const continueOffered = (input: {
   )
   return O.isSome(input.stopped) && !landed && !input.busy && input.canImport
 }
+
+/**
+ * Whether an import can be removed: not once it has created items, since the server keeps it with what it wrote.
+ *
+ * @category predicates
+ */
+export const removeOffered = (view: Pick<ImportView, "createdRows">): boolean =>
+  A.isReadonlyArrayEmpty(view.createdRows)
 
 /**
  * The picker's reasons are codes (`file-type`, `too-many-files`), not the person's words: say what the file is not, or

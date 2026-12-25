@@ -39,12 +39,11 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { AlreadyImported, DraftBusy, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FinishingNeeds } from "@inventory/catalog-domain/Confirm/CutOffConfirms.handler"
 import { finishCutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.handler"
 import { CutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.port"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { CutOffConfirmsD1 } from "@inventory/catalog-host/CutOffConfirmsD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -61,15 +60,12 @@ import { upload } from "./support/upload.ts"
 
 /** While true, the store's next confirm write names the revision after the one it was made on, and this turns false. */
 const movedOnce = MutableRef.make(false)
-/** While true, every confirm write answers that an item its judgement read changed, and writes nothing. */
-const itemsKeepChanging = MutableRef.make(false)
 /** While true, each write into the list of the organization's records takes a second of its two. */
 const slowDirectory = MutableRef.make(false)
 /** What a confirm that reached D1's write waits for before it writes; none when it writes at once. */
 const waitsBeforeD1 = MutableRef.make(O.none<Effect.Effect<void>>())
 const nothingWaiting = () => {
   MutableRef.set(movedOnce, false)
-  MutableRef.set(itemsKeepChanging, false)
   MutableRef.set(slowDirectory, false)
   MutableRef.set(waitsBeforeD1, O.none())
 }
@@ -80,14 +76,12 @@ afterEach(nothingWaiting)
 const Around = aroundWrites({
   commit: (next) => (write) =>
     Effect.suspend(() =>
-      MutableRef.get(itemsKeepChanging)
-        ? Effect.succeed(Confirmed.cases.ItemsChanged.make({}))
-        : MutableRef.get(movedOnce)
-          ? Effect.andThen(
-              Effect.sync(() => MutableRef.set(movedOnce, false)),
-              next(ConfirmWrite.make(Struct.assign(write, { expected: write.expected + 1 })))
-            )
-          : next(write)
+      MutableRef.get(movedOnce)
+        ? Effect.andThen(
+            Effect.sync(() => MutableRef.set(movedOnce, false)),
+            next(ConfirmWrite.make(Struct.assign(write, { expected: write.expected + 1 })))
+          )
+        : next(write)
     ),
   takeBack: (next) => next
 })
@@ -115,7 +109,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       const refused = yield* client.imports
         .commit({
           params: { id: view.id },
-          payload: ConfirmRequest.make({ ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] })
+          payload: ConfirmRequest.make(pressed(view))
         })
         .pipe(marcus, Effect.flip)
       assertTrue(DraftMoved.is(refused), "expected the confirm refused as DraftMoved")
@@ -127,7 +121,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       const confirmed = yield* client.imports
         .commit({
           params: { id: after.id },
-          payload: ConfirmRequest.make({ ...pressed(after), revision: after.revision, madeOn: {}, set: {}, clear: [] })
+          payload: ConfirmRequest.make(pressed(after))
         })
         .pipe(marcus)
       expect(confirmed.status).toBe("Imported")
@@ -142,51 +136,6 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       const trail = yield* client.activity.recent().pipe(marcus)
       const failed = A.filter(trail, (line) => line.action === "ImportFailed")
       expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["items_clean.csv", "Marcus Oyelaran"]])
-    })
-  )
-
-  it.effect(
-    "refused as busy after the items kept changing is said so, writes nothing, and the next press is written",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      | Effect.Error<ReturnType<typeof stage>>
-      | Effect.Error<ReturnType<typeof upload>>
-      | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
-      | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
-      | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>
-      | ImportView
-      | Cause.NoSuchElementError,
-      // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "activity">
-    > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
-      const marcus = as("mem_marcus")
-      const view = yield* upload({ client, table: yield* stage(new File([clean], "items_busy.csv")) }).pipe(marcus)
-      // Every try the model takes is answered by D1 with an item changed under the judgement, until the tries run out.
-      MutableRef.set(itemsKeepChanging, true)
-      const payload = ConfirmRequest.make({ ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] })
-      const refused = yield* client.imports.commit({ params: { id: view.id }, payload }).pipe(marcus, Effect.flip)
-      assertTrue(DraftBusy.is(refused), "expected the confirm refused as DraftBusy")
-      MutableRef.set(itemsKeepChanging, false)
-      const after = yield* client.imports.get({ query: { row: [] }, params: { id: view.id } }).pipe(marcus)
-      expect([after.status, after.revision]).toEqual(["Open", view.revision])
-      // Pressed again once the items are still: it is written, and the outcomes add up to the file's
-      // rows (the test before stored most of them already).
-      const confirmed = yield* client.imports
-        .commit({
-          params: { id: after.id },
-          payload: ConfirmRequest.make({ ...pressed(after), revision: after.revision, madeOn: {}, set: {}, clear: [] })
-        })
-        .pipe(marcus)
-      const result = yield* Effect.fromOption(confirmed.result)
-      expect([
-        confirmed.status,
-        result.created + result.already,
-        result.created + result.updated + result.already + result.notImported + result.takenBack
-      ]).toEqual(["Imported", 25, 25])
-      const trail = yield* client.activity.recent().pipe(marcus)
-      const failed = A.filter(trail, (line) => line.action === "ImportFailed" && line.detail === "items_busy.csv")
-      expect(failed.length).toBe(1)
     })
   )
 })
@@ -282,7 +231,7 @@ const press = ({ client, view }: OnePage) =>
   client.imports
     .commit({
       params: { id: view.id },
-      payload: ConfirmRequest.make({ ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] })
+      payload: ConfirmRequest.make(pressed(view))
     })
     .pipe(as("mem_marcus"))
 

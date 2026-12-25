@@ -25,8 +25,8 @@ export const seedLegacyCatalog = (source: D1BindingShape) =>
         VALUES ('0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63','org_prairie','mem_dana','Dana Whitfield','upgrade.csv','{"fileName":"upgrade.csv","kind":"Csv","sheet":null,"headerRowNumber":1,"columns":[{"index":0,"letter":"A","label":"SKU"}],"notes":[]}',1,'Open',3,'2026-11-01T00:00:00.000Z','{"kind":"Upload","by":"mem_dana","action":"UploadedAFile","detail":"upgrade.csv"}')`),
       source.prepare(`INSERT INTO importChunk(organizationId,importId,seq,rowsJson) VALUES
         ('org_prairie','0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63',1,'[{"rowNumber":2,"cells":[{"text":"BRK-0010"}]}]')`),
-      source.prepare(`INSERT INTO importDecision(organizationId,importId,rowId,decisionJson,decidedById,decidedByName,updatedAt,savedRevision)
-        VALUES ('org_prairie','0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63','2','{"kept":true}','mem_dana','Dana Whitfield','2026-11-01T00:00:00.000Z',3)`),
+      source.prepare(`INSERT INTO importDecision(organizationId,importId,rowId,decisionJson,decidedById,decidedByName,updatedAt)
+        VALUES ('org_prairie','0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63','2','{"kept":true}','mem_dana','Dana Whitfield','2026-11-01T00:00:00.000Z')`),
       source.prepare(`INSERT INTO importDecisionHistory(organizationId,importId,position,memberId,changeNumber,latestChange,payload)
         VALUES ('org_prairie','0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63',1,'mem_dana',3,3,
         '{"by":"mem_dana","entry":{"_tag":"Group","step":"review","label":"Keep brackets","change":3,"group":3,"inForce":true,"undone":false,"undoneAt":0,"redo":false},"under":null}')`)

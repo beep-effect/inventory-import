@@ -29,12 +29,13 @@ statement `ON CONFLICT (organizationId, codeKey) DO NOTHING`, and a row counts a
 there afterwards. The smaller shape, one statement per row, is below.
 
 A statement that needs a whole list at once (does any of these 50,000 rows differ, are all these items still as read)
-cannot bind one value per piece of it: 100 values are soon passed, and one value holds at most 2 MB. Its batch first
+cannot bind one value per member of it: 100 values are soon passed, and one value holds at most 2 MB. Its batch first
 puts the list into `importWriteList`, a piece to a statement, the statement reads it back with `json_each` (three bound
-values however long it is), and the batch's last statement deletes it (`putPiece` and `inList` in the same adapter;
-tested at 50,000 rows in `test/server/WriteLimits.slow.test.ts`, which counts what every statement binds). A piece is
-cut by the bytes of UTF-8 of the text bound, as D1 counts them, never by characters: a "木" is three bytes, and a quote
-typed into a decision, JSON inside JSON, is escaped twice (`pieced` in `packages/catalog/host/src/internal/pieces.ts`).
+values however long it is), and the batch's last statement deletes it (`putListOf`, `itemsAsRead` and `dropLists` in
+`packages/catalog/host/src/internal/importLists.ts`; tested at 50,000 rows in `test/server/WriteLimits.slow.test.ts`,
+which counts what every statement binds). A piece is cut by the bytes of UTF-8 of the text bound, as D1 counts them,
+never by characters: a "木" is three bytes, and a quote typed into a decision, JSON inside JSON, is escaped twice
+(`jsonPieces` in `packages/catalog/host/src/internal/pieces.ts`).
 A statement that writes rows found by a key in such a piece finds them first, in a subquery that drives from the piece
 (`CROSS JOIN`, kept whole with `LIMIT -1`), and writes them by `rowid`: left to choose, SQLite reads every row of the
 organization and scans the piece for each.
@@ -408,32 +409,31 @@ step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will
 - **Each Confirm is a recorded batch.** One `importBatch` row per Confirm; each record it creates names it
   (`batchId`) and starts at `revision` 1. Records, outcomes, changes, the audit line and the import's status are one
   atomic batch, and every statement checks that the import is still open, so a second Confirm writes nothing.
-- **A confirm names what its unsent decisions were made on.** `ConfirmRequest` carries the rows the screen has not
-  sent yet and `madeOn`, for each row of `set`, the draft's revision the screen held when that row was last decided (a
-  key that names no row of `set` is not read). Each column choice records the first revision that has it
-  (`MappingChoice.at`) and each match the fields it moved (`ColumnMove`); every row is judged on its own revision by
-  `withoutStaleDecisions` (`packages/catalog/domain/src/Import/Rematch.rules.ts`), and a part of its decision that
-  rests on a column matched again since would not be applied, of four kinds: an accept or an undone fix of that field
-  (`accept`, `undo`), a Replace, Keep-stored or keep-one-of-two after the SKU's column (`stored`, `twin`), a Replace or
-  Keep-stored after another column where the row now compares otherwise with its stored item (`stored`). The confirm
-  is refused whole (`AcceptsTakenBack`, 409) when any part of one of them would not be applied. A row's decision
-  already sent is a command to the import's model, below.
+- **A confirm carries no decisions.** Each decision is saved first, as an act of its own (next point), so
+  `ConfirmRequest` is the press's id (`commandId`) and what its screen was shown: the last change (`seen`) and the
+  digest of the counts (`shown`). The endpoint refuses any other key with 400 before anything is written, and the
+  answer says to send the decisions first (Benjamin,
+  [2026-12-15](../decisions/2026-12-15-a-confirm-carrying-choices-is-refused.md)).
 - **A row's act is refused by name when someone acted on it first.** The screen sends each press as a command that
   names what its sender saw (`DecideRow`, `UndoRowStep`, `DecideGroup`, `UndoGroup`); the import refuses one made on
   an older picture (`DecidedSince`, `PutBackSince`, `NoLongerThere`, `UndoneSince`, `MatchedSince`), and the screen
   holds it and shows both decisions. The comparison and the record are one decision, so nothing lands in between
   (`packages/catalog/domain/test/Review.story.test.ts`).
-- **A match takes back what rests on the columns it moves, and keeps what it took.** The same rule, on the stored
-  decisions as if each was made on the revision before the match, in the match's own atomic write; what it took back
-  is kept with the draft by field and kind (`ImportView.takenBack`, the first 200 rows named and all counted) so every
-  screen names it, the audit line counts it by kind, and it is let go when the import is confirmed. A request
-  overtaken on every try (`draftTries`) is refused with `DraftBusy` (409), nothing written.
-- **A Confirm names the draft it was made on.** Its payload is the revision of the draft the screen shows and the
-  person's own decisions not saved yet (`ConfirmRequest`), never the screen's whole picture. The batch's first
-  statement writes the confirm's row only while the import is open at that revision, and everything after it,
-  the unsaved decisions included, checks for that row: on a draft somebody has changed since, nothing is written and
-  the answer is `DraftMoved` (409) with the revision the draft is at. The screen then reads the import again, says
-  what changed above the review, and the person confirms again (`Draft.state.ts`, `ConfirmPressed`).
+- **A match takes back what rests on the columns it moves, and keeps what it took.** Each match and each decision is
+  an event of the import, so what is still in force is read from their order (`outOfForce`,
+  `packages/catalog/domain/src/Import/Rematch.rules.ts`). A decision made before a match loses the part that rests on
+  a column the match moved, of four kinds: an accept or an undone fix of that field (`accept`, `undo`), a Replace,
+  Keep-stored or keep-one-of-two after the SKU's column (`stored`, `twin`), a Replace or Keep-stored after another
+  column where the row now compares otherwise with its stored item (`stored`). The review carries
+  each part it took back (`ImportReview`'s `takenBack`), so every screen says it by field and kind, with its rows
+  counted.
+- **A Confirm names what its screen was shown.** The import refuses one made before its last change
+  (`ReviewMovedOn`), or whose counts are not the ones the server works out now (`NotWhatWasShown`), and nothing is
+  written. The batch's first statement writes the confirm's row only while the import is open at the revision the
+  handler read, and everything after it checks for that row: overtaken there, nothing is written either and the answer
+  is `DraftMoved` (409) with the revision the draft is at. The screen then reads the import again, says what changed
+  above the review, and the person confirms again. An import loaded before the model kept imports cannot be confirmed:
+  its page and the refusal both say to load the file again, and nothing is written.
 - **A change to a record moves its revision** (`Records.edit`, made on the revision the person saw; the same edit
   again writes nothing). Changed is "saved since", even if the person changed it back: the revision says a person
   touched it.

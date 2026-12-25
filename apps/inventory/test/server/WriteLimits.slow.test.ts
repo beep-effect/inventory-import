@@ -1,6 +1,7 @@
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as BigDecimal from "effect/BigDecimal"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Console from "effect/Console"
@@ -28,29 +29,24 @@ import * as TestClock from "effect/testing/TestClock"
 import type { Pending } from "@beep/d1/D1"
 import type { D1Shape } from "@beep/d1/D1"
 // D1 binds at most 100 values to a statement, and a file may have 50,000 rows (`maxStagedRows`). A match and a confirm
-// check, inside their own batch, everything the judgement of a Replace across a re-match read: every SKU of the file,
-// every item stored under them, the import's created rows and its suggestions. None of them may stop working
-// because the file is large: each is done here at that size, on the real SQL and a fresh D1. The rows are written by
-// SQL, so the tests spend their time on the statements they are about.
+// write, inside their own batch, everything they decided: every item, every outcome and every changed value of the
+// file. A confirm finished later also checks there everything its judgement read: every SKU of the file, the items
+// stored under them, the import's created rows and its suggestions. None of them may stop working because the file is
+// large: each is done here at that size, on the real SQL and a fresh D1. The rows are written by SQL, so the tests
+// spend their time on the statements they are about.
 import { D1 } from "@beep/d1/D1"
 import * as English from "@beep/locale/English"
 import type { RequestRejected } from "@beep/locale/RequestValidation"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
-import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type {
-  AcceptsTakenBack,
-  AlreadyImported,
-  DecisionsInConfirm,
-  DraftBusy,
-  DraftMoved,
-  ImportNotFound,
-  RevisionAhead
-} from "@inventory/catalog-contract/Import/Import.rejection"
+import type { DraftBusy, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
+import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
 import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
@@ -67,6 +63,7 @@ import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/value
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import { GroupRows } from "@inventory/catalog-domain/Review/values/GroupRows.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -79,8 +76,8 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { as, modelsDrafting, testAppAround, testAppOn } from "./support/app.ts"
+import { confirmedBeforeTheModel } from "./support/confirmedBefore.ts"
 import { marcus } from "./support/members.ts"
-import { pressed } from "./support/press.ts"
 
 /** The most values a statement of a match or a confirm binds (the store's own arithmetic, beside its lists). */
 const mostBound = 32
@@ -274,6 +271,35 @@ const seeded: {
   })
 )
 
+/** How much of a confirm is stored: the items and changed values of one description, every outcome and decision. */
+class Written extends S.Opaque<Written, { readonly brand: unique symbol }>()(
+  S.Struct({ items: S.Int, changes: S.Int, outcomes: S.Int, decisions: S.Int }).annotate({
+    description: "How many rows of each kind an import holds."
+  })
+) {}
+
+/**
+ * What a confirm left of an import: the organization's items of this description, the import's changed values that read
+ * it, its outcomes and its decisions. The items are counted in the organization, because a replaced item stays under
+ * the import that created it.
+ */
+const writtenFor = Effect.fn("writtenFor")(function* (input: {
+  readonly id: ImportId
+  readonly description: string
+}): Effect.fn.Return<ReadonlyArray<Written>, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
+  const { id, description } = input
+  const sql = yield* SqlClient.SqlClient
+  return yield* SqlSchema.findAll({
+    Request: S.Void,
+    Result: Written,
+    execute: () => sql`SELECT
+      (SELECT COUNT(*) FROM item WHERE organizationId = ${org} AND description = ${description}) AS items,
+      (SELECT COUNT(*) FROM importChange WHERE importId = ${id} AND toValue = ${description}) AS changes,
+      (SELECT COUNT(*) FROM importOutcome WHERE importId = ${id}) AS outcomes,
+      (SELECT COUNT(*) FROM importDecision WHERE importId = ${id}) AS decisions`
+  })(undefined)
+})
+
 /** How many of the import's decisions are stored, and how many pieces of a write's lists are left behind. */
 const savedFor = Effect.fn("savedFor")(function* (
   id: ImportId
@@ -288,10 +314,181 @@ const savedFor = Effect.fn("savedFor")(function* (
   return A.map(found, (row) => [row.n, row.left])
 })
 
-const replace = RowDecision.fromFlags({ stored: "Replace" })
 const out = RowDecision.fromFlags({ out: true })
 /** A decision as `importDecision.decisionJson` holds it. */
 const decisionJson = S.encodeEffect(S.fromJsonString(RowDecision))
+
+/** The nth item of the file as a confirm writes it, its description typed by a person where the file gave none. */
+const typedRow: {
+  (description: string): (n: number) => PlannedRow
+  (n: number, description: string): PlannedRow
+} = dual(2, (n: number, description: string): PlannedRow =>
+  PlannedRow.cases.Ready.make({
+    rowNumber: n + 2,
+    part: 0,
+    sku: sku(n),
+    name: "Oak Crate",
+    item: ItemFields.make({
+      sku: sku(n),
+      name: "Oak Crate",
+      description: O.some(description),
+      category: "Packaging",
+      uom: "EA",
+      unitCost: BigDecimal.fromStringUnsafe("2"),
+      quantityOnHand: 10,
+      reorderPoint: O.none(),
+      stocking: active,
+      lotTracked: false,
+      tags: [],
+      firstReceivedOn: O.none(),
+      dimensions: O.none(),
+      vendors: []
+    }),
+    changes: [
+      PlannedChange.make({
+        change: Change.cases.Typed.make({ field: "description", from: "", to: description }),
+        decidedByName: O.some(marcus.name)
+      })
+    ]
+  })
+)
+
+// 500 rows of any of them are more than D1 takes in one value. Written as JSON, a quote and a backslash are two bytes
+// each; "木" is three and "📦" four, as UTF-8.
+const heavy: ReadonlyArray<readonly [string, string]> = [
+  ["quotes", '"'],
+  ["backslashes", "\\"],
+  ["letters of three bytes", "木"],
+  ["characters of four bytes", "📦"]
+]
+
+layer(App)("a confirm of long typed values whose bytes are more than their characters", (it) => {
+  for (const [index, [name, text]] of A.map(heavy, (one, index) => [index, one] as const)) {
+    it.effect(
+      `2,000 rows with 2,200 ${name} typed on each: every piece fits, and all are confirmed`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        S.SchemaError | SqlError.SqlError | StorageUnavailable,
+        ImportStore | SqlClient.SqlClient
+      > {
+        const id = ImportId.make(`00000000-0000-4000-8000-0000000000${index + 1}1`)
+        yield* seeded(id, index === 0 ? 1 : 0)
+        const store = yield* ImportStore
+        const at = yield* DateTime.now
+        const draftNow = Effect.map(store.find(id, org), (draft) => {
+          const valueOption = draft
+          assertTrue(O.isSome(valueOption), "expected value to be present")
+          const value = valueOption.value
+          return value
+        })
+        const description = Str.repeat(2200)(text)
+        // Each import's items are its own: SKUs no import before it stored.
+        const from = 1 + index * 2000
+        const rows = counted(2000, (n) => typedRow(from + n, description))
+        const draft = yield* draftNow
+        const confirmed = yield* store.commit(
+          ConfirmWrite.make({
+            line: "WithTheWrite",
+            finishedLate: O.none(),
+            stamp: O.some(stampFor(English.words.tag)),
+            draft: id,
+            fileName: "large.csv",
+            confirm: ConfirmId.make(`00000000-0000-4000-8000-0000000000${index + 1}2`),
+            expected: draft.revision,
+            plan: ConfirmPlan.make({ draft: id, rows }),
+            itemIds: counted(2000, (n) => itemId(from + n)),
+            read: noItemsRead,
+            audit: Activity.make({
+              id: ActivityId.make(`00000000-0000-4000-8000-0000000000${index + 1}3`),
+              organizationId: org,
+              actorId: marcus.id,
+              actorName: marcus.name,
+              action: "ImportedItems",
+              detail: "",
+              agent: O.none(),
+              createdAt: at
+            })
+          })
+        )
+        const held = yield* writtenFor({ id, description })
+        expect([confirmed.kind, held]).toEqual([
+          "Confirmed",
+          [{ items: 2000, changes: 2000, outcomes: 2000, decisions: 0 }]
+        ])
+      })
+    )
+  }
+})
+
+layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
+  it.effect(
+    "items created and replaced, rows left out, values typed: each is stored, and counted as stored",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | S.SchemaError
+      | Forbidden
+      | NotSignedIn
+      | StorageUnavailable
+      | ImportNotFound
+      | DraftBusy
+      | BadRequestProblem
+      | RequestRejected
+      | InternalServerErrorProblem
+      | CrossSiteRequest
+      | HttpClientError
+      | SqlError.SqlError,
+      ImportStore | SqlClient.SqlClient | TestApiNeeds<"imports">
+    > {
+      const id = ImportId.make("00000000-0000-4000-8000-0000000000f5")
+      const replaced = 1000
+      const leftOut = 10_000
+      yield* seeded(id, replaced)
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      // The first rows replace their stored item, the last are left out, and every row typed on has a long description
+      // whose bytes are more than its characters. Each is written by SQL, as the draft is.
+      const description = 'a "quoted" 木 word'
+      const typed = RowDecision.fromFlags({ edits: { description } })
+      const replacing = RowDecision.fromFlags({ stored: "Replace", edits: { description } })
+      const sql = yield* SqlClient.SqlClient
+      const json = yield* Effect.all(
+        {
+          replacing: decisionJson(replacing),
+          typed: decisionJson(typed),
+          out: decisionJson(out)
+        },
+        { concurrency: 1 }
+      )
+      yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows})
+        INSERT INTO importDecision (organizationId, importId, rowId, decisionJson, decidedById, decidedByName, updatedAt)
+        SELECT ${org}, ${id}, 'row-' || (i + 2),
+          CASE WHEN i < ${replaced} THEN ${json.replacing} WHEN i >= ${maxStagedRows - leftOut} THEN ${json.out}
+            ELSE ${json.typed} END,
+          'mem_marcus', 'Marcus Oyelaran', ${at}
+        FROM n`
+      // Written through the store, on the review and the plan of the whole file: a draft written by SQL is one the
+      // catalog's model has no record of, whose confirm the site refuses.
+      const done = yield* confirmedBeforeTheModel({ id, member: marcus })
+      expect(done.kind).toBe("Confirmed")
+      const confirmed = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(as("mem_marcus"))
+      const resultOption = confirmed.result
+      assertTrue(O.isSome(resultOption), "expected result to be present")
+      const result = resultOption.value
+      const written = maxStagedRows - leftOut
+      expect([result.created, result.updated, result.already, result.notImported]).toEqual([
+        written - replaced,
+        replaced,
+        0,
+        leftOut
+      ])
+      const stored = yield* writtenFor({ id, description })
+      expect(stored).toEqual([{ items: written, changes: written, outcomes: maxStagedRows, decisions: maxStagedRows }])
+    }),
+    // The whole file is reviewed and written, and the slow suite runs beside it. Measured runtimes were 56 to 59 s alone
+    // on 64 cores, and 59 to 119 s in 41 passing CI runs, the whole file slower or faster together with the runner;
+    // two runs timed out at the old 120 s, after 121.1 and 122.6 s. Twice the slowest pass (decision of that night).
+    240_000
+  )
+})
 
 /** What a judgement of the whole file read: each row's SKU, one stored item, and three created items a row. */
 const everything = ItemsAsRead.cases.Performed.make({
@@ -313,157 +510,6 @@ const createdBefore = Effect.fn("createdBefore")(function* (
       p(part) AS (VALUES (1), (2), (3))
     INSERT INTO importOutcome (organizationId, importId, rowNumber, part, sku, name, outcome, reason)
     SELECT ${org}, ${id}, i + 2, part, 'AAA-0000', 'Oak Crate', 'Created', '' FROM n, p`
-})
-
-// Written as JSON inside JSON, a quote and a backslash are four bytes each; "é" is two and "木" three, as UTF-8.
-const heavy: ReadonlyArray<readonly [string, string]> = [
-  ["quotes", '"'],
-  ["backslashes", "\\"],
-  ["letters of three bytes", "木"],
-  ["characters of four bytes", "📦"]
-]
-
-layer(App)("a confirm of long typed values whose bytes are more than their characters", (it) => {
-  for (const [index, [name, text]] of A.map(heavy, (one, index) => [index, one] as const)) {
-    it.effect(
-      `2,000 rows with 1,500 ${name} typed on each: every piece fits, and all are confirmed`,
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        S.SchemaError | SqlError.SqlError | StorageUnavailable,
-        ImportStore | SqlClient.SqlClient
-      > {
-        const id = ImportId.make(`00000000-0000-4000-8000-0000000000${index + 1}1`)
-        yield* seeded(id, index === 0 ? 1 : 0)
-        const store = yield* ImportStore
-        const at = yield* DateTime.now
-        const draftNow = Effect.map(store.find(id, org), (draft) => {
-          const valueOption = draft
-          assertTrue(O.isSome(valueOption), "expected value to be present")
-          const value = valueOption.value
-          return value
-        })
-        const typed = (by: string) =>
-          RowDecision.fromFlags({ accepted: ["uom"], edits: { description: Str.repeat(1500)(text), name: by } })
-        const set = (by: string): R.ReadonlyRecord<string, RowDecision> =>
-          R.fromEntries(counted(2000, (n) => [`row-${n + 2}`, typed(by)] as const))
-        const draft = yield* draftNow
-        const confirmed = yield* store.commit(
-          ConfirmWrite.make({
-            line: "WithTheWrite",
-            finishedLate: O.none(),
-            stamp: O.some(stampFor(English.words.tag)),
-            draft: id,
-            fileName: "large.csv",
-            confirm: ConfirmId.make(`00000000-0000-4000-8000-0000000000${index + 1}2`),
-            expected: draft.revision,
-            unsaved: { set: set("confirmed"), clear: [] },
-            plan: ConfirmPlan.make({ draft: id, rows: [] }),
-            itemIds: [],
-            read: noItemsRead,
-            audit: Activity.make({
-              id: ActivityId.make(`00000000-0000-4000-8000-0000000000${index + 1}3`),
-              organizationId: org,
-              actorId: marcus.id,
-              actorName: marcus.name,
-              action: "ImportedItems",
-              detail: "",
-              agent: O.none(),
-              createdAt: at
-            })
-          })
-        )
-        const held = yield* savedFor(id)
-        expect([confirmed.kind, held]).toEqual(["Confirmed", [[2000, 0]]])
-      })
-    )
-  }
-})
-
-layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
-  it.effect(
-    "items created and replaced, rows left out, values typed: each is stored, and counted as stored",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      | S.SchemaError
-      | Forbidden
-      | NotSignedIn
-      | StorageUnavailable
-      | ImportNotFound
-      | AlreadyImported
-      | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
-      | DraftMoved
-      | AcceptsTakenBack
-      | BadRequestProblem
-      | RequestRejected
-      | InternalServerErrorProblem
-      | CrossSiteRequest
-      | HttpClientError
-      | SqlError.SqlError,
-      SqlClient.SqlClient | TestApiNeeds<"imports">
-    > {
-      const id = ImportId.make("00000000-0000-4000-8000-0000000000f5")
-      const replaced = 1000
-      const leftOut = 10_000
-      yield* seeded(id, replaced)
-      const client = yield* HttpApiTest.groups(Api, ["imports"])
-      // The first rows replace their stored item, the last are left out, and every row typed on has a long description
-      // whose bytes are more than its characters. Each is saved before the press, as a confirm carrying decisions of its
-      // own is refused; written by SQL, as the draft is. The confirm reads and checks everything its judgement rests on.
-      const description = 'a "quoted" 木 word'
-      const typed = RowDecision.fromFlags({ edits: { description } })
-      const replacing = RowDecision.fromFlags({ stored: "Replace", edits: { description } })
-      const sql = yield* SqlClient.SqlClient
-      const json = yield* Effect.all(
-        {
-          replacing: decisionJson(replacing),
-          typed: decisionJson(typed),
-          out: decisionJson(out)
-        },
-        { concurrency: 1 }
-      )
-      yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows})
-        INSERT INTO importDecision (organizationId, importId, rowId, decisionJson, decidedById, decidedByName, updatedAt)
-        SELECT ${org}, ${id}, 'row-' || (i + 2),
-          CASE WHEN i < ${replaced} THEN ${json.replacing} WHEN i >= ${maxStagedRows - leftOut} THEN ${json.out}
-            ELSE ${json.typed} END,
-          'mem_marcus', 'Marcus Oyelaran', ${at}
-        FROM n`
-      const shown = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(as("mem_marcus"))
-      const confirmed = yield* client.imports
-        .commit({
-          params: { id },
-          payload: ConfirmRequest.make({ ...pressed(shown), revision: 1, madeOn: {}, set: {}, clear: [] })
-        })
-        .pipe(as("mem_marcus"))
-      const resultOption = confirmed.result
-      assertTrue(O.isSome(resultOption), "expected result to be present")
-      const result = resultOption.value
-      const written = maxStagedRows - leftOut
-      expect([result.created, result.updated, result.already, result.notImported]).toEqual([
-        written - replaced,
-        replaced,
-        0,
-        leftOut
-      ])
-      const stored = yield* SqlSchema.findAll({
-        Request: S.Void,
-        Result: S.Struct({ items: S.Int, changes: S.Int, outcomes: S.Int }),
-        execute: () => sql`SELECT
-          (SELECT COUNT(*) FROM item WHERE organizationId = ${org} AND description = ${description}) AS items,
-          (SELECT COUNT(*) FROM importChange WHERE importId = ${id}) AS changes,
-          (SELECT COUNT(*) FROM importOutcome WHERE importId = ${id}) AS outcomes`
-      })(undefined)
-      expect(stored).toEqual([{ items: written, changes: written, outcomes: maxStagedRows }])
-      const held = yield* savedFor(id)
-      expect(held).toEqual([[maxStagedRows, 0]])
-    }),
-    // The whole file is reviewed and written, and the slow suite runs beside it. Measured runtimes were 56 to 59 s alone
-    // on 64 cores, and 59 to 119 s in 41 passing CI runs, the whole file slower or faster together with the runner;
-    // two runs timed out at the old 120 s, after 121.1 and 122.6 s. Twice the slowest pass (decision of that night).
-    240_000
-  )
 })
 
 layer(App)("a confirm of a file of 50,000 rows", (it) => {
@@ -495,7 +541,6 @@ layer(App)("a confirm of a file of 50,000 rows", (it) => {
           fileName: "large.csv",
           confirm: ConfirmId.make(confirm),
           expected: before.revision,
-          unsaved: { set: { "row-2": replace }, clear: [] },
           plan: ConfirmPlan.make({ draft: id, rows: [] }),
           itemIds: [],
           read,
@@ -520,7 +565,7 @@ layer(App)("a confirm of a file of 50,000 rows", (it) => {
       const refused = yield* store.commit(write("00000000-0000-4000-8000-0000000000c0", other))
       const done = yield* store.commit(write("00000000-0000-4000-8000-0000000000c1", everything))
       const held = yield* savedFor(id)
-      expect([refused.kind, done.kind, held]).toEqual(["ItemsChanged", "Confirmed", [[1, 0]]])
+      expect([refused.kind, done.kind, held]).toEqual(["ItemsChanged", "Confirmed", [[0, 0]]])
     })
   )
 })

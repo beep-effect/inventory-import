@@ -19,7 +19,6 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 import * as Headers from "effect/http/Headers"
@@ -43,7 +42,7 @@ import { FileMoved } from "./File.browser.ts"
 import { additionalIssues, locatedIssueFor, moreRequestIssues, sayLocatedIssue } from "./RequestIssue.catalog.ts"
 import type { RefusalWords } from "./SayError.runtime.ts"
 import { installedRefusals, installedReporting, installedTroubles } from "./SayError.runtime.ts"
-import { HttpStatusKind, ServerStatus, TooManyStatus } from "./SayError.schema.ts"
+import { HttpStatusKind, ReadableFieldKey, ServerStatus, TooManyStatus } from "./SayError.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -241,16 +240,6 @@ const reasonOf =
           : O.liftPredicate(error.reason, NonblankReason.is)
         : O.none()
 
-const ReadableFieldKey = S.String.pipe(
-  S.decode(SchemaTransformation.transform({ decode: Str.replace(/([a-z])([A-Z])/g, "$1 $2"), encode: (key) => key })),
-  S.decode(SchemaTransformation.toLowerCase())
-)
-  .annotate({ description: "A request field key in readable words." })
-  .pipe(
-    withStatics((schema) => ({
-      decodeOption: S.decodeOption(schema)
-    }))
-  )
 const ProblemLabel = S.String.pipe(
   S.decode(SchemaTransformation.capitalize()),
   withStatics((schema) => ({

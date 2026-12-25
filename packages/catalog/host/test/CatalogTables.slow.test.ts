@@ -194,18 +194,8 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         row: rows.importDecision,
         schema: S.Struct({
           ...SavedDecisionRow.fields,
-          decision: kit.DecisionJson,
-          lastSavedBy: S.OptionFromNullOr(S.String)
-        }).pipe(
-          S.encodeKeys({
-            decision: "decisionJson",
-            author: "decidedByName",
-            authorId: "decidedById",
-            savedAt: "savedRevision",
-            lastSavedBy: "lastSavedById",
-            lastSavedOn: "lastSavedRevision"
-          })
-        )
+          decision: kit.DecisionJson
+        }).pipe(S.encodeKeys({ decision: "decisionJson", author: "decidedByName", authorId: "decidedById" }))
       })
       yield* roundTrip({
         table: tables.importSuggestion,

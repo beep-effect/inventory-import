@@ -1,6 +1,6 @@
 /**
- * Checks the catalog’s published request and response schemas. Fields have descriptions, the decision example uses
- * the wire representation, list limits are present and advertised defaults match the decoder.
+ * Checks the catalog’s published request and response schemas. Fields have descriptions, a confirm names its
+ * press and nothing else, list limits are present and advertised defaults match the decoder.
  *
  * **Details**
  *
@@ -10,14 +10,13 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as OpenApi from "effect/http-api/OpenApi"
@@ -25,7 +24,6 @@ import * as OpenApi from "effect/http-api/OpenApi"
 import { descriptionOf, documentAt, isAllOf } from "@beep/schema/OpenApiDocument"
 
 import { AssistantApi, ImportsApi } from "@inventory/catalog-contract/Catalog.contract"
-import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 
 import { $I } from "../src/internal/identity.ts"
 
@@ -40,7 +38,6 @@ const decisionFlags = ["out", "kept", "accepted", "reverted", "edits", "stored"]
 describe("the catalog groups' API document", () => {
   it.effect.each([
     { schema: component($I.id("MappingChoice")), key: "at", starts: "The first revision of the draft" },
-    { schema: component($I.id("StaleAccept")), key: "kind", starts: "What was taken back" },
     { schema: component($I.id("RowDecisionFlags")), key: "out", starts: "True: the person left the row out" },
     { schema: component($I.id("RowDecisionFlags")), key: "kept", starts: "True: the person kept this row" },
     {
@@ -89,27 +86,14 @@ describe("the catalog groups' API document", () => {
     expect(undescribed).toStrictEqual([])
   })
 
-  it.effect.each([component($I.id("ConfirmRequest"))])(
-    "gives %s's decisions example in the shape a caller sends, which reads and is written back the same",
-    Effect.fnUntraced(function* (request): Effect.fn.Return<void, S.SchemaError> {
-      const wire: SavedDecisions.Encoded = {
-        "row-55": { accepted: ["unitCost"] },
-        "row-142": { edits: { name: "Steel Tube 1in" } }
-      }
-      const decisions = component($I.id("NewSavedDecisions"))
-      const field = at("components", "schemas", request, "properties", "set")
-      const pointsToDecisions = (value: unknown): boolean =>
-        P.hasProperty(value, "$ref") && value.$ref === `#/components/schemas/${decisions}`
-      assertSome(
-        O.map(field, (property) =>
-          isAllOf(property) ? A.some(property.allOf, pointsToDecisions) : pointsToDecisions(property)
-        ),
-        true
+  it.effect(
+    "gives a confirm's three fields and no other key",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
+      const properties = yield* Effect.fromOption(
+        at("components", "schemas", component($I.id("ConfirmRequest")), "properties")
       )
-      assertSome(at("components", "schemas", decisions, "examples"), [wire])
-      const decoded = yield* SavedDecisions.decodeEffect(wire)
-      const written = yield* SavedDecisions.encodeEffect(decoded)
-      expect(written).toStrictEqual(wire)
+      assertTrue(P.isObject(properties))
+      expect(R.keys(properties)).toStrictEqual(["commandId", "seen", "shown"])
     })
   )
 

@@ -34,7 +34,7 @@ import * as English from "@beep/locale/English"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -42,7 +42,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
-import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -734,7 +734,6 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confi
           expected: staged.revision,
           plan,
           itemIds,
-          unsaved: DecisionDelta.make({ set: {}, clear: [] }),
           read: noItemsRead,
           audit
         })
@@ -744,6 +743,58 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confi
         ["AAA-0001", itemIds[0]],
         ["AAA-0002", itemIds[1]],
         ["AAA-0003", itemIds[2]]
+      ])
+    })
+  )
+
+  it.effect(
+    "a confirm finished late reads as late in the history and leaves a line of its own in Activity",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<typeof stage>> | StorageUnavailable,
+      Exclude<Effect.Services<ReturnType<typeof stage>>, KernelCurrentActor> | CatalogMemoryRef | ImportStore
+    > {
+      const staged = yield* stage(confirmTable).pipe(as(marcus))
+      const store = yield* ImportStore
+      const press = Activity.make({
+        id: ActivityId.make("00000000-0000-4000-8000-000000000096"),
+        organizationId: marcus.organizationId,
+        actorId: marcus.id,
+        actorName: marcus.name,
+        action: "ImportedItems",
+        detail: "",
+        agent: O.none(),
+        createdAt: DateTime.makeUnsafe("2026-01-01T00:00:00Z")
+      })
+      const late = Activity.make(
+        Struct.assign(press, {
+          id: ActivityId.make("00000000-0000-4000-8000-000000000097"),
+          action: "FinishedACutOffImport",
+          createdAt: DateTime.makeUnsafe("2026-01-01T00:05:00Z")
+        })
+      )
+      yield* store.commit(
+        ConfirmWrite.make({
+          line: "ByTheModel",
+          finishedLate: O.some(late),
+          stamp: O.some(stampFor(English.words.tag)),
+          draft: staged.id,
+          fileName: confirmTable.fileName,
+          confirm: ConfirmId.make("00000000-0000-4000-8000-000000000098"),
+          expected: staged.revision,
+          plan: ConfirmPlan.make({ draft: staged.id, rows: [] }),
+          itemIds: [],
+          read: noItemsRead,
+          audit: press
+        })
+      )
+      const history = yield* store.history(staged.id, marcus.organizationId)
+      expect(A.map(A.filter(history, ImportEvent.guards.Confirmed), (event) => event.finishedLate)).toEqual([true])
+      const memory = yield* CatalogMemoryRef
+      const { activity } = yield* Ref.get(memory)
+      // The model took the press and keeps its line, so the late one is the only line written here.
+      expect(A.filter(activity, (line) => line.id === press.id || line.id === late.id)).toEqual([
+        Activity.make(Struct.assign(late, { detail: `Created 0 items from ${confirmTable.fileName}` }))
       ])
     })
   )

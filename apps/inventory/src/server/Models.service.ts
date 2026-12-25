@@ -1315,7 +1315,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       return yield* pressPicture({ importId, readStoredItems: storedFor(importId, actor.organizationId) }).pipe(
         Effect.provideService(DraftStore, drafts),
         Effect.map((picture) => O.some(PressPicture.make(picture))),
-        // An import the model's rows do not hold (staged before it, or by a server without it) names no press.
+        // A picture that could not be read names no press. An import the model has no record of still reads as one.
         Effect.catchCause((cause) =>
           Effect.as(Effect.logWarning("No press could be read for the import", cause), O.none())
         )

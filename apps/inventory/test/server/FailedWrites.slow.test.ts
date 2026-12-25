@@ -14,7 +14,6 @@ import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -34,12 +33,9 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   ImportNotFound,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -250,13 +246,8 @@ const App = testAppAround(Around)
 /** The refusal an exit fails with: what the caller receives when the batch itself failed in D1. */
 const refusalOf = <A, E>(exit: Exit.Exit<A, E>) => Exit.findErrorOption(exit).pipe(O.filter(StorageUnavailable.is))
 
-/** A new press of Confirm on what `view` shows, naming `revision`. */
-const confirmOf: {
-  (revision: number): (view: ImportView) => ConfirmRequest
-  (view: ImportView, revision: number): ConfirmRequest
-} = dual(2, (view: ImportView, revision: number): ConfirmRequest =>
-  ConfirmRequest.make({ ...pressed(view), revision, madeOn: {}, set: {}, clear: [] })
-)
+/** A new press of Confirm on what `view` shows. */
+const confirmOf = (view: ImportView): ConfirmRequest => ConfirmRequest.make(pressed(view))
 
 layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
   it.effect(
@@ -272,10 +263,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -291,9 +279,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const params = { id: staged.id }
       const itemsBefore = yield* storedItems("org_prairie")
       yield* arm({ at: "Commit", how: "Midway" })
-      const exit = yield* client.imports
-        .commit({ params, payload: confirmOf(staged, staged.revision) })
-        .pipe(marcus, Effect.exit)
+      const exit = yield* client.imports.commit({ params, payload: confirmOf(staged) }).pipe(marcus, Effect.exit)
       // The person still gets the failure: the write's refusal, nothing in its place.
       expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
       expect(MutableRef.get(nextBatch)).toEqual(O.none())
@@ -315,9 +301,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
         still.revision
       ]).toEqual([0, 0, 0, "Open", staged.revision])
       // Confirmed again with nothing broken, it imports: the failed one held nothing back.
-      const confirmed = yield* client.imports
-        .commit({ params, payload: confirmOf(staged, staged.revision) })
-        .pipe(marcus)
+      const confirmed = yield* client.imports.commit({ params, payload: confirmOf(staged) }).pipe(marcus)
       expect(confirmed.status).toBe("Imported")
     })
   )
@@ -348,7 +332,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const before = yield* client.activity.recent().pipe(marcus)
       yield* arm({ at: "Commit", how: "Afterward" })
       const exit = yield* client.imports
-        .commit({ params: { id: staged.id }, payload: confirmOf(staged, staged.revision) })
+        .commit({ params: { id: staged.id }, payload: confirmOf(staged) })
         .pipe(marcus, Effect.exit)
       expect(
         Exit.findDefect(exit).pipe(
@@ -385,10 +369,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -402,9 +383,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "taken.csv")) }).pipe(marcus)
       const params = { id: staged.id }
-      const confirmed = yield* client.imports
-        .commit({ params, payload: confirmOf(staged, staged.revision) })
-        .pipe(marcus)
+      const confirmed = yield* client.imports.commit({ params, payload: confirmOf(staged) }).pipe(marcus)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const itemsBefore = yield* storedItems("org_prairie")
       yield* arm({ at: "TakeBack", how: "Midway" })
@@ -440,8 +419,6 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -459,14 +436,10 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const set = { "row-2": RowDecision.fromFlags({ out: true }) }
       yield* savedBy({ who: Members.dana, id: staged.id, set })
       const before = yield* client.activity.recent().pipe(marcus)
-      const moved = yield* Effect.flip(
-        client.imports.commit({ params, payload: confirmOf(staged, staged.revision) }).pipe(marcus)
-      )
+      const moved = yield* Effect.flip(client.imports.commit({ params, payload: confirmOf(staged) }).pipe(marcus))
       expect(DraftMoved.is(moved)).toBe(true)
       const viewer = as("mem_priya")
-      const forbidden = yield* Effect.flip(
-        client.imports.commit({ params, payload: confirmOf(staged, staged.revision + 1) }).pipe(viewer)
-      )
+      const forbidden = yield* Effect.flip(client.imports.commit({ params, payload: confirmOf(staged) }).pipe(viewer))
       const backForbidden = yield* Effect.flip(
         client.imports.takeBack({ params, payload: takeBackOf(staged) }).pipe(viewer)
       )

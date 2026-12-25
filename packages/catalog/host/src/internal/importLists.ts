@@ -1,5 +1,5 @@
 /**
- * The lists a match and a confirm carry, the guard that holds each to what its judgement read, reopening and the two
+ * The lists a confirm carries, the guard that holds it to what its judgement read, reopening and the two
  * listings: a part of `ImportStore.adapter.ts`. The one thing not to break: a write's lists are put, read and dropped
  * in that write's own batch.
  *
@@ -225,9 +225,7 @@ export interface ImportLists extends Pick<ImportStoreShape, "reopen" | "listOpen
     readonly write: string
     readonly read: ItemsAsRead
   }) => Effect.Effect<ReadonlyArray<Pending<readonly []>>, S.SchemaError>
-  readonly openRevision: (
-    request: Scope
-  ) => Pending<ReadonlyArray<{ readonly revision: number; readonly saves: number }>>
+  readonly openRevision: (request: Scope) => Pending<ReadonlyArray<{ readonly revision: number }>>
 }
 
 /**
@@ -256,26 +254,21 @@ export const listsOf = Effect.fnUntraced(function* (
   // -- The lists a write carries --------------------------------------------------------------------------------
   //
   // D1 binds at most 100 values to a statement and holds at most 2 MB in one, and a file may have 50,000 rows
-  // (`maxStagedRows`), so no statement binds a value per piece of a list. The lists a match and a confirm carry are
-  // put into `importWriteList` first, a piece to a statement; the statements that need a whole list read
-  // it back (3 values bound, however long it is); the last statement deletes them. It is one batch, so nobody sees
-  // them and a batch that fails leaves none.
+  // (`maxStagedRows`), so no statement binds a value per piece of a list. The lists a confirm carries, what its
+  // judgement read, are put into `importWriteList` first, a piece to a statement; the statement that needs a whole list
+  // reads it back (3 values bound, however long it is); the last statement deletes them. It is one batch, so nobody
+  // sees them and a batch that fails leaves none.
   //
-  // What each statement of those two batches binds, for a file of any length:
+  // What its statements bind, for a file of any length:
   //
-  //   a piece put (putPiece)        6 = write, list, seq, piece, org, import
+  //   a piece put (putListOf)       6 = write, list, seq, piece, org, import
   //   the guard (itemsAsRead)      20 = items under the keys 5 (org, keys 3, found), each item read 3, created rows
   //                                     counted 3 and each 3, suggestions counted 3 and each 3
-  //   matchedLine                  30 = 6 of the line, org, import, revision, choices, the guard 20
   //   insertBatch                  32 = 9 of the confirm's row, org, import, revision, the guard 20
-  //   saveChoice 9, closeDraft 6, countBatch 10, importedLine 15, openRevision 2, dropLists 2
-  //   one per piece: rewriteDecisions 6, saveAtConfirm 10, clearAtConfirm 5, insertItems 9, keepReplaced 7,
-  //     replaceItems 8, insertOutcomes 13, insertChanges 9; a read of stored items by key (findStored) 2
   //
-  // What grows with the file is how many statements a batch has, never what one binds: 32 at most, at 50,000 rows as
-  // at one. At 50,000 rows a list is put in 25 statements (decisions set) or 10 (cleared, keys, items found, each
-  // 50,000 created rows); texts long enough to pass `pieceBytes` a piece make more of them. Every other
-  // statement here binds a fixed handful, its rows (if any) as one JSON value (all confirms of a take-back).
+  // Every other statement of the batch binds fewer, its rows as one JSON value. What grows with the file is how many
+  // statements a batch has, never what one binds: 32 at most, at 50,000 rows as at one. At 50,000 rows a list is put in
+  // 10 statements; texts long enough to pass `pieceBytes` a piece make more of them.
   const putListOf = Effect.fnUntraced(function* <Name extends ListName>(
     list: Name
   ): Effect.fn.Return<ListPut<Name>, never, Drizzle> {
@@ -345,10 +338,10 @@ export const listsOf = Effect.fnUntraced(function* (
 
   const openRevision = yield* Drizzle.statement({
     Request: Scope,
-    Result: S.Array(S.Struct({ revision: S.Int, saves: S.Int })),
+    Result: S.Array(S.Struct({ revision: S.Int })),
     build: ({ request: r, db }) =>
       db
-        .select({ revision: importDraft.revision, saves: importDraft.saves })
+        .select({ revision: importDraft.revision })
         .from(importDraft)
         .where(
           and(eq(importDraft.organizationId, r.org), eq(importDraft.id, r.id), eq(importDraft.status, sql`'Open'`))

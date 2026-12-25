@@ -16,7 +16,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
 import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/values/Change.value"
@@ -33,7 +32,6 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Activity } from "@inventory/kernel/Activity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
-import { ownValue } from "@inventory/kernel/Invariant"
 
 import type { CatalogState } from "../Catalog.memory.ts"
 import type { MemConfirm, MemItem, MemOutcome, MemReplaced } from "../CatalogRows.memory.ts"
@@ -47,7 +45,6 @@ import type { PastImportListQuery } from "../Import/values/PastImportListQuery.v
 import { TakeBackCounts } from "../Import/values/TakeBackCounts.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import type { TookBack } from "../Import/values/TookBack.value.ts"
-import { FlagsText } from "../values/FlagsText.value.ts"
 import { splitPartOf } from "../values/SplitPart.value.ts"
 import type { TwinParts } from "./memoryState.ts"
 import { createdRowsOf, inForce, sameDraft } from "./memoryState.ts"
@@ -429,14 +426,9 @@ export const memoryConfirms = ({
   })
   const commit: ImportStoreShape["commit"] = Effect.fnUntraced(function* (
     write: ConfirmWrite
-  ): Effect.fn.Return<Confirmed, S.SchemaError> {
-    const unsaved = yield* Effect.forEach(
-      R.toEntries(write.unsaved.set),
-      ([rowId, decision]) => Effect.map(FlagsText.encodeEffect(decision), (json) => ({ rowId, json, decision })),
-      { concurrency: 1 }
-    )
-    return yield* Ref.modify(ref, (state) => commitStep(state, write, unsaved))
-  }, ownValue("ImportStore.commit: an unsaved decision did not encode"))
+  ): Effect.fn.Return<Confirmed> {
+    return yield* Ref.modify(ref, (state) => commitStep(state, write))
+  })
   const takeBack: ImportStoreShape["takeBack"] = Effect.fnUntraced(function* (
     write: TakeBackWrite
   ): Effect.fn.Return<TookBack> {

@@ -27,12 +27,9 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportKept, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -84,10 +81,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -105,13 +99,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       const first = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
       const firstResultOption = first.result
@@ -137,13 +125,7 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       const second = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make({
-            ...pressed(answered),
-            revision: answered.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(answered))
         })
         .pipe(marcus)
       expect([second.takeBack.confirms.length, second.takeBack.removable]).toEqual([2, 156])
@@ -209,10 +191,7 @@ layer(TypedApp)("vendor cost from the file to Items", (it) => {
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -231,13 +210,7 @@ layer(TypedApp)("vendor cost from the file to Items", (it) => {
       yield* client.imports
         .commit({
           params: { id: staged.id },
-          payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
@@ -276,7 +249,7 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
   yield* client.imports
     .commit({
       params: { id: first.id },
-      payload: ConfirmRequest.make({ ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] })
+      payload: ConfirmRequest.make(pressed(first))
     })
     .pipe(marcus)
   // The second confirm replaces SHH-9574 on the version `ItemRows` holds when its plan is staged. The first confirm's
@@ -297,7 +270,7 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
   const replaced = yield* client.imports
     .commit({
       params: { id: second.id },
-      payload: ConfirmRequest.make({ ...pressed(chosen), revision: chosen.revision, madeOn: {}, set: {}, clear: [] })
+      payload: ConfirmRequest.make(pressed(chosen))
     })
     .pipe(marcus)
   const replacedResultOption = replaced.result
@@ -387,10 +360,7 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -460,10 +430,7 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -602,10 +569,7 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -621,13 +585,7 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       yield* client.imports
         .commit({
           params: { id: staged.id },
-          payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
@@ -695,10 +653,7 @@ layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) =
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -715,13 +670,7 @@ layer(TypedApp)("a take-back walked by the catalog's model (catalog-22)", (it) =
       const confirmed = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
@@ -763,10 +712,7 @@ layer(TypedApp)(
         | ImportNotFound
         | AlreadyImported
         | DraftBusy
-        | RevisionAhead
-        | DecisionsInConfirm
         | DraftMoved
-        | AcceptsTakenBack
         | BadRequestProblem
         | RequestRejected
         | InternalServerErrorProblem
@@ -783,13 +729,7 @@ layer(TypedApp)(
         const confirmed = yield* client.imports
           .commit({
             params,
-            payload: ConfirmRequest.make({
-              ...pressed(staged),
-              revision: staged.revision,
-              madeOn: {},
-              set: {},
-              clear: []
-            })
+            payload: ConfirmRequest.make(pressed(staged))
           })
           .pipe(marcus)
         yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })

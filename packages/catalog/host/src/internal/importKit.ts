@@ -15,7 +15,6 @@
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Struct from "effect/Struct"
@@ -152,14 +151,9 @@ export const listCodecs = {
 const textPieces = jsonPieces({ of: S.String, most: 5000 })
 const itemReadPieces = jsonPieces({ of: ItemRead, most: 5000 })
 const createdReadPieces = jsonPieces({ of: CreatedRead, most: 5000 })
-const decisionEntryPieces = jsonPieces({ of: DecisionEntry, most: 2000 })
 const itemPieces = jsonPieces({ of: ItemInsert, most: chunkRows })
 const outcomePieces = jsonPieces({ of: OutcomeInsert, most: chunkRows })
 const changePieces = jsonPieces({ of: ChangeInsert, most: chunkRows })
-
-/** Decisions as they travel to SQL, in pieces. */
-const decisionPieces = (set: R.ReadonlyRecord<string, RowDecision>) =>
-  decisionEntryPieces(R.collect(set, (rowId, json) => DecisionEntry.make({ rowId, json })))
 
 const changeReadFields = {
   importId: ImportId,
@@ -405,7 +399,6 @@ const shared = {
   Scope,
   Ids,
   Count,
-  DecisionEntry,
   ChangeInsert,
   textPieces,
   itemReadPieces,
@@ -413,7 +406,6 @@ const shared = {
   itemPieces,
   outcomePieces,
   changePieces,
-  decisionPieces,
   ChangeRow,
   BatchRow,
   now,

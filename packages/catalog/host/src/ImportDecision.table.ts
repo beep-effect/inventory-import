@@ -12,7 +12,7 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 import { draftLinks } from "./internal/draftLinks.ts"
 
 /**
- * The decision saved for one file row, its author and save revisions.
+ * The decision saved for one file row, and who made it.
  *
  * @category models
  */
@@ -26,9 +26,6 @@ export const importDecision = sqliteTable(
     decidedById: text("decidedById").notNull(),
     decidedByName: text("decidedByName").notNull(),
     updatedAt: text("updatedAt").notNull(),
-    savedRevision: integer("savedRevision").notNull().default(0),
-    lastSavedById: text("lastSavedById"),
-    lastSavedRevision: integer("lastSavedRevision").notNull().default(0),
     draftHolds: integer("draftHolds")
   },
   (t) => [

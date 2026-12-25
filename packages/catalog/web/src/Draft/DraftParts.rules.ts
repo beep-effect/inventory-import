@@ -14,9 +14,7 @@ import * as Struct from "effect/Struct"
 
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowPlace, hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.value"
-import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
-import type { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 
 import { Side } from "./values/Side.value.ts"
 import { State } from "./values/State.value.ts"
@@ -104,27 +102,6 @@ export const withParts: {
     )
   )
 )
-
-/**
- * Which parts of each row's decision the server named as not applied.
- *
- * @category predicates
- */
-export const partsNamed = (taken: ReadonlyArray<StaleAccept>): ((rowId: string) => (part: string) => boolean) => {
-  const byRow = A.groupBy(taken, (one) => one.rowId)
-  return (rowId) => {
-    const named = A.flatMap(O.match(R.get(byRow, rowId), { onNone: A.empty, onSome: identity }), ({ field, kind }) => {
-      const parts: Record<TakenBackKind, ReadonlyArray<string>> = {
-        Accept: [`accept:${field}`],
-        Undo: [`undo:${field}`],
-        Stored: ["stored:keep", "stored:replace"],
-        Twin: ["twin"]
-      }
-      return parts[kind]
-    })
-    return (part) => A.contains(named, part)
-  }
-}
 
 /**
  * The revision one part of a decision was made on.

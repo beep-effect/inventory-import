@@ -1,13 +1,11 @@
 /**
- * Checks that a stale Confirm writes neither items nor the reviewer's pending row changes, and that a Confirm carrying
- * decisions of its own is refused and writes nothing. When two presses name the same revision, D1 writes only the
- * press the model recorded. The other press receives the already-imported response. Each case exercises the handlers
- * and SQL against a fresh D1 database.
+ * Checks that a stale Confirm writes nothing and leaves no failure line. When two presses name the same picture, D1
+ * writes only the press the model recorded. The other press receives the already-imported response. Each case exercises
+ * the handlers and SQL against a fresh D1 database.
  *
  * **Details**
  *
  * decision: 2026-11-30-of-two-confirms-at-once-only-the-model-s-press-is-written
- * decision: 2026-12-15-a-confirm-carrying-choices-is-refused
  *
  * @packageDocumentation
  */
@@ -37,18 +35,8 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import type {
-  AcceptsTakenBack,
-  ImportNotFound,
-  RevisionAhead,
-  UploadNotFound
-} from "@inventory/catalog-contract/Import/Import.rejection"
-import {
-  AlreadyImported,
-  DecisionsInConfirm,
-  DraftBusy,
-  DraftMoved
-} from "@inventory/catalog-contract/Import/Import.rejection"
+import type { ImportNotFound, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { AlreadyImported, DraftBusy, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -81,9 +69,9 @@ import { upload } from "./support/upload.ts"
 const acceptComma = { "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }) }
 const undoUnit = { "row-18": RowDecision.fromFlags({ reverted: ["uom"] }) }
 
-layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
+layer(TypedApp)("a confirm names the last change its screen showed", (it) => {
   it.effect(
-    "made on an older picture it is refused and writes nothing; carrying a decision of its own it is refused and writes nothing; made on the newest picture it writes every saved row",
+    "made on an older picture it is refused and writes nothing, not even a failure line; made on the newest picture it writes every saved row",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | S.SchemaError
@@ -96,10 +84,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -114,22 +99,12 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
       const params = { id: staged.id }
-      const confirmOf = ({ view, set }: { readonly view: ImportView; readonly set: ConfirmRequest["set"] }) =>
-        client.imports
-          .commit({
-            params,
-            payload: ConfirmRequest.make({
-              ...pressed(view),
-              revision: view.revision,
-              madeOn: R.map(set, () => view.revision),
-              set,
-              clear: []
-            })
-          })
-          .pipe(marcus)
-      // Nothing written: no item, the import open, the decisions `rows` there and no other, no import on the trail.
+      const confirmOf = (view: ImportView) =>
+        client.imports.commit({ params, payload: ConfirmRequest.make(pressed(view)) }).pipe(marcus)
+      // Nothing written: no item, the import open, the decisions `rows` there and no other, and the trail says neither
+      // an import nor a failed one.
       const nothingWritten = Effect.fnUntraced(function* (rows: ReadonlyArray<string>): Effect.fn.Return<
-        ImportView,
+        void,
         | Effect.Error<ReturnType<typeof storedItems>>
         | Effect.Error<ReturnType<typeof client.imports.get>>
         | Effect.Error<ReturnType<typeof client.activity.recent>>,
@@ -140,27 +115,22 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
         const open = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
         expect([open.status, open.revision, R.keys(open.decisions)]).toEqual(["Open", staged.revision, rows])
         const trail = yield* client.activity.recent().pipe(marcus)
-        expect(A.filter(trail, (line) => line.action === "ImportedItems")).toEqual([])
-        return open
+        const confirms = A.filter(trail, (line) => line.action === "ImportedItems" || line.action === "ImportFailed")
+        expect(confirms).toEqual([])
       })
       // Dana decides a row Marcus's screen has not shown: the import's record moves on by one act.
       const theirs = yield* savedBy({ who: Members.dana, id: staged.id, set: acceptComma })
       expect(theirs).toBe(1)
 
       // Marcus confirms the picture he has: it is refused as moved on.
-      const refused = yield* Effect.flip(confirmOf({ view: staged, set: {} }))
+      const refused = yield* Effect.flip(confirmOf(staged))
       expect(DraftMoved.is(refused) ? refused.revision : refused).toBe(staged.revision)
-      const still = yield* nothingWritten(["row-55"])
-
-      // On the newer picture he confirms with a decision of his own he had not sent: refused, it is saved first.
-      const carried = yield* Effect.flip(confirmOf({ view: still, set: undoUnit }))
-      expect(DecisionsInConfirm.is(carried)).toBe(true)
       yield* nothingWritten(["row-55"])
 
-      // He sends his decision as the screen sends an act, reads the picture with it and confirms that: both rows go in.
+      // He decides a row too, reads the picture with both and confirms that: both rows go in.
       yield* savedBy({ who: Members.marcus, id: staged.id, set: undoUnit })
       const newest = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      const confirmed = yield* confirmOf({ view: newest, set: {} })
+      const confirmed = yield* confirmOf(newest)
       const resultOption = confirmed.result
       assertTrue(O.isSome(resultOption), "expected result to be present")
       const result = resultOption.value
@@ -187,8 +157,6 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -219,7 +187,6 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
           fileName: staged.fileName,
           confirm: ConfirmId.make(`00000000-0000-4000-8000-00000000000${expected}`),
           expected,
-          unsaved: { set: { "row-3": RowDecision.fromFlags({ out: true }) }, clear: ["row-2"] },
           plan: ConfirmPlan.make({ draft: staged.id, rows: [] }),
           itemIds: [],
           read: noItemsRead,
@@ -239,11 +206,11 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", at, ["row-2"]])
       expect((yield* storedItems("org_prairie")).length).toBe(before)
-      // On the revision the draft is at, the same write goes in, the unsent rows with it.
+      // On the revision the draft is at, the same write goes in, and the saved row stays as it was.
       const written = yield* store.commit(write(at))
       expect(written.kind).toBe("Confirmed")
       const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect([after.status, after.revision, R.keys(after.decisions)]).toEqual(["Imported", at + 1, ["row-3"]])
+      expect([after.status, after.revision, R.keys(after.decisions)]).toEqual(["Imported", at + 1, ["row-2"]])
     })
   )
 
@@ -278,7 +245,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       // (The test app names one signed-in person at a time, so two people cannot press at once here.)
       const presses = A.map(["mem_marcus", "mem_marcus"] as const, (memberId) => ({
         memberId,
-        payload: ConfirmRequest.make({ ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] })
+        payload: ConfirmRequest.make(pressed(staged))
       }))
       const answers = yield* Effect.forEach(
         presses,
@@ -355,10 +322,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -372,13 +336,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
       const params = { id: staged.id }
-      const payload = ConfirmRequest.make({
-        ...pressed(staged),
-        revision: staged.revision,
-        madeOn: {},
-        set: {},
-        clear: []
-      })
+      const payload = ConfirmRequest.make(pressed(staged))
       const first = yield* client.imports.commit({ params, payload }).pipe(marcus)
       // The same press again, as a page sends it when the first answer never reached it.
       const again = yield* client.imports.commit({ params, payload }).pipe(marcus)
@@ -412,10 +370,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -434,7 +389,7 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
         client.imports
           .commit({
             params: { id: view.id },
-            payload: ConfirmRequest.make({ ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] })
+            payload: ConfirmRequest.make(pressed(view))
           })
           .pipe(marcus)
 

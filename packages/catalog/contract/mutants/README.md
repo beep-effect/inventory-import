@@ -5,7 +5,7 @@ What the contract's tests are worth, measured by breaking its rules on purpose. 
 are the review's: `packages/catalog/domain/mutants/README.md`. This page says only what is here.
 
 A contract has no proof: no prover reads a schema. So no mutant here names a `proof`, each runs the stories alone,
-and each is kept as `expect: "Story"`. `mutants.json` holds 39 mutants, each run against the 20 test files it names in
+and each is kept as `expect: "Story"`. `mutants.json` holds 38 mutants, each run against the 20 test files it names in
 `stories`: every test file of the package. The whole suite runs in about 2 s, so nothing is left out to save time.
 
 Each mutant is a change a person importing a file would feel: a bound moved, a check removed, a normalisation dropped,
@@ -25,7 +25,6 @@ a value worked out wrongly.
 | `UploadChunk` (1) | `src/Staging/Upload.payload.ts` | a piece with no rows |
 | `ItemEdit` (2) | `src/Item/Item.read.ts` | an edit's name not trimmed, revision 0 |
 | `ImportResult` (2) | `src/Import/values/ImportResult.value.ts` | `addsUp` without the Left out count, or without "only a written row was fixed" |
-| `DecisionDelta` (1) | `src/Import/values/DecisionDelta.value.ts` | a row both set and cleared in one change |
 | `TakeBackState` (1) | `src/Import/values/TakeBackState.value.ts` | more changed items named than their total |
 
 Not mutated: the table assistant's schemas (`src/Assistant`), the Items page's query (`src/Item/ItemQuery.payload.ts`,

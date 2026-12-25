@@ -14,7 +14,6 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { CatalogStamp } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -41,12 +40,6 @@ const confirmWriteFields = {
     S.annotateKey({
       description:
         "The draft's revision the plan was worked out from: the confirm is written only while the draft is still at it"
-    })
-  ),
-  unsaved: DecisionDelta.pipe(
-    S.annotateKey({
-      description:
-        "The confirming person's own decisions not saved yet, already in the plan: saved under their name in the same write"
     })
   ),
   // The stored items, created rows and suggestions the confirm's judgement of its decisions across a re-match read:
@@ -162,7 +155,6 @@ export declare namespace ConfirmWrite {
     readonly stamp: CatalogStamp.Encoded | null
     readonly confirm: string
     readonly expected: number
-    readonly unsaved: DecisionDelta.Encoded
     readonly read: ItemsAsRead.Encoded
     readonly plan: ConfirmPlan.Encoded
     readonly itemIds: ReadonlyArray<string>

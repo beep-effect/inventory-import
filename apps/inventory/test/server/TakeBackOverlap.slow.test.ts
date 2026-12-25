@@ -65,13 +65,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a read during a take-ba
       const confirmed = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
       const importKey = { importId: staged.id, memberId: "mem_marcus" }

@@ -38,7 +38,6 @@ import { DisplayName } from "@inventory/kernel/Text"
 
 import { importBatch } from "../ImportBatch.table.ts"
 import { importChange } from "../ImportChange.table.ts"
-import { importDecision } from "../ImportDecision.table.ts"
 import { importDraft } from "../ImportDraft.table.ts"
 import { importOutcome } from "../ImportOutcome.table.ts"
 import { importReplaced } from "../ImportReplaced.table.ts"
@@ -118,12 +117,6 @@ const thisConfirm = (input: Pressed & { readonly batch: string }): SQL =>
       .from(importBatch)
       .where(and(eq(importBatch.organizationId, input.org), eq(importBatch.id, input.batch)))
   )} AND ${openAtPress(input)})`
-// The revision the draft is at, as a value inside a statement.
-const draftRevision = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly id: string }): SQL =>
-  sql`${input.db
-    .select({ revision: importDraft.revision })
-    .from(importDraft)
-    .where(and(eq(importDraft.organizationId, input.org), eq(importDraft.id, input.id)))}`
 // A row counts as created only if its item is really there: a ready row whose code someone else stored in the
 // meantime is reported as already there, never as created. A row an earlier confirm created is created still.
 const landed = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly id: string }): SQL =>
@@ -140,11 +133,6 @@ const landed = (input: { readonly db: DrizzleBuilders; readonly org: string; rea
         )
       )
   )
-// A decision column the confirm writes only when the decision changed; the rest of the row is kept as it is.
-const whenChanged = (column: keyof typeof importDecision.$inferSelect): SQL =>
-  sql`CASE WHEN ${importDecision.decisionJson} IS NOT excluded.decisionJson THEN ${sql.raw(`excluded.${column}`)}
-    ELSE ${importDecision[column]} END`
-
 /**
  * The member that writes a confirm, its statements resolved once.
  *
@@ -157,16 +145,13 @@ export const confirmOf = Effect.fnUntraced(function* (
     batch,
     run,
     Ids,
-    DecisionEntry,
     ChangeInsert,
     ItemsGuard,
     CommitScope,
     Scope,
-    textPieces,
     itemPieces,
     outcomePieces,
     changePieces,
-    decisionPieces,
     dropLists,
     putRead,
     openRevision
@@ -219,7 +204,7 @@ export const confirmOf = Effect.fnUntraced(function* (
     Request: CommitScope,
     Result: Ids,
     // One revision on: a confirmed import is never taken for the open one of the same revision. What its matches
-    // took back is let go: there is nothing left to name, and from this revision on it is kept again.
+    // took back is let go: there is nothing left to name.
     build: ({ request: r, db }) =>
       db
         .update(importDraft)
@@ -228,8 +213,7 @@ export const confirmOf = Effect.fnUntraced(function* (
           revision: sql`${importDraft.revision} + 1`,
           importedBy: r.name,
           importedAt: r.at,
-          takenBackJson: sql`'[]'`,
-          takenBackFrom: sql`${importDraft.revision} + 1`
+          takenBackJson: sql`'[]'`
         })
         .where(
           and(
@@ -239,61 +223,6 @@ export const confirmOf = Effect.fnUntraced(function* (
           )
         )
         .returning({ id: importDraft.id })
-  })
-  // The confirming person's own decisions not saved yet, under their name, in the confirm's own write: after the
-  // confirm's row, so only the confirm that won writes them.
-  const saveAtConfirm = yield* Drizzle.statement({
-    Request: S.Struct({ ...CommitScope.fields, entries: piece(DecisionEntry) }),
-    Result: NoRows,
-    // Saved at the revision the confirm moves the draft to when it closes it, after this.
-    // Each row it names was last saved by the confirming person, on the revision the draft is at before the close,
-    // changed or not; a changed one is theirs too.
-    build: ({ request: r, db }) =>
-      db
-        .insert(importDecision)
-        .select(
-          db
-            .select({
-              importId: sql`${r.id}`.as("importId"),
-              organizationId: sql`${r.org}`.as("organizationId"),
-              ...fieldsFromJson({ of: "value", keys: { rowId: "rowId", decisionJson: "json" } }),
-              decidedById: sql`${r.actor}`.as("decidedById"),
-              decidedByName: sql`${r.name}`.as("decidedByName"),
-              updatedAt: sql`${r.at}`.as("updatedAt"),
-              savedRevision: sql`${draftRevision({ db, org: r.org, id: r.id })} + 1`.as("savedRevision"),
-              lastSavedById: sql`${r.actor}`.as("lastSavedById"),
-              lastSavedRevision: sql`${draftRevision({ db, org: r.org, id: r.id })}`.as("lastSavedRevision")
-            })
-            .from(sql`json_each(${r.entries})`)
-            .where(thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected }))
-        )
-        .onConflictDoUpdate({
-          target: [importDecision.organizationId, importDecision.importId, importDecision.rowId],
-          set: {
-            decidedById: whenChanged("decidedById"),
-            decidedByName: whenChanged("decidedByName"),
-            updatedAt: whenChanged("updatedAt"),
-            savedRevision: whenChanged("savedRevision"),
-            decisionJson: sql`excluded.decisionJson`,
-            lastSavedById: sql`excluded.lastSavedById`,
-            lastSavedRevision: sql`excluded.lastSavedRevision`
-          }
-        })
-  })
-  const clearAtConfirm = yield* Drizzle.statement({
-    Request: S.Struct({ ...CommitScope.fields, rowIds: piece(S.String) }),
-    Result: NoRows,
-    build: ({ request: r, db }) =>
-      db
-        .delete(importDecision)
-        .where(
-          and(
-            eq(importDecision.organizationId, r.org),
-            eq(importDecision.importId, r.id),
-            sql`${importDecision.rowId} IN (SELECT value FROM json_each(${r.rowIds}))`,
-            thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected })
-          )
-        )
   })
   // One statement per 500 rows, the rows as one JSON value read with json_each: a handful of bound values a
   // statement however many rows it writes. A stored code is left as it is (ON CONFLICT DO NOTHING).
@@ -684,8 +613,6 @@ export const confirmOf = Effect.fnUntraced(function* (
       const changes = yield* changePieces(A.flatMap(written, plannedChanges))
       const lists = { org: audit.organizationId, id: write.draft, write: write.confirm }
       const reads = yield* putRead({ ...lists, read: write.read })
-      const unsaved = yield* decisionPieces(write.unsaved.set)
-      const cleared = yield* textPieces(write.unsaved.clear)
       const answers = yield* batch([
         ...reads,
         insertBatch(
@@ -698,8 +625,6 @@ export const confirmOf = Effect.fnUntraced(function* (
             guardOf({ write: write.confirm, read: write.read })
           )
         ),
-        ...A.map(unsaved, (entries) => saveAtConfirm(Struct.assign(scope, { entries }))),
-        ...A.map(cleared, (rowIds) => clearAtConfirm(Struct.assign(scope, { rowIds }))),
         ...A.map(items, (chunk) => insertItems(Struct.assign(scope, { items: chunk }))),
         ...(A.isReadonlyArrayNonEmpty(ready) ? [keepEdits(scope)] : []),
         ...A.map(replacements, (chunk) => keepReplaced(Struct.assign(scope, { items: chunk }))),

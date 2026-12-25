@@ -5,14 +5,12 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import type { WordsShape } from "@beep/locale/Words"
 
 import { DraftBusy, DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { reviewFailures } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
-import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import type { RefusalWords } from "@inventory/client/SayError.runtime"
 
 import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
@@ -72,8 +70,8 @@ export const leftToDecide = (progress: {
 /**
  * What the Review step says when a confirm was not made: nothing was imported, and why. Until the newer picture is
  * read it says only that it is being read (the totals below are not the import's yet); then how many rows it decides
- * otherwise (none where only a column was matched) and the accepts taken back, named with `accepts`. It never says
- * where the change was made: the person's own match on this screen can be the cause. Where the import had not changed
+ * otherwise (none where only a column was matched). It never says where the change was made: the person's own match on
+ * this screen can be the cause. Where the import had not changed
  * but a stored item the confirm compares with had, it says the server's sentence, which names the item (`said`).
  *
  * **Example** (Preserving the reason supplied for a refused import)
@@ -83,7 +81,7 @@ export const leftToDecide = (progress: {
  * import { englishWords } from "@inventory/catalog-contract/Import/RowReason.catalog"
  * import { heldBackSentence } from "@inventory/catalog-web/Import/ImportWords.rules"
  *
- * heldBackSentence({ why: { read: true, apart: 1, accepts: [], said: O.some("Refresh row 12.") }, accepts: "", words: englishWords })
+ * heldBackSentence({ why: { read: true, apart: 1, said: O.some("Refresh row 12.") }, words: englishWords })
  * // => "Refresh row 12."
  * ```
  *
@@ -93,28 +91,17 @@ export const heldBackSentence = (input: {
   readonly why: {
     readonly read: boolean
     readonly apart: number
-    readonly accepts: ReadonlyArray<{ readonly kind: TakenBackKind }>
     readonly said: O.Option<string>
   }
-  /** The accepts taken back, in words. */
-  readonly accepts: string
   readonly words: WordsShape
 }): string => {
-  const { why, accepts, words } = input
+  const { why, words } = input
   if (O.isSome(why.said)) return why.said.value
   const say = words.say(reviewScreen)
   const c = ReviewScreen.cases
   if (!why.read) return say(c.HeldReading.make({}))
   const rows = why.apart > 0 ? say(c.HeldApart.make({ count: why.apart })) : say(c.HeldChanged.make({}))
-  const taken = A.isReadonlyArrayEmpty(why.accepts)
-    ? ""
-    : say(
-        (A.every(why.accepts, (taken) => TakenBackKind.is.Accept(taken.kind)) ? c.HeldAccepts : c.HeldDecisions).make({
-          count: why.accepts.length,
-          accepts
-        })
-      ) + " "
-  return say(c.HeldReady.make({ why: rows, taken }))
+  return say(c.HeldReady.make({ why: rows }))
 }
 
 /**

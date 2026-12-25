@@ -125,13 +125,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
         })
 
         const params = { id: staged.id }
-        const payload = ConfirmRequest.make({
-          ...pressed(staged),
-          revision: staged.revision,
-          madeOn: {},
-          set: {},
-          clear: []
-        })
+        const payload = ConfirmRequest.make(pressed(staged))
         yield* client.imports.commit({ params, payload }).pipe(marcus)
 
         // The confirm as the handler judged it: whose it is by ids, and its rows by the five words the screens count by.

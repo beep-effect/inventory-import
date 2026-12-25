@@ -25,13 +25,10 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -107,10 +104,7 @@ layer(TypedApp)("a take-back whose D1 batch is refused part-way", (it) => {
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -128,13 +122,7 @@ layer(TypedApp)("a take-back whose D1 batch is refused part-way", (it) => {
       const confirmed = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })

@@ -132,7 +132,7 @@ const importedAndCutOff = Effect.fn("test.takeBackCutOff.importedAndCutOff")(fun
   const confirmed = yield* client.imports
     .commit({
       params: { id: staged.id },
-      payload: ConfirmRequest.make({ ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] })
+      payload: ConfirmRequest.make(pressed(staged))
     })
     .pipe(marcus)
   yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })

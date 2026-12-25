@@ -69,7 +69,7 @@ const confirmed = Effect.fn("test.confirmed")(function* (
   const params = { id: staged.id }
   yield* savedBy({ who: marcus, id: staged.id, set: { "row-2": RowDecision.fromFlags({ out: true }) } })
   const ready = yield* client.imports.get({ params, query: { row: [] } }).pipe(acting)
-  const payload = ConfirmRequest.make({ ...pressed(ready), revision: ready.revision, madeOn: {}, set: {}, clear: [] })
+  const payload = ConfirmRequest.make(pressed(ready))
   const closed = yield* client.imports.commit({ params, payload }).pipe(acting)
   yield* itemsWritten({ importId: staged.id, memberId })
   expect(closed.status).toBe("Imported")

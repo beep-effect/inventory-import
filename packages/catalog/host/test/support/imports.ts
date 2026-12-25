@@ -8,7 +8,6 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as English from "@beep/locale/English"
 
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -86,7 +85,6 @@ export const confirmWrite = Effect.fnUntraced(function* (input: {
     fileName: head.fileName,
     confirm: input.confirm,
     expected: input.expected,
-    unsaved: DecisionDelta.make({ set: {}, clear: [] }),
     read: input.read,
     plan: ConfirmPlan.make({ draft: input.draft, rows: input.rows }),
     itemIds: input.itemIds,

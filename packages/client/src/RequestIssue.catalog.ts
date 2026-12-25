@@ -11,7 +11,6 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -23,6 +22,7 @@ import { Issue } from "@beep/locale/Issue"
 import type { WordsShape } from "@beep/locale/Words"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { ReadableFieldKey } from "./SayError.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 const Label = S.String.annotateKey({ description: "The field and its location in the request" })
@@ -35,13 +35,6 @@ const Row = S.String.check(S.isPattern(/^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?
 const Field = S.String.check(S.isPattern(/^[A-Za-z][A-Za-z0-9_]{0,47}$/)).pipe(
   withStatics((schema) => ({
     is: S.is(schema)
-  }))
-)
-const ReadableField = Field.pipe(
-  S.decode(SchemaTransformation.transform({ decode: Str.replace(/([a-z])([A-Z])/g, "$1 $2"), encode: (key) => key })),
-  S.decode(SchemaTransformation.toLowerCase()),
-  withStatics((schema) => ({
-    decodeOption: S.decodeOption(schema)
   }))
 )
 
@@ -67,7 +60,6 @@ const RequestIssueText = S.TaggedUnion({
   MinimumLength: { label: Label, bound: Bound },
   MaximumLength: { label: Label, bound: Bound },
   MaximumProperties: { label: Label, bound: Bound },
-  SetAndClear: { row: S.String.annotateKey({ description: "The item in both decision lists" }) },
   More: {}
 }).pipe($I.annotate("RequestIssueText", { description: "Labels and explanations used to present a rejected request." }))
 /**
@@ -99,7 +91,6 @@ export const requestIssueText = {
     MinimumLength: "{$label} must have a length of at least {$bound}.",
     MaximumLength: "{$label} must have a length of at most {$bound}.",
     MaximumProperties: "{$label} must have at most {$bound} entries.",
-    SetAndClear: "Row {$row} cannot be both set and cleared in one request.",
     More: "There are more validation issues. Fix these first and try again."
   },
   es: {
@@ -250,13 +241,6 @@ export const requestIssueText = {
       on: "2026-12-03",
       reviewed: false
     }),
-    SetAndClear: modelEntry({
-      text: "La fila {$row} no puede establecerse y borrarse a la vez en una misma solicitud.",
-      sourceHash: "cc967c116fc087d822c60303b616c43da94bd359113262e8e99932d567e7e06e",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-03",
-      reviewed: false
-    }),
     More: modelEntry({
       text: "Hay más problemas de validación. Corríjalos primero e inténtelo de nuevo.",
       sourceHash: "524e02066111a933db8876657c2a104b8e2c4f3215e6cd71d84366555206cffd",
@@ -303,7 +287,7 @@ const labelOf = ({
   const within = A.drop(path, 1)
   const row = A.findFirst(within, Row.is)
   const key = A.findLast(within, Field.is)
-  const named = O.flatMap(key, (key) => O.orElse(R.get(fields, key), () => ReadableField.decodeOption(key)))
+  const named = O.flatMap(key, (key) => O.orElse(R.get(fields, key), () => ReadableFieldKey.decodeOption(key)))
   const label = O.match(named, {
     onNone: () => say(text.Value.make({})),
     onSome: Str.capitalize
@@ -340,11 +324,6 @@ const sayCheck = ({
       ? render(payload[key])
       : say(text.InvalidValue.make({ label }))
   return Match.value(id).pipe(
-    Match.when("inventory/import/setAndClear", () =>
-      P.hasProperty(payload, "row") && Row.is(payload.row)
-        ? say(text.SetAndClear.make({ row: Str.slice(payload.row, 4) }))
-        : say(text.InvalidValue.make({ label }))
-    ),
     Match.when("effect/schema/isInt", () => say(text.WholeNumber.make({ label }))),
     Match.when("effect/schema/isPattern", () => say(text.Pattern.make({ label }))),
     Match.when("effect/schema/isUnique", () => say(text.Unique.make({ label }))),

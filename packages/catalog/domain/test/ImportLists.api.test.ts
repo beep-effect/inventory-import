@@ -106,10 +106,7 @@ const confirmed = Effect.fnUntraced(function* (host: Hosted): Effect.fn.Return<I
   yield* imports
     .commit({
       params: { id: view.id },
-      payload: ConfirmRequest.make(
-        { ...confirmPress(), set: {}, clear: [], revision: view.revision, madeOn: {} },
-        { disableChecks: true }
-      )
+      payload: ConfirmRequest.make(confirmPress())
     })
     .pipe(as(marcus), Effect.provide(host.twins), Effect.orDie)
   return view.id

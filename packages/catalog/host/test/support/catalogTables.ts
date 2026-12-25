@@ -51,8 +51,6 @@ export const catalogFixtures = {
     createdAt: at,
     movesJson: "[]",
     takenBackJson: "[]",
-    takenBackFrom: 0,
-    saves: 0,
     draftUploadJson: null,
     draftChange: 0,
     draftStanding: "Open"
@@ -71,9 +69,6 @@ export const catalogFixtures = {
     decidedById: "mem_marcus",
     decidedByName: "decidedByName",
     updatedAt: at,
-    savedRevision: 0,
-    lastSavedById: null,
-    lastSavedRevision: 0,
     draftHolds: null
   },
   importSuggestion: {

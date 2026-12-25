@@ -12,10 +12,6 @@ const FileName = S.String.annotateKey({ description: "The name of the file being
 const Sku = S.String.annotateKey({ description: "The SKU the decision refers to" })
 const Name = S.String.annotateKey({ description: "The affected item's name" })
 const Others = S.Natural.annotateKey({ description: "The number of other items that changed" })
-const Named = S.Array(S.String.annotateKey({ description: "One field that was matched again" })).annotateKey({
-  description: "The fields whose matching changed"
-})
-const Rows = S.Natural.annotateKey({ description: "The number of rows affected by the matching change" })
 
 /**
  * Facts about an import refusal or write outcome
@@ -33,13 +29,10 @@ export const ReviewFailure = S.TaggedUnion({
   AlreadyImported: { fileName: FileName },
   MissingUpload: {},
   MovedConfirm: {},
+  StartedBeforeUpdate: { fileName: FileName },
   MovedDownload: {},
   MovedReviewDownload: {},
-  Ahead: {},
-  DecisionsInConfirm: {},
   BusyDraft: {},
-  BusyItems: {},
-  BusyBoth: {},
   Retry: {},
   StillWriting: { fileName: FileName },
   StillTakingBack: {},
@@ -54,11 +47,7 @@ export const ReviewFailure = S.TaggedUnion({
   AsWritten: { text: S.String.annotateKey({ description: "The original recorded words of a legacy outcome" }) },
   AlreadyStoredAtWrite: {},
   ChangedAfterConfirm: { sku: Sku },
-  KeptChangedSince: { sku: Sku },
-  OneFieldOneRow: { named: Named, rows: Rows },
-  OneFieldSeveralRows: { named: Named, rows: Rows },
-  SeveralFieldsOneRow: { named: Named, rows: Rows },
-  SeveralFieldsSeveralRows: { named: Named, rows: Rows }
+  KeptChangedSince: { sku: Sku }
 }).pipe($I.annotate("ReviewFailure", { description: "Facts about an import refusal or write outcome" }))
 export type ReviewFailure = typeof ReviewFailure.Type
 export declare namespace ReviewFailure {
@@ -158,44 +147,6 @@ export declare namespace ReviewFailure {
     export type Encoded = { readonly _tag: "MovedConfirm" }
   }
   /**
-   * Narrows `ReviewFailure` to records whose `_tag` is `"Ahead"`.
-   *
-   * @category models
-   */
-  export type Ahead = Extract<ReviewFailure, { readonly _tag: "Ahead" }>
-  /**
-   * The wire representation of the `Ahead` case of `ReviewFailure` is available as `Encoded`.
-   *
-   * @category models
-   */
-  export namespace Ahead {
-    /**
-     * The `Ahead` case of `ReviewFailure` in its serialized form.
-     *
-     * @category models
-     */
-    export type Encoded = { readonly _tag: "Ahead" }
-  }
-  /**
-   * Narrows `ReviewFailure` to records whose `_tag` is `"DecisionsInConfirm"`.
-   *
-   * @category models
-   */
-  export type DecisionsInConfirm = Extract<ReviewFailure, { readonly _tag: "DecisionsInConfirm" }>
-  /**
-   * The wire representation of the `DecisionsInConfirm` case of `ReviewFailure` is available as `Encoded`.
-   *
-   * @category models
-   */
-  export namespace DecisionsInConfirm {
-    /**
-     * The `DecisionsInConfirm` case of `ReviewFailure` in its serialized form.
-     *
-     * @category models
-     */
-    export type Encoded = { readonly _tag: "DecisionsInConfirm" }
-  }
-  /**
    * Narrows `ReviewFailure` to records whose `_tag` is `"BusyDraft"`.
    *
    * @category models
@@ -213,44 +164,6 @@ export declare namespace ReviewFailure {
      * @category models
      */
     export type Encoded = { readonly _tag: "BusyDraft" }
-  }
-  /**
-   * Narrows `ReviewFailure` to records whose `_tag` is `"BusyItems"`.
-   *
-   * @category models
-   */
-  export type BusyItems = Extract<ReviewFailure, { readonly _tag: "BusyItems" }>
-  /**
-   * The wire representation of the `BusyItems` case of `ReviewFailure` is available as `Encoded`.
-   *
-   * @category models
-   */
-  export namespace BusyItems {
-    /**
-     * The `BusyItems` case of `ReviewFailure` in its serialized form.
-     *
-     * @category models
-     */
-    export type Encoded = { readonly _tag: "BusyItems" }
-  }
-  /**
-   * Narrows `ReviewFailure` to records whose `_tag` is `"BusyBoth"`.
-   *
-   * @category models
-   */
-  export type BusyBoth = Extract<ReviewFailure, { readonly _tag: "BusyBoth" }>
-  /**
-   * The wire representation of the `BusyBoth` case of `ReviewFailure` is available as `Encoded`.
-   *
-   * @category models
-   */
-  export namespace BusyBoth {
-    /**
-     * The `BusyBoth` case of `ReviewFailure` in its serialized form.
-     *
-     * @category models
-     */
-    export type Encoded = { readonly _tag: "BusyBoth" }
   }
   /**
    * Narrows `ReviewFailure` to records whose `_tag` is `"Retry"`.
@@ -365,6 +278,25 @@ export declare namespace ReviewFailure {
      * @category models
      */
     export type Encoded = { readonly _tag: "KeptDuringTakeBack" }
+  }
+  /**
+   * Narrows `ReviewFailure` to records whose `_tag` is `"StartedBeforeUpdate"`. Read the decoded payload from `fileName`.
+   *
+   * @category models
+   */
+  export type StartedBeforeUpdate = Extract<ReviewFailure, { readonly _tag: "StartedBeforeUpdate" }>
+  /**
+   * The wire representation of the `StartedBeforeUpdate` case of `ReviewFailure` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace StartedBeforeUpdate {
+    /**
+     * The `StartedBeforeUpdate` case of `ReviewFailure` in its serialized form, with `fileName`.
+     *
+     * @category models
+     */
+    export type Encoded = { readonly _tag: "StartedBeforeUpdate"; readonly fileName: string }
   }
   /**
    * Narrows `ReviewFailure` to records whose `_tag` is `"KeptOpen"`. Read the decoded payload from `fileName`.
@@ -548,98 +480,6 @@ export declare namespace ReviewFailure {
     export type Encoded = { readonly _tag: "KeptChangedSince"; readonly sku: string }
   }
   /**
-   * Narrows `ReviewFailure` to records whose `_tag` is `"OneFieldOneRow"`.
-   *
-   * @category models
-   */
-  export type OneFieldOneRow = Extract<ReviewFailure, { readonly _tag: "OneFieldOneRow" }>
-  /**
-   * The wire representation of the `OneFieldOneRow` case of `ReviewFailure` is available as `Encoded`.
-   *
-   * @category models
-   */
-  export namespace OneFieldOneRow {
-    /**
-     * The `OneFieldOneRow` case of `ReviewFailure` in its serialized form, with `named`, `rows`.
-     *
-     * @category models
-     */
-    export type Encoded = {
-      readonly _tag: "OneFieldOneRow"
-      readonly named: ReadonlyArray<string>
-      readonly rows: number
-    }
-  }
-  /**
-   * Narrows `ReviewFailure` to records whose `_tag` is `"OneFieldSeveralRows"`.
-   *
-   * @category models
-   */
-  export type OneFieldSeveralRows = Extract<ReviewFailure, { readonly _tag: "OneFieldSeveralRows" }>
-  /**
-   * The wire representation of the `OneFieldSeveralRows` case of `ReviewFailure` is available as `Encoded`.
-   *
-   * @category models
-   */
-  export namespace OneFieldSeveralRows {
-    /**
-     * The `OneFieldSeveralRows` case of `ReviewFailure` in its serialized form, with `named`, `rows`.
-     *
-     * @category models
-     */
-    export type Encoded = {
-      readonly _tag: "OneFieldSeveralRows"
-      readonly named: ReadonlyArray<string>
-      readonly rows: number
-    }
-  }
-  /**
-   * Narrows `ReviewFailure` to records whose `_tag` is `"SeveralFieldsOneRow"`.
-   *
-   * @category models
-   */
-  export type SeveralFieldsOneRow = Extract<ReviewFailure, { readonly _tag: "SeveralFieldsOneRow" }>
-  /**
-   * The wire representation of the `SeveralFieldsOneRow` case of `ReviewFailure` is available as `Encoded`.
-   *
-   * @category models
-   */
-  export namespace SeveralFieldsOneRow {
-    /**
-     * The `SeveralFieldsOneRow` case of `ReviewFailure` in its serialized form, with `named`, `rows`.
-     *
-     * @category models
-     */
-    export type Encoded = {
-      readonly _tag: "SeveralFieldsOneRow"
-      readonly named: ReadonlyArray<string>
-      readonly rows: number
-    }
-  }
-  /**
-   * Narrows `ReviewFailure` to records whose `_tag` is `"SeveralFieldsSeveralRows"`.
-   *
-   * @category models
-   */
-  export type SeveralFieldsSeveralRows = Extract<ReviewFailure, { readonly _tag: "SeveralFieldsSeveralRows" }>
-  /**
-   * The wire representation of the `SeveralFieldsSeveralRows` case of `ReviewFailure` is available as `Encoded`.
-   *
-   * @category models
-   */
-  export namespace SeveralFieldsSeveralRows {
-    /**
-     * The `SeveralFieldsSeveralRows` case of `ReviewFailure` in its serialized form, with `named`, `rows`.
-     *
-     * @category models
-     */
-    export type Encoded = {
-      readonly _tag: "SeveralFieldsSeveralRows"
-      readonly named: ReadonlyArray<string>
-      readonly rows: number
-    }
-  }
-  /**
    * The encoded form accepted by the `ReviewFailure` schema.
    *
    * @see {@link ReviewFailure} for the schema that checks cases such as `MovedDownload` and `MovedReviewDownload`
@@ -651,13 +491,10 @@ export declare namespace ReviewFailure {
     | AlreadyImported.Encoded
     | MissingUpload.Encoded
     | MovedConfirm.Encoded
+    | StartedBeforeUpdate.Encoded
     | { readonly _tag: "MovedDownload" }
     | { readonly _tag: "MovedReviewDownload" }
-    | Ahead.Encoded
-    | DecisionsInConfirm.Encoded
     | BusyDraft.Encoded
-    | BusyItems.Encoded
-    | BusyBoth.Encoded
     | Retry.Encoded
     | StillWriting.Encoded
     | StillTakingBack.Encoded
@@ -673,8 +510,4 @@ export declare namespace ReviewFailure {
     | AlreadyStoredAtWrite.Encoded
     | ChangedAfterConfirm.Encoded
     | KeptChangedSince.Encoded
-    | OneFieldOneRow.Encoded
-    | OneFieldSeveralRows.Encoded
-    | SeveralFieldsOneRow.Encoded
-    | SeveralFieldsSeveralRows.Encoded
 }

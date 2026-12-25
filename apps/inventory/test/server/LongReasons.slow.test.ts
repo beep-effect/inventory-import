@@ -49,11 +49,8 @@ import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ReaderMiddleware } from "@inventory/access-contract/Session/Reader.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
-  RevisionAhead,
   UploadNotFound,
   ImportNotFound as ViewNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -202,10 +199,7 @@ const confirmedThroughModel = Effect.fn("test.confirmedThroughModel")(function* 
   | ViewNotFound
   | AlreadyImported
   | DraftBusy
-  | RevisionAhead
-  | DecisionsInConfirm
   | DraftMoved
-  | AcceptsTakenBack
   | BadRequestProblem
   | RequestRejected
   | InternalServerErrorProblem
@@ -218,13 +212,7 @@ const confirmedThroughModel = Effect.fn("test.confirmedThroughModel")(function* 
   yield* client.imports
     .commit({
       params: { id: uploaded.id },
-      payload: ConfirmRequest.make({
-        ...pressed(uploaded),
-        revision: uploaded.revision,
-        madeOn: {},
-        set: {},
-        clear: []
-      })
+      payload: ConfirmRequest.make(pressed(uploaded))
     })
     .pipe(marcus)
   yield* itemsWritten({ importId: uploaded.id, memberId })
@@ -355,10 +343,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         | ViewNotFound
         | AlreadyImported
         | DraftBusy
-        | RevisionAhead
-        | DecisionsInConfirm
         | DraftMoved
-        | AcceptsTakenBack
         | BadRequestProblem
         | RequestRejected
         | InternalServerErrorProblem
@@ -485,10 +470,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         | ViewNotFound
         | AlreadyImported
         | DraftBusy
-        | RevisionAhead
-        | DecisionsInConfirm
         | DraftMoved
-        | AcceptsTakenBack
         | BadRequestProblem
         | RequestRejected
         | InternalServerErrorProblem

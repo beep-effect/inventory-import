@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -220,6 +222,31 @@ export declare namespace TraceId {
    */
   export type Encoded = string
 }
+
+/**
+ * The trace id of the request this fiber serves, the reference of a failure on our side.
+ *
+ * **Details**
+ *
+ * It is read from the span this runs in: Effect makes one for every request, exported or not. None where there is no
+ * span, or its id is not a trace id: none is made up.
+ *
+ * **Example** (No reference outside a request)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import * as O from "effect/Option"
+ * import { currentReference } from "@inventory/kernel/Ids"
+ *
+ * currentReference.pipe(Effect.runSync, O.isNone) // => true
+ * ```
+ *
+ * @category programs
+ */
+export const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.currentParentSpan.pipe(
+  Effect.map((span) => TraceId.decodeOption(span.traceId)),
+  Effect.orElseSucceed(O.none)
+)
 
 /**
  * The response header a 5xx answer carries its request's `TraceId` in, for the page to show as the reference of

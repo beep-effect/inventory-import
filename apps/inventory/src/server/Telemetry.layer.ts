@@ -64,7 +64,7 @@ import { logSettings, loggers, withoutCauseDetails } from "@beep/observability/L
 import * as Meter from "@beep/observability/Meter"
 import * as Span from "@beep/observability/Span"
 
-import { TraceId, referenceHeader } from "@inventory/kernel/Ids"
+import { currentReference, referenceHeader } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { RequestSource } from "@inventory/kernel/SameOrigin"
 
@@ -289,16 +289,6 @@ export const RequestMetrics = HttpRouter.middleware(
     )
   }),
   { global: true }
-)
-
-/**
- * The trace id of the request this fiber serves, and none where no span is there: never a made-up id.
- *
- * @category programs
- */
-export const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.currentParentSpan.pipe(
-  Effect.map((span) => TraceId.decodeOption(span.traceId)),
-  Effect.orElseSucceed(O.none)
 )
 
 /**

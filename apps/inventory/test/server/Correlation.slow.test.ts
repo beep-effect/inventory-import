@@ -71,13 +71,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))("a command's flow", (i
       expect(flowsOf("StageUpload.stage")).toEqual([staged.id])
       assertTrue(A.contains(flowsOf("Domain.projection DraftRows"), staged.id), "expected DraftRows to name the flow")
 
-      const payload = ConfirmRequest.make({
-        ...pressed(staged),
-        revision: staged.revision,
-        madeOn: {},
-        set: {},
-        clear: []
-      })
+      const payload = ConfirmRequest.make(pressed(staged))
       yield* client.imports.commit({ params: { id: staged.id }, payload }).pipe(marcus, asRequest(confirmRoute))
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
 

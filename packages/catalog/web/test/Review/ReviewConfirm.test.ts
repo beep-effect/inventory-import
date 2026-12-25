@@ -14,6 +14,8 @@ import type * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -24,10 +26,9 @@ import { vi } from "vitest"
 
 import type { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { AcceptsTakenBack, AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
-import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -105,7 +106,7 @@ vi.mock("@inventory/ui/components/toast", () => toastModule)
 vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 
 /** What the server refuses a confirm with. */
-type Refusal = DraftMoved | AcceptsTakenBack | AlreadyImported
+type Refusal = DraftMoved | AlreadyImported
 
 const dana = memberOf({ ...memberStart, account: "mem_dana", id: "mem_dana" })
 
@@ -146,7 +147,10 @@ interface World {
   readonly asking: () => void
   /** And answered: nobody. */
   readonly signedOut: () => void
-  readonly sent: () => ReadonlyArray<Pick<ConfirmRequest, "revision" | "madeOn" | "set" | "clear">>
+  /** And answered: Dana, still. */
+  readonly stillSignedIn: () => void
+  /** The keys of each confirm sent, in the order of its fields. */
+  readonly sent: () => ReadonlyArray<ReadonlyArray<string>>
   readonly press: () => void
   readonly confirming: () => boolean
   readonly heldBack: () => O.Option<HeldBack>
@@ -218,7 +222,8 @@ const worldOver = Effect.fnUntraced(function* (input: {
       registry.set(signedIn, O.none())
       registry.set(asked, false)
     },
-    sent: () => A.map(confirms, ({ payload: { revision, madeOn, set, clear } }) => ({ revision, madeOn, set, clear })),
+    stillSignedIn: () => registry.set(asked, false),
+    sent: () => A.map(confirms, ({ payload }) => R.keys(payload)),
     press: () => registry.set(pressConfirmOf(id), undefined),
     confirming: () => registry.get(confirmingOf(id)),
     heldBack: () => registry.get(confirmHeldBackOf(id))
@@ -230,12 +235,12 @@ const world = (id: ImportId) => worldOver({ id, model: O.none() })
 
 describe("the review's confirm", () => {
   it.effect(
-    "names the revision the screen holds and carries nothing else, as a new press, kept past the page",
+    "names the press and carries nothing else, kept past the page",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const t = yield* world(importNo(61))
       t.press()
       yield* settle
-      expect([t.sent(), t.confirming()]).toEqual([[{ revision: 10, madeOn: {}, set: {}, clear: [] }], true])
+      expect([t.sent(), t.confirming()]).toEqual([[["commandId", "seen", "shown"]], true])
       const first = yield* Effect.fromOption(A.head(t.confirms))
       expect([ConfirmId.is(first.payload.commandId), first.payload.seen, first.payload.shown]).toEqual([true, 0, ""])
       expect(first.keptAlive).toBe(true)
@@ -266,7 +271,39 @@ describe("the review's confirm", () => {
       t.press()
       yield* settle
       const first = yield* Effect.fromOption(A.head(t.confirms))
-      expect([first.payload.seen, first.payload.shown, first.payload.revision]).toEqual([7, "the review's digest", 10])
+      expect([first.payload.seen, first.payload.shown]).toEqual([7, "the review's digest"])
+    })
+  )
+
+  it.effect(
+    "names what the review showed at the press, though it changes while who is signed in is asked again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const id = importNo(78)
+      const model = yield* modelWorld({ importId: id, table, owner, members: [owner] })
+      const member = yield* model.memberAs(owner)
+      const named = yield* Ref.make(PressPicture.make({ seen: 7, shown: "the digest at the press" }))
+      const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
+        Effect.zipWith(member.ImportReview(...args), Ref.get(named), (read, press) => Struct.assign(read, { press }))
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      t.registry.mount(importReviewOf(id))
+      const readNow = AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
+        Effect.orDie
+      )
+      const shown = yield* readNow
+      expect(shown.press.seen).toBe(7)
+      t.asking()
+      t.press()
+      yield* settle
+      expect(t.confirms).toEqual([])
+      // The review on screen is another one before the answer comes.
+      yield* Ref.set(named, PressPicture.make({ seen: 8, shown: "the digest after it" }))
+      t.registry.refresh(importReviewOf(id))
+      const newer = yield* readNow
+      expect(newer.press.seen).toBe(8)
+      t.stillSignedIn()
+      yield* settle
+      const first = yield* Effect.fromOption(A.head(t.confirms))
+      expect([first.payload.seen, first.payload.shown]).toEqual([7, "the digest at the press"])
     })
   )
 
@@ -314,7 +351,7 @@ describe("the review's confirm", () => {
       yield* settle
       expect([t.confirming(), t.heldBack(), page.said, page.went]).toEqual([
         true,
-        O.some({ read: false, apart: 0, accepts: [], said: O.none() }),
+        O.some({ read: false, apart: 0, said: O.none() }),
         [],
         []
       ])
@@ -326,19 +363,16 @@ describe("the review's confirm", () => {
       const newer = yield* Effect.fromOption(A.last(t.gets))
       yield* Deferred.succeed(newer, t.atRevision({ revision: 11 }))
       yield* settle
-      expect([t.confirming(), t.heldBack()]).toEqual([
-        false,
-        O.some({ read: true, apart: 0, accepts: [], said: O.none() })
-      ])
+      expect([t.confirming(), t.heldBack()]).toEqual([false, O.some({ read: true, apart: 0, said: O.none() })])
       // Confirmed again on the newer revision: the words above the review go.
       t.press()
       yield* settle
-      expect([O.map(A.last(t.sent()), (sent) => sent.revision), t.heldBack()]).toEqual([O.some(11), O.none()])
+      expect([t.confirms.length, t.heldBack()]).toEqual([2, O.none()])
     })
   )
 
   it.effect(
-    "refused at the revision it named, because a stored item changed, says the server's words and waits for nothing",
+    "refused at the revision it was pressed on, because a stored item changed, says the server's words and waits for nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const t = yield* world(importNo(64))
       t.press()
@@ -352,27 +386,7 @@ describe("the review's confirm", () => {
       yield* settle
       expect([t.confirming(), t.heldBack()]).toEqual([
         false,
-        O.some({ read: true, apart: 0, accepts: [], said: O.some(refusal.reason) })
-      ])
-    })
-  )
-
-  it.effect(
-    "refused because accepts were taken back names them, holds the confirm back, and asks for the import again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
-      const t = yield* world(importNo(65))
-      t.press()
-      yield* settle
-      const asked = t.gets.length
-      const first = yield* Effect.fromOption(A.head(t.confirms))
-      const accepts = [StaleAccept.make({ rowId: "row-4", field: "uom", kind: "Accept" }, { disableChecks: true })]
-      yield* Deferred.fail(first.answer, AcceptsTakenBack.make({ accepts }))
-      yield* settle
-      expect([t.confirming(), t.heldBack(), page.said.length, t.gets.length]).toEqual([
-        false,
-        O.some({ read: true, apart: 0, accepts, said: O.none() }),
-        1,
-        asked + 1
+        O.some({ read: true, apart: 0, said: O.some(refusal.reason) })
       ])
     })
   )
@@ -536,7 +550,7 @@ describe("Import pressed while this tab still has a decision to save", () => {
       t.queue(ReviewActEntry.Collection.empty)
       expect(t.pressImport()).toBe(false)
       yield* settle
-      expect(A.map(t.page.sent(), (sent) => sent.revision)).toEqual([10])
+      expect(t.page.confirms.length).toBe(1)
     })
   )
 
@@ -572,7 +586,7 @@ describe("Import pressed while this tab still has a decision to save", () => {
       yield* settle
       t.pressImport()
       yield* settle
-      expect(A.map(t.page.sent(), (sent) => sent.revision)).toEqual([11])
+      expect(t.page.confirms.length).toBe(1)
     })
   )
 
@@ -599,7 +613,7 @@ describe("Import pressed while this tab still has a decision to save", () => {
       yield* settle
       t.pressImport()
       yield* settle
-      expect(A.map(t.page.sent(), (sent) => sent.revision)).toEqual([11])
+      expect(t.page.confirms.length).toBe(1)
     })
   )
 })

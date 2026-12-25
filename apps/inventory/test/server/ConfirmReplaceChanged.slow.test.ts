@@ -60,7 +60,7 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       yield* client.imports
         .commit({
           params: { id: first.id },
-          payload: ConfirmRequest.make({ ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] })
+          payload: ConfirmRequest.make(pressed(first))
         })
         .pipe(marcus)
       const copy = Str.replace(
@@ -86,13 +86,7 @@ layer(TypedApp)("a Confirm whose replacement target was edited after the preview
       const refused = yield* client.imports
         .commit({
           params: { id: preview.id },
-          payload: ConfirmRequest.make({
-            ...pressed(preview),
-            revision: preview.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(preview))
         })
         .pipe(marcus, Effect.flip)
       assertTrue(DraftMoved.is(refused), "expected the confirm refused as DraftMoved")

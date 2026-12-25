@@ -34,12 +34,9 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
-  RevisionAhead,
   UploadNotFound,
   ImportNotFound as ViewNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -147,7 +144,6 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
       | SchemaError
       | SqlError.SqlError
       | FileProblem
-      | AcceptsTakenBack
       | Forbidden
       | NotSignedIn
       | StorageUnavailable
@@ -156,8 +152,6 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
       | BadRequestProblem
       | RequestRejected
@@ -174,13 +168,7 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
       const committed = yield* client.imports
         .commit({
           params: { id: staged.id },
-          payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
       assertTrue(O.isSome(committed.result), "expected today's confirm to answer its result")

@@ -62,8 +62,7 @@ export const readsOf = (kit: ImportStoreKit) => {
     modelStaged: sql<number>`(${importDraft.draftUploadJson} IS NOT NULL)`,
     choicesJson: importDraft.choicesJson,
     moves: importDraft.movesJson,
-    takenBack: importDraft.takenBackJson,
-    takenBackFrom: importDraft.takenBackFrom
+    takenBack: importDraft.takenBackJson
   }
   const draftOf = ({ org, id }: { readonly org: string; readonly id: string }) =>
     and(eq(importDraft.organizationId, org), eq(importDraft.id, id))
@@ -101,10 +100,7 @@ export const readsOf = (kit: ImportStoreKit) => {
     Request: Scope,
     Result: S.Struct({
       ...SavedDecisionRow.fields,
-      decision: DecisionJson,
-      savedAt: S.Int,
-      lastSavedBy: S.OptionFromNullOr(S.String),
-      lastSavedOn: S.Int
+      decision: DecisionJson
     }).pipe(
       S.decodeTo(S.toType(SavedDecisionRow), {
         decode: SchemaGetter.transform((row) => SavedDecisionRow.make(row)),
@@ -118,20 +114,11 @@ export const readsOf = (kit: ImportStoreKit) => {
             rowId: importDecision.rowId,
             decision: importDecision.decisionJson,
             author: importDecision.decidedByName,
-            authorId: importDecision.decidedById,
-            savedAt: importDecision.savedRevision,
-            lastSavedBy: importDecision.lastSavedById,
-            lastSavedOn: importDecision.lastSavedRevision
+            authorId: importDecision.decidedById
           })
           .from(importDecision)
           .where(and(eq(importDecision.organizationId, org), eq(importDecision.importId, id)))
       )
-  })
-  // How many saves have named a row of the draft: read before its rows, so a save that lands in between is seen.
-  const findSaves = SqlSchema.findAll({
-    Request: Scope,
-    Result: S.Struct({ saves: S.Int }),
-    execute: (r) => query((db) => db.select({ saves: importDraft.saves }).from(importDraft).where(draftOf(r)))
   })
   // A value counts as taken back when its confirm was taken back and the item it went into is gone with it, or,
   // for a replace, was put back as it was; an item that was kept because someone had changed it still holds it.
@@ -360,7 +347,6 @@ export const readsOf = (kit: ImportStoreKit) => {
     findOpen,
     countOpen,
     findDecisions,
-    findSaves,
     findChanges,
     findChunks,
     findOutcomes,

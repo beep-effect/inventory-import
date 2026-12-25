@@ -201,10 +201,7 @@ export const decisionLanded = Effect.fn("decisionLanded")(function* (input: {
               json,
               decision: input.decision,
               author: input.author.name,
-              authorId: input.author.id,
-              savedAt: revision,
-              lastSavedBy: input.author.id,
-              lastSavedOn: entry.draft.revision
+              authorId: input.author.id
             })
           )
         })

@@ -479,7 +479,6 @@ class ImportDraftStorageRow extends S.Opaque<ImportDraftStorageRow, { readonly b
     takenBackJson: Draft.fields.takenBack,
     importedBy: S.OptionFromNullOr(S.String).annotateKey({ description: "Name recorded at import" }),
     importedAt: S.OptionFromNullOr(D1Instant).annotateKey({ description: "When the draft was imported" }),
-    saves: S.Int.annotateKey({ description: "Number of saves recorded on the draft" }),
     draftUploadJson: DraftStart.fields.activity.pipe(S.fromJsonString, S.OptionFromNullOr).annotateKey({
       description: "Activity recorded when the projection staged the upload"
     }),
@@ -578,9 +577,6 @@ class ImportDecisionStorageRow extends S.Opaque<ImportDecisionStorageRow, { read
     decidedById: MemberId.annotateKey({ description: "Member who settled the decision" }),
     decidedByName: S.String.annotateKey({ description: "Name recorded when the decision was settled" }),
     updatedAt: D1Instant.annotateKey({ description: "When the row was last updated" }),
-    savedRevision: S.Int.annotateKey({ description: "Revision at which the decision was saved" }),
-    lastSavedById: nullableMember.annotateKey({ description: "Member who last saved the decision" }),
-    lastSavedRevision: S.Int.annotateKey({ description: "Revision of the most recent save" }),
     draftHolds: S.OptionFromNullOr(S.Int).annotateKey({ description: "Change number recorded by the draft projection" })
   }).pipe($I.annotate("ImportDecisionStorageRow", { description: "The complete stored row of importDecision" }))
 ) {}

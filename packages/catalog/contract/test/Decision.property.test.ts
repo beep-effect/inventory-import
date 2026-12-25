@@ -8,7 +8,6 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertFalse, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -23,8 +22,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { ConfirmRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import {
   RowDecision,
   RowDecisionFlags,
@@ -34,7 +32,6 @@ import { hasKeep } from "@inventory/catalog-contract/Import/values/RowPlace.valu
 import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { StoredChoice } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 import { fields } from "@inventory/catalog-contract/values/Field.value"
-import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 
 const runs = { arbitrary: { runs: 200 } }
 
@@ -207,7 +204,6 @@ describe("a row's decision", () => {
   )
 })
 
-// The model's `sameDecision` (`Rematch.rules.ts`) is this equivalence; the contract cannot import the model.
 const DecisionText = S.fromJsonString(RowDecision).pipe(
   withStatics((schema) => ({
     decodeEffect: S.decodeEffect(schema),
@@ -289,84 +285,4 @@ describe("the decisions of a draft", () => {
     },
     runs
   )
-
-  it.prop(
-    "a confirm names its rows and their revisions by row ids, each spelling its row's number and part",
-    [Arbitrary.schema(ConfirmRequest)],
-    ([confirm]) => {
-      for (const key of [...confirm.clear, ...R.keys(confirm.set), ...R.keys(confirm.madeOn)]) {
-        expect(respelled(key)).toBe(key)
-      }
-    },
-    runs
-  )
-
-  // Each is generated valid, then given a row it also sets to clear, or a row it already clears to clear again.
-  for (const [name, schema] of [
-    ["a change of decisions", DecisionDelta],
-    ["a confirm", ConfirmRequest]
-  ] as const) {
-    it.prop(
-      `${name} that clears a row it also sets, or clears one twice, is refused`,
-      [Arbitrary.schema(schema)],
-      ([request]) => {
-        assertTrue(S.is(schema)(request))
-        const set = A.head(R.keys(request.set))
-        if (!R.isEmptyReadonlyRecord(request.set)) {
-          assertTrue(O.isSome(set), "expected the tested value to be present")
-          assertFalse(S.is(schema)(Struct.assign(request, { clear: [...request.clear, set.value] })))
-        }
-        const cleared = A.head(request.clear)
-        if (A.isReadonlyArrayNonEmpty(request.clear)) {
-          assertTrue(O.isSome(cleared), "expected the tested value to be present")
-          assertFalse(S.is(schema)(Struct.assign(request, { clear: [...request.clear, cleared.value] })))
-        }
-      },
-      runs
-    )
-  }
-
-  // Each is written out by hand, so the row a refusal names and the words it says are checked too.
-  const setId = RowId.make("row-7")
-  const clearId = RowId.make("row-8")
-  const decision = RowDecision.fromParts({ accepted: ["uom"] })
-  for (const [name, schema] of [
-    ["a change of decisions", DecisionDelta],
-    ["a confirm", ConfirmRequest]
-  ] as const) {
-    it.effect(
-      `${name} refuses a row cleared twice or also set`,
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        S.SchemaError | SchemaIssue.Issue | ConfirmRequest | DecisionDelta
-      > {
-        const wire = yield* RowDecision.encodeEffect(decision)
-        // A confirm's press (its id and what its screen named) rides along; the others do not read it.
-        const baseline = {
-          commandId: "0b5d3c0e-6a4c-4f8e-9a3e-2f6f1b7c9d10",
-          seen: 0,
-          shown: "",
-          madeOn: R.singleton(setId, 2),
-          revision: 2,
-          set: R.singleton(setId, wire),
-          clear: [clearId]
-        }
-        const decoding = new TestSchema.Asserts(schema).decoding()
-        const valid = yield* decoding.decodeUnknownEffect(baseline)
-        expect(valid.set).toEqual(R.singleton(setId, decision))
-        expect(valid.clear).toEqual([clearId])
-        const malformed = yield* Effect.flip(decoding.decodeUnknownEffect({ ...baseline, clear: ["row-08"] }))
-        expect(A.map(SchemaIssue.makeFormatterStandardSchemaV1()(malformed).issues, (issue) => issue.path)).toEqual([
-          ["clear", 0]
-        ])
-        const overlap = yield* Effect.flip(decoding.decodeUnknownEffect({ ...baseline, clear: [clearId, setId] }))
-        expect(SchemaIssue.makeFormatterStandardSchemaV1()(overlap).issues).toEqual([
-          { message: "Expected no row both in `set` and in `clear`", path: ["clear", setId] }
-        ])
-        const duplicates = yield* Effect.flip(decoding.decodeUnknownEffect({ ...baseline, clear: [clearId, clearId] }))
-        const issues = SchemaIssue.makeFormatterStandardSchemaV1()(duplicates).issues
-        expect(A.map(issues, (issue) => issue.path)).toEqual([["clear"]])
-      })
-    )
-  }
 })

@@ -30,8 +30,7 @@ import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { itemsOfRow, needsAtStart } from "@inventory/catalog-domain/Review/Review.rules"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Activity } from "@inventory/kernel/Activity"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -40,19 +39,19 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { Models } from "../../src/server/Models.service.ts"
 import type { BrowserAnswer, TestApiNeeds, TestClient, TestFetch } from "./support/app.ts"
 import { TypedApp, answerAs, as, browser, signInApp, signInStart } from "./support/app.ts"
+import { confirmedBeforeTheModel } from "./support/confirmedBefore.ts"
 import { stage } from "./support/files.ts"
 import { marcus as marcusMember } from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, statusOf } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
 import { trailHolding } from "./support/trail.ts"
-import { beginUpload, sendChunk, upload } from "./support/upload.ts"
+import { stagedBeforeTheModel, upload } from "./support/upload.ts"
 
 /** What a test here may fail with: the client's calls, the staging of the file and the SQL it reads. */
 type Failure =
   | Effect.Error<ReturnType<typeof stage>>
   | Effect.Error<ReturnType<typeof upload>>
-  | Effect.Error<ReturnType<typeof beginUpload>>
-  | Effect.Error<ReturnType<typeof sendChunk>>
+  | Effect.Error<ReturnType<typeof stagedBeforeTheModel>>
   | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
   | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
   | Effect.Error<ReturnType<TestClient["imports"]["takeBack"]>>
@@ -73,8 +72,7 @@ const importedFrom = (fileName: string) => (line: Activity) =>
 const tookBack = (line: Activity) => line.action === "TookBackAnImport"
 
 /** A new press of Confirm on what `view` shows, at its revision. */
-const confirmOf = (view: ImportView) =>
-  ConfirmRequest.make({ ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] })
+const confirmOf = (view: ImportView) => ConfirmRequest.make(pressed(view))
 
 /** How many lines of `action` the organization's `activity` table holds that name `fileName`. */
 const ownLines = Effect.fn("test.ownLines")(function* (input: {
@@ -141,24 +139,13 @@ layer(TypedApp)("an import the catalog's model has no record of", (it) => {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([clean], "fallback.csv"))
-      // Sent as the browser sends it, then finished in D1 alone: no `ImportStaged` in the model.
-      const begun = yield* beginUpload({ client, table, key: O.none() }).pipe(marcus)
-      yield* Effect.forEach(begun.chunks, (_, seq) => sendChunk({ client, id: begun.id, chunks: begun.chunks, seq }), {
-        concurrency: 1,
-        discard: true
-      }).pipe(marcus)
-      const store = yield* ImportStore
-      // The upload's pieces are stored in D1.
-      const found = yield* store.findUpload(begun.id, marcusMember)
-      const pending = yield* Effect.fromOption(found)
-      yield* store.finishUpload(pending, marcusMember, needsAtStart({ table, itemsOf: itemsOfRow }))
-      const unrecorded = yield* statusOf({ importId: begun.id, memberId: "mem_marcus" })
+      // Staged and confirmed in D1 alone, as before the model ran: no `ImportStaged` and no confirm in the model.
+      const id = yield* stagedBeforeTheModel({ client, table, member: marcusMember }).pipe(marcus)
+      yield* confirmedBeforeTheModel({ id, member: marcusMember })
+      const unrecorded = yield* statusOf({ importId: id, memberId: "mem_marcus" })
       assertNone(unrecorded)
 
-      const staged = yield* client.imports.get({ query: { row: [] }, params: { id: begun.id } }).pipe(marcus)
-      const confirmed = yield* client.imports
-        .commit({ params: { id: staged.id }, payload: confirmOf(staged) })
-        .pipe(marcus)
+      const confirmed = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(marcus)
       expect(confirmed.status).toBe("Imported")
       const trail = yield* client.activity.recent().pipe(marcus)
       expect(A.filter(trail, importedFrom("fallback.csv")).length).toBe(1)
@@ -545,11 +532,7 @@ const setupOperatorUploadConfirm = Effect.fnUntraced(function* (input: {
     body: O.some({
       commandId,
       seen: stagedPress.seen,
-      shown: stagedPress.shown,
-      revision: finishedView.revision,
-      madeOn: {},
-      set: {},
-      clear: []
+      shown: stagedPress.shown
     }),
     extra: {}
   })

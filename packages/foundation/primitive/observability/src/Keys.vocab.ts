@@ -73,7 +73,6 @@ export const SpanKey = LiteralKit([
   "domain.correlation_id",
   // How the work ended.
   "app.outcome",
-  "app.retry.left",
   "error.type",
   // The database.
   "db.operation.batch.size",

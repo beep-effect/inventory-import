@@ -40,13 +40,10 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -139,10 +136,7 @@ type Errors =
   | ImportNotFound
   | AlreadyImported
   | DraftBusy
-  | RevisionAhead
-  | DecisionsInConfirm
   | DraftMoved
-  | AcceptsTakenBack
   | BadRequestProblem
   | RequestRejected
   | InternalServerErrorProblem
@@ -206,7 +200,7 @@ const importedWith = Effect.fn("test.importedWith")(function* (input: {
     client.imports
       .commit({
         params: { id: staged.id },
-        payload: ConfirmRequest.make({ ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] })
+        payload: ConfirmRequest.make(pressed(view))
       })
       .pipe(marcus)
   )

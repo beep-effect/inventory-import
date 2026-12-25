@@ -1,8 +1,9 @@
 /**
  * The messy sample through the catalog's in-memory twins, held to the numbers the D1 adapter gives for the same
  * steps (Imports.slow.test.ts and TakeBack.slow.test.ts): one save, a confirm, a second load of the same file and a
- * take-back. A twin whose counts drifted from the adapter's fails here, fast. The twin's refusals (a stale accept, a
- * confirm overtaken by a save, a revision ahead of the draft) are held in the domain package's Endpoints.test.ts.
+ * take-back. A twin whose counts drifted from the adapter's fails here, fast. The twin's refusal of a confirm
+ * overtaken by a save is held in the domain package's Endpoints.test.ts. Each import is recorded in the app's
+ * in-memory model first, as the hosted upload does: a confirm the model has no record of is refused.
  *
  * The same steps through the catalog's model, on the memory host and its Api in process: the file staged, rows 55 and
  * 18 decided, the confirm, a second import of the same file and the first one taken back. What `ImportConfirmed` and
@@ -41,13 +42,10 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
@@ -100,14 +98,18 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { Models } from "../../src/server/Models.service.ts"
 import { digits } from "../support/cost.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { inMemoryHandlers } from "./support/app.ts"
 import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
 import { marcus } from "./support/members.ts"
+import { itemsWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { savedBy } from "./support/saved.ts"
 import { pastImportsOf, storedItems } from "./support/stored.ts"
+import { reopenedInTheModel, stagedInTheModel } from "./support/twinModel.ts"
 import { upload } from "./support/upload.ts"
 import { previews, requests } from "./supported/page.ts"
 import failures from "./supported/refusals.json"
@@ -128,10 +130,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         | ImportNotFound
         | AlreadyImported
         | DraftBusy
-        | RevisionAhead
-        | DecisionsInConfirm
         | DraftMoved
-        | AcceptsTakenBack
         | BadRequestProblem
         | RequestRejected
         | InternalServerErrorProblem
@@ -139,7 +138,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         | HttpClientError
         | StorageUnavailable,
         // literal-case: HttpApi group names.
-        TestApiNeeds<"imports"> | ImportStore | ItemStore | CatalogMemoryRef
+        TestApiNeeds<"imports"> | ImportStore | ItemStore | CatalogMemoryRef | DraftRowsMemory | Models | Scope.Scope
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports"])
         const table = yield* stage(new File([messy], "items_messy.csv"))
@@ -182,36 +181,23 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         const ordinaryBody = yield* ordinary.json
         expect(ordinaryBody).not.toHaveProperty("rowDetails")
         // The person's own decisions are saved before the confirm, as a confirm carrying decisions of its own is
-        // refused. The catalog's model records no upload of this app, so they land in the twins as a saved decision
-        // leaves them.
+        // refused. The model's projection writes twins of its own, not the ones the routes read, so each decision is
+        // sent to the model and landed in the routes' twins as the projection leaves it.
+        yield* stagedInTheModel({ importId: staged.id, table, member: marcus })
+        const accepted = RowDecision.fromFlags({ accepted: ["unitCost"] })
+        const reverted = RowDecision.fromFlags({ reverted: ["uom"] })
+        yield* savedBy({ who: marcus, id: staged.id, set: { "row-55": accepted, "row-18": reverted } })
         const memory = yield* CatalogMemoryRef
-        yield* decisionLanded({
-          memory,
-          id: staged.id,
-          row: "row-55",
-          decision: RowDecision.fromFlags({ accepted: ["unitCost"] }),
-          author: marcus
-        })
-        yield* decisionLanded({
-          memory,
-          id: staged.id,
-          row: "row-18",
-          decision: RowDecision.fromFlags({ reverted: ["uom"] }),
-          author: marcus
-        })
+        yield* decisionLanded({ memory, id: staged.id, row: "row-55", decision: accepted, author: marcus })
+        yield* decisionLanded({ memory, id: staged.id, row: "row-18", decision: reverted, author: marcus })
         const decided = yield* client.imports.get({ params, query: { row: [] } })
         const confirmed = yield* client.imports.commit({
           params,
-          payload: ConfirmRequest.make({
-            ...pressed(decided),
-            revision: decided.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(decided))
         })
         const resultOption = confirmed.result
         assertTrue(O.isSome(resultOption), "expected result to be present")
+        yield* itemsWritten({ importId: staged.id, memberId: marcus.id })
         const result = resultOption.value
         expect([result.created, result.updated, result.already, result.notImported]).toEqual([155, 0, 0, 45])
         expect(result.fixed).toEqual({ rows: 16, cells: 19 })
@@ -266,12 +252,15 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         // one new item.
         const again = yield* upload({ client, table })
         expect(again.progress).toMatchObject({ ready: 1, needs: 44 })
+        yield* stagedInTheModel({ importId: again.id, table, member: marcus })
+        const shown = yield* client.imports.get({ params: { id: again.id }, query: { row: [] } })
         const second = yield* client.imports.commit({
           params: { id: again.id },
-          payload: ConfirmRequest.make({ ...pressed(again), revision: again.revision, madeOn: {}, set: {}, clear: [] })
+          payload: ConfirmRequest.make(pressed(shown))
         })
         const secondResultOption = second.result
         assertTrue(O.isSome(secondResultOption), "expected secondResult to be present")
+        yield* itemsWritten({ importId: again.id, memberId: marcus.id })
         const secondResult = secondResultOption.value
         expect([secondResult.created, secondResult.already, secondResult.notImported]).toEqual([1, 155, 44])
 
@@ -294,11 +283,20 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         Effect.Error<ReturnType<typeof confirmTwice>> | SchemaError | FileProblem,
-        TestApiNeeds<"imports">
+        TestApiNeeds<"imports"> | ImportStore | DraftRowsMemory | Models | Scope.Scope
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports"])
         const table = yield* stage(new File([messy], "items_messy.csv"))
-        const { first, again } = yield* confirmTwice({ client, table, acting: identity })
+        const { first, again } = yield* confirmTwice({
+          client,
+          table,
+          acting: identity,
+          recorded: (importId) => stagedInTheModel({ importId, table, member: marcus }),
+          wait: {
+            written: (importId) => itemsWritten({ importId, memberId: marcus.id }),
+            takenBack: (importId) => reopenedInTheModel({ importId, member: marcus })
+          }
+        })
         expect([first.created, again.created]).toEqual([155, 155])
         expect([first.fixed, again.fixed]).toEqual([
           { rows: 17, cells: 20 },

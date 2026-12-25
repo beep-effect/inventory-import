@@ -39,13 +39,10 @@ import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
@@ -220,10 +217,7 @@ type PressErrors =
   | ImportNotFound
   | AlreadyImported
   | DraftBusy
-  | RevisionAhead
-  | DecisionsInConfirm
   | DraftMoved
-  | AcceptsTakenBack
   | BadRequestProblem
   | RequestRejected
   | InternalServerErrorProblem
@@ -283,11 +277,7 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
             payload: ConfirmRequest.make({
               commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
               seen: undone.reply.change,
-              shown,
-              revision: opened.revision,
-              madeOn: {},
-              set: {},
-              clear: []
+              shown
             })
           })
           .pipe(marcus)
@@ -400,18 +390,11 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
         client.imports
           .commit({
             params: { id: staged.id },
-            payload: ConfirmRequest.make(
-              {
-                commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
-                seen: decided.change,
-                shown: pictured.shown,
-                revision: staged.revision,
-                madeOn: {},
-                set: {},
-                clear: []
-              },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make({
+              commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
+              seen: decided.change,
+              shown: pictured.shown
+            })
           })
           .pipe(marcus)
       )
