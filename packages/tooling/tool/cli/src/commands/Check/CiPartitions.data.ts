@@ -10,6 +10,7 @@
 
 import type * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import type { MatrixJob } from "./CiPartition.schema.ts"
 import {
@@ -766,10 +767,9 @@ export const partitions: ReadonlyArray<Partition> = [
       extras: []
     }),
     // All three searches start at once. Two at a time, the longest could wait for a short one and end last.
-    runner: RunnerSettings.make({
-      ...modelPart({ times: "turbo-runs-verify", propertyRuns: "Full" }),
-      concurrency: O.some(3)
-    }),
+    runner: RunnerSettings.make(
+      Struct.assign(modelPart({ times: "turbo-runs-verify", propertyRuns: "Full" }), { concurrency: O.some(3) })
+    ),
     reach: profiled("verify"),
     weight: 200, // Median of six forced hosted runs, four of them on the slowest processor.
     alone: O.some("the catalog's search is one test file, and the smaller models' searches run beside it")

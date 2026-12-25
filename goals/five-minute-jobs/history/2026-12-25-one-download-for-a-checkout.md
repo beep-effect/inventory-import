@@ -8,15 +8,25 @@ description: "Why a checkout held a job for ten minutes on 25 December, what a s
 
 The push run 51747320682 of `main` had one job stand in `actions/checkout` for 620 seconds. The other 37 jobs of that
 run checked out in 8 to 22 seconds, most of them in the same half minute. The job ran again on its own and checked out
-in 9 seconds. In the runs of `ci.yml` on 25 December 6 of about 1,230 checkouts took 170 seconds or more, about one run
-in six.
+in 9 seconds. In the runs of `ci.yml` on 25 December, counted that morning, 6 of about 1,230 checkouts took 170 seconds or
+more, about one run in six.
 
 ## What was wrong
 
 Five jobs checked out with `filter: blob:none`. That is two downloads: the commits first, then the files, which git
 asks for while it writes the tree. `actions/checkout` tries the first again and never the second. All six slow
-checkouts were in the second. Two checkouts without the filter, in the nights' own workflows, stood still for 302 and
-356 seconds in the first, so any connection can be slow.
+checkouts were in the second.
+
+Any connection can be slow, so taking the filter out is half a cure. These had no filter and stood in the first
+download, with #2390's limit on:
+
+| Where | Seconds in the checkout | How it ended |
+| --- | ---: | --- |
+| Two jobs of the nights' own workflows | 302 and 356 | Finished |
+| The plan of a merge group, run 51756046135 | 898 | The job's 15-minute limit, which put #2399 out of the queue |
+| The ledgers and the configs, run 51756186683 | 368 | The run was cancelled |
+
+The plan and the laws still take every commit. For them the limit below is the whole cure.
 
 The limit #2390 set, one byte a second for 30 seconds, was on in the job that took 620. It did nothing, because the
 connection was slow and not silent: about 119 MB in 617 seconds is about 190 kB a second. That is worked out from the
@@ -72,4 +82,5 @@ whole history took 13 to 49 seconds to check out, and 50 commits 4 to 11.
 A connection under 1,000,000 bytes a second for 45 seconds is given up. The slowest healthy download seen, the whole
 history in 48 seconds, still brought about 13 million bytes a second.
 
-If all three tries are that slow the job is red, where before it was late.
+If all three tries are that slow the job is red, where before it was late. For the plan job of a merge group that puts the
+pull request out of the queue. It did so before too, after 15 minutes. Now it takes about three.
