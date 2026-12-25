@@ -28,13 +28,12 @@ A step is one move of [the brief](../../explorations/alchemy-domain/BRIEF.md). A
 
 ## Inventory audit on December 25
 
-At [db15b2eb84](https://github.com/beep-effect/inventory-import/commit/db15b2eb84ecee58ac882d7af8f2d6e10697565c)
-the [inventory](INVENTORY.md) has **221 items**: **180 done, 27 closed, 14 open**.
+At [645104108d](https://github.com/beep-effect/inventory-import/commit/645104108d4df5623f4e53d13022d4aa24ad9785)
+the [inventory](INVENTORY.md) has **221 items**: **181 done, 27 closed, 13 open**.
 The earlier audit of the same day, read at [718aa281cf](https://github.com/beep-effect/inventory-import/commit/718aa281cf39af8340e910634f9940c45ffd683e),
-counted 157 done, 27 closed and 37 open. The pull requests merged since finished 23 of those 37, and none of the 157
-was reopened. The last three, ops-01, ops-02 and web-26, came with [#2421](https://github.com/beep-effect/inventory-import/pull/2421).
-host-23 was finished by [#2373](https://github.com/beep-effect/inventory-import/pull/2373) and is open again since
-[#2419](https://github.com/beep-effect/inventory-import/pull/2419), which split the policy that tells the team channel.
+counted 157 done, 27 closed and 37 open. The pull requests merged since finished 24 of those 37, and none of the 157
+was reopened. The last four are ops-01, ops-02 and web-26, with [#2421](https://github.com/beep-effect/inventory-import/pull/2421),
+and host-23, with [#2424](https://github.com/beep-effect/inventory-import/pull/2424).
 
 This list supersedes the [December 22 reading](history/2026-12-22-open-moves.md) and the older item notes below.
 The move table records delivery milestones, so an item can still be open after its move landed.
@@ -48,20 +47,20 @@ This was a reading of source, records and CI logs, and no check was run for it. 
 open at [e52d106bdf](https://github.com/beep-effect/inventory-import/commit/e52d106bdf8ddfdba013a3866d8d84a84bf48313),
 where readers tried twice to refute each item newly marked `done` and kept access-03, access-22, catalog-37, ops-01,
 ops-02 and web-26 open. After #2418 those six but access-22 were read once more, and after #2421 ops-01, ops-02 and
-web-26. host-23 was read again after #2419. The other `done` and `closed` entries are carried over from the earlier
+web-26. host-23 was read again after #2419 and #2424. The other `done` and `closed` entries are carried over from the earlier
 audit as they were.
 The [acceptance list](SPEC.md#acceptance) also needs the paired check results for each move. A merge alone supplies neither.
 
 ### Open inventory items
 
-- **Move 3** (7) catalog-18, web-14, web-27, host-16, host-20, host-23, tests-15.
+- **Move 3** (6) catalog-18, web-14, web-27, host-16, host-20, tests-15.
 - **Move 5** (4) catalog-40, catalog-43, web-35, host-25.
 - **Move 6** (2) access-08, access-22.
 - **Move 8** (1) web-41.
 
 By what each one waits for:
 
-- **Code or a test that can be built now** (3): host-16, host-23, tests-15.
+- **Code or a test that can be built now** (2): host-16, tests-15.
 - **Something seen in a local browser** (1): web-27.
 - **A release of `@alchemy.run/domain`** (2): catalog-18, catalog-40. Verify has to be able to search their policies.
 - **Hosting** (6): catalog-43, host-20, host-25, web-14, web-35, web-41. The [December 22 decision](../../explorations/alchemy-domain/decisions/2026-12-22-hosted-import-checks-wait-for-deployments.md)
@@ -185,7 +184,7 @@ See the [restart trial](../alchemy-uptake/PLAN.md), [two independent restarts](.
 
 ### Move 3: Import writes
 
-63 done, 2 closed, 7 open.
+64 done, 2 closed, 6 open.
 
 See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker controls](history/2026-12-22-local-controls.md) and [Result readback](history/2026-12-21-move-3-readback.md). The [search exclusions](../../packages/catalog/domain/test/catalogSearch.ts) explain why Verify does not search the policies of catalog-18 and catalog-40. The [browser decision](../../explorations/alchemy-domain/decisions/2026-11-29-move-3-q2-the-browser-calls-for-confirm-take-back-and-remove.md) retains the HTTP entry points.
 
@@ -305,7 +304,7 @@ See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker
   [Correlation.slow.test.ts](../../apps/inventory/test/server/Correlation.slow.test.ts)
 - **host-22** `done` Finish waits for DraftRows before the uploader can read the table, per November 30.
   [StagedTableHeld.slow.test.ts](../../apps/inventory/test/server/StagedTableHeld.slow.test.ts)
-- **host-23** `open` Every policy but `TellTheChannel` has a story whose step fails. The five that send a command or start a saga are tried again by their own retry and act once. `MailOnAdd` and `MailOnConfirm` send again under the same keys when the story delivers the event again. `TellTheChannelWhenWritten` asks the channel once, leaves the failure to redelivery and gives the same key when the trigger comes again. Since #2419 `TellTheChannel` posts the take-back alone. Missing is a story whose take-back notice fails and shows one call: a retry added to that policy would pass today.
+- **host-23** `done` Every policy has a story whose step fails. The five that send a command or start a saga are tried again by their own retry and act once. `MailOnAdd` and `MailOnConfirm` send again under the same keys when the story delivers the event again. `TellTheChannelWhenWritten` and `TellTheChannel`, which posts the take-back, each ask the channel once and leave a failed post to redelivery. A story gives the first the same key when its trigger comes again. No story delivers a take-back twice.
   [MailOnAdd.story.test.ts](../../packages/access/domain/test/MailOnAdd.story.test.ts), [PolicyRetries.story.test.ts](../../packages/catalog/domain/test/PolicyRetries.story.test.ts), [TellTheChannel.story.test.ts](../../packages/catalog/domain/test/TellTheChannel.story.test.ts), [DeadlineRetries.story.test.ts](../../packages/catalog/domain/test/DeadlineRetries.story.test.ts), [MailOnConfirm.story.test.ts](../../packages/catalog/domain/test/MailOnConfirm.story.test.ts)
 - **tests-15** `open` The 96 old endpoint cases are accounted for ([map](history/2026-12-25-the-96-endpoint-cases.md)). `ImportStore` still has `remove`, `reopen`, `commit` and `takeBack`. `commit` and `takeBack` are the only writers of the tables the Result step reads, so that step moves to the model's tables first ([decision](../../explorations/alchemy-domain/decisions/2026-11-30-import-batches-writes-tables-of-its-own.md)).
   [Endpoints.test.ts](../../packages/catalog/domain/test/Endpoints.test.ts), [ImportsTwin.test.ts](../../apps/inventory/test/server/ImportsTwin.test.ts)
@@ -497,7 +496,7 @@ See the [test mailer](history/2026-12-22-membership-and-notices.md#test-mailer),
 
 - **catalog-45** `done` The model that is served has the policy. "mails Ana the final counts for her confirmation and Bo's take-back in order" checks both counts, and "redelivering the very same trigger gives the sender the same key" checks the key. The sender's own test reuses the first receipt for the same body. Real delivery is untested; see the mail limits above.
   [MailOnConfirm.story.test.ts](../../packages/catalog/domain/test/MailOnConfirm.story.test.ts), [Notices.test.ts](../../apps/model/test/Notices.test.ts), [NoticeWords.test.ts](../../apps/model/test/NoticeWords.test.ts)
-- **catalog-46** `done` Confirm and take-back use separate keys. Retries keep the nonce and disabled delivery posts nothing.
+- **catalog-46** `done` Confirm and take-back use separate keys. Retries keep the nonce and disabled delivery posts nothing. The import's notice is skipped once its confirmation has been taken back. A take-back committed just after the policy reads the import can still be told first.
   [TellTheChannel.story.test.ts](../../packages/catalog/domain/test/TellTheChannel.story.test.ts), [TeamChannel.test.ts](../../packages/catalog/host/test/TeamChannel.test.ts)
 - **catalog-47** `closed` December 17 suggestions decision. D1 retains the suggestions with the import.
 - **access-25** `done` "mails the joined account once, even when an admin repeats the addition" covers the notice. A password is reset by an emailed code on [stages with D1](../../decisions/2026-12-16-forgot-password-sends-mail-on-d1-stages.md), for [verified accounts only](../../decisions/2026-12-05-only-a-verified-account-resets-its-password-by-code.md), so no reset link is owed. The mail limits above apply.
