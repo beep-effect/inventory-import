@@ -137,6 +137,7 @@ export const packingCeiling = 170
 
 const repoCli = "@beep/repo-cli"
 const catalogDomain = "@inventory/catalog-domain"
+const accessDomain = "@inventory/access-domain"
 const appPackage = "@inventory/app"
 const accessHost = "@inventory/access-host"
 const githubActions = "@beep/github-actions"
@@ -145,15 +146,7 @@ const docsSite = "@inventory/docs"
 const vocabulary = "@beep/vocabulary"
 const driversFolder = "packages/drivers"
 const modelingFolder = "packages/foundation/modeling"
-const heavyModeling = [
-  "@beep/yaml",
-  "@beep/markdown",
-  "@beep/glob",
-  "@beep/annotation",
-  "@beep/rdf",
-  "@beep/lockfiles",
-  "@beep/toml"
-]
+const heavyModeling = ["@beep/yaml", "@beep/markdown", "@beep/glob", "@beep/rdf", "@beep/lockfiles", "@beep/toml"]
 // The workspaces that ran beside the app before it was given a runner of its own, joined by github-actions from
 // drivers to balance the two runners.
 const appCompanions = [
@@ -255,7 +248,7 @@ export const previousPartitionNames: ReadonlyArray<{
     ids: ["two-reviewers", "journeys-second"],
     name: "Username and import series"
   },
-  { id: "verify", ids: ["verify", "verify-others"], name: "The search of the model" },
+  { id: "verify", ids: ["verify", "verify-access", "verify-others"], name: "The search of the model" },
   { id: "mutants", ids: ["mutants", "mutants-catalog"], name: "A sample of the models' mutants" }
 ]
 
@@ -352,9 +345,11 @@ export const partitions: ReadonlyArray<Partition> = [
       selection: PackageSelection.cases.Named.make({ packages: heavyModeling }),
       extras: []
     }),
-    runner: packageChecks({ times: "turbo-runs-rest-modeling-heavy" }),
+    // Few packages with long tests, and turbo may start the longest last. With one worker each, that one held the
+    // runner alone for 100 seconds and more, on one core of four.
+    runner: packageChecks({ times: "turbo-runs-rest-modeling-heavy", concurrency: 2, workers: 2 }),
     reach: profiled("rest"),
-    weight: 176, // Estimate until the next census.
+    weight: 165, // Estimate until the next census.
     alone: O.some("its slowest modeling checks need their own runner under the ceiling")
   }),
   Partition.make({
@@ -745,7 +740,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Turbo.make({ tasks: ["prove"], selection: all, slowSet: O.none(), extras: [] }),
     runner: modelPart({ times: "turbo-runs-prove", propertyRuns: "Full" }),
     reach: profiled("prove"),
-    weight: 45, // Measured hosted work. Above 45 it no longer fits beside verify-others and takes a runner more.
+    weight: 45, // Measured hosted work. Above 85 it no longer fits beside verify-others and takes a runner more.
     alone: O.none()
   }),
   Partition.make({
@@ -764,18 +759,33 @@ export const partitions: ReadonlyArray<Partition> = [
     alone: O.some("it is one search of the model in one test file, which cannot be divided by file")
   }),
   Partition.make({
+    id: "verify-access",
+    name: "The search of the access model",
+    required: "Proofs",
+    work: PartitionWork.cases.Turbo.make({
+      tasks: ["verify"],
+      selection: PackageSelection.cases.Named.make({ packages: [accessDomain] }),
+      slowSet: O.none(),
+      extras: []
+    }),
+    runner: modelPart({ times: "turbo-runs-verify-access", propertyRuns: "Full" }),
+    reach: profiled("verify"),
+    weight: 150, // Its search, with the long walks beside it in a test file of their own.
+    alone: O.none()
+  }),
+  Partition.make({
     id: "verify-others",
     name: "The search of the other models",
     required: "Proofs",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["verify"],
-      selection: PackageSelection.cases.AllBut.make({ packages: [catalogDomain], folders: [] }),
+      selection: PackageSelection.cases.AllBut.make({ packages: [catalogDomain, accessDomain], folders: [] }),
       slowSet: O.none(),
       extras: []
     }),
     runner: modelPart({ times: "turbo-runs-verify-others", propertyRuns: "Full" }),
     reach: profiled("verify"),
-    weight: 125, // The access model's search, the longest of them, in one forced hosted run.
+    weight: 85, // The usage model's search, the longest of them: the median of six hosted runs.
     alone: O.none()
   }),
   Partition.make({

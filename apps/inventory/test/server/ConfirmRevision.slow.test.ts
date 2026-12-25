@@ -44,6 +44,7 @@ import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
@@ -180,13 +181,14 @@ layer(TypedApp)("a confirm names the last change its screen showed", (it) => {
       const write = (expected: number) =>
         ConfirmWrite.make({
           line: "WithTheWrite",
-          stamp: stampFor(English.words.tag),
+          stamp: O.some(stampFor(English.words.tag)),
           draft: staged.id,
           fileName: staged.fileName,
           confirm: ConfirmId.make(`00000000-0000-4000-8000-00000000000${expected}`),
           expected,
           plan: ConfirmPlan.make({ draft: staged.id, rows: [] }),
           itemIds: [],
+          read: noItemsRead,
           audit: Activity.make({
             id: ActivityId.make(`00000000-0000-4000-8000-00000000010${expected}`),
             organizationId: OrganizationId.make("org_prairie"),

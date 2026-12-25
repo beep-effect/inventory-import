@@ -212,6 +212,10 @@
       "entityType": "tables"
     },
     {
+      "name": "importWriteList",
+      "entityType": "tables"
+    },
+    {
       "name": "item",
       "entityType": "tables"
     },
@@ -5664,6 +5668,66 @@
       "entityType": "columns"
     },
     {
+      "table": "importWriteList",
+      "name": "organizationId",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "importWriteList",
+      "name": "importId",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "importWriteList",
+      "name": "writeId",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "importWriteList",
+      "name": "list",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "importWriteList",
+      "name": "seq",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "importWriteList",
+      "name": "piece",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "item",
       "name": "id",
       "type": "text",
@@ -8644,6 +8708,38 @@
       "entityType": "fks"
     },
     {
+      "table": "importWriteList",
+      "name": "fk_importWriteList_organizationId_importId_importDraft_organizationId_id_fk",
+      "columns": [
+        "organizationId",
+        "importId"
+      ],
+      "tableTo": "importDraft",
+      "columnsTo": [
+        "organizationId",
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "importWriteList",
+      "name": "fk_importWriteList_organizationId_organization_id_fk",
+      "columns": [
+        "organizationId"
+      ],
+      "tableTo": "organization",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "item",
       "name": "fk_item_organizationId_updatedById_member_organizationId_id_fk",
       "columns": [
@@ -8821,15 +8917,6 @@
       "columns": [
         "organizationId",
         "id"
-      ],
-      "nameExplicit": false,
-      "entityType": "pks"
-    },
-    {
-      "table": "demoReturn",
-      "name": "demoReturn_pk",
-      "columns": [
-        "userId"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -9088,6 +9175,18 @@
       "entityType": "pks"
     },
     {
+      "table": "importWriteList",
+      "name": "importWriteList_pk",
+      "columns": [
+        "organizationId",
+        "writeId",
+        "list",
+        "seq"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "item",
       "name": "item_pk",
       "columns": [
@@ -9196,6 +9295,15 @@
       "name": "demoInvitation_pk",
       "columns": [
         "invitationId"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "demoReturn",
+      "name": "demoReturn_pk",
+      "columns": [
+        "userId"
       ],
       "nameExplicit": false,
       "entityType": "pks"
@@ -13012,6 +13120,48 @@
       "table": "importUploadChunk",
       "name": "importUploadChunk_rowsJson_encoded",
       "value": "typeof(\"rowsJson\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "importWriteList",
+      "name": "importWriteList_organizationId_encoded",
+      "value": "typeof(\"organizationId\") = 'text' OR typeof(\"organizationId\") = 'text' OR typeof(\"organizationId\") = 'text' OR typeof(\"organizationId\") = 'text' OR typeof(\"organizationId\") = 'text' OR typeof(\"organizationId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "importWriteList",
+      "name": "importWriteList_importId_encoded",
+      "value": "typeof(\"importId\") = 'text' OR typeof(\"importId\") = 'text' OR typeof(\"importId\") = 'text' OR typeof(\"importId\") = 'text' OR typeof(\"importId\") = 'text' OR typeof(\"importId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "importWriteList",
+      "name": "importWriteList_writeId_encoded",
+      "value": "typeof(\"writeId\") = 'text' OR typeof(\"writeId\") = 'text' OR typeof(\"writeId\") = 'text' OR typeof(\"writeId\") = 'text' OR typeof(\"writeId\") = 'text' OR typeof(\"writeId\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "importWriteList",
+      "name": "importWriteList_list_encoded",
+      "value": "typeof(\"list\") = 'text' AND \"list\" IN ('Sets', 'Clears', 'Keys', 'Items', 'Created', 'Suggestions')",
+      "entityType": "checks"
+    },
+    {
+      "table": "importWriteList",
+      "name": "importWriteList_seq_encoded",
+      "value": "typeof(\"seq\") = 'integer' OR typeof(\"seq\") = 'integer' OR typeof(\"seq\") = 'integer' OR typeof(\"seq\") = 'integer' OR typeof(\"seq\") = 'integer' OR typeof(\"seq\") = 'integer'",
+      "entityType": "checks"
+    },
+    {
+      "table": "importWriteList",
+      "name": "importWriteList_piece_encoded",
+      "value": "typeof(\"piece\") = 'text' OR typeof(\"piece\") = 'text' OR typeof(\"piece\") = 'text' OR typeof(\"piece\") = 'text' OR typeof(\"piece\") = 'text' OR typeof(\"piece\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "importWriteList",
+      "name": "importWriteList_list_known",
+      "value": "\"list\" IN ('Sets', 'Clears', 'Keys', 'Items', 'Created', 'Suggestions')",
       "entityType": "checks"
     },
     {

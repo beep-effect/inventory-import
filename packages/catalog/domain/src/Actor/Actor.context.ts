@@ -3,15 +3,18 @@
  * command to wherever its aggregate runs. The model declares its own (the prover reads a request context only through
  * a relative path); the kernel's `CurrentActor` stays for `/api/v1`, and one session lookup will fill both. The
  * middleware that provides it is `Session` (`Session.middleware.ts`). The one thing not to break: a decide reads who
- * acts from here and never from a command, so no sender can say who they are.
+ * acts from here and never from a command, so no sender can say who they are. An agent's actor is made by
+ * `throughAgent` alone, which lowers the role a decide reads to what the agent's run allows.
  *
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -60,13 +63,49 @@ export declare namespace OperatorField {
 }
 
 /**
+ * The agent acting for a person, the most it may do, and the role the person holds themselves
+ *
+ * **Details**
+ *
+ * The kernel's {@link AgentRun} with the person's own role beside it. The actor's `role` is what the agent may do, so
+ * the role the person holds is kept here, for an event that records the person as they were at the press.
+ *
+ * @see {@link ActingAgent.Encoded} for fields such as `maxRole` and `personRole`
+ * @category models
+ */
+export class ActingAgent extends S.Opaque<ActingAgent, { readonly brand: unique symbol }>()(
+  S.Struct({
+    ...AgentRun.fields,
+    personRole: Role.pipe(
+      S.annotateKey({ description: "The role the person holds themselves, which the agent's cap may have lowered" })
+    )
+  }).pipe(
+    $I.annotate("ActingAgent", {
+      description: "The agent acting for a person, the most it may do, and the role the person holds themselves"
+    })
+  )
+) {}
+export declare namespace ActingAgent {
+  /**
+   * The `ActingAgent` shape as it is encoded.
+   *
+   * @see {@link ActingAgent} for the schema that checks fields such as `maxRole` and `personRole`
+   * @category models
+   */
+  export interface Encoded extends AgentRun.Encoded {
+    readonly personRole: Role.Encoded
+  }
+}
+
+/**
  * The person a command of the catalog's model acts as
  *
  * **Details**
  *
  * The person a command acts as. The ids are the texts of the kernel's `OrganizationId` and `MemberId`: the model
- * compares them and never reads inside them. When an agent acts for the person, `agent` is its run, the kernel's
- * {@link AgentRun}: the agent does no more than the person's role and its own `maxRole` both allow, and an event names it.
+ * compares them and never reads inside them. When an agent acts for the person, `agent` is its {@link ActingAgent},
+ * which an event names, and `role` is already the lower of the person's role and the run's `maxRole`
+ * ({@link throughAgent}): a command that asks for a role asks the agent too, without a check of its own.
  * A person's own press carries none: the key is left out on the wire and read as `O.none()`. It is a key of this one
  * context, not a second request context, because the prover reads it here and does not read `Effect.serviceOption`
  * of an optional context (research 10).
@@ -84,7 +123,7 @@ export class Actor extends S.Opaque<Actor, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "The display name at the press, or the name of the machinery acting" })
     ),
     role: Role.pipe(S.annotateKey({ description: "What they may do there: a viewer changes nothing" })),
-    agent: AgentRun.pipe(
+    agent: ActingAgent.pipe(
       absentAsNone({ description: "The agent acting for them, when one is, and the most it may do" })
     ),
     // Bounded plain text (empty when absent), so no command branches on an Option in symbolic proofs.
@@ -106,7 +145,7 @@ export declare namespace Actor {
     readonly memberId: string
     readonly name: string
     readonly role: Role.Encoded
-    readonly agent?: AgentRun.Encoded
+    readonly agent?: ActingAgent.Encoded
     readonly operator?: string
   }
 }
@@ -183,4 +222,78 @@ export const actingAs: {
   <A, E, R>(self: Effect.Effect<A, E, R>, actor: Actor): Effect.Effect<A, E, Exclude<R, CurrentActor>>
 } = dual(2, <A, E, R>(self: Effect.Effect<A, E, R>, actor: Actor): Effect.Effect<A, E, Exclude<R, CurrentActor>> =>
   Effect.provideService(self, CurrentActor, actor)
+)
+
+/** The role the person holds themselves: an actor an agent already acts for keeps it beside the agent. */
+const ownRole = (actor: Actor): Role =>
+  O.match(actor.agent, { onNone: () => actor.role, onSome: (acting) => acting.personRole })
+
+/**
+ * The same person with an agent acting for them, allowed no more than the agent's run is.
+ *
+ * **When to use**
+ *
+ * Use it wherever an agent's tools reach the catalog: it is the one place an actor with an agent is made, so every
+ * command is held to the run's `maxRole` by the check of the role it already makes.
+ *
+ * **Details**
+ *
+ * The role becomes the lower of the person's and the run's `maxRole`, and the role the person holds is kept as
+ * `personRole`. The organization, the member and their name stay the person's, so an event names both.
+ *
+ * **Gotchas**
+ *
+ * An agent acting through another agent can only lose: the role is lowered again and never raised. The actor then names
+ * the last agent, and `personRole` is still the person's.
+ *
+ * @see {@link actingAs} for running a send as the actor this makes
+ * @category combinators
+ */
+export const throughAgent: {
+  /**
+   * Data-last. Name the run before the person.
+   *
+   * **Example** (An admin's agent held at editor)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as O from "effect/Option"
+   *
+   * import { Actor, throughAgent } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { AgentRun } from "@inventory/kernel/AgentRun"
+   *
+   * const ada = Actor.make({ organizationId: "org-1", memberId: "ada", name: "Ada", role: "admin", agent: O.none() })
+   * const suggestions = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
+   * const acting = pipe(ada, throughAgent(suggestions))
+   *
+   * acting.role // => "editor"
+   * ```
+   */
+  (run: AgentRun): (actor: Actor) => Actor
+  /**
+   * Data-first. Pass the person before the run.
+   *
+   * **Example** (A viewer's agent stays a viewer)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   *
+   * import { Actor, throughAgent } from "@inventory/catalog-domain/Actor/Actor.context"
+   * import { AgentRun } from "@inventory/kernel/AgentRun"
+   *
+   * const vic = Actor.make({ organizationId: "org-1", memberId: "vic", name: "Vic", role: "viewer", agent: O.none() })
+   * const suggestions = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
+   * const acting = throughAgent(vic, suggestions)
+   *
+   * acting.role // => "viewer"
+   * ```
+   */
+  (actor: Actor, run: AgentRun): Actor
+} = dual(2, (actor: Actor, run: AgentRun): Actor =>
+  Actor.make(
+    Struct.assign(actor, {
+      role: AgentRun.allows(run, actor.role) ? actor.role : run.maxRole,
+      agent: O.some(ActingAgent.make({ agent: run.agent, maxRole: run.maxRole, personRole: ownRole(actor) }))
+    })
+  )
 )

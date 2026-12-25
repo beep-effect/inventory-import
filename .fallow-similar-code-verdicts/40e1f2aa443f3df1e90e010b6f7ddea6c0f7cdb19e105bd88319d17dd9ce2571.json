@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:40e1f2aa443f3df1e90e010b6f7ddea6c0f7cdb19e105bd88319d17dd9ce2571",
+  "review_key": "similar-code:review:v1:6df5bca70de0514d1ce62638ff8f470a3f9f785476bad41af4acdab908aa5b40",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holdingRaw writes a mutant as raw JSON, so a test can store one the schema refuses. withTill builds a valid file through the schema, with a second story file and a recorded holder."
+}

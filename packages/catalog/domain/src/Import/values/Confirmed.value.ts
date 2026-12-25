@@ -1,5 +1,5 @@
 /**
- * What a confirm's write did, with its three makers: confirmed the import, or why nothing was written.
+ * What a confirm's write did, with its four makers: confirmed the import, or why nothing was written.
  *
  * @packageDocumentation
  */
@@ -12,7 +12,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 
 /**
- * The confirm was written; or nothing was, because the import was no longer open, or because its draft had moved on from the revision the confirm was made on
+ * The confirm was written; or nothing was, because the import was no longer open, because its draft had moved on from the revision the confirm was made on, or because a stored item its judgement read changed since
  *
  * **Details**
  *
@@ -21,10 +21,10 @@ import { $I } from "../../internal/identity.ts"
  * @see {@link ConfirmedKind.Encoded} for the input alternatives including `"Confirmed"` and `"Closed"`
  * @category models
  */
-export const ConfirmedKind = LiteralKit(["Confirmed", "Closed", "Moved"]).pipe(
+export const ConfirmedKind = LiteralKit(["Confirmed", "Closed", "Moved", "ItemsChanged"]).pipe(
   $I.annotate("ConfirmedKind", {
     description:
-      "The confirm was written; or nothing was, because the import was no longer open, or because its draft had moved on from the revision the confirm was made on"
+      "The confirm was written; or nothing was, because the import was no longer open, because its draft had moved on from the revision the confirm was made on, or because a stored item its judgement read changed since"
   })
 )
 export type ConfirmedKind = typeof ConfirmedKind.Type
@@ -35,7 +35,7 @@ export declare namespace ConfirmedKind {
    * @see {@link ConfirmedKind} for the schema that distinguishes the cases including `"Confirmed"` and `"Closed"`
    * @category models
    */
-  export type Encoded = "Confirmed" | "Closed" | "Moved"
+  export type Encoded = "Confirmed" | "Closed" | "Moved" | "ItemsChanged"
 }
 
 class ConfirmWritten extends S.Opaque<ConfirmWritten, { readonly brand: unique symbol }>()(
@@ -65,6 +65,15 @@ class ConfirmMoved extends S.Opaque<ConfirmMoved, { readonly brand: unique symbo
   )
 ) {}
 
+class ConfirmItemsChanged extends S.Opaque<ConfirmItemsChanged, { readonly brand: unique symbol }>()(
+  S.Struct({ kind: S.tag("ItemsChanged") }).pipe(
+    $I.annotate("ConfirmItemsChanged", {
+      description:
+        "A stored item the confirm's judgement read was edited, replaced, created or taken back since, or the import's created rows or suggestions changed: nothing was written, and the confirm is judged again"
+    })
+  )
+) {}
+
 /**
  * Whether a confirm's write confirmed the import
  *
@@ -76,7 +85,9 @@ class ConfirmMoved extends S.Opaque<ConfirmMoved, { readonly brand: unique symbo
  * @see {@link Confirmed.Encoded} for the cases tagged `Confirmed` and `Closed` among others
  * @category models
  */
-export const Confirmed = ConfirmedKind.mapMembers(() => Tuple.make(ConfirmWritten, ConfirmClosed, ConfirmMoved)).pipe(
+export const Confirmed = ConfirmedKind.mapMembers(() =>
+  Tuple.make(ConfirmWritten, ConfirmClosed, ConfirmMoved, ConfirmItemsChanged)
+).pipe(
   $I.annotate("Confirmed", { description: "Whether a confirm's write confirmed the import" }),
   S.toTaggedUnion("kind")
 )
@@ -92,4 +103,5 @@ export declare namespace Confirmed {
     | { readonly kind: "Confirmed" }
     | { readonly kind: "Closed" }
     | { readonly kind: "Moved"; readonly revision: number }
+    | { readonly kind: "ItemsChanged" }
 }

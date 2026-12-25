@@ -317,6 +317,16 @@ const EmbeddingStop = LiteralKit(["provider-failure", "timeout"]).pipe(
 
 const isEmbeddingStop = S.is(EmbeddingStop)
 
+/** How many a phase of a discovery skipped for the reasons `isReason` names. */
+const skippedCount = (input: {
+  readonly discovery: SimilarCodeDiscovery
+  readonly phase: string
+  readonly isReason: (reason: string) => boolean
+}): number =>
+  A.reduce(input.discovery.completion.skips, 0, (sum, skip) =>
+    skip.phase === input.phase && input.isReason(skip.reason) ? sum + skip.count : sum
+  )
+
 /**
  * How many functions a discovery left without a vector because its run stopped, not because of the function: the
  * embedding phase's `provider-failure` and `timeout` skips. A run that resumes from the vectors cache embeds them.
@@ -324,9 +334,25 @@ const isEmbeddingStop = S.is(EmbeddingStop)
  * @category getters
  */
 export const unembedded = (discovery: SimilarCodeDiscovery): number =>
-  A.reduce(discovery.completion.skips, 0, (sum, skip) =>
-    skip.phase === "embedding" && isEmbeddingStop(skip.reason) ? sum + skip.count : sum
-  )
+  skippedCount({ discovery, phase: "embedding", isReason: isEmbeddingStop })
+
+// literal-case: fallow writes its skip reasons in kebab case.
+const ReadingStop = LiteralKit(["input-limit"]).pipe(
+  $I.annotate("ReadingStop", {
+    description: "Why the extraction phase left a file unread: fallow's fixed limit of functions in one run"
+  })
+)
+
+const isReadingStop = S.is(ReadingStop)
+
+/**
+ * How many files a discovery did not read because it had fallow's limit of functions: the extraction phase's
+ * `input-limit` skips.
+ *
+ * @category getters
+ */
+export const unreadFiles = (discovery: SimilarCodeDiscovery): number =>
+  skippedCount({ discovery, phase: "extraction", isReason: isReadingStop })
 
 /**
  * How many times `ci similar-code-scan` runs the discovery at most: each run embeds what the last one left, from the
@@ -533,6 +559,21 @@ export const reviewFindings = (input: {
 
 const decodeReview = S.decodeUnknownResult(S.fromJsonString(SimilarCodeReview))
 
+/** A review that ended without an answer to read: what it said for itself, or else the given reason. */
+const reviewFailed = (input: {
+  readonly answer: { readonly code: number; readonly stdout: string; readonly stderr: string }
+  readonly file: string
+  readonly otherwise: string
+}): SimilarCodeFinding => {
+  const { answer, file, otherwise } = input
+  const said = A.findFirst([Str.trim(answer.stderr), Str.trim(answer.stdout)], Str.isNonEmpty)
+  return SimilarCodeFinding.cases.ReviewFailed.make({
+    file,
+    code: answer.code,
+    why: O.getOrElse(said, () => otherwise)
+  })
+}
+
 /**
  * What fallow's answer to `similar-code review --format json` says of one discovery, whatever its exit code: a
  * candidate with no verdict makes `--require-verdict-for-each-candidate` exit non-zero, and its JSON still says which.
@@ -545,15 +586,7 @@ export const answerFindings = (input: {
 }): ReadonlyArray<SimilarCodeFinding> =>
   Result.match(decodeReview(input.answer.stdout), {
     onSuccess: (review) => reviewFindings({ review, file: input.file }),
-    onFailure: (issue) => [
-      SimilarCodeFinding.cases.ReviewFailed.make({
-        file: input.file,
-        code: input.answer.code,
-        why: A.findFirst([Str.trim(input.answer.stderr), Str.trim(input.answer.stdout)], Str.isNonEmpty).pipe(
-          O.getOrElse(() => issue.message)
-        )
-      })
-    ]
+    onFailure: (issue) => [reviewFailed({ ...input, otherwise: issue.message })]
   })
 
 /**
@@ -752,9 +785,9 @@ const discoveriesAt = Effect.fn("Ci.similarCodeDiscoveries")(function* (
 
 /**
  * One discovery file: its completion, then fallow's review of its candidates against the verdicts that belong to it,
- * written beside it. The review runs first without `--require-verdict-for-each-candidate`, which answers only "a
- * verdict is required", so that each open candidate can be named; when none is open, fallow's own requirement must
- * agree.
+ * written beside it. The review runs once with `--require-verdict-for-each-candidate`, whose answer lists every
+ * candidate when each has a verdict. When it refuses, it says only that a verdict is required, so the review runs
+ * again without the requirement to name each open candidate. A refusal that names none still fails.
  */
 const discoveryFindings = Effect.fn("Ci.similarCodeDiscovery")(function* (input: {
   readonly file: string
@@ -768,14 +801,18 @@ const discoveryFindings = Effect.fn("Ci.similarCodeDiscovery")(function* (input:
     Effect.mapError((issue) => RepoError.make({ path: own, message: issue.message }))
   )
   yield* repo.write(repo.resolve(repo.root, own), text)
+  const partial = partialFindings({ discovery, file })
+  const strict = yield* repo.run("bunx", review({ file, verdicts: own, required: true }))
+  if (strict.code === 0) return [...partial, ...answerFindings({ answer: strict, file })]
   const listed = answerFindings({
     answer: yield* repo.run("bunx", review({ file, verdicts: own, required: false })),
     file
   })
-  const partial = partialFindings({ discovery, file })
-  if (!A.every(listed, SimilarCodeFinding.guards.Reviewed)) return [...partial, ...listed]
-  const required = yield* repo.run("bunx", review({ file, verdicts: own, required: true }))
-  return [...partial, ...(required.code === 0 ? listed : answerFindings({ answer: required, file }))]
+  const named = !A.every(listed, SimilarCodeFinding.guards.Reviewed)
+  if (named) return [...partial, ...listed]
+  // The strict review refused, and the plain one finds no open candidate.
+  const otherwise = "it refused the verdicts and gave no reason"
+  return [...partial, reviewFailed({ answer: strict, file, otherwise })]
 })
 
 /**
@@ -1011,27 +1048,147 @@ export const similarCodeScanStep = Effect.fn("Ci.similarCodeScan")(function* (in
 })
 
 /**
- * `ci similar-code-full <dir>`: fallow's similar-code discovery of the whole repository, in slices of source files, so
- * every pair of functions is compared under fallow's fixed comparison limit. Each slice's discovery is a JSON file in
- * `dir`, for `ci similar-code` to review; a pair across two slices is listed by both.
+ * How many source files one discovery made for its vectors begins with.
+ *
+ * **Details**
+ *
+ * A discovery that reaches fallow's 1,000,000 comparisons makes vectors only for the functions it compared, and so for
+ * no more than 1,414 of those it was asked about. The repository's densest 240 files hold 1,311. When any 160 files
+ * come near 1,414, ask about fewer at once.
+ *
+ * @category constants
+ */
+export const vectorFiles = 160
+
+/**
+ * `ci similar-code-vectors <dir>`: discoveries made for the vectors they leave in fallow's cache, which between them
+ * hold every function of the repository. Answers their files, which nothing reviews.
+ *
+ * **When to use**
+ *
+ * Use where main saves its vectors, so neither a scan of a change nor the night's scan of the whole repository makes
+ * them again.
+ *
+ * **Details**
+ *
+ * fallow reads at most 10,000 functions a run: those of the files it is asked about first, then the rest in path
+ * order. The first discovery asks about the last few files, few enough to stay under the comparison limit, or its
+ * halves do. It therefore makes a vector for every function it reads, and it says how many files it did not read.
+ * The others ask about those, the ones before the first discovery's in path order, and a slice's more, for a file
+ * fallow and git order differently.
  *
  * @category programs
  */
-export const similarCodeFullStep = Effect.fn("Ci.similarCodeFull")(function* (
+export const similarCodeVectorsStep = Effect.fn("Ci.similarCodeVectors")(function* (
   dir: string
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
   const files = yield* gitListed(sourcePathspecs)
-  const slices = A.map(A.chunksOf(files, sliceFiles), (chunk, index) => ({
-    dir,
+  const first = yield* scanSlice({ dir, name: "slice-000", files: A.takeRight(files, sliceFiles) })
+  const read = yield* Effect.forEach(
+    first,
+    (file) => repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, file)).pipe(Effect.map(unreadFiles)),
+    { concurrency: 1 }
+  )
+  const unread = A.reduce(read, 0, (most, count) => Math.max(most, count))
+  const before = unread === 0 ? [] : A.takeRight(A.dropRight(files, sliceFiles), unread + sliceFiles)
+  const others = yield* Effect.forEach(
+    A.chunksOf(before, vectorFiles),
+    (asked, index) => {
+      const file = `${dir}/vectors-${index}.json`
+      return scanFrom({ args: sliceDiscovery({ files: asked, file }), file, attempt: 1 }).pipe(Effect.as(file))
+    },
+    { concurrency: 1 }
+  )
+  return [...first, ...others]
+})
+
+/**
+ * How many parts the night deals a full scan's slices into, one for each runner.
+ *
+ * @category constants
+ */
+export const scanParts = 8
+
+/**
+ * One part of a full scan, counted from 1
+ *
+ * @see {@link ScanPart.Encoded} for the number a workflow's matrix gives
+ * @category models
+ */
+export const ScanPart = S.Int.check(
+  S.isBetween({ minimum: 1, maximum: scanParts }, { expected: `a part from 1 to ${scanParts}` })
+).pipe($I.annotate("ScanPart", { description: "One part of a full scan, counted from 1" }))
+
+export type ScanPart = typeof ScanPart.Type
+
+export declare namespace ScanPart {
+  /**
+   * The part's number as a flag gives it.
+   *
+   * @see {@link ScanPart} for the schema that refuses a part no runner has
+   * @category models
+   */
+  export type Encoded = number
+}
+
+/** A slice of a full scan before a folder is chosen for it: its name and its files. */
+type NamedSlice = Pick<Slice, "name" | "files">
+
+/**
+ * The slices of a full scan, or those of one of its parts: every `scanParts`th slice, from the part's own.
+ *
+ * **Details**
+ *
+ * A slice keeps the name its place among all the slices gives it, so the parts' discoveries lie side by side without
+ * one replacing another. Every part cuts the same list, so together the parts hold each slice once.
+ *
+ * @category constructors
+ */
+export const scanSlices = (input: {
+  readonly files: ReadonlyArray<string>
+  readonly part: O.Option<ScanPart>
+}): ReadonlyArray<NamedSlice> => {
+  const slices = A.map(A.chunksOf(input.files, sliceFiles), (files, index) => ({
     name: `slice-${Str.padStart(3, "0")(`${index}`)}`,
-    files: chunk
+    files
   }))
+  return O.match(input.part, {
+    onNone: () => slices,
+    onSome: (part) => A.filter(slices, (_, index) => index % scanParts === part - 1)
+  })
+}
+
+/**
+ * `ci similar-code-full [--part <n>] <dir>`: fallow's similar-code discovery of the whole repository, in slices of
+ * source files, so that no run reaches fallow's fixed comparison limit. Each slice's discovery is a JSON file in `dir`,
+ * for `ci similar-code` to review; a pair across two slices is listed by both. With a part, only that part's slices are
+ * scanned.
+ *
+ * **Gotchas**
+ *
+ * fallow reads at most 10,000 functions a run, the slice's own first and then the rest in path order. Two functions
+ * past that limit are compared only when one slice holds both; `ci similar-code` warns with the count.
+ *
+ * @category programs
+ */
+export const similarCodeFullStep = Effect.fn("Ci.similarCodeFull")(function* (input: {
+  readonly dir: string
+  readonly part: O.Option<ScanPart>
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const { dir, part } = input
+  const files = yield* gitListed(sourcePathspecs)
+  const slices = scanSlices({ files, part })
+  const scan = O.match(part, {
+    onNone: () => "similar-code full scan",
+    onSome: (one) => `similar-code full scan, part ${one} of ${scanParts}`
+  })
   const repo = yield* Repo
   yield* clearSlices(dir)
   yield* repo.write(repo.resolve(repo.root, repo.join(dir, "sources.txt")), `${A.join(files, "\n")}\n`)
-  yield* Console.log(`similar-code full scan: ${files.length} source files in ${slices.length} slices`)
-  const scanned = yield* Effect.forEach(slices, scanSlice, { concurrency: 1 })
+  yield* Console.log(`${scan}: ${slices.length} slices of the ${files.length} source files`)
+  const scanned = yield* Effect.forEach(slices, (slice) => scanSlice({ ...slice, dir }), { concurrency: 1 })
   const kept = A.flatten(scanned)
-  yield* Console.log(`similar-code full scan: ${kept.length} discoveries in ${dir}`)
+  yield* Console.log(`${scan}: ${kept.length} discoveries in ${dir}`)
   return kept
 })

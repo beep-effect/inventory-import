@@ -269,7 +269,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
           if (O.contains(now, wanted)) return []
           const shown = repo.relative(path, repo.root)
           if (!run.write) return [ExamplesFinding.cases.Stale.make({ file: shown })]
-          yield* repo.write(path, wanted)
+          yield* repo.replace({ path, text: wanted })
           return [ExamplesFinding.cases.Wrote.make({ file: shown })]
         }),
         { concurrency: 1 }

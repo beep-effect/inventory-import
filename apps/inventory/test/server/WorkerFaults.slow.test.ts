@@ -140,7 +140,7 @@ const sorting = OpenRouterTest.scripted(
 /** Who answered a request for a view, whether it changed the view or was refused. */
 const answeredBy = (answer: { readonly answeredBy: AnsweredBy }): AnsweredBy => answer.answeredBy
 
-layer(testAppWithOn({ ai: sorting.layer, models: FailingModels }))(
+layer(testAppWithOn({ ai: sorting.layer, around: O.none(), models: FailingModels }))(
   "a model's Worker failing under the person's work",
   (it) => {
     it.effect(

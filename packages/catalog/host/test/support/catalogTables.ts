@@ -146,6 +146,14 @@ export const catalogFixtures = {
     confidence: null,
     createdAt: at
   },
+  importWriteList: {
+    organizationId: "org_prairie",
+    importId: id,
+    writeId: "writeId",
+    list: "Keys",
+    seq: 1,
+    piece: '["ABC-0123"]'
+  },
   item: {
     id,
     organizationId: "org_prairie",

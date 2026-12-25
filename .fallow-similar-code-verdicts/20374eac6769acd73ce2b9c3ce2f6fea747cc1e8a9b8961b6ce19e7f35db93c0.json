@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:20374eac6769acd73ce2b9c3ce2f6fea747cc1e8a9b8961b6ce19e7f35db93c0",
+  "review_key": "similar-code:review:v1:63adf4ce37e65a2d76b40408d3271245e941627a68d7a95e2515a745e4417d51",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "servicesWith builds the services the request handlers use, on the models and the session lookup it is given. makeApp builds the whole app: its routes, sign-in, database, logging and tracing, and it calls servicesWith for the handlers' services. One is a part of the other and neither can take its place."
+}

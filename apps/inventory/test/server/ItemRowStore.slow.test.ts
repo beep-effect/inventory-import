@@ -488,6 +488,13 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
       expect(read7).toEqual([
         { name, aisleLabel: "A-12", revision: 2, updatedById: "mem_dana", updatedBy: "Dana Whitfield", updatedAt: at }
       ])
+      // The search index holds the item once, under its new name, and a search for that name finds it.
+      const indexed = yield* sql`SELECT name FROM itemRowSearch
+        WHERE rowid IN (SELECT rowid FROM itemRow WHERE item = ${bolt.item})`
+      expect(indexed).toEqual([{ name }])
+      const searched = yield* sql`SELECT name FROM itemRowSearch
+        WHERE itemRowSearch MATCH '"zinc plated"' AND organizationId = ${prairie} AND item = ${bolt.item}`
+      expect(searched).toEqual([{ name }])
       const missing = itemOf({ organizationId: prairie, sku: "PIN-0001" })
       yield* store.write([missing.edited({ seq: 1, fields: asEdited, aisle: "", version: "missing" })], prairie)
       const historical = ItemRowWrite.cases.Edited.make(

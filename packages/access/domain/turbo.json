@@ -48,9 +48,10 @@
     },
     // The search of the whole access model under Verify (`test/Access.verify.test.ts`): each decision's proof again,
     // the relation's, then every sequence of up to three commands through the three Apis, held against the lock file
-    // that keeps the rules as written. It reads what the proofs read, and the model, its rules, its Apis and the lock,
-    // and `MemberRows` with its port and the memory twin each sequence's story writes through, the queries `People`
-    // and `AuditTrail` with the ports and twins they read, and the view `OrganizationRecord`.
+    // that keeps the rules as written, and beside it the longer walks (`test/AccessWalks.verify.test.ts`). They read
+    // what the proofs read, and the model, its rules, its Apis and the lock, and `MemberRows` with its port and the
+    // memory twin each sequence's story writes through, the queries `People` and `AuditTrail` with the ports and twins
+    // they read, and the view `OrganizationRecord`.
     // `bun run beep laws model-inputs` walks the relative imports of the model and its Apis, and of every code file of
     // the package these inputs read (its own test), and fails on a file no input here reads, so this list cannot fall
     // behind the model.
@@ -119,6 +120,8 @@
         "vitest.config.ts",
         "src/**",
         "test/**",
+        "!test/Encoded.types.test.ts",
+        "!test/doc-examples/**",
         "mutants/**",
         "$TURBO_ROOT$/packages/kernel/package.json",
         "$TURBO_ROOT$/packages/kernel/src/**",
@@ -146,6 +149,8 @@
         "vitest.config.ts",
         "src/**",
         "test/**",
+        "!test/Encoded.types.test.ts",
+        "!test/doc-examples/**",
         "mutants/**",
         "$TURBO_ROOT$/packages/kernel/package.json",
         "$TURBO_ROOT$/packages/kernel/src/**",

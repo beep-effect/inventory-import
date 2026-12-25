@@ -107,7 +107,12 @@ const written = {
 }
 
 // A whole reason: a sentence (`Sentence`) never longer than the outcome rows store, so no plan holds a reason the store cannot write.
-const reason = S.Union([OutcomeReason.cases.RowReasons, Sentence.check(S.isMaxLength(maxReason))]).pipe(
+// An item that changed after the confirm is held as its case, not its sentence: each reader is told in their own language.
+const reason = S.Union([
+  OutcomeReason.cases.RowReasons,
+  OutcomeReason.cases.ChangedAfterConfirm,
+  Sentence.check(S.isMaxLength(maxReason))
+]).pipe(
   S.annotateKey({ description: "Every reason the row is not imported, joined: what the not-imported rows store" })
 )
 
@@ -199,7 +204,7 @@ export declare namespace PlannedAlready {
     readonly part: number
     readonly sku: string
     readonly name: string
-    readonly reason: Extract<OutcomeReason.Encoded, { readonly _tag: "RowReasons" }> | string
+    readonly reason: Extract<OutcomeReason.Encoded, { readonly _tag: "RowReasons" | "ChangedAfterConfirm" }> | string
   }
 }
 
@@ -229,7 +234,7 @@ export declare namespace PlannedNotImported {
     readonly part: number
     readonly sku: string
     readonly name: string
-    readonly reason: Extract<OutcomeReason.Encoded, { readonly _tag: "RowReasons" }> | string
+    readonly reason: Extract<OutcomeReason.Encoded, { readonly _tag: "RowReasons" | "ChangedAfterConfirm" }> | string
     readonly decidedBy: DecidedBy.Encoded
   }
 }

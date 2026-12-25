@@ -1,7 +1,7 @@
 /**
  * The Result step's read: the model's counts and every page of its rows once the confirm's items are written, "Writing
- * your items" with no rows while they are being written, and the result today's read stored for an import the model
- * has no record of.
+ * your items" with no rows while they are being written or the model's wait for them ran out, and the result today's
+ * read stored for an import the model has no record of.
  *
  * @packageDocumentation
  */
@@ -11,17 +11,27 @@ import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
+
+import * as Domain from "@alchemy.run/domain"
 
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { writing, written } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
-import { ResultAnswer, resultAnswerOf, shownResultOf } from "@inventory/catalog-web/Result/ResultRead.atoms"
+import {
+  ResultAnswer,
+  followAnswerOf,
+  resultAnswerOf,
+  shownResultOf
+} from "@inventory/catalog-web/Result/ResultRead.atoms"
 import { shownRowsOf } from "@inventory/catalog-web/Result/ResultStep.atoms"
 import { settle } from "@inventory/client/TestWorld"
 
@@ -171,6 +181,151 @@ describe("the Result step's read", () => {
       expect(registry.get(shownResultOf(importId))).toEqual(O.none())
       expect(registry.get(shownRowsOf(importId))).toEqual([])
       // No page of rows is asked while the items are being written.
+      expect(MutableRef.get(model.asked)).toEqual([])
+    })
+  )
+
+  it.effect(
+    "says the items are being written while today's read of a confirmed import has no result, and shows it once stored",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const model = yield* noModelRecord
+      const result = MutableRef.make(O.none<ImportResult>())
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        model: O.some(model.client),
+        endpoints: {
+          imports: {
+            get: () => Effect.sync(() => viewAt({ revision: 4, status: "Imported", result: MutableRef.get(result) }))
+          }
+        }
+      })
+      registry.mount(shownResultOf(importId))
+      const first = yield* AtomRegistry.getResult(registry, resultAnswerOf(importId), { suspendOnWaiting: true })
+      expect(first).toEqual(ResultAnswer.Writing({ confirmed: O.none() }))
+      // A read of the import wrote the confirm: the step asks again by itself and shows what is stored.
+      MutableRef.set(result, O.some(stored))
+      yield* TestClock.adjust("2 seconds")
+      yield* settle
+      const second = yield* AtomRegistry.getResult(registry, resultAnswerOf(importId), { suspendOnWaiting: true })
+      expect(second).toEqual(ResultAnswer.Stored({ result: O.some(stored) }))
+    })
+  )
+
+  it.effect(
+    "says the items are being written before the model's first answer, when today's read has no result of the confirm",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      // The model holds its answer back, as it does until its projection reaches the confirm.
+      const model = yield* resultModelWith({ counts: Effect.never, pages: [] })
+      const registry = yield* resultPage({ model, result: O.none() })
+      registry.mount(resultAnswerOf(importId))
+      const answer = yield* AtomRegistry.getResult(registry, resultAnswerOf(importId))
+      expect(answer).toEqual(ResultAnswer.Writing({ confirmed: O.none() }))
+    })
+  )
+
+  it.effect(
+    "shows the second confirm's counts and rows after a reopen, never the first's again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const confirm = MutableRef.make({ rows: [bolt], fixedRows: 0 })
+      const model = yield* resultModelWith({
+        counts: Effect.sync(() => {
+          const { fixedRows, rows } = MutableRef.get(confirm)
+          return written({
+            importedBy: "Dana Whitfield",
+            importedAt,
+            created: rows.length,
+            updated: 0,
+            already: 0,
+            notImported: 0,
+            takenBack: 0,
+            rows: rows.length,
+            fixedRows,
+            fixedCells: fixedRows
+          })
+        }),
+        // The rows of whichever confirm the model holds when it is asked.
+        get pages() {
+          return [MutableRef.get(confirm).rows]
+        }
+      })
+      const registry = yield* resultPage({ model, result: O.none() })
+      registry.mount(followAnswerOf(importId))
+      registry.mount(importViewOf(importId))
+      const seen = MutableRef.make<ReadonlyArray<number>>([])
+      // The Result step, drawn from here until it is left: every count of created rows it shows.
+      const openResult = () =>
+        registry.subscribe(
+          shownResultOf(importId),
+          (shown) => {
+            MutableRef.update(seen, (counts) => [
+              ...counts,
+              ...shown.pipe(
+                O.map((one) => one.created),
+                O.toArray
+              )
+            ])
+          },
+          { immediate: true }
+        )
+      const leave = openResult()
+      yield* settle
+      expect(MutableRef.getAndSet(seen, [])).toEqual([1])
+      // Reopened: the page is on Review, and the Result step is no longer drawn.
+      registry.set(importViewOf(importId), viewAt({ revision: 5, status: "Open" }))
+      leave()
+      yield* settle
+      // The second confirm, learned of from the import's view while the page was on Review.
+      MutableRef.set(confirm, { rows: [bolt, nut], fixedRows: 1 })
+      registry.set(importViewOf(importId), viewAt({ revision: 6, status: "Imported" }))
+      openResult()
+      yield* settle
+      expect(MutableRef.get(seen)).toEqual([2])
+    })
+  )
+
+  it.effect(
+    "asks the model again when the import moved on with the Result step open, as a take-back or another tab moves it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const asked = MutableRef.make(0)
+      const model = yield* resultModelWith({
+        counts: Effect.sync(() => {
+          MutableRef.update(asked, Num.increment)
+          return writing({ importedBy: "Dana Whitfield", importedAt })
+        }),
+        pages: []
+      })
+      const registry = yield* resultPage({ model, result: O.none() })
+      registry.mount(followAnswerOf(importId))
+      registry.mount(resultAnswerOf(importId))
+      yield* settle
+      const before = MutableRef.get(asked)
+      registry.set(importViewOf(importId), viewAt({ revision: 5, status: "TakenBack" }))
+      yield* settle
+      expect(MutableRef.get(asked)).toBe(before + 1)
+    })
+  )
+
+  it.effect(
+    "says the items are being written, never a result of zeros or a failure, when the model's wait for them ran out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const model = yield* resultModelWith({
+        counts: Effect.fail(
+          Domain.ConsistencyTimeout.make({ stream: `Import/${importId}`, version: 4, view: "DraftRows", key: importId })
+        ),
+        pages: [[bolt]]
+      })
+      const registry = yield* resultPage({ model, result: O.some(stored) })
+      registry.mount(importViewOf(importId))
+      registry.mount(shownRowsOf(importId))
+      registry.mount(resultAnswerOf(importId))
+      yield* settle
+      // Nobody can say who confirmed it or when before the counts are read.
+      assertSome(
+        AsyncResult.value(registry.get(resultAnswerOf(importId))),
+        ResultAnswer.Writing({ confirmed: O.none() })
+      )
+      expect(registry.get(shownResultOf(importId))).toEqual(O.none())
+      expect(registry.get(shownRowsOf(importId))).toEqual([])
       expect(MutableRef.get(model.asked)).toEqual([])
     })
   )

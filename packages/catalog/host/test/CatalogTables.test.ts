@@ -67,6 +67,7 @@ layer(NodeFileSystem.layer)("each table file", (it) => {
         "ImportSuggestion.table.ts",
         "ImportUpload.table.ts",
         "ImportUploadChunk.table.ts",
+        "ImportWriteList.table.ts",
         "Item.table.ts",
         "ItemRow.table.ts",
         "ItemRowCopy.table.ts",

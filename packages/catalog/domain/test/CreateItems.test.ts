@@ -66,6 +66,7 @@ import {
 } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
+import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
@@ -724,13 +725,14 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confi
       yield* store.commit(
         ConfirmWrite.make({
           line: "WithTheWrite",
-          stamp: stampFor(English.words.tag),
+          stamp: O.some(stampFor(English.words.tag)),
           draft: staged.id,
           fileName: confirmTable.fileName,
           confirm: ConfirmId.make("00000000-0000-4000-8000-000000000094"),
           expected: staged.revision,
           plan,
           itemIds,
+          read: noItemsRead,
           audit
         })
       )

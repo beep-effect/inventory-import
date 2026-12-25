@@ -14,7 +14,7 @@ import type * as Scope from "effect/Scope"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
-import type { Repo } from "../../Repo.service.ts"
+import { Repo } from "../../Repo.service.ts"
 import { emit } from "../../Report.schema.ts"
 import { isDocLedgerTask, lawPackage, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
 import { turboFiles } from "../../Turbo.task.ts"
@@ -22,6 +22,8 @@ import type { TurboCache } from "../Cache/TurboCache.service.ts"
 import { TurboFile } from "../ConfigSync/ConfigSync.task.ts"
 import { ExamplesFinding, ExamplesRun } from "../Docs/Examples.schema.ts"
 import { docsExamples, examplesSentence } from "../Docs/Examples.task.ts"
+import { scratchDependencies } from "../Scratch/Scratch.task.ts"
+import { bunFrozenInstall } from "../Scratch/ScratchTools.task.ts"
 import { checkRun, checkRunIn, memoryGate } from "./CheckRunner.task.ts"
 import { CheckRunFailed } from "./CheckSummary.schema.ts"
 import type { CheckTier } from "./CheckTier.schema.ts"
@@ -116,6 +118,37 @@ export const lawsOfParts = Effect.fn("Check.lawsOfParts")(function* (input: {
   return A.filter(input.laws, (law) => A.some(held, (one) => A.contains(one, law)))
 })
 
+/** The laws whose inputs hold the scratchpad's installed libraries: they resolve an experiment's imports. */
+const scratchReaders: ReadonlyArray<string> = [
+  `${lawPackage}#deprecated:check`,
+  `${lawPackage}#imports:check`,
+  `${lawPackage}#promises:check`
+]
+
+/** Whether turbo is only asked what it would do. Its own flags end at `--`; the words after go to the tasks. */
+const onlyAsks = (args: ReadonlyArray<string>): boolean =>
+  A.some(
+    A.takeWhile(args, (arg) => arg !== "--"),
+    (arg) => /^--(?:dry|dry-run|graph)(?:=|$)/.test(arg)
+  )
+
+/**
+ * Installs the scratchpad's locked libraries when a law given reads them. Turbo hashes them before any task starts,
+ * so a checkout without them would keep its result under a hash no other checkout computes. CI's jobs install them in
+ * a step before; there this finds nothing to do.
+ *
+ * @category programs
+ */
+export const scratchInstalled = Effect.fn("Check.scratchInstalled")(function* (input: {
+  readonly laws: ReadonlyArray<string>
+  readonly args: ReadonlyArray<string>
+}): Effect.fn.Return<void, RepoError, Repo> {
+  if (onlyAsks(input.args) || !A.some(input.laws, (law) => A.contains(scratchReaders, law))) return
+  const repo = yield* Repo
+  if (!(yield* repo.exists(repo.join(repo.root, "scratchpad/package.json")))) return
+  yield* scratchDependencies(bunFrozenInstall)
+})
+
 /**
  * Runs the root laws alone; the words after `--` go to each turbo run. With partitions given (`--part`), only the laws
  * the partition table gives them (`lawsOfParts`), as CI's laws job runs one partition a runner. The longest laws
@@ -141,6 +174,7 @@ export const checkLaws = Effect.fn("Check.laws")(function* ({
   const every = yield* lawTasks()
   const all = yield* lawsOfParts({ laws: every, parts })
   const laws = shard === "all" ? all : A.filter(all, (law) => isDocLedgerTask(law) === (shard === "documentation"))
+  yield* scratchInstalled({ laws, args })
   const budget = yield* HostBudget
   const readings = yield* budget.readings
   const run = yield* budget.joined
@@ -189,14 +223,14 @@ export const checkTier = Effect.fn("Check.tier")(function* (input: {
   Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const laws = yield* lawTasks()
-  // A deleted fence leaves its files until the writer runs, and the root laws wait for no writer. They can read those
-  // files, so reconcile the generated tree before starting turbo.
-  const flags = A.takeWhile(input.args, (arg) => arg !== "--")
-  if (!A.some(flags, (arg) => /^--(?:dry|dry-run|graph)(?:=|$)/.test(arg))) {
+  // A deleted fence leaves its files until the writer runs. The laws that read the examples wait for it, but a task
+  // that only lists the same folders may wait for no writer, so reconcile the generated tree before starting turbo.
+  if (!onlyAsks(input.args)) {
     const findings = yield* docsExamples(ExamplesRun.make({ write: true, only: O.none() }))
     yield* emit(examplesSentence)(A.filter(findings, (finding) => !ExamplesFinding.guards.Wrote(finding))).pipe(
       Effect.mapError(() => CheckRunFailed.make({ code: 1 }))
     )
   }
+  yield* scratchInstalled({ laws, args: input.args })
   yield* checkRun(["turbo", "run", ...CheckTierSchema.tierTasks(input.tier), ...laws, ...input.args])
 })

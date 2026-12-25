@@ -6,6 +6,12 @@ on:
 permissions:
   contents: read
 
+# git gives up on a connection that sends nothing for 30 seconds, and actions/checkout then tries again, twice at most.
+# Three checkouts of 25 December stood still for five to eight minutes.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: "1"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
+
 jobs:
   move:
     name: Move the reference point

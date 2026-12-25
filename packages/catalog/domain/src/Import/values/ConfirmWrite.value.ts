@@ -22,6 +22,7 @@ import { Activity } from "@inventory/kernel/Activity"
 import { $I } from "../../internal/identity.ts"
 import { ConfirmPlan } from "../../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../../values/PlannedRow.value.ts"
+import { ItemsAsRead } from "./ItemsAsRead.value.ts"
 import { LineKept } from "./LineKept.value.ts"
 
 // The fields of a confirm as it is written: given on their own, so a generated write is drawn from them.
@@ -29,13 +30,22 @@ const confirmWriteFields = {
   draft: ImportId,
   fileName: S.String.pipe(S.annotateKey({ description: "The import's file, for the audit line" })),
   confirm: ConfirmId,
-  stamp: CatalogStamp,
+  stamp: S.OptionFromNullOr(CatalogStamp).pipe(
+    S.annotateKey({
+      description:
+        "The language the press was made in and its words' hash; none for a cut-off confirm finished later, which does not know them"
+    })
+  ),
   expected: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
     S.annotateKey({
       description:
         "The draft's revision the plan was worked out from: the confirm is written only while the draft is still at it"
     })
   ),
+  // The stored items, created rows and suggestions the confirm's judgement of its decisions across a re-match read:
+  // the confirm is written only while they are still so. Given as the class itself, which an annotation would
+  // rebuild into a plain struct.
+  read: ItemsAsRead,
   plan: ConfirmPlan,
   itemIds: S.Array(ItemId).pipe(
     S.annotateKey({ description: "One id per row the plan creates, in the plan's order, made by the handler" })
@@ -134,9 +144,10 @@ export declare namespace ConfirmWrite {
   export interface Encoded {
     readonly draft: string
     readonly fileName: string
-    readonly stamp: CatalogStamp.Encoded
+    readonly stamp: CatalogStamp.Encoded | null
     readonly confirm: string
     readonly expected: number
+    readonly read: ItemsAsRead.Encoded
     readonly plan: ConfirmPlan.Encoded
     readonly itemIds: ReadonlyArray<string>
     readonly audit: Activity.Encoded

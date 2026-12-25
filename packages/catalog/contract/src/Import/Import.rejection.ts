@@ -114,7 +114,9 @@ export declare namespace AlreadyImported {
  * comparison or a replacement its screen had seen has changed: somebody else decided a row or matched a column since
  * the screen that confirmed last read the import (storing a suggestion does not move the draft). Nothing was written, not an item and not
  * a decision: a confirm writes only what its screen showed. `revision` is where the draft is now, so the screen reads
- * the import again, shows what changed with its new totals, and the person confirms again.
+ * the import again, shows what changed with its new totals, and the person confirms again. A confirm of an import
+ * started before an update (`StartedBeforeUpdate`) is refused this way too: read again, its page offers no Confirm and
+ * says to load the file again.
  *
  * @see {@link DraftMoved.Encoded} for fields such as `_tag` and `detail`
  * @category errors
@@ -124,6 +126,7 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
   {
     detail: S.Union([
       ReviewFailure.cases.MovedConfirm,
+      ReviewFailure.cases.StartedBeforeUpdate,
       ReviewFailure.cases.MovedDownload,
       ReviewFailure.cases.MovedReviewDownload,
       ReviewFailure.cases.MovedTakeBack,
@@ -165,6 +168,7 @@ export declare namespace DraftMoved {
       {
         readonly _tag:
           | "MovedConfirm"
+          | "StartedBeforeUpdate"
           | "MovedDownload"
           | "MovedReviewDownload"
           | "MovedTakeBack"

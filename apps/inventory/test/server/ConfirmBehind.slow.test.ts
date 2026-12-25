@@ -51,6 +51,7 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
+import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { PlanBehind } from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
@@ -130,10 +131,16 @@ const factsOf = Effect.fn("test.factsOf")(function* (
 const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.raceFirst(effect, TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.forever))
 
-/** Row 2 left out, sent to the model as the screen sends an act. Its change, as the model answers it. */
-const leaveOutRowTwo = Effect.fn("test.leaveOutRowTwo")(function* (
+/** What an act sent to the model answers: its change, and the receipt a read waits for. */
+interface Acted {
+  readonly change: number
+  readonly commits: AtLeastInput
+}
+
+/** Row 2 left out, sent to the model as the screen sends an act and not waited for in the rows. */
+const decideRowTwo = Effect.fn("test.decideRowTwo")(function* (
   importId: ImportId
-): Effect.fn.Return<number, S.SchemaError, Models | Scope.Scope> {
+): Effect.fn.Return<Acted, S.SchemaError, Models | Scope.Scope> {
   const models = yield* Models
   const member = yield* models.catalogMember
   const flags = yield* FlagsText.encodeEffect(RowDecision.fromFlags({ out: true }))
@@ -158,14 +165,24 @@ const leaveOutRowTwo = Effect.fn("test.leaveOutRowTwo")(function* (
       { headers }
     )
     .pipe(Effect.orDie)
+  return { change: decided.reply.change, commits: decided.commits }
+})
+
+/** Row 2 left out and written to the import's rows. Its change, as the model answers it. */
+const leaveOutRowTwo = Effect.fn("test.leaveOutRowTwo")(function* (
+  importId: ImportId
+): Effect.fn.Return<number, S.SchemaError, Models | Scope.Scope> {
+  const decided = yield* decideRowTwo(importId)
+  const models = yield* Models
+  const member = yield* models.catalogMember
   yield* member.ImportReview({ importId }, { atLeast: decided.commits, headers }).pipe(Effect.orDie)
-  return decided.reply.change
+  return decided.change
 })
 
 /** Rows 2 and 3 left out as one group, sent to the model as the screen sends a group's act. */
 const leaveOutGroup = Effect.fn("test.leaveOutGroup")(function* (
   importId: ImportId
-): Effect.fn.Return<{ readonly change: number; readonly commits: AtLeastInput }, never, Models | Scope.Scope> {
+): Effect.fn.Return<Acted, never, Models | Scope.Scope> {
   const models = yield* Models
   const member = yield* models.catalogMember
   const decided = yield* member
@@ -400,5 +417,42 @@ layer(testAppOn(host.models))("Confirm while the import's rows are behind its re
         O.some([23, 0, 2])
       )
     })
+  )
+  it.effect(
+    "a review read with a decision's receipt waits for the rows, then holds that decision at the act's change",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PressErrors,
+      TestApiNeeds<"imports"> | Models | SqlClient.SqlClient | Scope.Scope
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const table = yield* stage(new File([clean], "items_clean_5.csv"))
+      const staged = yield* delivering(upload({ client, table }).pipe(as("mem_marcus")))
+      const models = yield* Models
+      const member = yield* models.catalogMember
+
+      // Row 2 left out: recorded, and held back from the rows.
+      yield* host.draftRows.close
+      const decided = yield* decideRowTwo(staged.id)
+      const read = yield* Effect.forkChild(
+        member.ImportReview({ importId: staged.id }, { atLeast: decided.commits, headers }).pipe(Effect.orDie)
+      )
+      yield* TestClock.adjust("25 millis").pipe(Effect.andThen(tick), Effect.repeat({ times: 10 }))
+      const meanwhile = yield* Effect.sync(() => read.pollUnsafe())
+      expect(meanwhile).toBeUndefined()
+
+      // Written: the answer holds the decision, at the change the act was given.
+      yield* host.draftRows.open
+      const review = yield* read.pipe(Fiber.join, delivering)
+      expect([decided.change, review.place.change]).toEqual([1, 1])
+      expect(review.decisions).toEqual([
+        DecisionRow.make({
+          row: RowId.make("row-2"),
+          decision: RowDecision.fromFlags({ out: true }),
+          holds: 1,
+          by: "mem_marcus"
+        })
+      ])
+    }, Effect.ensuring(host.draftRows.open))
   )
 })

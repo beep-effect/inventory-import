@@ -42,7 +42,7 @@ import { storedChange } from "./changeInsert.ts"
 import { PieceKind, piecePayloads } from "./confirmPlanPieces.ts"
 import { JournalEntry } from "./draftJournal.ts"
 import { $I } from "./identity.ts"
-import { batchReadFields } from "./importKit.ts"
+import { ListName, batchReadFields, listCodecs } from "./importKit.ts"
 import { currentOutcomeFields, earlierOutcomeFields } from "./importRows.ts"
 import { itemFamilyRows } from "./itemStorageRows.ts"
 import { currentStoredOutcome, earlierStoredOutcome } from "./storedOutcome.ts"
@@ -102,6 +102,63 @@ class ImportChangeRecord extends S.Opaque<ImportChangeRecord, { readonly brand: 
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the change was recorded" }))
   }).pipe($I.annotate("ImportChangeRecord", { description: "The stored row of importChange" }))
 ) {}
+
+/** A row of `importWriteList` under its stored names. */
+const writeListMember = <Name extends ListName>(name: Name) =>
+  S.Struct({
+    organizationId: OrganizationId.pipe(S.annotateKey({ description: "Organization that owns the row" })),
+    importId: S.String.pipe(S.annotateKey({ description: "Import this row belongs to" })),
+    writeId: S.String.pipe(S.annotateKey({ description: "Write whose batch consumes the list" })),
+    list: S.tag(name).annotateKey({ description: "Which list the batch reads" }),
+    seq: S.Int.pipe(S.annotateKey({ description: "Sequence number within the stream or list" })),
+    piece: listCodecs[name].annotateKey({ description: "Values bound together as one JSON array" })
+  })
+class DecisionSets extends S.Opaque<DecisionSets, { readonly brand: unique symbol }>()(
+  writeListMember(ListName.Enum.Sets).pipe(
+    $I.annotate("DecisionSets", { description: "A stored batch of row decisions to write." })
+  )
+) {}
+class DecisionClears extends S.Opaque<DecisionClears, { readonly brand: unique symbol }>()(
+  writeListMember(ListName.Enum.Clears).pipe(
+    $I.annotate("DecisionClears", { description: "A stored batch of row decisions to clear." })
+  )
+) {}
+class ItemKeys extends S.Opaque<ItemKeys, { readonly brand: unique symbol }>()(
+  writeListMember(ListName.Enum.Keys).pipe(
+    $I.annotate("ItemKeys", { description: "A stored batch of item keys needed by an import write." })
+  )
+) {}
+class ReadItems extends S.Opaque<ReadItems, { readonly brand: unique symbol }>()(
+  writeListMember(ListName.Enum.Items).pipe(
+    $I.annotate("ReadItems", { description: "A stored batch of item records read for an import write." })
+  )
+) {}
+class CreatedRows extends S.Opaque<CreatedRows, { readonly brand: unique symbol }>()(
+  writeListMember(ListName.Enum.Created).pipe(
+    $I.annotate("CreatedRows", { description: "A stored batch of rows whose items the import created." })
+  )
+) {}
+class ReadSuggestions extends S.Opaque<ReadSuggestions, { readonly brand: unique symbol }>()(
+  writeListMember(ListName.Enum.Suggestions).pipe(
+    $I.annotate("ReadSuggestions", { description: "A stored batch of suggestions read for an import write." })
+  )
+) {}
+const listMembers = {
+  Sets: DecisionSets,
+  Clears: DecisionClears,
+  Keys: ItemKeys,
+  Items: ReadItems,
+  Created: CreatedRows,
+  Suggestions: ReadSuggestions
+} satisfies { readonly [K in ListName]: S.Top & { readonly Type: { readonly list: K } } }
+const ImportWriteListRecord = ListName.mapMembers((members) =>
+  A.map(members, (member) => listMembers[member.literal])
+).pipe(
+  $I.annotate("ImportWriteListRecord", {
+    description: "One stored piece of an import write list, distinguished by what the list holds."
+  }),
+  S.toTaggedUnion("list")
+)
 
 /** A row of `importReplaced` under its stored names. */
 class ImportReplacedRecord extends S.Opaque<ImportReplacedRecord, { readonly brand: unique symbol }>()(
@@ -556,6 +613,7 @@ export const catalogRows = {
   importUploadChunk: ImportUploadChunkRecord,
   importChunk: ImportChunkRecord,
   importChange: ImportChangeRecord,
+  importWriteList: ImportWriteListRecord,
   importReplaced: ImportReplacedRecord,
   projectionMarker: ProjectionMarkerRecord,
   importDecisionHistory: ImportDecisionHistoryRecord,

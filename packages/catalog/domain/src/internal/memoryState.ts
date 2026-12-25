@@ -15,6 +15,8 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { Activity } from "@inventory/kernel/Activity"
 import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { ActivityId } from "@inventory/kernel/Ids"
@@ -409,6 +411,15 @@ export const isOpen: {
   A.some(state.drafts, (entry) => sameDraft(organizationId, id)(entry) && DraftStatus.is.Open(entry.draft.status))
 )
 
+/** What `readNow` answers: the three lists a judgement's read is checked against. */
+type ReadNow = {
+  readonly items: ReadonlyArray<StoredItem>
+  readonly created: ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>
+  readonly suggestions: ReadonlyArray<Suggestion["id"]>
+}
+
+// What a judgement's read is checked against now: the organization's items, and the import's created rows and its
+// suggestions, as `createdRows` and the suggestion store's `list` read them.
 /**
  * The rows of the file an import's confirm created an item for, by their place in the file.
  *
@@ -488,3 +499,115 @@ export const createdRowsOf: {
     (row) => ({ rowNumber: row.rowNumber, part: row.part })
   )
 )
+
+/**
+ * Read the organization's stored items and the import's created rows and suggestions.
+ *
+ * **Example** (An empty read still agrees with a draft that has no linked items)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ * import * as O from "effect/Option"
+ *
+ * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+ * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+ * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+ * import { stillAsRead } from "@inventory/catalog-domain/Import/Rematch.rules"
+ * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+ * import { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
+ * import { OrganizationId } from "@inventory/kernel/Ids"
+ * import { readNow } from "./memoryState.ts"
+ *
+ * const organizationId = OrganizationId.make("org-1")
+ * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+ * const draft = Draft.make({
+ *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+ *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+ *   choicesJson: "[]", moves: [], takenBack: []
+ * })
+ * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
+ * const state = CatalogState.make({ drafts: [entry] })
+ * const read = ItemsAsRead.cases.Performed.make({ keys: [], items: [], created: [], suggestions: [] })
+ * const after = stillAsRead(read)(readNow(state, organizationId, importId))
+ *
+ * after // => true
+ * ```
+ *
+ * @category getters
+ */
+export const readNow: {
+  /**
+   * Data-last. Set the other arguments before supplying the input.
+   *
+   * **Example** (Read the comparison inputs before a draft has linked items)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as DateTime from "effect/DateTime"
+   * import { OrganizationId } from "@inventory/kernel/Ids"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+   * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+   * import { readNow } from "./memoryState.ts"
+   *
+   * const organizationId = OrganizationId.make("org-1")
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const draft = Draft.make({
+   *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+   *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+   *   choicesJson: "[]", moves: [], takenBack: []
+   * })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
+   * const state = CatalogState.make({ drafts: [entry] })
+   * const after = readNow(organizationId, importId)(state)
+   *
+   * after.items // => []
+   * after.created // => []
+   * after.suggestions // => []
+   * ```
+   */
+  (organizationId: OrganizationId, importId: string): (state: CatalogState) => ReadNow
+  /**
+   * Data-first. Pass the input before the other arguments.
+   *
+   * **Example** (Read the comparison inputs before a draft has linked items)
+   *
+   * ```ts
+   * import * as O from "effect/Option"
+   * import * as DateTime from "effect/DateTime"
+   * import { OrganizationId } from "@inventory/kernel/Ids"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { MemDraft } from "@inventory/catalog-domain/CatalogRows.memory"
+   * import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
+   * import { readNow } from "./memoryState.ts"
+   *
+   * const organizationId = OrganizationId.make("org-1")
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const draft = Draft.make({
+   *   id: importId, fileName: "bolts.csv", head: O.none(), rowCount: 0, status: "Open", actorName: "Ana",
+   *   createdAt: DateTime.makeUnsafe(0), confirmed: O.none(), revision: 0, needsAtStart: 0,
+   *   choicesJson: "[]", moves: [], takenBack: []
+   * })
+   * const entry = MemDraft.make({ organizationId, draft, rows: [], decisions: [] })
+   * const state = CatalogState.make({ drafts: [entry] })
+   * const after = readNow(state, organizationId, importId)
+   *
+   * after.items // => []
+   * after.created // => []
+   * after.suggestions // => []
+   * ```
+   */
+  (state: CatalogState, organizationId: OrganizationId, importId: string): ReadNow
+} = dual(3, (state: CatalogState, organizationId: OrganizationId, importId: string) => ({
+  items: A.map(
+    A.filter(state.items, (entry) => entry.organizationId === organizationId),
+    (entry) => entry.item
+  ),
+  created: createdRowsOf(state, organizationId, importId),
+  suggestions: A.map(
+    A.filter(state.suggestions, (entry) => entry.organizationId === organizationId && entry.importId === importId),
+    (entry) => entry.suggestion.id
+  )
+}))

@@ -26,6 +26,8 @@ import {
   StagingFacts,
   StagingTurn
 } from "../src/commands/Ci/Ci.schema.ts"
+import { FallowGroup } from "../src/commands/Ci/FallowGroup.schema.ts"
+import { ScanPart } from "../src/commands/Ci/SimilarCode.task.ts"
 import { generates } from "./support/properties.ts"
 
 generates({ name: "RunnerLine", schema: RunnerLine })
@@ -40,6 +42,8 @@ generates({ name: "StagingTurn", schema: StagingTurn })
 generates({ name: "ReleaseHead", schema: ReleaseHead })
 generates({ name: "OpenIssue", schema: OpenIssue })
 generates({ name: "IssueComment", schema: IssueComment })
+generates({ name: "FallowGroup", schema: FallowGroup })
+generates({ name: "ScanPart", schema: ScanPart })
 
 prop(
   "the ledgers' base is a candidate that holds the ledgers and HEAD holds, else a meeting of one that holds them, else none",

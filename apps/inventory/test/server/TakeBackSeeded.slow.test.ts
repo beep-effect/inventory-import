@@ -1,5 +1,5 @@
 /**
- * A take-back of an import staged before the catalog's model, whose items the model Worker's seed copied into the
+ * A take-back of an import staged and confirmed before the catalog's model, whose items the model Worker's seed copied into the
  * model: each item the take-back removes from D1 leaves the Items page (the model's `ItemsPage`) too, and an item
  * someone edited since, which the take-back keeps and names, stays on it. And when a seeded item leaves D1 with no
  * removal sent to the model (a removal that was missed), the next seed run removes it and the Items page drops it.
@@ -22,7 +22,6 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
-import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -32,9 +31,10 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { ModelsSeeding, as, seedNow, testAppOn } from "./support/app.ts"
+import { confirmedBeforeTheModel } from "./support/confirmedBefore.ts"
 import { stage } from "./support/files.ts"
 import { marcus as marcusMember } from "./support/members.ts"
-import { pressed, takeBackOf } from "./support/press.ts"
+import { takeBackOf } from "./support/press.ts"
 import { editAsMarcus, storedItems } from "./support/stored.ts"
 import { stagedBeforeTheModel } from "./support/upload.ts"
 
@@ -76,13 +76,8 @@ layer(testAppOn(ModelsSeeding))("a take-back of an import staged before the mode
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([clean], "items_clean.csv"))
       const id = yield* stagedBeforeTheModel({ client, table, member: marcusMember }).pipe(marcus)
-      const staged = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(marcus)
-      const confirmed = yield* client.imports
-        .commit({
-          params: { id },
-          payload: ConfirmRequest.make(pressed(staged))
-        })
-        .pipe(marcus)
+      yield* confirmedBeforeTheModel({ id, member: marcusMember })
+      const confirmed = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(marcus)
       const stored = yield* storedItems("org_prairie")
       expect(stored.length).toBeGreaterThan(1)
 

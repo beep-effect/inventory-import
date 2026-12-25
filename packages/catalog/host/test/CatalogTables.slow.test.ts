@@ -202,6 +202,11 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
       yield* roundTrip({ table: tables.importBatch, row: rows.importBatch, schema: kit.BatchRow })
       yield* roundTrip({ table: tables.importOutcome, row: rows.importOutcome, schema: OutcomeRow })
       yield* roundTrip({ table: tables.importChange, row: rows.importChange, schema: catalogRows.importChange })
+      yield* roundTrip({
+        table: tables.importWriteList,
+        row: rows.importWriteList,
+        schema: catalogRows.importWriteList
+      })
       yield* roundTrip({ table: tables.item, row: rows.item, schema: ItemRow })
       yield* roundTrip({ table: tables.importReplaced, row: rows.importReplaced, schema: catalogRows.importReplaced })
       yield* roundTrip({

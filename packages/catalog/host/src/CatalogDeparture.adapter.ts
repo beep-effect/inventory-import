@@ -34,6 +34,7 @@ import { importReplaced } from "./ImportReplaced.table.ts"
 import { importSuggestion } from "./ImportSuggestion.table.ts"
 import { importUpload } from "./ImportUpload.table.ts"
 import { importUploadChunk } from "./ImportUploadChunk.table.ts"
+import { importWriteList } from "./ImportWriteList.table.ts"
 import { item } from "./Item.table.ts"
 import { itemRow } from "./ItemRow.table.ts"
 import { itemRowCopy } from "./ItemRowCopy.table.ts"
@@ -50,6 +51,7 @@ const inDeletionOrder = [
   importDecisionHistory,
   importDecision,
   importSuggestion,
+  importWriteList,
   importChunk,
   importOutcome,
   importDraftFact,

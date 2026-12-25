@@ -280,15 +280,16 @@ layer(NodeServices.layer)("Catalog", (it) => {
         instances: INSTANCES,
         lock: "./Catalog.lock.json",
         require: { proved },
-        // Explore cannot follow WriteOnConfirm, a policy that reads an aggregate client; ImportsTwin and the Worker stack
+        // Explore cannot follow WriteOnConfirm, a policy that decodes the confirm's id; ImportsTwin and the Worker stack
         // exercise its registered route from ConfirmImport through ItemsWritten. The search says nothing
         // of TakeBackItemsOnTakenBack: it is idle, as no sequence here records an ImportTakenBack. Its route from
         // TakeBackImport through ItemsTakenBack is run by TakeBackHosted.test.ts on the hosted Catalog (the walk, a kept
         // item named by its row, the reopen after it), by TakeBackItems.test.ts, by the take-back stories and
-        // takeBackWitness.ts, and by the catalog-22 case of the hosted take-back test on the app's harness. SuggestOnAsk and SuggestionDeadline read the import
-        // through its aggregate client too: SuggestionPass.api.test.ts and the model's SuggestionPass.story.test.ts run
-        // a press through the pass to its outcome, and SuggestionDeadline.story.test.ts a pass that never reports.
-        // TellTheChannel reads the import through its aggregate client as well: TellTheChannel.story.test.ts runs a
+        // takeBackWitness.ts, and by the catalog-22 case of the hosted take-back test on the app's harness.
+        // SuggestOnAsk reads the import through its aggregate client and SuggestionDeadline encodes the pass's outcome:
+        // SuggestionPass.api.test.ts and the model's SuggestionPass.story.test.ts run a press through the pass to its
+        // outcome, and SuggestionDeadline.story.test.ts a pass that never reports.
+        // TellTheChannel asks SessionLookup, which the search has no value for: TellTheChannel.story.test.ts runs a
         // confirm and a take-back to the notice each posts. MailOnConfirm is not skipped but idle: no sequence here
         // records an ItemsWritten or an ItemsTakenBack, and MailOnConfirm.story.test.ts runs both notices.
         allow: { skipped: skippedCatalogPolicies }

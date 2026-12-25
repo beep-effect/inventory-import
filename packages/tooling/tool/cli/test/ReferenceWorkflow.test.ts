@@ -54,6 +54,7 @@ class Workflow extends S.Opaque<Workflow, { readonly brand: unique symbol }>()(
     name: S.String,
     on: S.Unknown,
     permissions: S.Unknown,
+    env: S.Record(S.String, S.String),
     jobs: S.Record(S.String, Job)
   })
 ) {}
@@ -110,6 +111,7 @@ layer(here)("the reference point's workflow", (it) => {
       expect(caller.jobs.fleet.permissions).toEqual({ contents: "write" })
       expect(callee.on).toEqual({ workflow_call: null })
       expect(callee.permissions).toEqual({ contents: "read" })
+      expect(callee.env).toEqual({ GIT_HTTP_LOW_SPEED_LIMIT: "1", GIT_HTTP_LOW_SPEED_TIME: "30" })
       expect(R.keys(callee.jobs)).toEqual(["move"])
     })
   )

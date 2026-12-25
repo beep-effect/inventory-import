@@ -30,7 +30,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { registryOf } from "@inventory/client/Api.atoms"
 import { onceEnded } from "@inventory/client/Api.rules"
 import { apiNow, fitsPastThePage, outlivesThePage } from "@inventory/client/Api.runtime"
-import { member } from "@inventory/client/Member.atoms"
+import { member, whoIsSignedInAsked } from "@inventory/client/Member.atoms"
 import { askWhoIsSignedIn, onceSignedInKnown } from "@inventory/client/Member.runtime"
 import { readerWording } from "@inventory/client/Reader.atoms"
 import { failureOf } from "@inventory/client/SayError.rules"
@@ -114,7 +114,8 @@ const askedWhere = perKey((_id: ImportId) => Atom.make<O.Option<string>>(O.none(
 /**
  * Mounted while the Review step is drawn: a confirm made then takes the person to its result, and the member who
  * opened it is the one a press is made for. The import not found in the organization of that member (the session's
- * was switched in another tab) asks who is signed in, once for that organization.
+ * was switched in another tab) asks who is signed in, once for that organization, and not while it is being asked
+ * already: the page's live reads are refused there too, and ask it themselves (`askedWhenRefused`).
  *
  * @category constructors
  */
@@ -144,7 +145,7 @@ export const confirmOnScreenOf = perKey((id: ImportId) =>
             // nothing.
             if (O.exists(registry.get(askedWhere(id)), (asked) => asked === where)) return
             registry.set(askedWhere(id), O.some(where))
-            askWhoIsSignedIn(registry)
+            if (!registry.get(whoIsSignedInAsked)) askWhoIsSignedIn(registry)
           }
         }),
       { immediate: true }

@@ -10,7 +10,8 @@
  * One download costs about one call of GitHub's core quota to list the run's artifacts and one for each artifact
  * named. The facts are kept under the cache home, `XDG_CACHE_HOME` when it names a folder, `$HOME/.cache` when not, at
  * `beep/ci-relevance/<owner>/<name>/<run id>-<attempt>.json`. A run whose artifacts GitHub no longer holds is kept as
- * missing, so it is not asked again; a download that failed for any other reason is not kept.
+ * missing, so it is not asked again; a download that failed for any other reason is not kept. Facts kept by an earlier
+ * version of the computation (`runTimesVersion`) are not given, and the next read writes over them.
  *
  * @packageDocumentation
  */
@@ -34,7 +35,7 @@ import type { AttemptRef } from "./CensusCache.service.ts"
 import { attemptStoreOf } from "./CensusCache.service.ts"
 import { taskFactsOf } from "./Relevance.rules.ts"
 import type { TaskFacts } from "./Relevance.schema.ts"
-import { JobTimes, KeptSummary, RunTimes, TurboRunTimes } from "./Relevance.schema.ts"
+import { JobTimes, KeptSummary, RunTimes, TurboRunTimes, runTimesVersion } from "./Relevance.schema.ts"
 
 /** What a read of a run's kept times is given. */
 interface TimesAsk {
@@ -60,7 +61,7 @@ interface LocalAsk {
  * @category services
  */
 export interface RelevanceTimesShape {
-  /** The facts kept for a run attempt; none when none are kept, or the file cannot be read or decoded. */
+  /** The facts kept for a run attempt; none when none are kept, an earlier version's are, or the file cannot be read. */
   readonly kept: (attempt: AttemptRef) => Effect.Effect<O.Option<RunTimes>>
   /** The facts of the artifacts asked for, downloaded from GitHub and kept. */
   readonly read: (ask: TimesAsk) => Effect.Effect<RunTimes, RepoError>
@@ -93,10 +94,12 @@ export const RelevanceTimesLive: Layer.Layer<RelevanceTimes, never, Repo | FileS
       const repo = yield* Repo
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const { fileOf, read: readKept } = yield* attemptStoreOf("ci-relevance")
+      const { fileOf, read: readKept, write } = yield* attemptStoreOf("ci-relevance")
 
       const kept: RelevanceTimesShape["kept"] = (attempt: AttemptRef) =>
-        readKept({ attempt, decode: RunTimes.FromJson.decodeEffect })
+        readKept({ attempt, decode: RunTimes.FromJson.decodeEffect }).pipe(
+          Effect.map(O.filter((times: RunTimes) => times.version === runTimesVersion))
+        )
 
       /** Writes a run attempt's facts, said on standard error when they cannot be. */
       const keep = Effect.fn("RelevanceTimes.keep")(function* (stored: {
@@ -106,11 +109,7 @@ export const RelevanceTimesLive: Layer.Layer<RelevanceTimes, never, Repo | FileS
         const file = fileOf(stored.attempt)
         if (O.isNone(file)) return
         yield* RunTimes.FromJson.encodeEffect(stored.times).pipe(
-          Effect.flatMap((text) =>
-            fs
-              .makeDirectory(path.dirname(file.value), { recursive: true })
-              .pipe(Effect.andThen(fs.writeFileString(file.value, text)))
-          ),
+          Effect.flatMap((text) => write({ file: file.value, text })),
           Effect.catch((cause) =>
             Console.error(`The kept times of run ${stored.attempt.id} were read but not kept: ${cause.message}`)
           )

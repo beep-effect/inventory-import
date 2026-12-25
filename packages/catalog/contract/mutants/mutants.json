@@ -57,7 +57,8 @@
       "new": "/^[A-Za-z]{3}-[0-9]{4}$/",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ItemFieldsBounds: refuse a SKU in lower case, at sku"]
+      "trialStories": ["ItemFieldsBounds: refuse a SKU in lower case, at sku"],
+      "seconds": 2.5
     },
     {
       "key": "name-max",
@@ -69,7 +70,8 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ItemFieldsOnWrites: refuses a name longer than 120 characters once …"]
+      "trialStories": ["ItemFieldsOnWrites: refuses a name longer than 120 characters once …"],
+      "seconds": 2.4
     },
     {
       "key": "name-only-spaces",
@@ -81,7 +83,8 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ItemFieldsBounds: refuse a name of only spaces, at name"]
+      "trialStories": ["ItemFieldsBounds: refuse a name of only spaces, at name"],
+      "seconds": 2.1
     },
     {
       "key": "tags-unique",
@@ -93,7 +96,8 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ItemFieldsOnWrites: refuse a write of tags with a tag twice"]
+      "trialStories": ["ItemFieldsOnWrites: refuse a write of tags with a tag twice"],
+      "seconds": 2.7
     },
     {
       "key": "tags-trim",
@@ -107,7 +111,8 @@
       "trialRules": [],
       "trialStories": [
         "ItemFieldsOnWrites: read lower case, each once, the empty ones dropped, from an item stored before they were checked"
-      ]
+      ],
+      "seconds": 2.4
     },
     {
       "key": "tags-lowercase",
@@ -121,7 +126,8 @@
       "trialRules": [],
       "trialStories": [
         "ItemFieldsOnWrites: read lower case, each once, the empty ones dropped, from an item stored before they were checked"
-      ]
+      ],
+      "seconds": 2.3
     },
     {
       "key": "tags-empty-kept",
@@ -135,7 +141,8 @@
       "trialRules": [],
       "trialStories": [
         "ItemFieldsOnWrites: read lower case, each once, the empty ones dropped, from an item stored before they were checked"
-      ]
+      ],
+      "seconds": 2.4
     },
     {
       "key": "tags-twice-kept",
@@ -149,7 +156,8 @@
       "trialRules": [],
       "trialStories": [
         "ItemFieldsOnWrites: read lower case, each once, the empty ones dropped, from an item stored before they were checked"
-      ]
+      ],
+      "seconds": 2.5
     },
     {
       "key": "vendors-four",
@@ -161,7 +169,8 @@
       "new": "S.isMaxLength(4)",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ItemFieldsBounds: refuse a fourth vendor, at vendors"]
+      "trialStories": ["ItemFieldsBounds: refuse a fourth vendor, at vendors"],
+      "seconds": 1.9
     },
     {
       "key": "vendors-two-preferred",
@@ -173,7 +182,8 @@
       "new": "vendor.isPreferred)) <= 2",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ItemFieldsOnWrites: with two preferred are refused where an item is written"]
+      "trialStories": ["ItemFieldsOnWrites: with two preferred are refused where an item is written"],
+      "seconds": 1.9
     },
     {
       "key": "cost-five-decimals",
@@ -185,7 +195,8 @@
       "new": "(?:\\.\\d{1,5})?$/",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ItemFieldsBounds: refuse a cost with five decimals, at unitCost"]
+      "trialStories": ["ItemFieldsBounds: refuse a cost with five decimals, at unitCost"],
+      "seconds": 2.6
     },
     {
       "key": "cost-negative",
@@ -197,7 +208,8 @@
       "new": "/^-?\\d{1,12}",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ItemFieldsBounds: refuse a cost below zero, at unitCost"]
+      "trialStories": ["ItemFieldsBounds: refuse a cost below zero, at unitCost"],
+      "seconds": 2.4
     },
     {
       "key": "cost-units-cents",
@@ -211,7 +223,8 @@
       "trialRules": [],
       "trialStories": [
         "CatalogContract: keeps four fractional digits through integer multiplication and formats whole dollars with cents"
-      ]
+      ],
+      "seconds": 6.9
     },
     {
       "key": "cost-total-two-decimals",
@@ -225,7 +238,8 @@
       "trialRules": [],
       "trialStories": [
         "CatalogContract: keeps four fractional digits through integer multiplication and formats whole dollars with cents"
-      ]
+      ],
+      "seconds": 4.8
     },
     {
       "key": "count-fraction",
@@ -237,7 +251,8 @@
       "new": "S.Number.check(",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ItemFieldsBounds: refuse a quantity of 21.5, at quantityOnHand"]
+      "trialStories": ["ItemFieldsBounds: refuse a quantity of 21.5, at quantityOnHand"],
+      "seconds": 2.6
     },
     {
       "key": "count-negative",
@@ -249,7 +264,8 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ItemFieldsBounds: refuse a quantity below zero, at quantityOnHand"]
+      "trialStories": ["ItemFieldsBounds: refuse a quantity below zero, at quantityOnHand"],
+      "seconds": 2.4
     },
     {
       "key": "count-unbounded",
@@ -261,7 +277,8 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ItemFieldsBounds: refuse a reorder point past the largest stock number, at reorderPoint"]
+      "trialStories": ["ItemFieldsBounds: refuse a reorder point past the largest stock number, at reorderPoint"],
+      "seconds": 2.4
     },
     {
       "key": "dimension-zero",
@@ -273,7 +290,8 @@
       "new": "S.isGreaterThanOrEqualTo(0)",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ItemFieldsBounds: refuse a length of zero, at dimensions.length"]
+      "trialStories": ["ItemFieldsBounds: refuse a length of zero, at dimensions.length"],
+      "seconds": 2.4
     },
     {
       "key": "date-year-floor",
@@ -286,9 +304,11 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "ItemFields.arbitrary: pads valid calendar dates and refuses out-of-range parts",
-        "ItemFields.arbitrary: a drawn day is a day from year 1000, drawn from the calendar with none thrown away"
-      ]
+        "ItemFields.arbitrary: a drawn day is a day from year 1000, drawn from the calendar with none thrown away",
+        "ItemFields.arbitrary: a drawn item's dates are days on the calendar",
+        "ItemFields.arbitrary: pads valid calendar dates and refuses out-of-range parts"
+      ],
+      "seconds": 3.3
     },
     {
       "key": "date-drawn-before-1000",
@@ -301,9 +321,13 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
+        "ItemFields.arbitrary: ItemFields draws 100 values without a discard",
         "ItemFields.arbitrary: a drawn day is a day from year 1000, drawn from the calendar with none thrown away",
-        "ItemFields.arbitrary: firstReceivedOn draws 100 values without a discard"
-      ]
+        "ItemFields.arbitrary: a drawn item's dates are days on the calendar",
+        "ItemFields.arbitrary: firstReceivedOn draws 100 values without a discard",
+        "ItemFields.arbitrary: stocking draws 100 values without a discard"
+      ],
+      "seconds": 3.5
     },
     {
       "key": "skukey-case-kept",
@@ -315,7 +339,8 @@
       "new": "Str.replace(/\\s+/g, \"\")(input.sku)",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["CatalogContract: ignores casing and whitespace and keeps a hyphen significant"]
+      "trialStories": ["CatalogContract: ignores casing and whitespace and keeps a hyphen significant"],
+      "seconds": 6.4
     },
     {
       "key": "skukey-spaces-kept",
@@ -327,7 +352,8 @@
       "new": "Str.toUpperCase(input.sku)",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["CatalogContract: ignores casing and whitespace and keeps a hyphen significant"]
+      "trialStories": ["CatalogContract: ignores casing and whitespace and keeps a hyphen significant"],
+      "seconds": 4.7
     },
     {
       "key": "skukey-inner-spaces-kept",
@@ -339,7 +365,8 @@
       "new": "/^\\s+|\\s+$/g",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["CatalogContract: ignores casing and whitespace and keeps a hyphen significant"]
+      "trialStories": ["CatalogContract: ignores casing and whitespace and keeps a hyphen significant"],
+      "seconds": 4.2
     },
     {
       "key": "skukey-hyphen-dropped",
@@ -351,7 +378,8 @@
       "new": "/[\\s-]+/g",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["CatalogContract: ignores casing and whitespace and keeps a hyphen significant"]
+      "trialStories": ["CatalogContract: ignores casing and whitespace and keeps a hyphen significant"],
+      "seconds": 5.4
     },
     {
       "key": "columns-201",
@@ -363,7 +391,8 @@
       "new": " = 201",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["Staged.property: checks the number and cell bounds inside an upload chunk"]
+      "trialStories": ["Staged.property: checks the number and cell bounds inside an upload chunk"],
+      "seconds": 5.7
     },
     {
       "key": "rows-50001",
@@ -375,7 +404,8 @@
       "new": " = 50001",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["Staged.property: accepts the adjacent valid sequence numbers and batch sizes at both bounds"]
+      "trialStories": ["Staged.property: accepts the adjacent valid sequence numbers and batch sizes at both bounds"],
+      "seconds": 6.3
     },
     {
       "key": "row-number-zero",
@@ -393,7 +423,8 @@
         "Staged.property: is numbered as Excel numbers it, so its row id names it and reads back its number",
         "Staged.property: names its heading row and every row of its notes by a number a row id can carry",
         "StoredRecordsRead: refuses row 0"
-      ]
+      ],
+      "seconds": 3.8
     },
     {
       "key": "notes-1001",
@@ -406,9 +437,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Staged.property: an upload sends at most the most a file may carry: that many is accepted, one more refused",
-        "Staged.property: a file stored with more notes than an upload may send still reads, as the server reads it back"
-      ]
+        "Staged.property: a file stored with more notes than an upload may send still reads, as the server reads it back",
+        "Staged.property: an upload sends at most the most a file may carry: that many is accepted, one more refused"
+      ],
+      "seconds": 6.5
     },
     {
       "key": "head-letter-unchecked",
@@ -420,7 +452,8 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["StoredRecordsRead: refuses a letter that is not its place's"]
+      "trialStories": ["StoredRecordsRead: refuses a letter that is not its place's"],
+      "seconds": 2.9
     },
     {
       "key": "head-note-row-twice",
@@ -432,7 +465,8 @@
       "new": "true",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["StoredRecordsRead: refuses a note naming a row twice"]
+      "trialStories": ["StoredRecordsRead: refuses a note naming a row twice"],
+      "seconds": 3.3
     },
     {
       "key": "pieces-empty",
@@ -446,9 +480,10 @@
       "trialRules": [],
       "trialStories": [
         "Staged.property: is refused when its pieces cannot carry its rows: one piece more than rows, or one fewer than they need",
-        "Staged.property: says which field is wrong when its pieces cannot carry its rows: the number of pieces",
-        "Staged.property: refuses three pieces for two rows, saying why on the number of pieces"
-      ]
+        "Staged.property: refuses three pieces for two rows, saying why on the number of pieces",
+        "Staged.property: says which field is wrong when its pieces cannot carry its rows: the number of pieces"
+      ],
+      "seconds": 6.3
     },
     {
       "key": "pieces-too-few",
@@ -464,7 +499,8 @@
         "FileProblem: encode a successful start and staging problems as HTTP 200, and reject too few pieces",
         "Staged.property: is refused when its pieces cannot carry its rows: one piece more than rows, or one fewer than they need",
         "Staged.property: refuses two pieces for 1,200 rows, saying why on the number of pieces"
-      ]
+      ],
+      "seconds": 4.1
     },
     {
       "key": "chunk-empty",
@@ -476,7 +512,8 @@
       "new": ".check(S.isMaxLength(chunkRows))",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["Staged.property: accepts the adjacent valid sequence numbers and batch sizes at both bounds"]
+      "trialStories": ["Staged.property: accepts the adjacent valid sequence numbers and batch sizes at both bounds"],
+      "seconds": 6
     },
     {
       "key": "edit-name-untrimmed",
@@ -488,7 +525,8 @@
       "new": "S.decodeTo(ItemFields.fields.name)",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ItemFieldsOnWrites: trims the name it is given"]
+      "trialStories": ["ItemFieldsOnWrites: trims the name it is given"],
+      "seconds": 2.4
     },
     {
       "key": "edit-revision-zero",
@@ -500,7 +538,8 @@
       "new": "S.isGreaterThanOrEqualTo(0)",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ItemEdit: refuses revision 0 at revision"]
+      "trialStories": ["ItemEdit: refuses revision 0 at revision"],
+      "seconds": 2.4
     },
     {
       "key": "result-left-out-uncounted",
@@ -512,7 +551,8 @@
       "new": "outcome === \"notImported\" || result[outcome] === count",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["ImportResult.property: is refused when any one count is off by one from its rows, either way"]
+      "trialStories": ["ImportResult.property: is refused when any one count is off by one from its rows, either way"],
+      "seconds": 3.7
     },
     {
       "key": "result-fixed-unwritten",
@@ -524,7 +564,8 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["CountsAddUp: refuses more rows fixed than were written"]
+      "trialStories": ["CountsAddUp: refuses more rows fixed than were written"],
+      "seconds": 3.2
     },
     {
       "key": "takeback-list-past-total",
@@ -536,7 +577,8 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["CountsAddUp: refuses a changed item named with a total of no…"]
+      "trialStories": ["CountsAddUp: refuses a changed item named with a total of no…"],
+      "seconds": 3.5
     }
   ]
 }

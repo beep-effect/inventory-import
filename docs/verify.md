@@ -208,14 +208,14 @@ Two more tasks hold the model, both in `bun run check:full`:
 - `bun run --cwd packages/catalog/domain mutants:sample`: a few of the model's mutants. A mutant is one change to a
   `decide` (a check removed, an event's field given a wrong value, an act made to record nothing), which a proof or a
   story must notice; `packages/catalog/domain/mutants/README.md` has them all, what each class means and what they
-  cost. All of them run every night: all but the slowest in one job, and that one (`row-open`) alone in a job of its
-  own, where its proof is given 100 minutes.
+  cost. All of them run every night, each judged on its recorded evidence first: all but the slowest in parts, and that
+  one (`group-groupdecided-patch`) alone in a job of its own.
 - `bun run --cwd packages/usage/domain mutants:sample`: nine of the usage model's 41 mutants. Three additions check the first call
   after a day closes. Carrying the old count forward, starting at zero or recording tomorrow's date must
   each fail a proof or a story. [The allowance mutations](../packages/usage/domain/mutants/README.md) describe
   the full set. The nightly `usage-mutants` job runs all 41.
 
-In CI these are seven partitions of `ci.yml`'s `model` matrix (`prove`, `verify` for the catalog's model, `verify-others` for the other models, `fold`, `fold-second`, `mutants`, `mutants-catalog`), allocated by `The plan of this run` only when a pull request's change reaches them (and skipped with no runner on documents-only or unrelated pull requests), after `plan` passes its first-stage laws. Each replays turbo's results from the shared cache on pull requests and pushes to `main`; every night at 03:17 UTC `ci.yml`'s forced nightly run on `main` forces all seven as the backstop for pull-request skips (and a red night blocks merges at `bun run beep pr merge`). They also run every night with nothing replayed and every mutant (`.github/workflows/proofs-nightly.yml`, which also calls turbo itself with `fold` and `fold:second`), and one more task with them: `explore` (`test/Catalog.explore.test.ts`, `bun run --cwd packages/catalog/domain explore`), which searches the rules over every import, row and group at once again at three commands deep and then on 5,000 walks, from a seed taken from the day and printed, so a failing night is run again with `EXPLORE_SEED=<that number>`. A rule a walk breaks fails it with the sequence as a story's steps, to paste into a story file as the regression (its `new X(...)` written `X.make(...)`). It is still a search: more short orderings each night, never a proof, and no deeper than three commands for an act a random input rarely gets accepted (a walk here is five commands on average). It took 364 s on the workstation, and is never replayed. `bun run beep check proofs --nightly` is the same tasks by hand, with `--force`, so it replays nothing either, with two differences. By hand turbo starts them all at once on the one machine, so the first mutants share it with the proofs, Verify's search, the fold and the walks; the nightly runs the proofs, the search and the fold in one job, and the walks and the mutants on runners of their own. And by hand every mutant runs in the one task, two at a time, and `row-open` keeps the proof's own 50 minutes beside another mutant, where the nightly runs it alone with 100. It took 1,544 s on the workstation; on a slower machine run it as the nightly does (`packages/catalog/domain/mutants/README.md`). `bun run beep check run --tier ci` is `check:full` without them and without the slow tests, for CI's check. In `ci.yml` the required check "Proofs and search of the model" waits for `plan` and `model`, passes a `model` job skipped by the plan, and fails if `plan` failed or any planned model partition failed or never reported.
+In CI these are eight partitions of `ci.yml`'s `model` matrix (`prove`, `verify` for the catalog's model, `verify-access` for the access model, `verify-others` for the other models, `fold`, `fold-second`, `mutants`, `mutants-catalog`), allocated by `The plan of this run` only when a pull request's change reaches them (and skipped with no runner on documents-only or unrelated pull requests), after `plan` passes its first-stage laws. Each replays turbo's results from the shared cache on pull requests and pushes to `main`; every night at 03:17 UTC `ci.yml`'s forced nightly run on `main` forces all eight as the backstop for pull-request skips (and a red night blocks merges at `bun run beep pr merge`). A second night (`.github/workflows/proofs-nightly.yml`) runs what that one does not: every mutant, and `explore` (`bun run --cwd packages/catalog/domain explore`), which searches the rules over every import, row and group at once again in two halves, each a job: at three commands deep (`test/Catalog.explore.test.ts`), and on 5,000 walks (`test/CatalogWalks.explore.test.ts`), from a seed taken from the day and printed, so a failing night is run again with `EXPLORE_SEED=<that number>`. A rule a walk breaks fails it with the sequence as a story's steps, to paste into a story file as the regression (its `new X(...)` written `X.make(...)`). It is still a search: more short orderings each night, never a proof, and no deeper than three commands for an act a random input rarely gets accepted (a walk here is five commands on average). It is never replayed. `bun run beep check proofs --nightly` runs the models' tasks of both nights by hand (the proofs, Verify's search, the fold, the walks and every mutant), with `--force`, so it replays nothing either, with two differences. By hand turbo starts them all at once on the one machine, so the first mutants share it with the proofs, Verify's search, the fold and the walks; the nights give each runners of its own. And by hand every mutant runs in the one task, two at a time, and `group-groupdecided-patch` shares the machine with another mutant, where the nightly runs it alone. It took 1,544 s on the workstation; on a slower machine run it as the nightly does (`packages/catalog/domain/mutants/README.md`). `bun run beep check run --tier ci` is `check:full` without them and without the slow tests, for CI's check. In `ci.yml` the required check "Proofs and search of the model" waits for `plan` and `model`, passes a `model` job skipped by the plan, and fails if `plan` failed or any planned model partition failed or never reported.
 
 ## Three rules to break
 
@@ -365,17 +365,25 @@ names each with the tests that run its route (Benjamin, 2026-11-30:
 policy out changes no proof: every locked rule is still required proved. What is lost is that no searched sequence
 runs the policy's own reaction, so its tests carry that route.
 
-#### The confirm writer
+Four are left out. The search stops a policy at the first thing it cannot read, and the report says which:
 
-The symbolic search leaves out `WriteOnConfirm`: its policy reads the import through an aggregate client, and the
-saga reads the staged plan and waits for `ItemRows`. The memory-host test in `ImportsTwin.test.ts` and the two-Worker
-test in `Stack.slow.test.ts` use the registered policy and wait for the completion it records.
+| Policy | Where the search stops | The tests that run its route |
+| --- | --- | --- |
+| `WriteOnConfirm` | It decodes the confirm's id | `ImportsTwin.test.ts` on the memory host, `Stack.slow.test.ts` on two Workers, and `ConfirmResult.slow.test.ts` for a piece run again and a run started again |
+| `SuggestOnAsk` | It reads the import through its aggregate client | `SuggestionPass.api.test.ts`, with the steps that work, take a scoring call and write each run twice, and the model's `SuggestionPass.story.test.ts` |
+| `SuggestionDeadline` | It encodes the pass's outcome | `SuggestionDeadline.story.test.ts` |
+| `TellTheChannel` | It asks `SessionLookup`, a service the search has no value for | `TellTheChannel.story.test.ts` |
 
-#### The take-back walk, followed
+An answer to the aggregate read alone brings neither writer into the search. It was tried at depth 3 on 2026-12-24, with
+an explorer patched to answer the state its sequence holds: `SuggestOnAsk` then stops where it starts its saga, `SuggestionPass` stops at
+`DraftStore`, and `WriteOnConfirm` stops at the id as before. The library would also have to answer a model's own
+ports, as it answers an external system.
 
-`TakeBackItemsOnTakenBack` is not left out: the search reads it and runs the walk `TakeBackItems` behind each
-`ImportTakenBack` (seen in the run of 2026-11-30), so Verify and the nightly search name only `WriteOnConfirm` as
-skipped. Its route, from `TakeBackImport` through `ItemsTakenBack`, is also run by `test/TakeBackHosted.test.ts` on the
+#### The policies no sequence reaches
+
+`TakeBackItemsOnTakenBack` and `MailOnConfirm` are not left out, but Verify reports them idle: no sequence it runs
+records an event for them, so the report is no evidence for either. `MailOnConfirm.story.test.ts` runs both notices.
+The take-back's route, from `TakeBackImport` through `ItemsTakenBack`, is run by `test/TakeBackHosted.test.ts` on the
 hosted `Catalog` (the walk, an item changed since kept and named by its row, the reopen after it), by
 `test/TakeBackItems.test.ts`, by the take-back stories, and on the app's harness by the catalog-22 case of
 `apps/inventory/test/server/TakeBack.slow.test.ts`. These are tests of what each valid act does, not proofs: the sagas
@@ -479,8 +487,16 @@ On a pull request, the CI plan skips the saved-caller tests only when it can rul
 dependencies. `beep check verification` skips root settings that reach no type check, test, build or proof unless a
 case lists the file as an input. The merge queue runs both caller suites and checks every enrolled domain.
 
-`bun run beep ci relevance-weekly` warms `~/.cache/beep/ci-census` and `~/.cache/beep/ci-relevance` incrementally within
-`--budget 800` during each `03:17 UTC` nightly run of `.github/workflows/ci.yml` (`relevance` job, `actions/cache`). On
-Mondays UTC (or when dispatched with `rehearse_relevance=true`, or passed `--emit` / `--rehearse`), it evaluates the
-7-day window against the 10% irrelevant share and 5-minute documents median lines and opens or comments on the advisory
-`ci-relevance` issue naming the offending causes, jobs, and tasks without blocking merges.
+`bun run beep ci relevance-weekly` makes the 7-day relevance report in steps during each `03:17 UTC` nightly run of
+`.github/workflows/ci.yml` (`relevance` job, one runner after another, `actions/cache` between them). The first step
+lists the window for all of them. Each reads what is left into `~/.cache/beep/ci-census` and
+`~/.cache/beep/ci-relevance`, keeps each run as its read ends, and stops at `--within 180` seconds or at half of the
+GitHub calls that remained when it started. The step that finds every run read prints the report. On Mondays UTC (or when
+dispatched with `rehearse_relevance=true`, or passed `--emit` / `--rehearse`) it also evaluates the window against the
+10% irrelevant share and 5-minute documents median lines and opens or comments on the advisory `ci-relevance` issue,
+once a run, naming the offending causes, jobs, and tasks.
+
+The job `Weekly CI relevance` is green only when the report was printed. On a night that did not finish it, that job is
+skipped, `Weekly CI relevance is UNFINISHED` runs beside it and puts an error on the run, and the summary of each
+reading step that ended by itself says how far it came. Neither blocks merges: the merge gate reads every job of the
+night, so none of these jobs ends red.

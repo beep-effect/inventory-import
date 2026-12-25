@@ -32,6 +32,7 @@ import {
   MemUpdate
 } from "../CatalogRows.memory.ts"
 import { plannedItems } from "../Confirm/Confirm.rules.ts"
+import { stillAsRead } from "../Import/Rematch.rules.ts"
 import { takeBackCounts } from "../Import/TakeBackHistory.rules.ts"
 import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
 import { Confirmed } from "../Import/values/Confirmed.value.ts"
@@ -41,7 +42,7 @@ import { LineKept } from "../Import/values/LineKept.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import { TookBack } from "../Import/values/TookBack.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
-import { inForce, mapDraft, sameDraft } from "./memoryState.ts"
+import { inForce, mapDraft, readNow, sameDraft } from "./memoryState.ts"
 
 // The fields a replace writes over and a take-back puts back: every value of `ItemFields` but the SKU, over the item's
 // origin.
@@ -78,6 +79,7 @@ const trailAfter = (press: {
  * import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
  * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
  * import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+ * import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
  * import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
  * import { Activity } from "@inventory/kernel/Activity"
  * import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -90,7 +92,7 @@ const trailAfter = (press: {
  * })
  * const write = ConfirmWrite.make({
  *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
- *   stamp: stampFor("en"), expected: 0, plan: ConfirmPlan.make({ draft, rows: [] }),
+ *   stamp: O.some(stampFor("en")), expected: 0, read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }),
  *   itemIds: [], audit, line: "WithTheWrite"
  * })
  * const after = Effect.gen(function* () {
@@ -122,6 +124,7 @@ export const commitStep: {
    * import { Activity } from "@inventory/kernel/Activity"
    * import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
    * import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+   * import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
    * import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
    * import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
    * import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
@@ -136,7 +139,7 @@ export const commitStep: {
    * })
    * const write = ConfirmWrite.make({
    *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
-   *   stamp: stampFor("en"), expected: 0, plan: ConfirmPlan.make({ draft, rows: [] }),
+   *   stamp: O.some(stampFor("en")), expected: 0, read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }),
    *   itemIds: [], audit, line: "WithTheWrite"
    * })
    * const after = commitStep(write)(state)
@@ -159,6 +162,7 @@ export const commitStep: {
    * import { Activity } from "@inventory/kernel/Activity"
    * import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
    * import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+   * import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
    * import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
    * import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
    * import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
@@ -173,7 +177,7 @@ export const commitStep: {
    * })
    * const write = ConfirmWrite.make({
    *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
-   *   stamp: stampFor("en"), expected: 0, plan: ConfirmPlan.make({ draft, rows: [] }),
+   *   stamp: O.some(stampFor("en")), expected: 0, read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }),
    *   itemIds: [], audit, line: "WithTheWrite"
    * })
    * const after = commitStep(state, write)
@@ -194,6 +198,9 @@ export const commitStep: {
   // Made on another revision than the draft is at: nothing is written.
   if (open.value.draft.revision !== write.expected)
     return [Confirmed.cases.Moved.make({ revision: open.value.draft.revision }), state]
+  // A stored item, created row or suggestion the confirm's judgement read changed since: nothing is written, and the
+  // confirm is judged again.
+  if (!stillAsRead(write.read)(readNow(state, org, write.draft))) return [Confirmed.cases.ItemsChanged.make({}), state]
   const at = audit.createdAt
   const written = plannedItems(write.plan)
   const ready = A.filter(written, PlannedRow.guards.Ready)

@@ -19,7 +19,9 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
 
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -142,6 +144,43 @@ const modelAnswerOf = perKey((id: ImportId) =>
   )
 )
 
+/** One import as the page read it last, kept for the page: what tells a change it has not seen. */
+const lastReadOf = perKey((_id: ImportId) =>
+  Atom.make(O.none<Pick<ImportView, "revision" | "status">>()).pipe(Atom.keepAlive)
+)
+
+/**
+ * Mounted by the import page, whatever step it draws: what the model answered of a confirm is let go when an open
+ * import turns out confirmed, so a confirm never shows the counts and rows of the one before a reopen, and is asked
+ * again when the import moved on without the page seeing it open (a take-back, or a reopen and a confirm in another
+ * tab).
+ *
+ * @category constructors
+ */
+export const followAnswerOf = perKey((id: ImportId) =>
+  Atom.setIdleTTL(
+    Atom.readable((get): void => {
+      const { registry } = get
+      const answer = modelAnswerOf(id)
+      get.subscribe(
+        importViewOf(id),
+        (read) => {
+          const now = AsyncResult.value(read)
+          if (O.isNone(now)) return
+          const last = registry.get(lastReadOf(id))
+          registry.set(lastReadOf(id), now)
+          if (O.isNone(last) || ImportStatus.is.Open(now.value.status)) return
+          if (ImportStatus.is.Open(last.value.status)) answer.letGo(registry)
+          else if (last.value.revision !== now.value.revision && O.isSome(answer.peek(registry)))
+            registry.refresh(answer)
+        },
+        { immediate: true }
+      )
+    }),
+    0
+  )
+)
+
 /** Whether a read failed because the model's wait for its projection ran out: the items are still being written. */
 const timedOut = <A, E>(read: AsyncResult.AsyncResult<A, E>): boolean =>
   AsyncResult.isFailure(read) && read.cause.pipe(failureOf, O.exists(ConsistencyTimeout.is))
@@ -165,9 +204,42 @@ const writingAskedAgainOf = perKey((id: ImportId) =>
   )
 )
 
+/** Whether an import is confirmed and today's tables hold no result of it yet: its confirm is still being written. */
+const unwritten = (view: ImportView): boolean => ImportStatus.is.Imported(view.status) && O.isNone(view.result)
+
+/** Whether the model answered that it has nothing to show of the import. */
+const nothingShown = <E>(read: AsyncResult.AsyncResult<O.Option<ResultAnswer>, E>): boolean =>
+  AsyncResult.isSuccess(read) && O.isNone(read.value)
+
+/** Whether the page's last read of an import found it confirmed with no result of it yet. */
+const readUnwritten = (view: Atom.Type<ReturnType<typeof importViewOf>>): boolean =>
+  view.pipe(AsyncResult.value, O.exists(unwritten))
+
+/**
+ * While today's tables hold no result of a confirmed import, its view is asked again after a short wait, each time it
+ * answers so: a read of it writes a confirm whose own request ended before it had. The model is asked with it while it
+ * has nothing to show.
+ */
+const unwrittenAskedAgainOf = perKey((id: ImportId) =>
+  apiRuntime.atom((get) => {
+    const view = get(importViewOf(id))
+    if (view.waiting || !AsyncResult.isSuccess(view) || !unwritten(view.value)) return Effect.void
+    return Effect.sleep(writingAskedAgainAfter).pipe(
+      Effect.andThen(
+        Effect.sync(() => {
+          const { registry } = get
+          if (nothingShown(registry.get(modelAnswerOf(id)))) registry.refresh(modelAnswerOf(id))
+          registry.refresh(importViewOf(id))
+        })
+      )
+    )
+  })
+)
+
 /**
  * One import's Result as the step shows it: the model's answer when the model has the import, today's stored result
- * when it has none, and "Writing your items" while the model's wait ran out. Any other failure is the read's failure.
+ * when it has none, and "Writing your items" while the model's wait ran out or neither holds the result of a confirmed
+ * import yet, said from today's read alone until the model's first answer. Any other failure is the read's failure.
  *
  * @category constructors
  */
@@ -179,8 +251,10 @@ export const resultAnswerOf = perKey((id: ImportId) =>
     get.mount(importMatching.shown(id))
     get.mount(read.back)
     get.mount(writingAskedAgainOf(id))
+    get.mount(unwrittenAskedAgainOf(id))
     const model = get(read)
-    if (timedOut(model)) {
+    // The model holds its first answer back while it writes, so the person is told of the write and not shown a skeleton.
+    if (timedOut(model) || (AsyncResult.isInitial(model) && readUnwritten(get(importViewOf(id))))) {
       return AsyncResult.success<ResultAnswer>(ResultAnswer.Writing({ confirmed: O.none() }), {
         waiting: model.waiting
       })
@@ -189,7 +263,11 @@ export const resultAnswerOf = perKey((id: ImportId) =>
       O.match(answer, {
         onSome: (shown) => AsyncResult.success<ResultAnswer>(shown, { waiting: answered.waiting }),
         onNone: () =>
-          AsyncResult.map(get(importViewOf(id)), (view): ResultAnswer => ResultAnswer.Stored({ result: view.result }))
+          AsyncResult.map(get(importViewOf(id)), (view): ResultAnswer =>
+            unwritten(view)
+              ? ResultAnswer.Writing({ confirmed: O.none() })
+              : ResultAnswer.Stored({ result: view.result })
+          )
       })
     )
   })

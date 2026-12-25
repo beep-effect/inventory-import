@@ -28,11 +28,14 @@ confirm (`commit` in `packages/catalog/host/src/ImportStore.adapter.ts`), tested
 statement `ON CONFLICT (organizationId, codeKey) DO NOTHING`, and a row counts as created only when its record is
 there afterwards. The smaller shape, one statement per row, is below.
 
-A long list never binds one value per member: 100 values are soon passed, and one value holds at most 2 MB. It
-travels in pieces, each one bound value the statement reads with `json_each` (tested at 50,000 rows in
-`test/server/WriteLimits.slow.test.ts`, which counts what every statement binds). A piece is cut by the bytes of UTF-8
-of the text bound, as D1 counts them, never by characters: a "木" is three bytes, and a quote typed into a decision,
-JSON inside JSON, is escaped twice (`jsonPieces` in `packages/catalog/host/src/internal/pieces.ts`).
+A statement that needs a whole list at once (does any of these 50,000 rows differ, are all these items still as read)
+cannot bind one value per member of it: 100 values are soon passed, and one value holds at most 2 MB. Its batch first
+puts the list into `importWriteList`, a piece to a statement, the statement reads it back with `json_each` (three bound
+values however long it is), and the batch's last statement deletes it (`putListOf`, `itemsAsRead` and `dropLists` in
+`packages/catalog/host/src/internal/importLists.ts`; tested at 50,000 rows in `test/server/WriteLimits.slow.test.ts`,
+which counts what every statement binds). A piece is cut by the bytes of UTF-8 of the text bound, as D1 counts them,
+never by characters: a "木" is three bytes, and a quote typed into a decision, JSON inside JSON, is escaped twice
+(`jsonPieces` in `packages/catalog/host/src/internal/pieces.ts`).
 A statement that writes rows found by a key in such a piece finds them first, in a subquery that drives from the piece
 (`CROSS JOIN`, kept whole with `LIMIT -1`), and writes them by `rowid`: left to choose, SQLite reads every row of the
 organization and scans the piece for each.
@@ -429,7 +432,8 @@ step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will
   written. The batch's first statement writes the confirm's row only while the import is open at the revision the
   handler read, and everything after it checks for that row: overtaken there, nothing is written either and the answer
   is `DraftMoved` (409) with the revision the draft is at. The screen then reads the import again, says what changed
-  above the review, and the person confirms again.
+  above the review, and the person confirms again. An import loaded before the model kept imports cannot be confirmed:
+  its page and the refusal both say to load the file again, and nothing is written.
 - **A change to a record moves its revision** (`Records.edit`, made on the revision the person saw; the same edit
   again writes nothing). Changed is "saved since", even if the person changed it back: the revision says a person
   touched it.

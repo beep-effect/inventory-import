@@ -3,6 +3,8 @@ type: Decision
 title: "Keep the edit and leave out a replacement row when the item changed after I confirmed"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/catalog/domain/src/Confirm/CutOffConfirms.handler.ts#planAgainst
 reversal: "Keep the import waiting on that write, or ask the reviewer to decide again against the newer item."
 ---
 

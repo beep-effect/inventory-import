@@ -5,14 +5,11 @@
 --   importDraft.saves: the count of those saves. importDraft.draftChange numbers the model's changes.
 --   importDraft.takenBackFrom: the revision a match's take-backs counted from. A decision names the matching it was
 --     made on, in the model.
---   importWriteList: the long lists of one confirm, held while its batch ran and deleted in the same batch.
 -- A column with a named check goes only by building the table again, on 0008's pattern: every other column and each
 -- rowid is kept. Every reference to importDraft is NO ACTION, so each resolves again when the rows are back in this
--- batch, under defer_foreign_keys. No table refers to importDecision or importWriteList, and no trigger is on the
--- three. A stored row that breaks a check stops the migration and changes nothing.
+-- batch, under defer_foreign_keys. No table refers to importDecision, and no trigger is on the two. A stored row that
+-- breaks a check stops the migration and changes nothing.
 PRAGMA defer_foreign_keys = true;
-
-DROP TABLE "importWriteList";
 
 CREATE TABLE "importDecision_saved" AS SELECT rowid AS savedRowid, "organizationId", "importId", "rowId", "decisionJson", "decidedById", "decidedByName", "updatedAt", "draftHolds" FROM "importDecision";
 
