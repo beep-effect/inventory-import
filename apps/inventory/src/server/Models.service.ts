@@ -1536,11 +1536,13 @@ export const ImportCommandsOverCatalog = Layer.effect(
       // A failed read is in the log, and fails here: it is never taken for a model that holds no take-back.
       const held = yield* readState({ importId, headers, step: "ImportCommands.heldTakenBack" })
       return held.pipe(
-        O.filter(ImportState.guards.TakenBack),
+        O.filter(ImportState.isAnyOf(["Open", "Imported", "TakenBack"])),
         O.match({
-          onNone: () => TakeBackHeld.Enum.NotHeld,
-          onSome: (state) =>
-            ImportState.itemsBeingTakenBack(state) ? TakeBackHeld.Enum.Walking : TakeBackHeld.Enum.Walked
+          onNone: () => TakeBackHeld.Enum.NoRecord,
+          onSome: (state) => {
+            if (!ImportState.guards.TakenBack(state)) return TakeBackHeld.Enum.NotHeld
+            return ImportState.itemsBeingTakenBack(state) ? TakeBackHeld.Enum.Walking : TakeBackHeld.Enum.Walked
+          }
         })
       )
     }, Effect.scoped)
