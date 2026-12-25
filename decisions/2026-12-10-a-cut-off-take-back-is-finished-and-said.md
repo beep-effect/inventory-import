@@ -14,6 +14,8 @@ answer: "Both: mend it without a press, and say it"
 decides: goals/take-back-agreement#2
 governs:
   - packages/catalog/domain/src/Import/Imports.handler.ts
+  - packages/catalog/domain/test/Endpoints.test.ts
+  - apps/inventory/test/server/FailedWrites.slow.test.ts
 ---
 
 # A cut-off take-back is finished for the person, and said

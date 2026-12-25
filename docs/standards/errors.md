@@ -159,9 +159,13 @@ can do about it.
   while nothing the attempt sent is stored, checked in the same statement: a batch is all or nothing, but its answer
   is decoded after it ran, so a write can die after it landed, and then its own "Imported items" line says what it
   did. A confirm the app had accepted before the write failed leaves no entry (Benjamin, 2026-12-25): it is finished
-  for the person and answered as the import it makes, and only the log says that its request failed. Any other failure
-  still goes to the person and the log as it was; an entry that cannot be written is logged at Warn and never replaces
-  it. Check: `apps/inventory/test/server/FailedWrites.slow.test.ts` breaks a confirm's and a take-back's D1 batch
-  part-way, and one after it landed; `apps/inventory/test/server/WorkerFaults.slow.test.ts` fails a confirm before it was
-  accepted; `packages/catalog/domain/test/FailedWrites.test.ts` the
-  same over the twins, with a refusal and an entry that cannot be written.
+  for the person and answered as the import it makes, and only the log says that its request failed. A take-back the
+  app had accepted is finished the same way. Where it cannot be told whether the app accepted the press, there is no
+  entry either: the request fails as a read that did not go through. Any other failure still goes to the person and
+  the log as it was; an entry that cannot be written is logged at Warn and never replaces it. Check:
+  `apps/inventory/test/server/FailedWrites.slow.test.ts` breaks a confirm's and a take-back's D1 batch part-way, and a
+  confirm's after it landed, and each is finished with no entry;
+  `apps/inventory/test/server/TakeBackBatch.slow.test.ts` refuses a take-back's second write too;
+  `apps/inventory/test/server/WorkerFaults.slow.test.ts` fails a confirm and a take-back before either was accepted;
+  `packages/catalog/domain/test/FailedWrites.test.ts` leaves the entries over the twins, with a refusal and an entry
+  that cannot be written.
