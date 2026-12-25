@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fdf07f54616fb27944eb0a4c42b71fe4a2d4aa45bc41e40d968992830a48d026",
+  "review_key": "similar-code:review:v1:f8215d2bce8f1e28918d39e7311a24890eb5e957e11c46c20958a39b1e322c28",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both write Drizzle selects over importBatch and importDraft joined by organization and import. readsOf builds the import store's reads, decoded through their schemas, and writes nothing. preserveConfirmLines builds one INSERT ... SELECT into activity that keeps an import's confirm and take-back lines before its batches are deleted, under a guard and skipping lines already there. No select is the same in both."
+}
