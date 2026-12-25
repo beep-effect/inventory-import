@@ -5,6 +5,7 @@
  */
 
 import * as Match from "effect/Match"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -28,6 +29,8 @@ import type { Said } from "@inventory/client/SayError.rules"
 import { roleRefusedTitle, sayError } from "@inventory/client/SayError.rules"
 import type { RefusalSentences } from "@inventory/client/SayError.runtime"
 import { installRejectionSentences } from "@inventory/client/SayError.runtime"
+import { AccessReason, accessReasons } from "@inventory/kernel/AccessError"
+import { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
 
 import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
@@ -276,7 +279,14 @@ const Rejection = S.Union([
 )
 
 type Rejection = typeof Rejection.Type
-const sentences = (reader: WordsShape): RefusalSentences<Rejection> => {
+
+/** Who reads the refusal: their words, and the member the page holds, if it holds one. */
+interface ActReader {
+  readonly reader: WordsShape
+  readonly member: O.Option<Member>
+}
+
+const sentences = ({ member, reader }: ActReader): RefusalSentences<Rejection> => {
   const say = reader.say(actFailureText)
   const title = say(text.Title.make({}))
   const words = (sentence: string) => ({ title, sentence })
@@ -291,7 +301,18 @@ const sentences = (reader: WordsShape): RefusalSentences<Rejection> => {
     }),
     NotPermitted: ({ required }) => ({
       title: roleRefusedTitle(reader),
-      sentence: say(text.NotPermitted.make({ role: required }))
+      // A role lowered while the page was open can still read as enough here: naming it would contradict the refusal.
+      sentence: member.pipe(
+        O.filter((held) => !Member.allows(held, required)),
+        O.match({
+          onNone: () => say(text.NotPermitted.make({ role: required })),
+          onSome: ({ organizationName, role }) =>
+            reader.say(
+              AccessReason.cases.MemberRole.make({ role, organization: organizationName, required }),
+              accessReasons
+            )
+        })
+      )
     }),
     ImportNotFound: ({ reason }) => words(reader.say(reason, reviewFailures)),
     NotUploading: () => words(reader.say(ReviewFailure.cases.MissingUpload.make({}), reviewFailures)),
@@ -322,18 +343,24 @@ const sentences = (reader: WordsShape): RefusalSentences<Rejection> => {
  *
  * @category programs
  */
-export const installReviewActFailures = (): void => installRejectionSentences(Rejection, sentences(English.words))
+export const installReviewActFailures = (): void =>
+  installRejectionSentences(Rejection, sentences({ reader: English.words, member: O.none() }))
 
 /**
  * Name the affected row or group from the command that the refusal is attached to.
  *
+ * **Details**
+ *
+ * A refusal for the role names the role `member` holds and their organization, as the API's own refusal does. With no
+ * member, or one whose role would allow the act, it names only the role needed.
+ *
  * @category formatting
  */
 export const readerActFailure =
-  (reader: WordsShape) =>
+  ({ member, reader }: ActReader) =>
   ({ command, rejection }: { readonly command: QueuedCommand; readonly rejection: unknown }): Said => {
     const failure = sayError(rejection, { fields: {}, reader })
-    const localized = Rejection.is(rejection) ? Rejection.match(rejection, sentences(reader)) : failure
+    const localized = Rejection.is(rejection) ? Rejection.match(rejection, sentences({ reader, member })) : failure
     const { sentence } = localized
     const say = reader.say(actFailureText)
     return {
@@ -349,8 +376,8 @@ export const readerActFailure =
   }
 
 /**
- * Render a failed review action using the English catalog.
+ * Render a failed review action using the English catalog, for no known member.
  *
  * @category formatting
  */
-export const sayReviewActFailure = readerActFailure(English.words)
+export const sayReviewActFailure = readerActFailure({ reader: English.words, member: O.none() })

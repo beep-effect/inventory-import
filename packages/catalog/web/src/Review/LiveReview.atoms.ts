@@ -249,7 +249,8 @@ export const liveReviewLinesOf = perKey((id: ImportId) =>
         const refused = ReviewActEntry.guards.NotSaved(entry)
           ? O.map(
               entry.refusal,
-              ({ rejection }) => readerActFailure(get(readerWording))({ command, rejection }).sentence
+              ({ rejection }) =>
+                readerActFailure({ reader: get(readerWording), member: get(member) })({ command, rejection }).sentence
             )
           : O.none()
         const overtaken =
@@ -292,7 +293,10 @@ export const liveReviewRefusalsOf = perKey((id: ImportId) =>
         if (!ReviewActEntry.isRefused(entry) || isRow(entry.act.command)) return O.none()
         return O.map(entry.refusal, ({ rejection }) => ({
           commandId: entry.act.commandId,
-          sentence: readerActFailure(get(readerWording))({ command: entry.act.command, rejection }).sentence,
+          sentence: readerActFailure({ reader: get(readerWording), member: get(member) })({
+            command: entry.act.command,
+            rejection
+          }).sentence,
           dismiss: ReviewActEntry.guards.NotSaved(entry)
         }))
       })
@@ -815,7 +819,7 @@ const runQueue = apiRuntime.fn<Input>()(
           if (!QueuedActRefused.is(sent.failure))
             return keep({ key, registry, queue: setEntry({ queue, entry: ActWaiting.make({ act }) }) })
           const refused = sent.failure
-          const said = readerActFailure(registry.get(readerWording))({
+          const said = readerActFailure({ reader: registry.get(readerWording), member: registry.get(member) })({
             command: act.command,
             rejection: refused.rejection
           })

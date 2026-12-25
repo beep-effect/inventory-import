@@ -1070,7 +1070,7 @@ it.effect(
 )
 
 it.effect(
-  "Save again is offered for a decision whose reply was lost, and not for one the server refused for the role",
+  "a decision refused for the role says the role held and whom to ask, and Save again is offered only for one whose reply was lost",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     yield* installTabStorage()
     const world = yield* modelWorld({ importId, table: threeRows, owner: ana, members: [ana] })
@@ -1080,7 +1080,8 @@ it.effect(
       reason: RpcClientError.RpcClientDefect.make({ message: "The reply to DecideRow was lost", cause: undefined })
     })
     const registry = yield* world.registryOver({
-      who: ana,
+      // The page knows her role is a viewer's, so the refusal can name it.
+      who: Member.make(Struct.assign(ana, { role: "viewer" as const })),
       client: { ...sender, DecideRow: ({ row }) => Effect.fail(row === press.row ? denied : lost) }
     })
     const read = importReviewOf(importId)
@@ -1117,6 +1118,12 @@ it.effect(
       Stream.runDrain
     )
     expect(offers).toEqual([0])
+    const refusedRow = yield* Effect.fromOption(R.get(registry.get(liveReviewLinesOf(importId)), press.row)).pipe(
+      Effect.orDie
+    )
+    expect(A.map(refusedRow.sides, (side) => side.refused)).toEqual([
+      O.some("Row 2. You are a viewer in Prairie. This needs the editor role: ask an admin there.")
+    ])
 
     // Its reply is lost, so the tab stops sending with both decisions kept: only this one can still be saved.
     leaveOut("row-3")

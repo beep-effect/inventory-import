@@ -6,6 +6,7 @@
 
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
@@ -30,6 +31,16 @@ import {
 } from "@inventory/catalog-web/Draft/ReviewActFailure.rules"
 import { outcomeOf } from "@inventory/catalog-web/Draft/ReviewActOutcome.rules"
 import { sayError } from "@inventory/client/SayError.rules"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
+
+const viewer = Member.make({
+  id: MemberId.make("mem_dana"),
+  name: "Dana Whitfield",
+  role: "viewer",
+  organizationId: OrganizationId.make("org_prairie"),
+  organizationName: "Prairie"
+})
 
 it("explains who can make a queued row decision or undo a group step", () => {
   installReviewActFailures()
@@ -57,10 +68,24 @@ it("explains who can make a queued row decision or undo a group step", () => {
     title: "Your role does not allow this",
     sentence: "Row 7.2. Ask an admin in your organization for the editor role."
   })
+  // The page knows who reads it: the sentence is the one the API refuses a role with.
+  const toViewer = readerActFailure({ reader: English.words, member: O.some(viewer) })
+  expect(toViewer({ command: row, rejection: denied })).toMatchObject({
+    title: "Your role does not allow this",
+    sentence: "Row 7.2. You are a viewer in Prairie. This needs the editor role: ask an admin there."
+  })
+  // The page still holds the role from before it was lowered: it is not given as the reason.
+  const editor = Member.make(Struct.assign(viewer, { role: "editor" as const }))
+  const toEditor = readerActFailure({ reader: English.words, member: O.some(editor) })
+  expect(toEditor({ command: row, rejection: denied }).sentence).toBe(
+    "Row 7.2. Ask an admin in your organization for the editor role."
+  )
   const spanish = wordsFor(
     Formatters.make(Reader.make(Struct.assign(English.formatters.reader, { tag: readerTags.spanish })))
   )
-  expect(readerActFailure(spanish)({ command: row, rejection: denied }).title).toBe("Tu rol no permite esta acción")
+  const inSpanish = readerActFailure({ reader: spanish, member: O.some(viewer) })({ command: row, rejection: denied })
+  expect(inSpanish.title).toBe("Tu rol no permite esta acción")
+  expect(inSpanish.sentence).toMatch(/^Fila 7\.2\. Tiene el rol de .+ en Prairie\. Esto requiere el rol de /)
   // Any other refusal keeps the title of a decision that was not saved.
   expect(sayReviewActFailure({ command: undo, rejection: NotYourStep.make({}) })).toMatchObject({
     title: "The review decision was not saved",
