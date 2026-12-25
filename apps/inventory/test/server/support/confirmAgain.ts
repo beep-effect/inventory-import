@@ -59,13 +59,11 @@ export const confirmTwice = Effect.fn("confirmTwice")(function* <RW = never, RR 
   const { client, table, acting, wait } = input
   const uploaded = yield* upload({ client, table }).pipe(acting)
   const params = { id: uploaded.id }
-  const read = yield* O.fromUndefinedOr(input.recorded).pipe(
-    O.map((recorded) =>
+  const staged = yield* O.match(O.fromUndefinedOr(input.recorded), {
+    onNone: () => Effect.succeed(uploaded),
+    onSome: (recorded) =>
       Effect.andThen(recorded(uploaded.id), client.imports.get({ params, query: { row: [] } }).pipe(acting))
-    ),
-    Effect.transposeOption
-  )
-  const staged = O.getOrElse(read, () => uploaded)
+  })
   const confirmed = yield* client.imports
     .commit({
       params,

@@ -238,7 +238,7 @@ export declare namespace TraceId {
  * import * as O from "effect/Option"
  * import { currentReference } from "@inventory/kernel/Ids"
  *
- * O.isNone(Effect.runSync(currentReference)) // => true
+ * currentReference.pipe(Effect.runSync, O.isNone) // => true
  * ```
  *
  * @category programs
