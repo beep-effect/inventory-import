@@ -2369,6 +2369,7 @@
         "@beep/observability": "workspace:*",
         "@beep/redaction": "workspace:*",
         "@beep/schema": "workspace:*",
+        "@beep/text": "workspace:*",
         "@duckdb/node-api": "catalog:",
         "@effect/platform-bun": "catalog:",
         "@effect/platform-node": "catalog:",

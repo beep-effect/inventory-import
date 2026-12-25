@@ -30,7 +30,8 @@ build or erase, and stays on its disk until then. Each run works in a `.run-*` f
 the end. A run that finds an object gone from the Worker since it started, as when an erase works at the same time,
 removes the copy and stops: run it again. If a run is killed, its `.run-*` folder keeps its copies, an erased
 session's too, until the first run more than a day later removes it. After an erase, delete such a folder by hand if no
-run is working: the erase names each one it finds. Deleting the whole folder while nothing runs is safe: the next run fetches everything.
+run is working: the erase names each one it finds. Deleting the whole folder while nothing runs is safe: the next run
+fetches everything.
 
 The [weekly service](./systemd/agent-loop.service) requires Bubblewrap at `/usr/bin/bwrap`. On the
 rebuild host, keep the rebuild environment in `~/.config/agent-record/outcomes.env`. The service sees only the
@@ -147,9 +148,8 @@ command stops and names it.
 ## Erase
 
 To erase a session, give `agents erase` its identifier with `--session`. To erase a secret that the redactor missed, pipe
-it to `agents fingerprint`, which prints the erase command and never the secret:
-
-`op read --no-newline "op://<vault>/<item>/<field>" | bun run beep agents fingerprint`
+it to `agents fingerprint`, which prints the erase command and never the secret. For one kept in 1Password, pipe from
+`op read --no-newline "op://<vault>/<item>/<field>"`.
 
 With no pipe it asks for the secret without showing it, and takes one line: pipe in a secret that holds a line break or a
 tab. It takes no secret as an argument and none under 8 bytes. When it prints two commands, run both: a transcript writes

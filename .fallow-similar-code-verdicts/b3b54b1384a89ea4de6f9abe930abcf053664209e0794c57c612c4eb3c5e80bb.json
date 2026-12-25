@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b3b54b1384a89ea4de6f9abe930abcf053664209e0794c57c612c4eb3c5e80bb",
+  "review_key": "similar-code:review:v1:00bce22012c81d67f6fa384fcfe099c7c00a54fc6c0b917d45d802ce88de6cd4",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two refusals of one erase, each a RebuildStopped with its own words. crossing says that two ranges of a file overlap from different places; disagreeing says that two readings from the same place differ. The person needs to know which. A shared helper would only join their last sentence."
+}

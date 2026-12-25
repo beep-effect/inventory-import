@@ -134,11 +134,15 @@ layer(Digest.layerWebCrypto)("the erase fingerprint matcher", (it) => {
   )
 
   it("refuses a length that is not a whole number of bytes, and a checksum that is not four hex digits", () => {
-    const given = { fingerprint: Str.repeat("a", 64), byteLength: 19, checksum: O.some("8c03") }
-    const accepts = S.is(Fingerprint)
-    assertTrue(accepts(given))
-    for (const byteLength of [Number.NaN, 0, -1, 1.5]) assertFalse(accepts({ ...given, byteLength }))
-    for (const checksum of ["8c0", "8C03", "8c033", "8c0g"])
-      assertFalse(accepts({ ...given, checksum: O.some(checksum) }))
+    const accepts = ({
+      byteLength = 19,
+      checksum = "8c03"
+    }: {
+      readonly byteLength?: number
+      readonly checksum?: string
+    }) => S.is(Fingerprint)({ fingerprint: Str.repeat("a", 64), byteLength, checksum: O.some(checksum) })
+    assertTrue(accepts({}))
+    for (const byteLength of [Number.NaN, 0, -1, 1.5]) assertFalse(accepts({ byteLength }))
+    for (const checksum of ["8c0", "8C03", "8c033", "8c0g"]) assertFalse(accepts({ checksum }))
   })
 })

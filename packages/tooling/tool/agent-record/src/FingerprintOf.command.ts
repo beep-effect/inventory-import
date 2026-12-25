@@ -19,6 +19,7 @@ import * as Prompt from "effect/cli/Prompt"
 import type * as Digest from "effect/crypto/Digest"
 
 import { UnknownValue } from "@beep/schema/Wire"
+import * as Utf8 from "@beep/text/Utf8"
 
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { door, example } from "./Door.data.ts"
@@ -72,8 +73,7 @@ const fingerprintReport = Effect.fn("agents.fingerprint")(function* (
 ): Effect.fn.Return<string, RebuildStopped | S.SchemaError, Digest.Digest> {
   const given = Redacted.value(secret)
   const text = Str.replace(/\r?\n$/, "")(given)
-  const size = new TextEncoder().encode(text).length
-  if (size < shortest)
+  if (Utf8.byteLength(text) < shortest)
     return yield* RebuildStopped.make({
       reason: `Give a secret of at least ${shortest} bytes. A shorter one is also found inside ordinary words.`
     })
