@@ -6,6 +6,8 @@ state: answered
 governs:
   - apps/inventory/test/server/ConfirmRevision.slow.test.ts
   - apps/inventory/src/server/Models.service.ts#ImportCommandsOverCatalog
+superseded_by:
+  - "decisions/2026-12-25-a-press-the-app-accepted-is-finished-for-the-person#a new press is written after the first press's write is known to have failed"
 ---
 
 **Decision:** Two presses of Confirm on the same picture (two tabs, or a second click with a new press) both reach the
