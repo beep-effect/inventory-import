@@ -34,7 +34,8 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessGroups: ask for a signed-in member on every request but the session"]
+      "trialStories": ["AccessGroups: ask for a signed-in member on every request but the session"],
+      "seconds": 3
     },
     {
       "key": "people-identity",
@@ -47,7 +48,8 @@
       "new": "  .prefix(\"/people\")",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessGroups: ask for a signed-in member on every request but the session"]
+      "trialStories": ["AccessGroups: ask for a signed-in member on every request but the session"],
+      "seconds": 3.3
     },
     {
       "key": "activity-identity",
@@ -59,7 +61,8 @@
       "new": "  .prefix(\"/activity\")",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessGroups: ask for a signed-in member on every request but the session"]
+      "trialStories": ["AccessGroups: ask for a signed-in member on every request but the session"],
+      "seconds": 3.8
     },
     {
       "key": "add-forbidden",
@@ -72,7 +75,8 @@
       "new": "error: [StorageUnavailable]",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessGroups: keep the statuses their refusals answer with"]
+      "trialStories": ["AccessGroups: keep the statuses their refusals answer with"],
+      "seconds": 3
     },
     {
       "key": "setrole-lastadmin",
@@ -85,7 +89,8 @@
       "new": "error: [Forbidden, PersonNotFound, StorageUnavailable]",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessGroups: keep the statuses their refusals answer with"]
+      "trialStories": ["AccessGroups: keep the statuses their refusals answer with"],
+      "seconds": 3.2
     },
     {
       "key": "listbehind-status",
@@ -98,7 +103,8 @@
       "new": "httpApiStatus: 200",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessGroups: answer a recorded act whose list is behind with 202"]
+      "trialStories": ["AccessGroups: answer a recorded act whose list is behind with 202"],
+      "seconds": 3.5
     },
     {
       "key": "notfound-status",
@@ -111,7 +117,8 @@
       "new": "httpApiStatus: 400",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessGroups: keep the statuses their refusals answer with"]
+      "trialStories": ["AccessGroups: keep the statuses their refusals answer with"],
+      "seconds": 3.3
     },
     {
       "key": "lastadmin-status",
@@ -124,7 +131,8 @@
       "new": "httpApiStatus: 400",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessGroups: keep the statuses their refusals answer with"]
+      "trialStories": ["AccessGroups: keep the statuses their refusals answer with"],
+      "seconds": 3.5
     },
     {
       "key": "addperson-role",
@@ -137,7 +145,8 @@
       "new": "    role: S.String.pipe(",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: AddPerson refuses the owner role"]
+      "trialStories": ["AccessContract: AddPerson refuses the owner role"],
+      "seconds": 4.1
     },
     {
       "key": "addperson-email-message",
@@ -150,7 +159,8 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: tells the admin which email to give whe…"]
+      "trialStories": ["AccessContract: tells the admin which email to give whe…"],
+      "seconds": 3.8
     },
     {
       "key": "changerole-role",
@@ -163,7 +173,8 @@
       "new": "    role: S.String.pipe(",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: ChangeRole refuses the owner role"]
+      "trialStories": ["AccessContract: ChangeRole refuses the owner role"],
+      "seconds": 3.9
     },
     {
       "key": "problem-already-member",
@@ -175,7 +186,8 @@
       "new": "LiteralKit([\"NoAccount\", \"RemovedMeanwhile\"])",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: decodes alreadyMember"]
+      "trialStories": ["AccessContract: decodes AlreadyMember"],
+      "seconds": 3.9
     },
     {
       "key": "find-lowercase",
@@ -187,7 +199,8 @@
       "new": "  S.decodeTo(S.String.check(S.isLowercased())),\n",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: trims and lower-cases a padded mixed-case address"]
+      "trialStories": ["AccessContract: trims and lower-cases a padded mixed-case address"],
+      "seconds": 3.8
     },
     {
       "key": "find-trim",
@@ -199,10 +212,8 @@
       "new": "S.String.pipe(",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": [
-        "AccessContract: trims and lower-cases a padded mixed-case address",
-        "AccessContract: accepts a padded address with 254 characters after trimming"
-      ]
+      "trialStories": ["AccessContract: accepts a padded address with 254 characters after trimming"],
+      "seconds": 3.6
     },
     {
       "key": "email-max",
@@ -214,7 +225,11 @@
       "new": "S.isMaxLength(253)",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: accepts a padded address with 254 characters after trimming"]
+      "trialStories": [
+        "AccessContract: accepts a padded address with 254 characters after trimming",
+        "AccessOpenApi: describes the encoded account email and its length limit"
+      ],
+      "seconds": 3.8
     },
     {
       "key": "email-space",
@@ -226,7 +241,8 @@
       "new": "S.decode(SchemaTransformation.transform({ decode: (text: string) => text.replace(/\\s+/g, \"\"), encode: (text: string) => text })), S.decodeTo(AccountEmail)",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: refuses an address with internal whitespace"]
+      "trialStories": ["AccessContract: refuses an address with internal whitespace"],
+      "seconds": 3.5
     },
     {
       "key": "email-one-at",
@@ -238,7 +254,8 @@
       "new": "S.decode(SchemaTransformation.transform({ decode: (text: string) => text.replace(/@(?=[^@]*@)/g, \"\"), encode: (text: string) => text })), S.decodeTo(AccountEmail)",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: refuses an address with a second @"]
+      "trialStories": ["AccessContract: refuses an address with a second @"],
+      "seconds": 3.6
     },
     {
       "key": "trail-max",
@@ -250,7 +267,8 @@
       "new": "S.isMaxLength(501)",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: refuses 501 lines"]
+      "trialStories": ["AccessContract: refuses 501 lines"],
+      "seconds": 2.4
     },
     {
       "key": "offer-password-min",
@@ -262,7 +280,8 @@
       "new": "S.isMinLength(0)",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: refuses a password of length 0"]
+      "trialStories": ["AccessContract: refuses a password of length 0"],
+      "seconds": 3.7
     },
     {
       "key": "offer-password-max",
@@ -274,7 +293,8 @@
       "new": "S.isMaxLength(129)",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: refuses a password of length 129"]
+      "trialStories": ["AccessContract: refuses a password of length 129"],
+      "seconds": 3.7
     },
     {
       "key": "offer-accounts-max",
@@ -286,7 +306,8 @@
       "new": ".check(S.isMaxLength(51))",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: refuses 51 accounts"]
+      "trialStories": ["AccessContract: refuses 51 accounts"],
+      "seconds": 3.5
     },
     {
       "key": "account-memberships-max",
@@ -298,7 +319,8 @@
       "new": ".check(S.isMaxLength(21))",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: refuses 21 memberships"]
+      "trialStories": ["AccessContract: refuses 21 memberships"],
+      "seconds": 3.1
     },
     {
       "key": "signup-default",
@@ -312,11 +334,14 @@
       "trialRules": [],
       "trialStories": [
         "AccessContract: a signed-out session carries its status and the features, and nothing that would be null",
-        "AccessContract: encodes the signed-in session without an actor before choosing an organization",
+        "AccessContract: defaults old session features to self-service and preserves an explicit closure",
+        "AccessContract: defaults to closed when an older response omits signUp",
         "AccessContract: encodes the ready session with its actor",
-        "AccessContract: preserves a present test-account offer with no accounts in both directions",
-        "AccessContract: defaults to closed when an older response omits signUp"
-      ]
+        "AccessContract: encodes the signed-in session without an actor before choosing an organization",
+        "AccessContract: keeps the settings flags optional on the wire and retains explicit stage values",
+        "AccessContract: preserves a present test-account offer with no accounts in both directions"
+      ],
+      "seconds": 3.6
     },
     {
       "key": "signup-invited",
@@ -328,7 +353,8 @@
       "new": "LiteralKit([\"Open\", \"Closed\"])",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: keeps an explicit invited offer"]
+      "trialStories": ["AccessContract: keeps an explicit Invited offer"],
+      "seconds": 2.5
     },
     {
       "key": "ready-email",
@@ -341,7 +367,8 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: encodes the ready session with its actor"]
+      "trialStories": ["AccessContract: encodes the ready session with its actor"],
+      "seconds": 3.5
     },
     {
       "key": "session-actor",
@@ -353,7 +380,8 @@
       "new": "Ready: O.none<Member>",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AccessContract: selects the original member only when the session is ready"]
+      "trialStories": ["AccessContract: selects the original member only when the session is ready"],
+      "seconds": 3.6
     }
   ]
 }

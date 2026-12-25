@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1a1595e25d52a9a89e17ce22ac8edc38620147172649de4b3fb74ed93f4ba2e2",
+  "review_key": "similar-code:review:v1:5dd529a8bcc790c84c20d0fd5610e0d629d11688c3c22e792a50e1c248404eee",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reviewFailed makes the one finding for a review that left no answer to read, choosing what the process said for itself or a given reason. answerFindings decodes the answer and hands back what the review found, and calls reviewFailed only when it cannot be decoded."
+}

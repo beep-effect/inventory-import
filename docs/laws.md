@@ -481,7 +481,10 @@ copied tests included, with no override.
   that run every set of it (`SLOW_SET`), each set once. It refuses a unit no partition holds, a unit held twice, a
   partition that names a workspace, law or browser journey command the repository does not have, a profile rule that
   does not exist or names one, and an id two partitions share. A package added to the repository lands in the partition that
-  takes every package the others leave. Its tests are `packages/tooling/tool/cli/test/CiPlan.test.ts`.
+  takes every package the others leave. The same law holds the groups Fallow's nightly mutates
+  (`packages/tooling/tool/cli/src/commands/Ci/FallowGroups.data.ts`): each source file of the catalog's and the usage
+  domain is in exactly one group, so a new file there is added to one. Its tests are
+  `packages/tooling/tool/cli/test/CiPlan.test.ts`.
 - **Every program reaches its exit status through Effect** (`process-exits:check`, `bun run beep laws process-exits
   [file…]`; explorations/ideal-architecture/decisions/2026-12-05-process-exits-scope.md and
   2026-12-05-process-exits-teardown.md): no `process.exit` and no write to `process.exitCode`, in every first-party code

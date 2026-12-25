@@ -195,9 +195,22 @@ assert, and the story fails.
 
 The sample is the turbo task `mutants:sample` (`bun run --cwd packages/catalog/domain mutants:sample`), part of
 `bun run check:full` and of CI's proofs job, replayed until what the mutants read changes. All of them are the task
-`mutants`, which the nightly workflow runs in a job of its own (`.github/workflows/proofs-nightly.yml`, four at a time),
-with the one slow mutant left out of it and run alone in another job (below, "What it costs").
-Neither is in `bun run check` or in CI's main job.
+`mutants`, which the nightly workflow runs in parts, four copies at a time (`.github/workflows/proofs-nightly.yml`,
+its jobs in `fleet-proofs-nightly.yml`), with the one slow mutant, `group-groupdecided-patch`, left out of the parts and
+run alone in another job (below, "What it costs"). Neither is in `bun run check` or in CI's main job.
+
+The night judges each mutant on its **recorded evidence first** (`--judge evidence-first`). One kept as `rule` runs its
+proof alone. One kept as `story` runs alone the first story file its `trialStories` name: each entry is
+`<file's name>: <test's title>`, and the file's name is what counts. The unchanged copy passes those files first.
+A mutant that evidence no longer holds as recorded, whatever the reason, is printed (`not held by ... alone, so every
+file runs`) and judged on its proof and every story file, once the unchanged copy has passed them all in the same run.
+So is a mutant whose record names no story file. Its verdict is then the one every other run gives.
+
+What the evidence alone cannot show is a mutant that also stops another test file from loading, or that a rule has come
+to hold where a story was kept (`improvement`). For those, a job of every night runs the next part of the
+mutants with every file (`--turn`), here and in every other package, and prints which part it ran. It takes 55 nights to
+go round this package's mutants. A night starts at 08:00 UTC, so a run GitHub starts late still takes its own night's
+part. The part of a night that never ran waits for the next round.
 
 ## Commands
 
@@ -207,8 +220,10 @@ it. From the root:
 
 ```sh
 bun run beep mutants packages/catalog/domain --sample              # the nine of the sample, about 25 s
-bun run beep mutants packages/catalog/domain --all --jobs 4        # all 272
-bun run beep mutants packages/catalog/domain --all --except row-open   # all but the ones named
+bun run beep mutants packages/catalog/domain --all --jobs 4        # every one
+bun run beep mutants packages/catalog/domain --all --except group-groupdecided-patch   # all but the ones named
+bun run beep mutants packages/catalog/domain --all --judge evidence-first --shard 2/13   # one part, as the night runs it
+bun run beep mutants packages/catalog/domain --all --turn 7/55         # a night's part again, with every file
 bun run beep mutants packages/catalog/domain --only confirm-sum,group-madeon
 bun run beep mutants packages/catalog/domain --list                # every mutant, and nothing run
 ```
@@ -219,7 +234,11 @@ From this package's folder the same is `beep-cli mutants . --sample`, which is w
 Flags: `--jobs N` (copies at once, the unchanged ones first, default 2), `--keep` (keep each copy, with its `result.json` and `vitest.log`),
 `--no-baseline`, `--nice N` (default 10), `--timeout S` (seconds before a run is stopped, default 3600),
 `--except key1,key2` (leave these out; a run left with nothing fails), `--proof-limit S` (seconds a proof test may
-take, set in each copy only; it must be below `--timeout`, since a run stopped from outside leaves no result to read).
+take, set in each copy only; it must be below `--timeout`, since a run stopped from outside leaves no result to read),
+`--judge every-file|evidence-first|compare` (what a mutant is judged on, `every-file` unless given; `compare` judges
+each both ways, prints each verdict that differs and fails on any; `--sample` refuses all but `every-file`),
+`--shard i/n` (one part: every nth mutant, or one dealt by weight under the other two ways of judging) and `--turn n`
+(the night's part of `n`, dealt by weight; `i/n` for one by name).
 Exactly one of `--all`, `--sample`, `--only` and `--list`. It needs `bun install` to have run (it uses the
 repository's `node_modules/vitest`) and `node` on the path.
 
@@ -245,7 +264,21 @@ proof and in each story file (skipped ones beside it are fine), and vitest endin
 asked for: vitest also runs any file whose path holds that one, and such a file is read for nothing. (The Python runner this replaced, `run.py`, stopped with exit 2 on a baseline
 that failed; the command exits 1, as every rule of the CLI does.)
 
+On 25 December a run judged all 345 with every file and on their record. Thirteen kept until then by a story break a rule
+too, and are recorded as held by it: `begin-already`, `discard-by`, and of `StageImport` `stage-viewer`, `stage-staged`,
+`stage-notuploading`, `stage-upload-by`, `stage-only-finished`, `stage-only-staged` and the five fields `stage-f-*`.
+
 ## What it costs
+
+A night's parts are dealt by the `seconds` of each mutant in `mutants.json`: what a run of its recorded evidence alone
+takes on GitHub's runner with three others beside it. The mutants are put in the order of the file that judges them, so
+a part needs few unchanged copies, and that line is cut in parts of equal weight. A mutant with no `seconds` is taken to
+weigh 15 and runs like any other. The first values are estimates, worked out from a night that ran every file. A run
+with `--judge compare` times each mutant, and `bun run beep mutants record --from <folder>` writes the times and the
+stories it saw failing into the packages' `mutants.json` (`bun run format -- <files>` after it).
+
+`group-groupdecided-patch` is the slow one there: 357 s to 606 s over five nights, beside three others and with every file.
+`row-open`, the slow one of the measurements below, took 31 s there, alone.
 
 Measured on 2026-11-22 on a 64-core workstation busy with other work (load average 18 to 40), `--nice 5`, ten at a
 time: one run of all 190.
@@ -261,14 +294,10 @@ time: one run of all 190.
 - `--all --jobs 10`: 9,757 s of test time in 1,622 s of wall time (27 minutes), the baselines included. DecideRow
   is most of it: a mutant that breaks one of its rules takes the prover minutes to confirm the counterexample, and
   one that breaks none takes ten seconds. The wall time is bounded below by `row-open` alone.
-- `row-open` (the check that the import is open, removed) is the slow one: 1,544 s in that run, held by its five
+- `row-open` (the check that the import is open, removed) was the slow one then: 1,544 s in that run, held by its five
   rules (1,531 s run alone). In an earlier run at a load near 100 it passed the 25 minutes its proof test then
   had, and was counted as nothing and failed, as a test out of time must be. The
-  proof test's limit stays 50 minutes, below the hour a run is given, and the nightly runs this mutant apart: the
-  job of all mutants leaves it out (`--except row-open`), and a job of its own runs it alone with the proof's limit
-  made 100 minutes in its copy (`--only row-open --jobs 1 --proof-limit 6000 --timeout 6600`), so that
-  running out of time there fails that job, named for it, and says nothing of the other 191. On GitHub's runner,
-  at about half this machine's speed, it would take about 51 minutes: an estimate, not measured there. A run that
+  proof test's limit stays 50 minutes, below the hour a run is given. A run that
   only ran out of time still fails, as it must: nothing is known of the mutant then.
 - `--sample`: about 25 s of wall time, each mutant 1 to 4 s.
 
@@ -310,6 +339,9 @@ an object to `mutants` in `mutants.json`:
   "trialStories": []
 }
 ```
+
+`seconds` may be left out until a run has timed it. One kept as `Story` names the story file that fails in
+`trialStories`, as `Group: <the test's title>` for `test/Group.story.test.ts`, or the night runs every file for it.
 
 - `key`: `<command>-<what>` for the import (`confirm-sum`), `<row|undo|group|gundo>-<what>` for a decision, and
   `<...>-<event>-<field>` for a field (`group-groupdecided-count`). Unique, and only letters, digits, `-` and `_`,

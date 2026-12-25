@@ -58,7 +58,8 @@ import {
   verificationSelection
 } from "../src/commands/Check/CiPlan.rules.ts"
 import { TaskDep, TaskInputRule, TaskSpec } from "../src/commands/Check/TaskInputs.schema.ts"
-import { CiPartitionsFinding, partitionFindings } from "../src/commands/Laws/CiPartitions.check.ts"
+import { FallowGroup } from "../src/commands/Ci/FallowGroup.schema.ts"
+import { CiPartitionsFinding, groupFindings, partitionFindings } from "../src/commands/Laws/CiPartitions.check.ts"
 
 const pkg = (input: {
   readonly name: string
@@ -259,9 +260,9 @@ describe("domain verification", () => {
 })
 
 describe("the partition table", () => {
-  it("holds the 41 parts of the check and the 3 started jobs, each id once", () => {
-    expect(everyId).toHaveLength(44)
-    expect(A.dedupe(everyId)).toHaveLength(44)
+  it("holds the 42 parts of the check and the 3 started jobs, each id once", () => {
+    expect(everyId).toHaveLength(45)
+    expect(A.dedupe(everyId)).toHaveLength(45)
     expect(A.flatMap(partitions, (partition) => startedOf(partition).pipe(O.as(partition.id), O.toArray))).toEqual(
       startedIds
     )
@@ -421,6 +422,44 @@ describe("the partition table", () => {
   })
 })
 
+describe("the groups the nightly mutates", () => {
+  const groups = [
+    FallowGroup.make({ id: "first", root: "packages/one", files: ["src/A.ts", "src/B.ts"] }),
+    FallowGroup.make({ id: "second", root: "packages/two", files: ["src/A.ts"] })
+  ]
+  const sources = ["packages/one/src/A.ts", "packages/one/src/B.ts", "packages/two/src/A.ts"]
+
+  it("holds each source file once", () => {
+    expect(groupFindings({ groups, sources })).toEqual([
+      CiPartitionsFinding.cases.Grouped.make({ groups: 2, files: 3 })
+    ])
+  })
+
+  it("refuses a source file in no group", () => {
+    expect(groupFindings({ groups, sources: [...sources, "packages/two/src/New.ts"] })).toEqual([
+      CiPartitionsFinding.cases.Ungrouped.make({ file: "packages/two/src/New.ts" })
+    ])
+  })
+
+  it("refuses a source file in two groups, or twice in one", () => {
+    const again = FallowGroup.make({ id: "third", root: "packages/one", files: ["src/B.ts"] })
+    const doubled = FallowGroup.make({ id: "fourth", root: "packages/two", files: ["src/A.ts"] })
+    expect(groupFindings({ groups: [...groups, again, doubled, doubled], sources })).toEqual([
+      CiPartitionsFinding.cases.GroupedTwice.make({ file: "packages/one/src/B.ts", held: ["first", "third"] }),
+      CiPartitionsFinding.cases.GroupedTwice.make({
+        file: "packages/two/src/A.ts",
+        held: ["second", "fourth", "fourth"]
+      })
+    ])
+  })
+
+  it("refuses a group that names a file that is gone", () => {
+    expect(groupFindings({ groups, sources: A.take(sources, 2) })).toEqual([
+      CiPartitionsFinding.cases.GroupedGone.make({ file: "packages/two/src/A.ts", group: "second" })
+    ])
+  })
+})
+
 describe("the root laws' partitions", () => {
   const heldBy = (id: PartitionId) =>
     A.findFirst(partitions, (partition) => partition.id === id).pipe(
@@ -555,7 +594,7 @@ describe("the plan of a run", () => {
     })
     expect(ids(plan)).toEqual(["laws-root"])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
-    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(44)
+    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(45)
     expect(startedFor({ plan, table: partitions })).toEqual([])
   })
 
@@ -605,6 +644,7 @@ describe("the plan of a run", () => {
       "journeys-third",
       "prove",
       "verify",
+      "verify-access",
       "verify-others",
       "fold",
       "fold-second",
@@ -728,8 +768,8 @@ describe("the plan of a run", () => {
       table: partitions
     })
     const lines = planLines({ plan, table: partitions })
-    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 42 of 44 partitions allocated"))
-    expect(lines).toHaveLength(45)
+    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 43 of 45 partitions allocated"))
+    expect(lines).toHaveLength(46)
     expect(lines).toContain(
       "  left out  Preview [preview]: a merge_group event does not start it: it starts on a pull request alone"
     )
@@ -846,7 +886,10 @@ describe("the jobs of the workflow", () => {
           "journeys-third"
         ]
       ],
-      ["model", ["prove", "verify", "verify-others", "fold", "fold-second", "mutants", "mutants-catalog"]],
+      [
+        "model",
+        ["prove", "verify", "verify-access", "verify-others", "fold", "fold-second", "mutants", "mutants-catalog"]
+      ],
       ["reason", ["reason"]]
     ])
   })
@@ -875,6 +918,7 @@ describe("the jobs of the workflow", () => {
       ["slow-app-fourth"]
     ])
     expect(A.map(rowsOf({ plan: all, job: "model" }), (row) => row.partitions)).toEqual([
+      ["verify-access"],
       ["verify-others", "prove"],
       ["verify"],
       ["fold"],
@@ -894,8 +938,8 @@ describe("the jobs of the workflow", () => {
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Thirty-five runners for forty-one partitions.
-    expect(runners).toHaveLength(35)
+    // Thirty-six runners for forty-two partitions.
+    expect(runners).toHaveLength(36)
   })
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
@@ -944,7 +988,7 @@ describe("the jobs of the workflow", () => {
     // The search of the catalog's model runs alone, even under a ceiling with room for every check of the models.
     const model = matrixFor({ plan: all, table: partitions, job: "model", ceiling: 1034 })
     expect(A.map(model, (row) => row.partitions)).toEqual([
-      ["verify-others", "prove"],
+      ["verify-access", "verify-others", "prove"],
       ["verify"],
       ["fold"],
       ["fold-second"],
@@ -1433,7 +1477,7 @@ describe("packing by weight", () => {
         partition.id
       ).toEqual([expect.objectContaining({ partitions: [partition.id] })])
     }
-    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(44)
+    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(45)
   })
 
   it("packs short work together up to the ceiling, and apart past it", () => {
@@ -1513,7 +1557,7 @@ describe("pull request marks and summary from the plan", () => {
   it("renders a Markdown summary naming marks, plan first-stage laws, and left-out partitions", () => {
     const plan = planFor({ event: "pull_request", change: changeOf(["goals/x/PLAN.md"]), table: partitions })
     const markdown = planSummaryMarkdown({ plan, table: partitions, lawsInPlan: true })
-    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 44 partitions allocated")
+    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 45 partitions allocated")
     expect(markdown).toContain("Marks: `lane:documents`")
     expect(markdown).toContain("| The root laws (`laws-root`) | plan (first stage) |")
     expect(markdown).toContain("### Left out")

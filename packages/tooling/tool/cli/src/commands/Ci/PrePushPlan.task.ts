@@ -476,7 +476,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     slow: A.some(slowPartitions, runs),
     reviewers: A.some(["two-reviewers", "journeys-second", "journeys-third"] as const, runs),
     prove: runs("prove"),
-    verify: A.some(["verify", "verify-others"] as const, runs),
+    verify: A.some(["verify", "verify-access", "verify-others"] as const, runs),
     fold: A.some(["fold", "fold-second", "mutants", "mutants-catalog"] as const, runs),
     reason: runs("reason"),
     fallow: A.some(["fallow-audit", "similar-code-review"] as const, runs),

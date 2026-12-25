@@ -1,13 +1,20 @@
 name: Proofs, every night
 
-# Every proof of the review's model, the search of the whole model, the property that holds it against the review
-# region, every mutant of it, and more walks over it on a new seed, and every mutant of the usage model and of the
-# packages with no proof, again with nothing replayed, once a night and on request. The jobs in ci.yml replay each
-# result until what it reads changes, and run only a sample of each model's mutants; these jobs do not, so what
-# changed under them (the runner's image, a solver that answers otherwise) shows here. Seven jobs: the proofs, the
-# search and the fold; the walks; the review's mutants but the slow one (four shards); the slow one alone; the access
-# model's mutants (two shards); the usage model's mutants; the mutants of the packages with no proof (the contracts and
-# the review). On main, a failure of any
+# What ci.yml's own night on main does not run: more walks over the review's whole model on a new seed, and every
+# mutant of it, of the access and usage models and of the packages with no proof, once a night and on request. ci.yml's
+# night runs the rest with nothing replayed: every proof, Verify's search, the property that holds the model against
+# the review region, and a sample of each model's mutants. Seven jobs: the walks (in two halves); the review's mutants
+# but the slow one (in parts); the slow one alone; the access model's mutants (in parts); the usage model's mutants;
+# the mutants of the packages with no proof (the contracts, Knowledge's domain and the review, in parts); and a part of
+# every package's mutants with every file run.
+#
+# Every mutant is judged on its recorded evidence first (`--judge evidence-first`): the proof that names the rule
+# holding it, or the story file on record as failing. One that evidence no longer holds, or with none on record, runs
+# every file in the same job, once the unchanged copy has passed them. What the evidence cannot show, a mutant that
+# also stops an unrelated test file from loading, is the last job's to find. Parts are dealt by the seconds on record
+# in each package's mutants file (packages/catalog/domain/mutants/README.md, "What it costs").
+#
+# On main, a failure of any
 # of them opens one issue, or adds a comment to it while it is open (`bun run beep ci nightly-failed`, through
 # `gh api`; each job installs first, so the step can run). GitHub turns a schedule off, without a word, after 60 days
 # in which a public repository had no commit: turn it on again from the Actions tab, or with `gh workflow enable`.
@@ -18,54 +25,25 @@ permissions:
   contents: read
 
 jobs:
-  proofs:
-    name: The proofs, the search and the fold, nothing replayed
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 80
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
-      # The step has its own limit, shorter than the job's: a step that runs out of time fails, and the step below
-      # then opens the issue; a job that runs out of time is cancelled, and nothing after it runs.
-      - name: Prove, search and fold, nothing replayed
-        timeout-minutes: 60
-        run: bunx turbo run prove verify fold fold:second --force --concurrency=2 --summarize
-      # The model's tests with the longest properties at today's counts, nothing replayed: a pull request runs them
-      # fewer times (`PROPERTY_RUNS=short`, vitest.shared.ts); here the variable is unset, as on a push to main.
-      - name: The model's properties at today's counts, nothing replayed
-        timeout-minutes: 15
-        run: bunx turbo run test --filter=@inventory/catalog-domain --force --summarize
-      - name: Install GitHub CLI for failure reporting
-        if: failure() && github.ref == 'refs/heads/main'
-        uses: ./.github/actions/setup-fleet-tools
-        with:
-          gh: "true"
-      - name: Open the issue, or add to it
-        if: failure() && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bun run beep ci nightly-failed "The nightly run of the model's proofs and search failed"
-
-  # More walks over the whole model (packages/catalog/domain/test/Catalog.explore.test.ts): the rules over every import,
-  # row and group at once, searched again at three commands deep and then on 5,000 walks from a seed taken from the
-  # day, which the test prints: a failing night is run again with `EXPLORE_SEED=<that number>`. It is a search, never a
-  # proof. Measured on a busy workstation: 364 s. At half that speed here about twelve minutes; not measured on this
-  # runner. The test's own limit is 90 minutes, under the step's, so a run out of time fails and opens the issue.
+  # More walks over the whole model, in two halves with a runner each, as the search runs on one core. The first
+  # (packages/catalog/domain/test/Catalog.explore.test.ts) searches the rules over every import, row and group at once
+  # again at three commands deep and requires every command to be reached. The second (CatalogWalks.explore.test.ts)
+  # takes 5,000 walks from a seed taken from the day, which each half prints: a failing night is run again with
+  # `EXPLORE_SEED=<that number>`. It is a search, never a proof. The tests' own limit is ten minutes, under the step's,
+  # so a run out of time fails and opens the issue.
   explore:
-    name: More walks over the whole model, a new seed each night
+    name: More walks over the whole model, a new seed each night (${{ matrix.half }})
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - half: every short sequence
+            file: test/Catalog.explore.test.ts
+          - half: the walks
+            file: test/CatalogWalks.explore.test.ts
     permissions:
       contents: read
       issues: write
@@ -78,9 +56,9 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: Walk the model
-        timeout-minutes: 70
-        run: bunx turbo run explore --filter=@inventory/catalog-domain --summarize
+      - name: Search one half
+        timeout-minutes: 15
+        run: bunx turbo run explore --filter=@inventory/catalog-domain --summarize -- ${{ matrix.file }}
       - name: Install GitHub CLI for failure reporting
         if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
@@ -91,21 +69,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          bun run beep ci nightly-failed "The nightly walks over the model (explore) failed: a rule was broken by a sequence its log gives as a story's steps, with the seed, or it ran out of time"
+          bun run beep ci nightly-failed "The nightly walks over the model (explore, ${{ matrix.half }}) failed: a rule was broken by a sequence its log gives as a story's steps, with the seed, or it ran out of time"
 
-  # Every mutant of the model but the slow one (packages/catalog/domain/mutants/README.md): 335 changes, each run
-  # against its proof and the story files its mutants file names, by the repository's own runner
-  # (`beep-cli mutants`, the package's `mutants` script), split round-robin into four shards (~84 mutants per shard)
-  # so every runner finishes well within the 70-minute step limit and 80-minute fleet job ceiling.
+  # Every mutant of the model but the slow one, by the repository's own runner (`beep-cli mutants`, the package's
+  # `mutants` script). The list of parts is the one place their number is written: the runner is told the total the
+  # matrix has, and every mutant is in one part of it. To change it, change the list.
   mutants:
-    name: Every mutant of the model but the slow one (${{ matrix.shard }}), nothing replayed
+    name: Every mutant of the model but the slow one (${{ matrix.part }}/${{ strategy.job-total }}), nothing replayed
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/4", "2/4", "3/4", "4/4"]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
     permissions:
       contents: read
       issues: write
@@ -118,12 +95,16 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: Run every mutant but the slow one, nothing replayed
-        timeout-minutes: 70
+      - name: Run a part of the mutants but the slow one, nothing replayed
+        timeout-minutes: 30
         # The model's package only: the flags after `--` are its runner's, and turbo hands them to every package with a
         # `mutants` script. `@inventory/patches` has one of its own (the prover patch's wrong readings), which refuses
-        # them, and its failure stopped this run every night from 2026-11-23 to 2026-11-25 (issue 7).
-        run: bunx turbo run mutants --filter=@inventory/catalog-domain --force --summarize -- --jobs 4 --except row-open --shard ${{ matrix.shard }}
+        # them. A run is stopped after ten minutes (`--timeout`), in time for its mutant to be judged again on every
+        # file and named before the step's own limit, and turbo prints each line as it comes, so a step that is
+        # stopped still shows how far it got.
+        run: >-
+          bunx turbo run mutants --filter=@inventory/catalog-domain --force --summarize --log-order=stream
+          -- --jobs 4 --timeout 600 --except group-groupdecided-patch --judge evidence-first --shard ${{ matrix.part }}/${{ strategy.job-total }}
       - name: Install GitHub CLI for failure reporting
         if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
@@ -133,20 +114,19 @@ jobs:
         if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bun run beep ci nightly-failed "The nightly run of the model's mutants (shard ${{ matrix.shard }}) failed"
+        run: bun run beep ci nightly-failed "The nightly run of the model's mutants (part ${{ matrix.part }}/${{ strategy.job-total }}) failed"
 
-  # Every mutant of the access model (packages/access/domain/mutants/README.md): 108 changes (63 backed by its four
-  # Alchemy proof files plus 45 story mutants), split round-robin into two shards (~54 mutants per shard) in its own
-  # job so proof-backed mutants never crowd the story-only job.
+  # Every mutant of the access model (packages/access/domain/mutants/README.md), in a job of its own so mutants a proof
+  # judges never crowd the story-only job.
   access-mutants:
-    name: Every mutant of the access model (${{ matrix.shard }}), nothing replayed
+    name: Every mutant of the access model (${{ matrix.part }}/${{ strategy.job-total }}), nothing replayed
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/2", "2/2"]
+        part: [1, 2]
     permissions:
       contents: read
       issues: write
@@ -159,9 +139,11 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: Run every mutant of the access model, nothing replayed
-        timeout-minutes: 70
-        run: bunx turbo run mutants --filter=@inventory/access-domain --force --summarize -- --jobs 4 --shard ${{ matrix.shard }}
+      - name: Run a part of the access model's mutants, nothing replayed
+        timeout-minutes: 30
+        run: >-
+          bunx turbo run mutants --filter=@inventory/access-domain --force --summarize --log-order=stream
+          -- --jobs 4 --timeout 600 --judge evidence-first --shard ${{ matrix.part }}/${{ strategy.job-total }}
       - name: Install GitHub CLI for failure reporting
         if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
@@ -171,13 +153,11 @@ jobs:
         if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bun run beep ci nightly-failed "The nightly run of the access model's mutants (shard ${{ matrix.shard }}) failed"
+        run: bun run beep ci nightly-failed "The nightly run of the access model's mutants (part ${{ matrix.part }}/${{ strategy.job-total }}) failed"
 
-  # Every mutant of the usage model (packages/usage/domain/mutants/mutants.json): 39 changes to the allowance's
-  # `decide` and `evolve`, its view's fold and `validate`, and `leftOn` and `dayOf`, each run against the allowance's
-  # proof and the three test files its mutants file names, by the same runner. Measured on a busy workstation, six at
-  # a time: 16 s of wall time, each mutant about 2 s. Not measured on this runner. A job of its own, so a failure here
-  # and one of the review's model are told apart, and neither stops the other.
+  # Every mutant of the usage model (packages/usage/domain/mutants/mutants.json): changes to the allowance's `decide`
+  # and `evolve`, its view's fold and `validate`, and `leftOn` and `dayOf`. A job of its own, so a failure here and one
+  # of the review's model are told apart, and neither stops the other.
   usage-mutants:
     name: Every mutant of the usage model, nothing replayed
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
@@ -198,7 +178,9 @@ jobs:
       - name: Run every mutant of the usage model, nothing replayed
         timeout-minutes: 20
         # The usage model's package only, as above: the flags after `--` are its runner's.
-        run: bunx turbo run mutants --filter=@inventory/usage-domain --force --summarize -- --jobs 4
+        run: >-
+          bunx turbo run mutants --filter=@inventory/usage-domain --force --summarize --log-order=stream
+          -- --jobs 4 --timeout 480 --judge evidence-first
       - name: Install GitHub CLI for failure reporting
         if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
@@ -211,12 +193,17 @@ jobs:
         run: bun run beep ci nightly-failed "The nightly run of the usage model's mutants failed"
 
   # The four contracts, Knowledge domain and review region use stories alone to catch mutations.
-  # Run one package at a time so the four workers inside it can use all four cores.
+  # Run one package at a time so the four workers inside it can use all four cores. Each package is cut in as many
+  # parts as there are jobs; a part of a small one can be empty, and says so.
   story-mutants:
-    name: Every story-only mutant, nothing replayed
+    name: Every story-only mutant (${{ matrix.part }}/${{ strategy.job-total }}), nothing replayed
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     permissions:
       contents: read
       issues: write
@@ -229,15 +216,16 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: Run every story-only mutant, nothing replayed
+      - name: Run a part of the story-only mutants, nothing replayed
         timeout-minutes: 30
-        # Each package by name; one without a `mutants` script is passed over. The flags after `--` are the runner's.
+        # Each package by name; one without a `mutants` script is passed over. A package that fails stops none of the
+        # packages after it. The flags after `--` are the runner's.
         run: >-
-          bunx turbo run mutants --force --concurrency=1 --summarize
+          bunx turbo run mutants --force --continue=dependencies-successful --concurrency=1 --summarize --log-order=stream
           --filter=@inventory/catalog-contract --filter=@inventory/usage-contract
           --filter=@inventory/access-contract --filter=@inventory/review
           --filter=@inventory/knowledge-contract --filter=@inventory/knowledge-domain
-          -- --jobs 4
+          -- --jobs 4 --timeout 600 --judge evidence-first --shard ${{ matrix.part }}/${{ strategy.job-total }}
       - name: Install GitHub CLI for failure reporting
         if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
@@ -247,21 +235,19 @@ jobs:
         if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bun run beep ci nightly-failed "The nightly run of the story-only mutants failed"
+        run: bun run beep ci nightly-failed "The nightly run of the story-only mutants (part ${{ matrix.part }}/${{ strategy.job-total }}) failed"
 
-  # The slow mutant, alone: `row-open` (the check that the import is open, removed from DecideRow) has the prover
-  # confirm five broken rules, 1,531 s by itself on the workstation. Run with the other mutants it shares four cores
-  # with three of them, and a run that only ran out of time would fail the whole job with nothing known of the
-  # rest. Here it has the runner to itself and its own limits: the proof test's, made 100 minutes in the runner's
-  # copy only (`--proof-limit`; the test file keeps its 50, which the proofs' jobs are sized for), the runner's for
-  # one run (110) and the step's (130). At half the workstation's speed it would take about 51 minutes; not measured on
-  # this runner. When this job fails, the model's mutants above are not in question: its log says whether the mutant
-  # was not held, or ran out of time, in which case nothing is known of it and the limits are what to look at.
+  # The slow mutant, alone: with `group-groupdecided-patch` (a field of GroupDecided given a wrong value) the group
+  # decision's proof takes minutes, many times any other mutant's, so in a part it would hold a runner long after the
+  # rest of the part had ended. Here it has the runner to itself. The proof's own limit is made shorter in the
+  # runner's copy only (`--proof-limit`; the test file keeps its own, which the proofs' jobs are sized for), below the
+  # runner's for one run and the step's, so that running out of time fails this job with a result that says so. The
+  # model's mutants above are not in question then.
   slow-mutant:
     name: The slow mutant of the model, alone
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 40
     permissions:
       contents: read
       issues: write
@@ -278,8 +264,10 @@ jobs:
       # holds the repository's patches, or the mutant would be proved against the library as published.
       - run: bun run beep patches installed
       - name: Run the slow mutant
-        timeout-minutes: 70
-        run: bun run beep mutants packages/catalog/domain --only row-open --jobs 1 --nice 0 --proof-limit 3600 --timeout 4200
+        timeout-minutes: 30
+        run: >-
+          bun run beep mutants packages/catalog/domain --only group-groupdecided-patch --judge evidence-first
+          --jobs 1 --nice 0 --proof-limit 720 --timeout 780
       - name: Install GitHub CLI for failure reporting
         if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
@@ -290,11 +278,65 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          bun run beep ci nightly-failed "The nightly run of the model's slow mutant (row-open) failed: not held, or out of time (its log says which)"
+          bun run beep ci nightly-failed "The nightly run of the model's slow mutant (group-groupdecided-patch) failed: not held, or out of time (its log says which)"
+
+  # A part of every package's mutants with every file run, the next part each night: what a mutant does to a test file
+  # that is not on its record shows here and nowhere else. The runner takes the night's part and prints which it is and
+  # its mutants; `--turn <index>/<total>` runs one again. A night GitHub never starts is not made up: its part waits for
+  # the next round. A model's turns are the nights one round of it takes. Its failure has an issue of its own, which a
+  # green night does not close: the next night runs other mutants.
+  full-mutants:
+    name: A part of ${{ matrix.whose }} mutants with every file run
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - whose: the review model's
+            turns: 55
+            packages: --filter=@inventory/catalog-domain
+          - whose: every other package's
+            turns: 12
+            packages: >-
+              --filter=@inventory/access-domain --filter=@inventory/usage-domain
+              --filter=@inventory/catalog-contract --filter=@inventory/usage-contract
+              --filter=@inventory/access-contract --filter=@inventory/review
+              --filter=@inventory/knowledge-contract --filter=@inventory/knowledge-domain
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      # A package that fails stops none of the packages after it: a turn that did not run waits a whole round.
+      - name: Run tonight's part with every file, nothing replayed
+        timeout-minutes: 30
+        run: >-
+          bunx turbo run mutants --force --continue=dependencies-successful --concurrency=1 --summarize
+          --log-order=stream ${{ matrix.packages }} -- --jobs 4 --timeout 1200 --turn ${{ matrix.turns }}
+      - name: Install GitHub CLI for failure reporting
+        if: failure() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/setup-fleet-tools
+        with:
+          gh: "true"
+      - name: Open the issue, or add to it
+        if: failure() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bun run beep ci nightly-failed --rotation "The nightly run of a part of ${{ matrix.whose }} mutants with every file failed. Its log says which turn; close this once that turn passes (--turn <index>/<total>). Running this job again on a later night takes that night's turn, not this one"
 
   recovery:
     name: Record a passing night of proofs
-    needs: [proofs, explore, mutants, access-mutants, usage-mutants, story-mutants, slow-mutant]
+    needs: [explore, mutants, access-mutants, usage-mutants, story-mutants, slow-mutant, full-mutants]
     if: ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

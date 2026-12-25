@@ -12,7 +12,7 @@ The [specification](SPEC.md) gives acceptance. Status is one of `todo`, `doing`,
 | --- | --- | --- | --- |
 | 1 | Where each long job's time goes, with a prototype timed for each task that is over the ceiling by itself, and the choices that are Benjamin's | nothing | done |
 | 2 | The first stage, in the pull requests below | 1 | doing |
-| 3 | The nightly and weekly jobs, with main checked once a night | 2 | todo |
+| 3 | The nightly and weekly jobs, with main checked once a night | 2 | doing |
 | 4 | The verdict: the census over the ceiling for both stages | 2 and 3 | todo |
 
 Step 2's pull requests land one after another, none stacked on another:

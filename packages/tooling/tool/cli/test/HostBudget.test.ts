@@ -16,6 +16,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -467,10 +468,10 @@ describe("host slots", () => {
         expect(remains).toBe(false)
         const before = yield* fs.stat(file)
         yield* TestClock.adjust("5 minutes")
-        const after = yield* fs.stat(file)
-        expect(after.birthtime).toEqual(before.birthtime)
         const now = yield* DateTime.nowAsDate
-        expect(after.mtime).toEqual(O.some(now))
+        // The refresh writes to the disk, and the test's clock does not wait for that: the file is read until it has.
+        const after = yield* Effect.repeat(fs.stat(file), { until: ({ mtime }) => Eq.equals(mtime, O.some(now)) })
+        expect(after.birthtime).toEqual(before.birthtime)
       })
     )
   )

@@ -59,7 +59,8 @@
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "Allowance: a viewer of another organization asking for the suggestions' call is told the role first, as the catalog asks",
         "UsageApi: a viewer is refused the suggestions' call NotPermitted, with the role it needs"
-      ]
+      ],
+      "seconds": 10.5
     },
     {
       "key": "takecall-viewer-purpose",
@@ -74,8 +75,10 @@
       "trialRules": [],
       "trialStories": [
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
-        "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
-      ]
+        "UsageApi: a member reads their organization's count after a call is taken, a viewer included",
+        "UsageApi: an admin reads their organization's closed days; its editor and viewer are refused Forbidden, needing the admin role"
+      ],
+      "seconds": 4.8
     },
     {
       "key": "takecall-notpermitted-required",
@@ -89,10 +92,12 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
+        "Allowance: a full day still checks the role and organization before its quota",
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "Allowance: a viewer of another organization asking for the suggestions' call is told the role first, as the catalog asks",
         "UsageApi: a viewer is refused the suggestions' call NotPermitted, with the role it needs"
-      ]
+      ],
+      "seconds": 4.6
     },
     {
       "key": "takecall-otherorg",
@@ -108,7 +113,8 @@
       "trialStories": [
         "Allowance: a member of another organization is refused a call from this one, and nothing is counted",
         "UsageApi: a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count"
-      ]
+      ],
+      "seconds": 10.3
     },
     {
       "key": "takecall-order",
@@ -123,7 +129,8 @@
       "trialRules": [],
       "trialStories": [
         "Allowance: a viewer of another organization asking for the suggestions' call is told the role first, as the catalog asks"
-      ]
+      ],
+      "seconds": 4.8
     },
     {
       "key": "takecall-limit",
@@ -138,7 +145,8 @@
       "trialRules": ["NeverMoreThanFortyInADay"],
       "trialStories": [
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing"
-      ]
+      ],
+      "seconds": 8.9
     },
     {
       "key": "takecall-limit-bound",
@@ -153,7 +161,8 @@
       "trialRules": ["NeverMoreThanFortyInADay"],
       "trialStories": [
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing"
-      ]
+      ],
+      "seconds": 8.8
     },
     {
       "key": "takecall-dayusedup-day",
@@ -167,8 +176,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
+        "Allowance: a clock behind the stored day uses that day's remaining calls and names it on refusal",
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing"
-      ]
+      ],
+      "seconds": 4.9
     },
     {
       "key": "takecall-rollover",
@@ -182,9 +193,17 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
+        "Allowance: forgetting Prairie clears its open and closed days and leaves Harbor in the daily job",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
-        "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
-      ]
+        "Allowance: replays legacy epoch-day JSON and preserves the wire for the next count",
+        "AllowanceDays: the first call of a later day, before any CloseDay, closes the day before it once and counts 1, and a late CloseDay records nothing",
+        "AllowanceDays: the history keeps the last 90 closed days: as the 91st closes, the oldest leaves it",
+        "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC",
+        "UsageApi: an admin reads their organization's closed days; its editor and viewer are refused Forbidden, needing the admin role",
+        "UsageApi: another organization's closed days never show: its admin is refused AllowanceNotFound, and reads only their own",
+        "UsageApi: stamps a call on the next UTC day when the test clock crosses midnight"
+      ],
+      "seconds": 4.7
     },
     {
       "key": "takecall-rollover-fresh",
@@ -199,14 +218,27 @@
       "trialRules": [],
       "trialStories": [
         "Allowance: a call is taken: it counts one against today and keeps who asked and for what",
-        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
-        "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
+        "Allowance: a full day still checks the role and organization before its quota",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
+        "Allowance: an administrator takes the table assistant's and the suggestions' calls for their own organization",
+        "Allowance: forgetting Prairie clears its open and closed days and leaves Harbor in the daily job",
+        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
+        "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
+        "AllowanceDays: a CloseDay for a day still running records nothing, and the day counts on",
+        "AllowanceDays: past midnight UTC CloseDay records the day's count once, and a second CloseDay records nothing",
+        "AllowanceDays: the first call of a later day, before any CloseDay, closes the day before it once and counts 1, and a late CloseDay records nothing",
+        "AllowanceDays: the history keeps the last 90 closed days: as the 91st closes, the oldest leaves it",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC",
+        "UsageApi: a Prairie watch receives Prairie updates after a Harbor call has been projected",
+        "UsageApi: a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count",
         "UsageApi: a member reads their organization's count after a call is taken, a viewer included",
-        "UsageApi: a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count"
-      ]
+        "UsageApi: a member removed while watching receives nothing more: the watch ends AllowanceNotFound at the next change",
+        "UsageApi: an admin reads their organization's closed days; its editor and viewer are refused Forbidden, needing the admin role",
+        "UsageApi: another organization's closed days never show: its admin is refused AllowanceNotFound, and reads only their own",
+        "UsageApi: stamps a call on the next UTC day when the test clock crosses midnight"
+      ],
+      "seconds": 3.7
     },
     {
       "key": "takecall-rollover-sameday",
@@ -221,7 +253,8 @@
       "trialRules": ["NeverMoreThanFortyInADay"],
       "trialStories": [
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing"
-      ]
+      ],
+      "seconds": 10.3
     },
     {
       "key": "takecall-rollover-backward",
@@ -234,7 +267,8 @@
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["ADayChangesOnlyForward"],
-      "trialStories": []
+      "trialStories": [],
+      "seconds": 9.5
     },
     {
       "key": "takecall-first-calltaken-organization",
@@ -250,12 +284,21 @@
       "trialRules": [],
       "trialStories": [
         "Allowance: a call is taken: it counts one against today and keeps who asked and for what",
-        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
-        "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
+        "Allowance: a full day still checks the role and organization before its quota",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
+        "Allowance: an administrator takes the table assistant's and the suggestions' calls for their own organization",
+        "Allowance: forgetting Prairie clears its open and closed days and leaves Harbor in the daily job",
+        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
+        "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
+        "Allowance: replays legacy epoch-day JSON and preserves the wire for the next count",
+        "AllowanceDays: a CloseDay for a day still running records nothing, and the day counts on",
+        "AllowanceDays: past midnight UTC CloseDay records the day's count once, and a second CloseDay records nothing",
+        "AllowanceDays: the first call of a later day, before any CloseDay, closes the day before it once and counts 1, and a late CloseDay records nothing",
+        "AllowanceDays: the history keeps the last 90 closed days: as the 91st closes, the oldest leaves it",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
-      ]
+      ],
+      "seconds": 3.8
     },
     {
       "key": "takecall-first-calltaken-day",
@@ -271,12 +314,25 @@
       "trialRules": [],
       "trialStories": [
         "Allowance: a call is taken: it counts one against today and keeps who asked and for what",
-        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
-        "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
+        "Allowance: a full day still checks the role and organization before its quota",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
-        "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
-      ]
+        "Allowance: an administrator takes the table assistant's and the suggestions' calls for their own organization",
+        "Allowance: forgetting Prairie clears its open and closed days and leaves Harbor in the daily job",
+        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
+        "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
+        "Allowance: replays legacy epoch-day JSON and preserves the wire for the next count",
+        "AllowanceDays: a CloseDay for a day still running records nothing, and the day counts on",
+        "AllowanceDays: past midnight UTC CloseDay records the day's count once, and a second CloseDay records nothing",
+        "AllowanceDays: the first call of a later day, before any CloseDay, closes the day before it once and counts 1, and a late CloseDay records nothing",
+        "AllowanceDays: the history keeps the last 90 closed days: as the 91st closes, the oldest leaves it",
+        "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC",
+        "UsageApi: a Prairie watch receives Prairie updates after a Harbor call has been projected",
+        "UsageApi: an admin reads their organization's closed days; its editor and viewer are refused Forbidden, needing the admin role",
+        "UsageApi: another organization's closed days never show: its admin is refused AllowanceNotFound, and reads only their own",
+        "UsageApi: stamps a call on the next UTC day when the test clock crosses midnight"
+      ],
+      "seconds": 4
     },
     {
       "key": "takecall-first-calltaken-by",
@@ -297,7 +353,8 @@
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC"
-      ]
+      ],
+      "seconds": 11.6
     },
     {
       "key": "takecall-first-calltaken-purpose",
@@ -316,7 +373,8 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched"
-      ]
+      ],
+      "seconds": 9.1
     },
     {
       "key": "takecall-first-nothing",
@@ -332,13 +390,27 @@
       "trialRules": [],
       "trialStories": [
         "Allowance: a call is taken: it counts one against today and keeps who asked and for what",
-        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
-        "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
+        "Allowance: a full day still checks the role and organization before its quota",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
+        "Allowance: an administrator takes the table assistant's and the suggestions' calls for their own organization",
+        "Allowance: forgetting Prairie clears its open and closed days and leaves Harbor in the daily job",
+        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
+        "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
+        "Allowance: replays legacy epoch-day JSON and preserves the wire for the next count",
+        "AllowanceDays: a CloseDay for a day still running records nothing, and the day counts on",
+        "AllowanceDays: past midnight UTC CloseDay records the day's count once, and a second CloseDay records nothing",
+        "AllowanceDays: the first call of a later day, before any CloseDay, closes the day before it once and counts 1, and a late CloseDay records nothing",
+        "AllowanceDays: the history keeps the last 90 closed days: as the 91st closes, the oldest leaves it",
         "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC",
-        "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
-      ]
+        "UsageApi: a Prairie watch receives Prairie updates after a Harbor call has been projected",
+        "UsageApi: a member reads their organization's count after a call is taken, a viewer included",
+        "UsageApi: a member removed while watching receives nothing more: the watch ends AllowanceNotFound at the next change",
+        "UsageApi: an admin reads their organization's closed days; its editor and viewer are refused Forbidden, needing the admin role",
+        "UsageApi: another organization's closed days never show: its admin is refused AllowanceNotFound, and reads only their own",
+        "UsageApi: stamps a call on the next UTC day when the test clock crosses midnight"
+      ],
+      "seconds": 4.1
     },
     {
       "key": "takecall-next-calltaken-organization",
@@ -352,10 +424,20 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
+        "Allowance: a call stored for the model check still counts against its day",
+        "Allowance: a clock behind the stored day uses that day's remaining calls and names it on refusal",
+        "Allowance: a full day still checks the role and organization before its quota",
+        "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
+        "Allowance: an administrator takes the table assistant's and the suggestions' calls for their own organization",
+        "Allowance: forgetting Prairie clears its open and closed days and leaves Harbor in the daily job",
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
-        "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched"
-      ]
+        "Allowance: replays legacy epoch-day JSON and preserves the wire for the next count",
+        "AllowanceDays: a CloseDay for a day still running records nothing, and the day counts on",
+        "AllowanceDays: past midnight UTC CloseDay records the day's count once, and a second CloseDay records nothing",
+        "AllowanceDays: the first call of a later day, before any CloseDay, closes the day before it once and counts 1, and a late CloseDay records nothing"
+      ],
+      "seconds": 4.1
     },
     {
       "key": "takecall-next-calltaken-day",
@@ -368,7 +450,8 @@
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["ADayChangesOnlyForward"],
-      "trialStories": []
+      "trialStories": [],
+      "seconds": 10.4
     },
     {
       "key": "takecall-next-calltaken-by",
@@ -385,7 +468,8 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched"
-      ]
+      ],
+      "seconds": 10.2
     },
     {
       "key": "takecall-next-calltaken-purpose",
@@ -402,7 +486,8 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched"
-      ]
+      ],
+      "seconds": 8.9
     },
     {
       "key": "takecall-next-nothing",
@@ -416,11 +501,24 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
+        "Allowance: a call stored for the model check still counts against its day",
+        "Allowance: a clock behind the stored day uses that day's remaining calls and names it on refusal",
+        "Allowance: a full day still checks the role and organization before its quota",
+        "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
+        "Allowance: an administrator takes the table assistant's and the suggestions' calls for their own organization",
+        "Allowance: forgetting Prairie clears its open and closed days and leaves Harbor in the daily job",
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
-        "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
-      ]
+        "Allowance: replays legacy epoch-day JSON and preserves the wire for the next count",
+        "AllowanceDays: a CloseDay for a day still running records nothing, and the day counts on",
+        "AllowanceDays: past midnight UTC CloseDay records the day's count once, and a second CloseDay records nothing",
+        "AllowanceDays: the first call of a later day, before any CloseDay, closes the day before it once and counts 1, and a late CloseDay records nothing",
+        "UsageApi: a member reads their organization's count after a call is taken, a viewer included",
+        "UsageApi: a member removed while watching receives nothing more: the watch ends AllowanceNotFound at the next change",
+        "UsageApi: an admin reads their organization's closed days; its editor and viewer are refused Forbidden, needing the admin role",
+        "UsageApi: another organization's closed days never show: its admin is refused AllowanceNotFound, and reads only their own"
+      ],
+      "seconds": 4.2
     },
     {
       "key": "evolve-sameday",
@@ -435,7 +533,8 @@
       "trialRules": ["NeverMoreThanFortyInADay"],
       "trialStories": [
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day"
-      ]
+      ],
+      "seconds": 9.8
     },
     {
       "key": "evolve-sameday-taken",
@@ -452,7 +551,8 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched"
-      ]
+      ],
+      "seconds": 9.3
     },
     {
       "key": "evolve-sameday-organization",
@@ -466,7 +566,8 @@
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["AnAllowanceNeverChangesOrganization"],
-      "trialStories": []
+      "trialStories": [],
+      "seconds": 8.7
     },
     {
       "key": "evolve-fresh-taken",
@@ -485,7 +586,8 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a full day still checks the role and organization before its quota"
-      ]
+      ],
+      "seconds": 9.2
     },
     {
       "key": "evolve-newday-taken",
@@ -503,7 +605,8 @@
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched"
-      ]
+      ],
+      "seconds": 9
     },
     {
       "key": "evolve-newday-day",
@@ -514,15 +617,15 @@
       "old": "day: e.day",
       "new": "day: DateTime.add(e.day, { days: 1 })",
       "proof": "test/Allowance.prove.test.ts",
-      "expect": "Story",
-      "trialRules": [],
+      "expect": "Rule",
+      "trialRules": ["ANewDayStartsAtOne"],
       "trialStories": [
-        "Allowance: a call is taken: it counts one against today and keeps who asked and for what",
-        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
-        "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
-      ]
+        "Allowance: reopens a closed day with one more call when the recorded call names that same day",
+        "AllowanceDays: the first call of a later day, before any CloseDay, closes the day before it once and counts 1, and a late CloseDay records nothing",
+        "AllowanceDays: the history keeps the last 90 closed days: as the 91st closes, the oldest leaves it"
+      ],
+      "seconds": 9.5
     },
     {
       "key": "evolve-newday-organization",
@@ -535,7 +638,8 @@
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["AnAllowanceNeverChangesOrganization"],
-      "trialStories": []
+      "trialStories": [],
+      "seconds": 9.1
     },
     {
       "key": "view-sameday",
@@ -551,11 +655,19 @@
       "trialRules": [],
       "trialStories": [
         "Allowance: a call is taken: it counts one against today and keeps who asked and for what",
+        "Allowance: a call stored for the model check still counts against its day",
+        "Allowance: a full day still checks the role and organization before its quota",
+        "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
+        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
+        "Allowance: an administrator takes the table assistant's and the suggestions' calls for their own organization",
+        "Allowance: forgetting Prairie clears its open and closed days and leaves Harbor in the daily job",
         "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
-        "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's"
-      ]
+        "Allowance: replays legacy epoch-day JSON and preserves the wire for the next count",
+        "UsageApi: a Prairie watch receives Prairie updates after a Harbor call has been projected",
+        "UsageApi: stamps a call on the next UTC day when the test clock crosses midnight"
+      ],
+      "seconds": 5.2
     },
     {
       "key": "view-sameday-taken",
@@ -570,10 +682,18 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
+        "Allowance: a call stored for the model check still counts against its day",
+        "Allowance: a full day still checks the role and organization before its quota",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
-        "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
-      ]
+        "Allowance: an administrator takes the table assistant's and the suggestions' calls for their own organization",
+        "Allowance: forgetting Prairie clears its open and closed days and leaves Harbor in the daily job",
+        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
+        "Allowance: replays legacy epoch-day JSON and preserves the wire for the next count",
+        "UsageApi: a Prairie watch receives Prairie updates after a Harbor call has been projected",
+        "UsageApi: a member reads their organization's count after a call is taken, a viewer included",
+        "UsageApi: a member removed while watching receives nothing more: the watch ends AllowanceNotFound at the next change"
+      ],
+      "seconds": 3.2
     },
     {
       "key": "view-newday-taken",
@@ -589,12 +709,19 @@
       "trialRules": [],
       "trialStories": [
         "Allowance: a call is taken: it counts one against today and keeps who asked and for what",
-        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
-        "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
+        "Allowance: a call stored for the model check still counts against its day",
+        "Allowance: a full day still checks the role and organization before its quota",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
-        "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
-      ]
+        "Allowance: an administrator takes the table assistant's and the suggestions' calls for their own organization",
+        "Allowance: forgetting Prairie clears its open and closed days and leaves Harbor in the daily job",
+        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
+        "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
+        "Allowance: replays legacy epoch-day JSON and preserves the wire for the next count",
+        "UsageApi: a Prairie watch receives Prairie updates after a Harbor call has been projected",
+        "UsageApi: stamps a call on the next UTC day when the test clock crosses midnight"
+      ],
+      "seconds": 5.9
     },
     {
       "key": "view-newday-day",
@@ -610,12 +737,19 @@
       "trialRules": [],
       "trialStories": [
         "Allowance: a call is taken: it counts one against today and keeps who asked and for what",
-        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
-        "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
+        "Allowance: a call stored for the model check still counts against its day",
+        "Allowance: a full day still checks the role and organization before its quota",
         "Allowance: a second organization takes its own first call while the first's day is used, and the first's is untouched",
         "Allowance: a viewer is refused the suggestions' call, and takes the table assistant's",
-        "UsageApi: a member reads their organization's count after a call is taken, a viewer included"
-      ]
+        "Allowance: an administrator takes the table assistant's and the suggestions' calls for their own organization",
+        "Allowance: forgetting Prairie clears its open and closed days and leaves Harbor in the daily job",
+        "Allowance: forty calls are taken in a day, and the forty-first is refused DayUsedUp and records nothing",
+        "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
+        "Allowance: replays legacy epoch-day JSON and preserves the wire for the next count",
+        "UsageApi: a Prairie watch receives Prairie updates after a Harbor call has been projected",
+        "UsageApi: stamps a call on the next UTC day when the test clock crosses midnight"
+      ],
+      "seconds": 4.1
     },
     {
       "key": "view-validate",
@@ -631,7 +765,8 @@
       "trialStories": [
         "UsageApi: a member of another organization is refused AllowanceNotFound: a take, a read and a watch of this organization's count",
         "UsageApi: another organization's closed days never show: its admin is refused AllowanceNotFound, and reads only their own"
-      ]
+      ],
+      "seconds": 3
     },
     {
       "key": "days-validate-admin",
@@ -646,7 +781,8 @@
       "trialRules": [],
       "trialStories": [
         "UsageApi: an admin reads their organization's closed days; its editor and viewer are refused Forbidden, needing the admin role"
-      ]
+      ],
+      "seconds": 5.2
     },
     {
       "key": "days-kept",
@@ -661,7 +797,8 @@
       "trialRules": [],
       "trialStories": [
         "AllowanceDays: the history keeps the last 90 closed days: as the 91st closes, the oldest leaves it"
-      ]
+      ],
+      "seconds": 5.3
     },
     {
       "key": "dayof-floor",
@@ -676,10 +813,24 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
+        "Allowance: forgetting Prairie clears its open and closed days and leaves Harbor in the daily job",
         "Allowance: past midnight UTC the next call names the new day and counts 1, with no command to start the day",
+        "Allowance: replays legacy epoch-day JSON and preserves the wire for the next count",
+        "Allowance: replays the first call of a new day even when no closing event precedes it",
+        "AllowanceDays: a CloseDay for a day still running records nothing, and the day counts on",
+        "AllowanceDays: past midnight UTC CloseDay records the day's count once, and a second CloseDay records nothing",
+        "AllowanceDays: the first call of a later day, before any CloseDay, closes the day before it once and counts 1, and a late CloseDay records nothing",
+        "AllowanceDays: the history keeps the last 90 closed days: as the 91st closes, the oldest leaves it",
+        "AllowanceLeft: names the day the allowance counts a call against, on either side of midnight UTC",
         "AllowanceLeft: reads all forty on the day after, though the state still holds the day before's forty",
+        "AllowanceLeft: reads none used after midnight UTC, though the state still holds the day before's forty",
+        "AllowanceLeft: uses day minus one until midnight at the UTC epoch",
+        "UsageApi: a Prairie watch receives Prairie updates after a Harbor call has been projected",
+        "UsageApi: an admin reads their organization's closed days; its editor and viewer are refused Forbidden, needing the admin role",
+        "UsageApi: another organization's closed days never show: its admin is refused AllowanceNotFound, and reads only their own",
         "UsageApi: stamps a call on the next UTC day when the test clock crosses midnight"
-      ]
+      ],
+      "seconds": 5.2
     },
     {
       "key": "lefton-today",
@@ -694,8 +845,10 @@
       "trialRules": [],
       "trialStories": [
         "AllowanceLeft: is forty less what today took, for every count from none to one past the limit",
+        "AllowanceLeft: is what today took, and with leftOn makes the day's forty, for every count up to the limit",
         "AllowanceLeft: reads all forty on the day after, though the state still holds the day before's forty"
-      ]
+      ],
+      "seconds": 3.4
     },
     {
       "key": "lefton-ahead",
@@ -710,7 +863,8 @@
       "trialRules": [],
       "trialStories": [
         "AllowanceLeft: counts a state one day ahead of the reader's clock against that day, as decide does"
-      ]
+      ],
+      "seconds": 3.4
     },
     {
       "key": "lefton-zero",
@@ -723,7 +877,8 @@
       "proof": "test/Allowance.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["AllowanceLeft: is forty less what today took, for every count from none to one past the limit"]
+      "trialStories": ["AllowanceLeft: is forty less what today took, for every count from none to one past the limit"],
+      "seconds": 3.7
     },
     {
       "key": "lefton-full",
@@ -737,9 +892,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "AllowanceLeft: reads all forty on the day after, though the state still holds the day before's forty",
-        "AllowanceLeft: reads all forty for an allowance that has taken no call"
-      ]
+        "AllowanceLeft: reads all forty for an allowance that has taken no call",
+        "AllowanceLeft: reads all forty on the day after, though the state still holds the day before's forty"
+      ],
+      "seconds": 4.1
     }
   ]
 }

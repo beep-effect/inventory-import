@@ -55,6 +55,8 @@ import {
   referenceRef,
   referenceSaid,
   releaseHead,
+  rotationLabel,
+  rotationTitle,
   runAddress,
   securityMarkdown,
   sharedCache,
@@ -552,20 +554,22 @@ const reportsNight = Effect.gen(function* () {
 
 /**
  * `ci nightly-failed <sentence>`: a nightly job failed, so its sentence and the run's address go on the open issue
- * labelled `proofs-nightly`, or open one when none is open. Pull requests in the list are passed over.
+ * labelled `proofs-nightly`, or open one when none is open. Pull requests in the list are passed over. With `rotation`
+ * the issue is the one labelled `proofs-rotation`, which no green night closes.
  *
  * @category programs
  */
-export const nightlyFailedStep = Effect.fn("Ci.nightlyFailed")(function* (
-  sentence: string
-): Effect.fn.Return<void, RepoError, CiGitHub> {
+export const nightlyFailedStep = Effect.fn("Ci.nightlyFailed")(function* (input: {
+  readonly sentence: string
+  readonly rotation: boolean
+}): Effect.fn.Return<void, RepoError, CiGitHub> {
   const run = yield* runOfStep
   if (!(yield* reportsNight)) return
   yield* commentOrOpen({
     repository: run.repository,
-    label: nightlyLabel,
-    title: nightlyTitle,
-    body: nightlyBody(sentence, runAddress(run))
+    label: input.rotation ? rotationLabel : nightlyLabel,
+    title: input.rotation ? rotationTitle : nightlyTitle,
+    body: nightlyBody(input.sentence, runAddress(run))
   })
 })
 

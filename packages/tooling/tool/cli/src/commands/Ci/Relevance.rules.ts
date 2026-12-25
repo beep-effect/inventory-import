@@ -15,6 +15,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import { pipe } from "effect/Function"
@@ -44,6 +45,7 @@ import { CiEvent } from "./Census.schema.ts"
 import { billedMinutes, classOf, pullRequestOf } from "./CensusPulls.rules.ts"
 import type { PullRequestRead } from "./CensusPulls.schema.ts"
 import { PullChangeClass } from "./CensusPulls.schema.ts"
+import { partialText } from "./CensusQuota.rules.ts"
 import { CallPlan } from "./CensusQuota.schema.ts"
 import type { JobTimes, LocalRelevance, RunTimes, TurboRunTimes } from "./Relevance.schema.ts"
 import {
@@ -433,6 +435,10 @@ export const fromRoot = (input: { readonly directory: string; readonly path: str
 /**
  * The facts of every task of one turbo run for a change: the changed paths among its own inputs and among what every
  * task hashed, the tasks it waits for, whether it was replayed and forced, and when it ran.
+ *
+ * **Gotchas**
+ *
+ * The facts are kept on disk. Raise `runTimesVersion` with any change to what this answers.
  *
  * @category getters
  */
@@ -1204,3 +1210,65 @@ export const timesPlanText = (plan: CallPlan): string =>
   plan.refused
     ? `The kept turbo times need ${groupedCount(plan.need)} calls to GitHub, more than half of what remains (${groupedCount(plan.allowed)}); nothing was downloaded. Run it again after the quota resets, or give --budget <calls> to read the oldest runs that fit and keep them for the next report.`
     : `Read and kept the turbo times of ${groupedCount(plan.reads)} of the ${groupedCount(plan.reads + plan.left)} runs not in the cache, the oldest first, within ${groupedCount(plan.allowed)} calls; ${groupedCount(plan.left)} are left for the next report. No table is printed until every run is read: part of the runs would read as the whole.`
+
+export type Unfinished = Data.TaggedEnum<{
+  readonly Listing: {}
+  readonly Jobs: { readonly plan: CallPlan }
+  readonly Planning: {}
+  readonly Times: { readonly plan: CallPlan }
+  readonly Judging: {}
+}>
+
+/**
+ * Where a read of the window stopped before its report was made: `Listing` before the window was listed, `Jobs` with
+ * runs whose jobs are not read, `Planning` before the jobs each change reaches were worked out, `Times` with runs whose
+ * kept turbo times are not read, and `Judging` with every run read and the report not worked out.
+ *
+ * @category models
+ */
+export const Unfinished = Data.taggedEnum<Unfinished>()
+
+/** How far a read of the window came, and how many runs are left. */
+const progressText = Unfinished.$match({
+  Listing: () => "The window is not listed yet, so the number of runs left is not known.",
+  Jobs: ({ plan }) =>
+    `Runs left whose jobs are not read: ${groupedCount(plan.left)} (read now: ${groupedCount(plan.reads)}). The kept turbo times come after them.`,
+  Planning: () =>
+    "Runs left whose jobs are not read: 0. The jobs each change reaches were not worked out, so the number of kept turbo times left is not known.",
+  Times: ({ plan }) =>
+    `Runs left whose kept turbo times are not read: ${groupedCount(plan.left)} (read now: ${groupedCount(plan.reads)}).`,
+  Judging: () => "Runs left to read: 0. The report itself was not worked out."
+})
+
+/**
+ * What a step of the weekly report says when it ends with no report: how many runs are left, and that no report was
+ * made.
+ *
+ * **Example** (Runs left to read)
+ *
+ * ```ts
+ * import * as Str from "effect/String"
+ * import { CallPlan } from "./CensusQuota.schema.ts"
+ * import { Unfinished, unfinishedText } from "./Relevance.rules.ts"
+ *
+ * const plan = CallPlan.make({ need: 40, allowed: 2000, reads: 10, left: 30, refused: false })
+ * Str.includes("not read: 30")(unfinishedText(Unfinished.Jobs({ plan }))) // => true
+ * ```
+ *
+ * @category formatting
+ */
+export const unfinishedText = (unfinished: Unfinished): string =>
+  `The weekly relevance report is unfinished. ${progressText(unfinished)} What was read is kept, and the next step goes on from it. No table is printed until every run is read: part of the runs would read as the whole.`
+
+/**
+ * What `ci relevance` says when its budget ran out before every run was read.
+ *
+ * @category formatting
+ */
+export const pausedText: (unfinished: Unfinished) => string = Unfinished.$match({
+  Listing: () => unfinishedText(Unfinished.Listing()),
+  Jobs: ({ plan }) => partialText(plan),
+  Planning: () => unfinishedText(Unfinished.Planning()),
+  Times: ({ plan }) => timesPlanText(plan),
+  Judging: () => unfinishedText(Unfinished.Judging())
+})

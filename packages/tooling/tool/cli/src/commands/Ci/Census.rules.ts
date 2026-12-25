@@ -139,6 +139,29 @@ export const spanFits = (listing: SpanListing): boolean =>
   (listing.runs.length < runListingCap && listing.total <= listing.runs.length) || spanSeconds(listing.span) < 1
 
 /**
+ * Whether a window holds too many runs for one listing, by GitHub's count of them, and can still be cut in two.
+ *
+ * **Example** (A window at the listing's cap)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ * import { CensusSpan } from "./Census.schema.ts"
+ * import { spanOverCap } from "./Census.rules.ts"
+ *
+ * const span = CensusSpan.make({
+ *   since: DateTime.makeUnsafe("2026-12-01T00:00:00Z"),
+ *   until: DateTime.makeUnsafe("2026-12-02T00:00:00Z")
+ * })
+ * spanOverCap({ span, total: 999 }) // => false
+ * spanOverCap({ span, total: 1000 }) // => true
+ * ```
+ *
+ * @category predicates
+ */
+export const spanOverCap = (counted: { readonly span: CensusSpan; readonly total: number }): boolean =>
+  counted.total >= runListingCap && spanSeconds(counted.span) >= 1
+
+/**
  * A window cut in two at its middle second: the first half ends at the middle, the second starts a second after it,
  * so no run is in both.
  *

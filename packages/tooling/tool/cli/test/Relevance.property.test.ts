@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { NightAsk, NightListing } from "../src/commands/Ci/NightListing.schema.ts"
 import { billedShares } from "../src/commands/Ci/Relevance.rules.ts"
 import {
   Causes,
@@ -68,10 +69,16 @@ describe("the relevance report's schemas", () => {
     new TestSchema.Asserts(LocalTotals).arbitrary().verifyGeneration()
     new TestSchema.Asserts(LocalRelevance).arbitrary().verifyGeneration()
     new TestSchema.Asserts(RelevanceReport).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(NightAsk).arbitrary().verifyGeneration()
+    new TestSchema.Asserts(NightListing).arbitrary().verifyGeneration()
   })
 
   it.effect("keep a run's kept times through the cache's JSON", () =>
     new TestSchema.Asserts(RunTimes).verifyRoundTripEffect()
+  )
+
+  it.effect("keep a night's listing through the cache's JSON", () =>
+    new TestSchema.Asserts(NightListing).verifyRoundTripEffect()
   )
 })
 

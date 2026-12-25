@@ -350,6 +350,13 @@ const namedBy = (reason: string): ReadonlyArray<string> =>
   })
 
 /**
+ * Whether a line of the search says a rule was not reached.
+ *
+ * @category predicates
+ */
+export const namesUnreached = (reason: string): boolean => A.isReadonlyArrayNonEmpty(namedBy(reason))
+
+/**
  * Whether a line of the search is still to answer for: any line but a "never reached" one, and a "never reached" one
  * that names a rule no story above records.
  */
