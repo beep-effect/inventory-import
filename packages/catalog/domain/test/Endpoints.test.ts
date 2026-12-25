@@ -1270,20 +1270,31 @@ describe("a confirm that failed on our side", () => {
       "leaves no line saying it failed when another reader finishes it right before the line is written",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        ImportView,
+        | ImportView
+        | Cause.NoSuchElementError
+        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>,
         Effect.Services<ReturnType<typeof pressedAndLost>> | CatalogMemoryRef
       > {
         const payload = ConfirmRequest.make(confirmPress())
         const write = yield* writtenElsewhere(payload)
         const inner = yield* ImportStore
-        const failed: ImportStoreShape["failed"] = (line) => Effect.andThen(write(line.draft), inner.failed(line))
+        const written = yield* Ref.make(O.none<ImportId>())
+        const failed: ImportStoreShape["failed"] = (line) =>
+          write(line.draft).pipe(
+            Effect.andThen(Ref.set(written, O.some(line.draft))),
+            Effect.andThen(inner.failed(line))
+          )
         yield* pressedAndLost({ heldConfirm: noneHeld, payload }).pipe(
           Effect.provideService(ImportStore, ImportStore.of({ ...inner, failed })),
           Effect.flip
         )
-        const imported = yield* said("Imported items")
+        // The other write really landed: without it there would be no line either, had that write died.
+        const id = yield* written.pipe(Ref.get, Effect.flatMap(Effect.fromOption))
+        const imports = yield* importsEndpoints
+        const read = yield* imports.get({ params: { id }, query: { row: [] } }).pipe(as(marcus))
+        expect([read.status, O.isSome(read.result)]).toEqual(["Imported", true])
         const failures = yield* said("failed")
-        expect([imported.length, failures]).toEqual([1, []])
+        expect(failures).toEqual([])
       })
     )
   })
