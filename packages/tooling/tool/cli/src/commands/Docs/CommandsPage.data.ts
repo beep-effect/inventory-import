@@ -60,10 +60,10 @@ export const pageStart: string = A.join(
  */
 export const pageEnd: string = A.join(
   [
-    "No deployment is made until further notice ([standing rules](../AGENTS.md#standing-rules)): no `bunx alchemy deploy`,",
-    "no `bun run beep infra setup` without `--dry-run`, no release. `bun run beep infra setup --dry-run` prints the setup",
-    "steps and starts no tool. Use the API first for account settings and record changes in the goal plan. Production",
-    "releases (including `bun run beep release cut`) and production data exports require Benjamin's approval. See",
+    "No deployment is made until further notice: no `bunx alchemy deploy`, no `bun run beep infra setup` without",
+    "`--dry-run`, no release. `bun run beep infra setup --dry-run` prints the setup steps and starts no tool. Use the API",
+    "first for account settings and record changes in the goal plan. Production releases (including",
+    "`bun run beep release cut`) and production data exports require Benjamin's approval. See",
     "[Releasing and deploying](releasing.md) and [how we work](../CLAUDE.md#how-we-work).",
     "",
     "If you add or remove a dependency, do it with `bun add` or `bun remove` in the workspace that uses it",
