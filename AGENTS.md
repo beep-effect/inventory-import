@@ -44,6 +44,12 @@ then. `goals/README.md`, "Running a goal with `/goal`", has the condition to lau
 
 Add each temporary rule here with the date Benjamin gave it (YYYY-MM-DD) and remove it when it expires.
 
+- **2026-12-24: no deployments until further notice.** Make no deployment from this repository: no `alchemy deploy`
+  to an account, no `bun run beep infra setup` without `--dry-run`, no GitHub stack apply, no hosted trial and no
+  release. The app has no production, staging or preview. Work and check locally (`bun run dev`,
+  `bun run beep infra dev`, tests). This pauses every earlier leave to deploy, in any page, goal or decision, and in
+  the section below. Only Benjamin lifts it ([decision](decisions/2026-12-24-no-deployments-until-further-notice.md)).
+
 <!-- BEGIN asking-benjamin (rulings R14 and R15, 2026-12-04). Projected by beep; edit the source in beep-effect
      goals/agent-pool-doctrine, not this copy. -->
 ## Asking Benjamin (every harness)

@@ -98,6 +98,7 @@ import {
   signUpListOf,
   textOf
 } from "./internal/deployment.ts"
+import { whileDeploymentsArePaused } from "./internal/deploymentsPaused.ts"
 import { $I } from "./internal/identity.ts"
 import {
   productionAccountVariable,
@@ -950,39 +951,41 @@ export const stackProviders = Layer.mergeAll(
  *
  * @category programs
  */
-export default Alchemy.Stack(
-  "inventory",
-  {
-    providers: stackProviders.pipe(Layer.provide(stagingCloudflareConfigLayer)),
-    state: Cloudflare.state().pipe(Layer.provide(stagingCloudflareConfigLayer)),
-    // What a stage's plan names as a secret is asked of 1Password from a workstation; a workflow's job is given
-    // its own. A `.env` at the root is still read first, as before this option was set.
-    secrets: [
-      Secrets.DotEnv(),
-      opEnvReferences((stage) =>
-        Result.match(planFor(stage), {
-          onFailure: () => [],
-          onSuccess: (plan) =>
-            StagePlan.guards.Staging(plan)
-              ? [
-                  ...secretNamesOf(plan),
-                  ...providerSecretNames,
-                  ...stagingAuthStoreSecretNames,
-                  seedOperatorEmailVariable,
-                  stagingAccountVariable,
-                  stagingTokenVariable,
-                  previewAccountVariable,
-                  productionAccountVariable
-                ]
-              : [
-                  ...secretNamesOf(plan),
-                  ...providerSecretNames,
-                  ...(StagePlan.guards.Preview(plan) ? [seedOperatorEmailVariable, ...previewMailNames] : [])
-                ]
-        })
-      )
-    ]
-  },
-  // The stack is the entry point the CLI runs: this is where the plan of its stage is given.
-  inventory.pipe(InfraStage.provided, refusalsAsConfig)
+export default whileDeploymentsArePaused(
+  Alchemy.Stack(
+    "inventory",
+    {
+      providers: stackProviders.pipe(Layer.provide(stagingCloudflareConfigLayer)),
+      state: Cloudflare.state().pipe(Layer.provide(stagingCloudflareConfigLayer)),
+      // What a stage's plan names as a secret is asked of 1Password from a workstation; a workflow's job is given
+      // its own. A `.env` at the root is still read first, as before this option was set.
+      secrets: [
+        Secrets.DotEnv(),
+        opEnvReferences((stage) =>
+          Result.match(planFor(stage), {
+            onFailure: () => [],
+            onSuccess: (plan) =>
+              StagePlan.guards.Staging(plan)
+                ? [
+                    ...secretNamesOf(plan),
+                    ...providerSecretNames,
+                    ...stagingAuthStoreSecretNames,
+                    seedOperatorEmailVariable,
+                    stagingAccountVariable,
+                    stagingTokenVariable,
+                    previewAccountVariable,
+                    productionAccountVariable
+                  ]
+                : [
+                    ...secretNamesOf(plan),
+                    ...providerSecretNames,
+                    ...(StagePlan.guards.Preview(plan) ? [seedOperatorEmailVariable, ...previewMailNames] : [])
+                  ]
+          })
+        )
+      ]
+    },
+    // The stack is the entry point the CLI runs: this is where the plan of its stage is given.
+    inventory.pipe(InfraStage.provided, refusalsAsConfig)
+  )
 )

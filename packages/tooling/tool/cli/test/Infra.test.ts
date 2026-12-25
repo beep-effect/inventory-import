@@ -10,7 +10,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
-import type * as A from "effect/Array"
+import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
@@ -66,7 +66,7 @@ const exportWith = Command.runWith(infraExportCommand, { version: "0.0.0" })
 
 layer(services)("infra, as it stops", (it) => {
   it.effect(
-    "setup with no size says how much to set up, on standard error, and fails with CheckFailed",
+    "setup of any size says deployments are paused, on standard error, and fails with CheckFailed before it reaches a tool",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       never,
@@ -79,14 +79,19 @@ layer(services)("infra, as it stops", (it) => {
       | Workstation
     > {
       const mark = yield* consoleMark
-      const result = yield* Effect.result(setupWith([]))
-      assertFailure(result, CheckFailed.make({}))
+      const results = yield* Effect.forEach(
+        [[], ["--test-stage"], ["--staging"], ["--production"], ["--test-stage", "--staging", "--production"]],
+        (words) => Effect.result(setupWith(words)),
+        { concurrency: 1 }
+      )
+      A.forEach(results, (result) => assertFailure(result, CheckFailed.make({})))
       const [logs, errors] = yield* linesSince(mark)
       expect([logs, errors]).toEqual([
         [],
-        [
-          "Say how much to set up: `--test-stage` (a test stage and its address), `--staging` (the repository's stack) or `--production`. `--dry-run` prints the steps and starts nothing."
-        ]
+        A.replicate(
+          "This repository makes no deployments until Benjamin says otherwise (decisions/2026-12-24-no-deployments-until-further-notice.md), so nothing was started. `--dry-run` prints the steps.",
+          5
+        )
       ])
     })
   )

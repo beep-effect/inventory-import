@@ -11,6 +11,8 @@ options:
   - "Settings yes, deploys ask"
 recommended: "All but production release"
 answer: "All but production release"
+superseded_by:
+  - "decisions/2026-12-24-no-deployments-until-further-notice#agents deploy staging, previews and the GitHub stack"
 ---
 
 # Agents deploy and change account settings themselves, except a production release

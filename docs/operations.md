@@ -9,7 +9,7 @@ tags: [tooling, deploy, operations]
 
 A stage is one deployed copy of the app: `pr-<number>`, `staging`, `prod` or `test_<user>`
 ([Releasing and deploying](releasing.md) says which event deploys which). This page is how to look at one without
-changing it.
+changing it. No stage is deployed now, and none is until further notice ([standing rules](../AGENTS.md#standing-rules)).
 
 The Alchemy commands below use the selected Cloudflare account. Check the profile before running them. The plan checker reads a local file.
 
@@ -62,10 +62,10 @@ cf --profile preview auth whoami
 reads, wins over every profile: unset it before using one. An error that the account "does not belong to the
 authenticated user" means a login of the other account.
 
-Agents deploy staging, previews and the GitHub stack and change Cloudflare and GitHub settings. Start with
-Alchemy or the API and record the change in the goal plan. For a browser-only step, follow [Asking Benjamin](../AGENTS.md#sign-ins-and-credentials)
-and verify the dashboard shows the intended account before making changes. A production release, a production
-data export and the hard stops still require Benjamin. See the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md).
+Nobody deploys staging, previews, production or the GitHub stack until further notice. Agents change Cloudflare and
+GitHub settings through the API and record the change in the goal plan. For a browser-only step, follow [Asking Benjamin](../AGENTS.md#sign-ins-and-credentials)
+and verify the dashboard shows the intended account before making changes. A production data export and the hard
+stops still require Benjamin.
 
 Seen on 2026-11-26: `cf` 1.0.0-rc.4 held one profile, `default`; Alchemy held `default`, `inventory-preview` and
 `inventory-production`; the dashboard under Benjamin's login answered for the previews' account that it "does not
@@ -248,7 +248,8 @@ account to edit the item, pass values on stdin, and keep only the `op://` refere
 writes it to the `preview` environment as a secret. Production's sign-up list is handled the same way, through the
 line `SIGN_UP` there, written to the `production` environment. To change either list, pass the updated value
 to the item's field through the PATH `op` shim on stdin. If the write fails, run `op-doctor` and address the
-failing line. The [cutover hold](../goals/consoles-as-code/history/2026-12-09-staging-cutover-runbook.md) blocks the repository stack apply. After verification and plan review, deploy with the following command.
+failing line. The [cutover hold](../goals/consoles-as-code/history/2026-12-09-staging-cutover-runbook.md) blocks the repository stack apply. No deployment is made until further notice, so do not run this now. When
+deployments resume, deploy with the following command after verification and plan review.
 
 ```bash
 bun run beep infra setup --staging

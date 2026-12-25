@@ -435,9 +435,8 @@ packages/infra/          @beep/infra: what is deployed, per stage. The stage pla
                         deploys `InventoryDev` on Alchemy's local providers (the boundaries law's exception,
                         `localStackEntry`). It imports one file of one app, the model's Worker (`workerEntry` of
                         `modelApp`, the boundaries law's one row for it, Benjamin's answer of 2026-11-26).
-alchemy.run.ts          The app's stack, re-exported for `bunx alchemy deploy --stage <name>`. Agents deploy
-                        outside production and use Alchemy or the API first. A production release, a production
-                        data export and deletion of a resource that holds data require Benjamin. See docs/operations.md.
+alchemy.run.ts          The app's stack, re-exported for `bunx alchemy deploy --stage <name>`. No deployment
+                        is made until further notice (AGENTS.md, Standing rules). See docs/operations.md.
 vendor/alchemy/         The Alchemy packages as files, one commit of the library's main, with every sibling address
                         inside them rewritten so an install needs the library's registry for nothing. Its README says
                         why, and how the pin moves. Never edit a file there: `bun run beep vendor alchemy check`, part of `bun run check`, fails on a change.

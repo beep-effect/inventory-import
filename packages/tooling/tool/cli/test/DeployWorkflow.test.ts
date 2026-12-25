@@ -128,6 +128,48 @@ const deploy = Effect.gen(function* () {
   return { on: caller.on, permissions: caller.permissions, jobs: R.set(callee.jobs, "preview", preview) }
 })
 
+/** A step, read only for the command it runs. */
+class Command extends S.Opaque<Command, { readonly brand: unique symbol }>()(
+  S.Struct({ run: S.optionalKey(S.String) })
+) {}
+
+/** What says that a job deploys, or removes what a deploy made: its environment, or a command it runs. */
+class DeployingJob extends S.Opaque<DeployingJob, { readonly brand: unique symbol }>()(
+  S.Struct({
+    if: S.optionalKey(S.Union([S.String, S.Boolean])),
+    environment: S.optionalKey(S.String),
+    steps: Command.pipe(S.Array, S.optionalKey)
+  })
+) {}
+
+/** A workflow, read only for the jobs that may deploy. */
+class DeployingJobs extends S.Opaque<DeployingJobs, { readonly brand: unique symbol }>()(
+  S.Struct({ jobs: S.Record(S.String, DeployingJob) })
+) {}
+
+/** Whether an environment is one a deploy uses: any but the shared cache's, whose jobs only write what they built. */
+const namesADeployEnvironment = (environment: O.Option<string>): boolean =>
+  O.exists(environment, (name) => !Str.includes("'turbo-cache-write'")(name))
+
+/** Whether a job that deploys, or removes what a deploy made, starts on no event; none for any other job. */
+const whetherOff = (job: DeployingJob): O.Option<boolean> =>
+  namesADeployEnvironment(O.fromUndefinedOr(job.environment)) ||
+  A.some(job.steps ?? [], (step) => O.isSome(Str.match(/\b(?:alchemy|wrangler) (?:deploy|destroy)\b/)(step.run ?? "")))
+    ? O.some(Str.startsWith(paused)(flat(String(job.if ?? ""))))
+    : O.none()
+
+/** Every job of a workflow that deploys or removes a stage, by its file and name, with whether it is off. */
+const deployingJobsOf = Effect.fn("deployingJobsOf")(function* (
+  file: string
+): Effect.fn.Return<ReadonlyArray<readonly [string, boolean]>, RepoError | S.SchemaError, Repo> {
+  const source = yield* text(file)
+  const { jobs } = yield* S.decodeUnknownEffect(DeployingJobs)(parse(source))
+  return A.map(R.toEntries(R.filterMap(jobs, Filter.fromPredicateOption(whetherOff))), ([name, off]) => [
+    `${file}: ${name}`,
+    off
+  ])
+})
+
 /** The three jobs that deploy, each of which waits for the model's new views to be filled. */
 // literal-case: job names of the deploy workflow
 const deploys = ["preview", "staging", "production"] as const
@@ -163,9 +205,9 @@ const flat = (value: string) => Str.trim(Str.replace(/\s+/g, " ")(value))
 const greenRelease =
   "github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'release/') && github.event.workflow_run.head_repository.full_name == github.repository"
 const ownPullRequest = "github.event.pull_request.head.repo.full_name == github.repository"
-// The app is local-only, with no Cloudflare account to deploy to: the preview, its removal and staging start on no
-// event until this is taken out of their conditions.
-const localOnly = "false && "
+// Deployments are paused: no job that deploys, removes a stage or clears a release starts on any event until this is
+// taken out of its condition.
+const paused = "false && "
 const greenMain =
   "github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository"
 const install = "bun install --frozen-lockfile"
@@ -202,6 +244,26 @@ esac
 const unlessANewerPassed = 'bun run beep ci staging-turn "$CHECKED"'
 const onlyTheBranchsHead = 'bun run beep ci release-head "$BRANCH" "$TAG" "$CHECKED"'
 
+layer(here)("every workflow, while deployments are paused", (it) => {
+  it.effect(
+    "has these jobs that deploy or remove a stage, and each one is off",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const repo = yield* Repo
+      const files = yield* repo.entries(repo.join(repo.root, workflowsFolder))
+      const found = yield* Effect.forEach(files, (file) => deployingJobsOf(file.name), { concurrency: 1 })
+      expect(R.fromEntries(A.flatten(found))).toEqual({
+        "fleet-auth-integration.yml: providers": true,
+        "fleet-auth-integration.yml: stage": true,
+        "fleet-auth-integration.yml: remove-stage": true,
+        "fleet-ci.yml: preview": true,
+        "fleet-deploy.yml: cleanup": true,
+        "fleet-deploy.yml: staging": true,
+        "fleet-deploy.yml: production": true
+      })
+    })
+  )
+})
+
 layer(here)("the deploy workflow", (it) => {
   it.effect(
     "starts on pull request close or completed CI on main or a release branch and allows only previews to write pull requests",
@@ -224,15 +286,15 @@ layer(here)("the deploy workflow", (it) => {
   )
 
   it.effect(
-    "has five jobs, each on its own event, the preview, its removal and staging off while the app is local-only, and production only after the release's guard named a tag",
+    "has five jobs, every one off while deployments are paused, each on its own event once they resume, and production only after the release's guard named a tag",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* deploy
       expect(R.map(jobs, (job) => flat(job.if))).toEqual({
-        preview: `${localOnly}github.event_name == 'pull_request' && github.event.action != 'closed' && ${ownPullRequest} && contains(fromJSON(needs.plan.outputs.started || '[]'), 'preview')`,
-        cleanup: `${localOnly}github.event_name == 'pull_request' && github.event.action == 'closed' && ${ownPullRequest}`,
-        staging: `${localOnly}${greenMain}`,
-        "release-tag": greenRelease,
-        production: "needs.release-tag.outputs.tag != ''"
+        preview: `${paused}github.event_name == 'pull_request' && github.event.action != 'closed' && ${ownPullRequest} && contains(fromJSON(needs.plan.outputs.started || '[]'), 'preview')`,
+        cleanup: `${paused}github.event_name == 'pull_request' && github.event.action == 'closed' && ${ownPullRequest}`,
+        staging: `${paused}${greenMain}`,
+        "release-tag": `${paused}${greenRelease}`,
+        production: `${paused}needs.release-tag.outputs.tag != ''`
       })
       // The tag the guard names is the one its verify step wrote, and nothing else.
       expect(R.map(jobs, (job) => job.outputs ?? {})).toEqual({

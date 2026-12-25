@@ -277,7 +277,7 @@ sign-in page offers no account in one click: whoever deployed the stage has the 
 
 ## Turnstile on the integration stage
 
-Deploy the Resend inbox trial using the [hosted trial procedure](../goals/auth-provider-foundations/history/2026-12-04-hosted-trial.md).
+Paused: no deployments until further notice. When they resume, deploy the Resend inbox trial using the [hosted trial procedure](../goals/auth-provider-foundations/history/2026-12-04-hosted-trial.md).
 On the first apply, leave `AUTH_INTEGRATION_TURNSTILE_HOST` unset. Read the hostname from the deployed site's
 `url` output and set `AUTH_INTEGRATION_TURNSTILE_HOST` to that hostname without the scheme or path. Apply the
 same Alchemy stage again. It creates a managed widget for that hostname and binds its verification secret to the website.

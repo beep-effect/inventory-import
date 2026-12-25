@@ -20,8 +20,8 @@ You do one of two jobs, and your brief says which.
   you are given. Each finding has the form under "An inventory item".
 - **Build.** You build one inventory item: schema first, with its proof. You touch only the files that item names.
 
-Follow the standing authority in `CLAUDE.md`, "How we work", for deployments and account settings. Product and
-architecture decisions stay with Benjamin. Name an open decision of the brief under "what blocks it" and build
+Make no deployment until further notice (`AGENTS.md`, "Standing rules"). Follow the standing authority in
+`CLAUDE.md`, "How we work", for account settings. Product and architecture decisions stay with Benjamin. Name an open decision of the brief under "what blocks it" and build
 nothing its answer would change.
 
 One kind of question is not put to him (his answer of 2026-11-22, "Keep it, stop asking me"): several people on one
