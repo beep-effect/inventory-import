@@ -129,6 +129,14 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
         { concurrency: 1 }
       )
       deepStrictEqual(shared, [["SharedServer"], ["SharedServer"]])
+      const connector = "0a1b2c3d-0000-4000-8000-00000000000f"
+      const shownIn = yield* makeShownIn({
+        list: OwnerList.make({ listed: [{ owner: ClientOwner.make({ name: acme }), servers: [connector] }] }),
+        home
+      })
+      const lines = yield* linesOf([used({ name: `mcp__${connector}__search` })])
+      const listed = shownIn({ lines, isMain: true })
+      deepStrictEqual([listed.clients, listed.doubts], [[acme], []])
       const named = yield* Effect.forEach(
         [typed({ says: "What did ACME Corp want?" }), { type: "attachment", cwd: work, attachment: queued }],
         (record) => doubtsBy(record),
@@ -226,6 +234,8 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
       deepStrictEqual(every, [])
       const path = yield* doubtsBy(typed({ says: "Compare it with ~/clients/acme/a.md." }))
       deepStrictEqual(path, ["ClientNamed"])
+      const some = yield* doubtsBy(typed({ says: "Compare it with ~/clients/ac*/a.md." }))
+      deepStrictEqual(some, ["ClientNamed"])
     })
   )
 
@@ -518,6 +528,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
   it.effect(
     "follows a remote that is a folder on this machine to the repository it was cloned from",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const { root, plant, clone, git, placed } = yield* makePlaces()
       const at = (...parts: Array<string>) => path.join(root, "code", ...parts)
@@ -525,11 +536,14 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* clone({ folder: "code/site", remote: site })
       yield* git("init", "--bare", "code/bare.git")
       yield* git("-C", "code/bare.git", "remote", "add", "origin", site)
+      yield* fs.symlink(at("site"), at("linked"))
       const remotes = {
         "by-path": at("site"),
         "by-address": `file://${at("site")}`,
         "by-settings": "../site/.git",
         "by-bare": "../bare.git",
+        "by-bare-name": "../bare",
+        "by-link": "../linked",
         "by-each-other": "../by-each-other",
         "by-gone": at("gone"),
         "by-lost": "/nowhere/at/all"
@@ -553,9 +567,11 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       deepStrictEqual(found, [
         ["by-address", "client-acme", "ClientFiles"],
         ["by-bare", "client-acme", "ClientFiles"],
+        ["by-bare-name", "client-acme", "ClientFiles"],
         ["by-each-other", "mine", "OwnFolder"],
         // A folder that is gone but listed is known by the list.
         ["by-gone", "mine", "OwnFolder"],
+        ["by-link", "client-acme", "ClientFiles"],
         ["by-lost", "private", "PartUnread"],
         ["by-path", "client-acme", "ClientFiles"],
         ["by-settings", "client-acme", "ClientFiles"]
@@ -635,6 +651,194 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
         ["listed", "client-acme", "ClientFiles"],
         ["round", "mine", "OwnFolder"]
       ])
+    })
+  )
+
+  it.effect(
+    "takes a listed folder in a client's repository for its owner's, and one that is the repository's own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const path = yield* Path.Path
+      const { root, plant, clone, placed } = yield* makePlaces()
+      const at = (...parts: Array<string>) => path.join(root, "code", ...parts)
+      const site = "git@git.example:x/acme-site.git"
+      yield* clone({ folder: "code/site", remote: site })
+      yield* clone({ folder: "code/fork", remote: site })
+      const ranIn = (cwd: string) => ({ type: "user", cwd })
+      yield* plant({ file: "-a/inside.jsonl", records: [ranIn(at("site/mine/src"))] })
+      yield* plant({ file: "-a/itself.jsonl", records: [ranIn(at("fork/src"))] })
+      yield* plant({ file: "-a/beside.jsonl", records: [ranIn(at("site/src"))] })
+      const owners = OwnerList.make({
+        listed: [
+          { owner: MineOwner.make({}), folders: [at("site/mine"), at("fork")] },
+          { owner: ClientOwner.make({ name: acme }), remotes: ["git.example/x/acme-site"] }
+        ]
+      })
+      const found = yield* placed(owners)
+      deepStrictEqual(found, [
+        ["beside", "client-acme", "ClientFiles"],
+        ["inside", "mine", "OwnFolder"],
+        ["itself", "mine", "OwnFolder"]
+      ])
+    })
+  )
+
+  it.effect(
+    "knows a bare repository that a thread ran in, and the settings folder of another one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const path = yield* Path.Path
+      const { root, plant, clone, git, placed } = yield* makePlaces()
+      const site = "git@git.example:x/acme-site.git"
+      yield* clone({ folder: "site", remote: site })
+      yield* git("init", "--bare", "bare.git")
+      yield* git("-C", "bare.git", "remote", "add", "origin", site)
+      const ranIn = (cwd: string) => ({ type: "user", cwd: path.join(root, cwd) })
+      yield* plant({ file: "-a/bare.jsonl", records: [ranIn("bare.git/hooks")] })
+      yield* plant({ file: "-a/settings.jsonl", records: [ranIn("site/.git/hooks")] })
+      const owners = OwnerList.make({
+        listed: [
+          { owner: MineOwner.make({}), folders: [root] },
+          { owner: ClientOwner.make({ name: acme }), remotes: ["git.example/x/acme-site"] }
+        ]
+      })
+      const found = yield* placed(owners)
+      deepStrictEqual(found, [
+        ["bare", "client-acme", "ClientFiles"],
+        ["settings", "client-acme", "ClientFiles"]
+      ])
+    })
+  )
+
+  it.effect(
+    "knows the place that a listed folder leads to by a link, and leaves a client's folder theirs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { root, plant, placed } = yield* makePlaces()
+      const at = (...parts: Array<string>) => path.join(root, ...parts)
+      yield* Effect.forEach(
+        ["disk/acme", "disk/many/acme-1", "clients/beta/notes", "own"],
+        (folder) => fs.makeDirectory(at(folder), { recursive: true }),
+        { concurrency: 1, discard: true }
+      )
+      yield* fs.symlink(at("disk/acme"), at("own/acme"))
+      yield* fs.symlink(at("disk/many"), at("own/many"))
+      yield* fs.symlink(at("clients/beta/notes"), at("own/notes"))
+      const ranIn = (cwd: string) => ({ type: "user", cwd })
+      const opened = (command: string) => used({ name: "Bash", input: { command } })
+      yield* plant({ file: "-a/real.jsonl", records: [ranIn(at("disk/acme/src"))] })
+      yield* plant({ file: "-a/starred.jsonl", records: [ranIn(at("disk/many/acme-1"))] })
+      yield* plant({ file: "-a/unclear.jsonl", records: [ranIn(at("own")), opened(`cat ${at("disk/ac*/a.md")}`)] })
+      yield* plant({ file: "-a/theirs.jsonl", records: [ranIn(at("clients/beta/notes"))] })
+      const owners = OwnerList.make({
+        listed: [
+          { owner: MineOwner.make({}), folders: [at("own"), at("own/notes")] },
+          { owner: ClientOwner.make({ name: acme }), folders: [at("own/acme"), at("own/many/acme-*")] },
+          { owner: ClientOwner.make({ name: ClientName.make("beta") }), folders: [at("clients/beta")] }
+        ]
+      })
+      const found = yield* placed(owners)
+      deepStrictEqual(found, [
+        ["real", "client-acme", "ClientFiles"],
+        ["starred", "client-acme", "ClientFiles"],
+        ["theirs", "client-beta", "ClientFiles"],
+        ["unclear", "private", "FolderUnclear"]
+      ])
+    })
+  )
+
+  it.effect(
+    "doubts a remote that only its host tells from a client's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const path = yield* Path.Path
+      const { root, plant, clone, placed } = yield* makePlaces()
+      const remotes = {
+        alias: "git@acme-key:x/acme-site.git",
+        account: "acme-key:acme/other.git",
+        listed: "git@own.example:x/acme-site.git",
+        other: "git@acme-key:x/own.git"
+      }
+      yield* Effect.forEach(
+        R.toEntries(remotes),
+        ([name, remote]) =>
+          Effect.andThen(
+            clone({ folder: name, remote }),
+            plant({ file: `-a/${name}.jsonl`, records: [{ type: "user", cwd: path.join(root, name) }] })
+          ),
+        { concurrency: 1, discard: true }
+      )
+      const owners = OwnerList.make({
+        listed: [
+          { owner: MineOwner.make({}), folders: [root], remotes: ["own.example/x/*"] },
+          { owner: ClientOwner.make({ name: acme }), remotes: ["git.example/x/acme-site", "git.example/acme/*"] }
+        ]
+      })
+      const found = yield* placed(owners)
+      deepStrictEqual(found, [
+        ["account", "private", "PartUnread"],
+        ["alias", "private", "PartUnread"],
+        ["listed", "mine", "OwnFolder"],
+        ["other", "mine", "OwnFolder"]
+      ])
+    })
+  )
+
+  it.effect(
+    "doubts a path that a person typed when its repository or its link shows a client",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { root, plant, clone, placed } = yield* makePlaces()
+      const at = (...parts: Array<string>) => path.join(root, ...parts)
+      yield* clone({ folder: "site", remote: "git@git.example:x/acme-site.git" })
+      yield* clone({ folder: "own", remote: "git@git.example:x/own.git" })
+      yield* fs.makeDirectory(at("acme"))
+      yield* fs.symlink(at("acme"), at("linked"))
+      const says = (words: string) => ({ type: "user", cwd: at("own"), message: { content: words } })
+      yield* plant({ file: "-a/by-remote.jsonl", records: [says(`Compare it with ${at("site/a.md")}.`)] })
+      yield* plant({ file: "-a/by-link.jsonl", records: [says(`Compare it with ${at("linked/a.md")}.`)] })
+      yield* plant({ file: "-a/own.jsonl", records: [says(`Compare it with ${at("own/a.md")}.`)] })
+      const owners = OwnerList.make({
+        listed: [
+          { owner: MineOwner.make({}), folders: [root] },
+          {
+            owner: ClientOwner.make({ name: acme }),
+            folders: [at("acme")],
+            remotes: ["git.example/x/acme-site"]
+          }
+        ]
+      })
+      const found = yield* placed(owners)
+      deepStrictEqual(found, [
+        ["by-link", "private", "ClientNamed"],
+        ["by-remote", "private", "ClientNamed"],
+        ["own", "mine", "OwnFolder"]
+      ])
+    })
+  )
+
+  it.effect(
+    "counts a folder that is shut once, however much of it a thread ran in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { root, projects, plant } = yield* makePlaces()
+      const shut = path.join(root, "own/shut")
+      yield* fs.makeDirectory(path.join(shut, "a/b"), { recursive: true })
+      yield* plant({
+        file: "-a/one.jsonl",
+        records: A.map(["a", "a/b", "c"], (inner) => ({ type: "user", cwd: path.join(shut, inner) }))
+      })
+      const owners = OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: [root] }] })
+      const { parts, unreadRepositories } = yield* Effect.acquireUseRelease(
+        fs.chmod(shut, 0),
+        () => readClaudeParts({ projects: [projects], list: owners, home: root }),
+        () => Effect.ignore(fs.chmod(shut, 0o700))
+      )
+      deepStrictEqual(
+        A.map(placeThreads(parts), ({ placement }) => placement.rule),
+        ["PartUnread"]
+      )
+      deepStrictEqual(unreadRepositories, 1)
     })
   )
 

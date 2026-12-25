@@ -40,7 +40,8 @@ is an owner with their `folders`, `remotes`, `servers` and `names`:
 
 - A folder is absolute, and `*` at its end stands for any name that begins so. The longest one that holds a path wins.
   List a deleted worktree and a repository with no remote here, and the folder a harness keeps a client's transcripts in.
-- A remote is `host/owner/name` in lower case, or `host/owner/*`.
+- A remote is `host/owner/name` in lower case, or `host/owner/*`. For a repository cloned with an SSH alias the host is the
+  alias, so list that too. One that differs from a client's in its host alone keeps the thread private.
 - A server listed for an owner answers from their files alone. `sharedServers` read mail or files of anyone, and so may a
   connector known by a number.
 
@@ -57,8 +58,11 @@ With no client's file, a thread is kept private until it is sorted for any of th
   conversation was compacted.
 - It asked a shared server, or a connector known by a number.
 - A tool was given what may be a client's folder, in a way that cannot be resolved: a wildcard, a variable or a bare name.
-- A person typed a listed name or a path to a client's file.
-- A file, a line or a repository could not be read. The last line that is printed counts them.
+  A client's file named in a request to another agent counts here too, because nothing shows that it was opened.
+- A person typed a listed name or a path to a client's file, judged as a tool's file is.
+- A file, a line or a repository could not be read. The line below the table counts them.
+
+A folder of yours or a shared tool inside a client's folder is held back as well when a wildcard may lead to it.
 
 What this misses: a file seen only in what a tool answered is no sign, because a search names many files that nobody
 opened. So a search through a folder around a client's shows nothing, nor does `*` alone. A name that a person gave only as

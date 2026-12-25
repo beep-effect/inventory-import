@@ -335,6 +335,13 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
       )
   }
 
+  /** Whether a remote has the account and name of a client's at any host, as one written with an SSH alias has. */
+  static readonly isNamesake = (self: OwnerList): ((remote: string) => boolean) => {
+    const clients = A.flatMap(self.listed, ({ owner, remotes }) => (Owner.guards.Client(owner) ? remotes : []))
+    const withoutHost = Str.replace(/^[^/]*\//, "")
+    return (remote) => A.some(clients, (listed) => names(withoutHost(remote))(withoutHost(listed)))
+  }
+
   /** Whose files alone an MCP server answers from. */
   static readonly ofServer = (self: OwnerList): ((server: string) => O.Option<Owner>) => {
     const signs = signsBy((entry) => entry.servers)(self.listed)

@@ -18,11 +18,13 @@ import * as A from "effect/Array"
 import { flow, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import type * as Path from "effect/Path"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Regex from "effect/RegExp"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 /** The keys of a tool's input that hold what is written or asked, where a path is a word and not a file opened. */
@@ -30,29 +32,34 @@ const prose = HashSet.make(
   "body",
   "content",
   "description",
-  "goal",
   "html",
-  "instructions",
   "markdown",
-  "message",
   "new_source",
   "new_str",
   "new_string",
   "old_str",
   "old_string",
   "plan",
-  "prompt",
-  "script",
   "summary",
   "text",
   "title"
 )
 
-/** A text of a tool's input, whether its key says that it is one path from end to end, and whether it is one of a list. */
+/**
+ * The keys that hold what another agent or a program is asked to do. A client's file named there may be opened by it, or
+ * be named only to say that it is not to be touched.
+ */
+const request = HashSet.make("goal", "instructions", "message", "prompt", "script")
+
+/** A text of a tool's input, and what its key says of it. */
 interface Given {
   readonly text: string
+  /** Whether it is one path from end to end. */
   readonly isPath: boolean
+  /** Whether it is one of a list. */
   readonly isListed: boolean
+  /** Whether it asks another agent or a program for something. */
+  readonly isRequest: boolean
 }
 const pathKey = /path|dir|folder|cwd|root|file/i
 /** One path with nothing in it that a shell or a program would read as more than a name. */
@@ -66,7 +73,13 @@ const givenIn =
     if (A.isArray(input)) return A.flatMap(input, givenIn({ ...key, isListed: true }))
     return P.isObject(input)
       ? A.flatMap(R.toEntries(input), ([name, value]) =>
-          HashSet.has(prose, name) ? [] : givenIn({ ...key, isPath: pathKey.test(name) })(value)
+          HashSet.has(prose, name)
+            ? []
+            : givenIn({
+                ...key,
+                isPath: pathKey.test(name),
+                isRequest: key.isRequest || HashSet.has(request, name)
+              })(value)
         )
       : []
   }
@@ -88,7 +101,15 @@ const changedTo = (text: string): ReadonlyArray<string> =>
 const homeWritten =
   /\$\{(?:process\.env\.HOME|(?:os\.)?homedir\(\))\}|\$\{HOME\}|\$HOME\b|process\.env\.HOME\b|os\.environ\[HOME\]|(?:os\.)?homedir\(\)|Path\.home\(\)/g
 const hereWritten = /\$\{PWD\}|\$PWD\b|\$\(pwd\)|\$\(git rev-parse --show-toplevel\)|process\.cwd\(\)|Path\.cwd\(\)/g
-const variable = /\$\{\w+\}|\$\w+|\$\([^()]*\)/g
+/** The one of those that means the repository, which can be any folder around the one it runs in. */
+const topWritten = "--show-toplevel"
+const variable = /\$\{[^{}]*\}|\$\w+|\$\([^()]*\)/g
+
+/** What stands for a part of a name that is not known, and a part of a path that is no more than a star. */
+const isOpen = /[$*?]/
+const everything = /^\*+$/
+const aLetter = /[\p{L}\p{N}]/u
+const beginsWithLetters = /^[^$*?]*[\p{L}\p{N}]/u
 
 const oneOfSeveral = /^(.*)\{([^{}]*,[^{}]*)\}(.*)$/
 const between = /[\s=:,;|&<>(){}[\]@*?$#!\\]+/
@@ -176,8 +197,8 @@ export interface Named {
  * **Details**
  *
  * `folders` are all the listed folders and shared tools, as the list writes them, and `clients` those of them that are a
- * client's. `isListed` tells whether the list says anything about a path. What it says stands, so such a path is never
- * unclear.
+ * client's. `isListed` tells whether the list says anything about a path, and `isClients` whether it says that it is a
+ * client's. What it says of a path that is written out from the root stands, so such a path is never unclear.
  *
  * @see {@link Named} for its two answers
  * @category constructors
@@ -188,8 +209,9 @@ export const makeWrittenPaths = (input: {
   readonly folders: ReadonlyArray<string>
   readonly clients: ReadonlyArray<string>
   readonly isListed: (path: string) => boolean
+  readonly isClients: (path: string) => boolean
 }) => {
-  const { path, home, isListed } = input
+  const { path, home, isListed, isClients } = input
   /** The folders whose name holds a space or another mark that ends a word. A text cut into words does not hold them. */
   const spaced = pipe(
     A.map(input.folders, asFolder),
@@ -205,9 +227,28 @@ export const makeWrittenPaths = (input: {
       segments: Str.split(path.sep)(folder.written),
       lastName: lastOf(folder),
       name: end(lastOf(folder)),
+      /** The name with more of a name behind it: `acme` in `"~/clients/acme two"` or in `~/clients/acme\ two`. */
+      goesOn: folder.isStarred
+        ? O.none<globalThis.RegExp>()
+        : O.some(
+            new globalThis.RegExp(
+              `["'][^"'\\s]*${Regex.escape(lastOf(folder))} [\\p{L}\\p{N}]|${Regex.escape(lastOf(folder))}\\\\+ `,
+              "u"
+            )
+          ),
       withParent: end(`${path.basename(parent)} ${lastOf(folder)}`)
     }
   })
+
+  /**
+   * The names with a space of the folders around a client's. A text cut into words does not hold them, so one that names
+   * such a folder may go on to the client's in a way that is not seen.
+   */
+  const spacedAround = pipe(
+    A.flatMap(clients, ({ segments }) => A.dropRight(segments, 1)),
+    A.filter((name) => between.test(name)),
+    A.dedupe
+  )
 
   /** A text without its quotes, its escapes and the ways to write the home folder and the folder it runs in. */
   const plain = (text: string): string =>
@@ -282,17 +323,17 @@ export const makeWrittenPaths = (input: {
     })
   }
 
-  /** Whether one part of a path, written with a wildcard or a variable, can stand for a folder's name. */
+  /** Whether one part of a path can stand for a folder's name. A wildcard or a variable in it can stand for anything. */
   const canBe = (input: {
     readonly written: string
     readonly name: string
     readonly isBeginning: boolean
   }): boolean => {
     const { written, name, isBeginning } = input
-    const [start] = Str.split(/[$*?]/)(written)
+    const [start] = Str.split(isOpen)(written)
     if (start === written) return isBeginning ? Str.startsWith(name)(written) : written === name
     // A star alone names every folder there is, as a search does, and shows nothing about one.
-    if (/^\*+$/.test(written)) return false
+    if (everything.test(written)) return false
     if (isBeginning) return Str.startsWith(start)(name) || Str.startsWith(name)(start)
     const each = A.map(Str.split(/[$*?]+/)(written), (part) => Regex.escape(part))
     return new globalThis.RegExp(`^${A.join(each, ".*")}$`, "u").test(name)
@@ -303,19 +344,39 @@ export const makeWrittenPaths = (input: {
     (bases: ReadonlyArray<string>) =>
     (word: string): boolean => {
       const segmentsOf = (at: string) => Str.split(path.sep)(at)
-      const [first, second] = segmentsOf(word)
+      const own = segmentsOf(word)
       const each = path.isAbsolute(word)
         ? [segmentsOf(path.resolve(word))]
         : A.map(bases, (base) => segmentsOf(path.resolve(base, word)))
+      /**
+       * The names that stand right behind a part that can be any folder, the one around a client's too: a variable at
+       * the beginning, or a star alone. Such a name has to spell out some of the client's, as `$a/$b` does not.
+       */
+      const behind = pipe(
+        A.map(own, (part, at) => ({ part, before: A.filter(A.take(own, at), (one) => one !== "..") })),
+        A.filter(
+          ({ part, before }) =>
+            aLetter.test(part) &&
+            O.exists(A.last(before), (last) => everything.test(last) || (before.length === 1 && last === "$"))
+        ),
+        A.map(({ part }) => part)
+      )
       return A.some(clients, ({ segments, isStarred, lastName }) => {
         const last = segments.length - 1
         return (
-          // A variable at the beginning may hold any folder, the one around a client's too.
-          (first === "$" && P.isString(second) && canBe({ written: second, name: lastName, isBeginning: isStarred })) ||
+          A.some(
+            behind,
+            (written) =>
+              // The beginning of a name is told by how a word begins.
+              (!isStarred || beginsWithLetters.test(written)) &&
+              canBe({ written, name: lastName, isBeginning: isStarred })
+          ) ||
           A.some(
             each,
             (written) =>
               written.length > last &&
+              // Where every name down to the client's is written out, the path is resolved and the list tells whose it is.
+              A.some(A.take(written, last + 1), (part) => isOpen.test(part)) &&
               A.every(segments, (name, at) =>
                 canBe({ written: `${written[at]}`, name, isBeginning: isStarred && at === last })
               )
@@ -340,8 +401,10 @@ export const makeWrittenPaths = (input: {
       A.join(" "),
       inNames
     )
+    // What stands in a substitution is looked at too, and so is the word that the substitution is a part of.
+    const outer = Str.replace(variable, "$$")(Str.replace(variable, "$$")(input.text))
     const open = pipe(
-      Str.split(/\s+/)(input.text),
+      A.appendAll(Str.split(/\s+/)(input.text), outer === input.text ? [] : Str.split(/\s+/)(outer)),
       A.filter((word) => /[$*?[]/.test(word)),
       distinct,
       A.flatMap(
@@ -363,6 +426,22 @@ export const makeWrittenPaths = (input: {
     )
   }
 
+  /** The folders around one, up to the home folder. */
+  const aroundOf = (folder: string): ReadonlyArray<string> =>
+    A.unfold(path.dirname(folder), (at) =>
+      at === path.dirname(at) || !Str.startsWith(home)(at) ? O.none() : O.some([at, path.dirname(at)])
+    )
+
+  /** The listed clients' folders whose name goes on in a text: `acme two` is another folder than `acme`. */
+  const goneOnIn = (text: string): ReadonlyArray<string> =>
+    A.map(
+      A.filter(
+        clients,
+        ({ goesOn, lastName }) => Str.includes(lastName)(text) && O.exists(goesOn, (pattern) => pattern.test(text))
+      ),
+      ({ listed }) => listed
+    )
+
   const inText = ({ text, from, isPath }: Written & { readonly isPath: boolean }): Named => {
     const words = plain(text)
     const changes = changedTo(words)
@@ -372,10 +451,9 @@ export const makeWrittenPaths = (input: {
       ...A.map(changes, (to) => path.resolve(base, to))
     ])
     const bases = distinct([...from, ...changed])
+    const named = distinct(Str.split(/\s+/)(words))
     const cut = pipe(
-      Str.split(/\s+/)(words),
-      A.filter(Str.includes("/")),
-      distinct,
+      A.filter(named, Str.includes("/")),
       A.flatMap(eachOf(256)),
       A.flatMap(Str.split(between)),
       A.filter(Str.includes("/")),
@@ -384,15 +462,28 @@ export const makeWrittenPaths = (input: {
     )
     const absolute = A.map(A.filter(cut, path.isAbsolute), (word) => path.resolve(word))
     const relative = A.filter(cut, (word) => !path.isAbsolute(word))
+    const resolvedFrom = (several: ReadonlyArray<string>) =>
+      A.flatMap(relative, (word) => A.map(several, (base) => path.resolve(base, word)))
+    const resolved = resolvedFrom(bases)
+    // The repository's own folder is this one or one around it, and nothing in the text tells which.
+    const tops = Str.includes(topWritten)(text) ? distinct(A.flatMap(from, aroundOf)) : []
+    const fromTops = resolvedFrom(tops)
+    const above = A.contains(named, "..") ? A.map(bases, (base) => path.dirname(base)) : []
+    const goneOn = isPath ? [] : goneOnIn(text)
+    const paths = distinct([
+      ...(A.isReadonlyArrayEmpty(changes) ? [] : changed),
+      ...absolute,
+      ...resolved,
+      // Where the key says that the text is one path, a longer name is another folder.
+      ...(isPath ? [] : spacedIn({ text: words, from: bases, given: text }))
+    ])
     return {
-      paths: distinct([
-        ...(A.isReadonlyArrayEmpty(changes) ? [] : changed),
-        ...absolute,
-        ...A.flatMap(relative, (word) => A.map(bases, (base) => path.resolve(base, word))),
-        // Where the key says that the text is one path, a longer name is another folder.
-        ...(isPath ? [] : spacedIn({ text: words, from: bases, given: text }))
-      ]),
-      isUnclear: isUnclear({ text: words, bases, near: [...bases, ...absolute] })
+      paths: A.isReadonlyArrayEmpty(goneOn) ? paths : A.filter(paths, (at) => !A.contains(goneOn, at)),
+      isUnclear:
+        A.some(paths, (at) => A.contains(goneOn, at)) ||
+        A.some(fromTops, isClients) ||
+        A.some(spacedAround, (name) => Str.includes(name)(words)) ||
+        isUnclear({ text: words, bases, near: [...bases, ...absolute, ...resolved, ...above, ...tops, ...fromTops] })
     }
   }
 
@@ -402,7 +493,9 @@ export const makeWrittenPaths = (input: {
       inText({ text: written.text, from: [written.from], isPath: false }),
     /** What a tool's input names. The value of a key such as `path` is one, and other values may start in it. */
     inInput: ({ value, from }: { readonly value: unknown; readonly from: string }): Named => {
-      const given = givenIn({ isPath: false, isListed: false })(value)
+      const [asked, given] = A.partition(givenIn({ isPath: false, isListed: false, isRequest: false })(value), (one) =>
+        one.isRequest ? Result.succeed(one) : Result.fail(one)
+      )
       const wholeFrom = (base: string) => (one: Given) =>
         path.resolve(base, Str.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/, home)(one.text))
       const wholes = A.filter(given, ({ isPath }) => isPath)
@@ -423,7 +516,9 @@ export const makeWrittenPaths = (input: {
           ...A.flatMap(bases, (base) => A.map(wholes, wholeFrom(base))),
           ...A.flatMap(texts, ({ paths }) => paths)
         ]),
-        isUnclear: A.some(texts, (one) => one.isUnclear)
+        isUnclear:
+          A.some(texts, (one) => one.isUnclear) ||
+          A.some(asked, ({ text }) => A.some(inText({ text, from: bases, isPath: false }).paths, isClients))
       }
     }
   }

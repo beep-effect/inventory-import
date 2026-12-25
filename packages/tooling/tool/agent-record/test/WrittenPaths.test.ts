@@ -23,9 +23,15 @@ const clients = [
   `${home}/My Client`,
   `${home}/clients/[zen] site`,
   `${home}/clients/Bo's`,
-  `${home}/sites/acme-*`
+  `${home}/sites/acme-*`,
+  `${home}/Client Work/beta`
 ]
 const others = [`${home}/work`, `${home}/My Client/Own Notes`]
+
+const isIn = (at: string) => (folder: string) =>
+  Str.endsWith("*")(folder)
+    ? Str.startsWith(Str.replace("*", "")(folder))(at)
+    : at === folder || Str.startsWith(`${folder}/`)(at)
 
 const reader = Effect.map(Path.Path, (path) =>
   makeWrittenPaths({
@@ -33,8 +39,8 @@ const reader = Effect.map(Path.Path, (path) =>
     home,
     clients,
     folders: [...clients, ...others],
-    isListed: (at) =>
-      A.some([...clients, ...others], (folder) => at === folder || Str.startsWith(Str.replace(/\*$|$/, "")(folder))(at))
+    isListed: (at) => A.some([...clients, ...others], isIn(at)),
+    isClients: (at) => A.some(clients, isIn(at)) && !A.some(others, isIn(at))
   })
 )
 
@@ -160,7 +166,24 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
         "for c in acme zenith; do cat ~/clients/$c/a.md; done",
         "cat $ROOT/acme/a.md",
         "cat $(find_root)/acme/a.md",
-        "cat ~/sites/ac*/a.md"
+        "cat ~/sites/ac*/a.md",
+        'cd "$HOME/Client Work" && cat beta/a.md',
+        String.raw`cd ~/Client\ Work && cat beta/a.md`,
+        'D="$HOME/Client Work"; cat "$D/beta/a.md"',
+        'cat "/home/x/Client Work"/be*/a.md',
+        'cat "$CLAUDE_PROJECT_DIR/../acme/a.md"',
+        'cat "${CODE_DIR:?}/acme/a.md"',
+        'cat "${CODE_DIR%/}/acme/a.md"',
+        'cat "$(dirname "$PWD")/acme/a.md"',
+        "cat $ROOT/ac*/a.md",
+        "cat $ROOT/acme-one/a.md",
+        "rg word ../../clients -g 'acme/**'",
+        "find ../../clients -path '*/acme/*'",
+        "ls ../../clients | grep acme",
+        "cat /home/x/*/acme/a.md",
+        "ls -d ~/**/acme/src",
+        `cat "${home}/clients/acme two/a.md"`,
+        String.raw`cat ~/clients/acme\ two/a.md`
       ]
       deepStrictEqual(
         A.filter(unclear, (command) => !isUnclear(command)),
@@ -175,9 +198,36 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
         "echo acme",
         "cat $ROOT/other/a.md",
         "curl https://git.example/clients/acme",
-        "rg 'a.*b' src"
+        "rg 'a.*b' src",
+        'T=$(mktemp -d); for f in a.md b.md; do cp "$f" "$T/$f"; done',
+        'cp a.md "$OUT/$(basename a.md)"',
+        "pandoc $f -o $OUT/${f%.md}.html",
+        "awk '{print $1/$2}' a.txt",
+        "bun -e 'console.log(`${dir}/${name}`)'",
+        'ls "$OUT"/*.json',
+        'cat "$OUT/$name.json"',
+        'rm -f "$OUT"/*',
+        "ls ~/clients/acme/*.md"
       ]
       deepStrictEqual(A.filter(clear, isUnclear), [])
+      const neighbour = inInput({ value: { command: `cat "${home}/clients/acme two/a.md"` }, from: work })
+      deepStrictEqual(A.contains(neighbour.paths, `${home}/clients/acme`), false)
+      const searched = inInput({ value: { pattern: "**/acme/**/*.md", path: home }, from: work })
+      deepStrictEqual(searched.isUnclear, true)
+      // From a folder inside a repository, its own folder is one of those around.
+      const inside = [
+        "cat $(git rev-parse --show-toplevel)/../acme/a.md",
+        "cd $(git rev-parse --show-toplevel)/.. && ls acme"
+      ]
+      deepStrictEqual(
+        A.filter(
+          inside,
+          (command) => !inInput({ value: { command }, from: `${home}/clients/zenith/packages/ui` }).isUnclear
+        ),
+        []
+      )
+      const beside = inInput({ value: { command: "ls .. | grep acme" }, from: `${home}/clients/zenith` })
+      deepStrictEqual(beside.isUnclear, true)
     })
   )
 
@@ -189,6 +239,27 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
       deepStrictEqual(
         A.filter(said, (text) => !A.contains(inText({ text, from: work }).paths, file)),
         []
+      )
+    })
+  )
+
+  it.effect(
+    "says that a request to another agent or a program may open the client's file it names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
+      const { inInput } = yield* reader
+      const ask = (words: string) =>
+        A.map(["prompt", "message", "instructions", "script"], (key) =>
+          inInput({ value: { [key]: words }, from: work })
+        )
+      const named = ask(`Read ${file} and sum it up`)
+      deepStrictEqual(
+        A.map(named, ({ paths, isUnclear }) => [A.contains(paths, file), isUnclear]),
+        A.replicate([false, true], 4)
+      )
+      const own = ask("Read ~/work/app/a.md, say what acme is and use $OUT/$name")
+      deepStrictEqual(
+        A.map(own, ({ isUnclear }) => isUnclear),
+        A.replicate(false, 4)
       )
     })
   )

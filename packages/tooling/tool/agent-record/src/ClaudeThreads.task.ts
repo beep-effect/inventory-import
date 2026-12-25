@@ -32,7 +32,7 @@ import { OwnerList } from "@beep/agent-record-model/Owner"
 import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 
 import { bytesCaptured, readLines, readRest } from "./CaptureFile.task.ts"
-import { makeFolderOwners } from "./FolderOwners.task.ts"
+import { makeFolderOwners, withRealFolders } from "./FolderOwners.task.ts"
 import { Shown, beginsAtCompaction, makeShownIn, signsOf } from "./ThreadSigns.rules.ts"
 import { ThreadPart } from "./Threads.rules.ts"
 
@@ -112,7 +112,9 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > {
   const fs = yield* FileSystem.FileSystem
-  const shownIn = yield* makeShownIn(input)
+  const { home } = input
+  const list = yield* withRealFolders(input.list)
+  const shownIn = yield* makeShownIn({ list, home })
   const files = yield* Effect.forEach(input.projects, transcriptsIn, { concurrency: 1 }).pipe(Effect.map(A.flatten))
 
   const showFile = Effect.fn("ClaudeThreads.showFile")(function* ({
@@ -179,9 +181,11 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     }
   })
 
-  const ownersOf = yield* makeFolderOwners(input)
+  const ownersOf = yield* makeFolderOwners({ list, home })
   const looked = yield* Effect.forEach(
-    HashSet.fromIterable(A.flatMap(sessions, ({ all }) => [...A.map(all.ran, ({ folder }) => folder), ...all.opened])),
+    HashSet.fromIterable(
+      A.flatMap(sessions, ({ all }) => [...A.map(all.ran, ({ folder }) => folder), ...all.opened, ...all.named])
+    ),
     (at) => Effect.map(ownersOf(at), (found) => [at, found] as const),
     { concurrency: 16 }
   )

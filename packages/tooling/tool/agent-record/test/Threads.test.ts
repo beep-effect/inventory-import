@@ -326,6 +326,19 @@ describe("the list of owners", () => {
   )
 
   it.effect(
+    "knows a remote that has a client's account and name at another host",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const list = yield* read(listed)
+      const isNamesake = OwnerList.isNamesake(list)
+      deepStrictEqual(A.map(["acme-key/x/acme-site", "acme-key/x/acme-site-two", "acme-key/x/own"], isNamesake), [
+        true,
+        false,
+        false
+      ])
+    })
+  )
+
+  it.effect(
     "names the listed folder that holds a path, as the list writes it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const list = yield* read(listed)
