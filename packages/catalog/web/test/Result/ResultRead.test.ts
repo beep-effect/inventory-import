@@ -15,6 +15,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as TestClock from "effect/testing/TestClock"
 
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
@@ -172,6 +173,32 @@ describe("the Result step's read", () => {
       expect(registry.get(shownRowsOf(importId))).toEqual([])
       // No page of rows is asked while the items are being written.
       expect(MutableRef.get(model.asked)).toEqual([])
+    })
+  )
+
+  it.effect(
+    "says the items are being written while today's read of a confirmed import has no result, and shows it once stored",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const model = yield* noModelRecord
+      const result = MutableRef.make(O.none<ImportResult>())
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        model: O.some(model.client),
+        endpoints: {
+          imports: {
+            get: () => Effect.sync(() => viewAt({ revision: 4, status: "Imported", result: MutableRef.get(result) }))
+          }
+        }
+      })
+      registry.mount(shownResultOf(importId))
+      const first = yield* AtomRegistry.getResult(registry, resultAnswerOf(importId), { suspendOnWaiting: true })
+      expect(first).toEqual(ResultAnswer.Writing({ confirmed: O.none() }))
+      // A read of the import wrote the confirm: the step asks again by itself and shows what is stored.
+      MutableRef.set(result, O.some(stored))
+      yield* TestClock.adjust("2 seconds")
+      yield* settle
+      const second = yield* AtomRegistry.getResult(registry, resultAnswerOf(importId), { suspendOnWaiting: true })
+      expect(second).toEqual(ResultAnswer.Stored({ result: O.some(stored) }))
     })
   )
 })
