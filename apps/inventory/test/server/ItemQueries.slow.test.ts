@@ -91,6 +91,7 @@ layer(TypedApp)("the Items queries as members of two organizations on D1", (it) 
           leftOut
         ])
         // The count an open Items page follows has moved: read now, with no receipt, the page lists the whole import.
+        // That the count waits for the rows, with their writes held back, is `CreateItems.test.ts`'s in the catalog's domain.
         yield* itemsSettled({ organizationId, memberId, imports: 1 })
         const listed = yield* member
           .ItemsPage(everyItem, { headers: R.singleton(actingAsHeader, memberId) })

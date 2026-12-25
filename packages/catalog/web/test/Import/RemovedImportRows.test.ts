@@ -153,7 +153,7 @@ const openedWhereGone = Effect.fnUntraced(function* (lookedIn: string): Effect.f
     stepDrawn: drawn(),
     reviewRefused: () => AsyncResult.isFailure(registry.get(importReviewOf(id))),
     asks: () => ({ times: session.times(), left: session.left.times }),
-    stillDana: dana.pipe(session.answer, Effect.andThen(settle))
+    stillDana: Effect.suspend(() => session.answer(dana)).pipe(Effect.andThen(settle))
   }
 })
 
