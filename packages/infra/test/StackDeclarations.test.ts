@@ -807,6 +807,39 @@ layer(
   )
 
   it.effect(
+    "gives the model Worker the AI settings the site is given, and no other secret of the file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof localInventory> | Alchemy.Stack | State
+    > {
+      const given = {
+        OPENROUTER_API_KEY: modelKeyValue,
+        AI_ENABLED: "false",
+        AI_MODEL: "synthetic/model",
+        AI_FALLBACK_MODELS: "synthetic/fallback"
+      }
+      yield* localInventory.pipe(
+        Effect.provideService(
+          GivenLocalSettings,
+          R.map({ ...given, GOOGLE_CLIENT_SECRET: "synthetic-google-secret" }, (value) => Redacted.make(value))
+        )
+      )
+      const stack = yield* Alchemy.Stack
+      const model = stack.resources.ModelWorker
+      assertDefined(model)
+      const site = websiteEnv(stack)
+      const modelReads = yield* Effect.forEach(R.keys(given), (name) => readSecret(model.Props.env[name]), {
+        concurrency: 1
+      })
+      const siteReads = yield* Effect.forEach(R.keys(given), (name) => readSecret(site[name]), { concurrency: 1 })
+      expect(modelReads).toEqual(R.values(given))
+      expect(siteReads).toEqual(R.values(given))
+      expect(model.Props.env).not.toHaveProperty("GOOGLE_CLIENT_SECRET")
+    })
+  )
+
+  it.effect(
     "leaves local export off when only headers are given",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
