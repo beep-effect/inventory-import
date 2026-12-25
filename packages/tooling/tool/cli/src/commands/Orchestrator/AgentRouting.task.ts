@@ -54,7 +54,12 @@ class PlanUsage extends S.Opaque<PlanUsage, { readonly brand: unique symbol }>()
 class PlanReading extends S.Opaque<PlanReading, { readonly brand: unique symbol }>()(
   S.Struct({
     usage: PlanUsage.pipe(S.annotateKey({ description: "Underlying plan" })),
-    availability: S.String.pipe(S.annotateKey({ description: "Whether the plan can run" })),
+    availability: S.String.pipe(
+      S.annotateKey({
+        description:
+          "Whether the plan can run now. A full session, a missing login and an estimated reading each have a word of their own here"
+      })
+    ),
     weeklyRemainingPercent: S.OptionFromNullOr(S.Finite).pipe(S.annotateKey({ description: "Weekly capacity left" })),
     hoursUntilWeeklyReset: S.OptionFromNullOr(S.Finite).pipe(S.annotateKey({ description: "Hours to the next reset" })),
     dataAgeHours: S.OptionFromNullOr(S.Finite).pipe(S.annotateKey({ description: "Age at collection" }))
@@ -72,7 +77,7 @@ class PoolReadings extends S.Opaque<PoolReadings, { readonly brand: unique symbo
 
 class LocalHeadroom extends S.Opaque<LocalHeadroom, { readonly brand: unique symbol }>()(
   S.Struct({
-    schemaVersion: S.String.check(S.isPattern(/^accounts-status\/v2$/)).pipe(
+    schemaVersion: S.String.check(S.isPattern(/^accounts-status\/v3$/)).pipe(
       S.annotateKey({ description: "Supported report version" })
     ),
     generatedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "Collection instant" })),
@@ -201,6 +206,7 @@ const localCapabilities = Effect.fn("AgentRouting.localCapabilities")(function* 
     readonly row: ReportRow
     readonly tier: typeof astra
   }) => {
+    // The report's `signedIn` only marks the account a CLI uses now, so it does not decide what can run.
     if (
       !enabled({ provider, driver: tier.driver }) ||
       (row.availability !== "ready" && row.availability !== "weekly-exhausted")
