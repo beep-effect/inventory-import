@@ -1,7 +1,7 @@
 ---
 type: History
 title: "The pairs the night never compared"
-description: "Why the nightly scan for similar functions left most pairs among the last files out, how a second round compares them, what it found, and why the measured window goes on."
+description: "Why the nightly scan for similar functions left most pairs among the last files out, how a second round compares them, what it found, and why the measured window starts after it."
 ---
 
 # The pairs the night never compared
@@ -40,9 +40,9 @@ the 24 jobs left 22 seconds. If a night passes 300, the scan is cut in more part
 
 All eight parts of the last run are green: no pair is without a verdict.
 
-## The measured window goes on
+## The measured window starts after this
 
-This changes one comment of `fleet-ci.yml` and the parts of the scheduled night. A pull request's similar code review
-runs the same command, and gains only that a scan cut in halves has them reviewed at once. No other job of a pull
-request, a merge group or a push does other work than before, so the window that began after #2401 is not started
-again. The nights are read on their own.
+The night's second round alone would not restart the window: a pull request's review runs the same command, and gains
+only that a scan cut in halves has them reviewed at once. This change also
+[moves two laws](2026-12-25-the-laws-and-the-models-checks-dealt-again.md#two-more-laws-moved), so two law jobs do other
+work than before. The window starts when `main`'s push run for this change has ended. The nights are read on their own.

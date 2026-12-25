@@ -928,7 +928,7 @@ describe("the jobs of the workflow", () => {
       ["laws-promises"],
       ["laws-heavy"],
       ["laws-configs"],
-      ["laws-code", "laws-ledgers"],
+      ["laws-ledgers", "laws-code"],
       ["laws-operations"],
       ["laws-companions"],
       ["laws-documentation"]
@@ -944,9 +944,9 @@ describe("the jobs of the workflow", () => {
     expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-code"))).toEqual(
       O.some(
         expect.objectContaining({
-          name: "The root laws, the code + The root laws, the ledgers",
+          name: "The root laws, the ledgers + The root laws, the code",
           timeoutMinutes: 30,
-          times: "turbo-runs-laws-code-laws-ledgers"
+          times: "turbo-runs-laws-ledgers-laws-code"
         })
       )
     )

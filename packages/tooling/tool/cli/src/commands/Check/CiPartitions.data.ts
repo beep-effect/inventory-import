@@ -502,10 +502,8 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: namedRootLaws([
       law("tags"),
-      law("logging-privacy"),
       law("identity"),
       law("process-exits"),
-      law("ontology-terms"),
       law("throw"),
       law("switch"),
       law("try"),
@@ -515,7 +513,7 @@ export const partitions: ReadonlyArray<Partition> = [
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-code" }),
     reach: profiled("rest"),
-    weight: 70, // From the processor time it takes alone on a hosted runner.
+    weight: 45, // From the processor time it takes alone on a hosted runner.
     alone: O.none()
   }),
   Partition.make({
@@ -530,11 +528,13 @@ export const partitions: ReadonlyArray<Partition> = [
       law("literal-case"),
       law("utf8-byte-size"),
       law("misused-spread"),
-      law("discarded-nested-effect")
+      law("discarded-nested-effect"),
+      law("logging-privacy"),
+      law("ontology-terms")
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-heavy" }),
     reach: profiled("rest"),
-    weight: 101, // From the processor time it takes alone on a hosted runner.
+    weight: 126, // From the processor time it takes alone on a hosted runner.
     alone: O.none()
   }),
   Partition.make({

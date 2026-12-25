@@ -39,7 +39,24 @@ Every other job passed, and a red one still ran everything it held.
 The logs of that run and of merge group 51746102272 name the same 68 law checks. The tasks in the four parts that moved
 number 27 in both, and all passed. No law's code changed, so none can find less than it did.
 
-The documentation laws are not dealt again and stay the closest to the limit of all the law jobs.
+The documentation laws are not dealt again. They were the closest to the limit of all the law jobs before this change.
+
+### Two more laws moved
+
+The first five runs with this table showed the parts still uneven. Seconds for the whole job:
+
+| Run | The code + the ledgers | The schemas |
+| --- | ---: | ---: |
+| 51758420676 | 229 | 123 |
+| 51759978576 | 197 | 140 |
+| 51761779717 | 289 | 158 |
+| 51762101992 | 265 | 112 |
+| 51762859643 | 200 | 162 |
+
+A slow checkout, 38 seconds, was part of the 289. The laws themselves took 221. `logging-privacy` and `ontology-terms`
+are two of the four longest laws in the code's part, so both now run with the schemas. The weights become 45 for the
+code and 126 for the schemas. That is an estimate from each law's share of the time, and the runs after it are the
+measurement. The number of jobs and the 68 laws stay the same.
 
 ## The model's checks
 
@@ -72,8 +89,8 @@ lines of the table above, 292 seconds at the slowest. The searches in one row fe
 
 ## When the measured window starts
 
-When the last push run of `main` for this change has ended. It changes what most jobs check out and which work shares a
-runner, so an earlier run measures other jobs.
+When the last push run of `main` has ended for the change that moved the last two laws. Together they change what most
+jobs check out and which work shares a runner, so an earlier run measures other jobs.
 
 One earlier run is left out of any longer reading. In run 51746333761 the Fallow push filled the store of vectors for
 the new Fallow version, once, and took 671 seconds.
