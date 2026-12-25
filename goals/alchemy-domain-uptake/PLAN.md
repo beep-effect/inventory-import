@@ -28,10 +28,11 @@ A step is one move of [the brief](../../explorations/alchemy-domain/BRIEF.md). A
 
 ## Inventory audit on December 25
 
-At [e52d106bdf](https://github.com/beep-effect/inventory-import/commit/e52d106bdf8ddfdba013a3866d8d84a84bf48313)
-the [inventory](INVENTORY.md) has **221 items**: **176 done, 27 closed, 18 open**.
+At [410442597b](https://github.com/beep-effect/inventory-import/commit/410442597bf39c10223389c8d72eab9efce0cfc8)
+the [inventory](INVENTORY.md) has **221 items**: **178 done, 27 closed, 16 open**.
 The earlier audit of the same day, read at [718aa281cf](https://github.com/beep-effect/inventory-import/commit/718aa281cf39af8340e910634f9940c45ffd683e),
-counted 157 done, 27 closed and 37 open. The pull requests merged since finished 19 items, and none was reopened.
+counted 157 done, 27 closed and 37 open. The pull requests merged since finished 21 items, and none was reopened.
+The last two, access-03 and catalog-37, came with [#2418](https://github.com/beep-effect/inventory-import/pull/2418).
 
 This list supersedes the [December 22 reading](history/2026-12-22-open-moves.md) and the older item notes below.
 The move table records delivery milestones, so an item can still be open after its move landed.
@@ -42,22 +43,22 @@ The move table records delivery milestones, so an item can still be open after i
 - `open` says what is missing. A test linked on an open item covers only part of it.
 
 This was a reading of source, records and CI logs, and no check was run for it. It read again the 37 items that were
-open. Readers tried twice to refute each item newly marked `done`. The first reading kept ops-01 and ops-02 open, and the
-second kept access-03, access-22, catalog-37 and web-26 open. The other `done` and `closed` entries are carried over
-from the earlier audit as they were.
+open at [e52d106bdf](https://github.com/beep-effect/inventory-import/commit/e52d106bdf8ddfdba013a3866d8d84a84bf48313),
+where readers tried twice to refute each item newly marked `done` and kept access-03, access-22, catalog-37, ops-01,
+ops-02 and web-26 open. After #2418 those six but access-22 were read once more, and ops-01, ops-02 and web-26 stay
+open. The other `done` and `closed` entries are carried over from the earlier audit as they were.
 The [acceptance list](SPEC.md#acceptance) also needs the paired check results for each move. A merge alone supplies neither.
 
 ### Open inventory items
 
-- **Move 2** (1) access-03.
 - **Move 3** (7) catalog-18, web-14, web-26, web-27, host-16, host-20, tests-15.
-- **Move 5** (5) catalog-37, catalog-40, catalog-43, web-35, host-25.
+- **Move 5** (4) catalog-40, catalog-43, web-35, host-25.
 - **Move 6** (4) access-08, access-22, ops-01, ops-02.
 - **Move 8** (1) web-41.
 
 By what each one waits for:
 
-- **Code or a test that can be built now** (7): access-03, catalog-37, host-16, ops-01, ops-02, tests-15, web-26.
+- **Code or a test that can be built now** (5): host-16, ops-01, ops-02, tests-15, web-26.
 - **Something seen in a local browser** (1): web-27.
 - **A release of `@alchemy.run/domain`** (2): catalog-18, catalog-40. Verify has to be able to search their policies.
 - **Hosting** (6): catalog-43, host-20, host-25, web-14, web-35, web-41. The [December 22 decision](../../explorations/alchemy-domain/decisions/2026-12-22-hosted-import-checks-wait-for-deployments.md)
@@ -100,7 +101,7 @@ By what each one waits for:
 
 ### Move 2: Worker, session and allowance
 
-36 done, 0 closed, 1 open.
+37 done, 0 closed, 0 open.
 
 See the [restart trial](../alchemy-uptake/PLAN.md), [two independent restarts](../worktree-local-dev/history/2026-12-05-two-worktrees.md) and [daily count renders](history/2026-12-21-usage-count.md).
 
@@ -108,8 +109,8 @@ See the [restart trial](../alchemy-uptake/PLAN.md), [two independent restarts](.
   [Session.test.ts](../../apps/model/test/Session.test.ts), [CatalogApis.api.test.ts](../../packages/catalog/domain/test/CatalogApis.api.test.ts)
 - **access-02** `done` The driver reads expiry and the Worker ends a signed-out watch and refuses reconnection.
   [SessionLookup.test.ts](../../packages/access/host/test/SessionLookup.test.ts), [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts)
-- **access-03** `open` A viewer's `DecideRow` published through `toHttpApi` answers 403 with `NotPermitted` and commits nothing, and `sayError` gives it the title "Your role does not allow this". Its sentence reads "Ask an admin in your organization for the editor role." It does not name the person's own role or organization, as the refusal of an `/api/v1` write does. Missing is that sentence, or a decision that the short one replaces it. Neither was looked for on screen.
-  [CatalogApi.api.test.ts](../../packages/catalog/domain/test/CatalogApi.api.test.ts), [ReviewActFailure.test.ts](../../packages/catalog/web/test/Draft/ReviewActFailure.test.ts), [ModelRefusals.test.ts](../../packages/catalog/web/test/Draft/ModelRefusals.test.ts)
+- **access-03** `done` A viewer's `DecideRow` published through `toHttpApi` answers 403 with `NotPermitted` and commits nothing. The review titles the refusal "Your role does not allow this" and says "You are a viewer in Prairie. This needs the editor role: ask an admin there.", in the kernel's words for a refused `/api/v1` write. If a role is lowered while the page is open, the shorter "Ask an admin in your organization for the editor role." stays until the session is read again. The sentence was not seen on screen.
+  [CatalogApi.api.test.ts](../../packages/catalog/domain/test/CatalogApi.api.test.ts), [ReviewActFailure.test.ts](../../packages/catalog/web/test/Draft/ReviewActFailure.test.ts), [ModelRefusals.test.ts](../../packages/catalog/web/test/Draft/ModelRefusals.test.ts), [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts)
 - **access-04** `done` Guarded reads reject outsiders and a missing validator fails assembly.
   [Models.test.ts](../../apps/model/test/Models.test.ts), [UsageApi.test.ts](../../packages/usage/domain/test/UsageApi.test.ts), [ImportStatus.api.test.ts](../../packages/catalog/domain/test/ImportStatus.api.test.ts)
 - **usage-01** `done` The lock protects the daily ceiling and reset.
@@ -277,7 +278,7 @@ See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker
   [ModelColumnMatch.test.ts](../../packages/catalog/web/test/Match/ModelColumnMatch.test.ts), [ImportPredict.property.test.ts](../../packages/catalog/domain/test/ImportPredict.property.test.ts)
 - **web-25** `done` A stale removal restores the card. A second page learns of removal without a GET.
   [RemoveImport.test.ts](../../packages/catalog/web/test/Import/RemoveImport.test.ts), [ImportPage.test.ts](../../packages/catalog/web/test/Import/ImportPage.test.ts), [ImportPredict.property.test.ts](../../packages/catalog/domain/test/ImportPredict.property.test.ts)
-- **web-26** `open` `ConfirmRequest` carries only `commandId`, `seen` and `shown`, and the server answers 400 to any other key. A press waits while an act is unsaved, and an earlier change or another digest is refused. `seen` is the change of the review read the rows are drawn from, so the screen no longer works out a gap and the property over it has nothing left to test. After a refusal for another digest the screen reads the review again (`ReviewConfirm.atoms.ts`). Missing is a test that it then shows the new counts.
+- **web-26** `open` `ConfirmRequest` carries only `commandId`, `seen` and `shown`, and the server answers 400 to any other key. A press waits while an act is unsaved, and an earlier change or another digest is refused. `seen` is the change of the review read the rows are drawn from, so the screen no longer works out a gap and the property over it has nothing left to test. After `DraftMoved` a test sees the review read again, with its new digest and `progress`. The Review step does not draw `progress`: it works its counts out from the read's decisions and stored items, which that test leaves as they were. Missing is a test that changes one of those and finds the new counts in the Review step.
   [ReviewConfirm.test.ts](../../packages/catalog/web/test/Review/ReviewConfirm.test.ts), [ConfirmPress.api.test.ts](../../packages/catalog/domain/test/ConfirmPress.api.test.ts), [ConfirmDigest.property.test.ts](../../packages/catalog/domain/test/ConfirmDigest.property.test.ts), [Security.test.ts](../../apps/inventory/test/server/Security.test.ts)
 - **web-27** `open` Nobody has seen "Writing your items" on screen. In a local browser with the item writer slowed down, reload while the messy sample says it and follow it to 155. The [December 25 record](history/2026-12-25-four-items-on-screen.md) found the page stuck after such a reload; [#2382](https://github.com/beep-effect/inventory-import/pull/2382) mended that, and the four confirms watched for [#2397](https://github.com/beep-effect/inventory-import/pull/2397) showed placeholders instead of the words.
   [ResultRead.test.ts](../../packages/catalog/web/test/Result/ResultRead.test.ts), [CreateItems.test.ts](../../packages/catalog/domain/test/CreateItems.test.ts)
@@ -361,7 +362,7 @@ See the [two successive edits](history/2026-12-20-move-4-live.md) and [eight mut
 
 ### Move 5: Uploads, suggestions and history
 
-15 done, 0 closed, 5 open.
+16 done, 0 closed, 4 open.
 
 See the [staging and reaction controls](history/2026-12-22-reaction-controls.md) and [client responses](history/2026-12-21-suggestion-http.md).
 
@@ -369,7 +370,7 @@ See the [staging and reaction controls](history/2026-12-22-reaction-controls.md)
   [SuggestionDeadline.story.test.ts](../../packages/catalog/domain/test/SuggestionDeadline.story.test.ts), [SuggestionPass.api.test.ts](../../packages/catalog/domain/test/SuggestionPass.api.test.ts)
 - **catalog-36** `done` Begin, cancel, expiry and finish through staging obey the upload rules.
   [Upload.story.test.ts](../../packages/catalog/domain/test/Upload.story.test.ts), [Upload.prove.test.ts](../../packages/catalog/domain/test/Upload.prove.test.ts), [Catalog.verify.test.ts](../../packages/catalog/domain/test/Catalog.verify.test.ts)
-- **catalog-37** `open` With the policy's schedule taken out, a [recorded Verify run](https://github.com/beep-effect/inventory-import/actions/runs/51715203875/job/159869070206) printed "Catalog.EveryUploadEnds does not hold in the end". The stories cover the hour. The D1 test covers one delete, a second handing and another organization's event. Missing is a second upload of the same organization in that test, so nothing checks yet that an expiry deletes no other upload's rows.
+- **catalog-37** `done` With the policy's schedule taken out, a [recorded Verify run](https://github.com/beep-effect/inventory-import/actions/runs/51715203875/job/159869070206) printed "Catalog.EveryUploadEnds does not hold in the end". The stories cover the hour. The D1 test covers one delete, a second handing, another organization's event and a second upload of the same organization, which keeps its row and its piece.
   [Upload.story.test.ts](../../packages/catalog/domain/test/Upload.story.test.ts), [DeadlineRetries.story.test.ts](../../packages/catalog/domain/test/DeadlineRetries.story.test.ts), [Catalog.verify.test.ts](../../packages/catalog/domain/test/Catalog.verify.test.ts), [ExpiredUploads.slow.test.ts](../../apps/inventory/test/server/ExpiredUploads.slow.test.ts)
 - **catalog-38** `done` Staging covers both aggregates. Dropping either event broke the story.
   [Staging.prove.test.ts](../../packages/catalog/domain/test/Staging.prove.test.ts), [Upload.story.test.ts](../../packages/catalog/domain/test/Upload.story.test.ts), [Catalog.verify.test.ts](../../packages/catalog/domain/test/Catalog.verify.test.ts)
@@ -460,9 +461,9 @@ See the [People previews](history/2026-12-16-move-6-held-directory.md), [members
 - **host-28** `closed` The December 3 no-sealing decision removes the local root key.
 - **host-29** `closed` The December 3 no-sealing decision removes hosted wrapping keys.
 - **host-30** `closed` The December 3 no-sealing decision removes the separate key store.
-- **ops-01** `open` The operator's path, recovery and scoped cleanup are built. The D1 tests hold every catalog table and most access tables for two organizations. Missing is a removal that fills and reads `accessProjectionMarker`, `organizationWriter` and `organizationDeparture` for both.
-  [CatalogDeparture.slow.test.ts](../../packages/catalog/host/test/CatalogDeparture.slow.test.ts), [AccessDeparture.slow.test.ts](../../packages/access/host/test/AccessDeparture.slow.test.ts), [Departure.slow.test.ts](../../apps/model/test/Departure.slow.test.ts), [Departure.prove.test.ts](../../packages/access/domain/test/Departure.prove.test.ts)
-- **ops-02** `open` The command, its slug check, closed admission and retry are built, and a story records `OrganizationLeft` with who confirmed it. The deletion half waits for the three tables ops-01 names.
+- **ops-01** `open` The operator's path, recovery and scoped cleanup are built. No single D1 test fills every table. Together they hold every catalog and knowledge table for two organizations, and the access tables with `accessProjectionMarker`, `organizationWriter` and `organizationDeparture`, except two. Missing is a removal that fills `activity` and `demoInvitation` for the organization that stays and finds those rows unchanged: a delete that took everyone's would pass today.
+  [CatalogDeparture.slow.test.ts](../../packages/catalog/host/test/CatalogDeparture.slow.test.ts), [AccessDeparture.slow.test.ts](../../packages/access/host/test/AccessDeparture.slow.test.ts), [Departure.slow.test.ts](../../apps/model/test/Departure.slow.test.ts), [Departure.prove.test.ts](../../packages/access/domain/test/Departure.prove.test.ts), [DemoInvitations.slow.test.ts](../../packages/access/host/test/DemoInvitations.slow.test.ts)
+- **ops-02** `open` The command, its slug check, closed admission and retry are built, and a story records `OrganizationLeft` with who confirmed it. The deletion half waits for the two tables ops-01 names.
   [Departure.story.test.ts](../../packages/access/domain/test/Departure.story.test.ts), [Departure.slow.test.ts](../../apps/model/test/Departure.slow.test.ts), [AccessApis.api.test.ts](../../packages/access/domain/test/AccessApis.api.test.ts)
 - **tests-33** `closed` The December 3 no-sealing decision removes the sealed-value and shred stories.
 - **tests-34** `closed` The December 3 no-sealing decision removes the vault integration fixture.
@@ -701,11 +702,11 @@ Built on 2026-11-29, the two checks an audit of the 37 items found open:
 
 ## Carried from move 2
 
-Move 2 is `done` on the agent's reading, his to overturn: each of its 37 items has its check, and what is left of an item is carried by the move or the person named here. The [December 25 audit](#inventory-audit-on-december-25) says what has landed since: `followed`, the count on a screen and access-03's status among them. The audit opened access-03 again for its sentence.
+Move 2 is `done` on the agent's reading, his to overturn: each of its 37 items has its check, and what is left of an item is carried by the move or the person named here. The [December 25 audit](#inventory-audit-on-december-25) says what has landed since: `followed`, the count on a screen and access-03's status among them. The audit opened access-03 again for its sentence, which #2418 added.
 
 - **Move 3**: access-01's `DecideRow` through the catalog's member Api; host-09's `CallAllowance` adapter on `Usage`'s server client; host-11's `ImportStatus`; host-13's catalog views and the site's `Spans.test.ts`; web-04's `followed`; web-07's catalog sentences; the first twins of tests-10 (the rest at moves 4 and 6).
 - **Move 7**: the `modelCall` table dropped; the count on a screen (usage-04, usage-05); live reads under `bun run dev` (answered again on 2026-11-29, below).
-- **Move 9**: access-03's status asserted on `toHttpApi`.
+- **Move 9**: access-03's status asserted on `toHttpApi` (landed: `CatalogApi.api.test.ts` reads the 403).
 - **His, a decision**: `NotPermitted`'s sentence for a model's refusal (asked with move 3's words); how local state is kept for host-06's second start; the wording of `LosesModels` and the re-run comment (host-08).
 - **His, a deploy**: an export to a real collector (host-05, host-10); a real stage's printed plan (host-08); a backfill under the current token; a lazy view over earlier records (host-11); a receipt older than 30 days (host-07); the watch that closes about 70 s after opening (access-02, cause not found).
 
