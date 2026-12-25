@@ -5,14 +5,22 @@
  * @packageDocumentation
  */
 
-import { expect, it } from "@effect/vitest"
+import { expect, it, layer } from "@effect/vitest"
 import { assertDefined, assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Signature from "effect/crypto/Signature"
+import * as Jwk from "effect/jose/Jwk"
+import * as Jwt from "effect/jose/Jwt"
 import * as TestClock from "effect/testing/TestClock"
 
 import { agentConfigurationPath, agentListItemsCapability } from "@inventory/access-host/AgentAuth"
@@ -44,6 +52,8 @@ const env = {
   AUTH_INTEGRATION_OPERATOR_PASSWORD: "operator-password-for-tests",
   AUTH_INTEGRATION_NORTHLINE_PASSWORD: "northline-password-for-tests"
 }
+
+const cryptoLayer = Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
 /** Each request's path and the session cookie it carried, after checking it came from the stage's own origin. */
 const sentPaths = (fetch: ReturnType<typeof answering>) =>
@@ -604,15 +614,23 @@ it.effect(
   })
 )
 
-const encodeBase64Url = (json: string) => Buffer.from(json, "utf8").toString("base64url")
+const signingKey = Jwk.generateKeyPair({ algorithm: "EdDSA", kid: "kid_1" })
 
-const jwtToken = ({ organizationId }: { readonly organizationId: string }) => {
-  const header = encodeBase64Url('{"kid":"kid_1","alg":"RS256"}')
-  const claims = encodeBase64Url(`{"iss":"${origin}","scope":"items:read","organization_id":"${organizationId}"}`)
-  return `${header}.${claims}.sig`
-}
+/** An access token with the header and claims Better Auth gives one for `/mcp`; the test clock stands at the epoch. */
+const issuedToken = Effect.fnUntraced(function* (input: {
+  readonly key: Jwk.KeyPair
+  readonly claims: S.JsonObject
+}): Effect.fn.Return<string, Jwt.JwtError, Signature.Signature> {
+  const key = yield* Jwk.importPrivate(input.key.privateKey, "EdDSA")
+  const claims = Struct.assign(
+    { iss: origin, aud: `${origin}/mcp`, exp: 3600, scope: "items:read", organization_id: "org_prairie" },
+    input.claims
+  )
+  const token = yield* Jwt.sign(S.JsonObject, claims, key, { typ: "at+jwt" })
+  return Redacted.value(token)
+})
 
-const mcp = [
+const mcp = ({ token, key }: { readonly token: string; readonly key: Jwk.KeyPair }) => [
   session("operator"),
   session("as-dana"),
   () => Response.json({ id: "org_northline" }),
@@ -625,8 +643,8 @@ const mcp = [
   () => Response.json({ url: "http://127.0.0.1/callback?error=access_denied&state=trial-denied" }),
   () => new Response(null, { status: 302, headers: R.singleton("location", "/consent?state=trial-approved") }),
   () => Response.json({ url: "http://127.0.0.1/callback?code=code_reviewer&state=trial-approved" }),
-  () => Response.json({ access_token: jwtToken({ organizationId: "org_prairie" }) }),
-  () => Response.json({ keys: [{ kid: "kid_1", kty: "RSA" }] }),
+  () => Response.json({ access_token: token }),
+  () => Response.json({ keys: [key.publicKey] }),
   () => Response.json({ error: "invalid_token" }, { status: 401 }),
   () => Response.json({ jsonrpc: "2.0", id: "tools", result: { tools: [{ name: "list_items" }] } }),
   () => Response.json({ jsonrpc: "2.0", id: "reviewer-items", result: { content: [{ type: "text", text: "[]" }] } }),
@@ -642,12 +660,12 @@ const mcp = [
   () => Response.json({ id: "org_prairie" }),
   () => new Response(null, { status: 302, headers: R.singleton("location", "/consent?state=member-prairie") }),
   () => Response.json({ url: "http://127.0.0.1/callback?code=code_prairie&state=member-prairie" }),
-  () => Response.json({ access_token: jwtToken({ organizationId: "org_prairie" }) }),
+  () => Response.json({ access_token: "member_prairie_token" }),
   () => Response.json({ jsonrpc: "2.0", id: "member-prairie-ok", result: { content: [{ type: "text", text: "[]" }] } }),
   () => Response.json({ id: "org_northline" }),
   () => new Response(null, { status: 302, headers: R.singleton("location", "/consent?state=member-northline") }),
   () => Response.json({ url: "http://127.0.0.1/callback?code=code_northline&state=member-northline" }),
-  () => Response.json({ access_token: jwtToken({ organizationId: "org_northline" }) }),
+  () => Response.json({ access_token: "member_northline_token" }),
   () =>
     Response.json({ jsonrpc: "2.0", id: "member-northline-ok", result: { content: [{ type: "text", text: "[]" }] } }),
   session("operator-done"),
@@ -665,80 +683,127 @@ const mcp = [
     Response.json({ jsonrpc: "2.0", id: "member-northline-kept", result: { content: [{ type: "text", text: "[]" }] } })
 ]
 
-it.effect(
-  "step 15: verifies PKCE consent, JWKS, /mcp listing, revocation and member removal",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const fetch = answering({ answers: mcp })
-    const ran = yield* ranAgainst({ command: authTrialMcpCommand, words: ["trial-mcp"], env, fetch })
-    assertSuccess(ran.result, undefined)
-    expect(A.map(sentPaths(fetch), (path) => A.headNonEmpty(Str.split("?")(path)))).toEqual([
-      "/api/auth/sign-in/email",
-      "/api/auth/admin/impersonate-user",
-      "/api/auth/organization/set-active",
-      "/api/auth/oauth2/create-client",
-      "/api/auth/admin/stop-impersonating",
-      "/api/auth/sign-in/email",
-      "/api/auth/organization/set-active",
-      "/api/auth/oauth2/create-client",
-      "/api/auth/oauth2/authorize",
-      "/api/auth/oauth2/consent",
-      "/api/auth/oauth2/authorize",
-      "/api/auth/oauth2/consent",
-      "/api/auth/oauth2/token",
-      "/api/auth/jwks",
-      "/mcp",
-      "/mcp",
-      "/mcp",
-      "/api/auth/oauth2/get-consents",
-      "/api/auth/oauth2/delete-consent",
-      "/mcp",
-      "/api/auth/sign-in/email",
-      "/api/auth/admin/impersonate-user",
-      "/api/auth/organization/set-active",
-      "/api/auth/oauth2/authorize",
-      "/api/auth/oauth2/consent",
-      "/api/auth/oauth2/token",
-      "/mcp",
-      "/api/auth/organization/set-active",
-      "/api/auth/oauth2/authorize",
-      "/api/auth/oauth2/consent",
-      "/api/auth/oauth2/token",
-      "/mcp",
-      "/api/auth/admin/stop-impersonating",
-      "/api/v1/people/mem_mcp_prairie",
-      "/mcp",
-      "/mcp"
-    ])
-    const authorizeRequests = A.filter(
-      sentRequests(fetch),
-      (request) => new URL(request.url).pathname === "/api/auth/oauth2/authorize"
-    )
-    expect(A.map(authorizeRequests, (request) => request.headers.get("accept"))).toEqual([
-      "text/html",
-      "text/html",
-      "text/html",
-      "text/html"
-    ])
-  })
-)
-
-it.effect(
-  "step 15: fails when revoked MCP token returns an unexpected message",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const fetch = answering({
-      answers: mcp,
-      overrides: {
-        19: () =>
-          Response.json({ jsonrpc: "2.0", id: "revoked", error: { code: -32001, message: "Other" } }, { status: 403 })
-      }
+layer(cryptoLayer)("step 15: the MCP trial on tokens signed here", (it) => {
+  it.effect(
+    "step 15: verifies PKCE consent, JWKS, /mcp listing, revocation and member removal",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Jwt.JwtError, Signature.Signature> {
+      const key = yield* signingKey
+      const token = yield* issuedToken({ key, claims: {} })
+      const fetch = answering({ answers: mcp({ token, key }) })
+      const ran = yield* ranAgainst({ command: authTrialMcpCommand, words: ["trial-mcp"], env, fetch })
+      assertSuccess(ran.result, undefined)
+      expect(A.map(sentPaths(fetch), (path) => A.headNonEmpty(Str.split("?")(path)))).toEqual([
+        "/api/auth/sign-in/email",
+        "/api/auth/admin/impersonate-user",
+        "/api/auth/organization/set-active",
+        "/api/auth/oauth2/create-client",
+        "/api/auth/admin/stop-impersonating",
+        "/api/auth/sign-in/email",
+        "/api/auth/organization/set-active",
+        "/api/auth/oauth2/create-client",
+        "/api/auth/oauth2/authorize",
+        "/api/auth/oauth2/consent",
+        "/api/auth/oauth2/authorize",
+        "/api/auth/oauth2/consent",
+        "/api/auth/oauth2/token",
+        "/api/auth/jwks",
+        "/mcp",
+        "/mcp",
+        "/mcp",
+        "/api/auth/oauth2/get-consents",
+        "/api/auth/oauth2/delete-consent",
+        "/mcp",
+        "/api/auth/sign-in/email",
+        "/api/auth/admin/impersonate-user",
+        "/api/auth/organization/set-active",
+        "/api/auth/oauth2/authorize",
+        "/api/auth/oauth2/consent",
+        "/api/auth/oauth2/token",
+        "/mcp",
+        "/api/auth/organization/set-active",
+        "/api/auth/oauth2/authorize",
+        "/api/auth/oauth2/consent",
+        "/api/auth/oauth2/token",
+        "/mcp",
+        "/api/auth/admin/stop-impersonating",
+        "/api/v1/people/mem_mcp_prairie",
+        "/mcp",
+        "/mcp"
+      ])
+      const authorizeRequests = A.filter(
+        sentRequests(fetch),
+        (request) => new URL(request.url).pathname === "/api/auth/oauth2/authorize"
+      )
+      expect(A.map(authorizeRequests, (request) => request.headers.get("accept"))).toEqual([
+        "text/html",
+        "text/html",
+        "text/html",
+        "text/html"
+      ])
     })
-    const ran = yield* ranAgainst({ command: authTrialMcpCommand, words: ["trial-mcp"], env, fetch })
-    assertFailure(
-      ran.result,
-      CommandFailed.make({ message: "Calling /mcp after consent revocation returned an unexpected refusal message." })
-    )
-  })
-)
+  )
+
+  it.effect(
+    "step 15: fails when revoked MCP token returns an unexpected message",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Jwt.JwtError, Signature.Signature> {
+      const key = yield* signingKey
+      const token = yield* issuedToken({ key, claims: {} })
+      const fetch = answering({
+        answers: mcp({ token, key }),
+        overrides: {
+          19: () =>
+            Response.json({ jsonrpc: "2.0", id: "revoked", error: { code: -32001, message: "Other" } }, { status: 403 })
+        }
+      })
+      const ran = yield* ranAgainst({ command: authTrialMcpCommand, words: ["trial-mcp"], env, fetch })
+      assertFailure(
+        ran.result,
+        CommandFailed.make({ message: "Calling /mcp after consent revocation returned an unexpected refusal message." })
+      )
+    })
+  )
+
+  it.effect.each([
+    {
+      token: "signed by another key under the same kid",
+      signer: Effect.asSome(signingKey),
+      claims: {},
+      reason: "Could not verify the signature"
+    },
+    {
+      token: "that has expired",
+      signer: Effect.succeedNone,
+      claims: { exp: 0 },
+      reason: "The exp claim failed validation: expired"
+    },
+    {
+      token: "for another audience",
+      signer: Effect.succeedNone,
+      claims: { aud: `${origin}/other` },
+      reason: "The aud claim failed validation: mismatch"
+    }
+  ])(
+    "step 15: refuses an MCP token $token",
+    Effect.fnUntraced(function* ({
+      signer,
+      claims,
+      reason
+    }): Effect.fn.Return<void, Jwt.JwtError, Signature.Signature> {
+      const key = yield* signingKey
+      const other = yield* signer
+      const signedBy = O.getOrElse(other, () => key)
+      const token = yield* issuedToken({ key: signedBy, claims })
+      const fetch = answering({ answers: mcp({ token, key }) })
+      const ran = yield* ranAgainst({ command: authTrialMcpCommand, words: ["trial-mcp"], env, fetch })
+      assertFailure(
+        ran.result,
+        CommandFailed.make({
+          message: `The issued MCP access token did not verify against the stage's published keys: ${reason}`
+        })
+      )
+    })
+  )
+})
 
 const device = [
   session("reviewer"),
