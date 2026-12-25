@@ -15,10 +15,10 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * `NotHeld`: the model holds the import in any other state, has no record of it, or could not be read. `Walking`: it
- * holds the import taken back and its walk of the items is not recorded yet. `Walked`: it holds the import taken back
- * with the walk recorded, which is what a take-back cut off between the model's write and D1's leaves once the model is
- * done with it.
+ * `NotHeld`: the model holds the import in any other state, or has no record of it. `Walking`: it holds the import
+ * taken back and its walk of the items is not recorded yet. `Walked`: it holds the import taken back with the walk
+ * recorded, which is what a take-back cut off between the model's write and D1's leaves once the model is done with it.
+ * A model that could not be read is none of them.
  *
  * @see {@link TakeBackHeld.Encoded} for the input alternatives including `"NotHeld"` and `"Walking"`
  * @category models

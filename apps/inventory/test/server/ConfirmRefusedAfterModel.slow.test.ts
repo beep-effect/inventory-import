@@ -19,6 +19,9 @@
  * read that cannot ask the model whether the press stands fails, to be tried again, and never opens the review. One
  * still unfinished a day later, its plan kept for good by the sweep, is answered the same way.
  *
+ * A take-back whose D1 write failed while the model cannot be asked either fails as a read too: nobody can say that
+ * nothing was changed, so Activity does not.
+ *
  * On the real handlers, the catalog's model and SQL, a fresh D1, with a stand-in around the store's confirm.
  *
  * @packageDocumentation
@@ -74,15 +77,16 @@ import type { ModelsShape } from "../../src/server/Models.service.ts"
 import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { aroundWrites, as, heldStores, modelsRemembering, noAi, testAppAround, testAppWithOn } from "./support/app.ts"
+import { confirmedBeforeTheModel } from "./support/confirmedBefore.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
 import { itemsWritten } from "./support/model.ts"
-import { pressed } from "./support/press.ts"
+import { pressed, takeBackOf } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
 import { editAsMarcus, itemsAs, storedItems } from "./support/stored.ts"
 import { toldFailed } from "./support/toldFailed.ts"
 import { trailHolding } from "./support/trail.ts"
-import { upload } from "./support/upload.ts"
+import { stagedBeforeTheModel, upload } from "./support/upload.ts"
 
 /**
  * What happens right before D1 refuses the store's next confirm write, which then names the revision after the one it
@@ -93,7 +97,10 @@ const refusedAfter = MutableRef.make(O.none<Effect.Effect<void>>())
 const slowDirectory = MutableRef.make(false)
 /** What a confirm that reached D1's write waits for before it writes; none when it writes at once. */
 const waitsBeforeD1 = MutableRef.make(O.none<Effect.Effect<void>>())
+/** What happens right before D1 fails the store's next take-back, which writes nothing; none when it writes. */
+const takeBackFailsAfter = MutableRef.make(O.none<Effect.Effect<void>>())
 const nothingWaiting = () => {
+  MutableRef.set(takeBackFailsAfter, O.none())
   MutableRef.set(refusedAfter, O.none())
   MutableRef.set(slowDirectory, false)
   MutableRef.set(waitsBeforeD1, O.none())
@@ -478,7 +485,16 @@ const CutOff = aroundWrites({
         })
       )
     ),
-  takeBack: (next) => next
+  takeBack: (next) => (write) =>
+    Effect.suspend(() =>
+      MutableRef.getAndSet(takeBackFailsAfter, O.none()).pipe(
+        O.match({
+          onNone: () => next(write),
+          onSome: (first) =>
+            Effect.andThen(first, Effect.die(Invariant.make({ message: "The test's D1 fails the take-back" })))
+        })
+      )
+    )
 })
 
 /** The stores of the case whose page is read again, and of the one no page reads. */
@@ -497,6 +513,11 @@ const SlowDirectory = modelsRemembering({
 
 /** What every read of an import's state in the model answers instead of the state; none when it is read. */
 const stateUnread = MutableRef.make(O.none<ImportNotFound | RpcClientError.RpcClientError>())
+
+/** What a model that cannot be reached answers. */
+const unreached = RpcClientError.RpcClientError.make({
+  reason: RpcClientError.RpcClientDefect.make({ message: "Network connection lost.", cause: "unreachable" })
+})
 
 /** `SlowDirectory`, but for the reads of an import's state, which fail while `stateUnread` says so. */
 const UnreadStates = Models.pipe(
@@ -742,9 +763,6 @@ layer(testAppWithOn({ ai: noAi, around: O.some(CutOff), models: UnreadStates }),
         const { page, waiting } = yield* pressedUpToD1({ fileName: "items_unasked.csv", wait: Effect.never })
         yield* Fiber.interrupt(waiting)
 
-        const unreached = RpcClientError.RpcClientError.make({
-          reason: RpcClientError.RpcClientDefect.make({ message: "Network connection lost.", cause: "unreachable" })
-        })
         MutableRef.set(stateUnread, O.some(unreached))
         const refused = yield* readAgain(page).pipe(Effect.flip, whileDelivering)
         expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
@@ -761,6 +779,46 @@ layer(testAppWithOn({ ai: noAi, around: O.some(CutOff), models: UnreadStates }),
         const finished = yield* finishedByReads(page)
         const result = yield* Effect.fromOption(finished.result)
         expect([finished.status, result.created + result.already]).toEqual(["Imported", 25])
+      })
+    )
+
+    // The model has no record of the import, so nothing but its answer can say that it holds no take-back.
+    // decision: 2026-12-10-a-cut-off-take-back-is-finished-and-said
+    it.effect(
+      "fails a take-back as a read, with no failure line, when its write failed and the model cannot be asked of it",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof stage>>
+        | Effect.Error<ReturnType<typeof stagedBeforeTheModel>>
+        | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+        | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>
+        | ImportView,
+        // literal-case: HttpApi group names.
+        TestApiNeeds<"imports" | "activity"> | ImportStore | SqlClient.SqlClient
+      > {
+        const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
+        const marcus = as("mem_marcus")
+        // SKUs no other import of this layer brings, so the import has items of its own in force.
+        const own = Str.replace(/^[A-Z]{3}-/gm, "UNT-")(clean)
+        const table = yield* stage(new File([own], "items_unasked_back.csv"))
+        const id = yield* stagedBeforeTheModel({ client, table, member: Members.marcus }).pipe(marcus)
+        yield* confirmedBeforeTheModel({ id, member: Members.marcus })
+        const confirmed = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(marcus)
+        // The model goes out of reach as D1 fails the write: from here on nobody can say what it holds.
+        const outOfReach = Effect.sync(() => {
+          MutableRef.set(stateUnread, O.some(unreached))
+        })
+        MutableRef.set(takeBackFailsAfter, O.some(outOfReach))
+        const refused = yield* client.imports
+          .takeBack({ params: { id }, payload: takeBackOf(confirmed) })
+          .pipe(marcus, Effect.flip, whileDelivering)
+        takeBackFailsAfter.pipe(MutableRef.get, assertNone)
+        expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
+        MutableRef.set(stateUnread, O.none())
+        const still = yield* whileDelivering(readAgain({ client, view: confirmed }))
+        expect(still.status).toBe("Imported")
+        const trail = yield* client.activity.recent().pipe(marcus)
+        expect(A.filter(trail, (line) => line.action === "TakeBackFailed")).toEqual([])
       })
     )
   }

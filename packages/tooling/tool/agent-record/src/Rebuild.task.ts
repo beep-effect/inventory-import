@@ -62,6 +62,29 @@ const offset = ({ segment }: Pick<Located, "segment">) =>
     Whole: () => 0
   })
 const byOffset = Order.mapInput(Num.Order, offset)
+const placeOf = (part: LoadedPart) => `${part.segment.file}:${offset(part)}`
+
+/** Readings from one place: the one that reaches further into the file last, then the newer, then by their text. */
+const byReach = Order.combineAll<LoadedPart>([
+  Order.mapInput(Num.Order, ({ segment }) => (Cursor.guards.Bytes(segment.cursor) ? segment.cursor.to : 0)),
+  Order.mapInput(DateTime.Order, ({ segment }) => segment.capturedAt),
+  Order.mapInput(Str.Order, ({ text }) => text)
+])
+
+/** Whether a range that can be read holds the lines of another from the same place. The offsets tell, not the text. */
+const outgrows = ({ later, earlier }: { readonly later: LoadedPart; readonly earlier: LoadedPart }): boolean =>
+  A.every([later, earlier], ({ segment, bytes }) => Cursor.guards.Bytes(segment.cursor) && O.isSome(bytes)) &&
+  Order.isGreaterThan(byReach)(later, earlier)
+
+/**
+ * Leave out each range that another one outgrows. A capture that stopped before it wrote its ledger leaves its range
+ * stored, and the next one reads the same lines again with those added since. Its text may differ in the lines they
+ * share, when the redactor changed in between.
+ */
+const withoutRetries = (parts: ReadonlyArray<LoadedPart>) => {
+  const places = A.groupBy(parts, placeOf)
+  return A.filter(parts, (earlier) => !A.some(places[placeOf(earlier)] ?? [], (later) => outgrows({ later, earlier })))
+}
 type ObserveUnread = (input: { readonly repository: RepositoryName; readonly source: string }) => void
 const manifestJson = S.fromJsonString(Manifest).pipe(
   withStatics((schema) => ({
@@ -498,9 +521,8 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
       )
       const copies = yield* Effect.forEach(R.values(replicas), loadPart, { concurrency: 1 })
       // One range kept plain and compressed, or by two versions of the compressor, is still one range.
-      const loaded = A.map(
-        R.values(A.groupBy(copies, (copy) => `${copy.segment.file}:${offset(copy)}:${copy.text}`)),
-        A.headNonEmpty
+      const loaded = withoutRetries(
+        A.map(R.values(A.groupBy(copies, (copy) => `${placeOf(copy)}:${copy.text}`)), A.headNonEmpty)
       )
       if (!A.isArrayNonEmpty(loaded)) return state
       const location = A.headNonEmpty(group)

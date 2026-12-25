@@ -1,7 +1,8 @@
 /**
  * Capture over a made-up Claude Code projects folder: only the enrolled repository's sessions are kept, sub-agent and
  * workflow files among them; a second run with nothing new writes no segment and idle receipts; a half-written line
- * waits for its end; a file rewritten whole is kept again only when it changed; and a ledger that cannot be read
+ * waits for its end; a run that stopped before its ledger was written leaves a range that the next one reads again,
+ * from the same place, even when the file grew under it; a file rewritten whole is kept again only when it changed; and a ledger that cannot be read
  * stops the run. Every session here is invented for the test.
  *
  * @packageDocumentation
@@ -31,6 +32,7 @@ import { GitHubLogin, MachineName, RepositoryName } from "@beep/agent-record-mod
 import type { Segment } from "@beep/agent-record-model/Evidence"
 import { Coverage, Cursor, Manifest, Receipt } from "@beep/agent-record-model/Evidence"
 import { Redactor } from "@beep/agent-record-model/Redactor"
+import type { Chunk } from "@beep/agent-record-model/SourceReader"
 import { SourceReader } from "@beep/agent-record-model/SourceReader"
 import type { OutboxUnwritable } from "@beep/agent-record/AgentRecordTool"
 import { CaptureInvariant, LedgerUnreadable } from "@beep/agent-record/AgentRecordTool"
@@ -193,6 +195,76 @@ layer(services)("agents capture", (it) => {
       const manifest = yield* manifestOf(whole)
       expect(A.map(manifest.segments, (segment) => segment.cursor)).toStrictEqual([
         expect.objectContaining({ kind: "Bytes", from: first.length, to: first.length + 21 })
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "leaves what is written during its look at a file for the next run, so that a retry starts at the same place",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      const transcript = path.join(where.projects, projectFolder("/work/widgets"), "s1.jsonl")
+      const text = yield* fs.readFileString(transcript)
+      const added = line({ type: "assistant" })
+      const reader = yield* makeClaudeCodeReader({ projects: where.projects, enrollment })
+      // The session writes one more line just after the first look at its file.
+      const growing = SourceReader.of({
+        sources: reader.sources,
+        files: reader.files,
+        read: Effect.fnUntraced(function* (request): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
+          const chunk = yield* reader.read(request)
+          if (request.file === "s1.jsonl" && O.isNone(request.after))
+            yield* Effect.orDie(fs.writeFileString(transcript, `${text}${added}`))
+          return chunk
+        })
+      })
+      const stopped = yield* capture({ enrollment, data: where.data }).pipe(
+        Effect.provideService(SourceReader, growing),
+        Effect.provideService(Redactor, makeRedactor({ machineSecrets: [] }))
+      )
+      yield* fs.remove(path.join(where.data, "ledger.json"))
+      const retried = yield* run(where)
+      const kept = yield* Effect.forEach([stopped, retried], manifestOf, { concurrency: 1 })
+      expect(
+        A.map(kept, ({ segments }) =>
+          A.map(
+            A.filter(segments, ({ file }) => file === "s1.jsonl"),
+            ({ cursor }) => cursor
+          )
+        )
+      ).toStrictEqual([
+        [expect.objectContaining({ kind: "Bytes", from: 0, to: text.length })],
+        [expect.objectContaining({ kind: "Bytes", from: 0, to: text.length + added.length })]
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "reads a range again from the same place, with the lines added since, when the run before left no ledger",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      const transcript = path.join(where.projects, projectFolder("/work/widgets"), "s1.jsonl")
+      const text = yield* fs.readFileString(transcript)
+      const added = line({ type: "assistant" })
+      const stopped = yield* run(where)
+      yield* fs.remove(path.join(where.data, "ledger.json"))
+      yield* fs.writeFileString(transcript, `${text}${added}`)
+      const retried = yield* run(where)
+      const kept = yield* Effect.forEach([stopped, retried], manifestOf, { concurrency: 1 })
+      expect(
+        A.map(kept, ({ segments }) =>
+          A.map(
+            A.filter(segments, ({ file }) => file === "s1.jsonl"),
+            ({ cursor }) => cursor
+          )
+        )
+      ).toStrictEqual([
+        [expect.objectContaining({ kind: "Bytes", from: 0, to: text.length })],
+        [expect.objectContaining({ kind: "Bytes", from: 0, to: text.length + added.length })]
       ])
     }, Effect.scoped)
   )

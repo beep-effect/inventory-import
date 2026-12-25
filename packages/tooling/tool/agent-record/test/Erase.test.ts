@@ -179,6 +179,13 @@ const runErase = (input: { readonly args: ReadonlyArray<string>; readonly config
 
 const stopped = (reason: string) => ({ tag: "RebuildStopped", reason })
 const fingerprint = Str.repeat("a", 64)
+/** An invented secret, and the hashes of its plain form and of the one a transcript stores, by another program. */
+const quotedSecret = 'plugh "xyzzy" ☃ quux'
+const plainHash = "de501d3e5329a16b924c0590fb2438115769c6b6011f60e8e2215344790c3a1a"
+const escapedHash = "ee588185c4d7af20c3005c5c6a21a498b4e64901d26b4086a6b542febd23e85f"
+const secretReason = ({ hash, length }: { readonly hash: string; readonly length: string }) =>
+  ["--fingerprint", hash, "--byte-length", length, "--reason", `remove ${quotedSecret} now`] as const
+const inReason = "The reason contains the value selected for erasure. Give a reason without the secret."
 const notHttps = { tag: "TransferStopped", reason: "Give the Worker HTTPS origin with --worker or in the enrollment." }
 
 type Needs =
@@ -215,9 +222,15 @@ layer(services)("the erase command", (it) => {
           ["--fingerprint", fingerprint, "--byte-length", "3", "--harness", "codex", "--reason", "fixture cleanup"],
           "Use --harness only with --session."
         ],
+        [
+          ["--session", "sample", "--checksum", "8c03", "--reason", "fixture cleanup"],
+          "Use --checksum only with --fingerprint."
+        ],
         [["--session", "../escape", "--reason", "fixture cleanup"], "Give a session identifier without a path."],
         [["--session", "..", "--reason", "fixture cleanup"], "Give a session identifier without a path."],
-        [["--session", "two words", "--reason", "fixture cleanup"], "Give a session identifier without a path."]
+        [["--session", "two words", "--reason", "fixture cleanup"], "Give a session identifier without a path."],
+        [secretReason({ hash: plainHash, length: "22" }), inReason],
+        [secretReason({ hash: escapedHash, length: "24" }), inReason]
       ] as const
       for (const [args, reason] of refusals) {
         const refused = yield* runErase({ args, config: {} })
@@ -357,6 +370,14 @@ layer(services)("the erase command", (it) => {
         unauthorized,
         stopped("Could not authorize erase. Check the dedicated erase credential and its operator binding.")
       )
+      const unchecked = yield* runErase({
+        args: ["--fingerprint", fingerprint, "--byte-length", "3", "--reason", "fixture cleanup"],
+        config
+      })
+      assertFailure(
+        unchecked,
+        stopped("Give --checksum. `bun run beep agents fingerprint` prints it with the hash and the length.")
+      )
       const unjournaled = yield* keys("erase/")
       strictEqual(unjournaled.length, 0)
 
@@ -375,10 +396,25 @@ layer(services)("the erase command", (it) => {
       })
       assertFailure(another, stopped("Another erase is unfinished. Resume its original command first."))
 
+      // A run that was killed leaves its folder in the kept evidence. The erase names it and leaves it alone.
+      const kept = `${home}/.cache/agent-record/evidence/${Str.replaceAll(":", "_")(new URL(url).host)}`
+      const abandoned = `${kept}/.run-abandoned`
+      yield* fs.makeDirectory(abandoned, { recursive: true })
       const resumed = yield* runErase({ args: chosen, config })
       assertSuccess(resumed, undefined)
       const printed = yield* TestConsole.logLines
-      assertTrue(A.some(printed, (said) => P.isString(said) && Str.startsWith("Erase complete. Tombstone ")(said)))
+      const said = A.findLast(printed, (line) => P.isString(line) && Str.startsWith("Erase complete. Tombstone ")(line))
+      const text = yield* said.pipe(O.filter(P.isString), Effect.fromOption, Effect.orDie)
+      assertTrue(
+        Str.endsWith(
+          " Each capturing machine still keeps what it sent under `sent/` in its data folder, and nothing removes that " +
+            "copy: a rebuild with `--data` over that folder reads it again." +
+            ` Other runs' folders are still in ${kept} and may hold copies of what was erased: .run-abandoned. ` +
+            "Delete each one by hand once no run is working in it."
+        )(text)
+      )
+      const untouched = yield* fs.exists(abandoned)
+      assertTrue(untouched)
       const removed = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(line("session")))
       const remaining = yield* keys("evidence/")
       assertTrue(!A.contains(remaining, `evidence/example/one/${run}/segments/${removed}.seg`))

@@ -44,6 +44,10 @@ export const bytesCaptured = (after: O.Option<Cursor>): number =>
 /**
  * Read new whole lines from the last captured offset.
  *
+ * **Details**
+ *
+ * The chunk is the last one when it was read to the end that the file had at the start of this read.
+ *
  * @category programs
  */
 export const readLines = Effect.fn("CaptureFile.readLines")(function* (at: {
@@ -77,7 +81,11 @@ export const readLines = Effect.fn("CaptureFile.readLines")(function* (at: {
   })
   return O.flatMap(bytes, (got) =>
     O.map(lastNewline(got), (at) =>
-      Chunk.make({ cursor: ByteRange.make({ from, to: from + at + 1 }), bytes: got.subarray(0, at + 1) })
+      Chunk.make({
+        cursor: ByteRange.make({ from, to: from + at + 1 }),
+        bytes: got.subarray(0, at + 1),
+        isLast: got.length >= size - from
+      })
     )
   )
 })
