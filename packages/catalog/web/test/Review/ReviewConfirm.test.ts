@@ -15,6 +15,7 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -146,6 +147,8 @@ interface World {
   readonly asking: () => void
   /** And answered: nobody. */
   readonly signedOut: () => void
+  /** And answered: Dana, still. */
+  readonly stillSignedIn: () => void
   /** The keys of each confirm sent, in the order of its fields. */
   readonly sent: () => ReadonlyArray<ReadonlyArray<string>>
   readonly press: () => void
@@ -219,6 +222,7 @@ const worldOver = Effect.fnUntraced(function* (input: {
       registry.set(signedIn, O.none())
       registry.set(asked, false)
     },
+    stillSignedIn: () => registry.set(asked, false),
     sent: () => A.map(confirms, ({ payload }) => R.keys(payload)),
     press: () => registry.set(pressConfirmOf(id), undefined),
     confirming: () => registry.get(confirmingOf(id)),
@@ -268,6 +272,38 @@ describe("the review's confirm", () => {
       yield* settle
       const first = yield* Effect.fromOption(A.head(t.confirms))
       expect([first.payload.seen, first.payload.shown]).toEqual([7, "the review's digest"])
+    })
+  )
+
+  it.effect(
+    "names what the review showed at the press, though it changes while who is signed in is asked again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const id = importNo(78)
+      const model = yield* modelWorld({ importId: id, table, owner, members: [owner] })
+      const member = yield* model.memberAs(owner)
+      const named = yield* Ref.make(PressPicture.make({ seen: 7, shown: "the digest at the press" }))
+      const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
+        Effect.zipWith(member.ImportReview(...args), Ref.get(named), (read, press) => Struct.assign(read, { press }))
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      t.registry.mount(importReviewOf(id))
+      const readNow = AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
+        Effect.orDie
+      )
+      const shown = yield* readNow
+      expect(shown.press.seen).toBe(7)
+      t.asking()
+      t.press()
+      yield* settle
+      expect(t.confirms).toEqual([])
+      // The review on screen is another one before the answer comes.
+      yield* Ref.set(named, PressPicture.make({ seen: 8, shown: "the digest after it" }))
+      t.registry.refresh(importReviewOf(id))
+      const newer = yield* readNow
+      expect(newer.press.seen).toBe(8)
+      t.stillSignedIn()
+      yield* settle
+      const first = yield* Effect.fromOption(A.head(t.confirms))
+      expect([first.payload.seen, first.payload.shown]).toEqual([7, "the digest at the press"])
     })
   )
 

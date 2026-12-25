@@ -23,6 +23,7 @@ import { perKey } from "@beep/browser/PerKey"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewNotice, reviewNotices } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -48,8 +49,6 @@ import { importReviewOf } from "../Import/Imports.atoms.ts"
 import { putConfirmed } from "../Import/Imports.runtime.ts"
 import { forgetReview } from "./ReviewDraft.atoms.ts"
 import { ConfirmHold } from "./values/ConfirmHold.value.ts"
-
-/** A confirm as the JSON text that goes on the wire, to weigh it before it is sent; none when it cannot be encoded. */
 
 /** Where each import's confirm stands in this tab: kept while a confirm is out, whatever screen is drawn. */
 const holdOf = perKey((_id: ImportId) => Atom.make(ConfirmHold.make({})).pipe(Atom.keepAlive))
@@ -172,15 +171,18 @@ const heldBackUntil = (input: {
 
 /**
  * Sends the confirm the person pressed, as `owner`, and does what its answer says. `revision` is the picture's the
- * press was made on: it is not sent, and says whether a refusal is about a newer one.
+ * press was made on: it is not sent, and says whether a refusal is about a newer one. `named` is what the review on
+ * screen named when Import was pressed: a review that changes while this waits for who is signed in is not what the
+ * person confirmed.
  */
 const send = Effect.fnUntraced(function* (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly id: ImportId
   readonly revision: number
+  readonly named: PressPicture
   readonly owner: O.Option<MemberRef>
 }): Effect.fn.Return<void> {
-  const { registry, id, revision, owner } = input
+  const { registry, id, revision, named, owner } = input
   const sayNotice = (notice: ReviewNotice) => registry.get(readerWording).say(notice, reviewNotices)
   // Asked again no older than the server's answer: a read that left before it may be served the import as it was.
   const askAgain = () => importViewOf(id).askAgain(registry, O.some(apiNow(registry)))
@@ -205,16 +207,7 @@ const send = Effect.fnUntraced(function* (input: {
     )
     return failed()
   }
-  // The press's own id, made once here and sent again with any retry of this request, and what the model's read of
-  // the review, as the screen holds it, names of the import (its last change, and what a confirm would do): the
-  // catalog's model refuses a confirm of anything else than the screen was shown. Looked at without asking: with no
-  // read held the press names none, and the model refuses it as moved on.
-  const named = importReviewOf(id)
-    .peek(registry)
-    .pipe(
-      O.map((read) => read.press),
-      pressOf
-    )
+  // The press's own id, made once here and sent again with any retry of this request.
   yield* ConfirmRequest.makeEffect({
     commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
     seen: named.seen,
@@ -292,11 +285,20 @@ export const pressConfirmOf = perKey((id: ImportId) =>
         return
       }
       const owner = O.orElse(now, () => hold.owner)
+      // What the model's read of the review, as the screen holds it, names of the import (its last change, and what a
+      // confirm would do): the catalog's model refuses a confirm of anything else than the screen was shown. Looked at
+      // without asking: with no read held the press names none, and the model refuses it as moved on.
+      const named = importReviewOf(id)
+        .peek(registry)
+        .pipe(
+          O.map((read) => read.press),
+          pressOf
+        )
       registry.set(
         holdOf(id),
         ConfirmHold.make(Struct.assign(hold, { out: true, heldBack: O.none(), confirmOn: revision.value, owner }))
       )
-      catalogRuntime().runFork(send({ registry, id, revision: revision.value, owner }))
+      catalogRuntime().runFork(send({ registry, id, revision: revision.value, named, owner }))
     }
   )
 )
