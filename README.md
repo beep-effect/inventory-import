@@ -230,7 +230,7 @@ Effect runs the server because it gives a lot for little code. Every request and
 the log format (`src/server/Observability.layer.ts`). In development Effect DevTools can show the spans, the browser's and the
 Worker's (`.dev.vars.example`), and `bun run beep app telemetry up` sends them to a local Grafana. Errors a caller can act on
 are part of each function's type, so a missing case fails the type-check, not a request. One contract serves the
-server and the browser. Start with `src/api/v1/Api.contract.ts`, then `packages/catalog/host/src/ItemStore.adapter.ts`, then
+server and the browser. Start with `src/api/v1/Api.contract.ts`, then `packages/catalog/host/src/ItemPages.adapter.ts`, then
 `src/server/App.handlers.ts` (all under `apps/inventory/`).
 
 ## Verify a change

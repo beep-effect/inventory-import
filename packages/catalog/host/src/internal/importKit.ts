@@ -103,20 +103,13 @@ export declare namespace Scope {
 const Ids = S.Array(S.Struct({ id: S.String })).annotate({ description: "The ids a write returned" })
 const Count = S.Array(S.Struct({ n: S.Int })).annotate({ description: "One COUNT(*)" })
 
-// One decision as it travels to SQL: the row it is for, and the decision as the JSON `importDecision` stores.
-class DecisionEntry extends S.Opaque<DecisionEntry, { readonly brand: unique symbol }>()(
-  S.Struct({ rowId: S.String, json: DecisionJson }).pipe(
-    $I.annotate("DecisionEntry", { description: "The row ID and stored decision JSON read for a draft." })
-  )
-) {}
-
 /**
  * Which list of values a save, match or confirm stages for its batch
  *
- * @see {@link ListName.Encoded} for the input alternatives including `"Sets"` and `"Clears"`
+ * @see {@link ListName.Encoded} for the input alternatives including `"Keys"` and `"Items"`
  * @category models
  */
-export const ListName = LiteralKit(["Sets", "Clears", "Keys", "Items", "Created", "Suggestions"]).pipe(
+export const ListName = LiteralKit(["Keys", "Items", "Created", "Suggestions"]).pipe(
   $I.annotate("ListName", {
     description: "Which list of values a save, match or confirm stages for its batch"
   })
@@ -126,10 +119,10 @@ export declare namespace ListName {
   /**
    * The name selecting which list of import records a statement reads or writes.
    *
-   * @see {@link ListName} for the schema that distinguishes the cases including `"Sets"` and `"Clears"`
+   * @see {@link ListName} for the schema that distinguishes the cases including `"Keys"` and `"Items"`
    * @category models
    */
-  export type Encoded = "Sets" | "Clears" | "Keys" | "Items" | "Created" | "Suggestions"
+  export type Encoded = "Keys" | "Items" | "Created" | "Suggestions"
 }
 
 /**
@@ -138,8 +131,6 @@ export declare namespace ListName {
  * @category constants
  */
 export const listCodecs = {
-  Sets: piece(DecisionEntry),
-  Clears: piece(S.String),
   Keys: piece(S.String),
   Items: piece(ItemRead),
   Created: piece(CreatedRead),

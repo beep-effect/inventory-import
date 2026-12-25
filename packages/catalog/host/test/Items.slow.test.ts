@@ -28,7 +28,7 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
-import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
@@ -115,26 +115,26 @@ const fixture = Layer.effectDiscard(
 ).pipe(Layer.provideMerge(stores), Layer.provideMerge(Layer.succeed(CurrentActor, editor)))
 
 const query = { page: 1, perPage: 10, sort: [], filters: [], joinOperator: "and", search: "" } as const
-type ItemsNeeds = ImportStore | ItemStore | CurrentActor
+type ItemsNeeds = ImportStore | ItemPages | CurrentActor
 
 const skus = (page: ItemPage) => A.map(page.data, (item) => item.sku)
 
-/** One page of the editor's organization's items, as D1's store answers the Items page's query for it. */
+/** One page of the editor's organization's items, as the model's rows on D1 answer the Items page's query for it. */
 const pageOf = Effect.fn("test.pageOf")(function* (
   params: ItemQueryParams
-): Effect.fn.Return<ItemPage, StorageUnavailable, ItemStore> {
-  const store = yield* ItemStore
-  return yield* store.page(
-    ItemQuery.make({
+): Effect.fn.Return<ItemPage, StorageUnavailable, ItemPages> {
+  const pages = yield* ItemPages
+  return yield* pages.page({
+    organizationId: editor.organizationId,
+    query: ItemQuery.make({
       page: params.page,
       perPage: params.perPage,
       sorting: params.sort,
       filters: params.filters,
       joinOperator: params.joinOperator,
       search: params.search
-    }),
-    editor.organizationId
-  )
+    })
+  })
 })
 
 /** Every item of the editor's organization, as the import store holds them, each with its id and revision. */
@@ -400,7 +400,7 @@ layer(Layer.effect(Editor, edits).pipe(Layer.provideMerge(fixture)))("D1 item re
         }: {
           readonly desc: boolean
           readonly expected: ReadonlyArray<string>
-        }): Effect.fn.Return<void, StorageUnavailable, ItemStore> {
+        }): Effect.fn.Return<void, StorageUnavailable, ItemPages> {
           const sort = [ItemSort.make({ id: "reorderPoint", desc })]
           const all = yield* pageOf(ItemQueryParams.make({ ...query, sort }))
           expect(skus(all)).toEqual(expected)
@@ -419,8 +419,8 @@ layer(Layer.effect(Editor, edits).pipe(Layer.provideMerge(fixture)))("D1 item re
   it.effect(
     "counts each facet bucket and reads numeric ranges and empty ranges",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ItemsNeeds> {
-      const store = yield* ItemStore
-      const stored = yield* store.facets(editor.organizationId)
+      const pages = yield* ItemPages
+      const stored = yield* pages.facets(editor.organizationId)
       expect(stored).toEqual({
         total: 4,
         category: [
@@ -442,7 +442,7 @@ layer(Layer.effect(Editor, edits).pipe(Layer.provideMerge(fixture)))("D1 item re
         unitCost: { min: O.some(2), max: O.some(12) },
         quantityOnHand: { min: O.some(0), max: O.some(17) }
       })
-      const empty = yield* store.facets(OrganizationId.make("org_northline"))
+      const empty = yield* pages.facets(OrganizationId.make("org_northline"))
       expect(empty).toEqual({
         total: 0,
         category: [],

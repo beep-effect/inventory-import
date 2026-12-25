@@ -303,7 +303,6 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Item/ItemReply.rules.ts",
       "src/Item/ItemRowStore.port.ts",
       "src/Item/ItemRowWrite.rules.ts",
-      "src/Item/ItemStore.port.ts",
       "src/Item/ItemsBeforeTheModel.port.ts",
       "src/Item/ItemsPage.query.ts",
       "src/Item/LegacyMemory.port.ts",

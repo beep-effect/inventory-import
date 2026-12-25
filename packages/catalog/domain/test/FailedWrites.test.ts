@@ -45,7 +45,6 @@ import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catal
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import type { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
@@ -97,7 +96,6 @@ const BreakingStore = Layer.effect(
     const choices: ImportStoreShape["choices"] = inner.choices
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
     const reopen: ImportStoreShape["reopen"] = inner.reopen
-    const changes: ImportStoreShape["changes"] = inner.changes
     const table: ImportStoreShape["table"] = inner.table
     const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
     const fixed: ImportStoreShape["fixed"] = inner.fixed
@@ -138,7 +136,6 @@ const BreakingStore = Layer.effect(
       choices,
       createdRows,
       reopen,
-      changes,
       table,
       storedAmong,
       fixed,
@@ -180,7 +177,7 @@ describe("a confirm or take-back that dies on our side", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         FileProblem | Forbidden | UploadNotFound | ImportNotFound | Cause.NoSuchElementError | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | ItemStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
@@ -235,7 +232,7 @@ describe("a confirm or take-back that dies on our side", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         FileProblem | Forbidden | UploadNotFound | Cause.NoSuchElementError | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | ItemStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "after.csv", lines: fiveLines })).pipe(as(marcus))
@@ -271,7 +268,7 @@ describe("a confirm or take-back that dies on our side", () => {
         | DraftMoved
         | Cause.NoSuchElementError
         | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | ItemStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "back.csv", lines: fiveLines })).pipe(as(marcus))

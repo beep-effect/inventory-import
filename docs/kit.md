@@ -244,8 +244,8 @@ return (
   order the person can drag. Both write the same state as the toolbar and the headings, so they can be mixed.
 
 - The server's half is `packages/catalog/contract/src/Item/ItemQuery.payload.ts` (the query as a Schema), `GET /api/v1/records/page` and
-  `packages/catalog/host/src/ItemStore.adapter.ts`:
-  a column id becomes a column name only through a fixed table and every value is a bound parameter. Copy that file
+  `packages/catalog/host/src/ItemPages.adapter.ts` (its SQL is in `internal/itemPageReads.ts`):
+  a column id becomes a column name only through a fixed table and every value is a bound parameter. Copy those files
   for another list; do not build SQL from a column id the browser sent.
 - Options for a `select` filter and the range for a `number` filter come from a second, small request (`GET
   /api/v1/records/facets`: units in use with counts, lowest and highest quantity and price), put on the column's `meta`.

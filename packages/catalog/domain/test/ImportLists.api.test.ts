@@ -1,12 +1,13 @@
 /**
  * `PastImports` and `ImportChanges` in process, as `Catalog` registers them and `CatalogMemberApi` serves them, through
  * the `Session` middleware on a memory host. Their store is the twin over today's tables in memory, which the import's
- * endpoints write as the screens do today: Marcus stages and confirms a file of five rows (three items created). Then:
- * each query answers him what `ImportStore`'s own `listPast` and `changes` read for his organization, the import is
- * listed with its three items and none after its take-back, with one confirmed import more than the list shows
+ * endpoints write as the screens do today: Marcus stages and confirms a file of five rows (three items created), one
+ * name trimmed with Dana's yes. Then: `PastImports` answers him what `ImportStore`'s own `listPast` reads for his
+ * organization and `ImportChanges` the trimmed name with who accepted it, the import is listed with its three items and
+ * none after its take-back, when the name is marked taken back, with one confirmed import more than the list shows
  * `PastImports` answers the newest and counts the one left out as older, a member of the second organization is
- * answered an empty list by both, and a caller with no session is refused `NotSignedIn` by both. Said plainly: tests of who is answered
- * what, not a proof: a query has no rule the prover reads.
+ * answered an empty list by both, and a caller with no session is refused `NotSignedIn` by both. Said plainly: tests of
+ * who is answered what, not a proof: a query has no rule the prover reads.
  *
  * @packageDocumentation
  */
@@ -22,10 +23,11 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { pastImportsShown } from "@inventory/catalog-contract/Import/Import.read"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
-import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import { CatalogMemoryRef, catalogMemory, decisionLanded } from "@inventory/catalog-domain/Catalog.memory"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
@@ -43,7 +45,7 @@ import type { Member as Person } from "@inventory/kernel/Member"
 import { memoryOnTestClock } from "./memory.ts"
 import { told } from "./refusals.ts"
 import { EveryoneStillIn, noSession, sessionAs } from "./session.ts"
-import { as, confirmPress, elena, fiveLines, marcus, stage, tableOf, takeBackPress } from "./support.ts"
+import { as, confirmPress, dana, elena, fiveLines, marcus, stage, tableOf, takeBackPress } from "./support.ts"
 
 /** A member as the model's session names them. */
 const actorOf = (who: Person): Actor =>
@@ -95,14 +97,27 @@ const hosted = Effect.fnUntraced(function* (): Effect.fn.Return<Hosted, never, S
   return { twins, clientAs }
 })
 
-/** Marcus stages the five rows and confirms them through today's endpoints: three items created, two rows left out. */
+/** The five rows, the first one's name with a space on each side of it. */
+const lines = A.map(fiveLines, (line, index) => (index === 0 ? { ...line, name: " Oak Crate " } : line))
+
+/**
+ * Marcus stages the five rows, Dana accepts the first one's trimmed name, and Marcus confirms them through today's
+ * endpoints: three items created, two rows left out.
+ */
 const confirmed = Effect.fnUntraced(function* (host: Hosted): Effect.fn.Return<ImportId> {
   const imports = yield* importsEndpoints.pipe(Effect.provide(host.twins))
-  const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(
+  const view = yield* stage(tableOf({ fileName: "five.csv", lines })).pipe(
     as(marcus),
     Effect.provide(host.twins),
     Effect.orDie
   )
+  yield* decisionLanded({
+    memory: Context.get(host.twins, CatalogMemoryRef),
+    id: view.id,
+    row: "row-2",
+    decision: RowDecision.fromFlags({ accepted: ["name"] }),
+    author: dana
+  })
   yield* imports
     .commit({
       params: { id: view.id },
@@ -122,27 +137,29 @@ const answersOf = Effect.fnUntraced(function* (client: Client): Effect.fn.Return
   return { past, changes }
 })
 
-/** What `ImportStore` itself reads for Marcus's organization: the lists the queries must answer. */
-const stored = Effect.fnUntraced(function* (host: Hosted): Effect.fn.Return<{
-  readonly past: unknown
-  readonly changes: unknown
-}> {
+/** What `ImportStore` itself lists for Marcus's organization: the past imports the query must answer. */
+const storedPast = Effect.fnUntraced(function* (host: Hosted): Effect.fn.Return<unknown> {
   const store = Context.get(host.twins, ImportStore)
-  const [{ imports, total }, changes] = yield* Effect.all(
-    [
-      store.listPast(
-        PastImportListQuery.make({ organizationId: marcus.organizationId, limit: O.some(pastImportsShown) })
-      ),
-      store.changes(marcus.organizationId)
-    ],
-    { concurrency: 1 }
-  ).pipe(Effect.orDie)
-  return { past: { imports, older: total - imports.length }, changes }
+  const { imports, total } = yield* store
+    .listPast(PastImportListQuery.make({ organizationId: marcus.organizationId, limit: O.some(pastImportsShown) }))
+    .pipe(Effect.orDie)
+  return { imports, older: total - imports.length }
+})
+
+/** The one value the import wrote that differs from its file, as `ImportChanges` answers it. */
+const trimmedName = ({ importId, takenBack }: { readonly importId: ImportId; readonly takenBack: boolean }) => ({
+  importId,
+  fileName: "five.csv",
+  rowNumber: 2,
+  sku: "AAA-0001",
+  change: { field: "name", from: " Oak Crate ", to: "Oak Crate" },
+  decidedByName: O.some(dana.name),
+  takenBack
 })
 
 describe("PastImports and ImportChanges on the catalog's model, served by CatalogMemberApi", () => {
   it.effect(
-    "a member is answered their own organization's lists, as the import store reads them, and another's none",
+    "a member is answered their own organization's past imports and changed values, and another's none",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const host = yield* hosted()
       const id = yield* confirmed(host)
@@ -150,15 +167,16 @@ describe("PastImports and ImportChanges on the catalog's model, served by Catalo
       const asElena = yield* host.clientAs(sessionAs(actorOf(elena)))
       const marcuss = yield* answersOf(asMarcus)
       const elenas = yield* answersOf(asElena)
-      const held = yield* stored(host)
-      expect(marcuss).toEqual(held)
+      const held = yield* storedPast(host)
+      expect(marcuss.past).toEqual(held)
       expect(marcuss.past).toMatchObject({ imports: [{ id, fileName: "five.csv", items: 3 }], older: 0 })
+      expect(marcuss.changes).toMatchObject([trimmedName({ importId: id, takenBack: false })])
       expect(elenas).toEqual({ past: { imports: [], older: 0 }, changes: [] })
     }, Effect.scoped)
   )
 
   it.effect(
-    "reconnecting after a take-back replaces the old item count and keeps one entry for the import",
+    "reconnecting after a take-back replaces the old item count, marks the value taken back and keeps one entry",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const host = yield* hosted()
       const id = yield* confirmed(host)
@@ -172,9 +190,10 @@ describe("PastImports and ImportChanges on the catalog's model, served by Catalo
       const after = yield* answersOf(asMarcus)
       const again = yield* answersOf(asMarcus)
       expect(again).toEqual(after)
-      const held = yield* stored(host)
-      expect(after).toEqual(held)
+      const held = yield* storedPast(host)
+      expect(after.past).toEqual(held)
       expect(after.past).toMatchObject({ imports: [{ id, items: 0 }], older: 0 })
+      expect(after.changes).toMatchObject([trimmedName({ importId: id, takenBack: true })])
     }, Effect.scoped)
   )
 

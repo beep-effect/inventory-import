@@ -72,7 +72,6 @@ import {
   AssistantLogMemory,
   CatalogMemoryRef,
   ImportStoreMemory,
-  ItemStoreMemory,
   SuggestionStoreMemory
 } from "@inventory/catalog-domain/Catalog.memory"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
@@ -376,12 +375,7 @@ const InMemoryModels = ModelAllowanceOverUsage.pipe(
 )
 
 /** The catalog's stores in memory, on one state of their own. */
-const InMemoryStores = Layer.mergeAll(
-  ImportStoreMemory,
-  ItemStoreMemory,
-  SuggestionStoreMemory,
-  AssistantLogMemory
-).pipe(
+const InMemoryStores = Layer.mergeAll(ImportStoreMemory, SuggestionStoreMemory, AssistantLogMemory).pipe(
   // Merged, so a test can land a write no handler makes (`decisionLanded`) in the twins the handlers read.
   Layer.provideMerge(CatalogMemoryRef.layer)
 )
@@ -622,7 +616,6 @@ export const aroundWrites = (wrap: {
       const choices: ImportStoreShape["choices"] = inner.choices
       const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
       const reopen: ImportStoreShape["reopen"] = inner.reopen
-      const changes: ImportStoreShape["changes"] = inner.changes
       const table: ImportStoreShape["table"] = inner.table
       const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
       const fixed: ImportStoreShape["fixed"] = inner.fixed
@@ -652,7 +645,6 @@ export const aroundWrites = (wrap: {
         choices,
         createdRows,
         reopen,
-        changes,
         table,
         storedAmong,
         fixed,

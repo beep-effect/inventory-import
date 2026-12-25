@@ -1,8 +1,8 @@
 /**
  * `ImportListStore` in memory: the twin `PastImports` and `ImportChanges` run on in a test. It reads the state the
- * other twins share (`CatalogMemoryRef`, today's tables in memory) through the very reads `ImportStoreMemory` answers
- * `listPast` and `changes` with, so the twin has no second definition of either list. The one thing not to break: the
- * twin answers what the D1 adapter answers.
+ * other twins share (`CatalogMemoryRef`, today's tables in memory) through `memoryConfirms`, whose `listPast`
+ * `ImportStoreMemory` answers with too, so the twin has no second definition of either list. The one thing not to
+ * break: the twin answers what the D1 adapter answers.
  *
  * @packageDocumentation
  */

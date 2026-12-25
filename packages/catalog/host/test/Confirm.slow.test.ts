@@ -46,6 +46,7 @@ import { CutOffConfirm } from "@inventory/catalog-domain/Confirm/values/CutOffCo
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { skipKeyOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+import { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
@@ -143,9 +144,10 @@ layer(stores)("D1 confirm", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       SqlError.SqlError | StorageUnavailable,
-      ImportStore | SqlClient.SqlClient | SecureRandom.SecureRandom
+      ImportListStore | ImportStore | SqlClient.SqlClient | SecureRandom.SecureRandom
     > {
       const imports = yield* ImportStore
+      const lists = yield* ImportListStore
       const sql = yield* SqlClient.SqlClient
       const organizationId = editor.organizationId
       const oldDraft = yield* startDraft
@@ -301,7 +303,7 @@ layer(stores)("D1 confirm", (it) => {
       expect(A.map(history.imports, (entry) => entry.id)).toEqual([draft, oldDraft])
       expect([recent.imports, recent.total]).toEqual([A.take(history.imports, 1), 2])
 
-      const recorded = yield* imports.changes(organizationId)
+      const recorded = yield* lists.changes(organizationId)
       expect(O.getOrThrow(A.findFirst(recorded, ({ change }) => change.field === "category")).change).toEqual(proposal)
       const literal = '{"_tag":"CategoryNoPeers","written":"as originally recorded"}'
       yield* sql`UPDATE importChange SET how = 'accepted a proposal', source = 'Person', basis = ${literal}, basisFormat = NULL, confidence = NULL
@@ -314,7 +316,7 @@ layer(stores)("D1 confirm", (it) => {
         basis: ProposalEvidence.cases.Legacy.make({ text: literal }),
         confidence: O.none()
       })
-      const before = yield* imports.changes(organizationId)
+      const before = yield* lists.changes(organizationId)
       expect(A.map(before, ({ change, decidedByName, takenBack }) => [change, decidedByName, takenBack])).toEqual([
         [legacy, O.some(editor.name), false],
         [typed, O.some(editor.name), false],
@@ -326,7 +328,7 @@ layer(stores)("D1 confirm", (it) => {
       // Migration 0016 normalized the action but retained the original, possibly JSON-looking basis.
       yield* sql`UPDATE importChange SET how = 'AcceptedProposal'
         WHERE organizationId = ${organizationId} AND batchId = ${batch} AND field = 'category'`
-      const normalized = yield* imports.changes(organizationId)
+      const normalized = yield* lists.changes(organizationId)
       expect(A.findFirst(normalized, ({ change }) => change.field === "category")).toEqual(
         A.findFirst(before, ({ change }) => change.field === "category")
       )
@@ -342,7 +344,7 @@ layer(stores)("D1 confirm", (it) => {
         })
       )
       expect(outcome).toEqual(TookBack.cases.TookBack.make({}))
-      const after = yield* imports.changes(organizationId)
+      const after = yield* lists.changes(organizationId)
       expect(after).toEqual(A.map(before, (row) => Struct.assign(row, { takenBack: true })))
 
       yield* sql`UPDATE importBatch SET confirmedAt = '0000-invalid-legacy-timestamp'
@@ -360,9 +362,10 @@ layer(stores)("D1 confirm", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       StorageUnavailable,
-      ImportStore | SecureRandom.SecureRandom
+      ImportListStore | ImportStore | SecureRandom.SecureRandom
     > {
       const imports = yield* ImportStore
+      const lists = yield* ImportListStore
       const org = editor.organizationId
       const item = ItemFields.make(Struct.assign(existing, { sku: "CNF-0001" }))
       const originalId = ItemId.make("40000000-0000-4000-8000-000000000003")
@@ -430,7 +433,7 @@ layer(stores)("D1 confirm", (it) => {
           notImported
         ])
       ).toEqual([[batch, 0, 0, 1, 0]])
-      const changes = yield* imports.changes(org)
+      const changes = yield* lists.changes(org)
       expect(A.filter(changes, (row) => row.importId === draft)).toEqual([])
     })
   )
@@ -440,9 +443,10 @@ layer(stores)("D1 confirm", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       StorageUnavailable,
-      ImportStore | Effect.Services<typeof edits> | SecureRandom.SecureRandom
+      ImportListStore | ImportStore | Effect.Services<typeof edits> | SecureRandom.SecureRandom
     > {
       const imports = yield* ImportStore
+      const lists = yield* ImportListStore
       const org = editor.organizationId
       const original = ItemFields.make(Struct.assign(existing, { sku: "KPT-0001" }))
       const originalId = ItemId.make("40000000-0000-4000-8000-000000000005")
@@ -535,7 +539,7 @@ layer(stores)("D1 confirm", (it) => {
         })
       )
       expect(reversed).toEqual(TookBack.cases.TookBack.make({}))
-      const changes = yield* imports.changes(org)
+      const changes = yield* lists.changes(org)
       expect(
         A.map(
           A.filter(changes, (row) => row.importId === draft),

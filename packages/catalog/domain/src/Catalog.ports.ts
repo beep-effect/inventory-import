@@ -1,5 +1,5 @@
 /**
- * The ports of the catalog context, and the type that keeps its handlers on them. A handler may use the six ports,
+ * The ports of the catalog context, and the type that keeps its handlers on them. A handler may use the five ports,
  * how a row becomes items, the kernel's actor and agent and Effect's random source; anything else (a driver, SQL,
  * another context's service) does not type-check where the handler is registered.
  *
@@ -17,15 +17,14 @@ import type { ModelAllowance } from "./Answer/ModelAllowance.port.ts"
 import type { AssistantLog } from "./Assistant/AssistantLog.port.ts"
 import type { ViewReader } from "./Assistant/ViewReader.port.ts"
 import type { ImportStore } from "./Import/ImportStore.port.ts"
-import type { ItemStore } from "./Item/ItemStore.port.ts"
 import type { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 
 /**
- * The six ports of the catalog context.
+ * The five ports of the catalog context.
  *
  * @category services
  */
-export type CatalogPorts = ImportStore | ItemStore | SuggestionStore | AssistantLog | ModelAllowance | ViewReader
+export type CatalogPorts = ImportStore | SuggestionStore | AssistantLog | ModelAllowance | ViewReader
 
 /**
  * Everything a handler of the catalog context may require.

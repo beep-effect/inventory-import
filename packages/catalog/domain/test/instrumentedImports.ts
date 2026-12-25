@@ -60,7 +60,6 @@ export const instrumentedImports = Layer.effect(
         const choices: ImportStoreShape["choices"] = imports.choices
         const createdRows: ImportStoreShape["createdRows"] = imports.createdRows
         const reopen: ImportStoreShape["reopen"] = imports.reopen
-        const changes: ImportStoreShape["changes"] = imports.changes
         const table: ImportStoreShape["table"] = imports.table
         const storedAmong: ImportStoreShape["storedAmong"] = imports.storedAmong
         const fixed: ImportStoreShape["fixed"] = imports.fixed
@@ -93,7 +92,6 @@ export const instrumentedImports = Layer.effect(
           choices,
           createdRows,
           reopen,
-          changes,
           table,
           storedAmong,
           fixed,

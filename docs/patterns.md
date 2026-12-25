@@ -404,7 +404,9 @@ A confirmed import can be taken back while the records it created are unchanged.
 `POST /api/v1/imports/:id/commit` is the Confirm, `POST /api/v1/imports/:id/take-back` the take-back, and the Result
 step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will do and shows what it did. Files:
 `migrations/20261118191225_0001_init/migration.sql` (`importBatch`, `record.batchId` and `revision`), `packages/catalog/host/src/ImportStore.adapter.ts` (`commit`,
-`takeBack`, the `TakeBackState` in each view), `packages/catalog/host/src/ItemStore.adapter.ts` (`edit`), `test/server/Imports.slow.test.ts`.
+`takeBack`, the `TakeBackState` in each view), `packages/catalog/domain/src/Item/commands/EditItem.command.ts` (an edit, on the version the person saw),
+`packages/catalog/host/src/ItemRowStore.adapter.ts` (`mirror`: the edit moves the item's `revision`),
+`test/server/Imports.slow.test.ts`.
 
 - **Each Confirm is a recorded batch.** One `importBatch` row per Confirm; each record it creates names it
   (`batchId`) and starts at `revision` 1. Records, outcomes, changes, the audit line and the import's status are one

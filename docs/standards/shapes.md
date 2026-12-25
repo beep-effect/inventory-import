@@ -82,9 +82,9 @@ type: the line says it where the body is read.
 ```ts
 export const pageOf = Effect.fn("Items.pageOf")(function* (
   query: ItemQuery
-): Effect.fn.Return<ItemPage, ItemsUnavailable, ItemStore> {
-  const store = yield* ItemStore
-  return yield* store.page(query)
+): Effect.fn.Return<ItemPage, ItemsUnavailable, ItemPages> {
+  const pages = yield* ItemPages
+  return yield* pages.page(query)
 })
 ```
 
