@@ -20,6 +20,7 @@ import { storageInBackground } from "@inventory/kernel/Storage"
 import { $I } from "../internal/identity.ts"
 import { ImportMailer } from "./ImportMailer.external.ts"
 import { ImportNoticeRecipient } from "./ImportNoticeRecipient.view.ts"
+import { writtenNotice } from "./WrittenNotice.rules.ts"
 import * as ItemsTakenBack from "./events/ItemsTakenBack.event.ts"
 import * as ItemsWritten from "./events/ItemsWritten.event.ts"
 import { ImportNotice } from "./values/ImportNotice.value.ts"
@@ -51,29 +52,17 @@ const noticeOf = ({
   readonly organizationId: string
   readonly copies: ReadonlyArray<{ readonly by: string; readonly notice: ImportNotice }>
 }> => {
+  if (ItemsWritten.Event.is(event)) {
+    return O.map(writtenNotice({ state: source, event }), ({ organizationId, pressed, notice }) => ({
+      organizationId,
+      copies: [{ by: pressed.by, notice }]
+    }))
+  }
   const recipient = O.fromNullOr(source)
   if (O.isNone(recipient)) return O.none()
   const state = recipient.value
   if (O.isNone(state.organizationId)) return O.none()
   const organizationId = state.organizationId.value
-  if (ItemsWritten.Event.is(event)) {
-    return O.filter(state.confirmation, (pressed) => pressed.plan === event.plan).pipe(
-      O.map((pressed) => ({
-        organizationId,
-        copies: [
-          {
-            by: pressed.by,
-            notice: ImportNotice.cases.ImportIn.make({
-              created: event.created,
-              updated: event.updated,
-              already: pressed.already + (pressed.created - event.created),
-              notImported: pressed.notImported + (pressed.updated - event.updated)
-            })
-          }
-        ]
-      }))
-    )
-  }
   const { removed, restored, kept, keptReplaced } = event
   return O.filter(state.correction, (pressed) => pressed.takeBack === event.takeBack).pipe(
     O.map(({ confirmers }) => ({

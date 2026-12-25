@@ -46,7 +46,7 @@ export const plural: {
  *
  * **Details**
  *
- * Confirmation uses the number created plus the number updated. Take-back uses the number of items in the import
+ * An import that is in uses the number of items created plus the number updated. Take-back uses the number of items in the import
  * being taken back, including any the take-back kept because they had changed.
  *
  * @see {@link plural} for how item counts are written

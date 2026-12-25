@@ -238,10 +238,13 @@ describe("every policy and every saga of the model has a story", () => {
     ])
   })
 
-  it("names the missing channel policy even though the write policy still handles the same confirm", () => {
-    const without = A.map(processStories, Str.replaceAll("policies: [TellTheChannel]", "policies: []"))
+  it("names both missing channel policies even though the mail policy still handles the same completed write", () => {
+    const without = A.map(
+      processStories,
+      Str.replaceAll("policies: [TellTheChannel, TellTheChannelWhenWritten]", "policies: []")
+    )
     const missing = unstarted(processesOf(), without)
-    expect(A.map(missing.policies, (policy) => policy.name)).toEqual(["TellTheChannel"])
+    expect(A.map(missing.policies, (policy) => policy.name)).toEqual(["TellTheChannel", "TellTheChannelWhenWritten"])
   })
 
   it("requires a take-back in the channel policy's own stories even though the walk has one", () => {

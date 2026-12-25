@@ -289,9 +289,9 @@ layer(NodeServices.layer)("Catalog", (it) => {
         // SuggestOnAsk reads the import through its aggregate client and SuggestionDeadline encodes the pass's outcome:
         // SuggestionPass.api.test.ts and the model's SuggestionPass.story.test.ts run a press through the pass to its
         // outcome, and SuggestionDeadline.story.test.ts a pass that never reports.
-        // TellTheChannel asks SessionLookup, which the search has no value for: TellTheChannel.story.test.ts runs a
-        // confirm and a take-back to the notice each posts. MailOnConfirm is not skipped but idle: no sequence here
-        // records an ItemsWritten or an ItemsTakenBack, and MailOnConfirm.story.test.ts runs both notices.
+        // MailOnConfirm, TellTheChannel and TellTheChannelWhenWritten are not skipped but idle: no sequence here
+        // records an ItemsWritten, an ImportTakenBack or an ItemsTakenBack. MailOnConfirm.story.test.ts runs both of
+        // the mail's notices and TellTheChannel.story.test.ts both of the channel's.
         allow: { skipped: skippedCatalogPolicies }
       })
       const said = Verify.render(report)
@@ -303,8 +303,13 @@ layer(NodeServices.layer)("Catalog", (it) => {
         ),
         said
       ).toEqual(skippedCatalogPolicies)
-      // The policies no sequence recorded an event for: nothing in this report is evidence for either.
-      expect(A.sort(report.explored.idle, Order.String), said).toEqual(["MailOnConfirm", "TakeBackItemsOnTakenBack"])
+      // The policies no sequence recorded an event for: nothing in this report is evidence for them.
+      expect(A.sort(report.explored.idle, Order.String), said).toEqual([
+        "MailOnConfirm",
+        "TakeBackItemsOnTakenBack",
+        "TellTheChannel",
+        "TellTheChannelWhenWritten"
+      ])
       // The bound a checked rule and a reached rule stand on.
       expect(report.explored.depth, said).toBe(DEPTH)
       // The directed stories cover missing reachability and the JSON predicates on real edits. A broken rule,

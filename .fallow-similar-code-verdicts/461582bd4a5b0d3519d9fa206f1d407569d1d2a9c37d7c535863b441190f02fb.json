@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:461582bd4a5b0d3519d9fa206f1d407569d1d2a9c37d7c535863b441190f02fb",
+  "review_key": "similar-code:review:v1:9046d2c34b619b2877b85e7ca858f93257a1d5bf030026bf5c65520599b881b0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "writtenNotice works out the final counts of one completed write, for the mail and the team channel. noticeOf calls it for that event and addresses the notice to the member who pressed Confirm; for a take-back it builds a different notice for each affected confirmer. The shared step is already in writtenNotice."
+}

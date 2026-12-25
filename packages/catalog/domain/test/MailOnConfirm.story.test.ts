@@ -193,7 +193,7 @@ it.effect("stores no operator name for a plan an operator confirmed as Ana, and 
       expect(ImportNoticeRecipientState.encodeOption(state)).toEqual(
         O.some({
           organizationId,
-          confirmation: { plan: written.plan, by, ...counts },
+          confirmation: { change: 1, plan: written.plan, by, ...counts },
           standing: [{ by, at: DateTime.formatIso(pressedAt) }],
           correction: null
         })

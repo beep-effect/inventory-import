@@ -100,7 +100,7 @@ describe("says what it is", () => {
     // the model's sagas send them, and `CatalogApi` holds what they say; its edit and its removal are the server's. Nor is `AuthorizeConfirmPlanExpiry`: the host's
     // sweep sends it to the model itself. Nor are `EndSuggestionPass` and `ExpireSuggestionPass`: a suggestion pass
     // and its deadline send them from inside the model. Nor is `ExpireUpload`: the upload's deadline sends it, and it
-    // asks for no one. Only the host reads CatalogRecords. Only the mail policy reads ImportNoticeRecipient.
+    // asks for no one. Only the host reads CatalogRecords. Only the mail and channel policies read ImportNoticeRecipient.
     expect(CatalogMemberApi.serves.length + CatalogServerApi.serves.length).toBe(32)
     expect(silentServed(apis)).toEqual([])
   })
