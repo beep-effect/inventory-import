@@ -59,6 +59,7 @@ const readArtifact = <Sch extends S.Constraint>(schema: Sch) =>
     if (!(yield* repo.exists(path))) {
       return yield* RepoError.make({
         path,
+        root: repo.root,
         message: `missing documentation artifact ${repo.relative(path, repo.root)}. Run bun run beep docs model --workspace-inputs-only to write it`
       })
     }
@@ -81,7 +82,9 @@ const readPackage = Effect.fn("DocLaw.readPackage")(function* (
   const path = repo.join(dir, ".data/docs/model.json")
   const model = yield* readArtifact(S.toEncoded(DocModel))(path)
   const decoded = yield* Effect.cached(
-    DocModel.decodeEffect(model).pipe(Effect.mapError((cause) => RepoError.make({ path, message: cause.message })))
+    DocModel.decodeEffect(model).pipe(
+      Effect.mapError((cause) => RepoError.make({ path, root: repo.root, message: cause.message }))
+    )
   )
   return { model, decoded }
 })
@@ -137,9 +140,10 @@ const maintenancePlaces = Effect.fn("DocLaw.maintenancePlaces")(function* ({
       const path = repo.join(repo.root, file)
       const source = yield* repo.text(path)
       const hash = yield* repo.sha256(new TextEncoder().encode(source))
-      if (hash !== hashes[file]) return yield* RepoError.make({ path, message: "Source changed since extraction" })
+      if (hash !== hashes[file])
+        return yield* RepoError.make({ path, root: repo.root, message: "Source changed since extraction" })
       const plan = fixSource({ kind: "categories", file, source, records })
-      if (O.isSome(plan.problem)) return yield* RepoError.make({ path, message: plan.problem.value })
+      if (O.isSome(plan.problem)) return yield* RepoError.make({ path, root: repo.root, message: plan.problem.value })
       return A.map(plan.leftTwins, (place) => ({ ...place, file, key: categoryKey("twin-words")(file) }))
     }),
     { concurrency: 1 }
@@ -206,7 +210,7 @@ const extracted = Effect.fn("DocLaw.extracted")(function* (input: {
   const lines = list ? A.map(places, (place) => out(`${place.file}:${place.offset}  ${place.message}`)) : []
   const path = repo.join(repo.cwd, findingsPath(law))
   const json = yield* DocPackageFindings.FromJson.encodeEffect(findings).pipe(
-    Effect.mapError((cause) => RepoError.make({ path, message: cause.message }))
+    Effect.mapError((cause) => RepoError.make({ path, root: repo.root, message: cause.message }))
   )
   yield* repo.write(path, `${json}\n`)
   return [...lines, out(`${law}: extracted ${A.length(places)} places`)]
