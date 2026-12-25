@@ -28,7 +28,10 @@ import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 
 import { runOutcomeReader } from "./Outcomes.task.ts"
 
-/** The folders under one whose names pass, by name, or none where it does not exist. A link may lead to one, so it counts. */
+/**
+ * The folders under one whose names pass, by name, or none where it does not exist. A link counts, unless it leads to a
+ * file.
+ */
 const foldersIn = Effect.fnUntraced(function* (input: {
   readonly around: string
   readonly isOne: (name: string) => boolean
@@ -39,10 +42,19 @@ const foldersIn = Effect.fnUntraced(function* (input: {
     Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed([])),
     Effect.mapError(SourceUnreadable.fromError(input.around))
   )
-  return pipe(
+  const named = pipe(
     A.filter(entries, ({ name, type }) => type !== "File" && input.isOne(name)),
     A.map(({ name }) => path.join(input.around, name)),
     A.sort(Str.Order)
+  )
+  return yield* Effect.filter(
+    named,
+    (folder) =>
+      fs.stat(folder).pipe(
+        Effect.map(({ type }) => type !== "File"),
+        Effect.orElseSucceed(() => true)
+      ),
+    { concurrency: 1 }
   )
 })
 
@@ -137,8 +149,12 @@ const sessionsIn = (files: ReadonlyArray<string>) =>
 /** A Codex thread's file, with the folders of its day. */
 const codexFile = /(?:\/\d{4}\/\d{2}\/\d{2})?\/rollout-[^/]+\.jsonl$/
 
+/** An archive's name, with what a program that packs or splits one adds to it. */
+const archiveFile = /\.(?:tar|tgz|tbz2?|txz|tzst|zip|7z|rar)(?:\.|$)/i
+
 /**
- * The folders that hold threads of Claude Code or Codex and that nobody named, by the files on the machine.
+ * The folders that hold threads of Claude Code or Codex and that nobody named, by the files on the machine, and the
+ * sessions of Claude Code in them.
  *
  * **Details**
  *
@@ -157,19 +173,17 @@ export const unnamedPlaces = (input: {
   readonly named: ReadonlyArray<string>
   /** The sessions whose own transcript was read. */
   readonly sessions: HashSet.HashSet<string>
-}): ReadonlyArray<UnreadPlace> => {
+}): { readonly places: ReadonlyArray<UnreadPlace>; readonly sessions: HashSet.HashSet<string> } => {
   const isNamed = (file: string) => A.some(input.named, (place) => Str.startsWith(`${place}/`)(file))
   const unnamed = A.filter(input.files, (file) => !isNamed(file))
-  const places = A.groupBy(
-    A.filter(unnamed, (file) => sessionFile.test(file)),
-    Str.replace(/\/[^/]+\/[^/]+$/, "")
-  )
+  const transcripts = A.filter(unnamed, (file) => sessionFile.test(file))
+  const folders = A.groupBy(transcripts, Str.replace(/\/[^/]+\/[^/]+$/, ""))
   const codex = A.groupBy(
     A.filter(unnamed, (file) => codexFile.test(file)),
     Str.replace(codexFile, "")
   )
-  return pipe(
-    A.map(R.toEntries(places), ([place, held]): UnreadPlace => {
+  const places = pipe(
+    A.map(R.toEntries(folders), ([place, held]): UnreadPlace => {
       const sessions = HashSet.fromIterable(sessionsIn(held))
       const missing = sessions.pipe(HashSet.difference(input.sessions), HashSet.size)
       return { place, what: `${HashSet.size(sessions)} sessions, ${missing} of them in no place that was read` }
@@ -177,6 +191,7 @@ export const unnamedPlaces = (input: {
     A.appendAll(A.map(R.keys(codex), (place): UnreadPlace => ({ place, what: "threads of Codex" }))),
     A.sort(Order.mapInput(Str.Order, ({ place }: UnreadPlace) => place))
   )
+  return { places, sessions: HashSet.fromIterable(sessionsIn(transcripts)) }
 }
 
 /**
@@ -185,7 +200,7 @@ export const unnamedPlaces = (input: {
  */
 const indexed = ({ home, name }: { readonly home: string; readonly name: string }) =>
   runOutcomeReader({ program: "plocate", cwd: home, args: ["--existing", "--basename", name] }).pipe(
-    Effect.map(Str.split("\n")),
+    Effect.map((printed) => A.filter(Str.split(printed, "\n"), Str.isNonEmpty)),
     Effect.option
   )
 
@@ -207,7 +222,12 @@ export const unreadPlaces = Effect.fn("ThreadPlaces.unreadPlaces")(function* (in
   /** The sessions whose own transcript was read. */
   readonly sessions: HashSet.HashSet<string>
 }): Effect.fn.Return<
-  { readonly places: ReadonlyArray<UnreadPlace>; readonly isIndexRead: boolean },
+  {
+    readonly places: ReadonlyArray<UnreadPlace>
+    /** The sessions that have a transcript in a place that nobody named. */
+    readonly sessions: HashSet.HashSet<string>
+    readonly isIndexRead: boolean
+  },
   never,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > {
@@ -223,7 +243,7 @@ export const unreadPlaces = Effect.fn("ThreadPlaces.unreadPlaces")(function* (in
     { concurrency: 1 }
   )
   const files = yield* indexed({ home: input.home, name: "*-????-????-????-????????????.jsonl" })
-  const archives = yield* indexed({ home: input.home, name: "*claude*projects*.tar*" })
+  const archives = yield* indexed({ home: input.home, name: "*claude*projects*" })
   const unnamed = unnamedPlaces({
     files: O.getOrElse(files, A.empty<string>),
     named: [
@@ -236,7 +256,8 @@ export const unreadPlaces = Effect.fn("ThreadPlaces.unreadPlaces")(function* (in
   })
   const packed = archives.pipe(
     O.getOrElse(A.empty<string>),
+    A.filter((file) => archiveFile.test(path.basename(file))),
     A.map((place): UnreadPlace => ({ place, what: "an archive that may hold sessions" }))
   )
-  return { places: [...others, ...unnamed, ...packed], isIndexRead: O.isSome(files) }
+  return { places: [...others, ...unnamed.places, ...packed], sessions: unnamed.sessions, isIndexRead: O.isSome(files) }
 })

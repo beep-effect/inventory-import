@@ -44,13 +44,14 @@ copy's where they have one path under their projects folders. Transcripts in the
 because a session can go on in another one. After the counts it prints each place it read, with how many sessions have a
 file there, and each it did not:
 
-- a folder that could not be listed, a listed one that is gone, and one that is not the folder right around the projects'
-  own. What it holds may show a client in any session, so until it is read or taken off the list, every thread without
-  a client's file is to sort;
+- a folder that could not be listed, a listed one that is gone, a link in one that leads nowhere, and one that is not the
+  folder right around the projects' own. What it holds may show a client in any session, so until it is read, repaired
+  or taken off the list, every thread without a client's file is to sort;
 - where Codex, T3 Code and other harnesses keep threads, because it reads Claude Code's alone;
 - any other folder in which the machine's file index (`plocate`) knows a transcript of Claude Code or Codex. For Claude
-  Code's it says how many sessions have their own transcript in no place that was read;
-- an archive with `claude` and `projects` in its name.
+  Code's it says how many sessions have their own transcript in no place that was read. A session that was read and has
+  one more there is to sort, unless what was read shows a client's file;
+- an archive (such as `.tar.zst`, `.tgz` or `.zip`) with `claude` and `projects` in its name.
 
 The index is as old as its last update and leaves out caches, temporary folders and other disks, so a place there is
 missed. So is a folder that holds sub-agents' files alone, or an archive with another name. The report says when the index

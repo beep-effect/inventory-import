@@ -122,7 +122,7 @@ const indexOf = ({
       answerOf({
         exact: {
           "plocate --existing --basename *-????-????-????-????????????.jsonl": A.join(files, "\n"),
-          "plocate --existing --basename *claude*projects*.tar*": A.join(archives, "\n")
+          "plocate --existing --basename *claude*projects*": A.join(archives, "\n")
         },
         prefixes: []
       })
@@ -196,13 +196,19 @@ layer(NodeServices.layer)("agents owners", (it) => {
             // T3 Code's samples of what was used, which are no transcripts.
             at(".t3/userdata/usage/codex-samples/one", sessionFile(7))
           ],
-          archives: [at("kept/claude-projects-1.tar.zst")]
+          archives: [
+            at("kept/claude-projects-1.tar.zst"),
+            at("kept/claude-projects.tgz"),
+            at("kept/claude-projects.md")
+          ]
         })
       )
       deepStrictEqual(printed, [
         "4 sessions are 4 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
-        `mine                           4${sizeOf(4)}       0            0  it ran mostly in your folders`,
+        `mine                           3${sizeOf(3)}       0            0  it ran mostly in your folders`,
+        // Another transcript of the first session stands in a place that nobody named.
+        `private                        1${sizeOf(1)}       0            0  to sort: a part of it, or a place that may hold one, was not read`,
         "Could not be read: 0 files, 0 lines and 0 repositories.",
         legend,
         `Read: ${at(".claude/projects")}: 1 sessions`,
@@ -212,6 +218,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
         `Not read: ${at(".codex/sessions")}: threads of Codex`,
         `Not read: ${at("kept/claude")}: 2 sessions, 1 of them in no place that was read`,
         `Not read: ${at("kept/claude-projects-1.tar.zst")}: an archive that may hold sessions`,
+        `Not read: ${at("kept/claude-projects.tgz")}: an archive that may hold sessions`,
         "The file index was asked for more places. It is as old as its last update and leaves out caches, temporary folders and other disks."
       ])
     })
@@ -241,7 +248,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
         "2 sessions are 2 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
         `client-acme                    1${sizeOf(1)}       0            0  it ran in the client's folder or opened its files`,
-        `private                        1${sizeOf(1)}       0            0  to sort: a part of it, or a place that may hold one, could not be read`,
+        `private                        1${sizeOf(1)}       0            0  to sort: a part of it, or a place that may hold one, was not read`,
         "Could not be read: 0 files, 0 lines and 0 repositories.",
         legend,
         `Read: ${at(".claude/projects")}: 2 sessions`

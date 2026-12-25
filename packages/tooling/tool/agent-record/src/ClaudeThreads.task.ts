@@ -16,7 +16,6 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
-import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
@@ -70,49 +69,71 @@ const byCopy = <File extends SessionFile>(files: ReadonlyArray<File>): ReadonlyA
 const sessionName = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jsonl$/
 
 /**
- * Whether a transcript shows that the folder read is not the one of projects. Further out, a project's folder stands
- * where a session's is, and its name begins with a dash. Further in, the transcripts stand right inside it. Read as it
- * is, such a folder would make one session of many, and one client's file would send them all to that client.
+ * Whether a transcript shows that the folder read is not the one of projects. Further out, a project's folder, whose
+ * name begins with a dash, stands below the first one, or a session's own transcript stands below the second. Further
+ * in, the transcripts or their sub-agents' folder stand too near. Read as it is, such a folder would make one session of
+ * many, and one client's file would send them all to that client.
  */
-const isMisplaced = ([first, second, ...inner]: ReadonlyArray<string>): boolean =>
-  second === undefined
-    ? first !== undefined && sessionName.test(first)
-    : A.isReadonlyArrayNonEmpty(inner) && (Str.startsWith("-")(second) || second === "subagents")
+const isMisplaced = (parts: ReadonlyArray<string>): boolean => {
+  const folders = A.dropRight(parts, 1)
+  return (
+    (folders.length !== 1 && O.exists(A.last(parts), (name) => sessionName.test(name))) ||
+    A.some(A.drop(folders, 1), Str.startsWith("-")) ||
+    A.contains(A.take(folders, 2), "subagents")
+  )
+}
+
+/** A folder and the transcripts in it, or why it was not read. */
+interface Listing {
+  readonly folder: string
+  readonly listed: Result.Result<ReadonlyArray<SessionFile>, string>
+}
 
 /**
- * The transcripts under a folder of projects: `<project>/<session>.jsonl` and all under `<project>/<session>/`. A folder
- * that is not read says why.
+ * The transcripts under a folder of projects: `<project>/<session>.jsonl` and all under `<project>/<session>/`. A link
+ * in it that leads nowhere is one more folder that was not read, because listing the others says nothing about it.
  */
 const transcriptsIn = Effect.fn("ClaudeThreads.transcriptsIn")(function* (
   projects: string
-): Effect.fn.Return<Result.Result<ReadonlyArray<SessionFile>, string>, never, FileSystem.FileSystem | Path.Path> {
+): Effect.fn.Return<ReadonlyArray<Listing>, never, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const listed = yield* fs.readDirectory(projects, { recursive: true }).pipe(Effect.option)
-  if (O.isNone(listed)) return Result.fail("it could not be listed")
-  const entries = A.filter(listed.value, Str.endsWith(".jsonl"))
-  if (A.some(entries, (entry) => isMisplaced(Str.split(entry, path.sep))))
-    return Result.fail("it is not the folder right around the projects' own, so name that one")
-  return pipe(
-    entries,
-    A.filterMap(
-      Filter.fromPredicateOption((entry) => {
-        const [, name, ...inner] = Str.split(entry, path.sep)
-        return O.map(O.fromUndefinedOr(name), (first): SessionFile => {
-          const isLoneChild = A.isReadonlyArrayEmpty(inner) && Str.startsWith("agent-")(first)
-          const isMain = A.isReadonlyArrayEmpty(inner) && !isLoneChild
-          return {
-            file: path.join(projects, entry),
-            session: Str.replace(/\.jsonl$/, "")(first),
-            isMain,
-            isLoneChild,
-            copyOf: isMain ? entry : A.join(inner, path.sep)
-          }
-        })
-      })
-    ),
-    Result.succeed
+  const partsOf = (entry: string) => Str.split(entry, path.sep)
+  const sessionFileOf = (entry: string): O.Option<SessionFile> => {
+    const [, name, ...inner] = partsOf(entry)
+    return O.map(O.fromUndefinedOr(name), (first) => {
+      const isLoneChild = A.isReadonlyArrayEmpty(inner) && Str.startsWith("agent-")(first)
+      const isMain = A.isReadonlyArrayEmpty(inner) && !isLoneChild
+      return {
+        file: path.join(projects, entry),
+        session: Str.replace(/\.jsonl$/, "")(first),
+        isMain,
+        isLoneChild,
+        copyOf: isMain ? entry : A.join(inner, path.sep)
+      }
+    })
+  }
+  const unread = (folder: string, reason: string): Listing => ({ folder, listed: Result.fail(reason) })
+
+  const entries = yield* fs.readDirectory(projects, { recursive: true }).pipe(Effect.option)
+  if (O.isNone(entries)) return [unread(projects, "it could not be listed")]
+  const transcripts = A.filter(entries.value, Str.endsWith(".jsonl"))
+  if (A.some(transcripts, (entry) => isMisplaced(partsOf(entry))))
+    return [unread(projects, "it is not the folder right around the projects' own, so name that one")]
+  const gone = yield* Effect.filter(
+    // A project's folder, a session's and those right in one.
+    A.filter(entries.value, (entry) => !Str.endsWith(".jsonl")(entry) && partsOf(entry).length <= 3),
+    (entry) =>
+      fs.exists(path.join(projects, entry)).pipe(
+        Effect.map((isThere) => !isThere),
+        Effect.orElseSucceed(() => true)
+      ),
+    { concurrency: 16 }
   )
+  return [
+    { folder: projects, listed: Result.succeed(A.filterMap(transcripts, Filter.fromPredicateOption(sessionFileOf))) },
+    ...A.map(gone, (entry) => unread(path.join(projects, entry), "it leads nowhere"))
+  ]
 })
 
 /**
@@ -133,7 +154,7 @@ export interface PlaceRead {
 export interface ReadParts {
   readonly parts: ReadonlyArray<ThreadPart>
   readonly places: ReadonlyArray<PlaceRead>
-  /** The sessions whose own transcript was found, and not a sub-agent's alone. */
+  /** The sessions whose own transcript was read, and not a sub-agent's alone. */
   readonly transcripts: HashSet.HashSet<string>
   readonly unreadFiles: number
   readonly unreadLines: number
@@ -167,11 +188,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   const { home } = input
   const list = yield* withRealFolders(input.list)
   const shownIn = yield* makeShownIn({ list, home })
-  const listings = yield* Effect.forEach(
-    input.projects,
-    (folder) => Effect.map(transcriptsIn(folder), (listed) => ({ folder, listed })),
-    { concurrency: 1 }
-  )
+  const listings = yield* Effect.forEach(input.projects, transcriptsIn, { concurrency: 1 }).pipe(Effect.map(A.flatten))
   const files = A.flatMap(listings, ({ listed }) => Result.getOrElse(listed, () => A.empty<SessionFile>()))
   const isPlaceUnread = A.some(listings, ({ listed }) => Result.isFailure(listed))
 
@@ -300,7 +317,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     })),
     transcripts: HashSet.fromIterable(
       A.map(
-        A.filter(read, ({ isMain }) => isMain),
+        A.filter(read, ({ isMain, got }) => isMain && O.isSome(got)),
         ({ session }) => session
       )
     ),

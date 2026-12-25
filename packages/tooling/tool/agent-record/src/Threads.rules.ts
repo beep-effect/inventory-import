@@ -24,6 +24,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { Owner } from "@beep/agent-record-model/Owner"
 import { Doubt, OwnerSigns, Placement, PlacementRule } from "@beep/agent-record-model/Placement"
@@ -50,7 +51,15 @@ export class ThreadPart extends S.Opaque<ThreadPart, { readonly brand: unique sy
     size: S.ByteSize.pipe(S.annotateKey({ description: "How large its files are" })),
     changedAt: S.DateTimeUtc.pipe(S.annotateKey({ description: "When a line was last added to one of them" }))
   }).pipe($I.annotate("ThreadPart", { description: "One session's part of a thread" }))
-) {}
+) {
+  /** The part with a doubt where another transcript of its session, in one of these, was not read. */
+  static readonly unreadIn =
+    (sessions: HashSet.HashSet<string>) =>
+    (self: ThreadPart): ThreadPart =>
+      HashSet.has(sessions, self.session)
+        ? ThreadPart.make(Struct.assign(self, { signs: OwnerSigns.sum([self.signs, doubted(Doubt.Enum.PartUnread)]) }))
+        : self
+}
 
 export declare namespace ThreadPart {
   /**

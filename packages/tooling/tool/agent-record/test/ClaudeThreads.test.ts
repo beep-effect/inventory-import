@@ -1259,11 +1259,16 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
   it.effect(
     "reads no folder that stands further out or further in than the projects do",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const { root, projects, plant } = yield* makePlaces()
       yield* plant({ file: "-a/00000001-0000-4000-8000-000000000000.jsonl", records: [typed({ says: "go" })] })
       yield* plant({ file: "-b/one/subagents/agent-1.jsonl", records: [typed({ says: "go" })] })
-      const further = [root, path.join(projects, "-a"), path.join(projects, "-b")]
+      const inSession = path.join(projects, "-b", "one")
+      const backup = path.join(root, "backup")
+      yield* fs.makeDirectory(path.join(backup, "claude"), { recursive: true })
+      yield* fs.copy(projects, path.join(backup, "claude", "projects"))
+      const further = [backup, root, path.join(projects, "-a"), path.join(projects, "-b"), inSession]
       const { parts, places } = yield* readClaudeParts({ projects: further, list, home })
       deepStrictEqual(parts, [])
       deepStrictEqual(
@@ -1272,6 +1277,26 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
           folder,
           sessions: Result.fail("it is not the folder right around the projects' own, so name that one")
         }))
+      )
+    })
+  )
+
+  it.effect(
+    "names a link among the projects that leads nowhere, and keeps what may have gone on there to sort",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { projects, plant } = yield* makePlaces()
+      yield* plant({ file: "-a/one.jsonl", records: [typed({ says: "go" })] })
+      yield* fs.symlink("/nowhere/-b", path.join(projects, "-b"))
+      const { parts, places } = yield* readClaudeParts({ projects: [projects], list, home })
+      deepStrictEqual(places, [
+        { folder: projects, sessions: Result.succeed(1) },
+        { folder: path.join(projects, "-b"), sessions: Result.fail("it leads nowhere") }
+      ])
+      deepStrictEqual(
+        A.map(parts, ({ signs }) => signs.doubts),
+        [["PartUnread"]]
       )
     })
   )

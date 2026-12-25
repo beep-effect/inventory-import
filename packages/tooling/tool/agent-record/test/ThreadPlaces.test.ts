@@ -17,6 +17,7 @@ import * as HashSet from "effect/HashSet"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 
@@ -44,11 +45,12 @@ describe("the places that nobody named", () => {
       named: [],
       sessions: HashSet.make(one)
     })
-    deepStrictEqual(found, [
+    deepStrictEqual(found.places, [
       { place: "/kept/a", what: "2 sessions, 1 of them in no place that was read" },
       { place: "/kept/b", what: "1 sessions, 0 of them in no place that was read" },
       { place: "/kept/codex", what: "threads of Codex" }
     ])
+    deepStrictEqual(A.sort(found.sessions, Str.Order), [one, two])
   })
 
   it("leave out what is under a named place, and not a folder whose name only begins like one", () => {
@@ -57,7 +59,9 @@ describe("the places that nobody named", () => {
       named: ["/kept/projects"],
       sessions: HashSet.empty()
     })
-    deepStrictEqual(found, [{ place: "/kept/projects-old", what: "1 sessions, 1 of them in no place that was read" }])
+    deepStrictEqual(found.places, [
+      { place: "/kept/projects-old", what: "1 sessions, 1 of them in no place that was read" }
+    ])
   })
 })
 
@@ -105,6 +109,7 @@ layer(NodeServices.layer)("the folders of projects on a machine", (it) => {
         "copies"
       ])
       yield* fs.writeFileString(at(".claude-settings"), "a file")
+      yield* fs.symlink(at(".claude-settings"), at(".claude-settings-link"))
       yield* fs.symlink(at(".claude-b"), at(".claude-link"))
       yield* fs.symlink(at("copies"), at("copies-link"))
       // Two links to a disk that is not there.

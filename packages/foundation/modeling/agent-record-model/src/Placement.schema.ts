@@ -34,8 +34,8 @@ import { $I } from "./internal/identity.ts"
  *
  * The thread was started by another one that was not found. It is a copy or the second half of one that was not found. A
  * shared server read mail or files whose owner no folder tells. A tool was given what may be a client's folder, written so
- * that it could not be resolved. A person typed a client's name or folder. A file or a line of it, or the repository it
- * ran in, could not be read, so what it showed is not known.
+ * that it could not be resolved. A person typed a client's name or folder. A file or a line of it, another copy of
+ * it, a place that may hold one, or the repository it ran in was not read, so what it showed is not known.
  *
  * @see {@link Doubt.Encoded} for the accepted values
  * @category models

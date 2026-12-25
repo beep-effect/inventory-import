@@ -31,7 +31,7 @@ import { readClaudeParts } from "./ClaudeThreads.task.ts"
 import { examples } from "./Door.data.ts"
 import { claudePlaces, unreadPlaces } from "./ThreadPlaces.task.ts"
 import type { StoreCount } from "./Threads.rules.ts"
-import { placeThreads, storeCounts } from "./Threads.rules.ts"
+import { ThreadPart, placeThreads, storeCounts } from "./Threads.rules.ts"
 
 const why = PlacementRule.match({
   TwoClients: () => "to sort: it opened files of two clients",
@@ -41,7 +41,7 @@ const why = PlacementRule.match({
   SharedServer: () => "to sort: it read mail or files of an unknown owner",
   FolderUnclear: () => "to sort: a tool was given what may be a client's folder",
   ClientNamed: () => "to sort: a listed name or folder was typed in it",
-  PartUnread: () => "to sort: a part of it, or a place that may hold one, could not be read",
+  PartUnread: () => "to sort: a part of it, or a place that may hold one, was not read",
   ListedPrivate: () => "it ran in a folder listed private",
   OwnFolder: () => "it ran mostly in your folders",
   NoOwner: () => "it ran mostly in folders nobody is listed for"
@@ -154,7 +154,13 @@ export const ownersCommand = Command.make(
     const isChosen = A.isReadonlyArrayNonEmpty(args.projects)
     const projects = isChosen ? args.projects : yield* claudePlaces({ home, listed: list.otherProjects })
     const { parts, places, transcripts, ...unread } = yield* readClaudeParts({ projects, list, home })
-    const threads = placeThreads(parts)
+    const others = isChosen
+      ? O.none()
+      : yield* unreadPlaces({ home, projects, sessions: transcripts }).pipe(Effect.asSome)
+    const threads = others.pipe(
+      O.match({ onNone: () => parts, onSome: ({ sessions }) => A.map(parts, ThreadPart.unreadIn(sessions)) }),
+      placeThreads
+    )
     const now = yield* DateTime.now
     yield* Console.log(`${parts.length} sessions are ${threads.length} threads. Nothing was written or sent.`)
     yield* sayAll(countLines(storeCounts({ threads, now })))
@@ -165,9 +171,13 @@ export const ownersCommand = Command.make(
       "Active: a line was added in the last twelve hours. As starter: it follows the thread that started it."
     )
     yield* sayAll(A.map(places, placeRead))
-    if (isChosen) return yield* Console.log("Only the folders given were read, and no others were looked for.")
-    const others = yield* unreadPlaces({ home, projects, sessions: transcripts })
-    yield* sayAll(unreadLines(others))
+    yield* others.pipe(
+      O.match({
+        onNone: () => ["Only the folders given were read, and no others were looked for."],
+        onSome: unreadLines
+      }),
+      sayAll
+    )
   })
 ).pipe(
   Command.withDescription(
