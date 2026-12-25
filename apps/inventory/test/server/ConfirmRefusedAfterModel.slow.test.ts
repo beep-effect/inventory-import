@@ -9,7 +9,7 @@
  *
  * Never made: the request ends between the model's write and D1's, as a reload ends it, while the list of the
  * organization's records is slow to write. Every read of the import then says it is imported, and one of them, or the
- * schedule when no page is open, writes D1's half, once.
+ * schedule when no page is open, writes D1's half, once, also where the request itself comes to write it after all.
  *
  * On the real handlers, the catalog's model and SQL, a fresh D1, with a stand-in around the store's confirm.
  *
@@ -65,13 +65,13 @@ const movedOnce = MutableRef.make(false)
 const itemsKeepChanging = MutableRef.make(false)
 /** While true, each write of an import into the list of the organization's records takes a second of its two. */
 const slowDirectory = MutableRef.make(false)
-/** While true, a confirm reaches D1's write and goes no further: its request ends there. */
-const endsBeforeD1 = MutableRef.make(false)
+/** What a confirm that reached D1's write waits for before it writes; none when it writes at once. */
+const waitsBeforeD1 = MutableRef.make(O.none<Effect.Effect<void>>())
 const nothingWaiting = () => {
   MutableRef.set(movedOnce, false)
   MutableRef.set(itemsKeepChanging, false)
   MutableRef.set(slowDirectory, false)
-  MutableRef.set(endsBeforeD1, false)
+  MutableRef.set(waitsBeforeD1, O.none())
 }
 beforeEach(nothingWaiting)
 afterEach(nothingWaiting)
@@ -231,15 +231,25 @@ const stored = Effect.fn("test.confirmCutOff.stored")(function* (): Effect.fn.Re
 
 /** How many of those writes were slowed. */
 const slowed = MutableRef.make(0)
-/** Opened by a confirm that reached D1's write while `endsBeforeD1`. */
+/** Opened by a confirm that reached D1's write and waits there. */
 const reached = Latch.makeUnsafe(false)
 
-// A write's handler runs on when its client leaves, so the wait itself is what can be ended: the request stops here as
-// it does when the platform drops it, and nothing after this line runs.
+// A write's handler runs on when its client leaves, so the wait itself is what can be ended: a request interrupted there
+// stops as it does when the platform drops it, and nothing after the wait runs.
 const CutOff = aroundWrites({
   commit: (next) => (write) =>
     Effect.suspend(() =>
-      MutableRef.get(endsBeforeD1) ? reached.open.pipe(Effect.andThen(Effect.never), Effect.interruptible) : next(write)
+      waitsBeforeD1.pipe(
+        MutableRef.get,
+        O.match({
+          onNone: () => next(write),
+          onSome: (wait) =>
+            reached.open.pipe(
+              Effect.andThen(Effect.interruptible(wait)),
+              Effect.andThen(Effect.suspend(() => next(write)))
+            )
+        })
+      )
     ),
   takeBack: (next) => next
 })
@@ -281,11 +291,20 @@ const readAgain = ({ client, view }: OnePage) =>
   client.imports.get({ query: { row: [] }, params: { id: view.id } }).pipe(as("mem_marcus"))
 
 /**
- * The clean sample staged and Import pressed, the request ended once the model has taken the confirm and before D1's
- * write. The model's own record of the confirm waits behind `recorded`, which is left shut.
+ * The clean sample staged as `fileName` and Import pressed, the request held where D1's write would begin, until `wait`
+ * ends. Answers the page and the press still out.
  */
-const cutOffConfirm = Effect.fn("test.confirmCutOff.cutOffConfirm")(function* (recorded: Latch.Latch): Effect.fn.Return<
-  { readonly client: TestClient; readonly view: ImportView },
+const pressedUpToD1 = Effect.fn("test.confirmCutOff.pressedUpToD1")(function* ({
+  fileName,
+  wait
+}: {
+  readonly fileName: string
+  readonly wait: Effect.Effect<void>
+}): Effect.fn.Return<
+  {
+    readonly page: { readonly client: TestClient; readonly view: ImportView }
+    readonly waiting: Fiber.Fiber<ImportView, Effect.Error<ReturnType<typeof press>>>
+  },
   | Effect.Error<ReturnType<typeof stage>>
   | Effect.Error<ReturnType<typeof upload>>
   | Effect.Error<ReturnType<typeof stored>>,
@@ -293,18 +312,32 @@ const cutOffConfirm = Effect.fn("test.confirmCutOff.cutOffConfirm")(function* (r
   TestApiNeeds<"imports" | "activity"> | SqlClient.SqlClient
 > {
   const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
-  const table = yield* stage(new File([clean], "items_clean.csv"))
+  const table = yield* stage(new File([clean], fileName))
   const view = yield* upload({ client, table }).pipe(as("mem_marcus"))
-  yield* recorded.close
   yield* reached.close
-  MutableRef.set(endsBeforeD1, true)
+  MutableRef.set(waitsBeforeD1, O.some(wait))
   const waiting = yield* Effect.forkChild(press({ client, view }))
   yield* whileDelivering(reached.await)
+  MutableRef.set(waitsBeforeD1, O.none())
+  return { page: { client, view }, waiting }
+})
+
+/**
+ * The clean sample staged and Import pressed, the request ended once the model has taken the confirm and before D1's
+ * write. The model's own record of the confirm waits behind `recorded`, which is left shut.
+ */
+const cutOffConfirm = Effect.fn("test.confirmCutOff.cutOffConfirm")(function* (recorded: Latch.Latch): Effect.fn.Return<
+  Effect.Success<ReturnType<typeof pressedUpToD1>>["page"],
+  Effect.Error<ReturnType<typeof pressedUpToD1>>,
+  // literal-case: HttpApi group names.
+  TestApiNeeds<"imports" | "activity"> | SqlClient.SqlClient
+> {
+  yield* recorded.close
+  const { page, waiting } = yield* pressedUpToD1({ fileName: "items_clean.csv", wait: Effect.never })
   yield* Fiber.interrupt(waiting)
-  MutableRef.set(endsBeforeD1, false)
   const split = yield* stored()
   expect(A.map(split, (one) => [one.batches, one.outcomes, one.draft])).toEqual([[0, 0, "Open"]])
-  return { client, view }
+  return page
 })
 
 layer(testAppAroundOn({ around: CutOff, models: SlowDirectory }), { timeout: "60 seconds" })(
@@ -360,6 +393,40 @@ layer(testAppAroundOn({ around: CutOff, models: SlowDirectory }), { timeout: "60
         yield* whileDelivering(readAgain(page))
         const whole = yield* stored()
         expect(whole).toEqual([Stored.make({ items: 25, batches: 1, outcomes: 25, owned: 1, draft: "Imported" })])
+      })
+    )
+
+    it.effect(
+      "is written once, and answered as imported, when a read writes it while its own request is still out",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof pressedUpToD1>>
+        | Effect.Error<ReturnType<typeof press>>
+        | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+        | Cause.NoSuchElementError,
+        // literal-case: HttpApi group names.
+        TestApiNeeds<"imports" | "activity"> | SqlClient.SqlClient
+      > {
+        const release = yield* Latch.make(false)
+        const { page, waiting } = yield* pressedUpToD1({ fileName: "items_raced.csv", wait: release.await })
+        const before = yield* stored()
+        const read = yield* readAgain(page).pipe(
+          Effect.repeat({ until: (one) => O.isSome(one.result), times: 200 }),
+          whileDelivering
+        )
+        expect(read.status).toBe("Imported")
+        // The request reaches D1 last: it writes nothing more, and the person who pressed is answered with the import.
+        yield* release.open
+        const answered = yield* waiting.pipe(Fiber.join, whileDelivering)
+        const result = yield* Effect.fromOption(answered.result)
+        expect([
+          answered.status,
+          result.created + result.updated + result.already + result.notImported + result.takenBack
+        ]).toEqual(["Imported", 25])
+        const after = yield* stored()
+        expect(A.map(after, (one) => [one.batches, one.outcomes])).toEqual(
+          A.map(before, (one) => [one.batches + 1, one.outcomes + 25])
+        )
       })
     )
   }

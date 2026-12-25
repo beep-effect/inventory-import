@@ -8,6 +8,8 @@
  * The same refusal holds while the model's view of the import still walks a take-back that D1 has not written (one
  * cut off between the model and D1), even where the model itself would take the reopen: nothing acts on a take-back
  * that is not finished.
+ * The other way about, a take-back is refused while the model still writes a confirm pressed after a reopen: today's
+ * tables hold only the confirm before it, whose result is not said as this one's and whose items stay.
  *
  * @packageDocumentation
  */
@@ -18,6 +20,7 @@ import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -91,6 +94,19 @@ const viewBehind = (reopens: Ref.Ref<number>) => {
     remove
   })
 }
+
+/** The model while it still writes a confirm it took, whose request ended before today's tables were written. */
+const beingWritten: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(ConfirmHeld.cases.Writing.make({}))
+const stillWriting = ImportCommands.of({
+  press,
+  confirm,
+  takeBack,
+  takeBackSeeded,
+  heldTakenBack,
+  heldConfirm: beingWritten,
+  reopen,
+  remove
+})
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 
@@ -179,6 +195,60 @@ describe("Reopen while the import is still being taken back", () => {
         expect(sent).toBe(0)
         const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([after.status, after.revision]).toEqual([imported.status, imported.revision])
+      })
+    )
+
+    it.effect(
+      "a reopened import confirmed again shows no result and takes nothing back while that confirm is being written",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | ImportNotFound
+        | RevisionAhead
+        | DecisionsInConfirm
+        | AcceptsTakenBack
+        | DraftMoved
+        | ImportView
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance
+      > {
+        const imports = yield* importsEndpoints
+        const view = yield* stage(tableOf({ fileName: "again.csv", lines: fiveLines })).pipe(as(marcus))
+        const params = { id: view.id }
+        yield* imports
+          .commit({
+            params,
+            payload: ConfirmRequest.make(
+              { ...confirmPress(), set: {}, clear: [], revision: view.revision, madeOn: {} },
+              { disableChecks: true }
+            )
+          })
+          .pipe(as(marcus))
+        const reopened = yield* imports.reopen({ params }).pipe(as(marcus))
+        // The first confirm's result stays with the open import, and is not the second's.
+        const first = yield* Effect.fromOption(reopened.result)
+        const writing = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, stillWriting))
+        const read = yield* writing.get({ query: { row: [] }, params }).pipe(as(marcus))
+        expect([read.status, O.isNone(read.result)]).toEqual(["Imported", true])
+        const refused = yield* Effect.flip(writing.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus)))
+        assertTrue(DraftBusy.is(refused))
+        expect(refused.reason).toBe(
+          "The items of again.csv are still being written, so nothing was taken back. Take it back again in a moment."
+        )
+        const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
+        const kept = yield* Effect.fromOption(after.result)
+        expect([after.status, after.revision, kept.created, kept.takenBack]).toEqual([
+          "Open",
+          reopened.revision,
+          first.created,
+          0
+        ])
+        expect(first.created).toBeGreaterThan(0)
       })
     )
   })

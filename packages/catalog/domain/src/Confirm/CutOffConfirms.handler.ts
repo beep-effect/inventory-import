@@ -195,7 +195,7 @@ export const finishCutOffConfirm = Effect.fn("CutOffConfirms.finish")(function* 
  */
 export type FinishingNeeds = ConfirmPlanStore | ImportStore | SuggestionStore | SecureRandom.SecureRandom
 
-// One found by the schedule. A failure is logged and costs the others nothing: the next run finds it again.
+// One found by the schedule. Not finished, the next run finds it again.
 const finishFound = Effect.fnUntraced(function* (
   cutOff: CutOffConfirm
 ): Effect.fn.Return<boolean, StorageUnavailable, FinishingNeeds> {
@@ -225,18 +225,27 @@ export const finishCutOffConfirms = Effect.fn("CutOffConfirms.finishAll")(functi
   const cutOffs = yield* CutOffConfirms
   const now = yield* DateTime.now
   const found = yield* cutOffs.before(DateTime.subtract(now, leftToItsRequest))
+  // Whatever stops one, a store that is away or a record that cannot be read, is logged and costs the others nothing.
+  const leftForNext = Effect.fnUntraced(function* ({
+    cutOff,
+    why
+  }: {
+    readonly cutOff: CutOffConfirm
+    readonly why: unknown
+  }): Effect.fn.Return<boolean> {
+    yield* Effect.logWarning("A cut-off confirm could not be finished; the next run tries again", why).pipe(
+      Effect.annotateLogs({ "import.id": cutOff.importId, "domain.correlation_id": cutOff.confirm })
+    )
+    return false
+  })
   const finished = yield* Effect.forEach(
     found,
     (cutOff) =>
       scheduledWrite({ records, organizationId: cutOff.organizationId, run: finishFound(cutOff) }).pipe(
         // A closed organization has nothing left to finish.
         Effect.map(O.contains(true)),
-        Effect.catchTag("StorageUnavailable", () =>
-          Effect.logWarning("A cut-off confirm could not be finished; the next run tries again").pipe(
-            Effect.annotateLogs({ "import.id": cutOff.importId, "domain.correlation_id": cutOff.confirm }),
-            Effect.as(false)
-          )
-        )
+        Effect.catchTag("StorageUnavailable", (why) => leftForNext({ cutOff, why })),
+        Effect.catchDefect((why) => leftForNext({ cutOff, why }))
       ),
     { concurrency: 1 }
   )
