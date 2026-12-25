@@ -727,7 +727,7 @@ describe("CatalogApi, served in process through Session", () => {
         }),
         ({ dispose }) => Effect.promise(() => dispose())
       )
-      const declared = yield* S.encodeEffect(NotPermitted)(NotPermitted.make({ required: "editor" })).pipe(Effect.orDie)
+      const declared = yield* NotPermitted.encodeEffect(NotPermitted.make({ required: "editor" })).pipe(Effect.orDie)
       expect(refused).toEqual({ status: 403, said: declared })
       expect(control.commits.length).toBe(staged)
     }, Effect.scoped)
