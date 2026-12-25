@@ -167,6 +167,9 @@ range that holds a part of it. Where a run was cut short and tried again, one pl
 are searched even if the redactor changed in between. A secret written again later is captured again, unless the redactor
 knows it by then.
 
+An erased session's transcript stays on its own machine and can still grow. To keep its next lines out, set up the
+[list of erased sessions](#keep-an-erased-session-out).
+
 An erase, of a session or a secret, covers the shared store only. Each capturing machine keeps its own copy of what it
 sent in `sent/<run>` under its data folder. Nothing removes that copy, and `agents rebuild --data` over that folder reads
 it again.
@@ -184,6 +187,44 @@ These stop it before anything changes:
 - A range is missing or ambiguous, or an object cannot be opened. The message gives its key.
 
 If it stops after that, run the same command again to finish.
+
+### Keep an erased session out
+
+Each store has one private list of its erased sessions, in a field of one 1Password item. The erase does not write it
+yet: add the session to the field yourself, before you erase it. The field holds JSON:
+
+```json
+{
+  "writtenAt": "2031-01-01T00:00:00.000Z",
+  "holds": [],
+  "entries": [
+    {
+      "harness": "ClaudeCode",
+      "sender": { "person": "example", "machine": "laptop" },
+      "sessionId": "the-session-id",
+      "refusedAt": "2031-01-01T00:00:00.000Z"
+    }
+  ]
+}
+```
+
+Run `agents refused --worker <origin> --reference op://<vault>/<item>/<field>` once on every machine that captures or
+rebuilds. It keeps a copy that only you can read, and prints how many sessions are on the list, never which. Update the
+checkout that rebuilds before any that captures. From then on:
+
+- A capture reads no file of a session on its machine's copy, its sub-agents' files included. Capture and
+  `agents send` go by the harness and session id alone, whichever sender the entry names.
+- `agents send` reads the list again first. It takes the session out of each queued run whose sending has not begun. A run
+  that was half sent is finished as it was, since its first part is already stored. So is the oldest queued run at the
+  first sending after this update, because nothing tells whether it was begun. Erase the session again after that.
+- A rebuild leaves out what is still stored of the session from the sender its entry names, and says so. Erase it again to
+  remove that.
+
+If `agents send` cannot read the list, it sends nothing and the runs stay in the outbox. A rebuild then uses the machine's
+copy and warns. An entry in `holds` makes every machine's sending wait until its time. On a machine where no list is set
+up, nothing is left out, and `agents send` says so.
+
+A session taken off the field stays refused on each machine that has read it.
 
 ## Verify
 
