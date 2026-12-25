@@ -2,7 +2,7 @@
 type: Decision
 title: "An import started before the model is loaded again"
 date: 2026-12-04
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#3
@@ -12,6 +12,8 @@ options:
   - "Wait until none are left"
 recommended: "Say: stage it again"
 answer: "Say: stage it again"
+superseded_by:
+  - "decisions/2026-12-25-imports-the-model-has-no-record-of-are-retired"
 ---
 
 # An import started before the model is loaded again
