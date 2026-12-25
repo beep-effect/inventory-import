@@ -63,21 +63,19 @@ const slowTests = ({ times, workers = 2 }: { readonly times: string; readonly wo
     times: O.some(times)
   })
 
-/** The model's parts: two tasks at a time by default, an hour. */
+/** The model's parts: two tasks at a time, an hour. */
 const modelPart = ({
   times,
   propertyRuns,
-  concurrency = 2,
   workers = O.none<number>()
 }: {
   readonly times: string
-  readonly concurrency?: number
   readonly workers?: O.Option<number>
   readonly propertyRuns: RunnerSettings["propertyRuns"]
 }) =>
   RunnerSettings.make({
     timeoutMinutes: 60,
-    concurrency: O.some(concurrency),
+    concurrency: O.some(2),
     vitestWorkers: workers,
     forced: false,
     sharedCache: true,
@@ -768,7 +766,10 @@ export const partitions: ReadonlyArray<Partition> = [
       extras: []
     }),
     // All four searches start at once. Two at a time, the longest waited for a short one and ended last.
-    runner: modelPart({ times: "turbo-runs-verify", propertyRuns: "Full", concurrency: 4 }),
+    runner: RunnerSettings.make({
+      ...modelPart({ times: "turbo-runs-verify", propertyRuns: "Full" }),
+      concurrency: O.some(4)
+    }),
     reach: profiled("verify"),
     weight: 175, // Every model's search forced together.
     alone: O.some("the searches of the catalog's and the access models fill the runner side by side")
