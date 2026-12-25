@@ -28,7 +28,7 @@
     "session": {
       "startUrl": "http://localhost:5173/",
       "landingUrl": "http://localhost:5173/",
-      "signedInSelector": "button[aria-label$='. Theme and sign out']",
+      "signedInSelector": "button[aria-label$='. Settings, theme and sign out']",
       "landingSurface": "Inventory workspace"
     },
     "recordHosts": ["localhost:5173"],
