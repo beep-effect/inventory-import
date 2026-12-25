@@ -246,7 +246,6 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const choices: ImportStoreShape["choices"] = drafts.choices
     const createdRows: ImportStoreShape["createdRows"] = confirms.createdRows
     const reopen: ImportStoreShape["reopen"] = drafts.reopen
-    const changes: ImportStoreShape["changes"] = confirms.changes
     const table: ImportStoreShape["table"] = drafts.table
     const storedAmong: ImportStoreShape["storedAmong"] = confirms.storedAmong
     const fixed: ImportStoreShape["fixed"] = confirms.fixed
@@ -316,7 +315,6 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
       choices,
       createdRows,
       reopen,
-      changes,
       table,
       storedAmong,
       fixed,

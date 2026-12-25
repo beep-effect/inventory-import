@@ -113,16 +113,6 @@ const writeListMember = <Name extends ListName>(name: Name) =>
     seq: S.Int.pipe(S.annotateKey({ description: "Sequence number within the stream or list" })),
     piece: listCodecs[name].annotateKey({ description: "Values bound together as one JSON array" })
   })
-class DecisionSets extends S.Opaque<DecisionSets, { readonly brand: unique symbol }>()(
-  writeListMember(ListName.Enum.Sets).pipe(
-    $I.annotate("DecisionSets", { description: "A stored batch of row decisions to write." })
-  )
-) {}
-class DecisionClears extends S.Opaque<DecisionClears, { readonly brand: unique symbol }>()(
-  writeListMember(ListName.Enum.Clears).pipe(
-    $I.annotate("DecisionClears", { description: "A stored batch of row decisions to clear." })
-  )
-) {}
 class ItemKeys extends S.Opaque<ItemKeys, { readonly brand: unique symbol }>()(
   writeListMember(ListName.Enum.Keys).pipe(
     $I.annotate("ItemKeys", { description: "A stored batch of item keys needed by an import write." })
@@ -144,8 +134,6 @@ class ReadSuggestions extends S.Opaque<ReadSuggestions, { readonly brand: unique
   )
 ) {}
 const listMembers = {
-  Sets: DecisionSets,
-  Clears: DecisionClears,
   Keys: ItemKeys,
   Items: ReadItems,
   Created: CreatedRows,

@@ -11,7 +11,6 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
-import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
@@ -1079,8 +1078,6 @@ export interface ImportStoreShape {
      */
     (self: Draft, actor: Member, options: { readonly audit: boolean }): Effect.Effect<void, StorageUnavailable>
   }
-  /** Every changed value the organization's imports wrote, newest import first. */
-  readonly changes: (organizationId: OrganizationId) => Effect.Effect<ReadonlyArray<ChangeRecord>, StorageUnavailable>
   /** The staged file, rows included, exactly as it was sent. */
   readonly table: {
     /**

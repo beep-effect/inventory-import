@@ -97,7 +97,6 @@ const BreakingStore = Layer.effect(
     const choices: ImportStoreShape["choices"] = inner.choices
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
     const reopen: ImportStoreShape["reopen"] = inner.reopen
-    const changes: ImportStoreShape["changes"] = inner.changes
     const table: ImportStoreShape["table"] = inner.table
     const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
     const fixed: ImportStoreShape["fixed"] = inner.fixed
@@ -138,7 +137,6 @@ const BreakingStore = Layer.effect(
       choices,
       createdRows,
       reopen,
-      changes,
       table,
       storedAmong,
       fixed,

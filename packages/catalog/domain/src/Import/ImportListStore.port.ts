@@ -1,9 +1,9 @@
 /**
  * Where `PastImports` and `ImportChanges` read the organization's confirmed imports and the values its imports wrote.
- * Read as a namespace named `ImportListStore`. Both read today's tables with the statements `ImportStore`'s `listPast`
- * and `changes` run: `importDraft` joined to its last `importBatch` with the items counted from `item` as stored now,
- * and `importChange` joined to its draft and its confirm. The one thing not to break: a list holds one organization's
- * lines only, the one the caller names.
+ * Read as a namespace named `ImportListStore`. Both read today's tables: the first with the statement
+ * `ImportStore`'s `listPast` runs, `importDraft` joined to its last `importBatch` with the items counted from `item` as
+ * stored now, the second with `importChange` joined to its draft and its confirm. The one thing not to break: a list
+ * holds one organization's lines only, the one the caller names.
  *
  * @packageDocumentation
  */

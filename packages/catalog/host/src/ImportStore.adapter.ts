@@ -24,7 +24,6 @@ import { Drizzle } from "@beep/d1/Drizzle"
 import * as Span from "@beep/observability/Span"
 
 import { activity } from "@inventory/access-host/Activity.table"
-import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -61,7 +60,7 @@ export const ImportStoreD1 = Layer.effect(
   Effect.gen(function* () {
     const kit = yield* importStoreKit
     const reads = readsOf(kit)
-    const { findDraft, findChanges, findOutcomes, findItems, findUploadRow } = reads
+    const { findDraft, findOutcomes, findItems, findUploadRow } = reads
     const uploads = yield* uploadsOf({ ...kit, ...reads })
     const staged = stagedOf({ ...kit, ...reads })
     const lists = yield* listsOf({ ...kit, ...reads })
@@ -115,11 +114,6 @@ export const ImportStoreD1 = Layer.effect(
     const remove: ImportStoreShape["remove"] = removing.remove
     const choices: ImportStoreShape["choices"] = columns.choices
     const createdRows: ImportStoreShape["createdRows"] = columns.createdRows
-    const changes: ImportStoreShape["changes"] = Effect.fn("Imports.changes")(function* (
-      organizationId: OrganizationId
-    ): Effect.fn.Return<ReadonlyArray<ChangeRecord>, StorageUnavailable> {
-      return yield* findChanges(organizationId).pipe(storageRefused({ step: "Imports.changes", during: "Read" }))
-    })
     const find: ImportStoreShape["find"] = dual(
       2,
       Effect.fn("Imports.find")(function* (
@@ -229,7 +223,6 @@ export const ImportStoreD1 = Layer.effect(
       remove,
       choices,
       createdRows,
-      changes,
       find,
       outcomes,
       items

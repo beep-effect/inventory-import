@@ -78,6 +78,8 @@ import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/Stag
 import { importRows } from "@inventory/catalog-domain/Import/Import.metrics"
 import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
+import { ImportListStoreMemory } from "@inventory/catalog-domain/Import/ImportListStore.memory"
+import { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStore.port"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
@@ -877,7 +879,7 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
           payload: ConfirmRequest.make(confirmPress())
         })
         .pipe(as(marcus))
-      const lists = yield* ImportStore
+      const lists = yield* ImportListStore.pipe(Effect.provide(ImportListStoreMemory))
       const history = yield* lists.changes(marcus.organizationId)
       expect(O.getOrThrow(A.findFirst(history, ({ sku }) => sku === "AAA-0001"))).toMatchObject({
         change: {
