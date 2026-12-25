@@ -648,8 +648,12 @@ describe("docs model", () => {
           const staged = yield* DocModel.FromJson.decodeEffect(stagedText)
           assertSome(staged.inputHash, hash)
           yield* docsModel(local).pipe(Effect.provideContext(extractor))
-          const directText = yield* repo.text(modelPath)
-          expect(directText).toBe(stagedText)
+          const direct = yield* Effect.flatMap(repo.text(modelPath), DocModel.FromJson.decodeEffect)
+          // The staged fingerprint covers every package its program was shared with, so only the fingerprints differ.
+          const encodedDirect = yield* DocModel.encodeEffect(direct)
+          const encodedStaged = yield* DocModel.encodeEffect(staged)
+          expect(encodedDirect.inputHash).not.toBe(hash)
+          expect({ ...encodedDirect, inputHash: hash }).toEqual(encodedStaged)
         }),
         "packages/fixture"
       )
