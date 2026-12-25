@@ -95,7 +95,9 @@ layer(Hosted)("an agent's session", (it) => {
             sawUndone: 0,
             flags: '{"kept":true}',
             madeOn: 0,
-            label: "Decide"
+            label: "Decide",
+            notice: "",
+            redoes: O.none()
           },
           as(ana)
         )
@@ -105,8 +107,8 @@ layer(Hosted)("an agent's session", (it) => {
         .MatchColumn({ importId, columns, saw: 0, opening: 0 }, as(ana))
         .pipe(Effect.flip, Effect.orDie)
       expect(matched).toEqual(NotPermitted.make({ required: "editor" }))
-      const roles = A.map(yield* Ref.get(acted), (actor) => actor.role)
-      expect(roles).toEqual(["viewer", "viewer"])
+      const actors = yield* Ref.get(acted)
+      expect(A.map(actors, (actor) => actor.role)).toEqual(["viewer", "viewer"])
       const read = yield* member.ImportStatus.get(importId, as(ana)).pipe(Effect.orDie)
       expect(read).toMatchObject({ status: "Open", changes: 0, matching: 0 })
     })
@@ -126,7 +128,8 @@ layer(Hosted)("an agent's session", (it) => {
       yield* stagedBy({ person, importId })
       const { member, acted } = yield* servedThrough(editorAtMost)
       yield* member.RecordSuggestion({ importId }, { ...as(person), consistency: "strong" }).pipe(Effect.orDie)
-      expect(yield* Ref.get(acted)).toMatchObject([
+      const actors = yield* Ref.get(acted)
+      expect(actors).toMatchObject([
         {
           organizationId: person.organizationId,
           memberId: person.memberId,
