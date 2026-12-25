@@ -547,9 +547,7 @@ describe("ci similar-code", () => {
       const { asked, fallow } = fallowOver({ changed: [], listed: files, isCapped: () => false })
       const kept = yield* inTree(
         {},
-        Effect.flatMap(fallow(), (repo) =>
-          similarCodeFullStep({ dir: "out", part: O.some(1) }).pipe(Effect.provideService(Repo, repo))
-        )
+        similarCodeFullStep({ dir: "out", part: O.some(1) }).pipe(Effect.provideServiceEffect(Repo, fallow()))
       )
       expect(kept).toEqual(["out/slice-000.json", "out/slice-008.json"])
       expect(asked).toEqual([
