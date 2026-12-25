@@ -39,6 +39,7 @@ import {
   sliceDiscovery,
   sliceFiles,
   unembedded,
+  vectorFiles,
   verdictFileName,
   verdictsFolder,
   verdictsOf
@@ -559,16 +560,17 @@ describe("ci similar-code", () => {
   )
 
   it.effect(
-    "asks fallow once for the later half of the files, and keeps the one discovery though it reaches the limit",
+    "asks fallow for the later half of the files some at a time, and keeps each discovery though it reaches the limit",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const { asked, fallow } = fallowOver({
-        changed: [],
-        listed: ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts"],
-        isCapped: () => true
-      })
+      const listed = A.makeBy((vectorFiles + 1) * 2, (index) => `src/${index}.ts`)
+      const later = A.takeRight(listed, vectorFiles + 1)
+      const { asked, fallow } = fallowOver({ changed: [], listed, isCapped: () => true })
       const kept = yield* inTree({}, similarCodeVectorsStep("out").pipe(Effect.provideServiceEffect(Repo, fallow())))
-      expect(kept).toBe("out/vectors.json")
-      expect(asked).toEqual([sliceDiscovery({ files: ["d.ts", "e.ts"], file: "out/vectors.json" })])
+      expect(kept).toEqual(["out/vectors-0.json", "out/vectors-1.json"])
+      expect(asked).toEqual([
+        sliceDiscovery({ files: A.take(later, vectorFiles), file: "out/vectors-0.json" }),
+        sliceDiscovery({ files: A.takeRight(later, 1), file: "out/vectors-1.json" })
+      ])
     })
   )
 

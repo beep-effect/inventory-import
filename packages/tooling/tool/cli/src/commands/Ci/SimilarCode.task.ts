@@ -1022,8 +1022,16 @@ export const similarCodeScanStep = Effect.fn("Ci.similarCodeScan")(function* (in
 })
 
 /**
- * `ci similar-code-vectors <dir>`: one discovery of the later half of the source files, for the vectors it leaves in
- * fallow's cache. Answers its file, which nothing reviews.
+ * How many source files one discovery made for its vectors begins with. fallow reads at most 10,000 functions and 16 MB
+ * of source a run; this many files hold about half that source at the densest, and so few functions that both fit.
+ *
+ * @category constants
+ */
+export const vectorFiles = 480
+
+/**
+ * `ci similar-code-vectors <dir>`: discoveries of the later half of the source files, some hundreds of files each, for
+ * the vectors they leave in fallow's cache. Answers their files, which nothing reviews.
  *
  * **When to use**
  *
@@ -1033,19 +1041,23 @@ export const similarCodeScanStep = Effect.fn("Ci.similarCodeScan")(function* (in
  * **Details**
  *
  * fallow reads at most 10,000 functions a run: those of the files it is asked about first, then the rest in path
- * order. A scan of a change therefore leaves out the last functions in path order, and this one begins with them.
- * Between them the two hold every function while the later half has at most 10,000. The comparisons stop at fallow's
- * limit, which costs no vector.
+ * order. A scan of a change therefore leaves out the last functions in path order. Each discovery here begins with
+ * its own files, few enough to be read whole. The comparisons stop at fallow's limit, which costs no vector.
  *
  * @category programs
  */
 export const similarCodeVectorsStep = Effect.fn("Ci.similarCodeVectors")(function* (
   dir: string
-): Effect.fn.Return<string, RepoError, Repo> {
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const [, later] = halves(yield* gitListed(sourcePathspecs))
-  const file = `${dir}/vectors.json`
-  yield* scanFrom({ args: sliceDiscovery({ files: later, file }), file, attempt: 1 })
-  return file
+  return yield* Effect.forEach(
+    A.chunksOf(later, vectorFiles),
+    (files, index) => {
+      const file = `${dir}/vectors-${index}.json`
+      return scanFrom({ args: sliceDiscovery({ files, file }), file, attempt: 1 }).pipe(Effect.as(file))
+    },
+    { concurrency: 1 }
+  )
 })
 
 /**
