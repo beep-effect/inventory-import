@@ -482,13 +482,13 @@ case lists the file as an input. The merge queue runs both caller suites and che
 `bun run beep ci relevance-weekly` makes the 7-day relevance report in steps during each `03:17 UTC` nightly run of
 `.github/workflows/ci.yml` (`relevance` job, one runner after another, `actions/cache` between them). The first step
 lists the window for all of them. Each reads what is left into `~/.cache/beep/ci-census` and
-`~/.cache/beep/ci-relevance`, keeps each run as its read ends, and stops at `--within 200` seconds or at half of the
+`~/.cache/beep/ci-relevance`, keeps each run as its read ends, and stops at `--within 180` seconds or at half of the
 GitHub calls that remained when it started. The step that finds every run read prints the report. On Mondays UTC (or when
 dispatched with `rehearse_relevance=true`, or passed `--emit` / `--rehearse`) it also evaluates the window against the
 10% irrelevant share and 5-minute documents median lines and opens or comments on the advisory `ci-relevance` issue,
 once a run, naming the offending causes, jobs, and tasks.
 
 The job `Weekly CI relevance` is green only when the report was printed. On a night that did not finish it, that job is
-skipped, `Weekly CI relevance is UNFINISHED` runs beside it and puts an error on the run, and each reading step's summary
-says how many runs are left. Neither blocks merges: the merge gate reads every job of the night, so none of these jobs
-ends red.
+skipped, `Weekly CI relevance is UNFINISHED` runs beside it and puts an error on the run, and the summary of each
+reading step that ended by itself says how far it came. Neither blocks merges: the merge gate reads every job of the
+night, so none of these jobs ends red.

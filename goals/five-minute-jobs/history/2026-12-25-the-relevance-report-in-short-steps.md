@@ -1,7 +1,7 @@
 ---
 type: History
 title: "The relevance report in short steps"
-description: "How the nightly relevance report is read in four steps under 200 seconds each, how a night that did not finish it shows without blocking merges, what a night can read, and how one artifact a run would cut the calls."
+description: "How the nightly relevance report is read in four steps under 180 seconds each, how a night that did not finish it shows without blocking merges, what a night can read, and how one artifact a run would cut the calls."
 ---
 
 # The relevance report in short steps
@@ -12,7 +12,7 @@ Nothing here has run on GitHub yet: the times are estimates until a night has ru
 
 ## What changed
 
-- **A limit on the whole time.** `ci relevance-weekly --within 200` replaces `--budget 800`. The limit covers the
+- **A limit on the whole time.** `ci relevance-weekly --within 180` replaces `--budget 800`. The limit covers the
   listing, the jobs, the kept turbo times and the report's own computation. Reads start in the first 85% of the time, so
   those running can end; any still running at the end are stopped. Each run is kept as its read ends, as before. A step
   may use half of the GitHub calls that remain when it starts.
@@ -43,16 +43,20 @@ cancelled, and the gate then passes the whole night over. So the report cannot u
 - `Weekly CI relevance is UNFINISHED` runs only on the other nights, and puts an error and a line in the run's summary.
   The job itself passes.
 
-If the step that printed the report is followed by one that is killed before it answers, GitHub may keep the empty
-answer, and the night shows as unfinished although its report was printed. That is the safe way to be wrong.
+A step that is killed sets no output, since GitHub does not set an empty one, so a report an earlier step printed still
+counts.
+
+A restore of the cache that fails or runs out of its two minutes ends that step's work: it reads and saves nothing, and
+the next step starts from the last good cache. Otherwise a nearly empty cache would be the newest, and every later step
+and night would start from it.
 
 ## What a night can read
 
 An estimate, from the merges on main and two earlier measurements. Main merged 241 pull requests in the seven days from
 17 to 24 December. A first read costs about 30 calls for each ([the first report](../../check-relevance/history/2026-12-09-step-0-report.md):
 53 pull requests, 1,629 calls). Four downloads at once made about 1.5 calls a second
-([the rehearsal](../../check-relevance/history/2026-12-15-step-5-weekly-report.md)). Four steps with about 170 seconds
-of reading each then make about 1,000 calls, near what an average day adds. A cold start takes several nights, and a
+([the rehearsal](../../check-relevance/history/2026-12-15-step-5-weekly-report.md)). Four steps with about 150 seconds
+of reading each then make about 900 calls, a little under what an average day adds (about 1,000). A cold start takes several nights, and a
 night after a busy day may not finish. The first nights will show whether four is enough.
 
 ## One artifact a run, not built

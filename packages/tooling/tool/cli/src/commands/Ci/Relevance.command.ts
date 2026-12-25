@@ -130,8 +130,8 @@ export const ciRelevanceWeeklyCommand = Command.make(
   ),
   examples([
     {
-      words: "--within 200",
-      does: "Read what is left of the last seven days for at most 200 seconds, and print the report if nothing is left"
+      words: "--within 180",
+      does: "Read what is left of the last seven days for at most 180 seconds, and print the report if nothing is left"
     },
     {
       words: "--emit --dry-run",

@@ -4,8 +4,8 @@
  *
  * **Details**
  *
- * One file for each repository, `beep/ci-relevance/<owner>/<name>/night.json` under the cache home, holding the night
- * and the window it is for. It is given only to a read that asks for that same night and window, and a new listing is
+ * One file for each repository, `night.json` in the folder `beep/ci-relevance/<owner>/<name>` under the cache home,
+ * holding the night and the window it is for. It is given only to a read that asks for that same night and window, and a new listing is
  * written over it, so the listings of past nights do not pile up. Where there is no cache home nothing is kept.
  *
  * @packageDocumentation

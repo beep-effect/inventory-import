@@ -1111,7 +1111,7 @@ const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input:
 describe("ci relevance-weekly", () => {
   const samplePull = mergedPullOf({ number: 7, paths: ["docs/a.md"], merged: "2026-12-04T12:00:00Z" })
   const sampleRun = runOf({ id: 10, made: "2026-12-04T09:00:00Z", event: "pull_request", branch: "topic-7" })
-  const sampleJobs = [
+  const sampleJobs: ReadonlyArray<WorkflowJob> = [
     jobFor({ name: "The plan of this run", seconds: 60 }),
     jobFor({ name: "The search of the model", seconds: 420 })
   ]

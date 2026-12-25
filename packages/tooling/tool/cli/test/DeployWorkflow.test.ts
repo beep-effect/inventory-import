@@ -1070,8 +1070,9 @@ layer(here)("the deploy workflow", (it) => {
       const restore = A.findFirst(job.steps, (step) => step.name === "Restore the relevance cache")
       const run = A.findFirst(job.steps, (step) => step.id === "weekly")
       const save = A.findFirst(job.steps, (step) => step.name === "Save the relevance cache")
-      expect(O.map(restore, (step) => ({ uses: step.uses, with: step.with }))).toEqual(
+      expect(O.map(restore, (step) => ({ id: step.id, uses: step.uses, with: step.with }))).toEqual(
         O.some({
+          id: "restore",
           uses: "actions/cache/restore@v6",
           with: {
             path: "~/.cache/beep/ci-census\n~/.cache/beep/ci-relevance\n",
@@ -1083,13 +1084,15 @@ layer(here)("the deploy workflow", (it) => {
       expect(
         O.map(run, (step) => ({
           continueOnError: step["continue-on-error"],
+          if: step.if,
           run: step.run,
           xdg: step.env?.XDG_CACHE_HOME
         }))
       ).toEqual(
         O.some({
           continueOnError: true,
-          run: "timeout --kill-after=10s 230s bun run beep ci relevance-weekly --within 200",
+          if: "${{ steps.restore.outcome == 'success' }}",
+          run: "timeout --kill-after=5s 205s bun run beep ci relevance-weekly --within 180",
           xdg: ""
         })
       )
@@ -1104,7 +1107,7 @@ layer(here)("the deploy workflow", (it) => {
         O.some({
           uses: "actions/cache/save@v6",
           continueOnError: true,
-          if: "${{ !cancelled() }}",
+          if: "${{ !cancelled() && steps.restore.outcome == 'success' }}",
           with: {
             path: "~/.cache/beep/ci-census\n~/.cache/beep/ci-relevance\n",
             key: "ci-relevance-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.step }}"
