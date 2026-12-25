@@ -198,9 +198,10 @@ layer(here)("turbo's results, shared between machines", (it) => {
       const pass = root.tasks[docModelsTask]
       expect(pass?.dependsOn.pipe(O.getOrThrow)).toEqual([installedTask])
       expect(pass?.cache).toEqual(O.some(false))
+      const scripts: ReadonlyArray<string> = R.keys(docPackageScripts)
       const perPackage = A.flatMap(files, ({ file, decoded }) =>
         A.map(
-          A.filter(R.keys(decoded.tasks), (task) => R.has(docPackageScripts, task)),
+          A.filter(R.keys(decoded.tasks), (task) => A.contains(scripts, task)),
           (task) => `${file} ${task}`
         )
       )

@@ -21,6 +21,7 @@ import { given } from "../src/Groups.command.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
 import { docsModel } from "../src/commands/Docs/DocModel.task.ts"
+import type { DocLaw } from "../src/commands/Laws/DocLaw.data.ts"
 import { docLawNames } from "../src/commands/Laws/DocLaw.data.ts"
 import { DocPackageFindings } from "../src/commands/Laws/DocLaw.schema.ts"
 import { documentationFindings, documentationLaw, documentationLedgers } from "../src/commands/Laws/DocLaw.task.ts"
@@ -226,7 +227,14 @@ describe("documentation laws over the workspace", () => {
           yield* writeModels
           const own = yield* Effect.forEach(
             [packageA, packageB],
-            Effect.fnUntraced(function* (folder: string) {
+            Effect.fnUntraced(function* (folder: string): Effect.fn.Return<
+              ReadonlyArray<{
+                readonly law: DocLaw
+                readonly folder: string
+                readonly places: DocPackageFindings["places"]
+              }>,
+              RepoError | CheckFailed
+            > {
               const cwd = repo.join(repo.root, folder)
               yield* documentationFindings({ list: false }).pipe(Effect.provideService(Repo, Repo.of({ ...repo, cwd })))
               return yield* Effect.forEach(
