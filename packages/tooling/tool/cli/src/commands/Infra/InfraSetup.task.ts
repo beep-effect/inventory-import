@@ -243,13 +243,6 @@ export { referenceGiven } from "./InfraSetup.rules.ts"
 export { referenceState } from "./InfraSetup.rules.ts"
 
 /**
- * Quote an argument so a POSIX shell reads it as one value.
- *
- * @category formatting
- */
-export { shellQuoted } from "./InfraSetup.rules.ts"
-
-/**
  * Explain a failed state bootstrap and how to check the account’s worker subdomain.
  *
  * @category formatting
