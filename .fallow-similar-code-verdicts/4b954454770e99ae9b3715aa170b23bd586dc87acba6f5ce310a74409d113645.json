@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4b954454770e99ae9b3715aa170b23bd586dc87acba6f5ce310a74409d113645",
+  "review_key": "similar-code:review:v1:4af31b70b35d79b0e928c50f98d15d06ff63bfb666b405dc3898d97bb20439df",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseRetryAfter (QuickBooks) reads whole seconds or an HTTP-date with Effect's own Headers.parseRetryAfter and gives none for a malformed value; retryAfterDelay (the auth trial) reads 1 to 120 seconds from retry-after or x-retry-after, adds a second and falls back to a minute. The trial always has a wait, the driver reports what the header said."
+}

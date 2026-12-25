@@ -588,21 +588,6 @@ export const failedInOnePassword: {
 )
 
 /**
- * One argument as a POSIX shell reads it back: in single quotes, each single quote inside written `'\''`.
- *
- * **Example** (Quoting a shell argument containing apostrophes)
- *
- * ```ts
- * import { shellQuoted } from "./InfraSetup.rules.ts"
- *
- * shellQuoted("printf 'a' x") // => "'printf '\\''a'\\'' x'"
- * ```
- *
- * @category formatting
- */
-export const shellQuoted = (argument: string): string => `'${Str.replaceAll("'", "'\\''")(argument)}'`
-
-/**
  * The numbers of the lines of a references file that are neither blank, nor a comment, nor `NAME=op://…`. Such a
  * line is where a value typed by mistake would sit, whatever its form (`export NAME=…`, `NAME = …`, another name).
  *

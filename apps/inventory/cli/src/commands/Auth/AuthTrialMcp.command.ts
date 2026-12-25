@@ -9,18 +9,20 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import type * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as Signature from "effect/crypto/Signature"
 import type * as Cookies from "effect/http/Cookies"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
-
-import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+import * as Jwks from "effect/jose/Jwks"
+import * as Jwt from "effect/jose/Jwt"
 
 import { itemsReadScope, mcpResourceOf } from "@inventory/access-host/McpIssuer"
 import { registrationRefusal } from "@inventory/access-host/McpRegistration"
@@ -68,32 +70,11 @@ class McpToolsList extends S.Opaque<McpToolsList, { readonly brand: unique symbo
   }).pipe($I.annotate("McpToolsList", { description: "The tools/list answer from /mcp" }))
 ) {}
 
-class TokenHeader extends S.Opaque<TokenHeader, { readonly brand: unique symbol }>()(
-  S.Struct({ kid: S.String, alg: S.String }).pipe(
-    $I.annotate("TokenHeader", { description: "The JWT header decoded from an issued MCP access token" })
-  )
-) {
-  static readonly FromJson = S.fromJsonString(TokenHeader).pipe(
-    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
-  )
-}
-
 class TokenClaims extends S.Opaque<TokenClaims, { readonly brand: unique symbol }>()(
   S.Struct({
-    iss: S.String,
     scope: S.String,
     organization_id: S.String
-  }).pipe($I.annotate("TokenClaims", { description: "The JWT claims decoded from an issued MCP access token" }))
-) {
-  static readonly FromJson = S.fromJsonString(TokenClaims).pipe(
-    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
-  )
-}
-
-class JwksKeySet extends S.Opaque<JwksKeySet, { readonly brand: unique symbol }>()(
-  S.Struct({
-    keys: S.Array(S.Struct({ kid: S.String, kty: S.String }))
-  }).pipe($I.annotate("JwksKeySet", { description: "The stage's published JWKS key entries" }))
+  }).pipe($I.annotate("TokenClaims", { description: "The claims the trial reads from a verified MCP access token" }))
 ) {}
 
 const pkceChallenge = Effect.tryPromise({
@@ -224,37 +205,37 @@ const verifyDeniedConsent = Effect.fn("AuthTrialMcp.verifyDeniedConsent")(functi
   })
 })
 
-/** Decode the issued JWT's header and claims and verify its signing key against `/api/auth/jwks`. */
+/**
+ * Verify the issued access token's signature against `/api/auth/jwks`, its type, issuer, audience and expiry, then
+ * that it carries the granted scope and the organization.
+ */
 const verifyTokenAgainstJwks = Effect.fn("AuthTrialMcp.verifyTokenAgainstJwks")(function* (input: {
   readonly origin: string
   readonly token: string
   readonly organizationId: string
-}): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
-  const [rawHeader, rawPayload, rawSignature] = Str.split(".")(input.token)
-  if (!P.isString(rawHeader) || !P.isString(rawPayload) || !P.isString(rawSignature)) {
-    return yield* failed("The issued MCP token was not a signed three-part JWT.")
-  }
-  const header = yield* TokenHeader.FromJson.decodeEffect(Buffer.from(rawHeader, "base64url").toString("utf8")).pipe(
-    Effect.mapError(() => failed("Could not decode the issued JWT header."))
-  )
-  const claims = yield* TokenClaims.FromJson.decodeEffect(Buffer.from(rawPayload, "base64url").toString("utf8")).pipe(
-    Effect.mapError(() => failed("Could not decode the issued JWT claims."))
-  )
-  const jwksResponse = yield* send({
+}): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient | Signature.Signature> {
+  const response = yield* send({
     origin: input.origin,
     method: "GET",
     path: "/api/auth/jwks",
     status: 200,
     what: "Reading the JWKS key set"
   })
-  const jwks = yield* decoded({ response: jwksResponse, schema: JwksKeySet, what: "Reading the JWKS key set" })
+  const keySet = yield* decoded({ response, schema: Jwks.KeySet, what: "Reading the JWKS key set" })
+  const { claims } = yield* Jwt.verifyWithKeySet(TokenClaims, input.token, {
+    algorithms: ["EdDSA"],
+    issuer: input.origin,
+    audience: mcpResourceOf(input.origin),
+    typ: "at+jwt"
+  }).pipe(
+    Effect.provideServiceEffect(Jwks.Jwks, Jwks.makeLocal(keySet)),
+    Effect.mapError(({ message }) =>
+      failed(`The issued MCP access token did not verify against the stage's published keys: ${message}`)
+    )
+  )
   yield* holds({
-    ok:
-      A.some(jwks.keys, (entry) => entry.kid === header.kid) &&
-      claims.iss === input.origin &&
-      Str.includes(itemsReadScope)(claims.scope) &&
-      claims.organization_id === input.organizationId,
-    message: "The issued MCP access token's kid, issuer, scope or organization did not match."
+    ok: Str.includes(itemsReadScope)(claims.scope) && claims.organization_id === input.organizationId,
+    message: "The issued MCP access token's scope or organization did not match."
   })
 })
 
@@ -361,7 +342,7 @@ const verify = Effect.gen(function* () {
     what: "Reviewer PKCE grant"
   })
   yield* verifyTokenAgainstJwks({ origin, token, organizationId: prairieId })
-  yield* Console.log("Exchanged PKCE code for JWT and matched its signing key against /api/auth/jwks.")
+  yield* Console.log("Exchanged PKCE code for JWT and verified it against /api/auth/jwks.")
 
   yield* callMcp({
     origin,
@@ -400,13 +381,15 @@ const verify = Effect.gen(function* () {
   yield* Console.log("Verified removing Prairie member ends Prairie MCP access (403) while Northline stays open (200).")
 }).pipe(Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }))
 
+const cryptoLayer = Signature.layerWebCrypto.pipe(Layer.provide(SecureRandom.layerWebCrypto))
+
 /**
  * Exercise the OAuth PKCE, JWT/JWKS, `/mcp`, consent revocation and member-removal lifecycle on the stage.
  *
  * @category commands
  */
 export const authTrialMcpCommand = Command.make("trial-mcp", {}, () => verify).pipe(
-  Command.provide(FetchHttpClient.layer),
+  Command.provide(Layer.merge(FetchHttpClient.layer, cryptoLayer)),
   Command.withDescription(
     "Check OAuth PKCE consent, JWKS verification, /mcp reads, revocation and member removal on the integration stage"
   ),

@@ -11,9 +11,10 @@
  *   has the same spelling as a domain member.
  * - `Union`: an `S.Union([...])` with a struct or class member that no `S.toTaggedUnion` closes. A member is a struct
  *   or a class when it is written as one there (`S.Struct`, `S.TaggedStruct`, `S.Class`, `S.TaggedClass`,
- *   `S.ErrorClass`, `S.TaggedErrorClass`, each with its `.pipe(…)`), or a name the file declares as one (a class, or a
- *   constant built by one of those). A union is closed when it is the value a `.pipe(…)` holding `S.toTaggedUnion(…)`
- *   is called on, or is handed to `S.toTaggedUnion(tag)(…)`.
+ *   `S.Error`, `S.TaggedError` and their names before Effect 4.2, `S.ErrorClass` and `S.TaggedErrorClass`, each with
+ *   its `.pipe(…)`), or a name the file declares as one (a class, or a constant built by one of those). A union is
+ *   closed when it is the value a `.pipe(…)` holding `S.toTaggedUnion(…)` is called on, or is handed to
+ *   `S.toTaggedUnion(tag)(…)`.
  *
  * What it does not see, each passed as no place:
  *
@@ -123,6 +124,8 @@ const structCalls: ReadonlyArray<string> = [
   "TaggedStruct",
   "Class",
   "TaggedClass",
+  "Error",
+  "TaggedError",
   "ErrorClass",
   "TaggedErrorClass"
 ]

@@ -56,7 +56,6 @@ import {
   referenceState,
   runMap,
   setup,
-  shellQuoted,
   stateStoreFailed,
   stepTitle,
   stepsFor,
@@ -2432,7 +2431,7 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
         const result = yield* run(w, options({ sizes: [], dryRun: true, user }), {})
         expect(result.stopped).toEqual(O.none())
         expect(A.join(w.current.log, "\n")).toContain(
-          "bunx alchemy plan --stage test_<user> --profile inventory-preview"
+          "bunx alchemy plan --stage 'test_<user>' --profile inventory-preview"
         )
       }
       // Asked for a test stage, a name that is none still stops, dry run or not.
@@ -2558,14 +2557,24 @@ workstationTests("infra setup: the dry run says what a run would", (it) => {
   )
 
   it.effect(
-    "the subdomain line is the argument a run hands op, quoted as a shell reads it back",
+    "the staging token's check is printed as a command a shell reads back whole, its script one argument",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
+      const w = world({ terminal: false })
+      yield* run(w, options({ sizes: ["staging"], dryRun: true }), { env: untouched, mine: own })
+      expect(A.join(w.current.log, "\n")).toContain(
+        `op run --env-file packages/infra/env/op.env.local -- sh -c 'CLOUDFLARE_API_TOKEN="$STAGING_CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$STAGING_CLOUDFLARE_ACCOUNT_ID" cf accounts tokens verify'.`
+      )
+    })
+  )
+
+  it.effect(
+    "the subdomain question is printed as a command a shell reads back whole, its script one argument",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Workstation | WorkstationWorld> {
       const w = world({ terminal: false })
       yield* run(w, options({ dryRun: true }), { env: untouched, mine: own })
-      const script = A.last(subdomainCall.args).pipe(O.getOrElse(() => ""))
-      expect(A.join(w.current.log, "\n")).toContain(`sh -c ${shellQuoted(script)}`)
-      expect(shellQuoted("printf 'a' x")).toBe("'printf '\\''a'\\'' x'")
-      expect(shellQuoted("plain")).toBe("'plain'")
+      expect(A.join(w.current.log, "\n")).toContain(
+        String.raw`op run --env-file packages/infra/env/op.env.local -- sh -c 'printf '\''Authorization: Bearer %s'\\'n'\'' "$PREVIEW_CLOUDFLARE_API_TOKEN" | curl -sS -H @- "https://api.cloudflare.com/client/v4/accounts/$PREVIEW_CLOUDFLARE_ACCOUNT_ID/workers/subdomain"'`
+      )
       expect(stateStoreFailed("p")).toContain("--profile p` failed")
     })
   )
