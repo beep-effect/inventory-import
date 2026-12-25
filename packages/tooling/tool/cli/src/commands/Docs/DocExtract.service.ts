@@ -637,7 +637,8 @@ const compileTogether = (input: {
   const groups = A.groupBy(projects, ({ parsed }) =>
     Formatter.format({ ...parsed.options, configFilePath: undefined, references: parsed.projectReferences })
   )
-  return A.flatMap(A.flatMap(R.values(groups), A.chunksOf(packagesTogether)), (group) => {
+  const parts = A.flatMap(R.values(groups), (same) => A.chunksOf(same, packagesTogether))
+  return A.flatMap(parts, (group) => {
     const inputs = MutableHashMap.fromIterable(A.flatMap(group, (project) => A.fromIterable(project.inputs)))
     // A package's ambient declarations are in no import, so they stay roots beside its published modules.
     const rootNames = A.flatMap(group, ({ parsed }) =>
