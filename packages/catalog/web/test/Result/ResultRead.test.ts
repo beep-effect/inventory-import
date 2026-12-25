@@ -22,7 +22,12 @@ import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportRe
 import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { writing, written } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
-import { ResultAnswer, resultAnswerOf, shownResultOf } from "@inventory/catalog-web/Result/ResultRead.atoms"
+import {
+  ResultAnswer,
+  followAnswerOf,
+  resultAnswerOf,
+  shownResultOf
+} from "@inventory/catalog-web/Result/ResultRead.atoms"
 import { shownRowsOf } from "@inventory/catalog-web/Result/ResultStep.atoms"
 import { settle } from "@inventory/client/TestWorld"
 
@@ -211,6 +216,82 @@ describe("the Result step's read", () => {
       registry.mount(resultAnswerOf(importId))
       const answer = yield* AtomRegistry.getResult(registry, resultAnswerOf(importId))
       expect(answer).toEqual(ResultAnswer.Writing({ confirmed: O.none() }))
+    })
+  )
+
+  it.effect(
+    "shows the second confirm's counts and rows after a reopen, never the first's again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const confirm = MutableRef.make({ rows: [bolt], fixedRows: 0 })
+      const model = yield* resultModelWith({
+        counts: Effect.sync(() => {
+          const { fixedRows, rows } = MutableRef.get(confirm)
+          return written({
+            importedBy: "Dana Whitfield",
+            importedAt,
+            created: rows.length,
+            updated: 0,
+            already: 0,
+            notImported: 0,
+            takenBack: 0,
+            rows: rows.length,
+            fixedRows,
+            fixedCells: fixedRows
+          })
+        }),
+        // The rows of whichever confirm the model holds when it is asked.
+        get pages() {
+          return [MutableRef.get(confirm).rows]
+        }
+      })
+      const registry = yield* resultPage({ model, result: O.none() })
+      registry.mount(followAnswerOf(importId))
+      registry.mount(importViewOf(importId))
+      const seen = MutableRef.make<ReadonlyArray<number>>([])
+      // The Result step, drawn from here until it is left: every count of created rows it shows.
+      const openResult = () =>
+        registry.subscribe(
+          shownResultOf(importId),
+          (shown) => {
+            if (O.isSome(shown)) MutableRef.update(seen, (counts) => [...counts, shown.value.created])
+          },
+          { immediate: true }
+        )
+      const leave = openResult()
+      yield* settle
+      expect(MutableRef.getAndSet(seen, [])).toEqual([1])
+      // Reopened: the page is on Review, and the Result step is no longer drawn.
+      registry.set(importViewOf(importId), viewAt({ revision: 5, status: "Open" }))
+      leave()
+      yield* settle
+      // The second confirm, learned of from the import's view while the page was on Review.
+      MutableRef.set(confirm, { rows: [bolt, nut], fixedRows: 1 })
+      registry.set(importViewOf(importId), viewAt({ revision: 6, status: "Imported" }))
+      openResult()
+      yield* settle
+      expect(MutableRef.get(seen)).toEqual([2])
+    })
+  )
+
+  it.effect(
+    "asks the model again when the import moved on with the Result step open, as a take-back or another tab moves it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const asked = MutableRef.make(0)
+      const model = yield* resultModelWith({
+        counts: Effect.sync(() => {
+          MutableRef.update(asked, (count) => count + 1)
+          return writing({ importedBy: "Dana Whitfield", importedAt })
+        }),
+        pages: []
+      })
+      const registry = yield* resultPage({ model, result: O.none() })
+      registry.mount(followAnswerOf(importId))
+      registry.mount(resultAnswerOf(importId))
+      yield* settle
+      const before = MutableRef.get(asked)
+      registry.set(importViewOf(importId), viewAt({ revision: 5, status: "TakenBack" }))
+      yield* settle
+      expect(MutableRef.get(asked)).toBe(before + 1)
     })
   )
 })

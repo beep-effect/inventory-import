@@ -144,6 +144,43 @@ const modelAnswerOf = perKey((id: ImportId) =>
   )
 )
 
+/** One import as the page read it last, kept for the page: what tells a change it has not seen. */
+const lastReadOf = perKey((_id: ImportId) =>
+  Atom.make(O.none<Pick<ImportView, "revision" | "status">>()).pipe(Atom.keepAlive)
+)
+
+/**
+ * Mounted by the import page, whatever step it draws: what the model answered of a confirm is let go when an open
+ * import turns out confirmed, so a confirm never shows the counts and rows of the one before a reopen, and is asked
+ * again when the import moved on without the page seeing it open (a take-back, or a reopen and a confirm in another
+ * tab).
+ *
+ * @category constructors
+ */
+export const followAnswerOf = perKey((id: ImportId) =>
+  Atom.setIdleTTL(
+    Atom.readable((get): void => {
+      const { registry } = get
+      const answer = modelAnswerOf(id)
+      get.subscribe(
+        importViewOf(id),
+        (read) => {
+          const now = AsyncResult.value(read)
+          if (O.isNone(now)) return
+          const last = registry.get(lastReadOf(id))
+          registry.set(lastReadOf(id), now)
+          if (O.isNone(last) || ImportStatus.is.Open(now.value.status)) return
+          if (ImportStatus.is.Open(last.value.status)) answer.letGo(registry)
+          else if (last.value.revision !== now.value.revision && O.isSome(answer.peek(registry)))
+            registry.refresh(answer)
+        },
+        { immediate: true }
+      )
+    }),
+    0
+  )
+)
+
 /** Whether a read failed because the model's wait for its projection ran out: the items are still being written. */
 const timedOut = <A, E>(read: AsyncResult.AsyncResult<A, E>): boolean =>
   AsyncResult.isFailure(read) && read.cause.pipe(failureOf, O.exists(ConsistencyTimeout.is))
