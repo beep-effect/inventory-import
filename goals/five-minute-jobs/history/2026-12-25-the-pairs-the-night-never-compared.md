@@ -42,6 +42,7 @@ All eight parts of the last run are green: no pair is without a verdict.
 
 ## The measured window goes on
 
-This changes one comment of `fleet-ci.yml` and the parts of the scheduled night. No job of a pull request, a merge
-group or a push does other work than before, so the window that began after #2401 is not started again. The nights are
-read on their own.
+This changes one comment of `fleet-ci.yml` and the parts of the scheduled night. A pull request's similar code review
+runs the same command, and gains only that a scan cut in halves has them reviewed at once. No other job of a pull
+request, a merge group or a push does other work than before, so the window that began after #2401 is not started
+again. The nights are read on their own.
