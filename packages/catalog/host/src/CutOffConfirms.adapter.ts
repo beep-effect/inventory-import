@@ -38,9 +38,9 @@ import { importDraft } from "./ImportDraft.table.ts"
 import { $I } from "./internal/identity.ts"
 import { storageRefused } from "./internal/storage.ts"
 
-class ImportAsked extends S.Opaque<ImportAsked, { readonly brand: unique symbol }>()(
+class CutOffAsked extends S.Opaque<CutOffAsked, { readonly brand: unique symbol }>()(
   S.Struct({ organizationId: OrganizationId, importId: ImportId }).pipe(
-    $I.annotate("ImportAsked", { description: "One organization's import whose confirm is looked for" })
+    $I.annotate("CutOffAsked", { description: "One organization's import whose confirm is looked for" })
   )
 ) {}
 
@@ -73,7 +73,7 @@ export const CutOffConfirmsD1: Layer.Layer<CutOffConfirms, never, D1Client.D1Cli
     const query = yield* drizzleReads
 
     const findWaiting = SqlSchema.findAll({
-      Request: ImportAsked,
+      Request: CutOffAsked,
       Result: PressWaiting,
       execute: ({ organizationId, importId }) =>
         query((db) =>
@@ -130,7 +130,7 @@ export const CutOffConfirmsD1: Layer.Layer<CutOffConfirms, never, D1Client.D1Cli
       )
 
     const findOfImport = SqlSchema.findOneOption({
-      Request: ImportAsked,
+      Request: CutOffAsked,
       Result: CutOffConfirm,
       execute: ({ organizationId, importId }) =>
         cutOffAmong(and(eq(importDraft.organizationId, organizationId), eq(importDraft.id, importId)))
@@ -144,7 +144,7 @@ export const CutOffConfirmsD1: Layer.Layer<CutOffConfirms, never, D1Client.D1Cli
 
     const waiting: CutOffConfirmsShape["waiting"] = Effect.fn("CutOffConfirms.waiting")(
       function* (asked): Effect.fn.Return<ReadonlyArray<ConfirmId>, S.SchemaError | D1Error> {
-        const presses = yield* findWaiting(ImportAsked.make(asked))
+        const presses = yield* findWaiting(CutOffAsked.make(asked))
         return A.map(presses, (press) => press.confirm)
       },
       storageRefused({ step: "CutOffConfirms.waiting", during: "Read" })
@@ -152,7 +152,7 @@ export const CutOffConfirmsD1: Layer.Layer<CutOffConfirms, never, D1Client.D1Cli
 
     const ofImport: CutOffConfirmsShape["ofImport"] = Effect.fn("CutOffConfirms.ofImport")(
       function* (asked): Effect.fn.Return<O.Option<CutOffConfirm>, S.SchemaError | D1Error> {
-        return yield* findOfImport(ImportAsked.make(asked))
+        return yield* findOfImport(CutOffAsked.make(asked))
       },
       storageRefused({ step: "CutOffConfirms.ofImport", during: "Read" })
     )
