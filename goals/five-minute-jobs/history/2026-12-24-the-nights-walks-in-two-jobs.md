@@ -30,3 +30,8 @@ A walk starts from an empty model and draws from the seed alone (`ModelSearch.ts
 which was run"), so the depth before it changes no walk: the night takes the same 5,000. One thing is stricter. A
 command that only one of the 5,000 walks reached used to count as reached; now the first half has to reach it, as
 `verify` does with 200 walks.
+
+**Timed once on GitHub**, both halves green on the same seed (20812),
+[run 51699341425](https://github.com/beep-effect/inventory-import/actions/runs/51699341425) on `70de5424cb`: every short
+sequence took 132 s with 92 s in the test, the walks 172 s with 126 s in the test. One reading of each is no p95. At 1.37
+times, the spread measured on merge groups, the slower one would take about 236 s.
