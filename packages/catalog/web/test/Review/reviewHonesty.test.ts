@@ -14,13 +14,16 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { vi } from "vitest"
 
 import { readerTags } from "@beep/locale/LocaleTag"
 
-import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { DraftBusy, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
+import { reviewFailures } from "@inventory/catalog-contract/Import/ReviewFailure.catalog"
 import {
   englishReason,
   englishReviewFormatters,
@@ -32,6 +35,8 @@ import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecisi
 import { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import {
   Problem as ImportProblem,
@@ -42,7 +47,9 @@ import {
 } from "@inventory/catalog-domain/Review/Review.rules"
 import { costText, countText, totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
 import { leftToDecide } from "@inventory/catalog-web/Import/ImportWords.rules"
+import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { dimensionsCellText, vendorsCellText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
+import { saveNotImported } from "@inventory/catalog-web/Result/ResultStep.atoms"
 import { vendorsDraft } from "@inventory/catalog-web/Review/CellDrafts.rules"
 import {
   readerRegionProblem,
@@ -54,6 +61,8 @@ import {
 } from "@inventory/catalog-web/Review/ImportReview.rules"
 import { saveReviewCsv } from "@inventory/catalog-web/Review/ReviewDownload.atoms"
 import { readerLanguage, readerWording } from "@inventory/client/Reader.atoms"
+import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
 import { act, labelOf } from "@inventory/review/Draft/Act.rules"
 import { Primary, confirmLine, heldLine, primary } from "@inventory/review/Draft/Confirm.rules"
 import { count } from "@inventory/review/Draft/Counts.rules"
@@ -82,8 +91,9 @@ import { ReviewScreen, reviewScreen } from "../../src/Review/ReviewScreen.catalo
 // about why, rows nothing here can fix counted as decisions, an enabled import button that could do nothing, money
 // shown as "31.4", and the same status word kept in two places. A table wider than the screen is the review package's
 // own layout check.
-import { registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import { importNo, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
 import { sample } from "../support/files.ts"
+import { modelWorld } from "../support/modelWorld.ts"
 import { stage } from "../support/stage.ts"
 
 vi.mock("@inventory/ui/SaveFile.browser", () => ({ saveCsv: vi.fn() }))
@@ -526,6 +536,7 @@ describe("status words", () => {
           Struct.assign(
             Struct.assign(
               {
+                change: view.change,
                 revision: view.revision
               },
               stampFor(readerTags.spanish)
@@ -576,6 +587,80 @@ describe("status words", () => {
         expect.objectContaining({
           description: "El archivo no se guardó. Abra la revisión actual y vuelva a descargar sus filas."
         })
+      )
+      notify.mockRestore()
+    })
+  )
+
+  it.effect(
+    "names the change of the review the screen holds, not of an import's view read before it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      vi.mocked(saveCsv).mockClear()
+      const id = importNo(91)
+      const owner = Member.make({
+        id: MemberId.make("mem_dana"),
+        name: "Dana Whitfield",
+        role: "editor",
+        organizationId: OrganizationId.make("org_prairie"),
+        organizationName: "Prairie"
+      })
+      const table = StagedTable.make({
+        fileName: "items.csv",
+        kind: "Csv",
+        sheet: O.none(),
+        headerRowNumber: 1,
+        columns: [{ index: 0, letter: "A", label: "SKU" }],
+        rows: [{ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] }],
+        notes: []
+      })
+      const model = yield* modelWorld({ importId: id, table, owner, members: [owner] })
+      const member = yield* model.memberAs(owner)
+      const press = PressPicture.make({ seen: 9, shown: "the review's digest" })
+      const ImportReview: typeof member.ImportReview = (...args: Parameters<typeof member.ImportReview>) =>
+        Effect.map(member.ImportReview(...args), (read) => Struct.assign(read, { press }))
+      const sent = vi.fn()
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        signedIn: O.some(Atom.make(O.some(owner)).pipe(Atom.keepAlive)),
+        model: O.some({ ...member, ImportReview }),
+        endpoints: {
+          imports: {
+            recordReviewDownload: ({ payload }) => Effect.sync(() => sent(payload.change, payload.revision))
+          }
+        }
+      })
+      registry.mount(importReviewOf(id))
+      yield* AtomRegistry.getResult(registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(Effect.orDie)
+      registry.set(saveReviewCsv, {
+        view: viewAt({ id, change: 3, revision: 7 }),
+        file: { fileName: "not-imported.csv", csv: "Row,Reason\n2,Left out", rows: 1 },
+        stamp: stampFor(readerTags.english)
+      })
+      yield* AtomRegistry.getResult(registry, saveReviewCsv, { suspendOnWaiting: true })
+      expect(sent).toHaveBeenCalledExactlyOnceWith(9, 7)
+      expect(saveCsv).toHaveBeenCalledOnce()
+    })
+  )
+
+  it.effect(
+    "says in the reader's language to try again when the items are still being written, and saves no file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const notify = vi.spyOn(toast, "error").mockImplementation(() => "test-toast")
+      vi.mocked(saveCsv).mockClear()
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: {
+          imports: { download: () => Effect.fail(DraftBusy.make({ detail: ReviewFailure.cases.Retry.make({}) })) }
+        }
+      })
+      registry.set(readerLanguage, readerTags.spanish)
+      registry.set(saveNotImported, viewAt({ revision: 7 }))
+      yield* AtomRegistry.getResult(registry, saveNotImported, { suspendOnWaiting: true })
+      expect(saveCsv).not.toHaveBeenCalled()
+      const retry = registry.get(readerWording).say(ReviewFailure.cases.Retry.make({}), reviewFailures)
+      expect(notify).toHaveBeenCalledExactlyOnceWith(
+        "Eso no funcionó.",
+        expect.objectContaining({ description: `El archivo no se guardó. ${retry}` })
       )
       notify.mockRestore()
     })

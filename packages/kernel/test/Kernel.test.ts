@@ -20,8 +20,11 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
+import { readerTags } from "@beep/locale/LocaleTag"
+
 import { AccessReason, Forbidden, sayAccessReason } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
+import { DownloadFact } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { CurrentAgent, asAgent } from "@inventory/kernel/Agent"
 import { AgentRun } from "@inventory/kernel/AgentRun"
@@ -287,6 +290,37 @@ describe("RequestSource.allows", () => {
     Effect.fnUntraced(function* (source): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* RequestSource.decodeEffect(source)
       expect(RequestSource.allows(decoded)).toBe(false)
+    })
+  )
+})
+
+describe("a download recorded in Activity", () => {
+  // As a line stored before downloads named the import's change holds it.
+  const hash = Str.repeat(64)("a")
+  const earlier = {
+    fileName: "items.csv",
+    importId: "imp_1",
+    revision: 7,
+    locale: readerTags.english,
+    catalogHash: hash,
+    csvHash: hash,
+    rows: 2
+  }
+  it.effect.each([{ _tag: "Downloaded", ...earlier } as const, { _tag: "ReviewDownload", ...earlier } as const])(
+    "$_tag still reads with a revision and no change, and is stored back as it was",
+    Effect.fnUntraced(function* (stored): Effect.fn.Return<void, S.SchemaError> {
+      const fact = yield* S.decodeEffect(DownloadFact)(stored)
+      assertNone(fact.change)
+      assertSome(fact.revision, 7)
+      const back = yield* S.encodeEffect(DownloadFact)(fact)
+      expect(back).toStrictEqual(stored)
+    })
+  )
+  it.effect(
+    "names the change where the line holds one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const fact = yield* S.decodeEffect(DownloadFact)({ _tag: "Downloaded", ...earlier, change: 9 })
+      assertSome(fact.change, 9)
     })
   )
 })
