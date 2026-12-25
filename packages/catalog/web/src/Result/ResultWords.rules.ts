@@ -40,6 +40,15 @@ export const writingSentence = (fileName: string): string =>
   `The items from ${fileName} are being written. The counts show here once every one is stored. Nothing is lost if you leave this page.`
 
 /**
+ * What the step says of an import whose items are in and that our own write keeps from being taken back.
+ *
+ * @category formatting
+ */
+// decision: 2026-12-25-an-import-unfinished-for-an-hour-says-it-cannot-be-taken-back-yet
+export const notTakenBackYetSentence = (fileName: string): string =>
+  `The items from ${fileName} are in. Taking this import back is not possible yet because of a problem on our side that we are working on.`
+
+/**
  * Explain the refusal without exposing server details or blaming a saved item for a network problem.
  *
  * @category formatting

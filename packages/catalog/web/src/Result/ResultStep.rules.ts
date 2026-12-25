@@ -6,7 +6,7 @@
 
 import * as A from "effect/Array"
 import type * as Context from "effect/Context"
-import type * as DateTime from "effect/DateTime"
+import * as DateTime from "effect/DateTime"
 import type * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as Match from "effect/Match"
@@ -24,7 +24,7 @@ import { when, whenShort } from "@inventory/ui/Dates.rules"
 
 import { importWords } from "../Import/ImportWords.data.ts"
 import { notImportedColumn } from "../Import/ImportWords.rules.ts"
-import { rowCount, theyWere } from "./ResultWords.rules.ts"
+import { notTakenBackYetSentence, rowCount, theyWere } from "./ResultWords.rules.ts"
 import { ResultFilter } from "./values/ResultFilter.value.ts"
 
 /**
@@ -228,6 +228,33 @@ export const takeBackOffered = (input: { readonly view: ImportView; readonly can
   const { removable, restorable, confirms } = input.view.takeBack
   if (!input.canImport || ImportStatus.is.TakenBack(input.view.status)) return false
   return A.isReadonlyArrayNonEmpty(confirms) && (removable > 0 || restorable > 0)
+}
+
+/**
+ * Whether an import is confirmed and today's tables hold no result of it yet: its confirm is still being written.
+ *
+ * @category predicates
+ */
+export const unwritten = (view: ImportView): boolean => ImportStatus.is.Imported(view.status) && O.isNone(view.result)
+
+/** How long an import whose items are in may stay unfinished before the step says why it cannot be taken back. */
+const unfinishedSaidAfter = { hours: 1 } as const
+
+/**
+ * Why an import whose items are in still cannot be taken back, more than an hour after it was confirmed: our own write
+ * of it keeps failing. None within the hour, while the server tries again each minute, and none once it is written.
+ *
+ * @category formatting
+ */
+// decision: 2026-12-25-an-import-unfinished-for-an-hour-says-it-cannot-be-taken-back-yet
+export const unfinishedSentence = (input: {
+  readonly view: ImportView
+  readonly result: ImportResult
+  readonly now: DateTime.Utc
+}): O.Option<string> => {
+  const { view, result, now } = input
+  const longAgo = DateTime.isGreaterThan(now, DateTime.add(result.importedAt, unfinishedSaidAfter))
+  return unwritten(view) && longAgo ? O.some(notTakenBackYetSentence(view.fileName)) : O.none()
 }
 
 /**

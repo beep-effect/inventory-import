@@ -35,6 +35,7 @@ import { catalogKeys } from "../Catalog.data.ts"
 import { catalogModel } from "../Catalog.runtime.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { atLeastShown, importMatching } from "../Import/Imports.atoms.ts"
+import { unwritten } from "./ResultStep.rules.ts"
 
 type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type CountsError = Effect.Error<ReturnType<MemberClient["ImportResultCounts"]>>
@@ -203,9 +204,6 @@ const writingAskedAgainOf = perKey((id: ImportId) =>
       : Effect.void
   )
 )
-
-/** Whether an import is confirmed and today's tables hold no result of it yet: its confirm is still being written. */
-const unwritten = (view: ImportView): boolean => ImportStatus.is.Imported(view.status) && O.isNone(view.result)
 
 /** Whether the model answered that it has nothing to show of the import. */
 const nothingShown = <E>(read: AsyncResult.AsyncResult<O.Option<ResultAnswer>, E>): boolean =>

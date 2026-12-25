@@ -27,7 +27,8 @@ import {
   resultViews,
   takeBackOffered,
   tookBackSentence,
-  undoesSentence
+  undoesSentence,
+  unfinishedSentence
 } from "@inventory/catalog-web/Result/ResultStep.rules"
 
 import { viewAt } from "../support/catalog.ts"
@@ -130,6 +131,23 @@ describe("the Result step's sentences", () => {
       "A take-back puts back the 2 items this import replaced as they were before, unless changed since. · “Notes” is not imported (1 row has a value)"
     )
     expect(omittedSentence({ view: viewAt({ revision: 1, status: "TakenBack" }), result })).toBe("")
+  })
+
+  it("says why an import whose own write is missing cannot be taken back, once an hour has passed", () => {
+    const said = (input: { readonly status: ImportStatus; readonly stored: boolean; readonly minutes: number }) =>
+      unfinishedSentence({
+        view: viewAt({ revision: 1, status: input.status, result: input.stored ? O.some(result) : O.none() }),
+        result,
+        now: DateTime.add(at, { minutes: input.minutes })
+      })
+    expect(said({ status: "Imported", stored: false, minutes: 61 })).toEqual(
+      O.some(
+        "The items from items.csv are in. Taking this import back is not possible yet because of a problem on our side that we are working on."
+      )
+    )
+    expect(said({ status: "Imported", stored: false, minutes: 59 })).toEqual(O.none())
+    expect(said({ status: "Imported", stored: true, minutes: 61 })).toEqual(O.none())
+    expect(said({ status: "TakenBack", stored: false, minutes: 61 })).toEqual(O.none())
   })
 
   it("says what the take-back did over every confirm it undid", () => {

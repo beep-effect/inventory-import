@@ -15,6 +15,7 @@ decides: goals/alchemy-domain-uptake#3
 governs:
   - packages/catalog/domain/src/Confirm/CutOffConfirms.handler.ts
   - packages/catalog/web/src/Result/ResultWords.rules.ts
+  - packages/catalog/web/src/Result/ResultStep.rules.ts
 ---
 
 # An import whose own write keeps failing for more than an hour says that it cannot be taken back yet
