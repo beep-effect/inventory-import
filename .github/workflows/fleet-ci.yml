@@ -37,9 +37,9 @@ env:
   PUSH_BASE: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
   # git gives up on a connection slower than a million bytes a second for 45 seconds, and actions/checkout then fetches
   # again, twice at most. That covers the whole download only when there is one: `filter: blob:none` fetches the files in
-  # a second one that is never tried again, so no job uses it. A job that only derives the plan again takes 50 commits of
-  # its own and of main.
-  # The plan, the laws, the night's report, the Fallow audit and the similar code review take every commit.
+  # a second one that is never tried again, so no job uses it. Most jobs that derive the plan again fetch 50 commits
+  # deep, their own and main.
+  # The plan, the laws, the night's report, the preview, the Fallow audit and the similar code review take every commit.
   # goals/five-minute-jobs/history/2026-12-25-one-download-for-a-checkout.md
   GIT_HTTP_LOW_SPEED_LIMIT: "1000000"
   GIT_HTTP_LOW_SPEED_TIME: "45"

@@ -132,8 +132,9 @@ const plain = (timeoutMinutes: number) =>
  *
  * A job is held to 300 seconds at its 95th percentile, its setup included. A slow runner takes about a minute to set
  * up and half as long again as the median for the work, so work of 160 to 170 seconds is the most that fits. The laws
- * keep four cores busy throughout, so a slow runner costs them the most, and theirs is lower. Most of the model's work
- * is replayed from the shared cache, so its ceiling is higher.
+ * keep four cores busy throughout, so a slow runner costs them the most, and theirs is lower. The
+ * model's is just high enough for the catalog's sample of mutants and the proofs, which run one after the other. That
+ * job is the closest to the limit of the model's, so nothing more fits beside it.
  *
  * @category constants
  */

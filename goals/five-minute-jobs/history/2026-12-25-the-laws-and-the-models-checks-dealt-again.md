@@ -30,9 +30,14 @@ read beside other work: 100 for the ledgers, and 59 for the configs, which need 
 | The companion links | 154, 173 | 133 |
 | The documentation laws | 245, 291 | 198 |
 
-The right column is run 51753720712, the branch's own workflow with every task forced. The logs of that run and of merge
-group 51746102272 name the same 68 law checks. The tasks in the four parts that moved number 27 in both. No law's code
-changed, so each finds what it found.
+The right column is run 51753720712, the branch's own workflow with every task forced. That run is red. Its throwaway
+workflow file broke two rules, a law of the other root laws (`scripts:check`) and a test of the CLI's first set. Five
+pairs of similar functions had no verdict, and two parts of that review failed on them: four came from a line since
+taken back, and the fifth has its verdict here.
+Every other job passed, and a red one still ran everything it held.
+
+The logs of that run and of merge group 51746102272 name the same 68 law checks. The tasks in the four parts that moved
+number 27 in both, and all passed. No law's code changed, so none can find less than it did.
 
 The documentation laws are not dealt again and stay the closest to the limit of all the law jobs.
 
