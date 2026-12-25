@@ -435,6 +435,10 @@ export const copy: typeof original = 1
         expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.message).toContain(
           "missing documentation artifact packages/one/.data/docs/model.json"
         )
+        // Read from the error: the printed line can hide a path that was shortened against the wrong folder.
+        expect(Result.isFailure(result) && RepoError.is(result.failure) && result.failure.path).toBe(
+          "./packages/one/.data/docs/model.json"
+        )
       }),
       packageA
     )
