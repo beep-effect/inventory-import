@@ -7,7 +7,6 @@
 import * as A from "effect/Array"
 import * as Filter from "effect/Filter"
 import * as Iterable from "effect/Iterable"
-import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -255,36 +254,21 @@ const branchesOf = (node: ts.Node): ReadonlyArray<ts.Node> => {
   return branches
 }
 
-/** The properties a file writes under each name, in the order of its tree. */
-type PropertiesByName = MutableHashMap.MutableHashMap<string, Array<WrittenProperty>>
-
 // Many programs hold the same parsed file, and which properties it writes is a fact of its tree alone, so each tree is
 // walked once. The key is the tree, never its path: one path can be parsed in two modes. Whether a property binds a
 // dual depends on the files it imports, so that answer is kept by program and never here.
-const writtenProperties = new WeakMap<ts.SourceFile, PropertiesByName>()
+const writtenProperties = new WeakMap<ts.SourceFile, ReadonlyArray<WrittenProperty>>()
 
-const propertiesIn = (source: ts.SourceFile): PropertiesByName => {
+const propertiesIn = (source: ts.SourceFile): ReadonlyArray<WrittenProperty> => {
   const known = writtenProperties.get(source)
   if (known !== undefined) return known
-  const found: PropertiesByName = MutableHashMap.empty()
-  for (const property of Iterable.filter(preorder<ts.Node>([source], branchesOf), isWrittenProperty)) {
-    const { name } = property
-    if (!ts.isIdentifier(name) && !ts.isStringLiteral(name)) continue
-    const same = MutableHashMap.get(found, name.text)
-    if (O.isSome(same)) same.value.push(property)
-    else MutableHashMap.set(found, name.text, [property])
-  }
+  const found = A.fromIterable(Iterable.filter(preorder<ts.Node>([source], branchesOf), isWrittenProperty))
   writtenProperties.set(source, found)
   return found
 }
 
 const programBindings = new WeakMap<ts.Program, ReturnType<typeof memberBindings>>()
 
-/**
- * The dual each declared member is bound to, by the member's name. The type an object is written against is the
- * dearest question here, and an object binds a member of its own property's name only, so it is asked for a name when
- * a member of that name is read.
- */
 const memberBindings = ({
   checker,
   sources
@@ -347,21 +331,8 @@ const memberBindings = ({
     sources,
     (source) => !source.isDeclarationFile && !Str.includes("/node_modules/")(source.fileName)
   )
-  const files = A.map(A.fromIterable(owned), propertiesIn)
-  const read = MutableHashMap.empty<string, WeakMap<ts.Declaration, ts.CallExpression>>()
-  return (name: string): WeakMap<ts.Declaration, ts.CallExpression> => {
-    const known = MutableHashMap.get(read, name)
-    if (O.isSome(known)) return known.value
-    const written = A.flatMap(files, (properties) =>
-      properties.pipe(
-        MutableHashMap.get(name),
-        O.getOrElse(() => [])
-      )
-    )
-    const found = new WeakMap(Iterable.flatMap(written, declarationsOf))
-    MutableHashMap.set(read, name, found)
-    return found
-  }
+  const written: Iterable<WrittenProperty> = Iterable.flatMap(owned, propertiesIn)
+  return new WeakMap(Iterable.flatMap(written, declarationsOf))
 }
 
 /**
@@ -411,14 +382,9 @@ export const memberOverloads = (input: {
   ): member is ts.PropertySignature | ts.MethodSignature | ts.PropertyDeclaration =>
     (ts.isPropertySignature(member) || ts.isMethodSignature(member) || ts.isPropertyDeclaration(member)) &&
     !isHiddenProperty(member)
-  /** A member's name as written. */
-  const memberName = (member: ts.PropertySignature | ts.MethodSignature | ts.PropertyDeclaration): string =>
-    ts.isStringLiteralLike(member.name) ? member.name.text : member.name.getText()
   /** The `dual` call a member is: a static property's initializer, or what a signature is bound to. */
   const dualOf = (member: ts.PropertySignature | ts.MethodSignature | ts.PropertyDeclaration) =>
-    ts.isPropertyDeclaration(member)
-      ? effectDual(member.initializer)
-      : O.fromNullishOr(bindings(memberName(member)).get(member))
+    ts.isPropertyDeclaration(member) ? effectDual(member.initializer) : O.fromNullishOr(bindings.get(member))
   /** Whether a method's one JSDoc is its shared block: it names no data-first or data-last form. */
   const firstShared = ({
     member,
@@ -491,6 +457,9 @@ export const memberOverloads = (input: {
       const declaration = call.getDeclaration()
       if (declaration !== undefined && ts.isCallSignatureDeclaration(declaration)) input.readSignature(declaration)
     })
+  /** A member's name as written. */
+  const memberName = (member: ts.PropertySignature | ts.MethodSignature | ts.PropertyDeclaration): string =>
+    ts.isStringLiteralLike(member.name) ? member.name.text : member.name.getText()
   /** One member read as a dual: its shared block and each calling form's. */
   const memberPlaces =
     ({ namespace, owner }: { readonly namespace: ReadonlyArray<string>; readonly owner: string }) =>

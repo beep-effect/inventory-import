@@ -57,4 +57,5 @@ time on the clock.
 The walks are not the same to the letter. Their number, their commands and the size of what they hold are equal, but the
 values z3 fills in can differ, since they depend on what it was asked before.
 
-Not measured: both files side by side with the patch.
+On #2376's first hosted run, with the patch and both files side by side, the whole job took 170 seconds. That is one run
+and its runner's type was not noted, so it says nothing of the slowest.
