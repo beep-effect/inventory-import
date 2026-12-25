@@ -594,8 +594,7 @@ const compileConfig = (input: {
       ? configured
       : {
           options: { ...configured.options, allowJs: true, noEmit: true },
-          fileNames: roots,
-          projectReferences: undefined
+          fileNames: roots
         }
   // A project may include its test folder. Generated tests must not become roots merely because
   // a previous check wrote them. An explicit import still reaches the compiler and the fingerprint.
@@ -609,9 +608,13 @@ const compileConfig = (input: {
   return { config, program, inputs }
 }
 
-// The published modules of the packages whose one project has the same compiler options, in one program. A program for
-// each package would resolve Effect's types, and those of the packages they share, once for each. A package with
-// several projects is left out: which of them holds a file follows their order.
+// A checker keeps the types of every package it has read, and one for the whole workspace fills a hosted runner's
+// memory. A program is released after its last package.
+const packagesTogether = 26
+
+// The published modules of packages whose one project has the same compiler options, in one program for every few of
+// them. A program for each package would resolve Effect's types, and those of the packages they share, once for each.
+// A package with several projects is left out: which of them holds a file follows their order.
 const compileTogether = (input: {
   readonly session: CompilerSession
   readonly packages: ReadonlyArray<DocPackage>
@@ -634,7 +637,7 @@ const compileTogether = (input: {
   const groups = A.groupBy(projects, ({ parsed }) =>
     Formatter.format({ ...parsed.options, configFilePath: undefined, references: parsed.projectReferences })
   )
-  return A.flatMap(R.values(groups), (group) => {
+  return A.flatMap(A.flatMap(R.values(groups), A.chunksOf(packagesTogether)), (group) => {
     const inputs = MutableHashMap.fromIterable(A.flatMap(group, (project) => A.fromIterable(project.inputs)))
     // A package's ambient declarations are in no import, so they stay roots beside its published modules.
     const rootNames = A.flatMap(group, ({ parsed }) =>

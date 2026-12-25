@@ -27,10 +27,12 @@ Run 51703312784, on 2026-12-25, forced every task on a throwaway branch that hel
 
 - The documentation laws took 205 seconds, down from 393 on the second pull request.
 - The site took 282 seconds. Its model was 173 of them: 113 packages in 113 programs, each resolving Effect's types
-  again. 104 of the 120 packages have the same compiler options, so those are now read in one program, and only their
-  published modules are read. A test holds the signatures equal to those of a program for each package.
+  again. 104 of the 120 packages have the same compiler options, so those now share programs, and only their published
+  modules are read. A test holds the signatures equal to those of a program for each package.
 - The CLI's second set of tests took 290 seconds. `DocStale.test.ts` was 140 of its 556 seconds of test time, as it
   started the CLI for each read of the queue. It calls the task in its own process now, and three reviews still go
   through the CLI.
 
-The times after these two changes are not measured yet.
+Run 51706599918 read both changes. The site took 198 seconds, its model 111 of them, but with all 104 packages in one
+program the runner had 0.5 GiB of memory left, against 2.9 before. A program now holds at most 26 packages and is
+released after the last of them. That step is not measured yet.
