@@ -40,6 +40,7 @@ import { eraseSnapshot } from "./EraseSnapshot.task.ts"
 import type { Fingerprint } from "./Fingerprint.task.ts"
 import { scanChunks } from "./Fingerprint.task.ts"
 import { fingerprintEdits } from "./FingerprintErase.task.ts"
+import { keptEvidenceFolder } from "./KeptEvidence.task.ts"
 import { publishSharedRebuild } from "./SharedRebuild.task.ts"
 import { urlOf } from "./Transfer.command.ts"
 import { remote } from "./Transfer.task.ts"
@@ -196,6 +197,7 @@ const sessionEdits = Effect.fnUntraced(function* ({
 const startErase = Effect.fnUntraced(function* ({
   client,
   url,
+  kept,
   revision,
   request,
   target,
@@ -203,13 +205,14 @@ const startErase = Effect.fnUntraced(function* ({
 }: {
   readonly client: Client
   readonly url: string
+  readonly kept: string
   readonly revision: EraseBatch["revision"] | undefined
   readonly request: Sha256
   readonly target: Target
   readonly reason: string
 }): Effect.fn.Return<Sha256, Failure, Needs> {
   if (revision === undefined) return yield* stop("The Worker did not supply an evidence revision. No erase started.")
-  const snapshot = yield* eraseSnapshot(url)
+  const snapshot = yield* eraseSnapshot({ url, kept })
   const { erased, edits } =
     target.fingerprint === undefined
       ? yield* sessionEdits({ snapshot, erased: target.erased })
@@ -270,12 +273,16 @@ const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect
     )
   if (state.operation !== undefined && state.request !== request)
     return yield* stop("Another erase is unfinished. Resume its original command first.")
+  const kept = yield* keptEvidenceFolder(url)
+  // The plan's copies of the evidence go with this scope, before the rebuild takes its own.
   const operation =
     state.operation === undefined
-      ? yield* startErase({ client, url, revision: state.revision, request, target, reason: input.reason })
+      ? yield* startErase({ client, url, kept, revision: state.revision, request, target, reason: input.reason }).pipe(
+          Effect.scoped
+        )
       : state.operation
   yield* applyAll({ client, operation })
-  const published = yield* publishSharedRebuild({ url, erase: true })
+  const published = yield* publishSharedRebuild({ url, kept, erase: true })
   yield* client
     .finish({ params: { operation }, query: { generation: published.generation } })
     .pipe(Effect.mapError(() => stop("Could not confirm Witness cleanup. Rerun this erase to resume.")))
