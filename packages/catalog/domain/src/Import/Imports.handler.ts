@@ -11,7 +11,7 @@ import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -166,7 +166,8 @@ const rowCounts = (counts: Review["counts"]): SpanAttributes => ({
 
 /** How many rows of the file a written plan leaves out because their item was edited after the press. */
 const changedAfterConfirm = (plan: ConfirmPlan): number =>
-  plan.rows.pipe(
+  pipe(
+    plan.rows,
     A.filter((row) => PlannedRow.guards.NotImported(row) && OutcomeReason.guards.ChangedAfterConfirm(row.reason)),
     A.map((row) => row.rowNumber),
     A.dedupe,
