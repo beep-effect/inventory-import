@@ -18,6 +18,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import { RepoError } from "../src/Cli.errors.ts"
@@ -73,6 +74,10 @@ const leftBehind: Tree = {
   "packages/kernel/test/Encoded.types.test.ts": "export const old = 1\n",
   "packages/access/domain/test/doc-examples/deleted.1.ts": "export const old = 1\n",
   "packages/access/domain/test/Encoded.types.test.ts": "export const old = 1\n",
+  "packages/catalog/contract/test/doc-examples/deleted.1.ts": "export const old = 1\n",
+  "packages/catalog/contract/test/Encoded.types.test.ts": "export const old = 1\n",
+  "packages/review/test/doc-examples/deleted.1.ts": "export const old = 1\n",
+  "packages/review/test/Encoded.types.test.ts": "export const old = 1\n",
   "packages/patches/test/Encoded.types.test.ts": "export const old = 1\n",
   "packages/patches/.turbo/turbo-test.log": "old\n",
   "packages/kernel/node_modules/.vitest-cache/module.js": "old\n",
@@ -207,7 +212,7 @@ const checkout = Layer.effect(
     const tree: CheckoutShape["tree"] = {
       ...manifests,
       ...R.fromEntries(declarations),
-      "package.json": json({ name: "fixture", private: true, ...root }),
+      "package.json": json(Struct.assign(root, { name: "fixture", private: true })),
       "bun.lock": json({ lockfileVersion: 1, workspaces: { "": { name: "fixture" } }, packages: {} }),
       ".gitignore": A.join(
         [
@@ -226,8 +231,8 @@ const checkout = Layer.effect(
           "traits.sqlite*",
           ".dev.vars*",
           "!.dev.vars.example",
-          "test/doc-examples/",
-          "test/Encoded.types.test.ts",
+          "**/test/doc-examples/",
+          "**/test/Encoded.types.test.ts",
           ""
         ],
         "\n"
