@@ -410,7 +410,7 @@ describe("docs model --published", () => {
           yield* Effect.gen(function* () {
             const written = yield* docsModel(siteOptions)
             // The count says what the pages print as plain text; no line names a link as if it were wrong.
-            expect(A.map(written, (finding) => finding._tag)).toEqual(["Written"])
+            expect(A.map(written, (finding) => ModelFinding.guards.Written(finding))).toEqual([true])
             const everyModel = yield* repo.exists(repo.join(repo.root, ".data/docs/model.json"))
             expect(everyModel).toBe(false)
             const text = yield* repo.text(repo.join(repo.root, ".data/docs/site.json"))
@@ -453,7 +453,7 @@ describe("docs model --published", () => {
               "{@link Missing}"
             ])
             const again = yield* docsModel(siteOptions)
-            expect(A.map(again, (finding) => finding._tag)).toEqual(["Current"])
+            expect(A.map(again, (finding) => ModelFinding.guards.Current(finding))).toEqual([true])
           }).pipe(Effect.provideContext(context))
         })
       )
@@ -463,7 +463,7 @@ describe("docs model --published", () => {
 
   it.effect(
     "is refused with an option that asks for one package or for inputs alone",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | ReadonlyArray<ModelFinding>> {
       yield* inTree(
         partlyPublic,
         Effect.gen(function* () {
