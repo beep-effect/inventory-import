@@ -17,7 +17,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Formatter from "effect/Formatter"
-import { dual, identity } from "effect/Function"
+import { dual, flow, identity } from "effect/Function"
 import * as Latch from "effect/Latch"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
@@ -41,7 +41,9 @@ import * as HttpServer from "effect/http/HttpServer"
 import type * as SqlClient from "effect/sql/SqlClient"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import * as Domain from "@alchemy.run/domain"
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
+import type { ModelHost } from "@alchemy.run/domain/Platform"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
@@ -104,7 +106,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
 import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
-import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable, storageInBackground } from "@inventory/kernel/Storage"
 import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { AccessStoresD1 } from "@inventory/model-app/AccessHost"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
@@ -815,6 +817,42 @@ export const heldStores = () => {
     failDraftAfter,
     draftWrites
   }
+}
+
+/**
+ * The app's models on the fixture's D1 and clock, whose host loses one answer of the item writer's: the `nth` command
+ * sent to an item is carried out and its answer never comes back, once, so the step that sent it fails and is run
+ * again. `sent` reads the id of every command sent to an item so far, in order. Each call counts from nothing.
+ */
+export const losingAnItemsAnswer = (nth: number) => {
+  const ids = MutableRef.make<ReadonlyArray<string>>([])
+  const losing = (base: ModelHost): ModelHost => ({
+    ...base,
+    aggregate: (definition, kit) =>
+      base.aggregate(definition, kit).pipe(
+        Effect.map((store) => ({
+          ...store,
+          send: (id, command, meta) => {
+            const answered = store.send(id, command, meta)
+            if (definition.aggregateName !== "Item") return answered
+            return Effect.suspend(() => {
+              const before = MutableRef.get(ids)
+              MutableRef.set(ids, A.append(before, meta.commandId))
+              if (before.length !== nth - 1) return answered
+              const lost = Effect.fail(StorageUnavailable.make({ during: "Write" }))
+              return answered.pipe(Effect.andThen(lost), storageInBackground)
+            })
+          }
+        }))
+      )
+  })
+  const platform = Domain.Platform.pipe(
+    Effect.map((base) => Domain.Platform.of({ ...base, model: flow(base.model, Effect.map(losing)) })),
+    Layer.effect(Domain.Platform),
+    Layer.provideMerge(clockedPlatform)
+  )
+  const sent: Effect.Effect<ReadonlyArray<string>> = Effect.sync(() => MutableRef.get(ids))
+  return { models: Models.inMemoryOn({ platform, catalogStores: CatalogStoresD1 }), sent }
 }
 
 /** The members provided by `TestFetch`. */

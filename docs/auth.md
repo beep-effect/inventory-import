@@ -232,6 +232,15 @@ An agent (a model's tool loop, or rules) runs on the server inside `asAgent(Agen
 - It is named: every activity line written inside a run carries `agent` beside the person (`activity.agent` in
   `migrations/20261118191225_0001_init/migration.sql`); the Activity page shows the agent beside the person's name.
 
+In the catalog's model the cap is in the actor a command receives. The model Worker serves the table assistant's
+tools behind `agentSession` (`apps/model/src/Session.layer.ts`), which passes the signed-in member through `throughAgent`
+(`packages/catalog/domain/src/Actor/Actor.context.ts`), the one place an actor with an agent is made. Its `role` is the
+lower of the person's role and the run's `maxRole`, so each command's own check of the role holds the agent too. The
+person's own role stays beside the agent as `personRole`, which is what a recorded suggestion says of its asker. The
+catalog's MCP server (`apps/model/src/CatalogMcp.layer.ts`) is not behind it: it acts as the member alone, names no agent
+and exposes two reads. Put it behind `agentSession` before it exposes a command. Tests:
+`apps/model/test/AgentSession.test.ts` and `packages/catalog/domain/test/ThroughAgent.test.ts`.
+
 The table assistant is the example (`packages/catalog/domain/src/Assistant/Assistant.handler.ts`): it runs as "Table assistant", at most a viewer,
 because it changes only the person's view; a model's answer writes one audit line, "Asked for a view", naming the
 agent beside the person, and an answer from the rules writes nothing. Tests: `packages/kernel/test/Kernel.test.ts` (both caps)

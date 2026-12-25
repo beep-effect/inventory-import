@@ -1,7 +1,7 @@
 /**
  * The Result step's read: the model's counts and every page of its rows once the confirm's items are written, "Writing
- * your items" with no rows while they are being written, and the result today's read stored for an import the model
- * has no record of.
+ * your items" with no rows while they are being written or the model's wait for them ran out, and the result today's
+ * read stored for an import the model has no record of.
  *
  * @packageDocumentation
  */
@@ -14,8 +14,11 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import * as TestClock from "effect/testing/TestClock"
+
+import * as Domain from "@alchemy.run/domain"
 
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
@@ -253,7 +256,7 @@ describe("the Result step's read", () => {
         registry.subscribe(
           shownResultOf(importId),
           (shown) => {
-            if (O.isSome(shown)) MutableRef.update(seen, (counts) => [...counts, shown.value.created])
+            MutableRef.update(seen, (counts) => [...counts, ...O.toArray(O.map(shown, (one) => one.created))])
           },
           { immediate: true }
         )
@@ -292,6 +295,31 @@ describe("the Result step's read", () => {
       registry.set(importViewOf(importId), viewAt({ revision: 5, status: "TakenBack" }))
       yield* settle
       expect(MutableRef.get(asked)).toBe(before + 1)
+    })
+  )
+
+  it.effect(
+    "says the items are being written, never a result of zeros or a failure, when the model's wait for them ran out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const model = yield* resultModelWith({
+        counts: Effect.fail(
+          Domain.ConsistencyTimeout.make({ stream: `Import/${importId}`, version: 4, view: "DraftRows", key: importId })
+        ),
+        pages: [[bolt]]
+      })
+      const registry = yield* resultPage({ model, result: O.some(stored) })
+      registry.mount(importViewOf(importId))
+      registry.mount(shownRowsOf(importId))
+      registry.mount(resultAnswerOf(importId))
+      yield* settle
+      // Nobody can say who confirmed it or when before the counts are read.
+      assertSome(
+        AsyncResult.value(registry.get(resultAnswerOf(importId))),
+        ResultAnswer.Writing({ confirmed: O.none() })
+      )
+      expect(registry.get(shownResultOf(importId))).toEqual(O.none())
+      expect(registry.get(shownRowsOf(importId))).toEqual([])
+      expect(MutableRef.get(model.asked)).toEqual([])
     })
   )
 })

@@ -38,6 +38,7 @@ import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import * as CatalogSessionMiddleware from "@inventory/catalog-domain/Actor/Session.middleware"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { ActingOperator } from "@inventory/kernel/Actor"
+import type { AgentRun } from "@inventory/kernel/AgentRun"
 import { MemberId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
@@ -349,6 +350,36 @@ export const CatalogSession = Layer.effect(
     )
   })
 )
+
+/**
+ * The catalog's `session` with an agent acting for whoever it finds, allowed no more than the agent's `run` is.
+ *
+ * **When to use**
+ *
+ * Use it in place of the member's session where an agent's tools are served, so every command and read they send is
+ * held to the run's `maxRole`.
+ *
+ * **Details**
+ *
+ * The member's own session runs first, with its expiry and its operator, and the actor it provides is then lowered by
+ * the catalog's `throughAgent`.
+ *
+ * **Gotchas**
+ *
+ * The run is the host's to name: no header selects the agent or raises its role.
+ *
+ * @category constructors
+ */
+export const agentSession = ({
+  session,
+  run
+}: {
+  readonly session: CatalogSessionMiddleware.Session["Service"]
+  readonly run: AgentRun
+}): CatalogSessionMiddleware.Session["Service"] =>
+  CatalogSessionMiddleware.Session.of((effect, call) =>
+    session(Effect.updateService(effect, CatalogActor.CurrentActor, CatalogActor.throughAgent(run)), call)
+  )
 
 /** What a call run as a request's member gives the access model: refused `NotSignedIn`, or a failed session read. */
 type AccessCalled<A, E, R> = Effect.Effect<

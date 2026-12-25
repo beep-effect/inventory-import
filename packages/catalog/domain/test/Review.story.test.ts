@@ -58,7 +58,7 @@ import { SuggestionAnswer, SuggestionFallback } from "@inventory/catalog-contrac
 import { SuggestionLine } from "@inventory/catalog-contract/Import/values/SuggestionLine.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
-import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { ActingAgent, Actor, CurrentActor, throughAgent } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Group } from "@inventory/catalog-domain/Group/Group.aggregate"
@@ -564,7 +564,7 @@ const suggestions = AgentRun.make({ agent: "Suggestions", maxRole: "editor" })
 it.effect("a suggestion the Suggestions agent asks for names it beside the person; one asked alone names none", () =>
   story(
     Story.given(life, staged),
-    Story.provide(CurrentActor, Struct.assign(dana, { agent: O.some(suggestions) })),
+    Story.provide(CurrentActor, throughAgent(dana, suggestions)),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
     Story.then(life, suggestionAsked({ agent: O.some("Suggestions"), pass: 1 }), passEnded(1)),
     Story.provide(CurrentActor, dana),
@@ -572,14 +572,49 @@ it.effect("a suggestion the Suggestions agent asks for names it beside the perso
     Story.then(life, suggestionAsked({ agent: O.none(), pass: 2 }), passEnded(2))
   )
 )
+// The actor below is built by hand, still an editor, so the refusal is `RecordSuggestion`'s own reading of the cap.
 it.effect("an agent held at viewer asks for no suggestion, though the person it acts for is an editor", () =>
   story(
     Story.given(life, staged),
     Story.provide(
       CurrentActor,
-      Struct.assign(dana, { agent: O.some(AgentRun.make({ agent: "Suggestions", maxRole: "viewer" })) })
+      Actor.make(
+        Struct.assign(dana, {
+          agent: O.some(ActingAgent.make({ agent: "Suggestions", maxRole: "viewer", personRole: "editor" }))
+        })
+      )
     ),
     Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.rejected(NotPermitted.make({ required: "editor" }))
+  )
+)
+// The pass acts with the role the event holds, so it is the person's own, not the one their agent is held at.
+it.effect("a suggestion an admin's agent asks for, held at editor, is recorded with the admin's own role", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, throughAgent(admin, suggestions)),
+    Story.when(RecordSuggestion.Command.make({ importId: id })),
+    Story.then(
+      life,
+      SuggestionRecorded.Event.make({
+        by: "ada",
+        agent: O.some("Suggestions"),
+        byName: O.some("Ada"),
+        role: O.some("admin"),
+        pass: 1,
+        opening: 0
+      }),
+      SuggestionPassEnded.Event.make({ pass: 1, by: "ada", outcome: nothingToAsk })
+    )
+  )
+)
+it.effect("an editor's agent held at viewer decides no row and matches no column", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(CurrentActor, throughAgent(dana, AgentRun.make({ agent: "Suggestions", maxRole: "viewer" }))),
+    Story.when(act({ row: "row-3", step: "a1", saw: 0, flags: kept })),
+    Story.rejected(NotPermitted.make({ required: "editor" })),
+    Story.when(MatchColumn.Command.make({ importId: id, columns: tagsNone, saw: 0, opening: 0 })),
     Story.rejected(NotPermitted.make({ required: "editor" }))
   )
 )
