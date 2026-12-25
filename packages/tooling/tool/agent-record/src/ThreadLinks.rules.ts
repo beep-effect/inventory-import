@@ -186,9 +186,9 @@ const contestedClaims = (sessions: ReadonlyArray<Candidate>): HashSet.HashSet<st
 
 /**
  * Whether a match of words is enough to follow a starter. It is where T3 Code named the sender, because matches
- * that contradict each other then show in the name. Otherwise no other thread may have begun with the message. Where T3 Code did not mark it
- * either, a person may have sent the same one, so it must be long, and T3 Code must be known to leave such a message
- * without a mark.
+ * that contradict each other then show in the name. Otherwise no other thread may have begun with the message. Where
+ * T3 Code did not mark it either, a person may have sent the same one, so it must be long, and T3 Code must be known to
+ * leave such a message without a mark.
  */
 const followsWords =
   (contested: HashSet.HashSet<string>) =>

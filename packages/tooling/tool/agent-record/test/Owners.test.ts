@@ -255,7 +255,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
         { concurrency: 1 }
       )
       const printed = yield* run(["--projects", at("given")])
-      deepStrictEqual(A.filter(printed, Str.startsWith("Started through")), [
+      deepStrictEqual(A.filter(printed, Str.startsWith("Starters that no transcript names")), [
         "Starters that no transcript names: 2 sessions follow theirs. For 1 it was not found, and for 1 it is uncertain, because several threads or a person may have sent the first message. Those are to sort unless a client's sign settles them."
       ])
     })

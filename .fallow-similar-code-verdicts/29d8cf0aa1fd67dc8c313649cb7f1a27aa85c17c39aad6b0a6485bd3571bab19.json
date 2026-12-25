@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:29d8cf0aa1fd67dc8c313649cb7f1a27aa85c17c39aad6b0a6485bd3571bab19",
+  "review_key": "similar-code:review:v1:cb92229ffaf65f4303036a6476b25c52262874e7eea1e3c89db717ed18c86018",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "continued and begun are the two outcomes of linking a session, and share only their result type. continued joins a session to the thread it goes on from through sameThreadAs, doubts a missing half, and never counts a starter. begun picks a starter from the matches of words and the name, records it in startedBy, or doubts the starter and counts it as unknown or uncertain. They write different fields and different doubts, and the part they share, withDoubt, is already a function of its own."
+}
