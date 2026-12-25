@@ -72,6 +72,9 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { prepareConfirm, pressPicture, waitForDraftRows } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
 import { ConfirmStillSaving } from "@inventory/catalog-domain/Confirm/ConfirmStillSaving.rejection"
+import { CutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.port"
+import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
+import type { CutOffConfirm } from "@inventory/catalog-domain/Confirm/values/CutOffConfirm.value"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import type { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
@@ -1164,6 +1167,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
     const itemRows = yield* ItemRowStore
     const heldItems = yield* HeldItems
     const itemOrigins = yield* ItemOrigins
+    const cutOffs = yield* CutOffConfirms
     const sessions = yield* SessionLookup
 
     // The items the review compares the rows against, as stored now, with their ids and revisions.
@@ -1498,15 +1502,15 @@ export const ImportCommandsOverCatalog = Layer.effect(
       Effect.annotateLogs("app.step", "ImportCommands.takeBackSeeded")
     )
 
-    // Read as the person whose request asks. An import the model has no record of (staged before it) answers false
-    // with nothing logged, since every read of such an import asks; any other failed read is logged and answers false,
-    // so nothing is finished on it and the request goes on.
-    const heldTakenBack: ImportCommandsShape["heldTakenBack"] = Effect.fn("ImportCommands.heldTakenBack")(function* ({
-      importId
-    }): Effect.fn.Return<TakeBackHeld, never, Scope.Scope> {
+    // The import's state as the model's view holds it, read as the person whose request asks. An import the model has
+    // no record of (staged before it) answers none with nothing logged, since every read of such an import asks; any
+    // other failed read is logged and answers none, so nothing is finished on it and the request goes on.
+    const quietState = Effect.fnUntraced(function* (
+      importId: ImportId
+    ): Effect.fn.Return<O.Option<ImportState.State>, never, Scope.Scope> {
       const headers = yield* carriedNow
       const member = yield* models.catalogMember
-      const held = yield* member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
+      return yield* member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
         Effect.map(O.fromNullOr),
         Effect.catchIf(
           NotFoundOrNotPermitted.is,
@@ -1520,6 +1524,12 @@ export const ImportCommandsOverCatalog = Layer.effect(
             )
         )
       )
+    })
+
+    const heldTakenBack: ImportCommandsShape["heldTakenBack"] = Effect.fn("ImportCommands.heldTakenBack")(function* ({
+      importId
+    }): Effect.fn.Return<TakeBackHeld, never, Scope.Scope> {
+      const held = yield* quietState(importId)
       return held.pipe(
         O.filter(ImportState.guards.TakenBack),
         O.match({
@@ -1528,6 +1538,39 @@ export const ImportCommandsOverCatalog = Layer.effect(
             ImportState.itemsBeingTakenBack(state) ? TakeBackHeld.Enum.Walking : TakeBackHeld.Enum.Walked
         })
       )
+    }, Effect.scoped)
+
+    // The cut-off confirm with the plan the model took. The plan is kept while its import is, so one that is missing, or
+    // that cannot be read, is said in the log and the confirm stays as one being written: the import still opens.
+    const withItsPlan = Effect.fnUntraced(function* (
+      cutOff: CutOffConfirm
+    ): Effect.fn.Return<ConfirmHeld, StorageUnavailable> {
+      const staged = yield* plans
+        .get({ organizationId: cutOff.organizationId, commandId: cutOff.confirm })
+        .pipe(Effect.catchDefect(() => Effect.succeedNone))
+      if (O.isSome(staged)) return ConfirmHeld.cases.CutOff.make({ cutOff, staged: staged.value })
+      yield* Effect.logError("A cut-off confirm has no staged plan that can be read to finish it from").pipe(
+        Effect.annotateLogs({ "import.id": cutOff.importId, "domain.correlation_id": cutOff.confirm })
+      )
+      return ConfirmHeld.cases.Writing.make({})
+    })
+
+    const heldConfirm: ImportCommandsShape["heldConfirm"] = Effect.fn("ImportCommands.heldConfirm")(function* (
+      asked
+    ): Effect.fn.Return<ConfirmHeld, StorageUnavailable, Scope.Scope> {
+      const waiting = yield* cutOffs.waiting(asked)
+      if (A.isReadonlyArrayEmpty(waiting)) return ConfirmHeld.cases.NotHeld.make({})
+      const cutOff = yield* cutOffs.ofImport(asked)
+      if (O.isSome(cutOff)) return yield* withItsPlan(cutOff.value)
+      // The model may have refused the press, which leaves its plan staged: only its own state says a confirm stands.
+      const held = yield* quietState(asked.importId)
+      const standing = held.pipe(
+        O.filter(ImportState.guards.Imported),
+        O.flatMap((state) => state.confirmedPlan)
+      )
+      return O.exists(standing, (press) => A.some(waiting, (one) => one === press))
+        ? ConfirmHeld.cases.Writing.make({})
+        : ConfirmHeld.cases.NotHeld.make({})
     }, Effect.scoped)
 
     const reopen: ImportCommandsShape["reopen"] = Effect.fn("ImportCommands.reopen")(function* ({
@@ -1589,6 +1632,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       takeBack,
       takeBackSeeded,
       heldTakenBack,
+      heldConfirm,
       reopen,
       remove
     })

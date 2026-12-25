@@ -213,7 +213,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const write = (expected: number) =>
         ConfirmWrite.make({
           line: "WithTheWrite",
-          stamp: stampFor(English.words.tag),
+          stamp: O.some(stampFor(English.words.tag)),
           draft: staged.id,
           fileName: staged.fileName,
           confirm: ConfirmId.make(`00000000-0000-4000-8000-00000000000${expected}`),

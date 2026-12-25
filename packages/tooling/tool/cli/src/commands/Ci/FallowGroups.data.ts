@@ -286,6 +286,8 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
     root: catalog,
     files: [
       "src/Confirm/Confirm.rules.ts",
+      "src/Confirm/CutOffConfirms.handler.ts",
+      "src/Confirm/CutOffConfirms.memory.ts",
       "src/Item/CatalogueCapture.rules.ts",
       "src/Item/ForgetItem.rewrite.ts",
       "src/Item/HeldItems.memory.ts",
@@ -438,6 +440,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Confirm/ConfirmPlanStore.port.ts",
       "src/Confirm/ConfirmPress.rules.ts",
       "src/Confirm/ConfirmStillSaving.rejection.ts",
+      "src/Confirm/CutOffConfirms.port.ts",
       "src/Draft/DraftAccess.rules.ts",
       "src/Draft/ImportBatchStore.memory.ts",
       "src/Draft/ImportReview.query.ts",
@@ -456,7 +459,9 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
     root: catalog,
     files: [
       "src/Assistant/values/ViewReading.value.ts",
+      "src/Confirm/values/ConfirmHeld.value.ts",
       "src/Confirm/values/ConfirmReplacement.value.ts",
+      "src/Confirm/values/CutOffConfirm.value.ts",
       "src/Confirm/values/ExpiringConfirmPlan.value.ts",
       "src/Confirm/values/Sentence.value.ts",
       "src/Confirm/values/StagedConfirmPlan.value.ts",

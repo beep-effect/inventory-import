@@ -31,7 +31,12 @@ const confirmWriteFields = {
   draft: ImportId,
   fileName: S.String.pipe(S.annotateKey({ description: "The import's file, for the audit line" })),
   confirm: ConfirmId,
-  stamp: CatalogStamp,
+  stamp: S.OptionFromNullOr(CatalogStamp).pipe(
+    S.annotateKey({
+      description:
+        "The language the press was made in and its words' hash; none for a cut-off confirm finished later, which does not know them"
+    })
+  ),
   expected: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
     S.annotateKey({
       description:
@@ -146,7 +151,7 @@ export declare namespace ConfirmWrite {
   export interface Encoded {
     readonly draft: string
     readonly fileName: string
-    readonly stamp: CatalogStamp.Encoded
+    readonly stamp: CatalogStamp.Encoded | null
     readonly confirm: string
     readonly expected: number
     readonly unsaved: DecisionDelta.Encoded

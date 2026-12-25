@@ -22,7 +22,7 @@ import { Stepper, StepperContent } from "@inventory/ui/components/stepper"
 
 import { openedOf } from "../Catalog/Drawn.rules.ts"
 import { LazyScreen } from "../Catalog/LazyScreen.component.tsx"
-import { resultAnswerOf } from "../Result/ResultRead.atoms.ts"
+import { followAnswerOf, resultAnswerOf } from "../Result/ResultRead.atoms.ts"
 import { ResultShown } from "../Result/ResultShown.component.tsx"
 import { UploadStep } from "../Upload/UploadStep.screen.tsx"
 import { importInAddress, stepInAddress } from "./ImportAddress.rules.ts"
@@ -61,6 +61,8 @@ export function ImportPage() {
   const canImport = O.exists(actor, (who) => hasRole(who.role, "editor"))
   // Found removed: what the person's tabs kept for it is let go and named, above the page.
   useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: followRemovalOf }))
+  // Confirmed anew or taken back: the Result step's answer of the confirm before is not shown for it.
+  useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: followAnswerOf }))
   // Could not be read: read again by itself once the connection is back.
   useAtomMount(O.match(importId, { onNone: () => nothingToFollow, onSome: readAgainWhenBackOf }))
   const viewRead = useAtomValue(O.match(importId, { onNone: () => noImport, onSome: importPageViewOf }))

@@ -1,0 +1,263 @@
+/**
+ * Finishing a confirm that was cut off between the catalog's model and today's tables. The model took the press and
+ * writes its items whatever happens to the page; today's half was left to the request, which a reload ends. Here that
+ * half is written from the plan the model took, as the person who pressed Import, at the time they pressed it. The one
+ * thing not to break: it is the store's own confirm, one atomic batch written only while the import is open, so of two
+ * writers at once the second writes nothing.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
+import { Activity } from "@inventory/kernel/Activity"
+import { ActingOperator } from "@inventory/kernel/Actor"
+import { ActivityId } from "@inventory/kernel/Ids"
+import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
+import { scheduledWrite } from "@inventory/kernel/OrganizationRecords"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
+
+import { skipKeyOf } from "../Draft/ImportBatches.rules.ts"
+import { ImportStore } from "../Import/ImportStore.port.ts"
+import { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
+import { Confirmed } from "../Import/values/Confirmed.value.ts"
+import { ItemsAsRead, noItemsRead } from "../Import/values/ItemsAsRead.value.ts"
+import { LineKept } from "../Import/values/LineKept.value.ts"
+import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
+import { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
+import { PlannedNotImported, PlannedRow } from "../values/PlannedRow.value.ts"
+import { ConfirmPlanStore } from "./ConfirmPlanStore.port.ts"
+import { CutOffConfirms } from "./CutOffConfirms.port.ts"
+import type { CutOffConfirm } from "./values/CutOffConfirm.value.ts"
+import type { StagedConfirmPlan } from "./values/StagedConfirmPlan.value.ts"
+
+/** How long a confirm is left to the request that pressed it before the schedule finishes it. */
+const leftToItsRequest = { minutes: 1 } as const
+
+type ToFinish = {
+  readonly cutOff: CutOffConfirm
+  readonly staged: StagedConfirmPlan
+}
+
+// The staged plan, with each replacement whose stored item is no longer the one the person was shown left out and said
+// so: the stored item keeps the later change.
+// decision: 2026-11-30-keep-the-edit-when-an-item-changed-after-confirm
+const planAgainst = ({
+  staged,
+  stored
+}: {
+  readonly staged: StagedConfirmPlan
+  readonly stored: ReadonlyArray<StoredItem>
+}): ConfirmPlan => {
+  const revisions = HashMap.fromIterable(A.map(stored, (item) => [item.id, item.revision] as const))
+  const standing = HashSet.fromIterable(
+    A.map(
+      A.filter(staged.replacements, (one) => O.contains(HashMap.get(revisions, one.itemId), one.revision)),
+      (one) => one.row
+    )
+  )
+  return ConfirmPlan.make({
+    draft: staged.plan.draft,
+    rows: A.map(staged.plan.rows, (row) =>
+      !PlannedRow.guards.Update(row) || HashSet.has(standing, skipKeyOf(row))
+        ? row
+        : PlannedNotImported.make({
+            rowNumber: row.rowNumber,
+            part: row.part,
+            sku: row.sku,
+            name: row.name,
+            reason: OutcomeReason.cases.ChangedAfterConfirm.make({ sku: row.sku }),
+            decidedBy: DecidedBy.cases.Nobody.make({})
+          })
+    )
+  })
+}
+
+// The plan as it can be written now, with what it was compared with, which the store checks again in its batch. A plan
+// that replaces nothing depends on no stored item.
+const comparedNow = Effect.fnUntraced(function* ({
+  cutOff,
+  staged
+}: ToFinish): Effect.fn.Return<
+  { readonly plan: ConfirmPlan; readonly read: ItemsAsRead },
+  StorageUnavailable,
+  ImportStore | SuggestionStore
+> {
+  const replaced = A.filter(staged.plan.rows, PlannedRow.guards.Update)
+  if (A.isReadonlyArrayEmpty(replaced)) return { plan: staged.plan, read: noItemsRead }
+  const imports = yield* ImportStore
+  const suggestionStore = yield* SuggestionStore
+  const keys = A.dedupe(A.map(replaced, (row) => skuKey(row.item)))
+  const stored = yield* imports.storedAmong(keys, cutOff.organizationId)
+  const created = yield* imports.createdRows(cutOff.importId, cutOff.organizationId)
+  const suggestions = yield* suggestionStore.list(cutOff.importId, cutOff.organizationId)
+  return {
+    plan: planAgainst({ staged, stored }),
+    read: ItemsAsRead.cases.Performed.make({
+      keys,
+      items: A.map(stored, (item) => ({ id: item.id, revision: item.revision })),
+      created: A.map(created, (row) => ({ rowNumber: row.rowNumber, part: row.part })),
+      suggestions: A.map(suggestions, (suggestion) => suggestion.id)
+    })
+  }
+})
+
+/**
+ * Write a cut-off confirm in today's tables, from the plan the model took.
+ *
+ * **Details**
+ *
+ * Answers whether the import is confirmed there now, by this write or by one that came first. `false` when the draft or
+ * a stored item changed while this was worked out: nothing was written, and the next try reads them again.
+ *
+ * @category programs
+ */
+export const finishCutOffConfirm = Effect.fn("CutOffConfirms.finish")(function* ({
+  cutOff,
+  staged
+}: ToFinish): Effect.fn.Return<boolean, StorageUnavailable, ImportStore | SuggestionStore | SecureRandom.SecureRandom> {
+  const imports = yield* ImportStore
+  const random = yield* SecureRandom.SecureRandom
+  const { plan, read } = yield* comparedNow({ cutOff, staged })
+  const itemIds = yield* Effect.forEach(
+    A.filter(plan.rows, PlannedRow.guards.Ready),
+    () => Effect.map(random.uuidV4(), (id) => ItemId.make(id)),
+    { concurrency: 1 }
+  )
+  const line = yield* random.uuidV4()
+  const audit = Activity.make({
+    id: ActivityId.make(line),
+    organizationId: cutOff.organizationId,
+    actorId: cutOff.confirmedById,
+    actorName: cutOff.confirmedByName,
+    action: "ImportedItems",
+    detail: "",
+    agent: O.none(),
+    operator: cutOff.confirmedOperator,
+    createdAt: cutOff.confirmedAt
+  })
+  const write = imports.commit(
+    ConfirmWrite.make({
+      draft: cutOff.importId,
+      fileName: cutOff.fileName,
+      confirm: cutOff.confirm,
+      // The plan does not keep the language of the press, and a guess would be stored as a fact.
+      stamp: O.none(),
+      expected: cutOff.revision,
+      unsaved: DecisionDelta.make({ set: {}, clear: [] }),
+      read,
+      plan,
+      itemIds,
+      audit,
+      // The model took the press, so it keeps the line.
+      line: LineKept.Enum.ByTheModel
+    })
+  )
+  // An operator reading the import is not the one who pressed Import.
+  const done = yield* Effect.updateContext(write, (context: Context.Context<never>) =>
+    Context.omit(ActingOperator)(context)
+  )
+  const said = Effect.annotateLogs({ "import.id": cutOff.importId, "domain.correlation_id": cutOff.confirm })
+  const notYet = Effect.logWarning("A cut-off confirm could not be finished yet: what it was read with changed").pipe(
+    said,
+    Effect.as(false)
+  )
+  return yield* Confirmed.match(done, {
+    Confirmed: () =>
+      Effect.logWarning("A confirm cut off between the catalog's model and D1 was finished").pipe(
+        said,
+        Effect.as(true)
+      ),
+    // Its own request, or another reader, wrote it first.
+    Closed: () => Effect.succeed(true),
+    Moved: () => notYet,
+    ItemsChanged: () => notYet
+  })
+})
+
+/**
+ * What finishing a cut-off confirm found by the schedule needs.
+ *
+ * @category services
+ */
+export type FinishingNeeds = ConfirmPlanStore | ImportStore | SuggestionStore | SecureRandom.SecureRandom
+
+// One found by the schedule. Not finished, the next run finds it again.
+const finishFound = Effect.fnUntraced(function* (
+  cutOff: CutOffConfirm
+): Effect.fn.Return<boolean, StorageUnavailable, FinishingNeeds> {
+  const plans = yield* ConfirmPlanStore
+  const staged = yield* plans.get({ organizationId: cutOff.organizationId, commandId: cutOff.confirm })
+  if (O.isNone(staged)) {
+    yield* Effect.logError("A cut-off confirm has no staged plan to be finished from").pipe(
+      Effect.annotateLogs({ "import.id": cutOff.importId, "domain.correlation_id": cutOff.confirm })
+    )
+    return false
+  }
+  return yield* finishCutOffConfirm({ cutOff, staged: staged.value })
+})
+
+/**
+ * Finish every confirm cut off at least a minute ago, in every organization, and answer how many were.
+ *
+ * **When to use**
+ *
+ * On a schedule, so a confirm is finished with no page open. A read of the import finishes its own sooner.
+ *
+ * @category programs
+ */
+export const finishCutOffConfirms = Effect.fn("CutOffConfirms.finishAll")(function* (
+  records?: Pick<OrganizationRecordsShape, "write">
+): Effect.fn.Return<number, StorageUnavailable, CutOffConfirms | FinishingNeeds> {
+  const cutOffs = yield* CutOffConfirms
+  const now = yield* DateTime.now
+  const found = yield* cutOffs.before(DateTime.subtract(now, leftToItsRequest))
+  // Whatever stops one, a store that is away or a record that cannot be read, is logged and costs the others nothing.
+  // Only what kind of thing it was is said: a defect can quote what is stored.
+  const leftForNext = Effect.fnUntraced(function* ({
+    cutOff,
+    errorType
+  }: {
+    readonly cutOff: CutOffConfirm
+    readonly errorType: string
+  }): Effect.fn.Return<boolean> {
+    yield* Effect.logWarning("A cut-off confirm could not be finished; the next run tries again").pipe(
+      Effect.annotateLogs({
+        "import.id": cutOff.importId,
+        "domain.correlation_id": cutOff.confirm,
+        "error.type": errorType
+      })
+    )
+    return false
+  })
+  const finished = yield* Effect.forEach(
+    found,
+    (cutOff) =>
+      scheduledWrite({
+        records,
+        organizationId: cutOff.organizationId,
+        // Caught inside the write: a run that dies keeps its writer's ticket, and a ticket kept blocks closing the
+        // organization.
+        run: finishFound(cutOff).pipe(Effect.catchDefect(() => leftForNext({ cutOff, errorType: "Defect" })))
+      }).pipe(
+        // A closed organization has nothing left to finish.
+        Effect.map(O.contains(true)),
+        Effect.catchTag("StorageUnavailable", () => leftForNext({ cutOff, errorType: "StorageUnavailable" }))
+      ),
+    { concurrency: 1 }
+  )
+  return A.filter(finished, (one) => one).length
+})

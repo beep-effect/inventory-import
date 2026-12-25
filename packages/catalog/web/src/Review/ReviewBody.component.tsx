@@ -36,6 +36,7 @@ import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { followMatchReviewOf } from "../Import/Imports.atoms.ts"
 import type { useColumnMatch } from "../Match/ColumnMatch.hook.ts"
 import { AboveReview } from "./AboveReview.component.tsx"
+import { followConfirmedOf } from "./ConfirmFollowed.atoms.ts"
 import { DimensionsForm } from "./DimensionsForm.component.tsx"
 import {
   followLiveReviewOf,
@@ -327,6 +328,8 @@ export function ReviewBody(props: ReviewBodyProps) {
   useAtomMount(confirmOnScreenOf(view.id))
   useAtomMount(followLiveReviewOf(view.id))
   useAtomMount(followMatchReviewOf(view.id))
+  // A confirm pressed before a reload, or on another screen, takes the person to the result too.
+  useAtomMount(followConfirmedOf(view.id))
   if (O.isNone(worked) || O.isNone(recheckRead))
     return (
       <ReviewStepSkeleton

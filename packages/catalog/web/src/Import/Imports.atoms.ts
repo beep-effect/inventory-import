@@ -187,6 +187,38 @@ export const importMatching = catalogModel.predicted({
   })
 })
 
+/**
+ * What follows one import's live status, for `perKey` to key: an atom that, for as long as it is mounted, gives `seen`
+ * the import's state, now if it is known and at each change. A status that could not be read says nothing. `alongside`
+ * runs once when the atom is mounted, after the status is followed, for what else that atom follows.
+ *
+ * @category constructors
+ */
+export const followStatus =
+  (input: {
+    readonly seen: (now: {
+      readonly registry: AtomRegistry.AtomRegistry
+      readonly id: ImportId
+      readonly state: StatusState
+    }) => void
+    readonly alongside?: ((mounted: { readonly get: Atom.AtomContext; readonly id: ImportId }) => void) | undefined
+  }) =>
+  (id: ImportId): Atom.Atom<void> =>
+    Atom.setIdleTTL(
+      Atom.readable((get): void => {
+        const registry = get.registry
+        get.subscribe(
+          importMatching.shown(id),
+          (status) => {
+            if (AsyncResult.isSuccess(status)) input.seen({ registry, id, state: status.value.state })
+          },
+          { immediate: true }
+        )
+        O.map(O.fromUndefinedOr(input.alongside), (follow) => follow({ get, id }))
+      }),
+      0
+    )
+
 /** The command ids of the column matches this page pressed on one import: its other presses are not matches. */
 const columnMatchPresses = perKey((_id: ImportId) => Atom.make(HashSet.empty<string>()).pipe(Atom.keepAlive))
 

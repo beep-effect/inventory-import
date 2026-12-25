@@ -1,6 +1,7 @@
 /**
  * The confirm: a part of `ImportStore.adapter.ts`. The one thing not to break: it is the only statement that adds to
- * `item`, one atomic batch whose every statement checks that this confirm's own row was written.
+ * `item`, one atomic batch whose every statement checks that this write is the one confirming the import: its press's
+ * row is there and the import is still open at the revision the press was made on. The last statement closes the import.
  *
  * @packageDocumentation
  */
@@ -69,14 +70,32 @@ const itemValues = {
   vendors: "vendors"
 } as const
 
-// This confirm's own row is stored: every statement after it checks it.
-const thisConfirm = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly batch: string }): SQL =>
+type Pressed = { readonly db: DrizzleBuilders; readonly org: string; readonly id: string; readonly expected: number }
+// The import is still open at the revision the confirm was made on.
+const openAtPress = (input: Pressed): SQL =>
   exists(
+    input.db
+      .select({ one: sql`1` })
+      .from(importDraft)
+      .where(
+        and(
+          eq(importDraft.organizationId, input.org),
+          eq(importDraft.id, input.id),
+          eq(importDraft.status, sql`'Open'`),
+          eq(importDraft.revision, input.expected)
+        )
+      )
+  )
+// This write is the one confirming the import: every statement after the confirm's own row checks it. The row alone
+// does not say so, as one press can have two writers (its own request, and whoever finishes it after a cut-off): the
+// one that wrote first closed the import and moved its revision on, so the other finds the row and not the revision.
+const thisConfirm = (input: Pressed & { readonly batch: string }): SQL =>
+  sql`(${exists(
     input.db
       .select({ one: sql`1` })
       .from(importBatch)
       .where(and(eq(importBatch.organizationId, input.org), eq(importBatch.id, input.batch)))
-  )
+  )} AND ${openAtPress(input)})`
 // The revision the draft is at, as a value inside a statement.
 const draftRevision = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly id: string }): SQL =>
   sql`${input.db
@@ -133,17 +152,18 @@ export const confirmOf = Effect.fnUntraced(function* (
 
   // -- The confirm ---------------------------------------------------------------------------------------
 
-  // The confirm's own row is written first, and only while the import is open at the revision the confirm was
-  // made on; the import is closed after any unsaved decision changes are applied. Every statement after them checks that this confirm's row exists, so a
-  // second confirm (a double click, a retry, another tab) finds the import closed, and a confirm made on a draft
-  // somebody has changed since finds another revision, and a confirm whose judgement read stored items that changed
-  // since finds them otherwise: each writes no row of its own, and so nothing at all.
+  // The confirm's own row is written first, and only while the import is open at the revision the confirm was made on
+  // and the stored items its judgement read are as they were. Every statement after it asks for that row and for the
+  // import still open at that revision, and the last one closes the import and moves its revision on. So a second
+  // confirm (a double click, a retry, another tab), one made on a draft somebody has changed since, and a second write
+  // of the same press, which finds the first one's row but the import closed, or reopened at a later revision, each
+  // write nothing at all.
   const insertBatch = yield* Drizzle.statement({
     Request: S.Struct({
       ...CommitScope.fields,
-      stamp: CatalogStamp,
-      expected: S.Int,
       operator: DisplayName.pipe(S.OptionFromNullOr),
+      locale: S.OptionFromNullOr(CatalogStamp.fields.locale),
+      catalogHash: S.OptionFromNullOr(CatalogStamp.fields.catalogHash),
       ...ItemsGuard.fields
     }),
     Result: Ids,
@@ -160,25 +180,13 @@ export const confirmOf = Effect.fnUntraced(function* (
               confirmedByName: sql`${r.name}`.as("confirmedByName"),
               confirmedOperator: sql`${r.operator}`.as("confirmedOperator"),
               confirmedAt: sql`${r.at}`.as("confirmedAt"),
-              locale: sql`${r.stamp.locale}`.as("locale"),
-              catalogHash: sql`${r.stamp.catalogHash}`.as("catalogHash")
+              locale: sql`${r.locale}`.as("locale"),
+              catalogHash: sql`${r.catalogHash}`.as("catalogHash")
             })
             .from(sql`(SELECT 1)`)
             .where(
               and(
-                exists(
-                  db
-                    .select({ one: sql`1` })
-                    .from(importDraft)
-                    .where(
-                      and(
-                        eq(importDraft.organizationId, r.org),
-                        eq(importDraft.id, r.id),
-                        eq(importDraft.status, sql`'Open'`),
-                        eq(importDraft.revision, r.expected)
-                      )
-                    )
-                ),
+                openAtPress({ db, org: r.org, id: r.id, expected: r.expected }),
                 itemsAsRead({ db, org: r.org, id: r.id, guard: r })
               )
             )
@@ -205,14 +213,13 @@ export const confirmOf = Effect.fnUntraced(function* (
           and(
             eq(importDraft.organizationId, r.org),
             eq(importDraft.id, r.id),
-            eq(importDraft.status, sql`'Open'`),
-            thisConfirm({ db, org: r.org, batch: r.batch })
+            thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected })
           )
         )
         .returning({ id: importDraft.id })
   })
   // The confirming person's own decisions not saved yet, under their name, in the confirm's own write: after the
-  // confirm's row, so only the confirm that won writes them, and before the close.
+  // confirm's row, so only the confirm that won writes them.
   const saveAtConfirm = yield* Drizzle.statement({
     Request: S.Struct({ ...CommitScope.fields, entries: piece(DecisionEntry) }),
     Result: NoRows,
@@ -236,7 +243,7 @@ export const confirmOf = Effect.fnUntraced(function* (
               lastSavedRevision: sql`${draftRevision({ db, org: r.org, id: r.id })}`.as("lastSavedRevision")
             })
             .from(sql`json_each(${r.entries})`)
-            .where(thisConfirm({ db, org: r.org, batch: r.batch }))
+            .where(thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected }))
         )
         .onConflictDoUpdate({
           target: [importDecision.organizationId, importDecision.importId, importDecision.rowId],
@@ -262,7 +269,7 @@ export const confirmOf = Effect.fnUntraced(function* (
             eq(importDecision.organizationId, r.org),
             eq(importDecision.importId, r.id),
             sql`${importDecision.rowId} IN (SELECT value FROM json_each(${r.rowIds}))`,
-            thisConfirm({ db, org: r.org, batch: r.batch })
+            thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected })
           )
         )
   })
@@ -288,7 +295,7 @@ export const confirmOf = Effect.fnUntraced(function* (
               createdAt: sql`${r.at}`.as("createdAt")
             })
             .from(sql`json_each(${r.items})`)
-            .where(thisConfirm({ db, org: r.org, batch: r.batch }))
+            .where(thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected }))
         )
         .onConflictDoNothing({ target: [item.organizationId, item.skuKey] })
   })
@@ -322,7 +329,7 @@ export const confirmOf = Effect.fnUntraced(function* (
               sql`json_each(${r.items}) AS j
                 CROSS JOIN ${item} ON ${item.organizationId} = ${r.org} AND ${item.skuKey} = json_extract(j.value, '$.skuKey')`
             )
-            .where(thisConfirm({ db, org: r.org, batch: r.batch }))
+            .where(thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected }))
         )
         .onConflictDoNothing({ target: [importReplaced.organizationId, importReplaced.batchId, importReplaced.itemId] })
   })
@@ -351,7 +358,7 @@ export const confirmOf = Effect.fnUntraced(function* (
           and(
             sql`${item}.rowid = e.at`,
             eq(item.organizationId, r.org),
-            thisConfirm({ db, org: r.org, batch: r.batch })
+            thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected })
           )
         )
   })
@@ -387,7 +394,7 @@ export const confirmOf = Effect.fnUntraced(function* (
                 ELSE json_extract(value, '$.decidedByName') END`.as("decidedByName")
             })
             .from(sql`json_each(${r.outcomes})`)
-            .where(thisConfirm({ db, org: r.org, batch: r.batch }))
+            .where(thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected }))
         )
         .onConflictDoUpdate({
           target: [importOutcome.organizationId, importOutcome.importId, importOutcome.rowNumber, importOutcome.part],
@@ -439,7 +446,7 @@ export const confirmOf = Effect.fnUntraced(function* (
             .from(sql`json_each(${r.changes})`)
             .where(
               and(
-                thisConfirm({ db, org: r.org, batch: r.batch }),
+                thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected }),
                 or(
                   sql`json_extract(value, '$.status') = 'Update'`,
                   exists(
@@ -496,7 +503,13 @@ export const confirmOf = Effect.fnUntraced(function* (
           already: outcomes("Already"),
           notImported: outcomes("NotImported")
         })
-        .where(and(eq(importBatch.organizationId, r.org), eq(importBatch.id, r.batch)))
+        .where(
+          and(
+            eq(importBatch.organizationId, r.org),
+            eq(importBatch.id, r.batch),
+            thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected })
+          )
+        )
     }
   })
   const importedLine = yield* Drizzle.statement({
@@ -524,7 +537,7 @@ export const confirmOf = Effect.fnUntraced(function* (
             and(
               eq(importBatch.organizationId, r.org),
               eq(importBatch.id, r.batch),
-              thisConfirm({ db, org: r.org, batch: r.batch })
+              thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected })
             )
           )
       )
@@ -581,6 +594,7 @@ export const confirmOf = Effect.fnUntraced(function* (
         name: audit.actorName,
         id: write.draft,
         batch: write.confirm,
+        expected: write.expected,
         at: audit.createdAt
       })
       const rows = write.plan.rows
@@ -612,16 +626,15 @@ export const confirmOf = Effect.fnUntraced(function* (
         insertBatch(
           Struct.assign(
             Struct.assign(scope, {
-              stamp: write.stamp,
-              expected: write.expected,
-              operator: audit.operator
+              operator: audit.operator,
+              locale: O.map(write.stamp, (stamp) => stamp.locale),
+              catalogHash: O.map(write.stamp, (stamp) => stamp.catalogHash)
             }),
             guardOf({ write: write.confirm, read: write.read })
           )
         ),
         ...A.map(unsaved, (entries) => saveAtConfirm(Struct.assign(scope, { entries }))),
         ...A.map(cleared, (rowIds) => clearAtConfirm(Struct.assign(scope, { rowIds }))),
-        closeDraft(scope),
         ...A.map(items, (chunk) => insertItems(Struct.assign(scope, { items: chunk }))),
         ...A.map(replacements, (chunk) => keepReplaced(Struct.assign(scope, { items: chunk }))),
         ...A.map(replacements, (chunk) => replaceItems(Struct.assign(scope, { items: chunk }))),
@@ -641,6 +654,8 @@ export const confirmOf = Effect.fnUntraced(function* (
               )
             ]
           : []),
+        // Last: every statement above asks for the import still open.
+        closeDraft(scope),
         dropLists(lists)
       ])
       // Only the confirm's own row and the close answer one, and only when this batch confirmed the import.

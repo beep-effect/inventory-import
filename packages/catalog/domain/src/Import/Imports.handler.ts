@@ -92,6 +92,8 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
 import { itemsChangedFailure } from "../Confirm/ConfirmChanged.rules.ts"
+import { finishCutOffConfirm } from "../Confirm/CutOffConfirms.handler.ts"
+import { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
 import { notImportedCsv } from "../Review/NotImported.rules.ts"
 import type { Review } from "../Review/Review.rules.ts"
@@ -873,6 +875,49 @@ export const importsEndpoints = Effect.gen(function* () {
     })
   )
 
+  // Whether the confirm the model took is in today's tables now, by this write or by one that came first. A write that
+  // fails is logged and left: the next read, or the schedule, tries again.
+  const finishedNow = (held: Extract<ConfirmHeld, { readonly kind: "CutOff" }>): Effect.Effect<boolean> =>
+    finishCutOffConfirm(held).pipe(
+      Effect.provideService(ImportStore, imports),
+      Effect.provideService(SuggestionStore, suggestionStore),
+      Effect.provideService(SecureRandom.SecureRandom, random),
+      Effect.catchTag("StorageUnavailable", () =>
+        Effect.logWarning("A cut-off confirm could not be written: the import is answered as still being written").pipe(
+          Effect.annotateLogs({ "import.id": held.cutOff.importId, "domain.correlation_id": held.cutOff.confirm }),
+          Effect.as(false)
+        )
+      )
+    )
+
+  // A confirm is taken by the model first and written in today's tables by the request that pressed it. A request that
+  // ends in between (a reload, a closed tab) leaves the model writing the items while the draft here stays open. The
+  // person confirmed this write when they pressed Import, so a read of the import, and a reopen or a removal before it
+  // acts, writes it from the plan the model took. While the model is still at it, the draft is answered as imported and
+  // with no result, which the page says as being written, and it is never shown to be reviewed again. A reopened draft
+  // still carries the stamp of the confirm before, which is not this one's.
+  const confirmFinished: {
+    (draft: Draft): (actor: Member) => Effect.Effect<Draft, ImportNotFound | StorageUnavailable>
+    (actor: Member, draft: Draft): Effect.Effect<Draft, ImportNotFound | StorageUnavailable>
+  } = dual(
+    2,
+    Effect.fn("imports.finishCutOffConfirm")(function* (
+      actor: Member,
+      draft: Draft
+    ): Effect.fn.Return<Draft, ImportNotFound | StorageUnavailable> {
+      if (O.isNone(commands) || !DraftStatus.is.Open(draft.status)) return draft
+      const held = yield* commands.value.heldConfirm({ importId: draft.id, organizationId: actor.organizationId })
+      if (ConfirmHeld.guards.NotHeld(held)) return draft
+      if (ConfirmHeld.guards.CutOff(held) && (yield* finishedNow(held))) return yield* find(actor, draft.id)
+      return Struct.assign(draft, { status: DraftStatus.Enum.Imported, confirmed: O.none() })
+    })
+  )
+
+  // Whether `confirmFinished` only said the import imported, the model still writing the confirm: nothing of it is in
+  // today's tables, so nothing may act on it yet.
+  const onlySaidImported = ({ found, finished }: { readonly found: Draft; readonly finished: Draft }): boolean =>
+    finished.revision === found.revision && finished.status !== found.status
+
   // A confirm judged against the draft at the revision it names and what its judgement read, and written only while
   // both are still so (the store checks them in the confirm's own batch). A draft moved on is the person's to look at
   // (`DraftMoved`); a stored item, created row or suggestion changed under the judgement is not on their screen's
@@ -969,7 +1014,7 @@ export const importsEndpoints = Effect.gen(function* () {
             draft: draft.id,
             fileName: draft.fileName,
             confirm: confirmId,
-            stamp,
+            stamp: O.some(stamp),
             plan,
             itemIds,
             audit,
@@ -1210,8 +1255,9 @@ export const importsEndpoints = Effect.gen(function* () {
   }: GetImport): Effect.fn.Return<ImportView, ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
     const found = yield* find(actor, params.id)
-    // A take-back cut off between the model and D1 is finished first, so the Result step reads it finished.
-    const draft = yield* finishedIfCutOff(actor, found)
+    // A confirm or a take-back cut off between the model and D1 is finished first, so the Result step reads it finished.
+    const written = yield* confirmFinished(actor, found)
+    const draft = yield* finishedIfCutOff(actor, written)
     const view = yield* viewOf(actor, draft)
     if (O.isNone(commands) || DraftStatus.is.Open(draft.status)) return view
     // A reopen can commit between the closed draft and the press read at the end of the view.
@@ -1232,7 +1278,8 @@ export const importsEndpoints = Effect.gen(function* () {
       ImportView,
       DraftContention | ImportNotFound | StorageUnavailable
     > {
-      const draft = yield* find(actor, params.id)
+      const stored = yield* find(actor, params.id)
+      const draft = yield* confirmFinished(actor, stored)
       const view = yield* reviewView({ actor, draft, requested: query.row })
       const after = yield* find(actor, draft.id)
       if (after.revision !== draft.revision) return yield* DraftContention.make({})
@@ -1527,6 +1574,18 @@ export const importsEndpoints = Effect.gen(function* () {
                 : Effect.void
             )
           )
+        ),
+        // A read of the import, or the schedule, may write this very press first. The import is then confirmed by it,
+        // which is what was asked.
+        Effect.catchTag(
+          "AlreadyImported",
+          Effect.fnUntraced(function* (
+            refused: AlreadyImported
+          ): Effect.fn.Return<Draft, AlreadyImported | ImportNotFound | StorageUnavailable> {
+            const standing = yield* find(actor, before.id)
+            const ours = yield* confirmedBy(actor, standing, payload.commandId)
+            return ours ? standing : yield* refused
+          })
         )
       )
       const after = yield* find(actor, draft.id)
@@ -1554,7 +1613,13 @@ export const importsEndpoints = Effect.gen(function* () {
     const takeBack = payload.commandId
     const request = { id: params.id, organizationId: actor.organizationId }
     const write = Effect.gen(function* () {
-      const draft = yield* find(actor, params.id)
+      const found = yield* find(actor, params.id)
+      // A confirm cut off between the model and D1 is finished first, and one still being written is waited for: until
+      // then D1 holds nothing of it, and a take-back would act on an earlier confirm or on none.
+      const draft = yield* confirmFinished(actor, found)
+      if (onlySaidImported({ found, finished: draft })) {
+        return yield* DraftBusy.make({ detail: failure.StillWriting.make({ fileName: draft.fileName }) })
+      }
       // Everything in force, as D1 holds it: a take-back is of every confirm still standing.
       const standing = yield* imports.takeBackState(draft.id, actor.organizationId)
       // Nothing stands to take back (a second press): nothing is written, and the import is answered as it is.
@@ -1659,6 +1724,20 @@ export const importsEndpoints = Effect.gen(function* () {
       if (TakeBackHeld.is.Walking(held)) return yield* DraftBusy.make({ detail: failure.StillTakingBack.make({}) })
     })
   )
+  // The draft with a cut-off confirm finished; refused while the model still writes it, when only its status is said.
+  const confirmSettled: {
+    (draft: Draft): (actor: Member) => Effect.Effect<Draft, DraftBusy | ImportNotFound | StorageUnavailable>
+    (actor: Member, draft: Draft): Effect.Effect<Draft, DraftBusy | ImportNotFound | StorageUnavailable>
+  } = dual(
+    2,
+    Effect.fnUntraced(function* (
+      actor: Member,
+      draft: Draft
+    ): Effect.fn.Return<Draft, DraftBusy | ImportNotFound | StorageUnavailable> {
+      const written = yield* confirmFinished(actor, draft)
+      return onlySaidImported({ found: draft, finished: written }) ? yield* pendingWrites.ConfirmStillSaving() : written
+    })
+  )
   const reopen = Effect.fn("imports.reopen")(function* ({
     params
   }: {
@@ -1666,9 +1745,10 @@ export const importsEndpoints = Effect.gen(function* () {
   }): Effect.fn.Return<ImportView, DraftBusy | Forbidden | ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* requireRole("editor")
     const found = yield* find(actor, params.id)
-    // Never acts on an import whose take-back was cut off between the model and D1: that take-back is finished first,
-    // and the reopen goes on from the import as it then stands, taken back in both.
-    const draft = yield* finishedIfCutOff(actor, found)
+    // Never acts on an import whose confirm or take-back was cut off between the model and D1: it is finished first,
+    // and the reopen goes on from the import as it then stands in both. A confirm still being written is waited for.
+    const written = yield* confirmSettled(actor, found)
+    const draft = yield* finishedIfCutOff(actor, written)
     yield* refusedWhileWalked(actor, draft)
     if (!DraftStatus.is.Open(draft.status)) {
       if (O.isSome(commands)) {
@@ -1715,7 +1795,9 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly payload: RemoveRequest
   }): Effect.fn.Return<void, DraftMoved | Forbidden | ImportKept | ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* requireRole("editor")
-    const draft = yield* find(actor, params.id)
+    const found = yield* find(actor, params.id)
+    // An import whose confirm the model took has items, or is having them written, and stays.
+    const draft = yield* confirmFinished(actor, found)
     if (!DraftStatus.is.Open(draft.status)) return yield* kept(draft)
     if (O.isSome(commands)) {
       // Asked of D1 first: a confirm still standing, or an item it created still stored, keeps the import.
