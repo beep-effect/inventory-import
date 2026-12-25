@@ -149,7 +149,7 @@ export const pullRefusals = Effect.fn("agents.pullRefusals")(function* (
 export const refusalsAtHand = Effect.fn("agents.refusalsAtHand")(function* (
   url: string
 ): Effect.fn.Return<
-  O.Option<Pick<RefusedSessions, "entries">>,
+  O.Option<Pick<RefusedSessions, "entries" | "holds">>,
   Failure,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > {

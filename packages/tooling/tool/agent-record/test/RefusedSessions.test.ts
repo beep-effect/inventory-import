@@ -37,7 +37,7 @@ import type {
   OutboxUnwritable,
   TransferStopped
 } from "@beep/agent-record/AgentRecordTool"
-import { RefusalsStopped } from "@beep/agent-record/AgentRecordTool"
+import { RebuildStopped, RefusalsStopped } from "@beep/agent-record/AgentRecordTool"
 import { projectFolder } from "@beep/agent-record/ClaudeCodeReader"
 
 import { agentsCaptureCommand } from "../src/Agents.command.ts"
@@ -46,6 +46,7 @@ import { refusedCommand } from "../src/Refused.command.ts"
 import { heldUntil, refusesEvidence, refusesFile } from "../src/RefusedSessions.rules.ts"
 import type { RefusedSessions } from "../src/RefusedSessions.schema.ts"
 import { heldRefusals, pullRefusals } from "../src/RefusedSessions.task.ts"
+import { unheldStore } from "../src/SharedRebuild.task.ts"
 import { withLines } from "./support/Lines.fixture.ts"
 import { effectfulSpawner, saidFailure } from "./support/Processes.fixture.ts"
 import { listOn, listReference, refusedList, refusedSession, refusedText } from "./support/Refused.fixture.ts"
@@ -68,6 +69,7 @@ const machineAt = ({ home, field }: { readonly home: string; readonly field: Ref
       Command.runWith(refusedCommand, { version: "0.0.0" })(args).pipe(listOn(field), atHome),
     captured: Command.runWith(agentsCaptureCommand, { version: "0.0.0" })([]).pipe(atHome),
     pulled: pullRefusals(url).pipe(Effect.map(O.map(idsOf)), listOn(field), atHome),
+    unheld: unheldStore(url).pipe(Effect.flatten, listOn(field), atHome),
     held: (from: string) => heldRefusals(from).pipe(Effect.map(O.map((copy) => idsOf(copy.list))), atHome)
   }
 }
@@ -94,6 +96,7 @@ type Stops =
   | LedgerUnreadable
   | OutboxUnwritable
   | PlatformError.PlatformError
+  | RebuildStopped
   | RefusalsStopped
   | S.SchemaError
   | TransferStopped
@@ -199,6 +202,30 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
       yield* machine.refused(setUpArgs)
       const repaired = yield* machine.held(url)
       assertSome(repaired, ["again"])
+    })
+  )
+
+  it.effect(
+    "stops a rebuild while an erase holds the store, by this machine's copy when 1Password is away",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Services> {
+      const machine = yield* setUp()
+      yield* machine.unheld
+      yield* machine.refused(setUpArgs)
+      yield* machine.unheld
+      const now = yield* DateTime.now
+      const until = now.pipe(DateTime.add({ hours: 1 }), DateTime.formatIso)
+      const holding = yield* refusedText({ entries: [], heldUntil: until })
+      yield* Ref.set(machine.field, O.some(holding))
+      const running = RebuildStopped.make({
+        reason: `An erase is running. Nothing was published. Run this again after ${until}.`
+      })
+      const stopped = yield* Effect.result(machine.unheld)
+      assertFailure(stopped, running)
+      yield* Ref.set(machine.field, O.none())
+      const away = yield* Effect.result(machine.unheld)
+      assertFailure(away, running)
+      yield* TestClock.adjust("1 hour")
+      yield* machine.unheld
     })
   )
 

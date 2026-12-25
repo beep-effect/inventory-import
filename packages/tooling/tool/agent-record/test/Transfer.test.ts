@@ -13,9 +13,12 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Ref from "effect/Ref"
+import type * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -40,8 +43,8 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 import { Briefing, BriefingCandidate, buildBriefing } from "@beep/agent-record-model/Briefing"
 import { Sha256 } from "@beep/agent-record-model/Common"
 import { WitnessSqlResult } from "@beep/agent-record-model/WitnessSql"
-import type { RebuildStopped, RefusalsStopped } from "@beep/agent-record/AgentRecordTool"
-import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
+import type { RefusalsStopped } from "@beep/agent-record/AgentRecordTool"
+import { RebuildStopped, TransferStopped } from "@beep/agent-record/AgentRecordTool"
 import { LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -604,6 +607,42 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           }
         })
       )
+      const generations = Effect.promise(() => bucket.list({ prefix: "witness/" })).pipe(
+        Effect.map((page) => A.dedupe(A.map(page.objects, ({ key }) => A.join(A.take(Str.split("/")(key), 2), "/"))))
+      )
+      const plain = { url, kept: shelf, refused: O.none() }
+      /** Rebuild, with something that happens once the evidence was read and before anything is uploaded. */
+      const rebuildWhile = Effect.fnUntraced(function* (
+        meanwhile: NonNullable<Parameters<typeof publishSharedRebuild>[0]["unheld"]>
+      ): Effect.fn.Return<
+        Result.Result<void, Effect.Error<typeof meanwhile>>,
+        never,
+        FileSystem.FileSystem | HttpClient.HttpClient | Path.Path | Scope.Scope
+      > {
+        const checks = yield* Ref.make(0)
+        const unheld = Ref.getAndUpdate(checks, Num.increment).pipe(
+          Effect.flatMap((count) => (count === 1 ? meanwhile : Effect.void))
+        )
+        return yield* publishSharedRebuild({ ...plain, unheld }).pipe(
+          Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
+          Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig),
+          Effect.asVoid,
+          Effect.result
+        )
+      })
+      const beforehand = yield* generations
+      const running = RebuildStopped.make({ reason: "Synthetic erase at work" })
+      const held = yield* running.pipe(Effect.fail, rebuildWhile)
+      assertFailure(held, running)
+      const whileHeld = yield* generations
+      deepStrictEqual(whileHeld, beforehand)
+      const overtaken = yield* rebuildWhile(publishSharedRebuild(plain).pipe(Effect.asVoid))
+      assertFailure(
+        overtaken,
+        RebuildStopped.make({ reason: "Another build was published meanwhile. Nothing was uploaded. Run this again." })
+      )
+      const afterOther = yield* generations
+      strictEqual(afterOther.length, beforehand.length + 1)
       const erased = yield* publishSharedRebuild({ url, kept: shelf, refused: O.none(), erase: true }).pipe(
         Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
         Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig)
@@ -636,6 +675,6 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       deepStrictEqual(pending, [run])
       strictEqual((yield* call({ method: "PUT", target: evidence, credential: fake(), body: "unknown" })).status, 401)
     }),
-    30000
+    60_000
   )
 })
