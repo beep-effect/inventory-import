@@ -7,7 +7,9 @@ description: PR 2393 replayed all 415 cacheable tasks of a local check, three pr
 # Replays for documents-only pull requests and for a commit checked on the workstation
 
 The replay box of the [SPEC](../SPEC.md) has two halves. On December 25 the second was seen. The first was not:
-no documents-only pull request read here replays "every cacheable task of the check". The box stays open.
+no documents-only pull request read here replays "every cacheable task of the check". Benjamin then
+[reworded that half](../decisions/2026-12-25-a-documents-only-pull-request-replays-what-reads-no-changed-document.md) to what the
+readings show, and the box is ticked on the new wording.
 
 All times are UTC. The counts come from Turbo's run summaries, joined by task ID and hash. Turbo reports a task with
 `cache: false` as `MISS`, so those are counted apart as uncached.
@@ -106,4 +108,5 @@ same content. A pull request's own CI cannot supply that. A local check of the c
 - "one whose commit passed `bun run check` locally replays those tasks and the proofs: 'N cached' in its log" is met by
   #2393, with the limits above.
 - "A pull request that touches only documents replays every cacheable task of the check" is not met. What holds in all
-  nine readings is narrower: it replays every cacheable task that reads none of the changed documents.
+  nine readings is narrower: it replays every cacheable task that reads none of the changed documents. Benjamin
+  [chose that wording](../decisions/2026-12-25-a-documents-only-pull-request-replays-what-reads-no-changed-document.md) the same day.

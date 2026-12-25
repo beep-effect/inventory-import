@@ -33,22 +33,26 @@ ci-speed's constraints hold, the workstation's conditions above all
 
 ## Acceptance
 
-Moved from ci-speed's acceptance as written there:
+Moved from ci-speed's acceptance as written there, except the documents-only half of the second box, which Benjamin
+[reworded on 2026-12-25](decisions/2026-12-25-a-documents-only-pull-request-replays-what-reads-no-changed-document.md):
 
 - [x] This repository reads and writes its own team on the Worker and no other: a request with this team's token
       for team `beep` is refused (403), shown once with `curl`. [Read-token responses and inventory writes](history/2026-12-22-team-and-replay.md#team-boundary).
-- [ ] A pull request that touches only documents replays every cacheable task of the check, and one whose commit
-      passed `bun run check` locally replays those tasks and the proofs: "N cached" in its log.
+- [x] A pull request that touches only documents replays every cacheable task of the check that reads none of the
+      changed documents, and one whose commit passed `bun run check` locally replays all of the check's cacheable tasks
+      and the proofs: "N cached" in its log.
       [#826](history/2026-12-03-step-7-readings.md) replayed 24 of 28 cacheable laws.
       [#2349](history/2026-12-22-team-and-replay.md#what-pull-request-2349-replayed) replayed six workstation
       writes. [December 25](history/2026-12-25-documents-and-the-checked-commit.md): #2393 replayed all 415 cacheable
-      tasks of a local check and the proofs. Nine documents-only pull requests each ran six to eight laws again.
+      tasks of a local check and the proofs. Nine documents-only pull requests replayed 221 tasks. The 57 that ran again
+      each read a changed file.
 - [x] A push to main shows "0 cached" for the check job's tasks, and its results are what the next pull request
       replays.
 - [x] `test:slow` replays on CI when the app's closure is unchanged.
 
 ## Decisions
 
+- [A documents-only pull request replays every cacheable task that reads none of the changed documents](decisions/2026-12-25-a-documents-only-pull-request-replays-what-reads-no-changed-document.md)
 - [ci-speed's shared cache (step 9) moves to a goal of its own](../../explorations/ideal-architecture/decisions/2026-11-29-ci-speed-step-9-moves-to-a-goal-of-its-own.md)
 - ci-speed's three "CI speed" entries in [DECISIONS.md](../../explorations/ideal-architecture/DECISIONS.md), which
   settled who writes to the cache and where its settings live.

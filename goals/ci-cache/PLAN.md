@@ -39,7 +39,8 @@ files it leaves alone, 24 of the 28 on #826 (run 47103556916). The numbers are i
 - Documents only: #826 replayed 24 of 28 cacheable laws. Four read the changed document.
   The [December 25 readings](history/2026-12-25-documents-and-the-checked-commit.md) cover nine more such pull
   requests, where every law that reads a changed document ran again, and the commit checked on a workstation, which
-  replayed. The box stays open for its documents-only half.
+  replayed. Benjamin [reworded the documents-only half](decisions/2026-12-25-a-documents-only-pull-request-replays-what-reads-no-changed-document.md) to what those
+  readings show, which lowers what the goal first asked for. The box is ticked.
 - Main's push: holds (47061159701, 47099154406 and 47102823921 each `local:rw,remote:rw`, 0 cached; the pull
   requests after them replay its hashes from `REMOTE`).
 - `test:slow`: holds (#735 and #739 replayed three; #828 five of eight).
