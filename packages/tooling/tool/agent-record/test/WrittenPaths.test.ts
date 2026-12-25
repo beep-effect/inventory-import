@@ -205,7 +205,13 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
         "cat ~/clients/a*/a.md",
         "cat ~/sites/*me-*/a.md",
         "cat ~/$x/acme/a.md",
-        "ls sites/acme-one"
+        "ls sites/acme-one",
+        'for c in acme zenith; do cat "$ROOT/clients/$c/a.md"; done',
+        "node -e 'for (const c of [\"acme\"]) read(`${root}/clients/${c}/a.md`)'",
+        `python -c 'for c in ["acme"]: open(f"{root}/clients/{c}/a.md")'`,
+        "cat ~/clients/${CLIENT:-acme}/a.md",
+        "gh api x -F body=@clients/acme/a.md",
+        "cat $ROOT/clients/a*/a.md"
       ]
       deepStrictEqual(
         A.filter(unclear, (command) => !isUnclear(command)),
@@ -244,7 +250,10 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
         "ls ~/sites && sed -E 's/a?+$//' a.txt",
         "ls ~/sites/*src/ ~/sites/*.json",
         `bun add "@clients/acme" "@sites/acme-ui"`,
-        "bun add @sites/acme-ui && bun run build"
+        "bun add @sites/acme-ui && bun run build",
+        "bun run build --filter=@sites/acme-ui",
+        "echo acme; cat $ROOT/$c/a.md",
+        "cat $ROOT/a*/a.md"
       ]
       deepStrictEqual(A.filter(clear, isUnclear), [])
       const neighbour = inInput({ value: { command: `cat "${home}/clients/acme two/a.md"` }, from: work })

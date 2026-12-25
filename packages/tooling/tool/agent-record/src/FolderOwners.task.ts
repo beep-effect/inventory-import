@@ -271,11 +271,15 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
     return repositoryAt(at).pipe(
       Effect.flatMap((repository) => (O.isSome(repository) ? Effect.succeed({ repository, unread: [] }) : further)),
       // Only a folder that is shut can hide a repository, and only the person's own ones are asked about: a path that a
-      // text seemed to name can lead anywhere on the machine. All that is in it is shut too, and named once.
+      // text seemed to name can lead anywhere on the machine. All that is in it is shut too, and named once. One inside a
+      // repository counts as that repository's, as the data folder of a local database does.
       Effect.catchReason("PlatformError", "PermissionDenied", () =>
         Effect.map(further, ({ repository, unread }) => ({
           repository,
-          unread: Str.startsWith(`${input.home}/`)(at) && A.isReadonlyArrayEmpty(unread) ? [at] : unread
+          unread:
+            O.isNone(repository) && Str.startsWith(`${input.home}/`)(at) && A.isReadonlyArrayEmpty(unread)
+              ? [at]
+              : unread
         }))
       ),
       Effect.catch(() => further),
@@ -352,15 +356,36 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
    * The folder of the repository that keeps this one's settings, when they stand elsewhere: a linked worktree and a
    * submodule have a file with their address in the place of the settings, or a link.
    */
-  const keeperOf = Effect.fnUntraced(function* ({ settings, folder }: Repository): Effect.fn.Return<O.Option<string>> {
+  const keeperOf = Effect.fnUntraced(function* ({
+    settings,
+    folder
+  }: Repository): Effect.fn.Return<O.Option<{ readonly at: string; readonly isWorktrees: boolean }>> {
     const { real } = yield* leadsOf(settings)
     const written = yield* fs.readFileString(real).pipe(Effect.option)
     const kept = written.pipe(
       O.flatMapNullishOr((text) => /^gitdir:\s*(.+?)\s*$/m.exec(text)?.[1]),
       O.match({ onNone: () => real, onSome: (to) => path.resolve(path.dirname(real), to) })
     )
-    const keeper = pipe(kept, Str.replace(/\/worktrees\/[^/]+$/, ""), Str.replace(/\/\.git$/, ""))
-    return O.liftPredicate((one: string) => one !== folder && one !== settings)(keeper)
+    const worktree = /\/worktrees\/[^/]+$/
+    const at = pipe(kept, Str.replace(worktree, ""), Str.replace(/\/\.git$/, ""))
+    return at === folder || at === settings ? O.none() : O.some({ at, isWorktrees: worktree.test(kept) })
+  })
+
+  /**
+   * The repository that holds the remotes of this one. A linked worktree has none of its own, so when its entry in the
+   * repository that keeps it is gone, and git no longer reads it, that repository still tells them.
+   */
+  const holderOf = Effect.fnUntraced(function* ({
+    repository,
+    keeper
+  }: {
+    readonly repository: Repository
+    readonly keeper: Effect.Success<ReturnType<typeof keeperOf>>
+  }): Effect.fn.Return<Repository, never, ChildProcessSpawner.ChildProcessSpawner> {
+    if (O.isNone(keeper) || !keeper.value.isWorktrees) return repository
+    if (O.isSome(yield* Cache.get(remotes, repository.settings))) return repository
+    const kept = yield* repositoryAt(keeper.value.at).pipe(Effect.orElseSucceed(() => O.none<Repository>()))
+    return O.getOrElse(kept, () => repository)
   })
 
   /** Whose a repository is: by its remotes, by the one that keeps its settings, and a client's by the ones around it. */
@@ -371,10 +396,10 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
     if (HashSet.has(met, repository.settings)) return nobody
     const further = HashSet.add(met, repository.settings)
     const keeper = yield* keeperOf(repository)
-    const own = yield* byRemotes({ ...repository, met })
+    const own = yield* byRemotes({ ...(yield* holderOf({ repository, keeper })), met })
     const kept = yield* O.match(keeper, {
       onNone: () => Effect.succeed(nobody),
-      onSome: (at) => ofPlace({ at, met: further })
+      onSome: ({ at }) => ofPlace({ at, met: further })
     })
     const outer = path.dirname(repository.folder)
     const { owners, unread } = outer === repository.folder ? nobody : yield* ownersAt({ at: outer, met: further })

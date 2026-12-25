@@ -113,14 +113,18 @@ const lettersIn = (written: string): number => Str.replace(/[^\p{L}\p{N}]+/gu, "
  * is, as in a search, so it shows nothing about one.
  */
 const isAnything = (written: string): boolean => isOpen.test(written) && lettersIn(written) === 0
-/** A package's name with its scope, as `@acme/site` is. It is a word of a program and no folder. */
-const scopedPackage = /(?<![^\s"'`(=:,[{])@[\w.-]+\/[\w./-]+/g
+/**
+ * A package's name with its scope, as `@acme/site` is. It is a word of a program and no folder. A longer one with a
+ * file's ending behind `=`, as in `body=@acme/site/a.md`, is how a program is given a file.
+ */
+const scopedPackage = /(?<![^\s"'`(=:,[{])(?!(?<==)@[\w.-]+\/[\w./-]+\/[\w-]+\.\w)@[\w.-]+\/[\w./-]+/g
 /** `'s` behind a name, as in "acme's folder". Before a slash it is a part of the name. */
 const possessive = /(?<=[\p{L}\p{N}]["'`”]?)['’]s(?![\p{L}\p{N}/])/gu
 const beginsWithLetters = /^[^$*?]*[\p{L}\p{N}]/u
 
 const oneOfSeveral = /^(.*)\{([^{}]*,[^{}]*)\}(.*)$/
-const between = /[\s=:,;|&<>(){}[\]@*?$#!\\“”‘’«»…—]+/
+/** What ends a word. `:-` stands before the value that a variable has by default. */
+const between = /(?::-|[\s=:,;|&<>(){}[\]@*?$#!\\“”‘’«»…—])+/
 /** What ends a word whose wildcards and variables are still looked at. */
 const aroundPattern = /[=:,;|&<>(){}[\]@#!\\“”‘’«»…—]+/
 const endOfSentence = /(?<=[\p{L}\p{N}])[.,:;!?]+$/u
@@ -249,7 +253,9 @@ export const makeWrittenPaths = (input: {
               "u"
             )
           ),
-      withParent: end(`${path.basename(parent)} ${lastOf(folder)}`)
+      withParent: end(`${path.basename(parent)} ${lastOf(folder)}`),
+      /** The folder around it with a name behind it that is not known: `clients/$name`, or `clients/{name}` in Python. */
+      leftOpen: new globalThis.RegExp(`(?<![\\p{L}\\p{N}._-])${Regex.escape(path.basename(parent))}/[$*?{]`, "u")
     }
   })
 
@@ -380,7 +386,7 @@ export const makeWrittenPaths = (input: {
 
   /**
    * Whether names can be the end of a path to a client's folder, or lead on into it. What stands before them is not
-   * known, so each has to spell out two letters, and the beginning of a name is told by how a word begins.
+   * known, so the first has to spell out two letters, and the beginning of a name is told by how a word begins.
    */
   const canEndIn =
     ({ segments, isStarred }: (typeof clients)[number]) =>
@@ -390,7 +396,7 @@ export const makeWrittenPaths = (input: {
         return (
           isTold &&
           A.every(A.zip(A.take(names, length), A.takeRight(segments, length)), ([written, name], at) =>
-            canBe({ written, name, isBeginning: isStarred && at === length - 1, least: 2 })
+            canBe({ written, name, isBeginning: isStarred && at === length - 1, least: at === 0 ? 2 : 1 })
           )
         )
       })
@@ -464,8 +470,9 @@ export const makeWrittenPaths = (input: {
     )
     return A.some(
       clients,
-      ({ parent, name, withParent }) =>
-        Str.includes(withParent)(words) || ((input.isLost || HashSet.has(near, parent)) && Str.includes(name)(words))
+      ({ parent, name, withParent, leftOpen }) =>
+        Str.includes(withParent)(words) ||
+        (Str.includes(name)(words) && (input.isLost || HashSet.has(near, parent) || leftOpen.test(input.text)))
     )
   }
 

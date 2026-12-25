@@ -1029,6 +1029,66 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
   )
 
   it.effect(
+    "takes a folder that is shut inside a repository for that repository's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { root, projects, plant, clone } = yield* makePlaces()
+      const shut = path.join(root, "own/data")
+      yield* clone({ folder: "own", remote: "git@git.example:x/own.git" })
+      yield* fs.makeDirectory(path.join(shut, "a"), { recursive: true })
+      yield* plant({ file: "-a/one.jsonl", records: [{ type: "user", cwd: path.join(shut, "a") }] })
+      const owners = OwnerList.make({ listed: [{ owner: MineOwner.make({}), remotes: ["git.example/x/own"] }] })
+      const { parts, unreadRepositories } = yield* Effect.acquireUseRelease(
+        fs.chmod(shut, 0),
+        () => readClaudeParts({ projects: [projects], list: owners, home: root }),
+        () => Effect.ignore(fs.chmod(shut, 0o700))
+      )
+      deepStrictEqual(
+        A.map(placeThreads(parts), ({ placement }) => placement.rule),
+        ["OwnFolder"]
+      )
+      deepStrictEqual(unreadRepositories, 0)
+    })
+  )
+
+  it.effect(
+    "reads the remotes of a worktree whose entry is gone from the repository that keeps it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { root, plant, clone, placed } = yield* makePlaces()
+      yield* clone({ folder: "own", remote: "git@git.example:x/own.git" })
+      yield* clone({ folder: "site", remote: "git@git.example:x/acme-site.git" })
+      yield* Effect.forEach(
+        ["own", "site", "gone"],
+        Effect.fnUntraced(function* (keeper): Effect.fn.Return<void, Fails, Needs> {
+          const left = path.join(root, `left-${keeper}`)
+          yield* fs.makeDirectory(left)
+          yield* fs.writeFileString(
+            path.join(left, ".git"),
+            `gitdir: ${path.join(root, keeper, ".git/worktrees/left")}`
+          )
+          yield* plant({ file: `-a/${keeper}.jsonl`, records: [{ type: "user", cwd: left }] })
+        }),
+        { concurrency: 1, discard: true }
+      )
+      const owners = OwnerList.make({
+        listed: [
+          { owner: MineOwner.make({}), folders: [root], remotes: ["git.example/x/own"] },
+          { owner: ClientOwner.make({ name: acme }), remotes: ["git.example/x/acme-site"] }
+        ]
+      })
+      const found = yield* placed(owners)
+      deepStrictEqual(found, [
+        ["gone", "private", "PartUnread"],
+        ["own", "mine", "OwnFolder"],
+        ["site", "client-acme", "ClientFiles"]
+      ])
+    })
+  )
+
+  it.effect(
     "counts a repository that git cannot read, though the folder around it is the person's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
