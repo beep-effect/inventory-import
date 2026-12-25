@@ -51,9 +51,10 @@ transcripts name the other session. Two kinds do not:
   minutes before to five seconds after the thread opened with it. T3 Code's own name for that session, once found, also
   finds the starters of the others that carry it. Neither way is followed where the messages under one name contradict
   each other, or where two names would stand for one session. No other thread may have begun with the same words in that
-  time, unless T3 Code gives both the same sender, or names the sender of this one and left the other without a mark.
-  Where it left this one without a mark, a person may have sent the same one, so the words must also be 40 characters or
-  more. The report says how many follow their starter, for how many none was found and for how many it is uncertain.
+  time, unless T3 Code gives both the same sender, or names the sender of this one and would have marked the other had an
+  agent sent it. Where it left this one without a mark, a person may have sent the same one, so the words must also be 40
+  characters or more. The report says how many follow their starter, for how many none was found and for how many it is
+  uncertain.
 
 These are to sort, because the transcripts alone cannot settle them, unless they or a session they are joined to ran in a
 client's folder or opened a client's file:
@@ -107,8 +108,8 @@ With no client's file, a thread is kept private until it is sorted for any of th
 
 - The session that started it is not known. This is also so where its transcripts begin with different messages and one of
   them has no time, because nobody can say which came first.
-- One half of it is missing: a copy or a continuation whose source was not found, a file that begins where a longer
-  conversation was compacted, or a sub-agent's file whose session is gone or holds no message.
+- One half of it is missing: a copy or a continuation whose source was not found, or a file that begins where a longer
+  conversation was compacted or that a sub-agent wrote, when the session it belongs to is gone or holds no message.
 - It asked a shared server, or a connector known by a number.
 - A tool was given what may be a client's folder, in a way that cannot be resolved: a wildcard or a variable
   beside some letters of its name, a bare name, or a name used after a change to a folder that is not known.

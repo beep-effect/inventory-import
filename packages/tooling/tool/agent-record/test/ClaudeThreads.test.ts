@@ -1469,10 +1469,19 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       // The session's own transcript holds no message, so only its sub-agent shows anything.
       yield* plant({ file: "-a/empty.jsonl", records: [{ type: "file-history-snapshot" }] })
       yield* plant({ file: "-a/empty/subagents/agent-1.jsonl", records: [typed({ says: "go" })] })
+      // The same for a sub-agent's file beside such a transcript, and for a later half that names one as its source.
+      yield* plant({ file: "-a/bare.jsonl", records: [{ type: "file-history-snapshot" }] })
+      const aside = { ...typed({ says: "go" }), isSidechain: true, sessionId: "bare" }
+      yield* plant({ file: "-a/agent-2.jsonl", records: [aside] })
+      yield* plant({ file: "-a/first.jsonl", records: [{ type: "file-history-snapshot" }] })
+      const goesOn = { ...typed({ says: "go", ...at("02") }), forkedFrom: { sessionId: "first" } }
+      yield* plant({ file: "-b/second.jsonl", records: [markOf("lost"), goesOn] })
       const found = yield* placed(list)
       deepStrictEqual(found, [
+        ["agent-2+bare", "private", "HalfMissing"],
         ["cut", "private", "HalfMissing"],
         ["empty", "private", "HalfMissing"],
+        ["first+second", "private", "HalfMissing"],
         ["half", "private", "HalfMissing"],
         ["noticed", "private", "StarterUnknown"]
       ])
@@ -1485,7 +1494,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const { plant, placed } = yield* makePlaces()
       const sent = `[T3 Code: the agent in T3 thread "t-1" sent this message, not the user.] Look at the index`
       const timed = { timestamp: "2031-01-01T01:00:00Z" }
-      const mark = { type: "system", subtype: "compact_boundary", cwd: work, uuid: "gone" }
+      const markOf = (uuid: string) => ({ type: "system", subtype: "compact_boundary", cwd: work, uuid })
       yield* plant({ file: "-a/mixed.jsonl", records: [typed({ says: "go", ...timed })] })
       yield* plant({ file: "-b/mixed.jsonl", records: [typed({ says: sent })] })
       yield* plant({ file: "-a/bare.jsonl", records: [typed({ says: "go" })] })
@@ -1494,15 +1503,23 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* plant({ file: "-a/copied.jsonl", records: [typed({ says: "go", ...timed })] })
       yield* plant({ file: "-b/copied.jsonl", records: [typed({ says: "go" })] })
       // Nothing shows that the message is older than the half.
-      yield* plant({ file: "-a/half.jsonl", records: [{ ...mark, ...timed }, typed({ says: "go", ...timed })] })
+      yield* plant({
+        file: "-a/half.jsonl",
+        records: [{ ...markOf("one"), ...timed }, typed({ says: "go", ...timed })]
+      })
       yield* plant({ file: "-b/half.jsonl", records: [typed({ says: sent })] })
       // Neither has a time, and then the message counts as the beginning.
-      yield* plant({ file: "-a/untimed.jsonl", records: [mark, typed({ says: "go" })] })
+      yield* plant({ file: "-a/untimed.jsonl", records: [markOf("other"), typed({ says: "go" })] })
       yield* plant({ file: "-b/untimed.jsonl", records: [typed({ says: sent })] })
+      // The transcript with the message holds the mark that the half begins at, so the message is older.
+      const held = { ...markOf("held"), ...timed }
+      yield* plant({ file: "-a/followed.jsonl", records: [held, typed({ says: "go", ...timed })] })
+      yield* plant({ file: "-b/followed.jsonl", records: [typed({ says: sent }), held] })
       const found = yield* placed(list)
       deepStrictEqual(found, [
         ["bare", "private", "StarterUnknown"],
         ["copied", "mine", "OwnFolder"],
+        ["followed", "private", "StarterUnknown"],
         ["half", "private", "HalfMissing"],
         ["mixed", "private", "StarterUnknown"],
         ["untimed", "private", "StarterUnknown"]

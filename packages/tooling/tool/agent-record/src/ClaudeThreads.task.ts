@@ -171,6 +171,37 @@ const areUnordered = (beginnings: ReadonlyArray<Beginning>): boolean => {
   )
 }
 
+/**
+ * A session's own transcripts without each later half that follows another of them. That one holds the mark which the
+ * half begins at and what came before it, so it is older, whatever their times say.
+ */
+const withoutFollowers = <File extends { readonly got: O.Option<FileRead> }>(
+  mains: ReadonlyArray<File>
+): ReadonlyArray<File> => {
+  const originals = HashSet.fromIterable(
+    A.flatMap(mains, (one) => {
+      const first = compactionOf(one)
+      return A.filter(shownOf(one).compactions, (mark) => !O.contains(first, mark))
+    })
+  )
+  return A.filter(mains, (one) => !O.exists(compactionOf(one), (mark) => HashSet.has(originals, mark)))
+}
+
+/** The sessions whose own transcripts were all read and hold no message and no compaction. */
+const silentAmong = (
+  files: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
+): HashSet.HashSet<string> => {
+  const isSilent = ({ got }: { readonly got: O.Option<FileRead> }) =>
+    O.exists(got, ({ beginning }) => O.isNone(beginning))
+  return pipe(
+    A.filter(files, ({ isMain }) => isMain),
+    A.groupBy(({ session }) => session),
+    R.filter((mains) => A.every(mains, isSilent)),
+    R.keys,
+    HashSet.fromIterable
+  )
+}
+
 /** Whether only its sub-agents' files show anything of a session. Nobody knows what started those. */
 const isLeftToChildren = (own: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>): boolean =>
   A.some(own, ({ isMain }) => !isMain) && !A.some(own, (one) => one.isMain && canBegin(one))
@@ -364,14 +395,16 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       HashMap.get(mark),
       O.getOrElse(() => A.empty<Holder>())
     )
+  const silent = silentAmong(read)
   const sessions = A.map(R.toEntries(A.groupBy(read, ({ session }) => session)), ([session, own]) => {
     const all = Shown.sum(A.map(own, shownOf))
     const sources = A.filter(all.sameThreadAs, (source) => source !== session)
     const goesOnIn = A.filter(all.goesOnIn, (later) => later !== session)
     // A session can have a transcript in two folders, and one of them may hold what the other leaves out.
     const mains = A.filter(own, ({ isMain }) => isMain)
-    const isHalf = beginsHalfway(mains)
-    const beginnings = beginningsOf(mains)
+    const starts = withoutFollowers(mains)
+    const isHalf = beginsHalfway(starts)
+    const beginnings = beginningsOf(starts)
     const needsSource = isHalf || isLeftToChildren(own)
     const marked = A.filter(
       A.map(A.flatMap(all.compactions, holding), (holder) => holder.session),
@@ -395,8 +428,8 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       hasSource,
       beginning: A.head(beginnings),
       isUnordered: areUnordered(beginnings),
-      // Where the thread went on says nothing about what came before.
-      isSourceMissing: needsSource && !hasSource
+      // Where the thread went on says nothing about what came before, and neither does a source that holds nothing.
+      isSourceMissing: needsSource && !hasFirstHalf && A.every(sources, (source) => HashSet.has(silent, source))
     }
   })
 

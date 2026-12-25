@@ -163,14 +163,18 @@ interface Candidate extends Omit<SessionStart, "opening" | "told"> {
 const opensWith = ({ read, told }: { readonly read: OpeningRead; readonly told: string }): boolean =>
   told === read.words || (read.isMarked && Str.startsWith(`${told}${personSays}`)(read.words))
 
-/** What the threads gave a tool at the time that a thread can have opened with. */
+/**
+ * What the threads gave a tool that a thread can have opened with at that time. One whose first message has no time can
+ * have opened with any of the same words.
+ */
 const heardFrom =
   (tellings: ReadonlyArray<Telling>) =>
   (read: OpeningRead): ReadonlyArray<Telling> =>
     A.filter(
       isFirst(read) ? tellings : [],
       ({ words: told, minimum, maximum }) =>
-        O.exists(read.at, DateTime.between({ minimum, maximum })) && opensWith({ read, told })
+        O.match(read.at, { onNone: () => true, onSome: DateTime.between({ minimum, maximum }) }) &&
+        opensWith({ read, told })
     )
 
 /** A thread that may have begun with a message given to a tool. */
@@ -178,7 +182,8 @@ interface Claimant {
   readonly claim: string
   readonly thread: string
   readonly name: O.Option<string>
-  readonly isMarked: boolean
+  /** Whether T3 Code marked it, or is known to leave one like it without a mark. A person can have sent any other. */
+  readonly isStarted: boolean
 }
 
 /** The threads that may have begun with each message given to a tool, and what T3 Code says there of the sender. */
@@ -189,7 +194,7 @@ const claimantsOf = (sessions: ReadonlyArray<Candidate>): Readonly<Record<string
         claim,
         thread,
         name: O.flatMap(opening, (read) => read.thread),
-        isMarked: O.exists(opening, ({ isMarked }) => isMarked)
+        isStarted: O.exists(opening, ({ kind }) => OpeningKind.is.Started(kind))
       }))
     ),
     A.groupBy(({ claim }) => claim)
@@ -198,19 +203,20 @@ const claimantsOf = (sessions: ReadonlyArray<Candidate>): Readonly<Record<string
 /**
  * Whether a match of words is enough to follow a starter. Each message given to a tool started only one thread, so no
  * other thread may have begun with it. Where T3 Code names the sender, one that carries the same name may, because it
- * has the same starter, and so may one that T3 Code did not mark, because a person can have sent that. Where it did not
- * mark the message itself, the words must be long, and T3 Code must be known to leave such a message without a mark.
+ * has the same starter, and so may one that T3 Code would have marked, because a person can have sent that. Where it did
+ * not mark the message itself, the words must be long, and T3 Code must be known to leave such a message without a mark.
+ * Without a time, nobody knows which of the same messages it was.
  */
 const followsWords = (sessions: ReadonlyArray<Candidate>): ((one: Candidate) => boolean) => {
   const claimants = claimantsOf(sessions)
   const isContested = ({ thread, opening, claims }: Candidate): boolean => {
     const own = O.flatMap(opening, (read) => read.thread)
     const isRival = (other: Claimant): boolean =>
-      other.thread !== thread && !O.exists(own, (name) => !other.isMarked || O.contains(other.name, name))
+      other.thread !== thread && !O.exists(own, (name) => !other.isStarted || O.contains(other.name, name))
     return A.some(claims, (claim) => O.exists(R.get(claimants, claim), A.some(isRival)))
   }
-  const isPlainEnough = ({ kind, words, isMarked }: OpeningRead): boolean =>
-    isMarked || (OpeningKind.is.Started(kind) && words.length >= longEnough)
+  const isPlainEnough = ({ kind, words, at, isMarked }: OpeningRead): boolean =>
+    O.isSome(at) && (isMarked || (OpeningKind.is.Started(kind) && words.length >= longEnough))
   return (one) => O.exists(one.opening, isPlainEnough) && !isContested(one)
 }
 
@@ -223,12 +229,12 @@ const naming = (input: { readonly sessions: ReadonlyArray<Candidate>; readonly a
   pipe(
     input.sessions,
     A.filterMap(
-      Filter.fromPredicateOption(({ opening, thread, candidates }) =>
+      Filter.fromPredicateOption((one) =>
         pipe(
-          opening,
+          one.opening,
           O.filter((read) => isFirst(read) === input.areFirst),
           O.flatMap((read) => read.thread),
-          O.map((name) => ({ name, thread, candidates }))
+          O.map((name) => ({ name, one }))
         )
       )
     ),
@@ -264,9 +270,12 @@ const meaningOf = (input: {
 
 /**
  * Which thread each name of T3 Code stands for. Every thread that it started tells who may have sent its first message,
- * and only the starter is among them each time. A session that goes on from it is another part of the same thread, so a
- * message that such a part may have sent does not tell where the thread began. A name that contradicts itself, or two
- * names for one thread, show that a match was wrong, so none of them is followed.
+ * and only the starter is among them each time. A name that contradicts itself, or two names for one thread, show that a
+ * match was wrong, so none of them is followed.
+ *
+ * A message that another thread may have begun with teaches no name. A session that goes on from the thread is another
+ * part of it, so one that such a part may have sent does not tell where the thread began either. Both can still show that
+ * a name learnt from another message is wrong.
  */
 const namedThreads = (input: {
   readonly sessions: ReadonlyArray<Candidate>
@@ -277,23 +286,35 @@ const namedThreads = (input: {
   const begunIn = threadsWith(sessions)(({ opening }) => O.exists(opening, isFirst))
   const later = naming({ sessions, areFirst: false })
   const meanings = A.filterMap(
-    R.toEntries(naming({ sessions: A.filter(sessions, isTrusted), areFirst: true })),
+    R.toEntries(naming({ sessions, areFirst: true })),
     Filter.fromPredicateOption(([name, started]) => {
       const parts = pipe(
         O.getOrElse(R.get(later, name), () => []),
-        A.map(({ thread }) => thread),
+        A.map(({ one }) => one.thread),
         A.filter((thread) => !HashSet.has(begunIn, thread)),
         HashSet.fromIterable
       )
-      const senders = A.filter(
-        A.map(started, ({ candidates }) => candidates),
-        (some) => some.pipe(HashSet.intersection(parts), HashSet.isEmpty)
+      const teachers = A.filter(
+        started,
+        ({ one }) => isTrusted(one) && one.candidates.pipe(HashSet.intersection(parts), HashSet.isEmpty)
       )
-      return meaningOf({ name, senders })
+      const taught = meaningOf({ name, senders: A.map(teachers, ({ one }) => one.candidates) })
+      const senders = A.map(started, ({ one }) => HashSet.difference(one.candidates, parts))
+      return O.map(meaningOf({ name, senders }), ({ thread }) => ({
+        name,
+        thread,
+        isTaught: O.exists(taught, (one) => O.isSome(one.thread))
+      }))
     })
   )
   const isNamedOnce = (thread: string): boolean => A.countBy(meanings, (one) => O.contains(one.thread, thread)) === 1
-  return HashMap.fromIterable(A.map(meanings, ({ name, thread }) => [name, O.filter(thread, isNamedOnce)] as const))
+  const judged = A.map(meanings, ({ name, thread, isTaught }) => ({
+    name,
+    thread: O.filter(thread, isNamedOnce),
+    isTaught
+  }))
+  const known = A.filter(judged, ({ thread, isTaught }) => isTaught || O.isNone(thread))
+  return HashMap.fromIterable(A.map(known, ({ name, thread }) => [name, thread] as const))
 }
 
 /**
@@ -372,9 +393,11 @@ const begun = (input: {
  * A session is started by the one thread that gave a tool its first message, from ten minutes before to five seconds
  * after the session opened with it. Threads found in this way also teach which thread a name of T3 Code stands for, and
  * that name finds the starter of the others. Neither way is followed where the messages under one name contradict each
- * other, or where two names would stand for one session. A session that names its starter itself is left as it is, and so
- * is a copy or a later half, where a session of the same thread shows how it began. One that opens with a hand-over is
- * always half of a thread, and one that opens with a move is joined by the name in it, or doubted.
+ * other, or where two names would stand for one session, and any message under a name counts for that.
+ *
+ * A session that names its starter itself is left as it is, and so is a copy or a later half, where a session of the same
+ * thread shows how it began. One that opens with a hand-over is always half of a thread, and one that opens with a move is
+ * joined by the name in it, or doubted.
  *
  * **Gotchas**
  *

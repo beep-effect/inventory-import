@@ -197,7 +197,7 @@ describe("which thread started another", () => {
       [
         { found: 1, unknown: 0, uncertain: 0 },
         { found: 0, unknown: 0, uncertain: 2 },
-        { found: 1, unknown: 0, uncertain: 1 },
+        { found: 0, unknown: 0, uncertain: 2 },
         { found: 1, unknown: 0, uncertain: 0 },
         { found: 0, unknown: 1, uncertain: 0 },
         { found: 0, unknown: 1, uncertain: 0 }
@@ -212,14 +212,17 @@ describe("which thread started another", () => {
       session({ name: "a", says: `${mark} ${task}`, at: 3 }),
       session({ name: "b", says: `${mark} ${task}`, at: 300 })
     ]
-    const starts = [A.take(pairOf(byTool), 1), pairOf(byTool), pairOf(role), pairOf(sentBy("t-1"))]
+    // T3 Code would have marked the second, so a person sent it and no tool.
+    const besidePerson = [...A.take(pairOf(sentBy("t-1")), 1), session({ name: "own", says: task, at: 5 })]
+    const starts = [A.take(pairOf(byTool), 1), pairOf(byTool), pairOf(role), pairOf(sentBy("t-1")), besidePerson]
     deepStrictEqual(
       A.map(starts, (others) => linkThreads([lead, ...others]).starters),
       [
         { found: 1, unknown: 0, uncertain: 0 },
         { found: 0, unknown: 0, uncertain: 2 },
         { found: 0, unknown: 0, uncertain: 2 },
-        { found: 2, unknown: 0, uncertain: 0 }
+        { found: 2, unknown: 0, uncertain: 0 },
+        { found: 1, unknown: 0, uncertain: 1 }
       ]
     )
   })
@@ -241,17 +244,49 @@ describe("which thread started another", () => {
         ["rival", [], [], ["StarterUnknown"]]
       ])
     )
-    // Another message under the name still tells which thread it stands for.
-    const told = session({ name: "first", says: "Go", tells: [{ words: other, at: 0 }] })
-    const child = session({ name: "child", says: `${sentBy("t-1")} ${other}`, at: 1 })
+    // One without a time may have begun with it too.
+    const untimed = { words: `${byTool} ${task}`, at: O.none(), isInT3: true }
     deepStrictEqual(
-      A.drop(linked(told, second, child, waited, session({ name: "rival", says: `${byTool} ${task}`, at: 503 })), 2),
+      A.drop(linked(first, second, waited, next, { ...session({ name: "rival" }), opening: O.some(untimed) }), 2),
       [
-        ["child", [], ["first"], []],
-        ["waited", [], ["first"], []],
+        ["waited", [], [], ["StarterUnknown"]],
+        ["next", [], [], ["StarterUnknown"]],
         ["rival", [], [], ["StarterUnknown"]]
       ]
     )
+  })
+
+  it("follows a name that another message teaches, unless one that teaches nothing shows that it is wrong", () => {
+    const byTool = "[T3 Code: this message came through T3 Code's tools, not from the user typing in this chat.]"
+    const tells = [
+      { words: other, at: 0 },
+      { words: task, at: 0 }
+    ]
+    const first = session({ name: "first", says: "Go", tells })
+    const second = session({ name: "second", says: "Go on", tells: [{ words: task, at: 500 }] })
+    const child = session({ name: "child", says: `${sentBy("t-1")} ${other}`, at: 1 })
+    const rival = session({ name: "rival", says: `${byTool} ${task}`, at: 503 })
+    const sentAt = (at: number) => session({ name: "waited", says: `${sentBy("t-1")} ${task}`, at })
+    // Either can have sent it, and the name tells which.
+    deepStrictEqual(A.drop(linked(first, second, child, sentAt(550), rival), 2), [
+      ["child", [], ["first"], []],
+      ["waited", [], ["first"], []],
+      ["rival", [], [], ["StarterUnknown"]]
+    ])
+    // Only the second can have, so the name does not stand for the first.
+    deepStrictEqual(A.drop(linked(first, second, child, sentAt(700), rival), 2), [
+      ["child", [], [], ["StarterUnknown"]],
+      ["waited", [], [], ["StarterUnknown"]],
+      ["rival", [], [], ["StarterUnknown"]]
+    ])
+    // The first would have two names.
+    const renamed = session({ name: "renamed", says: `${sentBy("t-2")} ${task}`, at: 1 })
+    const near = session({ name: "rival", says: `${byTool} ${task}`, at: 3 })
+    deepStrictEqual(A.drop(linked(first, child, renamed, near), 1), [
+      ["child", [], [], ["StarterUnknown"]],
+      ["renamed", [], [], ["StarterUnknown"]],
+      ["rival", [], [], ["StarterUnknown"]]
+    ])
   })
 
   it("looks for the whole message, and lets only the words that T3 Code sets apart as a person's follow it", () => {
@@ -491,6 +526,19 @@ describe("which thread another one goes on from", () => {
     // A thread that went on in a new folder is known by two sessions, and the name is that of a part all the same.
     const goneOn = session({ name: "moved", says: `${sentBy("t:1")} ${moved}`, at: 700, sameThreadAs: ["later"] })
     deepStrictEqual(A.drop(linked(stranger, later, { ...goneOn, hasSource: true }, last), 3), [
+      ["last", [], [], ["StarterUnknown"]]
+    ])
+  })
+
+  it("follows no name where a message that a later part may have sent shows that it is wrong", () => {
+    const one = session({ name: "one", says: "Go", tells: [{ words: task, at: 600 }] })
+    const two = session({ name: "two", says: "Go on", tells: [{ words: other, at: 2000 }] })
+    const later = session({ name: "later", says: handedOver, at: 2050, tells: [{ words: other, at: 2100 }] })
+    const taught = session({ name: "taught", says: `${sentBy("t:1")} ${task}`, at: 605 })
+    const last = session({ name: "last", says: `${sentBy("t:1")} ${other}`, at: 2101 })
+    deepStrictEqual(A.drop(linked(one, two, later, taught, last), 2), [
+      ["later", [], [], ["HalfMissing"]],
+      ["taught", [], [], ["StarterUnknown"]],
       ["last", [], [], ["StarterUnknown"]]
     ])
   })
