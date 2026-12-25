@@ -174,6 +174,10 @@ const unwritten = (view: ImportView): boolean => ImportStatus.is.Imported(view.s
 const nothingShown = <E>(read: AsyncResult.AsyncResult<O.Option<ResultAnswer>, E>): boolean =>
   AsyncResult.isSuccess(read) && O.isNone(read.value)
 
+/** Whether the page's last read of an import found it confirmed with no result of it yet. */
+const readUnwritten = (view: Atom.Type<ReturnType<typeof importViewOf>>): boolean =>
+  view.pipe(AsyncResult.value, O.exists(unwritten))
+
 /**
  * While today's tables hold no result of a confirmed import, its view is asked again after a short wait, each time it
  * answers so: a read of it writes a confirm whose own request ended before it had. The model is asked with it while it
@@ -198,7 +202,7 @@ const unwrittenAskedAgainOf = perKey((id: ImportId) =>
 /**
  * One import's Result as the step shows it: the model's answer when the model has the import, today's stored result
  * when it has none, and "Writing your items" while the model's wait ran out or neither holds the result of a confirmed
- * import yet. Any other failure is the read's failure.
+ * import yet, said from today's read alone until the model's first answer. Any other failure is the read's failure.
  *
  * @category constructors
  */
@@ -212,7 +216,8 @@ export const resultAnswerOf = perKey((id: ImportId) =>
     get.mount(writingAskedAgainOf(id))
     get.mount(unwrittenAskedAgainOf(id))
     const model = get(read)
-    if (timedOut(model)) {
+    // The model holds its first answer back while it writes, so the person is told of the write and not shown a skeleton.
+    if (timedOut(model) || (AsyncResult.isInitial(model) && readUnwritten(get(importViewOf(id))))) {
       return AsyncResult.success<ResultAnswer>(ResultAnswer.Writing({ confirmed: O.none() }), {
         waiting: model.waiting
       })

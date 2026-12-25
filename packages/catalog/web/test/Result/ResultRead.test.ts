@@ -201,4 +201,16 @@ describe("the Result step's read", () => {
       expect(second).toEqual(ResultAnswer.Stored({ result: O.some(stored) }))
     })
   )
+
+  it.effect(
+    "says the items are being written before the model's first answer, when today's read has no result of the confirm",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      // The model holds its answer back, as it does until its projection reaches the confirm.
+      const model = yield* resultModelWith({ counts: Effect.never, pages: [] })
+      const registry = yield* resultPage({ model, result: O.none() })
+      registry.mount(resultAnswerOf(importId))
+      const answer = yield* AtomRegistry.getResult(registry, resultAnswerOf(importId))
+      expect(answer).toEqual(ResultAnswer.Writing({ confirmed: O.none() }))
+    })
+  )
 })
