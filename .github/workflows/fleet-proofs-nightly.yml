@@ -221,8 +221,7 @@ jobs:
         # Each package by name; one without a `mutants` script is passed over. A package that fails stops none of the
         # packages after it. The flags after `--` are the runner's.
         run: >-
-          bunx turbo run mutants --force --continue=dependencies-successful --concurrency=1 --summarize
-          --log-order=stream
+          bunx turbo run mutants --force --continue=dependencies-successful --concurrency=1 --summarize --log-order=stream
           --filter=@inventory/catalog-contract --filter=@inventory/usage-contract
           --filter=@inventory/access-contract --filter=@inventory/review
           --filter=@inventory/knowledge-contract --filter=@inventory/knowledge-domain

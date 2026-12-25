@@ -1132,17 +1132,26 @@ layer(here)("the deploy workflow", (it) => {
       const restore = A.findFirst(job.steps, (step) => step.name === "Restore the relevance cache")
       const run = A.findFirst(job.steps, (step) => step.id === "weekly")
       const save = A.findFirst(job.steps, (step) => step.name === "Save the relevance cache")
+      const asked = {
+        path: "~/.cache/beep/ci-census\n~/.cache/beep/ci-relevance\n",
+        key: "ci-relevance-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.step }}",
+        "restore-keys": "ci-relevance-cache-${{ github.run_id }}-\nci-relevance-cache-\n"
+      }
       expect(O.map(restore, (step) => ({ id: step.id, uses: step.uses, with: step.with }))).toEqual(
+        O.some({ id: "restore", uses: "actions/cache/restore@v6", with: asked })
+      )
+      // The restore succeeds on a failed download too, as if there were no cache. The same question asked again, without
+      // the download, tells the two apart: an empty folder is read into and saved only when no cache is there.
+      const kept = A.findFirst(job.steps, (step) => step.id === "kept")
+      expect(O.map(kept, (step) => ({ if: step.if, uses: step.uses, with: step.with }))).toEqual(
         O.some({
-          id: "restore",
+          if: "${{ steps.restore.outcome == 'success' && steps.restore.outputs.cache-matched-key == '' }}",
           uses: "actions/cache/restore@v6",
-          with: {
-            path: "~/.cache/beep/ci-census\n~/.cache/beep/ci-relevance\n",
-            key: "ci-relevance-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.step }}",
-            "restore-keys": "ci-relevance-cache-${{ github.run_id }}-\nci-relevance-cache-\n"
-          }
+          with: { ...asked, "lookup-only": true }
         })
       )
+      const known =
+        "steps.restore.outcome == 'success' && (steps.restore.outputs.cache-matched-key != '' || (steps.kept.outcome == 'success' && steps.kept.outputs.cache-matched-key == ''))"
       expect(
         O.map(run, (step) => ({
           continueOnError: step["continue-on-error"],
@@ -1153,7 +1162,7 @@ layer(here)("the deploy workflow", (it) => {
       ).toEqual(
         O.some({
           continueOnError: true,
-          if: "${{ steps.restore.outcome == 'success' }}",
+          if: `\${{ ${known} }}`,
           run: "timeout --kill-after=5s 205s bun run beep ci relevance-weekly --within 180",
           xdg: ""
         })
@@ -1169,7 +1178,7 @@ layer(here)("the deploy workflow", (it) => {
         O.some({
           uses: "actions/cache/save@v6",
           continueOnError: true,
-          if: "${{ !cancelled() && steps.restore.outcome == 'success' }}",
+          if: `\${{ !cancelled() && ${known} }}`,
           with: {
             path: "~/.cache/beep/ci-census\n~/.cache/beep/ci-relevance\n",
             key: "ci-relevance-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.step }}"
