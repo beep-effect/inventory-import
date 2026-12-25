@@ -372,6 +372,49 @@ describe("the review's confirm", () => {
   )
 
   it.effect(
+    "refused because the import moved on, asks for the review again and shows its newer counts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const id = importNo(79)
+      const model = yield* modelWorld({ importId: id, table, owner, members: [owner] })
+      const member = yield* model.memberAs(owner)
+      const answered = yield* Ref.make({
+        press: PressPicture.make({ seen: 7, shown: "the digest at the press" }),
+        counts: { ready: 5, decision: 2 }
+      })
+      const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
+        Effect.zipWith(member.ImportReview(...args), Ref.get(answered), (read, { counts, press }) =>
+          Struct.assign(read, { press, progress: Struct.assign(read.progress, counts) })
+        )
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      t.registry.mount(importReviewOf(id))
+      const readNow = AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
+        Effect.orDie
+      )
+      const before = yield* readNow
+      expect([before.press.shown, before.progress.ready, before.progress.decision]).toEqual([
+        "the digest at the press",
+        5,
+        2
+      ])
+      t.press()
+      yield* settle
+      const first = yield* Effect.fromOption(A.head(t.confirms))
+      // A colleague's decision lands while the confirm is out: the server's digest is another one.
+      yield* Ref.set(answered, {
+        press: PressPicture.make({ seen: 8, shown: "the digest after it" }),
+        counts: { ready: 6, decision: 1 }
+      })
+      yield* Deferred.fail(
+        first.answer,
+        DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), revision: 11 })
+      )
+      yield* settle
+      const after = yield* readNow
+      expect([after.press.shown, after.progress.ready, after.progress.decision]).toEqual(["the digest after it", 6, 1])
+    })
+  )
+
+  it.effect(
     "refused at the revision it was pressed on, because a stored item changed, says the server's words and waits for nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const t = yield* world(importNo(64))
