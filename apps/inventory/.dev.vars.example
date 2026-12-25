@@ -1,8 +1,9 @@
 # Local settings and secrets for `bun run dev`. Copy to .dev.vars (git-ignored). The app runs without it: AI features
-# then say they are off and the app uses its non-AI path. `bun run dev` hands the site's Worker the settings below
-# (`localSettingNames` in packages/infra/src/StagePlan.rules.ts) and the sign-in secret, held in memory, and the model
-# Worker the OpenRouter key and the three AI_ settings; restart it after a change. Plain Vite
-# (`bun run --cwd apps/inventory dev`) reads the whole file.
+# then say they are off and the app uses its non-AI path. `bun run dev` reads the settings below (`localSettingNames`
+# in packages/infra/src/StagePlan.rules.ts) and the sign-in secret, and holds them in memory; restart it after a change.
+# Both Workers get the OpenRouter key, the three AI_ settings, the collector's address and headers, and the sign-in
+# secret. The model Worker alone gets the TypeSafe key and the Discord bot token; the site's Worker alone gets the rest.
+# Plain Vite (`bun run --cwd apps/inventory dev`) reads the whole file.
 #
 # Every variable here is read on the server through effect/Config (src/server/Settings.config.ts), from one ConfigProvider the
 # Worker builds from its environment. Secrets are read as redacted values: logged or printed they show "<redacted>".
@@ -20,7 +21,8 @@
 
 # Secret. An OpenRouter key (https://openrouter.ai/keys) for suggestions and table answers.
 OPENROUTER_API_KEY=
-# Secret. A TypeSafe key for scoring proposed fixes. The model Worker needs this binding to score.
+# Secret. A TypeSafe key for scoring proposed fixes. Only the model Worker is given it. Blank turns scoring off.
+# Filled in, local work under `bun run dev` makes real calls to TypeSafe, which may cost money.
 TYPESAFE_AI_API_KEY=
 # true or false (also yes/no, on/off, 1/0). Default true. false turns AI off even with a key set, to see the non-AI
 # path without removing the key.
@@ -33,7 +35,8 @@ TYPESAFE_AI_API_KEY=
 
 # --- Team channel -------------------------------------------------------------------------------------------------
 
-# Optional Discord bot token for team import notices. Blank disables delivery.
+# Secret. Optional Discord bot token for team import notices. Only the model Worker is given it. Blank disables delivery.
+# Filled in, an import confirmed or taken back under `bun run dev` posts to the real Discord channel saved in Settings.
 DISCORD_BOT_TOKEN=
 
 # --- Logs ---------------------------------------------------------------------------------------------------------

@@ -6,27 +6,33 @@
 
 import { expect, layer } from "@effect/vitest"
 import { assertDefined, assertFailure } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 
 import { localWorkerSettings } from "@beep/infra/InventoryLocal"
 
-const dotEnv = Layer.merge(
-  Path.layer,
-  FileSystem.layerNoop({
-    exists: () => Effect.succeed(true),
-    readFileString: () =>
-      Effect.succeed(
-        "OTEL_EXPORTER_OTLP_ENDPOINT=https://collector.example.test\nOTEL_EXPORTER_OTLP_HEADERS=authorization=synthetic"
-      )
-  })
-)
+/** A stand-in for the app's `.dev.vars`, so no test reads the real one. */
+const dotEnvOf = (lines: ReadonlyArray<string>) =>
+  Layer.merge(
+    Path.layer,
+    FileSystem.layerNoop({
+      exists: () => Effect.succeed(true),
+      readFileString: () => Effect.succeed(A.join(lines, "\n"))
+    })
+  )
+
+const dotEnv = dotEnvOf([
+  "OTEL_EXPORTER_OTLP_ENDPOINT=https://collector.example.test",
+  "OTEL_EXPORTER_OTLP_HEADERS=authorization=synthetic"
+])
 
 const configured = (port: string) =>
   Effect.provideService(
@@ -70,6 +76,29 @@ layer(dotEnv)("local Worker telemetry settings", (it) => {
         Result.mapError(invalid, (error) => error instanceof Config.ConfigError),
         true
       )
+    })
+  )
+})
+
+layer(
+  dotEnvOf([
+    "TYPESAFE_AI_API_KEY=synthetic-score-key",
+    "DISCORD_BOT_TOKEN=synthetic-channel-token",
+    "DISCORD_CLIENT_ID=synthetic-discord-id",
+    "DISCORD_CLIENT_SECRET=synthetic-discord-secret",
+    "OPENROUTER_API_KEY="
+  ])
+)("local scoring and Discord settings", (it) => {
+  it.effect(
+    "reads the scoring key, the bot token and Discord's credentials, and leaves out a blank setting",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Config.ConfigError, FileSystem.FileSystem | Path.Path> {
+      const settings = yield* configured("0")
+      expect(R.map(settings, Redacted.value)).toEqual({
+        TYPESAFE_AI_API_KEY: "synthetic-score-key",
+        DISCORD_BOT_TOKEN: "synthetic-channel-token",
+        DISCORD_CLIENT_ID: "synthetic-discord-id",
+        DISCORD_CLIENT_SECRET: "synthetic-discord-secret"
+      })
     })
   )
 })
