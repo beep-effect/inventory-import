@@ -1382,6 +1382,10 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* plant({ file: "-a/base.jsonl", records: [go, markOf("three")] })
       yield* plant({ file: "-a/two.jsonl", records: [markOf("three"), go] })
       yield* plant({ file: "-b/two.jsonl", records: [markOf("lost"), go] })
+      // Its second transcript follows the first, so only the first needs what another session holds.
+      yield* plant({ file: "-a/start.jsonl", records: [go, markOf("five")] })
+      yield* plant({ file: "-a/went.jsonl", records: [markOf("five"), go, markOf("six")] })
+      yield* plant({ file: "-b/went.jsonl", records: [markOf("six"), go] })
       // The marks of a sub-agent's file are its own.
       yield* plant({ file: "-a/aside.jsonl", records: [go] })
       yield* plant({ file: "-a/aside/subagents/agent-1.jsonl", records: [go, markOf("four")] })
@@ -1394,6 +1398,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
         ["first+next+third", "client-acme", "ClientFiles"],
         ["left+right", "private", "HalfMissing"],
         ["reader", "mine", "OwnFolder"],
+        ["start+went", "mine", "OwnFolder"],
         ["unmarked", "private", "HalfMissing"]
       ])
     })
@@ -1414,17 +1419,14 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* plant({ file: "-a/lead.jsonl", records: [typed({ says: "go" }), opened] })
       yield* plant({ file: "-a/lead/subagents/agent-1.jsonl", records: [asked] })
       yield* plant({ file: "-b/child.jsonl", records: [typed({ says, timestamp: "2031-01-01T00:00:04Z" })] })
-      // Nobody gave a tool its first message then, and T3 Code's name for the sender still finds the starter.
+      // Nobody gave a tool its first message then, and T3 Code's name for the sender finds no starter.
       yield* plant({ file: "-b/late.jsonl", records: [typed({ says, timestamp: "2031-01-02T00:00:00Z" })] })
-      const unknown = `[T3 Code: the agent in T3 thread "t-2" sent this message, not the user.]\n\n${task}`
-      yield* plant({ file: "-b/lost.jsonl", records: [typed({ says: unknown, timestamp: "2031-01-02T00:00:00Z" })] })
       yield* plant({ file: "-b/own.jsonl", records: [typed({ says: task, timestamp: "2031-01-02T00:00:00Z" })] })
       const found = yield* placed(list)
       deepStrictEqual(found, [
         ["child", "client-acme", "ClientFiles"],
-        ["late", "client-acme", "ClientFiles"],
+        ["late", "private", "StarterUnknown"],
         ["lead", "client-acme", "ClientFiles"],
-        ["lost", "private", "StarterUnknown"],
         ["own", "mine", "OwnFolder"]
       ])
     })

@@ -107,7 +107,7 @@ const ran = (cwd: string) => ({ type: "user", cwd, message: { content: "go" } })
 const startedBy = (id: string | null) => ({ type: "derived-from", sessions: [{ id, via: "launch" }] })
 const sizeOf = (files: number) => Str.padStart(12)(ByteSize.format(ByteSize.bytes(files * size)))
 const noStarters =
-  "Starters looked for by a thread's first message: 0 sessions follow theirs. For 0 it was not found, and for 0 it is uncertain, because several threads or a person may have sent the first message. Those are to sort unless a client's sign settles them."
+  "Starters looked for by a thread's first message: 0 sessions follow theirs. For 0 it was not found, and for 0 it is uncertain, because the same words may belong to another thread or to a person. Those are to sort unless a client's sign settles them."
 const legend =
   "Active: a line was added in the last twelve hours. As starter: the thread that started it changed where it is kept, or why."
 
@@ -257,7 +257,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
       )
       const printed = yield* run(["--projects", at("given")])
       deepStrictEqual(A.filter(printed, Str.startsWith("Starters looked for by a thread's first message")), [
-        "Starters looked for by a thread's first message: 2 sessions follow theirs. For 1 it was not found, and for 1 it is uncertain, because several threads or a person may have sent the first message. Those are to sort unless a client's sign settles them."
+        "Starters looked for by a thread's first message: 2 sessions follow theirs. For 1 it was not found, and for 1 it is uncertain, because the same words may belong to another thread or to a person. Those are to sort unless a client's sign settles them."
       ])
     })
   )

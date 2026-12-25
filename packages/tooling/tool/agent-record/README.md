@@ -48,13 +48,14 @@ transcripts name the other session. Two kinds do not:
 
 - One that begins at a compaction goes with the session that holds the same mark of it, in any folder.
 - One that T3 Code started goes with the session that gave a tool its first message, when only one did so from ten
-  minutes before to five seconds after the thread opened with it. T3 Code's own name for that session, once found, also
-  finds the starters of the others that carry it. Neither way is followed where the messages under one name contradict
-  each other, or where two names would stand for one session. No other thread may have begun with the same words in that
-  time, unless T3 Code gives both the same sender, or names the sender of this one and would have marked the other had an
-  agent sent it. Where it left this one without a mark, a person may have sent the same one, so the words must also be 40
-  characters or more. The report says how many follow their starter, for how many none was found and for how many it is
-  uncertain.
+  minutes before to five seconds after the thread opened with it. No other thread may have begun with the same words in
+  that time, unless T3 Code names the sender of this one and would have marked the other had an agent sent it. Where it
+  left this one without a mark, a person may have sent the same one, so the words must also be 40 characters or more. The
+  report says how many follow their starter, for how many none was found and for how many it is uncertain.
+
+T3 Code's own name for the sender finds no starter. After a person clears a thread of T3 Code, the name stands for a new
+session that no line joins to the one before it, and the two can be different owners' work. So a name only casts doubt:
+where one would stand for two sessions, or two for one, the threads concerned are to sort.
 
 These are to sort, because the transcripts alone cannot settle them, unless they or a session they are joined to ran in a
 client's folder or opened a client's file:
@@ -62,9 +63,12 @@ client's folder or opened a client's file:
 - a thread in T3 Code that opens with a command such as `/check`, or that is older than T3 Code's marks on the messages
   that agents send, when nobody is found who sent its first message;
 - one that a person seems to have begun, with the exact words that another thread gave a tool at the time;
-- one whose starter ran in another harness or on another machine;
-- one that begins with what T3 Code handed over from another session, and a side chat. It is joined to that session
-  where it is known, and runs of another harness may still stand between the two.
+- one whose starter ran in another harness or on another machine, or that waited more than ten minutes to begin;
+- one whose first message its starter gave to several threads within ten minutes;
+- one that begins with what T3 Code handed over from another session, and a side chat;
+- one that T3 Code moved to another folder, where no line names the session it goes on from.
+
+T3 Code keeps its own list of which thread started which. This command does not read it yet.
 
 A session that a script started with `claude -p` holds no sign of it, so it counts as begun by a person. One that a person
 began with `/clear` names the session before it and holds nothing of it, so it is judged alone: that session's client does
