@@ -28,8 +28,9 @@ they are fetched again.
 What the Worker no longer lists, such as an erased session, leaves this folder at the machine's next rebuild, briefing
 build or erase, and stays on its disk until then. Each run works in a `.run-*` folder of its own there and removes it at
 the end. A run that finds an object gone from the Worker since it started, as when an erase works at the same time,
-removes the copy and stops: run it again. If a run is killed, the first one more than a day later removes its folder.
-Deleting the whole folder while nothing runs is safe: the next run fetches everything.
+removes the copy and stops: run it again. If a run is killed, its `.run-*` folder keeps its copies, an erased
+session's too, until the first run more than a day later removes it. After an erase, delete such a folder by hand if no
+run is working: the erase names each one it finds. Deleting the whole folder while nothing runs is safe: the next run fetches everything.
 
 The [weekly service](./systemd/agent-loop.service) requires Bubblewrap at `/usr/bin/bwrap`. On the
 rebuild host, keep the rebuild environment in `~/.config/agent-record/outcomes.env`. The service sees only the
@@ -142,6 +143,39 @@ letter and no folder, a package's name such as `@acme/site` or a file typed like
 the answer to an agent's question is not read either. A link inside a client's folder that leads out of it does not make the place it leads to theirs,
 because others may use that place too: list it if it is theirs. Where the links of two clients lead to one folder, the
 command stops and names it.
+
+## Erase
+
+To erase a session, give `agents erase` its identifier with `--session`. To erase a secret that the redactor missed, pipe
+it to `agents fingerprint`, which prints the erase command and never the secret:
+
+`op read --no-newline "op://<vault>/<item>/<field>" | bun run beep agents fingerprint`
+
+With no pipe it asks for the secret without showing it, and takes one line: pipe in a secret that holds a line break or a
+tab. It takes no secret as an argument and none under 8 bytes. When it prints two commands, run both: a transcript writes
+a quote, a backslash or a line break inside the secret with a backslash before it. A secret escaped twice, as when one
+tool's JSON holds another's, is not found.
+
+Run `agents send` on each capturing machine before you erase a secret. The erase covers only what is stored by then, and a
+run sent later can bring the secret back.
+
+The erase looks for the secret in every stored object, and across the ranges of one file as one text. It removes each
+range that holds a part of it. A secret written again later is captured again, unless the redactor knows it by then.
+
+When it finishes, it names each file with a hole that it passed: a place where no earlier range is stored for that machine
+and file, often because an earlier erase removed it. A part of the secret at the edge of a hole cannot be found. If the
+last range of a file was removed, nothing shows that it is gone.
+
+These stop it before anything changes:
+
+- A stored segment has no manifest. A run may still be on its way: run `agents send` on that machine, then try again.
+- Two captured ranges of one file overlap from different places, or two readings from the same place disagree. A run that
+  was cut short and then tried again is no such case, but two captures at once can be, and so can a run that an older
+  version cut short while the file was growing. A rebuild counts the lines they share twice. Erase the session that the
+  message points to instead.
+- A range is missing or ambiguous, or an object cannot be opened. The message gives its key.
+
+If it stops after that, run the same command again to finish.
 
 ## Verify
 
