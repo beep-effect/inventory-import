@@ -440,10 +440,13 @@ step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will
 - **What a take-back would do is worked out from what is stored**: `TakeBackState` in every import's view says which
   confirms are still in force, how many of their records are still at revision 1, and names the ones someone changed
   (at most 20, the rest counted), so the screen says exactly what the press will do.
-- **The take-back is one atomic write** with a marker: mark the confirms the screen offered with a fresh `takeBackId`
-  (counting what it removes and keeps while every record is still there), write the audit line, delete the records
-  at revision 1, each statement after the first guarded by "this take-back marked it". A second press, or one from
-  another tab, finds them marked and changes nothing; the answer is read back from what is stored.
+- **The take-back is one atomic write that marks last**: it names the confirms it takes back, and every statement acts
+  only on those of them still in force (no `takeBackId` yet). It puts replaced records back, counts what it removes,
+  restores and keeps while the records are still there, writes the audit line, deletes the records at revision 1, and
+  only then marks the confirms with the press's `takeBackId`. Marking last is what makes the same write safe to send
+  again: once it landed, none of its confirms is in force, so a second send, a second press or another tab changes
+  nothing, and the counts and the line stay as first written. A guard on the write's own id would let its second send
+  through, to count again after the records are gone. The answer is read back from what is stored.
 - **When nothing can be taken back** (every record changed since), the screen says so and offers no button; the
   server writes nothing.
 - **Who may**: an editor or above (`requireRole`); another organization gets 404, never 403, so it learns nothing.
