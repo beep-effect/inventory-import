@@ -161,8 +161,9 @@ export const confirmOf = Effect.fnUntraced(function* (
   const insertBatch = yield* Drizzle.statement({
     Request: S.Struct({
       ...CommitScope.fields,
-      stamp: S.OptionFromNullOr(CatalogStamp),
       operator: DisplayName.pipe(S.OptionFromNullOr),
+      locale: S.OptionFromNullOr(CatalogStamp.fields.locale),
+      catalogHash: S.OptionFromNullOr(CatalogStamp.fields.catalogHash),
       ...ItemsGuard.fields
     }),
     Result: Ids,
@@ -179,8 +180,8 @@ export const confirmOf = Effect.fnUntraced(function* (
               confirmedByName: sql`${r.name}`.as("confirmedByName"),
               confirmedOperator: sql`${r.operator}`.as("confirmedOperator"),
               confirmedAt: sql`${r.at}`.as("confirmedAt"),
-              locale: sql`${r.stamp?.locale ?? null}`.as("locale"),
-              catalogHash: sql`${r.stamp?.catalogHash ?? null}`.as("catalogHash")
+              locale: sql`${r.locale}`.as("locale"),
+              catalogHash: sql`${r.catalogHash}`.as("catalogHash")
             })
             .from(sql`(SELECT 1)`)
             .where(
@@ -625,8 +626,9 @@ export const confirmOf = Effect.fnUntraced(function* (
         insertBatch(
           Struct.assign(
             Struct.assign(scope, {
-              stamp: write.stamp,
-              operator: audit.operator
+              operator: audit.operator,
+              locale: O.map(write.stamp, (stamp) => stamp.locale),
+              catalogHash: O.map(write.stamp, (stamp) => stamp.catalogHash)
             }),
             guardOf({ write: write.confirm, read: write.read })
           )
