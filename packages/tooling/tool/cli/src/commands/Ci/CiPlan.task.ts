@@ -27,7 +27,7 @@ import {
   PlanGap,
   StartedJob
 } from "../Check/CiPartition.schema.ts"
-import { packingCeiling, partitions } from "../Check/CiPartitions.data.ts"
+import { packingCeilings, partitions } from "../Check/CiPartitions.data.ts"
 import {
   allocatedFor,
   firstStage,
@@ -106,7 +106,7 @@ const matrixOutput = Effect.fn("Ci.plan.matrix")(function* (input: {
   readonly job: MatrixJob
 }): Effect.fn.Return<RunnerLine, RepoError> {
   const rows = yield* MatrixRow.Collection.FromJson.encodeEffect(
-    matrixFor({ plan: input.plan, table: partitions, job: input.job, ceiling: packingCeiling })
+    matrixFor({ plan: input.plan, table: partitions, job: input.job, ceiling: packingCeilings[input.job] })
   ).pipe(Effect.mapError(unwritten))
   return RunnerLine.cases.Plain.make({ name: input.job, value: `{"include":${rows}}` })
 })

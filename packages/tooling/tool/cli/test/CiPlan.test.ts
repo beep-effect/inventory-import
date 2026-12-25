@@ -29,7 +29,7 @@ import {
   PartitionWork,
   PlanGap
 } from "../src/commands/Check/CiPartition.schema.ts"
-import { packingCeiling, partitions } from "../src/commands/Check/CiPartitions.data.ts"
+import { packingCeilings, partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import {
   MAIN_BASE,
   firstStage,
@@ -260,9 +260,9 @@ describe("domain verification", () => {
 })
 
 describe("the partition table", () => {
-  it("holds the 42 parts of the check and the 3 started jobs, each id once", () => {
-    expect(everyId).toHaveLength(45)
-    expect(A.dedupe(everyId)).toHaveLength(45)
+  it("holds the 40 parts of the check and the 3 started jobs, each id once", () => {
+    expect(everyId).toHaveLength(43)
+    expect(A.dedupe(everyId)).toHaveLength(43)
     expect(A.flatMap(partitions, (partition) => startedOf(partition).pipe(O.as(partition.id), O.toArray))).toEqual(
       startedIds
     )
@@ -493,7 +493,7 @@ describe("the root laws' partitions", () => {
     expect(byRunner).toContainEqual(["@beep/repo-cli#companion-links:check"])
     // The two halves of the configs never compete for one runner, whatever the weights say of the rest.
     const halves = ["@beep/repo-cli#configs:check", "@beep/repo-cli#configs-tests:check"]
-    const cut = matrixFor({ plan, table: partitions, job: "laws", ceiling: packingCeiling })
+    const cut = matrixFor({ plan, table: partitions, job: "laws", ceiling: packingCeilings.laws })
     for (const row of cut) {
       const held = A.flatMap(row.partitions, (id) => O.getOrElse(heldBy(id), A.empty<string>))
       expect(A.intersection(held, halves).length, row.name).toBeLessThan(2)
@@ -594,7 +594,7 @@ describe("the plan of a run", () => {
     })
     expect(ids(plan)).toEqual(["laws-root"])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
-    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(45)
+    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(43)
     expect(startedFor({ plan, table: partitions })).toEqual([])
   })
 
@@ -644,8 +644,6 @@ describe("the plan of a run", () => {
       "journeys-third",
       "prove",
       "verify",
-      "verify-access",
-      "verify-others",
       "fold",
       "fold-second",
       "mutants",
@@ -768,12 +766,12 @@ describe("the plan of a run", () => {
       table: partitions
     })
     const lines = planLines({ plan, table: partitions })
-    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 43 of 45 partitions allocated"))
-    expect(lines).toHaveLength(46)
+    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 41 of 43 partitions allocated"))
+    expect(lines).toHaveLength(44)
     expect(lines).toContain(
       "  left out  Preview [preview]: a merge_group event does not start it: it starts on a pull request alone"
     )
-    const rows = A.flatMap(jobs, (job) => matrixFor({ plan, table: partitions, job, ceiling: packingCeiling }))
+    const rows = A.flatMap(jobs, (job) => matrixFor({ plan, table: partitions, job, ceiling: packingCeilings[job] }))
     expect(
       A.sort(
         A.flatMap(rows, (row) => row.partitions),
@@ -832,7 +830,7 @@ describe("the encoded sides", () => {
 describe("the jobs of the workflow", () => {
   const all = planFor({ event: "schedule", change: changeOf(["docs/ci.md"]), table: partitions })
   const rowsOf = (input: { readonly plan: CiPlan; readonly job: MatrixJob }) =>
-    matrixFor({ plan: input.plan, table: partitions, job: input.job, ceiling: packingCeiling })
+    matrixFor({ plan: input.plan, table: partitions, job: input.job, ceiling: packingCeilings[input.job] })
 
   it("gives the laws' halves to `laws`, and every other partition to the job of its required name", () => {
     const byJob = A.map(jobs, (job) => [
@@ -886,10 +884,7 @@ describe("the jobs of the workflow", () => {
           "journeys-third"
         ]
       ],
-      [
-        "model",
-        ["prove", "verify", "verify-access", "verify-others", "fold", "fold-second", "mutants", "mutants-catalog"]
-      ],
+      ["model", ["prove", "verify", "fold", "fold-second", "mutants", "mutants-catalog"]],
       ["reason", ["reason"]]
     ])
   })
@@ -918,47 +913,47 @@ describe("the jobs of the workflow", () => {
       ["slow-app-fourth"]
     ])
     expect(A.map(rowsOf({ plan: all, job: "model" }), (row) => row.partitions)).toEqual([
-      ["verify-access"],
-      ["verify-others", "prove"],
+      ["mutants-catalog", "prove"],
       ["verify"],
       ["fold"],
       ["fold-second"],
-      ["mutants"],
-      ["mutants-catalog"]
+      ["mutants"]
     ])
     // The rows that run alone come last. The others share a runner where their work fits one job.
     expect(A.map(rowsOf({ plan: all, job: "laws" }), (row) => row.partitions)).toEqual([
       ["laws-scratch"],
       ["laws-root"],
       ["laws-promises"],
-      ["laws-ledgers", "laws-configs"],
-      ["laws-code", "laws-heavy"],
+      ["laws-ledgers"],
+      ["laws-code"],
+      ["laws-heavy", "laws-configs"],
       ["laws-operations"],
       ["laws-companions"],
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Thirty-six runners for forty-two partitions.
-    expect(runners).toHaveLength(36)
+    // Thirty-five runners for forty partitions. A merge group adds five jobs outside the matrices: the plan, the domain
+    // verification, the similar code review and the two required names. It may start forty.
+    expect(runners).toHaveLength(35)
   })
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
     const root = rowsOf({ plan: all, job: "laws" })
-    expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-code"))).toEqual(
+    expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-heavy"))).toEqual(
       O.some(
         expect.objectContaining({
-          name: "The root laws, the code + The root laws, the schemas",
+          name: "The root laws, the schemas + The root laws, the configs",
           timeoutMinutes: 30,
-          times: "turbo-runs-laws-code-laws-heavy"
+          times: "turbo-runs-laws-heavy-laws-configs"
         })
       )
     )
     expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-ledgers"))).toEqual(
       O.some(
         expect.objectContaining({
-          name: "The root laws, the ledgers + The root laws, the configs",
-          timeoutMinutes: 30,
-          times: "turbo-runs-laws-ledgers-laws-configs"
+          name: "The root laws, the ledgers",
+          timeoutMinutes: 15,
+          times: "turbo-runs-laws-ledgers"
         })
       )
     )
@@ -985,20 +980,19 @@ describe("the jobs of the workflow", () => {
         })
       )
     )
-    // The search of the catalog's model runs alone, even under a ceiling with room for every check of the models.
+    // The search of the models runs alone, even under a ceiling with room for every check of the models.
     const model = matrixFor({ plan: all, table: partitions, job: "model", ceiling: 1034 })
     expect(A.map(model, (row) => row.partitions)).toEqual([
-      ["verify-access", "verify-others", "prove"],
+      ["mutants-catalog", "prove"],
       ["verify"],
       ["fold"],
       ["fold-second"],
-      ["mutants"],
-      ["mutants-catalog"]
+      ["mutants"]
     ])
     expect(A.findFirst(model, (row) => A.contains(row.partitions, "verify"))).toEqual(
       O.some(
         expect.objectContaining({
-          name: "The search of the catalog's model",
+          name: "The search of the models",
           timeoutMinutes: 60,
           times: "turbo-runs-verify"
         })
@@ -1156,7 +1150,7 @@ describe("the check an allocated job runs on its plan", () => {
         partition
       ).toEqual(O.some(["lint"]))
     }
-    const partsRows = matrixFor({ plan: lintPlan, table: partitions, job: "parts", ceiling: packingCeiling })
+    const partsRows = matrixFor({ plan: lintPlan, table: partitions, job: "parts", ceiling: packingCeilings.parts })
     for (const row of partsRows) {
       expect(row.extras, row.name).toEqual([])
       expect(row.webTasks, row.name).toBe("lint")
@@ -1402,7 +1396,7 @@ describe("the check an allocated job runs on its plan", () => {
         table: partitions
       })
       return A.flatMap(
-        matrixFor({ plan, table: partitions, job: "parts", ceiling: packingCeiling }),
+        matrixFor({ plan, table: partitions, job: "parts", ceiling: packingCeilings.parts }),
         (row) => row.extras
       )
     }
@@ -1477,7 +1471,7 @@ describe("packing by weight", () => {
         partition.id
       ).toEqual([expect.objectContaining({ partitions: [partition.id] })])
     }
-    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(45)
+    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(43)
   })
 
   it("packs short work together up to the ceiling, and apart past it", () => {
@@ -1557,7 +1551,7 @@ describe("pull request marks and summary from the plan", () => {
   it("renders a Markdown summary naming marks, plan first-stage laws, and left-out partitions", () => {
     const plan = planFor({ event: "pull_request", change: changeOf(["goals/x/PLAN.md"]), table: partitions })
     const markdown = planSummaryMarkdown({ plan, table: partitions, lawsInPlan: true })
-    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 45 partitions allocated")
+    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 43 partitions allocated")
     expect(markdown).toContain("Marks: `lane:documents`")
     expect(markdown).toContain("| The root laws (`laws-root`) | plan (first stage) |")
     expect(markdown).toContain("### Left out")

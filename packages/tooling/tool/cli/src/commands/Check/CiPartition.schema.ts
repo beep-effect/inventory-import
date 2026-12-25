@@ -70,8 +70,6 @@ export const PartitionId = LiteralKit([
   "journeys-third",
   "prove",
   "verify",
-  "verify-access",
-  "verify-others",
   "fold",
   "fold-second",
   "mutants",
@@ -135,8 +133,6 @@ export declare namespace PartitionId {
     | "journeys-third"
     | "prove"
     | "verify"
-    | "verify-access"
-    | "verify-others"
     | "fold"
     | "fold-second"
     | "mutants"
