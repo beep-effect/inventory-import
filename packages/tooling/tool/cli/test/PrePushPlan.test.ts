@@ -276,6 +276,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=./packages/drivers/**",
               "--filter=!@beep/github-actions",
               "--filter=@beep/epistemics",
+              "--filter=@beep/annotation",
               ...packageOptions
             ),
             env: { VITEST_MAX_WORKERS: "1" }
@@ -289,7 +290,6 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=@beep/yaml",
               "--filter=@beep/markdown",
               "--filter=@beep/glob",
-              "--filter=@beep/annotation",
               "--filter=@beep/rdf",
               "--filter=@beep/lockfiles",
               "--filter=@beep/toml",
@@ -308,11 +308,11 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@beep/yaml",
               "--filter=!@beep/markdown",
               "--filter=!@beep/glob",
-              "--filter=!@beep/annotation",
               "--filter=!@beep/rdf",
               "--filter=!@beep/lockfiles",
               "--filter=!@beep/toml",
               "--filter=!@beep/epistemics",
+              "--filter=!@beep/annotation",
               "--filter=@beep/nlp-processing",
               "--filter=@beep/app-map",
               "--filter=@beep/file-processing",

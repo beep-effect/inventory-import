@@ -150,7 +150,7 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   one core of four (`goals/ci-speed`, step 15).
   The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for ten groups
   selected by `--part`. They cover the CLI (`rest-longest`), the catalog's domain (`rest-catalog-domain`), drivers
-  without `@beep/github-actions` and with `@beep/epistemics` (`rest-drivers`), the other modeling packages with five
+  without `@beep/github-actions` and with `@beep/epistemics` and `@beep/annotation` (`rest-drivers`), the other modeling packages with five
   packages moved from `rest-others` (`rest-modeling-heavy` and `rest-modeling`), the documentation site
   (`rest-docs`), the app alone (`rest-app`), its companions with `@beep/github-actions`
   (`rest-app-companions`), the data table and the config file reader (`rest-short`) and the remaining packages

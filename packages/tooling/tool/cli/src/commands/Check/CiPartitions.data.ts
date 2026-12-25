@@ -145,15 +145,7 @@ const docsSite = "@inventory/docs"
 const vocabulary = "@beep/vocabulary"
 const driversFolder = "packages/drivers"
 const modelingFolder = "packages/foundation/modeling"
-const heavyModeling = [
-  "@beep/yaml",
-  "@beep/markdown",
-  "@beep/glob",
-  "@beep/annotation",
-  "@beep/rdf",
-  "@beep/lockfiles",
-  "@beep/toml"
-]
+const heavyModeling = ["@beep/yaml", "@beep/markdown", "@beep/glob", "@beep/rdf", "@beep/lockfiles", "@beep/toml"]
 // The workspaces that ran beside the app before it was given a runner of its own, joined by github-actions from
 // drivers to balance the two runners.
 const appCompanions = [
@@ -176,8 +168,8 @@ const movedToModeling = [
   "@beep/langextract",
   "@beep/mcp-kit"
 ]
-// A modeling package that runs with the drivers, whose runner has room for it.
-const movedToDrivers = ["@beep/epistemics"]
+// Modeling packages that run with the drivers, whose runner has room for them.
+const movedToDrivers = ["@beep/epistemics", "@beep/annotation"]
 const profiled = (job: PartitionReach.Profiled["job"]) => PartitionReach.cases.Profiled.make({ job })
 const all = PackageSelection.cases.All.make({})
 const law = (name: string) => `@beep/repo-cli#${name}:check`
@@ -341,7 +333,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-drivers" }),
     reach: profiled("rest"),
-    weight: 150, // Estimate until the next census.
+    weight: 170, // Estimate until the next census.
     alone: O.some("its driver checks need headroom on a dedicated runner as new drivers land")
   }),
   Partition.make({
@@ -354,7 +346,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-modeling-heavy" }),
     reach: profiled("rest"),
-    weight: 176, // Estimate until the next census.
+    weight: 165, // Estimate until the next census.
     alone: O.some("its slowest modeling checks need their own runner under the ceiling")
   }),
   Partition.make({
