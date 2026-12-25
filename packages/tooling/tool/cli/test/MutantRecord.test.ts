@@ -100,6 +100,25 @@ describe("beep mutants record", () => {
   )
 
   it.effect(
+    "passes over a mutant's copy left beside the results, which links to itself",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const lines = yield* inTree(
+        tree,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const seen = repo.join(repo.root, "seen")
+          const linked = yield* repo.run("ln", ["-s", seen, repo.join(seen, "itself")])
+          expect(linked.code).toBe(0)
+          return yield* recordMutants({ from: "seen", raise: false })
+        })
+      )
+      expect(A.map(A.take(lines, 1), (line) => line.text)).toEqual([
+        `${file}: 3 of 4 mutants recorded; format it before a commit`
+      ])
+    })
+  )
+
+  it.effect(
     "fails on a folder no comparing run left anything in",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const lines = yield* inTree(tree, recordMutants({ from: "packages", raise: false }))

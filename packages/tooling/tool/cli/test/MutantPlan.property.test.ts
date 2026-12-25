@@ -27,13 +27,15 @@ generates({ name: "ObservedFile", schema: ObservedFile })
 const stories = ["test/Shop.story.test.ts", "test/Till.story.test.ts"]
 
 /** What a part is dealt by: what holds a mutant, on which file, and the seconds on record. */
-const Weighed = S.Struct({
-  expect: Holder,
-  file: S.Literals(["Shop", "Till", "Gone"]),
-  seconds: S.Option(S.Int.check(S.isBetween({ minimum: 0, maximum: 2000 })))
-})
+class Weighed extends S.Opaque<Weighed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    expect: Holder,
+    file: S.Literals(["Shop", "Till", "Gone"]),
+    seconds: S.Option(S.Int.check(S.isBetween({ minimum: 0, maximum: 2000 })))
+  })
+) {}
 
-const mutantOf = (input: { readonly weighed: typeof Weighed.Type; readonly at: number }) =>
+const mutantOf = (input: { readonly weighed: Weighed; readonly at: number }) =>
   Mutant.make({
     key: `mutant-${input.at}`,
     target: "Shop",

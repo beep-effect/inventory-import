@@ -134,7 +134,9 @@ export const recordMutants = Effect.fn("Mutants.recordMutants")(function* (input
 }): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
   const repo = yield* Repo
   const from = repo.resolve(input.from)
-  const paths = A.filter(yield* repo.files(from), Str.endsWith(`/${observedFile}`))
+  // `find` follows no link inside the folder: a mutant's copy left there holds one to itself.
+  const found = yield* repo.run("find", ["-H", from, "-type", "f", "-name", observedFile])
+  const paths = A.sort(A.filter(Str.split("\n")(found.stdout), Str.isNonEmpty), Order.String)
   if (A.isReadonlyArrayEmpty(paths)) {
     return [err(`no ${observedFile} under ${input.from}: a run with --judge compare leaves one beside its results`)]
   }
@@ -143,12 +145,10 @@ export const recordMutants = Effect.fn("Mutants.recordMutants")(function* (input
     R.toEntries(A.groupBy(observed, (each) => each.folder)),
     Order.mapInput(Order.String, ([folder]: readonly [string, ReadonlyArray<ObservedFile>]) => folder)
   )
-  return A.flatten(
-    yield* Effect.forEach(
-      packages,
-      ([folder, files]) =>
-        recordPackage({ folder, seen: A.flatMap(files, (each) => each.mutants), raise: input.raise }),
-      { concurrency: 1 }
-    )
+  const lines = yield* Effect.forEach(
+    packages,
+    ([folder, files]) => recordPackage({ folder, seen: A.flatMap(files, (each) => each.mutants), raise: input.raise }),
+    { concurrency: 1 }
   )
+  return A.flatten(lines)
 })

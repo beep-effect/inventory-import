@@ -1931,6 +1931,19 @@ mutantTests("beep mutants: a part dealt by weight, and a turn", (it) => {
   )
 
   it.effect(
+    "a part of a choice that held no mutant fails: no other part has one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
+      const result = yield* run(
+        { only: O.some("sell-label"), except: "sell-label", judge: "evidence-first", shard: O.some("1/2") },
+        { files: withTill(labelHeldByShop), answer: tillPasses }
+      )
+      expect(result.lines).toContain("err: nothing is left to run")
+      expect(result.said).not.toContain("out: part 1/2, 0 mutants: none to run")
+      expect(result.report.failed).toBe(true)
+    })
+  )
+
+  it.effect(
     "a turn runs its mutants with every file, and says which part it is",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, VitestFixture | Vitest> {
       const result = yield* run(

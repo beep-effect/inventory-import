@@ -1796,6 +1796,8 @@ const dealt = (input: {
 }): Dealt => {
   const { chosen, stories, judge, shard, turn, day } = input
   const whole: Dealt = { taken: chosen, parts: [] }
+  // No part line for a choice that was empty before it was cut: the run then ends on having nothing to do.
+  if (A.isReadonlyArrayEmpty(chosen)) return whole
   const turned = O.match(turn, {
     onNone: () => whole,
     onSome: (named) => dealtTo({ from: whole, stories, judge, part: partOn({ turn: named, day }), turn: true })
@@ -2071,7 +2073,8 @@ const judgedInFull = Effect.fnUntraced(function* (
     mutant,
     given: { proof: mutant.proof, stories: judging.stories }
   }))
-  return Result.succeed(yield* runEach({ judging, each }))
+  const trials = yield* runEach({ judging, each })
+  return Result.succeed(trials)
 })
 
 /** A mutant its recorded evidence was run against, and what that found. */
@@ -2219,7 +2222,7 @@ const judgedBy = (input: {
 
 /**
  * What a run with no mutant ends on. A part dealt by weight may hold none, and its line says so: the other parts have
- * every mutant. Any other run left with none was asked for nothing.
+ * every mutant chosen. A choice that held none has no part line, and was asked for nothing.
  */
 const nothingTaken = (parts: ReadonlyArray<MutantsFinding>): ReadonlyArray<MutantsFinding> =>
   A.isReadonlyArrayEmpty(parts) ? alone(cases.NothingLeft.make({})) : []

@@ -7,7 +7,28 @@ description: "How the nightly mutant jobs read recorded evidence first, where th
 # The night's mutants judged on their record
 
 Built on [the decision](../../../explorations/ci-sharding/decisions/2026-12-24-a-mutant-is-judged-on-its-recorded-evidence-first.md).
-Nothing here has run on a hosted runner: no test, type check or mutant was run while it was written.
+No test, type check or mutant was run while it was written.
+
+## The first two hosted times
+
+On 25 December, before the fixes of its review, job start to job end:
+
+- `group-groupdecided-patch` alone took 139 seconds
+  ([51690406046](https://github.com/beep-effect/inventory-import/actions/runs/51690406046)). Beside three others and with
+  every file it had taken 357 to 606.
+- Part 1 of 13 of the catalog's took 165 seconds, where 164 was worked out
+  ([51690410045](https://github.com/beep-effect/inventory-import/actions/runs/51690410045)).
+
+## What the review found
+
+Three readers, and three more who tried to refute them. Fixed:
+
+- Five places the type check or a law would have refused.
+- A part of an empty choice passed with nothing run. It fails now.
+- `mutants record` followed a link inside a mutant's copy without end. It follows none now.
+- A green night closed the issue of a failed turn of the rotation, whose mutants it had not run. That issue is now one of
+  its own, `proofs-rotation`, which a person closes once the turn passes.
+- One package's failure cost the packages after it their turn.
 
 ## Where the first weights come from
 

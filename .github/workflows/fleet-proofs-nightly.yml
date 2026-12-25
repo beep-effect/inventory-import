@@ -309,7 +309,8 @@ jobs:
 
   # A part of every package's mutants with every file run, the next part each night: what a mutant does to a test file
   # that is not on its record shows here and nowhere else. The runner takes the day's part and prints which it is and
-  # its mutants; `--turn <index>/<total>` runs one again. A model's turns are the nights one round of it takes.
+  # its mutants; `--turn <index>/<total>` runs one again. A model's turns are the nights one round of it takes. Its
+  # failure has an issue of its own, which a green night does not close: the next night runs other mutants.
   full-mutants:
     name: A part of ${{ matrix.whose }} mutants with every file run
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
@@ -341,11 +342,12 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      # A package that fails stops none of the packages after it: a turn that did not run waits a whole round.
       - name: Run tonight's part with every file, nothing replayed
         timeout-minutes: 30
         run: >-
-          bunx turbo run mutants --force --concurrency=1 --summarize ${{ matrix.packages }}
-          -- --jobs 4 --turn ${{ matrix.turns }}
+          bunx turbo run mutants --force --continue=dependencies-successful --concurrency=1 --summarize
+          ${{ matrix.packages }} -- --jobs 4 --turn ${{ matrix.turns }}
       - name: Install GitHub CLI for failure reporting
         if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
@@ -355,7 +357,8 @@ jobs:
         if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bun run beep ci nightly-failed "The nightly run of a part of ${{ matrix.whose }} mutants with every file failed (its log says which part)"
+        run: |
+          bun run beep ci nightly-failed --rotation "The nightly run of a part of ${{ matrix.whose }} mutants with every file failed. Its log says which turn; close this once that turn passes (--turn <index>/<total>)"
 
   recovery:
     name: Record a passing night of proofs
