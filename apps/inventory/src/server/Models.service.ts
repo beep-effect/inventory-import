@@ -1520,32 +1520,30 @@ export const ImportCommandsOverCatalog = Layer.effect(
 
     // The import's state as the model's view holds it, read as the person whose request asks. An import the model has
     // no record of (staged before it) answers none with nothing logged, since every read of such an import asks; any
-    // other failed read is logged and answers none, so nothing is finished on it and the request goes on.
-    const quietState = Effect.fnUntraced(function* (
-      importId: ImportId
-    ): Effect.fn.Return<O.Option<ImportState.State>, never, Scope.Scope> {
+    // other failed read is logged and fails, to be tried again.
+    const readState = Effect.fnUntraced(function* ({
+      importId,
+      step
+    }: {
+      readonly importId: ImportId
+      readonly step: string
+    }): Effect.fn.Return<O.Option<ImportState.State>, StorageUnavailable, Scope.Scope> {
       const headers = yield* carriedNow
       const member = yield* models.catalogMember
       return yield* member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
         Effect.map(O.fromNullOr),
-        Effect.catchIf(
-          NotFoundOrNotPermitted.is,
-          () => Effect.succeedNone,
-          () =>
-            Effect.as(
-              Effect.logWarning("The import's state could not be read from the model").pipe(
-                Effect.annotateLogs("import.id", importId)
-              ),
-              O.none<ImportState.State>()
-            )
-        )
+        Effect.catchIf(NotFoundOrNotPermitted.is, () => Effect.succeedNone, workerFailed({ step, during: "Read" })),
+        Effect.annotateLogs("import.id", importId)
       )
     })
 
     const heldTakenBack: ImportCommandsShape["heldTakenBack"] = Effect.fn("ImportCommands.heldTakenBack")(function* ({
       importId
     }): Effect.fn.Return<TakeBackHeld, never, Scope.Scope> {
-      const held = yield* quietState(importId)
+      // A failed read is in the log: it finishes nothing here, and the request goes on.
+      const held = yield* readState({ importId, step: "ImportCommands.heldTakenBack" }).pipe(
+        Effect.catch(() => Effect.succeedNone)
+      )
       return held.pipe(
         O.filter(ImportState.guards.TakenBack),
         O.match({
@@ -1579,7 +1577,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
       const cutOff = yield* cutOffs.ofImport(asked)
       if (O.isSome(cutOff)) return yield* withItsPlan(cutOff.value)
       // The model may have refused the press, which leaves its plan staged: only its own state says a confirm stands.
-      const held = yield* quietState(asked.importId)
+      // Where that read fails, nobody knows whether it does, and the request fails, to be tried again.
+      const held = yield* readState({ importId: asked.importId, step: "ImportCommands.heldConfirm" })
       const standing = held.pipe(
         O.filter(ImportState.guards.Imported),
         O.flatMap((state) => state.confirmedPlan)

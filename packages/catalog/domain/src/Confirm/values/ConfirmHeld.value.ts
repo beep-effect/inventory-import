@@ -70,7 +70,8 @@ class ConfirmCutOff extends S.Opaque<ConfirmCutOff, { readonly brand: unique sym
  *
  * **Details**
  *
- * `NotHeld` also stands for a model that could not be read, which is logged: nothing is finished on a failed read.
+ * `NotHeld` also stands for an import the model has no record of. It never stands for a model that could not be read:
+ * while a press waits, that read fails.
  *
  * @see {@link ConfirmHeld.Encoded} for the cases tagged `NotHeld` and `Writing` among others
  * @category models
