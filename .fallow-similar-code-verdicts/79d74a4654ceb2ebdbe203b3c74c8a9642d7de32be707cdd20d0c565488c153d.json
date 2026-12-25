@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:79d74a4654ceb2ebdbe203b3c74c8a9642d7de32be707cdd20d0c565488c153d",
+  "review_key": "similar-code:review:v1:a5a9f31a49300d5f196dc4703e905fc23a885ec5884c4ff3552912e91e83c9ac",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelOf joins what was read from source and resolves each link by the names and symbols in it. keepModelRules rewrites a randomly drawn model so that a property test starts from a valid one, pointing links at any record it holds."
+}

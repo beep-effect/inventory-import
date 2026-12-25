@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ae9b7547dfb2f454b9ede0a5a0276a1e052611008e4ca960d32d128754e458cf",
+  "review_key": "similar-code:review:v1:07914b82d7db7c00714fdc5dd069f03beb916dfdf17ff91ed1c12b6aa7352aec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixture lists a fixed set of pull requests and their runs, each of another kind, to test which are counted. dayOf makes any number of equal runs of one job from the seconds it is given, to test percentiles. Only the run and job builders they call are the same."
+}

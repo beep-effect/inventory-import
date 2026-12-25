@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:34b874144defa4861de71ba1be3090cd6d841ec76ada78e4dffb42480e0e2038",
+  "review_key": "similar-code:review:v1:6a9391eb7467ab6f83d3619bbad525cdc147261bcc7acacf19e5d648854e00ba",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "linkResolver builds the indexes that turn one link into the record it means. modelOf joins the records of every module into a model, counts their name collisions, and calls linkResolver for the links."
+}

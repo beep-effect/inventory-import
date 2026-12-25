@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:55d9f330e5162546170f15914b6e45be449e9e08d4223b3f16d2799ba0edeb5f",
+  "review_key": "similar-code:review:v1:e4a1cc9dff0c172dbf44c03d7f75033d0eb83bb78cc764a78075d6f6de5a4889",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readPackage compiles a package's configurations once and calls readPackageFile for each of its files. readPackageFile finds the program that holds one file and reads it. One is the loop and the other its body."
+}
