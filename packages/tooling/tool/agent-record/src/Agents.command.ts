@@ -54,6 +54,7 @@ import { makeCodexReader } from "./CodexReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
 import { eraseCommand } from "./Erase.command.ts"
 import { makeGrokReader } from "./GrokReader.service.ts"
+import { keptEvidenceFolder } from "./KeptEvidence.task.ts"
 import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LoopAssessment, assessLoop, loopSpanDays, witnessedLoopCases } from "./LoopProposal.task.ts"
 import { loopOpenRefusal, publishLoopProposal } from "./LoopPublication.task.ts"
@@ -303,8 +304,10 @@ const buildBriefingsCommand = Command.make(
     | SecureRandom.SecureRandom
   > {
     const { file, data: directory, enrollment, url } = yield* rebuildMachine(args)
+    const kept = yield* keptEvidenceFolder(url)
     const publication = yield* publishSharedRebuild({
       url,
+      kept,
       local: { directory, repositories: A.map(enrollment.repositories, (row) => row.repository) },
       build: ({ data, unread, publish }) =>
         Effect.forEach(

@@ -313,9 +313,11 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       const rebuildConfig = ConfigProvider.fromUnknown({ AGENT_RECORD_REBUILD: rebuildSecret })
       const directory = path.join(root, "weekly")
       const local = { directory, repositories: [stamp.repository] }
+      const shelf = path.join(root, "evidence")
       const tables = path.join(directory, "tables")
       const publication = yield* publishSharedRebuild({
         url,
+        kept: shelf,
         local,
         build: ({ publish, unread }) =>
           publish(
@@ -346,6 +348,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       const aborted = yield* Effect.scoped(
         publishSharedRebuild({
           url,
+          kept: shelf,
           local,
           build: () => Effect.fail(failedBuild)
         })
@@ -557,7 +560,11 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           }
           const exported = yield* fs.exists(output)
           assertTrue(!exported)
-          const refreshed = yield* publishSharedRebuild({ url, local: { directory, repositories: [] } }).pipe(
+          const refreshed = yield* publishSharedRebuild({
+            url,
+            kept: shelf,
+            local: { directory, repositories: [] }
+          }).pipe(
             Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
             Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig)
           )
@@ -594,7 +601,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           }
         })
       )
-      const erased = yield* publishSharedRebuild({ url, erase: true }).pipe(
+      const erased = yield* publishSharedRebuild({ url, kept: shelf, erase: true }).pipe(
         Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
         Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig)
       )
