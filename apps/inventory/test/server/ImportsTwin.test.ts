@@ -496,7 +496,7 @@ it.effect(
       const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: input.storedItems })).pipe(
         Effect.orDie
       )
-      const prepared = yield* prepareConfirm({
+      const { command: prepared } = yield* prepareConfirm({
         importId: input.importId,
         commandId: input.commandId,
         organizationId,

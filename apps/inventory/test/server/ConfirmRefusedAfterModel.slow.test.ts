@@ -5,7 +5,9 @@
  *
  * Refused: the store's write names a revision the draft is no longer at, as one made just before the draft moved on, so
  * D1 answers that the draft moved and writes nothing. The person is told so, reads the import again and presses again:
- * that press is written, never answered "already imported" for an import that holds nothing.
+ * that press is written, never answered "already imported" for an import that holds nothing. An item that press replaces,
+ * edited by another person since the review it was pressed on, keeps the edit: a new press is refused and names the item,
+ * and the same press sent again leaves the row out and says so.
  *
  * Never made: the request ends between the model's write and D1's, as a reload ends it, while the list of the
  * organization's records is slow to write. Every read of the import then says it is imported, and one of them, or the
@@ -29,6 +31,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -40,9 +43,14 @@ import * as TestClock from "effect/testing/TestClock"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { FinishingNeeds } from "@inventory/catalog-domain/Confirm/CutOffConfirms.handler"
 import { finishCutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.handler"
 import { CutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.port"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { CutOffConfirmsD1 } from "@inventory/catalog-host/CutOffConfirmsD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
@@ -51,10 +59,15 @@ import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
+import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { aroundWrites, as, heldStores, modelsRemembering, noAi, testAppAround, testAppWithOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import * as Members from "./support/members.ts"
+import { itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
+import { savedBy } from "./support/saved.ts"
+import { editAsMarcus, itemsAs, storedItems } from "./support/stored.ts"
 import { trailHolding } from "./support/trail.ts"
 import { upload } from "./support/upload.ts"
 
@@ -139,6 +152,190 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
     })
   )
 })
+
+/** The item the changed file replaces, by its SKU. */
+const replacedSku = "SHH-9574"
+
+/** The clean sample with another name and cost for the item of `replacedSku`. */
+const changed = Str.replace(
+  "SHH-9574,Oak Foam Insert,Oak foam insert for general use.,packaging,EA,12.33,",
+  "SHH-9574,Oak Foam Insert XL,Oak foam insert for general use.,packaging,EA,14.10,"
+)(clean)
+
+/** The replaced item among `items`. */
+const replacedIn = (items: ReadonlyArray<StoredItem>): Effect.Effect<StoredItem, Cause.NoSuchElementError> =>
+  Effect.fromOption(A.findFirst(items, (item) => item.sku === replacedSku))
+
+/** The name of the replaced item: as the Items page shows it, and as the store the confirm writes holds it. */
+const replacedNames = Effect.fn("test.confirmRefused.replacedNames")(function* (): Effect.fn.Return<
+  readonly [string, string],
+  Cause.NoSuchElementError | StorageUnavailable,
+  Models | ImportStore
+> {
+  const listed = yield* itemsAs("mem_marcus")
+  const kept = yield* storedItems("org_prairie")
+  const shown = yield* replacedIn(listed)
+  const written = yield* replacedIn(kept)
+  return [shown.name, written.name]
+})
+
+/** The press `payload` of the import `id`, which the model takes or lets through and D1 refuses: nothing is written. */
+const refusedByD1 = Effect.fn("test.confirmRefused.refusedByD1")(function* ({
+  client,
+  id,
+  payload
+}: {
+  readonly client: TestClient
+  readonly id: ImportId
+  readonly payload: ConfirmRequest
+}): Effect.fn.Return<
+  void,
+  ImportView,
+  // literal-case: HttpApi group names.
+  TestApiNeeds<"imports" | "activity">
+> {
+  MutableRef.set(movedOnce, true)
+  const refused = yield* client.imports.commit({ params: { id }, payload }).pipe(as("mem_marcus"), Effect.flip)
+  assertTrue(DraftMoved.is(refused), "expected the press refused as DraftMoved")
+  assertFalse(MutableRef.get(movedOnce), "expected the store's confirm write to have run")
+})
+
+/**
+ * The clean sample imported, then the changed file pressed with Replace chosen for its one changed row, the model
+ * having taken that press and D1 refused it. Answers the press, and the import as Marcus reads it after the refusal.
+ */
+const refusedReplace = Effect.fn("test.confirmRefused.refusedReplace")(function* (): Effect.fn.Return<
+  { readonly client: TestClient; readonly payload: ConfirmRequest; readonly after: ImportView },
+  | Effect.Error<ReturnType<typeof stage>>
+  | Effect.Error<ReturnType<typeof upload>>
+  | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
+  | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+  | Effect.Error<ReturnType<typeof savedBy>>
+  | ImportView,
+  // literal-case: HttpApi group names.
+  TestApiNeeds<"imports" | "activity"> | Models
+> {
+  expect(changed).not.toBe(clean)
+  const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
+  const marcus = as("mem_marcus")
+  const first = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
+  yield* client.imports.commit({ params: { id: first.id }, payload: ConfirmRequest.make(pressed(first)) }).pipe(marcus)
+  const staged = yield* upload({ client, table: yield* stage(new File([changed], "items_changed.csv")) }).pipe(marcus)
+  const params = { id: staged.id }
+  yield* itemsWritten({ importId: first.id, memberId: "mem_marcus" })
+  yield* savedBy({
+    who: Members.marcus,
+    id: staged.id,
+    set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) }
+  })
+  const preview = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
+  const payload = ConfirmRequest.make(pressed(preview))
+  yield* refusedByD1({ client, id: staged.id, payload })
+  // The model took that press, and writes its replacement before anybody edits the item.
+  yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+  const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
+  expect(after.status).toBe("Open")
+  return { client, payload, after }
+})
+
+/** Another tab renames the replaced item on the Items page. */
+const renamed = Effect.fn("test.confirmRefused.renamed")(function* (): Effect.fn.Return<
+  void,
+  Cause.NoSuchElementError,
+  Models
+> {
+  const items = yield* itemsAs("mem_marcus")
+  const insert = yield* replacedIn(items)
+  yield* editAsMarcus(ItemEdit.make(Struct.assign(insert, { name: "Oak Foam Insert, edited" })))
+})
+
+type RefusedReplaceNeeds = Effect.Services<ReturnType<typeof refusedReplace>> | ImportStore
+type RefusedReplaceFailure = Effect.Error<ReturnType<typeof refusedReplace | typeof replacedNames>>
+
+layer(testAppAround(Around), { buildPerTest: true, timeout: "60 seconds" })(
+  "a replacement the model took and D1 refused, pressed again",
+  (it) => {
+    it.effect(
+      "is refused, writes nothing and names the item when it was edited since the review",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedReplaceFailure, RefusedReplaceNeeds> {
+        const { client, after } = yield* refusedReplace()
+        yield* renamed()
+        const refused = yield* client.imports
+          .commit({ params: { id: after.id }, payload: ConfirmRequest.make(pressed(after)) })
+          .pipe(as("mem_marcus"), Effect.flip)
+        assertTrue(DraftMoved.is(refused), "expected the second press refused as DraftMoved")
+        expect(refused.reason).toBe(
+          "An item this import would replace, or one it compares with, changed since this review, so nothing was changed. Look again at SHH-9574 (Oak Foam Insert, edited) before you confirm."
+        )
+        const names = yield* replacedNames()
+        expect(names).toEqual(["Oak Foam Insert, edited", "Oak Foam Insert, edited"])
+        const still = yield* client.imports.get({ query: { row: [] }, params: { id: after.id } }).pipe(as("mem_marcus"))
+        expect(still.status).toBe("Open")
+      })
+    )
+
+    it.effect(
+      "finishes the import when nothing changed since the review",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedReplaceFailure, RefusedReplaceNeeds> {
+        const { client, after } = yield* refusedReplace()
+        const confirmed = yield* client.imports
+          .commit({ params: { id: after.id }, payload: ConfirmRequest.make(pressed(after)) })
+          .pipe(as("mem_marcus"))
+        const result = yield* Effect.fromOption(confirmed.result)
+        expect([confirmed.status, result.created, result.updated, result.already, result.notImported]).toEqual([
+          "Imported",
+          0,
+          1,
+          24,
+          0
+        ])
+        const names = yield* replacedNames()
+        expect(names).toEqual(["Oak Foam Insert XL", "Oak Foam Insert XL"])
+      })
+    )
+
+    it.effect(
+      "keeps the edit and leaves the row out when the same press is sent again after it",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedReplaceFailure, RefusedReplaceNeeds> {
+        const { client, payload, after } = yield* refusedReplace()
+        yield* renamed()
+        const confirmed = yield* client.imports.commit({ params: { id: after.id }, payload }).pipe(as("mem_marcus"))
+        const result = yield* Effect.fromOption(confirmed.result)
+        expect([confirmed.status, result.created, result.updated, result.already, result.notImported]).toEqual([
+          "Imported",
+          0,
+          0,
+          24,
+          1
+        ])
+        const names = yield* replacedNames()
+        expect(names).toEqual(["Oak Foam Insert, edited", "Oak Foam Insert, edited"])
+      })
+    )
+
+    // The model holds the first press's confirm, so it lets the second through and keeps nothing of it but its plan.
+    it.effect(
+      "keeps the edit and leaves the row out when a second press, refused by D1 too, is sent again after it",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RefusedReplaceFailure, RefusedReplaceNeeds> {
+        const { client, after } = yield* refusedReplace()
+        const payload = ConfirmRequest.make(pressed(after))
+        yield* refusedByD1({ client, id: after.id, payload })
+        yield* renamed()
+        const confirmed = yield* client.imports.commit({ params: { id: after.id }, payload }).pipe(as("mem_marcus"))
+        const result = yield* Effect.fromOption(confirmed.result)
+        expect([confirmed.status, result.created, result.updated, result.already, result.notImported]).toEqual([
+          "Imported",
+          0,
+          0,
+          24,
+          1
+        ])
+        const names = yield* replacedNames()
+        expect(names).toEqual(["Oak Foam Insert, edited", "Oak Foam Insert, edited"])
+      })
+    )
+  }
+)
 
 /** What the tables hold of the one import a test made. */
 class Stored extends S.Opaque<Stored, { readonly brand: unique symbol }>()(

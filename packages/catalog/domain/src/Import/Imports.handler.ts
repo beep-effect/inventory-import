@@ -88,6 +88,7 @@ import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
 import { itemsChangedFailure } from "../Confirm/ConfirmChanged.rules.ts"
 import { comparedNow, finishCutOffConfirm } from "../Confirm/CutOffConfirms.handler.ts"
 import { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
+import { ConfirmReplacement } from "../Confirm/values/ConfirmReplacement.value.ts"
 import { skipKeyOf } from "../Draft/ImportBatches.rules.ts"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
 import { notImportedCsv } from "../Review/NotImported.rules.ts"
@@ -103,6 +104,7 @@ import { importRows } from "./Import.metrics.ts"
 import { ImportCommands } from "./ImportCommands.port.ts"
 import { ImportStore, draftTries } from "./ImportStore.port.ts"
 import { StageUpload } from "./StageUpload.port.ts"
+import { ConfirmTaken } from "./values/ConfirmTaken.value.ts"
 import { ConfirmWrite } from "./values/ConfirmWrite.value.ts"
 import { Confirmed } from "./values/Confirmed.value.ts"
 import { Draft } from "./values/Draft.value.ts"
@@ -690,12 +692,14 @@ export const importsEndpoints = Effect.gen(function* () {
       /**
        * Sent once every check of today's write has passed, right before it: the confirm's command to the model. It is
        * given what a refusal says when a stored item the review compares with changed since the screen's
-       * (`itemsChanged`), and answers where the confirm's Activity line is kept: by the model where it took the press,
-       * else with the write.
+       * (`itemsChanged`) and the stored items this review would replace (`reviewed`), and answers where the confirm's
+       * Activity line is kept (by the model where it took the press, else with the write) and the stored items the write
+       * replaces: those the press was staged with, or `reviewed` where nothing is staged.
        */
-      readonly beforeWrite: (
-        itemsChanged: ReturnType<typeof itemsChangedFailure>
-      ) => Effect.Effect<LineKept, ConfirmSendRefused>
+      readonly beforeWrite: (input: {
+        readonly itemsChanged: ReturnType<typeof itemsChangedFailure>
+        readonly reviewed: ReadonlyArray<ConfirmReplacement>
+      }) => Effect.Effect<ConfirmTaken, ConfirmSendRefused>
     }): Effect.fn.Return<Draft, ConfirmSendRefused> {
       const draft = yield* find(actor, id)
       yield* Span.note({ "import.revision": draft.revision })
@@ -713,26 +717,31 @@ export const importsEndpoints = Effect.gen(function* () {
         { concurrency: 1 }
       )
       const audit = yield* auditLine(actor, "ImportedItems")
-      // Recorded in the catalog's model first, once every check of today's write has passed: refused there, nothing is
-      // written here.
-      const line = yield* beforeWrite(itemsChangedFailure({ rows: current.rows, storedItems }))
-      // Kept before it is sent: a write that dies leaves its line only while no confirm this request sent is stored.
-      yield* Ref.update(tried, A.append(confirmId))
-      const shown = HashMap.fromIterable(A.map(compared, (item) => [skuKey(item), item] as const))
-      const replacements = A.filterMap(
+      const read = HashMap.fromIterable(A.map(compared, (item) => [skuKey(item), item] as const))
+      const reviewed = A.filterMap(
         A.filter(plan.rows, PlannedRow.guards.Update),
         Filter.fromPredicateOption((row) =>
-          shown.pipe(
+          read.pipe(
             HashMap.get(skuKey(row.item)),
-            O.map((item) => ({ row: skipKeyOf(row), itemId: item.id, revision: item.revision }))
+            O.map((item) => ConfirmReplacement.make({ row: skipKeyOf(row), itemId: item.id, revision: item.revision }))
           )
         )
       )
+      // Recorded in the catalog's model first, once every check of today's write has passed: refused there, nothing is
+      // written here.
+      const taken = yield* beforeWrite({
+        itemsChanged: itemsChangedFailure({ rows: current.rows, storedItems }),
+        reviewed
+      })
+      // Kept before it is sent: a write that dies leaves its line only while no confirm this request sent is stored.
+      yield* Ref.update(tried, A.append(confirmId))
       const written = comparedNow({
         importId: draft.id,
         organizationId: actor.organizationId,
         plan,
-        replacements
+        // As the press was staged with them. One sent again after an edit read that edit in the review above, and would
+        // take it for what the person saw.
+        replacements: taken.replacements
       }).pipe(
         Effect.provideService(ImportStore, imports),
         Effect.provideService(SuggestionStore, suggestionStore),
@@ -748,7 +757,7 @@ export const importsEndpoints = Effect.gen(function* () {
               audit,
               expected: draft.revision,
               read: now.read,
-              line,
+              line: taken.line,
               finishedLate: O.none()
             })
           )
@@ -1208,13 +1217,14 @@ export const importsEndpoints = Effect.gen(function* () {
           stamp,
           tried,
           // No model: the confirm's line is written with it, as before.
-          beforeWrite: () => Effect.succeed(LineKept.Enum.WithTheWrite)
+          beforeWrite: ({ reviewed }) =>
+            Effect.succeed(ConfirmTaken.make({ line: LineKept.Enum.WithTheWrite, replacements: reviewed }))
         })
         const after = yield* find(actor, draft.id)
         return yield* viewOf(actor, after)
       }
       const model = commands.value
-      const sent = (draft: Draft) => (itemsChanged: ReturnType<typeof itemsChangedFailure>) =>
+      const sent = (draft: Draft) => (input: { readonly itemsChanged: ReturnType<typeof itemsChangedFailure> }) =>
         model.confirm(press).pipe(
           // The model answers where the confirm's line is kept (its `ImportBatches` keeps it where it recorded this
           // press, and today's write then puts none in the trail), so the confirm is said once. A refusal of the
@@ -1236,7 +1246,7 @@ export const importsEndpoints = Effect.gen(function* () {
             // The screen had read the import's last change (`ReviewMovedOn` otherwise), so what changed is a stored
             // item it compares with: the refusal names what the server knows of it.
             NotWhatWasShown: () =>
-              itemsChanged.pipe(
+              input.itemsChanged.pipe(
                 O.match({
                   onNone: () => moved(draft.revision),
                   onSome: (detail) => DraftMoved.make({ detail, revision: draft.revision })

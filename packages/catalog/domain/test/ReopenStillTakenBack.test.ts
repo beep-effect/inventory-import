@@ -44,6 +44,7 @@ import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/Impor
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import { ConfirmTaken } from "@inventory/catalog-domain/Import/values/ConfirmTaken.value"
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
 import { nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
@@ -55,7 +56,9 @@ import { as, confirmPress, fiveLines, marcus, stage, storedOfActor, tableOf, tak
 
 /** The catalog's model while it still walks the take-back: every send goes through, a reopen is refused. */
 const press: ImportCommandsShape["press"] = () => Effect.succeedNone
-const confirm: ImportCommandsShape["confirm"] = () => Effect.succeed(LineKept.Enum.ByTheModel)
+// Every import here only brings new items.
+const confirm: ImportCommandsShape["confirm"] = () =>
+  Effect.succeed(ConfirmTaken.make({ line: LineKept.Enum.ByTheModel, replacements: [] }))
 const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
 const takeBackSeeded: ImportCommandsShape["takeBackSeeded"] = () => Effect.succeed(nothingTakenBack)
 // Still walking, with D1's take-back written by the twins: a reopen has nothing to finish first.
