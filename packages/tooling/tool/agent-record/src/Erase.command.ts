@@ -24,6 +24,7 @@ import * as Flag from "effect/cli/Flag"
 import * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import type * as HttpClient from "effect/http/HttpClient"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { Sha256 } from "@beep/agent-record-model/Common"
 import { EraseBatch, EraseEdit } from "@beep/agent-record-model/EraseApi"
@@ -31,7 +32,7 @@ import { Erased } from "@beep/agent-record-model/Evidence"
 import { ErasedSecret, ErasedSession, EvidenceSender, Manifest } from "@beep/agent-record-model/Evidence"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import type { TransferStopped } from "./AgentRecordTool.errors.ts"
+import type { RefusalsStopped, TransferStopped } from "./AgentRecordTool.errors.ts"
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { example } from "./Door.data.ts"
 import { selectSession } from "./Erase.rules.ts"
@@ -41,6 +42,7 @@ import { Fingerprint, RollingChecksum } from "./Fingerprint.schema.ts"
 import { scanChunks } from "./Fingerprint.task.ts"
 import { fingerprintEdits } from "./FingerprintErase.task.ts"
 import { keptEvidenceFolder, readerFolders } from "./KeptEvidence.task.ts"
+import { refusalsAtHand } from "./RefusedSessions.task.ts"
 import { publishSharedRebuild } from "./SharedRebuild.task.ts"
 import { urlOf } from "./Transfer.command.ts"
 import { remote } from "./Transfer.task.ts"
@@ -52,8 +54,15 @@ type Needs =
   | HttpClient.HttpClient
   | FileSystem.FileSystem
   | Path.Path
+  | ChildProcessSpawner.ChildProcessSpawner
   | Scope.Scope
-type Failure = Config.ConfigError | S.SchemaError | RebuildStopped | PlatformError.PlatformError | TransferStopped
+type Failure =
+  | Config.ConfigError
+  | S.SchemaError
+  | RebuildStopped
+  | RefusalsStopped
+  | PlatformError.PlatformError
+  | TransferStopped
 
 /** What an erase was asked for on the command line. */
 interface EraseInput {
@@ -355,6 +364,8 @@ const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect
   if (state.operation !== undefined && state.request !== request)
     return yield* stop("Another erase is unfinished. Resume its original command first.")
   const kept = yield* keptEvidenceFolder(url)
+  // Read before anything is removed, so a list that cannot be read never leaves an erase half done.
+  const refused = yield* refusalsAtHand(url)
   // The plan's copies of the evidence go with this scope, before the rebuild takes its own.
   const { operation, gaps } =
     state.operation === undefined
@@ -363,7 +374,7 @@ const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect
         )
       : { operation: state.operation, gaps: A.empty<string>() }
   yield* applyAll({ client, operation })
-  const published = yield* publishSharedRebuild({ url, kept, erase: true }).pipe(Effect.scoped)
+  const published = yield* publishSharedRebuild({ url, kept, refused, erase: true }).pipe(Effect.scoped)
   // This erase's own folders are gone by now, so any that is left belongs to another run.
   const others = yield* readerFolders(kept)
   yield* client

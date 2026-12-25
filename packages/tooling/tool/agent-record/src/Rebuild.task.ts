@@ -41,6 +41,8 @@ import { codexThreadOf } from "./CodexCapture.schema.ts"
 import { codexParserVersion, parseCodex } from "./CodexWitness.task.ts"
 import { grokParserVersion, grokSessionOf, parseGrok } from "./GrokWitness.task.ts"
 import { openParquet, writePartition } from "./Parquet.task.ts"
+import { refusesEvidence } from "./RefusedSessions.rules.ts"
+import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 import { unpackSegment } from "./SegmentBytes.rules.ts"
 import { t3ThreadFile, t3ThreadOf } from "./T3Capture.schema.ts"
 import { parseT3, t3ParserVersion } from "./T3Witness.task.ts"
@@ -346,7 +348,32 @@ interface RebuildInput {
     readonly file: string
   }) => Effect.Effect<void, Failure>
   readonly senders?: HashMap.HashMap<string, { readonly person: GitHubLogin; readonly machine: MachineName }>
+  /** The store's list of erased sessions. What it refuses is never opened, and the summary counts it. */
+  readonly refused?: Pick<RefusedSessions, "entries">
 }
+
+/** Set the segments of refused sessions apart from the rest, by the sender that the store verified. */
+const withoutRefused = ({
+  segments,
+  refused
+}: {
+  readonly segments: ReadonlyArray<Located>
+  readonly refused: RebuildInput["refused"]
+}): { readonly segments: ReadonlyArray<Located>; readonly stillStored: number } => {
+  const refuses = refusesEvidence(refused ?? { entries: [] })
+  const allowed = A.filter(
+    segments,
+    ({ segment }) => !refuses({ harness: segment.source.harness, file: segment.file, sender: segment.writer })
+  )
+  return { segments: allowed, stillStored: segments.length - allowed.length }
+}
+
+/** What the summary says when an erased session came back into the store, and nothing when none did. */
+const refusedNotice = (stillStored: number): string =>
+  stillStored === 0
+    ? ""
+    : ` Segments of erased sessions still stored and left out here: ${stillStored}. Rerun the erase to remove them.`
+
 const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
   data,
   senders,
@@ -412,7 +439,8 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
   const { data, publishRepositoryPartition, observeUnread } = input
   const digest = yield* Digest.Digest
   const hash = (bytes: Uint8Array) => digest.digestHex(Digest.sha256, bytes)
-  const { segments, notices } = yield* collectEvidence(input)
+  const { segments: stored, notices } = yield* collectEvidence(input)
+  const { segments, stillStored } = withoutRefused({ segments: stored, refused: input.refused })
   yield* fs.makeDirectory(data, { recursive: true })
   const staging = yield* fs.makeTempDirectoryScoped({ directory: data, prefix: ".rebuild-" })
   const tables = path.join(staging, "tables")
@@ -599,5 +627,5 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     ", "
   )
   const byHarness = Str.isNonEmpty(unreadTally) ? ` Unread by harness: ${unreadTally}.` : ""
-  return `Read ${counts.session} ${counts.session === 1 ? "session" : "sessions"} (${tally}), with ${counts.unread} unread ${counts.unread === 1 ? "row" : "rows"}. Wrote ${claims.length} claims; ${unmatched} sub-agent or workflow files without a resolved parent.${byHarness}`
+  return `Read ${counts.session} ${counts.session === 1 ? "session" : "sessions"} (${tally}), with ${counts.unread} unread ${counts.unread === 1 ? "row" : "rows"}. Wrote ${claims.length} claims; ${unmatched} sub-agent or workflow files without a resolved parent.${byHarness}${refusedNotice(stillStored)}`
 })

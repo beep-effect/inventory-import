@@ -126,3 +126,30 @@ export const pullRefusals = Effect.fn("agents.pullRefusals")(function* (
     Effect.transposeOption
   )
 })
+
+/**
+ * A store's list for a rebuild: read again when that works, and else this machine's copy with a warning.
+ *
+ * **Details**
+ *
+ * A rebuild only hides what is refused, so an older list is better than no rebuild. Sending needs the newest list and
+ * uses `pullRefusals`.
+ *
+ * @category programs
+ */
+export const refusalsAtHand = Effect.fn("agents.refusalsAtHand")(function* (
+  url: string
+): Effect.fn.Return<
+  O.Option<Pick<RefusedSessions, "entries">>,
+  Failure,
+  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+> {
+  const held = yield* heldRefusals(url)
+  return yield* pullRefusals(url).pipe(
+    Effect.catchTag("RefusalsStopped", ({ reason }) =>
+      Effect.logWarning(`${reason} This rebuild uses the copy on this machine.`).pipe(
+        Effect.as(O.map(held, (copy) => copy.list))
+      )
+    )
+  )
+})

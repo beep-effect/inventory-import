@@ -6,7 +6,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
-import { assertEquals, assertTrue } from "@effect/vitest/utils"
+import { assertEquals, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -15,6 +15,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -30,6 +31,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { rebuild } from "../src/Rebuild.task.ts"
 import { packSegment } from "../src/SegmentBytes.rules.ts"
+import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
 
 type Needs = Digest.Digest
 type Fails = S.SchemaError
@@ -184,6 +186,44 @@ layer(services)("Witness rebuild", (it) => {
         assertTrue(Str.includes(`Read 1 session (session 1, turn ${turns},`)(said))
         assertTrue(Str.includes("with 0 unread rows.")(said))
       }
+    })
+  )
+
+  it.effect(
+    "leaves out what is still stored of an erased session, and says how much, with its sub-agents' files",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Fails | PlatformError.PlatformError | RebuildStopped,
+      Needs | FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      const opened = yield* Ref.make(A.empty<string>())
+      for (const [index, { file, machine }] of [
+        { file: "erased.jsonl", machine: "one" },
+        { file: "erased/subagents/agent-a.jsonl", machine: "one" },
+        { file: "erased.jsonl", machine: "two" },
+        { file: "sample.jsonl", machine: "one" }
+      ].entries()) {
+        const { segment, bytes } = yield* part({ file, text: `${lines[0]}\n`, from: 0 })
+        const run = `2031-01-01T00-00-00-000Z-00000${index + 1}`
+        yield* store({ data, segment, run, machine, stored: packSegment(bytes) })
+      }
+      const { entries } = yield* refusedList({
+        entries: [{ ...refusedSession({ sessionId: "erased" }), sender: { person: "invented", machine: "one" } }]
+      })
+      const said = yield* rebuild({
+        data,
+        refused: { entries },
+        keepSegment: ({ segment }) => Ref.update(opened, A.append(`${segment.writer.machine}/${segment.file}`))
+      })
+      assertTrue(Str.includes("Read 2 sessions (session 2, turn 2,")(said))
+      assertTrue(Str.includes("with 0 unread rows.")(said))
+      assertTrue(Str.includes(" Segments of erased sessions still stored and left out here: 2.")(said))
+      const read = yield* Ref.get(opened)
+      deepStrictEqual(A.sort(read, Str.Order), ["one/sample.jsonl", "two/erased.jsonl"])
+      const everything = yield* rebuild({ data })
+      assertTrue(!Str.includes("erased sessions")(everything))
     })
   )
 

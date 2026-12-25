@@ -43,7 +43,7 @@ import type { WitnessSession } from "@beep/agent-record-model/Witness"
 import { helpTreeCommand } from "@beep/cli-help/Mount"
 import { machineSecrets, makeRedactor } from "@beep/redaction/Redaction"
 
-import type { LedgerUnreadable, OutboxUnwritable, ViewStopped } from "./AgentRecordTool.errors.ts"
+import type { LedgerUnreadable, OutboxUnwritable, RefusalsStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
 import { CaptureStopped, EnrollmentUnreadable, RebuildStopped, TransferStopped } from "./AgentRecordTool.errors.ts"
 import { briefingReadsCommand } from "./BriefingReads.command.ts"
 import { briefingsCommand } from "./Briefings.command.ts"
@@ -67,6 +67,7 @@ import { sweep } from "./Outcomes.task.ts"
 import { ownersCommand } from "./Owners.command.ts"
 import { rebuild } from "./Rebuild.task.ts"
 import { refusedCommand } from "./Refused.command.ts"
+import { refusalsAtHand } from "./RefusedSessions.task.ts"
 import { cutLines, replayCandidates, weeklyReplayCandidates } from "./ReplayCut.task.ts"
 import { repositorySessions } from "./RepositorySessions.task.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
@@ -294,6 +295,7 @@ const buildBriefingsCommand = Command.make(
     | EnrollmentUnreadable
     | TransferStopped
     | RebuildStopped
+    | RefusalsStopped
     | ViewStopped
     | S.SchemaError
     | PlatformError.PlatformError,
@@ -307,9 +309,11 @@ const buildBriefingsCommand = Command.make(
   > {
     const { file, data: directory, enrollment, url } = yield* rebuildMachine(args)
     const kept = yield* keptEvidenceFolder(url)
+    const refused = yield* refusalsAtHand(url)
     const publication = yield* publishSharedRebuild({
       url,
       kept,
+      refused,
       local: { directory, repositories: A.map(enrollment.repositories, (row) => row.repository) },
       build: ({ data, unread, publish }) =>
         Effect.forEach(
