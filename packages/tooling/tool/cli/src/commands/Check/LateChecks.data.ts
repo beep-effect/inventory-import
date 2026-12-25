@@ -112,7 +112,7 @@ const beforeWeek = [
   ["Check, test and build of the app", 114],
   ["Slow tests (app-map, small packages and the data grid)", 68],
   ["The CLI's tests, the second of three sets", 35],
-  ["The search of the models", 35],
+  ["The search of the catalog's and the smaller models", 35],
   ["Check and test the catalog's screens", 32],
   ["Check, test and build (drivers but github-actions)", 32],
   ["The app's slow tests, the first set", 30],
@@ -145,6 +145,7 @@ const beforeWeek = [
   ["Browser accounts and handoff", 0],
   ["A sample of the catalog model's mutants", 0],
   ["Check, test and build of the data table and the config file reader", 0],
+  ["The search of the access model", 0],
   ["The CLI's tests, the third of three sets", 0]
 ] as const
 

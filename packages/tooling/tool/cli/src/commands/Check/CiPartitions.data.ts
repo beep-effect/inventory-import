@@ -145,6 +145,7 @@ export const packingCeilings: { readonly [Job in MatrixJob]: number } = {
 
 const repoCli = "@beep/repo-cli"
 const catalogDomain = "@inventory/catalog-domain"
+const accessDomain = "@inventory/access-domain"
 const appPackage = "@inventory/app"
 const accessHost = "@inventory/access-host"
 const githubActions = "@beep/github-actions"
@@ -257,9 +258,8 @@ export const previousPartitionNames: ReadonlyArray<{
     ids: ["two-reviewers", "journeys-second"],
     name: "Username and import series"
   },
-  { id: "verify", ids: ["verify"], name: "The search of the model" },
+  { id: "verify", ids: ["verify", "verify-access"], name: "The search of the model" },
   { id: "verify", ids: ["verify"], name: "The search of the catalog's model" },
-  { id: "verify", ids: ["verify"], name: "The search of the access model", former: "verify-access" },
   { id: "verify", ids: ["verify"], name: "The search of the other models", former: "verify-others" },
   { id: "mutants", ids: ["mutants", "mutants-catalog"], name: "A sample of the models' mutants" }
 ]
@@ -532,7 +532,7 @@ export const partitions: ReadonlyArray<Partition> = [
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-heavy" }),
     reach: profiled("rest"),
-    weight: 75, // From the processor time it takes beside laws-code and beside laws-configs.
+    weight: 101, // From the processor time it takes alone on a hosted runner.
     alone: O.none()
   }),
   Partition.make({
@@ -552,7 +552,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("configs")]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-configs" }),
     reach: profiled("rest"),
-    weight: 90, // From the processor time it takes beside laws-ledgers and beside laws-heavy.
+    weight: 100, // From the processor time it takes alone on a hosted runner.
     alone: O.none()
   }),
   Partition.make({
@@ -757,22 +757,37 @@ export const partitions: ReadonlyArray<Partition> = [
   }),
   Partition.make({
     id: "verify",
-    name: "The search of the models",
+    name: "The search of the catalog's and the smaller models",
     required: "Proofs",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["verify"],
-      selection: all,
+      selection: PackageSelection.cases.AllBut.make({ packages: [accessDomain], folders: [] }),
       slowSet: O.none(),
       extras: []
     }),
-    // All four searches start at once. Two at a time, the longest waited for a short one and ended last.
+    // All three searches start at once. Two at a time, the longest could wait for a short one and end last.
     runner: RunnerSettings.make({
       ...modelPart({ times: "turbo-runs-verify", propertyRuns: "Full" }),
-      concurrency: O.some(4)
+      concurrency: O.some(3)
     }),
     reach: profiled("verify"),
-    weight: 175, // Every model's search forced together.
-    alone: O.some("the searches of the catalog's and the access models fill the runner side by side")
+    weight: 155, // Estimate: the catalog's search nearly alone is 145.
+    alone: O.some("the catalog's search is one test file, and the smaller models' searches run beside it")
+  }),
+  Partition.make({
+    id: "verify-access",
+    name: "The search of the access model",
+    required: "Proofs",
+    work: PartitionWork.cases.Turbo.make({
+      tasks: ["verify"],
+      selection: PackageSelection.cases.Named.make({ packages: [accessDomain] }),
+      slowSet: O.none(),
+      extras: []
+    }),
+    runner: modelPart({ times: "turbo-runs-verify-access", propertyRuns: "Full" }),
+    reach: profiled("verify"),
+    weight: 165, // Its search forced, with the long walks beside it in a test file of their own.
+    alone: O.none()
   }),
   Partition.make({
     id: "fold",

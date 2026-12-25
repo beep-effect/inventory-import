@@ -260,9 +260,9 @@ describe("domain verification", () => {
 })
 
 describe("the partition table", () => {
-  it("holds the 40 parts of the check and the 3 started jobs, each id once", () => {
-    expect(everyId).toHaveLength(43)
-    expect(A.dedupe(everyId)).toHaveLength(43)
+  it("holds the 41 parts of the check and the 3 started jobs, each id once", () => {
+    expect(everyId).toHaveLength(44)
+    expect(A.dedupe(everyId)).toHaveLength(44)
     expect(A.flatMap(partitions, (partition) => startedOf(partition).pipe(O.as(partition.id), O.toArray))).toEqual(
       startedIds
     )
@@ -594,7 +594,7 @@ describe("the plan of a run", () => {
     })
     expect(ids(plan)).toEqual(["laws-root"])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
-    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(43)
+    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(44)
     expect(startedFor({ plan, table: partitions })).toEqual([])
   })
 
@@ -644,6 +644,7 @@ describe("the plan of a run", () => {
       "journeys-third",
       "prove",
       "verify",
+      "verify-access",
       "fold",
       "fold-second",
       "mutants",
@@ -766,8 +767,8 @@ describe("the plan of a run", () => {
       table: partitions
     })
     const lines = planLines({ plan, table: partitions })
-    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 41 of 43 partitions allocated"))
-    expect(lines).toHaveLength(44)
+    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 42 of 44 partitions allocated"))
+    expect(lines).toHaveLength(45)
     expect(lines).toContain(
       "  left out  Preview [preview]: a merge_group event does not start it: it starts on a pull request alone"
     )
@@ -884,7 +885,7 @@ describe("the jobs of the workflow", () => {
           "journeys-third"
         ]
       ],
-      ["model", ["prove", "verify", "fold", "fold-second", "mutants", "mutants-catalog"]],
+      ["model", ["prove", "verify", "verify-access", "fold", "fold-second", "mutants", "mutants-catalog"]],
       ["reason", ["reason"]]
     ])
   })
@@ -913,6 +914,7 @@ describe("the jobs of the workflow", () => {
       ["slow-app-fourth"]
     ])
     expect(A.map(rowsOf({ plan: all, job: "model" }), (row) => row.partitions)).toEqual([
+      ["verify-access"],
       ["mutants-catalog", "prove"],
       ["verify"],
       ["fold"],
@@ -924,17 +926,17 @@ describe("the jobs of the workflow", () => {
       ["laws-scratch"],
       ["laws-root"],
       ["laws-promises"],
-      ["laws-configs"],
       ["laws-heavy"],
+      ["laws-configs"],
       ["laws-code", "laws-ledgers"],
       ["laws-operations"],
       ["laws-companions"],
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Thirty-five runners for forty partitions. A merge group adds five jobs outside the matrices: the plan, the domain
-    // verification, the similar code review and the two required names. It may start forty.
-    expect(runners).toHaveLength(35)
+    // Thirty-six runners for forty-one partitions. A merge group adds five jobs outside the matrices: the plan, the
+    // domain verification, the similar code review and the two required names.
+    expect(runners).toHaveLength(36)
   })
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
@@ -980,10 +982,10 @@ describe("the jobs of the workflow", () => {
         })
       )
     )
-    // The search of the models runs alone, even under a ceiling with room for every check of the models.
+    // The search of the catalog's and the smaller models runs alone, even under a ceiling with room for every check of the models.
     const model = matrixFor({ plan: all, table: partitions, job: "model", ceiling: 1034 })
     expect(A.map(model, (row) => row.partitions)).toEqual([
-      ["mutants-catalog", "prove"],
+      ["verify-access", "mutants-catalog", "prove"],
       ["verify"],
       ["fold"],
       ["fold-second"],
@@ -992,7 +994,7 @@ describe("the jobs of the workflow", () => {
     expect(A.findFirst(model, (row) => A.contains(row.partitions, "verify"))).toEqual(
       O.some(
         expect.objectContaining({
-          name: "The search of the models",
+          name: "The search of the catalog's and the smaller models",
           timeoutMinutes: 60,
           times: "turbo-runs-verify"
         })
@@ -1471,7 +1473,7 @@ describe("packing by weight", () => {
         partition.id
       ).toEqual([expect.objectContaining({ partitions: [partition.id] })])
     }
-    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(43)
+    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(44)
   })
 
   it("packs short work together up to the ceiling, and apart past it", () => {
@@ -1551,7 +1553,7 @@ describe("pull request marks and summary from the plan", () => {
   it("renders a Markdown summary naming marks, plan first-stage laws, and left-out partitions", () => {
     const plan = planFor({ event: "pull_request", change: changeOf(["goals/x/PLAN.md"]), table: partitions })
     const markdown = planSummaryMarkdown({ plan, table: partitions, lawsInPlan: true })
-    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 43 partitions allocated")
+    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 44 partitions allocated")
     expect(markdown).toContain("Marks: `lane:documents`")
     expect(markdown).toContain("| The root laws (`laws-root`) | plan (first stage) |")
     expect(markdown).toContain("### Left out")

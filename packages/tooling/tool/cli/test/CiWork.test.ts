@@ -72,9 +72,12 @@ describe("workRun", () => {
     )
   })
 
-  it("searches every model on one partition, all four at once", () => {
+  it("searches the access model on one partition and every other model at once on the next", () => {
     expect(O.map(runOf({ id: "verify" }), (run) => run.args)).toEqual(
-      O.some(["run", "verify", "--summarize", "--continue", "--concurrency=4"])
+      O.some(["run", "verify", "--filter=!@inventory/access-domain", "--summarize", "--continue", "--concurrency=3"])
+    )
+    expect(O.map(runOf({ id: "verify-access" }), (run) => run.args)).toEqual(
+      O.some(["run", "verify", "--filter=@inventory/access-domain", "--summarize", "--continue", "--concurrency=2"])
     )
   })
 

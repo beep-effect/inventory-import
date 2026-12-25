@@ -516,9 +516,10 @@ jobs:
   # model against the review region (`fold`). Each is a turbo task that names what it reads: the proofs, the search and
   # the mutants rerun when the model's files, its stories or proofs, the mutants, the kernel, the pinned library or a
   # version the lockfile resolves for the package change; the fold reruns on any change to the web package or what it
-  # imports. The two sets of the fold, the searches and the other models' sample of mutants each keep a runner of their
-  # own: on one runner, a cold fold beside the catalog's sample loaded four cores 12 to 14 deep, and on a slow runner two
-  # of its properties passed their 600 s limit. The proofs follow the catalog's sample, once it has ended. Their results are in the shared cache with everything else,
+  # imports. The two sets of the fold, the searches (the access model's, and every other model's) and the other
+  # models' sample of mutants each keep a runner of their own: on one runner, a cold fold beside the catalog's sample
+  # loaded four cores 12 to 14 deep, and on a slow runner two of its properties passed their 600 s limit. The proofs
+  # follow the catalog's sample, once it has ended. Their results are in the shared cache with everything else,
   # written by merge groups (and a push to main the queue did not make) and the workstation, so a pull request that
   # leaves those files alone, or whose commit passed them locally, replays them in seconds. The search is the
   # exception: its hash holds `CI` (under CI it writes no lock), so it replays what a merge group wrote and never a
@@ -571,8 +572,9 @@ jobs:
           MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
       # The model's checks this runner holds, as the partition table gives them: two tasks at a time, since the
-      # runner has four cores and each proof file starts its own solver, and all four searches at once. The mutants have a partition for
-      # the catalog's domain, the longest, and another for the other domains.
+      # runner has four cores and each proof file starts its own solver. The access model's search has a partition of its
+      # own, and the other three searches start at once. The mutants have a partition for the catalog's domain, the
+      # longest, and another for the other domains.
       # The search of the catalog's model walks everything on every event, a pull request included: its test reads
       # `PROPERTY_RUNS` (packages/catalog/domain/test/Catalog.verify.test.ts) and nothing in this job sets it, so a pull
       # request's search hashes as the merge group's and replays the result the group wrote when the model is unchanged.

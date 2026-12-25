@@ -173,8 +173,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   Three browser runners split the journeys whenever the two reviewers run: `two-reviewers` (`TwoReviewers`,
   `Username`), `journeys-second` (`ImportSeries`, `ApiReference`) and `journeys-third` (`BrowserAccounts`,
   `BrowserHandoff`).
-  The `model` matrix runs the proofs, the search of every model (`verify`, all four at once), the two fold sets and
-  the two mutant samples. The fold's files are in two sets, `fold` and `fold:second`, split by file glob in the web package's `vitest.config.ts`; its
+  The `model` matrix runs the proofs, the search of the access model (`verify-access`) and of the other models
+  (`verify`, all three at once), the two fold sets and the two mutant samples. The fold's files are in two sets, `fold` and `fold:second`, split by file glob in the web package's `vitest.config.ts`; its
   `test/Review/FoldSets.test.ts` checks that each file belongs to exactly one. The catalog domain's mutant sample
   (`mutants-catalog`, with `--jobs 4`) shares a runner with the proofs, which start when it ends; the other packages'
   mutant samples run in `mutants`.
