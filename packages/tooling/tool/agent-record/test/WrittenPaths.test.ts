@@ -201,7 +201,11 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
         "find ~/clients -name 'ac*'",
         "find ~/clients -name '*acme*'",
         "rg word -g 'ac*/**' ~/clients",
-        "grep -r word ~/.*/clients/ac*"
+        "grep -r word ~/.*/clients/ac*",
+        "cat ~/clients/a*/a.md",
+        "cat ~/sites/*me-*/a.md",
+        "cat ~/$x/acme/a.md",
+        "ls sites/acme-one"
       ]
       deepStrictEqual(
         A.filter(unclear, (command) => !isUnclear(command)),
@@ -232,7 +236,15 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
         "find ~/work -name 'ac*'",
         "find ~/clients -name '*.md'",
         "cat $ROOT/clients/other/a.md",
-        "cat $a/$b/$c"
+        "cat $a/$b/$c",
+        "cat ~/$name",
+        "cat ~/clients/$c/a.md",
+        "ls ~/sites && cat $dir/pubs.json",
+        "ls ~/sites && node -e 'const { a } = b?.c ?? d'",
+        "ls ~/sites && sed -E 's/a?+$//' a.txt",
+        "ls ~/sites/*src/ ~/sites/*.json",
+        `bun add "@clients/acme" "@sites/acme-ui"`,
+        "bun add @sites/acme-ui && bun run build"
       ]
       deepStrictEqual(A.filter(clear, isUnclear), [])
       const neighbour = inInput({ value: { command: `cat "${home}/clients/acme two/a.md"` }, from: work })

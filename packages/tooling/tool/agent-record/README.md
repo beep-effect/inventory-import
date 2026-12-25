@@ -59,8 +59,8 @@ With no client's file, a thread is kept private until it is sorted for any of th
 - One half of it is missing: a copy or a continuation whose source was not found, a file that begins where a longer
   conversation was compacted, or a sub-agent's file whose session is gone.
 - It asked a shared server, or a connector known by a number.
-- A tool was given what may be a client's folder, in a way that cannot be resolved: a wildcard, a variable, a bare name, or a name used
-  after a change to a folder that is not known.
+- A tool was given what may be a client's folder, in a way that cannot be resolved: a wildcard or a variable
+  beside some letters of its name, a bare name, or a name used after a change to a folder that is not known.
   A client's file named in a request to another agent counts here too, because nothing shows that it was opened.
 - A person typed a listed name or a path to a client's file, judged as a tool's file is.
 - A file, a line or a repository could not be read. The line below the table counts them.
@@ -68,8 +68,9 @@ With no client's file, a thread is kept private until it is sorted for any of th
 A folder of yours or a shared tool inside a client's folder is held back as well when a wildcard may lead to it.
 
 What this misses: a file seen only in what a tool answered is no sign, because a search names many files that nobody
-opened. So a search through a folder around a client's shows nothing, nor does `*` or `.*` alone, nor
-a pattern such as `ac*` searched for from further out than the folder right around the client's. A name that a person gave only as
+opened. So a search through a folder around a client's shows nothing, nor does a part of a path with no letter in it:
+`*`, `?` or a variable whose value is not in the command, as in `~/clients/$c/a.md`. Nor does a word like `s?` with one
+letter and no folder, a package's name such as `@acme/site`, or a pattern such as `ac*` searched for from further out than the folder right around the client's. A name that a person gave only as
 the answer to an agent's question is not read either. A link inside a client's folder that leads out of it does not make the place it leads to theirs,
 because others may use that place too: list it if it is theirs. Where the links of two clients lead to one folder, the
 command stops and names it.

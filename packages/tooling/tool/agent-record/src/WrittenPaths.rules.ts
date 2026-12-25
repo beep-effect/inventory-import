@@ -105,10 +105,16 @@ const hereWritten = /\$\{PWD\}|\$PWD\b|\$\(pwd\)|\$\(git rev-parse --show-toplev
 const topWritten = "--show-toplevel"
 const variable = /\$\{[^{}]*\}|\$\w+|\$\([^()]*\)/g
 
-/** What stands for a part of a name that is not known, and a part of a path that is no more than a star, as `.*` is. */
+/** What stands for a part of a name that is not known. */
 const isOpen = /[$*?]/
-const everything = /^\.?\*+$/
-const aLetter = /[\p{L}\p{N}]/u
+const lettersIn = (written: string): number => Str.replace(/[^\p{L}\p{N}]+/gu, "")(written).length
+/**
+ * Whether a part of a path spells out nothing of a name, as `*`, `.*`, `?` and a variable do. It can be any folder there
+ * is, as in a search, so it shows nothing about one.
+ */
+const isAnything = (written: string): boolean => isOpen.test(written) && lettersIn(written) === 0
+/** A package's name with its scope, as `@acme/site` is. It is a word of a program and no folder. */
+const scopedPackage = /(?<![^\s"'`(=:,[{])@[\w.-]+\/[\w./-]+/g
 /** `'s` behind a name, as in "acme's folder". Before a slash it is a part of the name. */
 const possessive = /(?<=[\p{L}\p{N}]["'`”]?)['’]s(?![\p{L}\p{N}/])/gu
 const beginsWithLetters = /^[^$*?]*[\p{L}\p{N}]/u
@@ -342,38 +348,49 @@ export const makeWrittenPaths = (input: {
     })
   }
 
-  /** Whether one part of a path can stand for a folder's name. A wildcard or a variable in it can stand for anything. */
+  /**
+   * Whether one part of a path can stand for a folder's name. With a wildcard or a variable in it, it has to spell out
+   * `least` letters of the name.
+   */
   const canBe = (input: {
     readonly written: string
     readonly name: string
     readonly isBeginning: boolean
+    readonly least: number
   }): boolean => {
-    const { written, name, isBeginning } = input
-    const [start] = Str.split(isOpen)(written)
-    if (start === written) return isBeginning ? Str.startsWith(name)(written) : written === name
-    // A star alone names every folder there is, as a search does, and shows nothing about one.
-    if (everything.test(written)) return false
-    if (isBeginning) return Str.startsWith(start)(name) || Str.startsWith(name)(start)
-    const each = A.map(Str.split(/[$*?]+/)(written), (part) => Regex.escape(part))
-    return new globalThis.RegExp(`^${A.join(each, ".*")}$`, "u").test(name)
+    const { written, name, isBeginning, least } = input
+    if (!isOpen.test(written)) return isBeginning ? Str.startsWith(name)(written) : written === name
+    if (isAnything(written)) return false
+    const fits = (pattern: string) =>
+      lettersIn(pattern) >= least &&
+      new globalThis.RegExp(
+        `^${A.join(
+          A.map(A.fromIterable(pattern), (mark) =>
+            mark === "?" ? "." : isOpen.test(mark) ? ".*" : Regex.escape(mark)
+          ),
+          ""
+        )}$`,
+        "u"
+      ).test(name)
+    // A name that goes on can go on as the pattern does, so it is enough that a beginning of the pattern fits.
+    return isBeginning
+      ? A.some(A.makeBy(written.length, Num.increment), (length) => fits(Str.takeLeft(length)(written)))
+      : fits(written)
   }
 
   /**
-   * Whether names can be the end of a path to a client's folder, or lead on into it. One of them has to spell out some
-   * of the client's, as `$a/$b` does not, and the beginning of a name is told by how a word begins.
+   * Whether names can be the end of a path to a client's folder, or lead on into it. What stands before them is not
+   * known, so each has to spell out two letters, and the beginning of a name is told by how a word begins.
    */
   const canEndIn =
     ({ segments, isStarred }: (typeof clients)[number]) =>
     (names: ReadonlyArray<string>): boolean =>
       A.some(A.makeBy(Math.min(names.length, segments.length - 1), Num.increment), (length) => {
-        const written = A.take(names, length)
-        const last = `${names[length - 1]}`
-        const isTold = isStarred && !(length > 1 && last === "$") ? beginsWithLetters.test(last) : true
+        const isTold = !isStarred || beginsWithLetters.test(`${names[length - 1]}`)
         return (
           isTold &&
-          A.some(written, (one) => aLetter.test(one)) &&
-          A.every(A.zip(written, A.takeRight(segments, length)), ([one, name], at) =>
-            canBe({ written: one, name, isBeginning: isStarred && at === length - 1 })
+          A.every(A.zip(A.take(names, length), A.takeRight(segments, length)), ([written, name], at) =>
+            canBe({ written, name, isBeginning: isStarred && at === length - 1, least: 2 })
           )
         )
       })
@@ -387,15 +404,15 @@ export const makeWrittenPaths = (input: {
       const each = path.isAbsolute(word)
         ? [segmentsOf(path.resolve(word))]
         : A.map(bases, (base) => segmentsOf(path.resolve(base, word)))
-      /**
-       * The names that stand right behind a part that can be any folder, those around a client's too: a variable at the
-       * beginning, or a star alone.
-       */
+      /** The names that stand right behind a part that can be any folder, those around a client's too. */
       const behind = pipe(
-        A.map(own, (part, at) => (everything.test(part) || (at === 0 && part === "$") ? A.drop(own, at + 1) : [])),
+        A.map(own, (part, at) => (isAnything(part) ? A.drop(own, at + 1) : [])),
         A.filter(A.isReadonlyArrayNonEmpty)
       )
-      const isName = Str.includes("/")(word) || beginsWithLetters.test(word)
+      const isPath = Str.includes("/")(word)
+      const isName = isPath || beginsWithLetters.test(word)
+      // A word alone is often a pattern for text, as `s?` is, and no file's name.
+      const least = isPath ? 1 : 2
       return A.some(clients, (client) => {
         const { segments, isStarred } = client
         const last = segments.length - 1
@@ -411,7 +428,7 @@ export const makeWrittenPaths = (input: {
                 // it is.
                 A.some(A.take(written, last + 1), (part) => isOpen.test(part)) &&
                 A.every(segments, (name, at) =>
-                  canBe({ written: `${written[at]}`, name, isBeginning: isStarred && at === last })
+                  canBe({ written: `${written[at]}`, name, isBeginning: isStarred && at === last, least })
                 )
             ))
         )
@@ -439,6 +456,7 @@ export const makeWrittenPaths = (input: {
     const words = pipe(
       input.text,
       Str.replace(/\b[a-z][a-z+.-]*:\/\/\S+/gi, " "),
+      Str.replace(scopedPackage, " "),
       Str.split(between),
       A.filter((word) => !(path.isAbsolute(word) && isListed(path.resolve(word)))),
       A.join(" "),

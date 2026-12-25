@@ -241,10 +241,19 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
   const isNamesake = OwnerList.isNamesake(input.list)
   const leadsOf = yield* makeLeadsOf()
 
+  /** Whether it is a folder. One whose own folder is shut is not known to be none, and fails. */
+  const isFolder = (at: string): Effect.Effect<boolean, PlatformError.PlatformError> =>
+    fs.stat(at).pipe(
+      Effect.map(({ type }) => type === "Directory"),
+      Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(false))
+    )
+
   /** The repository whose folder this is, if it is one. */
   const repositoryAt = Effect.fnUntraced(function* (
     folder: string
   ): Effect.fn.Return<O.Option<Repository>, PlatformError.PlatformError> {
+    // Most of the paths that a text seems to name are files or nothing at all.
+    if (!(yield* isFolder(folder))) return O.none()
     const settings = path.join(folder, ".git")
     if (yield* fs.exists(settings)) return O.some({ folder, settings })
     // The settings of a repository look like a bare one, and they are the repository's around them.
@@ -372,6 +381,12 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
     return together([own, kept, { owners: A.filter(owners, Owner.guards.Client), unread }])
   })
 
+  /** Whose each repository is that a path stands in. Many paths stand in one. */
+  const repositories = yield* Cache.make({
+    capacity: Number.POSITIVE_INFINITY,
+    lookup: ({ folder, settings }: Repository) => ofRepository({ folder, settings, met: HashSet.empty() })
+  })
+
   /** Whose a path is as it is written, without following its links. */
   const ownersAt = ({ at, met }: Asked): Found => {
     if (!path.isAbsolute(at) || isShared(at)) return Effect.succeed(nobody)
@@ -386,7 +401,9 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
         onSome: (one) =>
           isWithin(one.folder)
             ? Effect.succeed({ owners, unread: [] })
-            : Effect.map(ofRepository({ ...one, met }), (found) => together([{ owners, unread }, found]))
+            : Effect.map(HashSet.isEmpty(met) ? Cache.get(repositories, one) : ofRepository({ ...one, met }), (found) =>
+                together([{ owners, unread }, found])
+              )
       })
     )
   }
