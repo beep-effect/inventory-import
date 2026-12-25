@@ -295,3 +295,26 @@ it.effect(
     expect(failure.events[`Import/${importId}`]).toEqual(["ImportStaged", "ImportConfirmed", "ItemsWritten"])
   })
 )
+
+it.effect(
+  "a refused take-back notice leaves the take-back for platform redelivery without a second channel call",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const failure = yield* story(
+      ...pressed,
+      ...itemsIn(written),
+      plannedNotice,
+      posted,
+      ...takenBack,
+      takenBackNotice,
+      Story.fail(TeamChannel.post, TeamChannelUnavailable.make({})),
+      Story.then(life)
+    ).pipe(runWithRetries, Effect.flip, Effect.orDie)
+    expect(failure.reason).toContain("the team channel did not take the notice")
+    expect(failure.events[`Import/${importId}`]).toEqual([
+      "ImportStaged",
+      "ImportConfirmed",
+      "ItemsWritten",
+      "ImportTakenBack"
+    ])
+  })
+)
