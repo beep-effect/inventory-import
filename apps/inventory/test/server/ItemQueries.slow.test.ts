@@ -1,6 +1,8 @@
 /**
  * The Items page through the member Api on D1. Marcus confirms the clean sample and Tom the messy one.
  * The same search and filters can match both organizations, but neither the rows nor the counts may cross over.
+ * Once an organization's count of finished imports moves, its page lists every item the import created. An edit of
+ * one item's category moves one from its old facet to its new one, in that organization only.
  *
  * @packageDocumentation
  */
@@ -17,11 +19,13 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemPageRow } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.value"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
+import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -33,14 +37,14 @@ import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
-import { itemsWritten } from "./support/model.ts"
+import { itemsSettled, itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
-import { itemsAs } from "./support/stored.ts"
+import { editAsMarcus, itemsAs } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("the Items queries as members of two organizations on D1", (it) => {
   it.effect(
-    "answers page two with its counts, scopes an OR to the member and counts each stored item in every facet",
+    "lists an import's items once its count moves, scopes an OR to the member and counts each stored item in every facet",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | Effect.Error<ReturnType<typeof stage>>
@@ -52,9 +56,18 @@ layer(TypedApp)("the Items queries as members of two organizations on D1", (it) 
       TestApiNeeds<"imports"> | Models | Scope.Scope | ItemStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports"])
-      for (const [memberId, sample, created, leftOut] of [
-        ["mem_marcus", clean, 25, 0],
-        ["mem_tom", messy, 155, 45]
+      const member = yield* (yield* Models).catalogMember
+      const everyItem = ItemQuery.make({
+        page: 1,
+        perPage: 50,
+        sorting: [],
+        filters: [],
+        joinOperator: "and",
+        search: ""
+      })
+      for (const [memberId, organizationId, sample, created, leftOut] of [
+        ["mem_marcus", "org_prairie", clean, 25, 0],
+        ["mem_tom", "org_northline", messy, 155, 45]
       ] as const) {
         const acting = as(memberId)
         const table = yield* stage(new File([sample], `${memberId}.csv`))
@@ -77,10 +90,16 @@ layer(TypedApp)("the Items queries as members of two organizations on D1", (it) 
           created,
           leftOut
         ])
+        // The count an open Items page follows has moved: read now, with no receipt, the page lists the whole import.
+        // That the count waits for the rows, with their writes held back, is `CreateItems.test.ts`'s in the catalog's domain.
+        yield* itemsSettled({ organizationId, memberId, imports: 1 })
+        const listed = yield* member
+          .ItemsPage(everyItem, { headers: R.singleton(actingAsHeader, memberId) })
+          .pipe(acting, Effect.orDie)
+        expect([listed.total, listed.data.length]).toEqual([created, Math.min(created, everyItem.perPage)])
         yield* itemsWritten({ importId: staged.id, memberId })
       }
 
-      const member = yield* (yield* Models).catalogMember
       const marcus = as("mem_marcus")
       const asked = { headers: R.singleton(actingAsHeader, "mem_marcus") }
       // Six brass items, five over $10. Plate and Bar Stock cost the most, then Stool and Cutting Oil.
@@ -149,6 +168,21 @@ layer(TypedApp)("the Items queries as members of two organizations on D1", (it) 
           key
         ).toBe(stored.length)
       }
+
+      // Marcus moves one item from packaging to components: one less there, one more here, and nothing else moves.
+      const insert = yield* Effect.fromOption(A.findFirst(cleanItems, (item) => item.sku === "SHH-9574"))
+      yield* editAsMarcus(ItemEdit.make(Struct.assign(insert, { category: Category.Enum.Components })))
+      const editedFacets = yield* member.ItemFacets({}, asked).pipe(marcus, Effect.orDie)
+      const countsOf = (rows: typeof ownFacets.category) =>
+        R.fromEntries(A.map(rows, (row) => [row.value, row.count] as const))
+      const before = countsOf(ownFacets.category)
+      expect([before["Packaging"], before["Components"]]).toEqual([5, 3])
+      expect(countsOf(editedFacets.category)).toEqual(Struct.assign(before, { Packaging: 4, Components: 4 }))
+      expect(Struct.omit(editedFacets, ["category"])).toEqual(Struct.omit(ownFacets, ["category"]))
+      const northline = yield* member
+        .ItemFacets({}, { headers: R.singleton(actingAsHeader, "mem_tom") })
+        .pipe(as("mem_tom"), Effect.orDie)
+      expect(northline).toEqual(facets)
     })
   )
 })

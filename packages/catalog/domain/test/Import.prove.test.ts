@@ -39,13 +39,15 @@ layer(NodeServices.layer)("Import", (it) => {
       // RemoveImport also waits, adding one branch on Open (50 paths to 54).
       // ConfirmImport is 94 with both its later checks: the walk's wait and the fenced plan (`ConfirmPlanExpired`).
       // MatchColumn has 50 paths: every press carries the actor's name, so none branches on a name or none.
+      // RecordSuggestion has 142: 16 are for the role the person holds beside their agent (`personRole`), one of three
+      // words, so each of the eight paths that record for an agent is three.
       expect(report.transitions.length, said).toBe(32)
       expect(
         A.map(report.commands, (command) => `${command.command} ${command.paths}`),
         said
       ).toEqual([
         "MatchColumn 50",
-        "RecordSuggestion 126",
+        "RecordSuggestion 142",
         "EndSuggestionPass 50",
         "ExpireSuggestionPass 22",
         "ConfirmImport 94",

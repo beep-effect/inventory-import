@@ -191,6 +191,11 @@ ask anyway (`suggest-asks-with-no-model`, the early answer by the rules taken ou
 story the first pass is told there is no key; with the change it asks `CallAllowance` for a call the story did not
 assert, and the story fails.
 
+Two more came with the cap on an agent's role, neither run yet, so each is kept as held by a story. `throughAgent`
+made to leave the person's role as it is (`actor-agent-cap`), against the story of an editor's agent held at viewer,
+and `RecordSuggestion` made to record the lowered role in place of the person's own (`suggestion-f-role`), against the
+story of an admin's agent held at editor.
+
 ## Where they run
 
 The sample is the turbo task `mutants:sample` (`bun run --cwd packages/catalog/domain mutants:sample`), part of

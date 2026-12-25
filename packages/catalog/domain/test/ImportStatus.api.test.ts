@@ -1,7 +1,8 @@
 /**
  * `ImportStatus` in process, through the `Session` middleware and the member's Api, on the memory host: a member reads
- * where an import is and how far its review has come, and a watch receives the next change without asking again. Who
- * may read is the view's `validate`: every member of the import's organization, a viewer included, while the member
+ * where an import is and how far its review has come, and a watch receives the next change without asking again.
+ * Before the view has applied an act, a read without its receipt answers as before it, and one with it waits. Who may
+ * read is the view's `validate`: every member of the import's organization, a viewer included, while the member
  * record still holds them, and no one else. Another organization's member, a member removed since, and whoever names
  * an import no file was staged for all read the same "No import with that id in your organization." Said plainly: a
  * test of each read, not a proof. The one thing not to break: a story runs no middleware and Verify reads none, so
@@ -72,7 +73,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DraftRows } from "../src/Draft/DraftRows.projection.ts"
 import type { MySteps } from "../src/Draft/MySteps.query.ts"
 import { columnsByHeading, skuInA, skuInB } from "./columnTexts.ts"
-import { memoryOnTestClock } from "./memory.ts"
+import { manualMemoryOnTestClock, memoryOnTestClock } from "./memory.ts"
 import { noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c58")
@@ -121,12 +122,26 @@ type Clients = {
   readonly server: ClientOf<typeof CatalogServerApi>
 }
 
+/** The model hosted: clients for a session, and what a test moves by hand. */
+type Hosted = {
+  readonly clientsAs: (session: Layer.Layer<Session>) => Effect.Effect<Clients, never, Scope.Scope>
+  readonly draftsApplied: (receipt: {
+    readonly stream: string
+    readonly version: number
+  }) => Effect.Effect<void, ConsistencyTimeout>
+  readonly remove: (who: Actor) => Effect.Effect<void>
+  /** Has every commit not handled yet handled: what a manual host waits for. */
+  readonly drain: Effect.Effect<void>
+}
+
 /**
- * The model on a memory host of its own, its guarded read over a member record the test keeps, in which a person can
- * be removed. `clientsAs` builds a client of each Api whose every call runs through `session`, as a Worker builds one
- * per request.
+ * The model on the memory host `memoryOf` makes, its guarded read over a member record the test keeps, in which a
+ * person can be removed. `clientsAs` builds a client of each Api whose every call runs through `session`, as a Worker
+ * builds one per request.
  */
-const hosted = Effect.gen(function* () {
+const hostedOver = Effect.fnUntraced(function* (
+  memoryOf: typeof memoryOnTestClock
+): Effect.fn.Return<Hosted, never, Scope.Scope> {
   const removed = yield* Ref.make(HashSet.empty<string>())
   const record = Layer.sync(SessionLookup, () => {
     const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
@@ -153,7 +168,7 @@ const hosted = Effect.gen(function* () {
     const operatorOf: SessionLookupShape["operatorOf"] = noOperator
     return SessionLookup.of({ verdictOf, memberNow, operatorOf })
   })
-  const memory = yield* memoryOnTestClock
+  const memory = yield* memoryOf
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
@@ -178,8 +193,11 @@ const hosted = Effect.gen(function* () {
   const remove = (who: Actor) => Ref.update(removed, HashSet.add(who.memberId))
   const draftsApplied = (receipt: { readonly stream: string; readonly version: number }) =>
     DraftRows.caughtUp(receipt).pipe(Effect.provideContext(model))
-  return { clientsAs, draftsApplied, remove }
+  return { clientsAs, draftsApplied, remove, drain: memory.control.drain }
 })
+
+/** The model on a memory host of its own, which handles every commit by itself. */
+const hosted = hostedOver(memoryOnTestClock)
 
 /**
  * A file of three rows staged by `ana` and its first column matched: the import is open at change 1. Both are sent
@@ -211,6 +229,36 @@ const openAtOne = ImportState.Open.make({
 })
 
 type StatusReadError = Effect.Error<ReturnType<Clients["member"]["ImportStatus"]["get"]>>
+
+describe("ImportStatus, before the view has applied an act", () => {
+  it.effect(
+    "a read without the act's receipt answers as before the act, and one with it waits and answers the act",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      AlreadyStaged | NotOpen | ConfirmedSince | MatchedSince | StatusReadError | CommandIdReused,
+      Scope.Scope
+    > {
+      const host = yield* hostedOver(manualMemoryOnTestClock)
+      const { member, server } = yield* host.clientsAs(sessionAs(ana))
+      yield* server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+      yield* server
+        .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
+      yield* host.drain
+      const act = yield* member.MatchColumn({ importId, columns: skuInA, saw: 0, opening: 0 })
+      const waiting = yield* member.ImportStatus.get(importId, { atLeast: act.commits }).pipe(
+        Effect.forkChild({ startImmediately: true })
+      )
+      const before = yield* member.ImportStatus.get(importId, { atLeast: [] })
+      expect(before).toMatchObject({ status: "Open", columns: columnsByHeading, changes: 0, matching: 0 })
+      // The read that names the act has answered nothing: it waits for the view.
+      expect(waiting.pollUnsafe()).toBeUndefined()
+      yield* host.drain
+      const after = yield* Fiber.join(waiting)
+      expect(after).toEqual(openAtOne)
+    }, Effect.scoped)
+  )
+})
 
 describe("ImportActs, read in process through Session", () => {
   it.effect(
