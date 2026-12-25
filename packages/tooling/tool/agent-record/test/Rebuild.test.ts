@@ -49,6 +49,7 @@ const part = Effect.fnUntraced(function* (input: {
   readonly file: string
   readonly text: string
   readonly from: number
+  readonly to?: number
 }): Effect.fn.Return<{ readonly segment: Segment; readonly bytes: Uint8Array }, S.SchemaError, Digest.Digest> {
   const digest = yield* Digest.Digest
   const bytes = new TextEncoder().encode(input.text)
@@ -62,7 +63,7 @@ const part = Effect.fnUntraced(function* (input: {
     },
     writer,
     file: input.file,
-    cursor: { kind: "Bytes", from: input.from, to: input.from + bytes.length },
+    cursor: { kind: "Bytes", from: input.from, to: input.to ?? input.from + bytes.length },
     sha256,
     size: bytes.length,
     capturedAt: "2031-01-03T00:00:00Z"
@@ -149,6 +150,40 @@ layer(services)("Witness rebuild", (it) => {
       const said = yield* rebuild({ data })
       assertTrue(Str.includes("Read 1 session (session 1, turn 2,")(said))
       assertTrue(Str.includes("with 0 unread rows.")(said))
+    })
+  )
+
+  it.effect(
+    "counts a turn once when the redactor changed between two readings of its range, grown since or not",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Fails | PlatformError.PlatformError | RebuildStopped,
+      Needs | FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const first = lines[0] ?? ""
+      const added = Str.replace("23:59:00", "23:59:30")(first)
+      // Shorter than the first reading of the same line, as a redaction would leave it. The offsets are the file's.
+      const redacted = Str.replace('"content":"invented"', '"content":"[]"')(first)
+      assertTrue(redacted.length < first.length)
+      for (const { again, to, turns } of [
+        { again: `${redacted}\n`, to: 1000, turns: 1 },
+        { again: `${redacted}\n${added}\n`, to: 2000, turns: 2 }
+      ]) {
+        const data = yield* fs.makeTempDirectoryScoped()
+        const readings = [
+          { text: `${first}\n`, to: 1000 },
+          { text: again, to }
+        ]
+        for (const [index, reading] of readings.entries()) {
+          const { segment, bytes } = yield* part({ file: "sample.jsonl", from: 0, ...reading })
+          const run = `2031-01-01T00-00-00-000Z-00000${index + 1}`
+          yield* store({ data, segment, run, machine: "sample", stored: packSegment(bytes) })
+        }
+        const said = yield* rebuild({ data })
+        assertTrue(Str.includes(`Read 1 session (session 1, turn ${turns},`)(said))
+        assertTrue(Str.includes("with 0 unread rows.")(said))
+      }
     })
   )
 

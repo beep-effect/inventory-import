@@ -1,69 +1,104 @@
 /**
- * Readings of one file from one place are cut into pieces, each once and with every reading that holds it, and two
- * that disagree give none. Every text here is invented.
+ * Readings of one file from one place are told as the texts they hold: those that agree as one, cut into pieces that
+ * name every reading that holds them, and two that disagree as two. Every text here is invented.
  *
  * @packageDocumentation
  */
 
 import { describe, it } from "@effect/vitest"
-import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import { deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as O from "effect/Option"
 
-import { nestedPieces, startsWith } from "../src/CaptureRanges.rules.ts"
+import { storiesOf } from "../src/CaptureRanges.rules.ts"
 
-const bytesOf = (text: string) => new TextEncoder().encode(text)
-
-/** Each piece as its text, with the names of the readings that hold it. */
-const cut = (readings: ReadonlyArray<readonly [string, string]>) =>
-  nestedPieces(A.map(readings, ([owner, text]) => ({ owner, bytes: bytesOf(text) }))).pipe(
-    O.map(A.map(({ bytes, owners }) => [new TextDecoder().decode(bytes), owners] as const))
+/** Each story as the offset it reaches and its pieces: their text, with the names of the readings that hold it. */
+const told = (readings: ReadonlyArray<readonly [name: string, to: number, text: string]>) =>
+  A.map(
+    storiesOf(A.map(readings, ([owner, to, text]) => ({ owner, to, bytes: new TextEncoder().encode(text) }))),
+    ({ to, pieces }) => ({
+      to,
+      pieces: A.map(pieces, ({ bytes, owners }) => [new TextDecoder().decode(bytes), owners])
+    })
   )
 
 describe("readings of one file from one place", () => {
-  it("are cut where a shorter one ends, whatever order they came in", () => {
-    assertSome(
-      cut([
-        ["third", "one two three"],
-        ["first", "one"],
-        ["second", "one two"]
+  it("are one story cut where a shorter one ends, whatever order they came in", () => {
+    deepStrictEqual(
+      told([
+        ["third", 13, "one two three"],
+        ["first", 3, "one"],
+        ["second", 7, "one two"]
       ]),
       [
-        ["one", ["first", "second", "third"]],
-        [" two", ["second", "third"]],
-        [" three", ["third"]]
+        {
+          to: 13,
+          pieces: [
+            ["one", ["first", "second", "third"]],
+            [" two", ["second", "third"]],
+            [" three", ["third"]]
+          ]
+        }
       ]
     )
   })
 
   it("give one piece when they hold the same text, and none for an empty one", () => {
-    assertSome(
-      cut([
-        ["first", "one"],
-        ["empty", ""],
-        ["second", "one"]
+    deepStrictEqual(
+      told([
+        ["first", 3, "one"],
+        ["empty", 0, ""],
+        ["second", 3, "one"]
       ]),
-      [["one", ["first", "second"]]]
+      [{ to: 3, pieces: [["one", ["first", "second"]]] }]
     )
   })
 
-  it("give nothing when one does not begin with a shorter one", () => {
-    assertNone(
-      cut([
-        ["first", "one"],
-        ["second", "two and more"]
-      ])
+  it("are two stories when they disagree, also where both end at one offset", () => {
+    deepStrictEqual(
+      told([
+        ["first", 9, "one"],
+        ["second", 20, "two and more"],
+        ["third", 9, "two"]
+      ]),
+      [
+        { to: 9, pieces: [["one", ["first"]]] },
+        {
+          to: 20,
+          pieces: [
+            ["two", ["third", "second"]],
+            [" and more", ["second"]]
+          ]
+        }
+      ]
     )
-    assertNone(
-      cut([
-        ["first", "one"],
-        ["second", "two"]
-      ])
+    deepStrictEqual(
+      told([
+        ["first", 9, "one"],
+        ["second", 9, "two"]
+      ]),
+      [
+        { to: 9, pieces: [["one", ["first"]]] },
+        { to: 9, pieces: [["two", ["second"]]] }
+      ]
     )
   })
 
-  it("begin with a shorter one only when they hold all of it", () => {
-    assertTrue(startsWith({ longer: bytesOf("one two"), shorter: bytesOf("one") }))
-    assertTrue(!startsWith({ longer: bytesOf("one"), shorter: bytesOf("one two") }))
+  it("keep a reading that reaches further with less text, because the next range goes on from it", () => {
+    deepStrictEqual(
+      told([
+        ["long", 10, "one two"],
+        ["short", 20, "one"]
+      ]),
+      [
+        {
+          to: 10,
+          pieces: [
+            ["one", ["short", "long"]],
+            [" two", ["long"]]
+          ]
+        },
+        { to: 20, pieces: [["one", ["short"]]] }
+      ]
+    )
   })
 })

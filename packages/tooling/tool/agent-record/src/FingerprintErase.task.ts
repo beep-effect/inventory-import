@@ -1,6 +1,7 @@
 /**
  * Scan complete objects and the ranges of one sender's file as one text. The one thing not to break: every stored
- * object is read once, by one pass or the other, and one that cannot be read stops the erase.
+ * object is read, by one pass or the other, and one that cannot be read stops the erase. Two readings of one place that
+ * disagree are both read, since the secret may be in only one of them.
  *
  * @packageDocumentation
  */
@@ -8,7 +9,6 @@
 import * as A from "effect/Array"
 import type * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
-import * as Eq from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -27,7 +27,7 @@ import { EraseEdit } from "@beep/agent-record-model/EraseApi"
 import { Cursor, Manifest } from "@beep/agent-record-model/Evidence"
 
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
-import { nestedPieces } from "./CaptureRanges.rules.ts"
+import { storiesOf } from "./CaptureRanges.rules.ts"
 import type { StoredCapture } from "./Erase.rules.ts"
 import type { EraseSnapshot, LocalEvidence } from "./EraseSnapshot.task.ts"
 import type { Fingerprint } from "./Fingerprint.schema.ts"
@@ -62,10 +62,17 @@ interface Chunk {
   readonly owners: ReadonlyArray<string>
 }
 
-/** How far one file was read: its last few bytes, the ranges that hold the secret and the holes passed. */
+/** One text of a place as it was read: where it ends, its last few bytes and the ranges that hold the secret. */
+interface Read {
+  readonly to: number
+  readonly suffix: ReadonlyArray<Chunk>
+  readonly matched: HashSet.HashSet<string>
+}
+
+/** How far one file was read: its last few bytes in each text of them, what matched and the holes passed. */
 interface Walk {
   readonly end: number
-  readonly suffix: ReadonlyArray<Chunk>
+  readonly suffixes: ReadonlyArray<ReadonlyArray<Chunk>>
   readonly matched: HashSet.HashSet<string>
   readonly gaps: ReadonlyArray<string>
 }
@@ -99,14 +106,6 @@ const crossing = (key: string) =>
   RebuildStopped.make({
     reason:
       `Two captured ranges of one file overlap in a way a retry does not explain, at ${key}. ` +
-      "Erase that session instead. No erase started."
-  })
-
-/** The refusal at two ranges of one file that share their start but not their text. */
-const disagreeing = (key: string) =>
-  RebuildStopped.make({
-    reason:
-      `Two readings of one file from the same place disagree, at ${key}. ` +
       "Erase that session instead. No erase started."
   })
 
@@ -213,30 +212,17 @@ const rangeOf = Effect.fnUntraced(function* ({
   })
 })
 
-/** One reading of a range from all its copies, which must hold the same text. */
+/** One reading of a place in a file, with every range that holds the same stored text. */
 const readingOf = Effect.fnUntraced(function* (
   copies: A.NonEmptyReadonlyArray<Range>
 ): Effect.fn.Return<
-  { readonly owner: ReadonlyArray<string>; readonly bytes: Uint8Array },
+  { readonly owner: ReadonlyArray<string>; readonly to: number; readonly bytes: Uint8Array },
   Failure,
   FileSystem.FileSystem
 > {
   const first = A.headNonEmpty(copies)
   const bytes = yield* openSegment(first)
-  // The same text may be stored under two hashes. Two different texts for one range are ambiguous.
-  const others = A.drop(
-    A.dedupeWith(copies, (one, other) => one.text === other.text),
-    1
-  )
-  yield* Effect.forEach(
-    others,
-    Effect.fnUntraced(function* (other): Effect.fn.Return<void, Failure, FileSystem.FileSystem> {
-      const copy = yield* openSegment(other)
-      if (!Eq.equals(copy, bytes)) return yield* incomplete(other.object.key)
-    }),
-    { concurrency: 1, discard: true }
-  )
-  return { owner: A.map(copies, ({ key }) => key), bytes }
+  return { owner: A.map(copies, ({ key }) => key), to: first.to, bytes }
 })
 
 /** The last `length` bytes of these chunks, each still with its owners. */
@@ -260,7 +246,51 @@ const lastOf = ({
     })
   )
 
-/** Read the ranges that begin at one place, each stretch of their text once, on from where the file was read to. */
+/** Read one text of a place, each stretch of it once, on from the last bytes before it. */
+const readStory = Effect.fnUntraced(function* ({
+  place,
+  story,
+  suffix,
+  target
+}: {
+  readonly place: string
+  readonly story: {
+    readonly to: number
+    readonly pieces: ReadonlyArray<{
+      readonly owners: ReadonlyArray<ReadonlyArray<string>>
+      readonly bytes: Uint8Array
+    }>
+  }
+  readonly suffix: ReadonlyArray<Chunk>
+  readonly target: Fingerprint
+}): Effect.fn.Return<Read, never, Digest.Digest> {
+  return yield* Effect.reduce(
+    story.pieces,
+    (): Read => ({ to: story.to, suffix, matched: HashSet.empty() }),
+    Effect.fnUntraced(function* (state, { owners, bytes }, at): Effect.fn.Return<Read, never, Digest.Digest> {
+      const chunks: ReadonlyArray<Chunk> = A.append(state.suffix, {
+        key: `${place}:${at}`,
+        bytes,
+        owners: A.flatten(owners)
+      })
+      const touched = yield* scanChunks({ target, chunks })
+      const hit = A.filter(chunks, ({ key }) => HashSet.has(touched, key))
+      return {
+        to: state.to,
+        suffix: lastOf({ chunks, length: target.byteLength - 1 }),
+        matched: HashSet.union(state.matched, HashSet.fromIterable(A.flatMap(hit, (chunk) => chunk.owners)))
+      }
+    })
+  )
+})
+
+const keysOf = (chunks: ReadonlyArray<Chunk>): string =>
+  A.join(
+    A.map(chunks, ({ key }) => key),
+    " "
+  )
+
+/** Read the ranges that begin at one place, every text of them, on from each way the file was read up to there. */
 const walkOn = Effect.fnUntraced(function* ({
   walk,
   starts,
@@ -274,38 +304,32 @@ const walkOn = Effect.fnUntraced(function* ({
   const backwards = A.findFirst(starts, ({ to }) => to < from)
   if (O.isSome(backwards)) return yield* incomplete(backwards.value.object.key)
   if (from < walk.end) return yield* crossing(object.key)
-  const readings = yield* Effect.forEach(R.values(A.groupBy(starts, ({ to }) => `${to}`)), readingOf, {
+  const readings = yield* Effect.forEach(R.values(A.groupBy(starts, ({ to, text }) => `${to}:${text}`)), readingOf, {
     concurrency: 1
   })
-  const pieces = yield* Effect.fromOption(nestedPieces(readings), () => disagreeing(object.key))
+  const stories = A.map(storiesOf(readings), (story, at) => ({ story, place: `${from}:${at}` }))
   const hole = from > walk.end
-  return yield* Effect.reduce(
-    pieces,
-    (): Walk => ({
-      end: A.reduce(starts, from, (end, { to }) => Math.max(end, to)),
-      suffix: hole ? A.empty() : walk.suffix,
-      matched: walk.matched,
-      gaps: hole ? A.append(walk.gaps, file) : walk.gaps
-    }),
-    Effect.fnUntraced(function* (state, { owners, bytes }, at): Effect.fn.Return<Walk, never, Digest.Digest> {
-      const chunks: ReadonlyArray<Chunk> = A.append(state.suffix, {
-        key: `${from}:${at}`,
-        bytes,
-        owners: A.flatten(owners)
-      })
-      const touched = yield* scanChunks({ target, chunks })
-      const hit = A.filter(chunks, ({ key }) => HashSet.has(touched, key))
-      return {
-        end: state.end,
-        suffix: lastOf({ chunks, length: target.byteLength - 1 }),
-        matched: HashSet.union(state.matched, HashSet.fromIterable(A.flatMap(hit, (chunk) => chunk.owners))),
-        gaps: state.gaps
-      }
-    })
+  const before = hole ? A.of(A.empty<Chunk>()) : walk.suffixes
+  const reads = yield* Effect.forEach(
+    A.cartesian(stories, before),
+    ([{ story, place }, suffix]) => readStory({ place, story, suffix, target }),
+    { concurrency: 1 }
   )
+  const end = A.reduce(starts, from, (furthest, { to }) => Math.max(furthest, to))
+  // The next range begins at the end, so a text that stops before it is not what comes before that range.
+  const last = A.map(
+    A.filter(reads, ({ to }) => to === end),
+    ({ suffix }) => suffix
+  )
+  return {
+    end,
+    suffixes: A.dedupeWith(last, (one, other) => keysOf(one) === keysOf(other)),
+    matched: A.reduce(reads, walk.matched, (all, { matched }) => HashSet.union(all, matched)),
+    gaps: hole ? A.append(walk.gaps, file) : walk.gaps
+  }
 })
 
-/** Read one file from its first captured byte to its last, as one text. */
+/** Read one file from its first captured byte to its last, across its ranges. */
 const walkFile = Effect.fnUntraced(function* ({
   ranges,
   target
@@ -316,7 +340,7 @@ const walkFile = Effect.fnUntraced(function* ({
   const starts = A.sort(R.values(A.groupBy(ranges, ({ from }) => `${from}`)), byOffset)
   return yield* Effect.reduce(
     starts,
-    (): Walk => ({ end: 0, suffix: A.empty(), matched: HashSet.empty(), gaps: A.empty() }),
+    (): Walk => ({ end: 0, suffixes: A.of(A.empty()), matched: HashSet.empty(), gaps: A.empty() }),
     (walk, group) => walkOn({ walk, starts: group, target })
   )
 })

@@ -33,7 +33,6 @@ import { ParserVersion, WitnessRow, WitnessTable, WitnessUnread } from "@beep/ag
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RebuildStopped } from "./AgentRecordTool.errors.ts"
-import { startsWith } from "./CaptureRanges.rules.ts"
 import type { ObservedFile } from "./Claims.rules.ts"
 import { observeFile, relateFiles } from "./Claims.rules.ts"
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
@@ -65,18 +64,22 @@ const offset = ({ segment }: Pick<Located, "segment">) =>
 const byOffset = Order.mapInput(Num.Order, offset)
 const placeOf = (part: LoadedPart) => `${part.segment.file}:${offset(part)}`
 
-/** Whether a range of a file holds all of another from the same place, and more. */
-const outgrows = (input: { readonly later: LoadedPart; readonly earlier: LoadedPart }): boolean => {
-  const { later, earlier } = input
-  if (!Cursor.guards.Bytes(later.segment.cursor) || !Cursor.guards.Bytes(earlier.segment.cursor)) return false
-  if (O.isNone(later.bytes) || O.isNone(earlier.bytes)) return false
-  const [longer, shorter] = [later.bytes.value, earlier.bytes.value]
-  return longer.length > shorter.length && startsWith({ longer, shorter })
-}
+/** Readings from one place: the one that reaches further into the file last, then the newer, then by their text. */
+const byReach = Order.combineAll<LoadedPart>([
+  Order.mapInput(Num.Order, ({ segment }) => (Cursor.guards.Bytes(segment.cursor) ? segment.cursor.to : 0)),
+  Order.mapInput(DateTime.Order, ({ segment }) => segment.capturedAt),
+  Order.mapInput(Str.Order, ({ text }) => text)
+])
+
+/** Whether a range that can be read holds the lines of another from the same place. The offsets tell, not the text. */
+const outgrows = ({ later, earlier }: { readonly later: LoadedPart; readonly earlier: LoadedPart }): boolean =>
+  A.every([later, earlier], ({ segment, bytes }) => Cursor.guards.Bytes(segment.cursor) && O.isSome(bytes)) &&
+  Order.isGreaterThan(byReach)(later, earlier)
 
 /**
  * Leave out each range that another one outgrows. A capture that stopped before it wrote its ledger leaves its range
- * stored, and the next one reads the same lines again with those added since.
+ * stored, and the next one reads the same lines again with those added since. Its text may differ in the lines they
+ * share, when the redactor changed in between.
  */
 const withoutRetries = (parts: ReadonlyArray<LoadedPart>) => {
   const places = A.groupBy(parts, placeOf)
