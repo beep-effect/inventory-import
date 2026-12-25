@@ -8,7 +8,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
 import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -153,6 +155,43 @@ describe("laws generated --write", () => {
       const each = yield* apart
       expect(refusals(one.said)).toEqual(refusals(each.said))
       expect(one.files).toEqual(each.files)
+    }),
+    { timeout: 60_000 }
+  )
+
+  // Two turbo runs of one check may each start this writer, and a law of the first reads what the second still writes.
+  it.effect(
+    "puts each file in place whole, so a second writer at the same time cuts no file short",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | PlatformError.PlatformError> {
+      const found = yield* inTree(
+        packageOf({ name: "d", code: good, tsconfig: tested }),
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const fs = yield* FileSystem.FileSystem
+          yield* repo.run("git", ["init", "-q"], { cwd: repo.root })
+          const stale = [encodedTestFile, "test/doc-examples/Sku.1.ts"]
+          const kept = yield* Effect.forEach(
+            stale,
+            Effect.fnUntraced(function* (file, index): Effect.fn.Return<
+              string,
+              RepoError | PlatformError.PlatformError
+            > {
+              const path = repo.join(repo.root, "packages/d", file)
+              yield* repo.write(path, "stale")
+              const link = repo.join(repo.root, `kept.${index}`)
+              yield* fs.link(path, link)
+              return link
+            }),
+            { concurrency: 1 }
+          )
+          yield* Effect.all([generatedTests({ write: true }), generatedTests({ write: true })], { concurrency: 2 })
+          const texts = yield* Effect.forEach(kept, repo.text, { concurrency: 1 })
+          const after = yield* generatedTests({ write: false })
+          return { texts, after: saidOf(after) }
+        })
+      )
+      expect(found.texts).toEqual(["stale", "stale"])
+      expect(refusals(found.after)).toEqual([])
     }),
     { timeout: 60_000 }
   )

@@ -23,7 +23,7 @@ import type { TurboCache } from "../Cache/TurboCache.service.ts"
 import { changedSince, workspacePackages } from "./CheckChange.task.ts"
 import type { LocalStage } from "./CheckChanged.schema.ts"
 import { ChangedCheckInput, CheckPackage, TurboPackages, changedCheckPlan } from "./CheckChanged.schema.ts"
-import { checkLaws, lawTasks } from "./CheckLaws.command.ts"
+import { checkLaws, lawTasks, scratchInstalled } from "./CheckLaws.command.ts"
 import { readChange } from "./CheckProfile.command.ts"
 import { ChangeRead, installChanged } from "./CheckProfile.schema.ts"
 import { coverRecording } from "./CheckRecorder.service.ts"
@@ -104,6 +104,8 @@ const reachedCheck = Effect.fn("Check.changed.reached")(function* (options: {
     })
   )
   yield* Console.log(plan.sentence)
+  // The plan runs every law, so the ones that read the scratchpad's libraries are hashed with them installed.
+  yield* scratchInstalled({ laws: rootTasks, args: options.args })
   yield* checkRun([...plan.words, ...options.args])
 })
 

@@ -1,7 +1,7 @@
 /**
  * The check runner says why a child ended without an exit code: a child stopped by a signal is a `RepoError` naming the
  * child, which the CLI prints, never a platform error it does not render. Where a guard is given, it asks for one over
- * its child, with turbo's stop signal and grace.
+ * its child, with turbo's stop signal and grace. A tier's run prepares what turbo hashes before turbo starts.
  *
  * @packageDocumentation
  */
@@ -9,13 +9,18 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as Ref from "effect/Ref"
+import * as Str from "effect/String"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
+import { vi } from "vitest"
+
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { lawPackageDir } from "../src/Turbo.schema.ts"
 import { checkTier } from "../src/commands/Check/CheckLaws.command.ts"
 import { checkRun } from "../src/commands/Check/CheckRunner.task.ts"
 import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
@@ -55,6 +60,54 @@ describe("the check runner", () => {
         expect(children).toHaveLength(1)
       })
     )
+  )
+
+  it.effect.each([
+    { law: "promises:check", args: [], installs: 1 },
+    { law: "deprecated:check", args: [], installs: 1 },
+    { law: "imports:check", args: ["--", "--dry"], installs: 1 },
+    { law: "imports:check", args: ["--dry=json"], installs: 0 },
+    { law: "keys:check", args: [], installs: 0 }
+  ])(
+    "installs the scratchpad's libraries $installs times before turbo hashes $law with $args",
+    ({ args, installs, law }) =>
+      inTree(
+        {
+          "turbo.json": json({ tasks: {} }),
+          [`${lawPackageDir}/turbo.json`]: json({ tasks: { [law]: {} } }),
+          "scratchpad/package.json": json({ name: "scratchpad", dependencies: { left: "1.0.0" } }),
+          "scratchpad/bun.lock": "{}\n",
+          // Stands for bun: it writes down where it ran and with what.
+          "bin/bun": "#!/bin/sh\nprintf '%s\\n' \"$*\" >> installed.txt\n"
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const installed = repo.join(repo.root, "scratchpad/installed.txt")
+          const bin = repo.join(repo.root, "bin")
+          yield* repo.run("chmod", ["+x", repo.join(bin, "bun")])
+          yield* repo.run("git", ["init", "-q"], { cwd: repo.root })
+          const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+          const watched = yield* Ref.make<ReadonlyArray<string>>([])
+          const events = yield* Ref.make<ReadonlyArray<string>>([])
+          const guard = guardRecorded({
+            watched,
+            events,
+            // Stands for turbo: it fails unless what the install wrote is there as it begins, or is absent where none is due.
+            spawnChild: () =>
+              spawner.spawn(ChildProcess.make("test", installs === 0 ? ["!", "-e", installed] : ["-e", installed]))
+          })
+          const oldPath = yield* Config.String("PATH")
+          yield* Effect.acquireUseRelease(
+            Effect.sync(() => vi.stubEnv("PATH", `${bin}:${oldPath}`)),
+            () => checkTier({ tier: "loop", args }).pipe(Effect.provideService(RunGuard, guard)),
+            () => Effect.sync(() => vi.unstubAllEnvs())
+          )
+          const wrote = (yield* repo.exists(installed)) ? yield* repo.text(installed) : ""
+          expect(wrote).toBe(Str.repeat(installs)("install --frozen-lockfile\nprune --frozen-lockfile\n"))
+          const children = yield* Ref.get(watched)
+          expect(children).toHaveLength(1)
+        })
+      )
   )
 
   it.effect("runs the check and keeps its exit code when the run records cannot be listed before it", () =>
