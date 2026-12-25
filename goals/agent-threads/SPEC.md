@@ -90,6 +90,8 @@ he corrected an agent, and proposes a rule or a test for each pattern, linked to
   the private store, marked to sort.
 - [After twelve quiet hours](../../explorations/agent-metrics/decisions/2026-12-24-a-thread-is-sent-after-twelve-quiet-hours.md)
   a thread is sorted and sent, and [a thread in the wrong store is moved](../../explorations/agent-metrics/decisions/2026-12-24-a-thread-in-the-wrong-store-is-moved.md).
+- [One count on the workstation](decisions/2026-12-25-one-local-count-before-step-7.md) before his own store starts
+  sending. Every other check is left to CI.
 - [Client and private stores are encrypted on the machine](../../explorations/agent-metrics/decisions/2026-12-24-client-and-private-stores-are-encrypted-on-the-machine.md),
   and each is [a bucket with no Worker in front](../../explorations/agent-metrics/decisions/2026-12-24-a-bucket-for-each-client-with-no-worker.md).
 - [Compressed plain files on R2](../../explorations/agent-metrics/decisions/2026-12-24-plain-files-on-r2-with-a-store-for-each-owner.md),
