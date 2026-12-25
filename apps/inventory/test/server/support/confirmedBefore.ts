@@ -61,6 +61,7 @@ export const confirmedBeforeTheModel = Effect.fn("test.confirmedBeforeTheModel")
   return yield* store.commit(
     ConfirmWrite.make({
       line: "WithTheWrite",
+      finishedLate: O.none(),
       stamp: O.some(stampFor(English.words.tag)),
       draft: id,
       fileName: draft.fileName,

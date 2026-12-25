@@ -249,6 +249,7 @@ export class MemConfirm extends S.Opaque<MemConfirm, { readonly brand: unique sy
     updated: S.Natural,
     already: S.Natural,
     notImported: S.Natural,
+    finishedLate: BoolKeyDefaultFalse,
     takeBack: S.Option(MemTakeBack)
   }).pipe($I.annotate("MemConfirm", { description: "The in-memory confirm record." }))
 ) {}
@@ -269,6 +270,7 @@ export declare namespace MemConfirm {
     readonly updated: number
     readonly already: number
     readonly notImported: number
+    readonly finishedLate?: boolean
     readonly takeBack: O.Option<MemTakeBack.Encoded>
   }
 }

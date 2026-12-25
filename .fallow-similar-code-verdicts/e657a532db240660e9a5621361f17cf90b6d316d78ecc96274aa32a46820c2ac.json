@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e657a532db240660e9a5621361f17cf90b6d316d78ecc96274aa32a46820c2ac",
+  "review_key": "similar-code:review:v1:cbe14afc8e562683cd1295809f28b6869e6ab40ac80b7dc72f8732dca6bf0c8c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readsOf and columnsOf are two constructors of the import store's parts over the same kit. readsOf builds the shared read statements (drafts, decisions, outcomes, items, batches; here the batch read gained the computed confirmedLate). columnsOf takes two of those reads and builds the store members choices, createdRows and storedAmong, with the count of fixed values. Same shape of constructor, no member in common."
+}

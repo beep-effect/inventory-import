@@ -14,12 +14,14 @@ import * as Struct from "effect/Struct"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import type { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import type { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import {
+  importFinishedLateSentence,
   noLongerTakenBack,
   omittedSentence,
   resultViews,
@@ -141,5 +143,30 @@ describe("the Result step's sentences", () => {
     })
     expect(tookBackSentence(viewAt({ revision: 1, history: [event] }))).toBe("Took back 3 items from items.csv, kept 1")
     expect(tookBackSentence(viewAt({ revision: 1 }))).toBe("items.csv has nothing left to take back")
+  })
+
+  it("says an import took longer than usual only when it was finished late and is still in force", () => {
+    const confirmed = (input: { readonly finishedLate: boolean; readonly updated: number }) =>
+      ImportEvent.cases.Confirmed.make({
+        batchId: confirm,
+        by: "Dana",
+        at,
+        created: 155,
+        updated: input.updated,
+        already: 0,
+        notImported: 45,
+        finishedLate: input.finishedLate
+      })
+    const said = (input: { readonly status: ImportStatus; readonly event: ImportEvent }) =>
+      importFinishedLateSentence(viewAt({ revision: 1, status: input.status, history: [input.event] }))
+    const late = confirmed({ finishedLate: true, updated: 0 })
+    expect(said({ status: "Imported", event: late })).toEqual(
+      O.some("The import of items.csv took longer than usual and has now finished: created 155 items.")
+    )
+    expect(said({ status: "Imported", event: confirmed({ finishedLate: true, updated: 2 }) })).toEqual(
+      O.some("The import of items.csv took longer than usual and has now finished: created 155 items, replaced 2.")
+    )
+    expect(said({ status: "Imported", event: confirmed({ finishedLate: false, updated: 0 }) })).toEqual(O.none())
+    expect(said({ status: "TakenBack", event: late })).toEqual(O.none())
   })
 })

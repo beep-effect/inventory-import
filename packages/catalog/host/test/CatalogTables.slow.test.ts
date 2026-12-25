@@ -77,6 +77,9 @@ const roundTripOpenDraft = roundTripWith((row) => {
   return { ...row, head: row.headJson, moves: row.movesJson, takenBack: row.takenBackJson, confirmed: null }
 })
 
+/** Whether a confirm was finished late is no column: the read of the history computes it from the Activity lines. */
+const roundTripBatch = roundTripWith((row) => ({ ...row, confirmedLate: 0 }))
+
 layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D1", (it) => {
   it.effect(
     "accounts for every migrated application table and the deferred plan-piece reference",
@@ -199,7 +202,7 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         row: rows.importSuggestion,
         schema: suggestionRows.stored
       })
-      yield* roundTrip({ table: tables.importBatch, row: rows.importBatch, schema: kit.BatchRow })
+      yield* roundTripBatch({ table: tables.importBatch, row: rows.importBatch, schema: kit.BatchRow })
       yield* roundTrip({ table: tables.importOutcome, row: rows.importOutcome, schema: OutcomeRow })
       yield* roundTrip({ table: tables.importChange, row: rows.importChange, schema: catalogRows.importChange })
       yield* roundTrip({

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dfd103f55a6ebdf216ce5367a40e7338d7f2a77bb0b5d88cb8ae3f163bf9c03d",
+  "review_key": "similar-code:review:v1:37fb741d5c5c3e2a07c106e74abe5d454a23e93e688cff94c6dd3592f55945b7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "firstGroups (a pdf-tools test) gives the first group of each match and drops a match without one. matches (WrittenPaths rules) gives all groups of every match and drops none. Both only wrap Str.matchAll, in packages that do not know each other."
+}

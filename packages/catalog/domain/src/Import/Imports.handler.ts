@@ -722,7 +722,8 @@ export const importsEndpoints = Effect.gen(function* () {
           audit,
           expected: draft.revision,
           read: noItemsRead,
-          line
+          line,
+          finishedLate: O.none()
         })
       )
       return yield* Confirmed.match(done, {

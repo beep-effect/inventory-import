@@ -22,11 +22,6 @@ import { committed, inGitTree, json } from "./support/tree.ts"
 const cli = "packages/tooling/tool/cli"
 const header = "/**\n * A module.\n *\n * @packageDocumentation\n */\n\n"
 const refusal = header + "export const a = (x?: number, y?: number) => (x ?? 0) + (y ?? 0)\n"
-const operation = `${header}import * as S from "effect/Schema"
-
-class Wire extends S.Class<Wire>("Wire")({ value: S.String }) {}
-export const read = S.decodeEffect(Wire)
-`
 const hints = A.makeBy(
   60,
   (i) => `export function choose${i}(x: number) { switch (x) { case 1: return true; default: return false } }`
@@ -221,12 +216,12 @@ it.effect("a launcher in the nominated checkout judges a linked file once withou
   )
 )
 
-it.effect("advises on every file of a linked checkout's patch from the shared hook", () =>
+it.effect("refuses every file of a linked checkout's patch from the shared hook", () =>
   inGitTree(
     {
       ".gitignore": "/linked/\n/node_modules\n/ledgers\n",
-      "packages/x/src/first.ts": operation,
-      "packages/x/src/second.ts": operation
+      "packages/x/src/first.ts": refusal,
+      "packages/x/src/second.ts": refusal
     },
     Effect.gen(function* () {
       const repo = yield* Repo
@@ -242,14 +237,14 @@ it.effect("advises on every file of a linked checkout's patch from the shared ho
         stdin: json({ tool_input: { patch: A.join(files, "\n") } }),
         env: { BEEP_EDIT_HARNESS: "codex" }
       })
-      const said = response.stdout + response.stderr
-      expect(said).toMatch(/first\.ts:\d+  Use Wire\.decodeEffect[\s\S]*second\.ts:\d+  Use Wire\.decodeEffect/)
+      expect(response.code, response.stderr).toBe(2)
+      expect(response.stderr).toMatch(/first\.ts[\s\S]*second\.ts/)
       const log = yield* repo.text(repo.join(repo.root, ".git/beep/edit-hook.ndjson"))
       const lines = yield* readLines(log)
       const records = yield* Effect.forEach(lines, (line) => EditRecord.FromJson.decodeEffect(line), { concurrency: 1 })
-      expect(A.map(records, (record) => [record.hookRoute, record.programBuilt])).toEqual([
-        [O.some("Shared"), O.some(true)],
-        [O.some("Shared"), O.some(true)]
+      expect(A.map(records, (record) => [record.hookRoute, record.outcome])).toEqual([
+        [O.some("Shared"), "Refused"],
+        [O.some("Shared"), "Refused"]
       ])
     })
   )

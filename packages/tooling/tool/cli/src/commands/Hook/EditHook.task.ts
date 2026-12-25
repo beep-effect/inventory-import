@@ -47,7 +47,6 @@ import { DefaultsFinding, defaults, exemptions } from "../Laws/Defaults.check.ts
 import { causeStringSpec, dieSpec, reportingSpec, runsSpec, squashSpec, swallowSpec } from "../Laws/Failures.check.ts"
 import { FormatHookInput } from "../Laws/FormatHook.task.ts"
 import { emptyChecksSpec, moduleHeadersSpec, nativeArraysSpec } from "../Laws/IdiomRules.check.ts"
-import type { AdviceCandidate } from "../Laws/SchemaOperations.check.ts"
 import { checkoutOf } from "../Laws/Scripts.check.ts"
 import { SweepFinding, sweepFiles } from "../Laws/Sweep.check.ts"
 import { SwitchFinding, readSwitches, readsSwitches } from "../Laws/Switch.check.ts"
@@ -197,8 +196,6 @@ const hookCommands = "packages/tooling/tool/cli/src/commands/Hook/Hook.command.t
  * @category models
  */
 export interface Edited {
-  /** Takes a file whose advice needs a type checker, so `hook edit` can build one program after the refusals. */
-  readonly collect?: (candidate: AdviceCandidate) => void
   readonly file: string
   readonly root: string
 }
@@ -325,16 +322,11 @@ const refusedOf = (said: ReadonlyArray<LawSaid>): ReadonlyArray<LawRefused> =>
 /**
  * The idiom suggestions for the edited file, one a line, as plain text; empty when there are none.
  *
- * **Details**
- *
- * The syntax-based hints come first, then the schema-ownership hints read from the file's own checkout; ownership
- * hints that cannot be read say nothing.
- *
  * @category programs
  */
 export const idiomHints = Effect.fn("EditHook.idiomHints")(function* (
   edited: Edited
-): Effect.fn.Return<string, RepoError, Repo | Platform> {
+): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo
   const file = repo.relative(edited.file, edited.root)
   if (!readsSwitches(file)) return ""
@@ -352,19 +344,7 @@ export const idiomHints = Effect.fn("EditHook.idiomHints")(function* (
         schemaFile.test(file) ? filterIdiomHints({ file, source }) : []
       )
   })
-  // Only an advisory pass needs the TypeScript checker and the template sources it imports.
-  const ownership = Effect.flatMap(
-    Effect.promise(() => import("../Laws/SchemaOperations.check.ts")),
-    ({ schemaOperationHints }) => schemaOperationHints({ ...edited, file, source })
-  )
-  const inCheckout: Effect.Effect<ReadonlyArray<string>, RepoError, Repo | Platform> = repo.root === edited.root
-    ? ownership
-    : ownership.pipe(within(Repo.layer({ cwd: edited.root })))
-  const ownershipHints = yield* inCheckout.pipe(Effect.catchCause(() => Effect.succeed(A.empty<string>())))
-  return A.join(
-    A.flatten([syntaxHints, temporalIdiomHints({ file, source }), recordIdiomHints({ file, source }), ownershipHints]),
-    "\n"
-  )
+  return A.join([...syntaxHints, ...temporalIdiomHints({ file, source }), ...recordIdiomHints({ file, source })], "\n")
 })
 
 /**

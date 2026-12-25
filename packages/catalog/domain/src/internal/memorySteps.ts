@@ -93,7 +93,7 @@ const trailAfter = (press: {
  * const write = ConfirmWrite.make({
  *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
  *   stamp: O.some(stampFor("en")), expected: 0, read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }),
- *   itemIds: [], audit, line: "WithTheWrite"
+ *   itemIds: [], audit, line: "WithTheWrite", finishedLate: O.none()
  * })
  * const after = Effect.gen(function* () {
  *   const store = yield* ImportStore
@@ -140,7 +140,7 @@ export const commitStep: {
    * const write = ConfirmWrite.make({
    *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
    *   stamp: O.some(stampFor("en")), expected: 0, read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }),
-   *   itemIds: [], audit, line: "WithTheWrite"
+   *   itemIds: [], audit, line: "WithTheWrite", finishedLate: O.none()
    * })
    * const after = commitStep(write)(state)
    *
@@ -178,7 +178,7 @@ export const commitStep: {
    * const write = ConfirmWrite.make({
    *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
    *   stamp: O.some(stampFor("en")), expected: 0, read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }),
-   *   itemIds: [], audit, line: "WithTheWrite"
+   *   itemIds: [], audit, line: "WithTheWrite", finishedLate: O.none()
    * })
    * const after = commitStep(state, write)
    *
@@ -383,15 +383,14 @@ export const commitStep: {
     updated: count("Updated"),
     already: count("Already"),
     notImported: count("NotImported"),
+    finishedLate: O.isSome(write.finishedLate),
     takeBack: O.none()
   })
-  const said = Activity.make(
-    Struct.assign(audit, {
-      action: "ImportedItems",
-      detail: `Created ${confirm.created} items${confirm.updated === 0 ? "" : ` and replaced ${confirm.updated}`} from ${write.fileName}`
-    })
-  )
-  const activity = trailAfter({ trail: state.activity, line: write.line, said })
+  const detail = `Created ${confirm.created} items${confirm.updated === 0 ? "" : ` and replaced ${confirm.updated}`} from ${write.fileName}`
+  const said = Activity.make(Struct.assign(audit, { action: "ImportedItems", detail }))
+  // A confirm finished late says so in a line of its own, beside the import's.
+  const late = O.map(write.finishedLate, (line) => Activity.make(Struct.assign(line, { detail })))
+  const activity = A.appendAll(trailAfter({ trail: state.activity, line: write.line, said }), O.toArray(late))
   const next = mapDraft(
     Struct.assign(state, {
       items,

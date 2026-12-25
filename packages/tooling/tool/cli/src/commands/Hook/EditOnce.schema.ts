@@ -352,7 +352,7 @@ export class EditTimes extends S.Opaque<EditTimes, { readonly brand: unique symb
     advice: S.Natural.pipe(
       S.annotateKey({
         description:
-          "The schema advice: the whole program shared by the patch's files in this checkout, and this file's own reading"
+          "The schema advice, only on lines of hook versions that gave it: the program the patch's files shared, and this file's own reading"
       }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
@@ -420,7 +420,7 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
       S.withConstructorDefault(Effect.succeedNone)
     ),
     hookDigest: Sha256Hex.pipe(
-      S.annotateKey({ description: "Digest of the hook and advice sources, absent for older or mixed calls" }),
+      S.annotateKey({ description: "Digest of the hook's sources, absent for older or mixed calls" }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)
     ),
@@ -473,7 +473,8 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
     ms: EditTimes.pipe(S.annotateKey({ description: "How long the call took" })),
     programBuilt: S.Boolean.pipe(
       S.annotateKey({
-        description: "Whether a TypeScript program was built for this file's schema advice, absent on older lines"
+        description:
+          "Whether a TypeScript program was built for this file's schema advice, only on lines of hook versions that gave it"
       }),
       S.OptionFromOptionalKey,
       S.withConstructorDefault(Effect.succeedNone)

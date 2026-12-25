@@ -389,6 +389,7 @@ layer(App)("a confirm of long typed values whose bytes are more than their chara
         const confirmed = yield* store.commit(
           ConfirmWrite.make({
             line: "WithTheWrite",
+            finishedLate: O.none(),
             stamp: O.some(stampFor(English.words.tag)),
             draft: id,
             fileName: "large.csv",
@@ -534,6 +535,7 @@ layer(App)("a confirm of a file of 50,000 rows", (it) => {
       } = dual(2, (confirm: string, read: ItemsAsRead): ConfirmWrite =>
         ConfirmWrite.make({
           line: "WithTheWrite",
+          finishedLate: O.none(),
           stamp: O.some(stampFor(English.words.tag)),
           draft: id,
           fileName: "large.csv",
