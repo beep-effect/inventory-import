@@ -19,11 +19,22 @@ The briefing rebuild stages enrolled Witness partitions and digest-verified reda
 `tables` link to the complete generation. The weekly reader resolves that link once for a replay cut.
 A missing segment in that generation stays missing, even if a capture queue holds the same digest.
 
+A rebuild from the Worker, a briefing build and an erase keep what they download in
+`~/.cache/agent-record/evidence/<Worker host>`, so the next one fetches only what is new. Each fetches every
+`manifest.json` again: an erase rewrites one under the same name, and the Worker's listing does not say so. A kept
+segment is used only when its bytes still match its name, and receipts only when they still read as receipts. Otherwise
+they are fetched again.
+
+What the Worker no longer lists, such as an erased session, leaves this folder at the machine's next rebuild, briefing
+build or erase, and stays on its disk until then. Each run works in a `.run-*` folder of its own there and removes it at
+the end. A run that finds an object gone from the Worker since it started, as when an erase works at the same time,
+removes the copy and stops: run it again. If a run is killed, the first one more than a day later removes its folder.
+Deleting the whole folder while nothing runs is safe: the next run fetches everything.
+
 The [weekly service](./systemd/agent-loop.service) requires Bubblewrap at `/usr/bin/bwrap`. On the
-rebuild host, keep the rebuild environment in `~/.config/agent-record/outcomes.env` and the private
-download directory under `~/.cache/agent-record`. The service sees only the enrollment in that configuration
-directory, an empty private cache and a read-only local record. Keep the loop credential in the separate
-mode-0600 `loop.env` read by systemd. The [timer](./systemd/agent-loop.timer) still runs weekly.
+rebuild host, keep the rebuild environment in `~/.config/agent-record/outcomes.env`. The service sees only the
+enrollment in that configuration directory, an empty private cache and a read-only local record. Keep the loop
+credential in the separate mode-0600 `loop.env` read by systemd. The [timer](./systemd/agent-loop.timer) still runs weekly.
 
 Before running rework queries, the weekly command counts distinct sessions linked by Git facts to
 merges with a single attributable session. If those sessions cannot span fourteen whole days or number

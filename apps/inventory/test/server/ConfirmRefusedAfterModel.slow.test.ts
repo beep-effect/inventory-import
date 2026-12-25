@@ -11,7 +11,8 @@
  *
  * Never made: the request ends between the model's write and D1's, as a reload ends it, while the list of the
  * organization's records is slow to write. Every read of the import then says it is imported, and one of them, or the
- * schedule when no page is open, writes D1's half, once, also where the request itself comes to write it after all.
+ * schedule when no page is open, writes D1's half, once, also where the request itself comes to write it after all. A
+ * read that cannot ask the model whether the press stands fails, to be tried again, and never opens the review.
  *
  * On the real handlers, the catalog's model and SQL, a fresh D1, with a stand-in around the store's confirm.
  *
@@ -35,6 +36,7 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import * as RpcClientError from "effect/rpc/RpcClientError"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -50,16 +52,18 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { FinishingNeeds } from "@inventory/catalog-domain/Confirm/CutOffConfirms.handler"
 import { finishCutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.handler"
 import { CutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.port"
+import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { CutOffConfirmsD1 } from "@inventory/catalog-host/CutOffConfirmsD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
-import type { Models } from "../../src/server/Models.service.ts"
+import type { ModelsShape } from "../../src/server/Models.service.ts"
+import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { aroundWrites, as, heldStores, modelsRemembering, noAi, testAppAround, testAppWithOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
@@ -81,6 +85,7 @@ const nothingWaiting = () => {
   MutableRef.set(movedOnce, false)
   MutableRef.set(slowDirectory, false)
   MutableRef.set(waitsBeforeD1, O.none())
+  MutableRef.set(stateUnread, O.none())
 }
 beforeEach(nothingWaiting)
 afterEach(nothingWaiting)
@@ -414,6 +419,34 @@ const SlowDirectory = modelsRemembering({
     })
 })
 
+/** What every read of an import's state in the model answers instead of the state; none when it is read. */
+const stateUnread = MutableRef.make(O.none<ImportNotFound | RpcClientError.RpcClientError>())
+
+/** `SlowDirectory`, but for the reads of an import's state, which fail while `stateUnread` says so. */
+const UnreadStates = Models.pipe(
+  Effect.map((real) => {
+    const catalogMember: ModelsShape["catalogMember"] = Effect.map(real.catalogMember, (client) =>
+      Struct.assign(client, {
+        ImportStatus: Struct.assign(client.ImportStatus, {
+          get: (...args: Parameters<typeof client.ImportStatus.get>) =>
+            Effect.suspend(() =>
+              stateUnread.pipe(
+                MutableRef.get,
+                O.match({
+                  onNone: () => client.ImportStatus.get(...args),
+                  onSome: (failure) => Effect.fail(failure)
+                })
+              )
+            )
+        })
+      })
+    )
+    return Models.of(Struct.assign(real, { catalogMember }))
+  }),
+  Layer.effect(Models),
+  Layer.provide(SlowDirectory)
+)
+
 // The clock moved on while `effect` runs, with a read of the database at each step so the model's deliveries land.
 const whileDelivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.raceFirst(effect, TestClock.adjust("25 millis").pipe(Effect.andThen(stored()), Effect.orDie, Effect.forever))
@@ -489,7 +522,7 @@ const cutOffConfirm = Effect.fn("test.confirmCutOff.cutOffConfirm")(function* (r
   return page
 })
 
-layer(testAppWithOn({ ai: noAi, around: O.some(CutOff), models: SlowDirectory }), { timeout: "60 seconds" })(
+layer(testAppWithOn({ ai: noAi, around: O.some(CutOff), models: UnreadStates }), { timeout: "60 seconds" })(
   "a confirm the model took, whose request ends before D1's write, then the import read",
   (it) => {
     it.effect(
@@ -609,6 +642,47 @@ layer(testAppWithOn({ ai: noAi, around: O.some(CutOff), models: SlowDirectory })
         const unreadable = yield* whileDelivering(readAgain(page))
         expect([unreadable.status, O.isNone(unreadable.result)]).toEqual(["Imported", true])
         yield* sql`UPDATE confirmPlanPiece SET payload = substr(payload, 2, length(payload) - 2) WHERE ${pieces}`
+        const finished = yield* readAgain(page).pipe(
+          Effect.repeat({ until: (one) => O.isSome(one.result), times: 200 }),
+          whileDelivering
+        )
+        const result = yield* Effect.fromOption(finished.result)
+        expect([finished.status, result.created + result.already]).toEqual(["Imported", 25])
+      })
+    )
+
+    it.effect(
+      "fails a read that cannot ask the model whether the press stands, and opens once it can",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof pressedUpToD1>>
+        | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+        | ImportView
+        | Cause.NoSuchElementError,
+        // literal-case: HttpApi group names.
+        TestApiNeeds<"imports" | "activity"> | SqlClient.SqlClient
+      > {
+        // The model's record of the confirm waits, so only the import's own state says the press stands.
+        yield* reloaded.batchesConfirmed.close
+        const { page, waiting } = yield* pressedUpToD1({ fileName: "items_unasked.csv", wait: Effect.never })
+        yield* Fiber.interrupt(waiting)
+
+        const unreached = RpcClientError.RpcClientError.make({
+          reason: RpcClientError.RpcClientDefect.make({ message: "Network connection lost.", cause: "unreachable" })
+        })
+        MutableRef.set(stateUnread, O.some(unreached))
+        const refused = yield* readAgain(page).pipe(Effect.flip, whileDelivering)
+        expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
+
+        // An import the model has no record of has no press that stands: it opens to be reviewed.
+        MutableRef.set(stateUnread, O.some(ImportNotFound.make({ reason: NoImportThere })))
+        const unrecorded = yield* whileDelivering(readAgain(page))
+        expect(unrecorded.status).toBe("Open")
+
+        MutableRef.set(stateUnread, O.none())
+        const asked = yield* whileDelivering(readAgain(page))
+        expect([asked.status, O.isNone(asked.result)]).toEqual(["Imported", true])
+        yield* reloaded.batchesConfirmed.open
         const finished = yield* readAgain(page).pipe(
           Effect.repeat({ until: (one) => O.isSome(one.result), times: 200 }),
           whileDelivering

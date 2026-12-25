@@ -25,6 +25,8 @@ import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import * as Meter from "@beep/observability/Meter"
+
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
@@ -69,6 +71,7 @@ import {
 } from "@inventory/catalog-domain/Catalog.memory"
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
 import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/ConfirmReplacement.value"
+import { importRows } from "@inventory/catalog-domain/Import/Import.metrics"
 import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -1213,6 +1216,25 @@ describe("a stored item edited after the press that replaces it", () => {
     ])
   })
 
+  /** What the row counter holds for each outcome of the review, then for a row changed after Confirm. */
+  const rowsCounted = Effect.forEach(
+    ["ready", "needs_a_decision", "cannot_import", "left_out", "already_there", "changed_after_confirm"],
+    (outcome) =>
+      importRows.pipe(
+        Meter.read({ "import.row.outcome": outcome }),
+        Effect.map((state) => state.count)
+      ),
+    { concurrency: 1 }
+  )
+
+  /** The file's two rows are counted once each: the one written as ready, the one that kept the edit as changed. */
+  const expectRowsCounted = Effect.fnUntraced(function* (
+    before: Effect.Success<typeof rowsCounted>
+  ): Effect.fn.Return<void> {
+    const after = yield* rowsCounted
+    expect(A.zipWith(after, before, (now, then) => now - then)).toEqual([1, 0, 0, 0, 0, 1])
+  })
+
   layer(Layer.provideMerge(instrumentedImports, App), { buildPerTest: true })("today's write", (it) => {
     it.effect(
       "keeps an edit made once the model has taken the press",
@@ -1244,10 +1266,12 @@ describe("a stored item edited after the press that replaces it", () => {
           remove
         })
         const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, model))
+        const before = yield* rowsCounted
         const confirmed = yield* imports
           .commit({ params: { id }, payload: ConfirmRequest.make(confirmPress()) })
           .pipe(as(marcus))
         yield* expectEditKept(confirmed)
+        yield* expectRowsCounted(before)
       })
     )
 
@@ -1282,10 +1306,12 @@ describe("a stored item edited after the press that replaces it", () => {
           return done
         })
         const imports = fixture.withImportStore(ImportStore.of({ ...inner, commit }))
+        const counted = yield* rowsCounted
         const confirmed = yield* imports
           .commit({ params: { id }, payload: ConfirmRequest.make(confirmPress()) })
           .pipe(as(marcus))
         yield* expectEditKept(confirmed)
+        yield* expectRowsCounted(counted)
         const answered = yield* Ref.get(overtaken)
         expect(answered).toEqual([true, false])
       })

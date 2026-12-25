@@ -1,5 +1,5 @@
 /**
- * Rebuild shared evidence in a private temporary directory and publish only after every partition has arrived.
+ * Rebuild shared evidence in a private folder of its own and publish only after every partition has arrived.
  *
  * @packageDocumentation
  */
@@ -13,22 +13,18 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
-import * as Stream from "effect/Stream"
-import * as Str from "effect/String"
 import type * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpClient from "effect/http/HttpClient"
 
 import type { Briefing } from "@beep/agent-record-model/Briefing"
 import type { RepositoryName } from "@beep/agent-record-model/Common"
-import { GitHubLogin, MachineName } from "@beep/agent-record-model/Common"
-import { EvidenceFile, RunName } from "@beep/agent-record-model/Ingest"
 import { GenerationTable } from "@beep/agent-record-model/RebuildApi"
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
+import { fetchEvidence, keptEvidenceFolder } from "./KeptEvidence.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
 import { remote } from "./Transfer.task.ts"
 
@@ -40,13 +36,11 @@ type Services =
   | Digest.Digest
   | HttpClient.HttpClient
 type Failure = Config.ConfigError | PlatformError.PlatformError | S.SchemaError | RebuildStopped
-// literal-case: the bucket key starts with the existing evidence prefix.
-const location = S.Tuple([S.Literal("evidence"), GitHubLogin, MachineName, RunName, EvidenceFile]).pipe(
-  withStatics((schema) => ({
-    decodeUnknownEffect: S.decodeUnknownEffect(schema)
-  }))
-)
 const stopped = (reason: string) => () => RebuildStopped.make({ reason })
+const unreadAt = (where: string) =>
+  RebuildStopped.make({
+    reason: `Shared evidence could not be read at ${where}. The previous generation is still current. Retry the rebuild.`
+  })
 
 const uploadWitnessTables = Effect.fn("agents.uploadWitnessTables")(function* (input: {
   readonly client: Effect.Success<ReturnType<typeof remote>>["rebuild"]
@@ -162,6 +156,7 @@ const stageEvidence = Effect.fn("agents.stageEvidence")(function* (input: {
  */
 export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* <E = never, R = never>(input: {
   readonly url: string
+  readonly kept: string
   readonly erase?: true
   readonly local?: LocalEvidence
   readonly build?: (input: {
@@ -170,7 +165,7 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
     readonly publish: (briefing: Briefing) => Effect.Effect<void, RebuildStopped>
   }) => Effect.Effect<void, E, R>
 }): Effect.fn.Return<{ readonly summary: string; readonly generation: string }, Failure | E, Services | R> {
-  const { url, build } = input
+  const { url, kept, build } = input
   const credential = yield* Config.Redacted("AGENT_RECORD_REBUILD")
   const worker = remote({ url, credential })
   // Only retry transfers. A lost acknowledgement of the generation swap must be checked separately.
@@ -184,45 +179,9 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
         stopped("Could not read the current Witness generation. Check the Worker and rebuild credential.")
       )
     )
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const data = yield* fs.makeTempDirectoryScoped()
-  const senders = yield* Stream.paginate(O.none<string>(), (cursor) =>
-    client.list({ query: O.isNone(cursor) ? {} : { cursor: cursor.value } }).pipe(
-      Effect.mapBoth({
-        onFailure: stopped("Could not list shared evidence."),
-        onSuccess: (page) => [page.keys, O.map(O.fromUndefinedOr(page.cursor), O.some)]
-      })
-    )
-  ).pipe(
-    Stream.mapEffect(
-      Effect.fnUntraced(function* (key): Effect.fn.Return<
-        { readonly folder: string; readonly person: GitHubLogin; readonly machine: MachineName },
-        S.SchemaError | RebuildStopped | PlatformError.PlatformError
-      > {
-        const [prefix, personPart, machinePart, runPart, ...rest] = Str.split(key, "/")
-        const [, person, machine, run, file] = yield* location.decodeUnknownEffect([
-          prefix,
-          personPart,
-          machinePart,
-          runPart,
-          A.join(rest, "/")
-        ])
-        const bytes = yield* client
-          .read({ query: { person, machine, run, file } })
-          .pipe(Effect.mapError(stopped("A listed evidence object could not be retrieved. Retry the rebuild.")))
-        const folder = `${person}.${machine}.${run}`
-        const target = path.join(data, "sent", folder, file)
-        yield* fs.makeDirectory(path.dirname(target), { recursive: true })
-        yield* fs.writeFile(target, bytes)
-        return { folder, person, machine }
-      }),
-      { concurrency: 6 }
-    ),
-    Stream.runFold(
-      () => HashMap.empty<string, { readonly person: GitHubLogin; readonly machine: MachineName }>(),
-      (senders, { folder, person, machine }) => HashMap.set(senders, folder, { person, machine })
-    )
+  const { directory: data, objects } = yield* fetchEvidence({ client, kept, stopped: unreadAt })
+  const senders = HashMap.fromIterable(
+    A.map(objects, ({ folder, person, machine }) => [folder, { person, machine }] as const)
   )
   const generation = yield* SecureRandom.SecureRandom.use((random) => random.uuidV4())
   const local = yield* stageEvidence({ local: input.local, generation })
@@ -275,8 +234,12 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
 })
 
 /**
- * Publish the shared rebuild and return its summary.
+ * Publish the shared rebuild from the evidence this machine keeps for the Worker, and return its summary.
  *
  * @category programs
  */
-export const sharedRebuild = (url: string) => publishSharedRebuild({ url }).pipe(Effect.map((result) => result.summary))
+export const sharedRebuild = (url: string) =>
+  keptEvidenceFolder(url).pipe(
+    Effect.flatMap((kept) => publishSharedRebuild({ url, kept })),
+    Effect.map((result) => result.summary)
+  )

@@ -158,10 +158,11 @@ export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<st
 })
 
 /**
- * The settings a personal stage's site is given from the app's `.dev.vars` (`localSettingNames`), each as a secret,
- * since some are: the local stack (`InventoryLocal.stack.ts`) reads them, and they are held in memory, never in
- * Alchemy's state on disk. Each one given wins over the stack's own setting of that name, as `.dev.vars` wins over
- * `cloudflare.config.ts` when Vite runs the Worker alone. A deployed stage never reads them.
+ * The settings a personal stage's two Workers are given from the app's `.dev.vars` (`localSettingNames`), each as a
+ * secret, since some are: the local stack (`InventoryLocal.stack.ts`) reads them, and they are held in memory, never
+ * in Alchemy's state on disk. The site is given all but the scoring key and the bot token; the model Worker is given
+ * those two, the AI settings and the collector's. Each one given wins over the stack's own setting of that name, as
+ * `.dev.vars` wins over `cloudflare.config.ts` when Vite runs the Worker alone. A deployed stage never reads them.
  *
  * @category services
  */
@@ -352,7 +353,13 @@ const purchasingPreview = Effect.gen(function* () {
 /** The settings of `aiSettings`: the model Worker asks the model too, so it takes each one the site is given. */
 const aiSettingNames = ["OPENROUTER_API_KEY", "AI_ENABLED", "AI_MODEL", "AI_FALLBACK_MODELS"]
 
-/** Only these site settings can also go to the local model Worker. */
+/** Only the model Worker scores a proposed fix and posts to the team channel, so the site is never given these. */
+const modelOnlySettingNames = ["TYPESAFE_AI_API_KEY", "DISCORD_BOT_TOKEN"]
+
+/** The settings of `.dev.vars` the local model Worker is given as they are. */
+const modelSettingNames = [...aiSettingNames, ...modelOnlySettingNames]
+
+/** Which of the local settings each Worker is given. */
 const sharedLocalSettings = ({
   local,
   kept,
@@ -371,8 +378,9 @@ const sharedLocalSettings = ({
         ...O.getSomesStruct({ headers: R.get(localSettings, "OTEL_EXPORTER_OTLP_HEADERS") })
       }))
     : O.none()
-  const localAi = local ? R.filter(localSettings, (_, name) => A.contains(aiSettingNames, name)) : {}
-  return { localCollector, testOperators, localAi }
+  const localModel = local ? R.filter(localSettings, (_, name) => A.contains(modelSettingNames, name)) : {}
+  const siteSettings = R.filter(localSettings, (_, name) => !A.contains(modelOnlySettingNames, name))
+  return { localCollector, testOperators, localModel, siteSettings }
 }
 
 /** How the two Workers run and which local settings and collector they share. */
@@ -387,7 +395,11 @@ const workerSettings = Effect.gen(function* () {
   const previewBuild = local && (yield* ServeProductionBuild)
   const kept = personal ? yield* KeptAcrossRestarts : false
   const localSettings = personal ? yield* GivenLocalSettings : {}
-  const { localCollector, testOperators, localAi } = sharedLocalSettings({ local, kept, localSettings })
+  const { localCollector, testOperators, localModel, siteSettings } = sharedLocalSettings({
+    local,
+    kept,
+    localSettings
+  })
   const linkedWorktree = kept ? yield* LinkedWorktree : O.none()
   const named = (worker: string) =>
     kept
@@ -396,7 +408,7 @@ const workerSettings = Effect.gen(function* () {
         )
       : O.none()
   const site = yield* checkoutWebsite({ local, kept, dev })
-  return { previewBuild, localSettings, localCollector, testOperators, localAi, named, local, site }
+  return { previewBuild, siteSettings, localCollector, testOperators, localModel, named, local, site }
 })
 
 /**
@@ -599,7 +611,7 @@ export const inventory = Effect.gen(function* () {
   // decision: 2026-11-26-model-worker-constructs-its-auth-service
   // decision: 2026-11-27-infrastructure-declares-the-shared-database
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
-  const { previewBuild, localSettings, localCollector, testOperators, localAi, named, local, site } =
+  const { previewBuild, siteSettings, localCollector, testOperators, localModel, named, local, site } =
     yield* workerSettings
   const discord = yield* discordOf(plan.discord)
   const discordEnv = O.match(discord, {
@@ -660,7 +672,7 @@ export const inventory = Effect.gen(function* () {
         })
       }),
       // As on the site, a setting of `.dev.vars` wins over the stack's own.
-      ...localAi
+      ...localModel
     }),
     Effect.provideService(
       ModelWorkerCollector,
@@ -783,7 +795,7 @@ export const inventory = Effect.gen(function* () {
         DEMO_MAIL: O.map(review, (settings) => settings.mail),
         SIGN_UP: signUp
       }),
-      ...localSettings
+      ...siteSettings
     }
   }
   yield* refuseSwitches({ integration: StagePlan.guards.AuthIntegration(plan), bindings: websiteProps.env })

@@ -11,7 +11,7 @@ import * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
-import { dual } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -56,7 +56,7 @@ import type { PastImport } from "@inventory/catalog-contract/Import/values/PastI
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { RowOutcome, sayOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { OutcomeReason, RowOutcome, sayOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -99,6 +99,7 @@ import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { UploadCommands } from "../Upload/UploadCommands.port.ts"
 import { $I } from "../internal/identity.ts"
+import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
 import { ImportCommands } from "./ImportCommands.port.ts"
@@ -163,13 +164,36 @@ const rowCounts = (counts: Review["counts"]): SpanAttributes => ({
   )
 })
 
-/** A confirmed review's rows on the metric, one count for each of the five outcome words. */
-const countRows = (counts: Review["counts"]): Effect.Effect<void> =>
-  Effect.forEach(
-    ReviewOutcome.literals,
-    (outcome) => Meter.put(importRows, { "import.row.outcome": outcomeWord(outcome) }, rowsWith(counts)(outcome)),
-    { discard: true, concurrency: 1 }
+/** How many rows of the file a written plan leaves out because their item was edited after the press. */
+const changedAfterConfirm = (plan: ConfirmPlan): number =>
+  pipe(
+    plan.rows,
+    A.filter((row) => PlannedRow.guards.NotImported(row) && OutcomeReason.guards.ChangedAfterConfirm(row.reason)),
+    A.map((row) => row.rowNumber),
+    A.dedupe,
+    A.length
   )
+
+/**
+ * A confirmed review's rows on the metric: one count for each of the five outcome words, and one for the rows whose
+ * item changed after the press. The review had those rows Ready, so they leave that count, and the six add up to the
+ * rows in the file.
+ */
+const countRows = ({
+  counts,
+  plan
+}: {
+  readonly counts: Review["counts"]
+  readonly plan: ConfirmPlan
+}): Effect.Effect<void> => {
+  const changed = changedAfterConfirm(plan)
+  const written = rowsWith(Struct.assign(counts, { ready: counts.ready - changed }))
+  return Effect.forEach(
+    ReviewOutcome.literals,
+    (outcome) => Meter.put(importRows, { "import.row.outcome": outcomeWord(outcome) }, written(outcome)),
+    { discard: true, concurrency: 1 }
+  ).pipe(Effect.andThen(Meter.put(importRows, { "import.row.outcome": "changed_after_confirm" }, changed)))
+}
 
 /**
  * A press on an import the catalog's model has no record of: written as before, with its own line, and its warning
@@ -644,8 +668,10 @@ export const importsEndpoints = Effect.gen(function* () {
   // ends in between (a reload, a closed tab) leaves the model writing the items while the draft here stays open. The
   // person confirmed this write when they pressed Import, so a read of the import, and a reopen or a removal before it
   // acts, writes it from the plan the model took. While the model is still at it, the draft is answered as imported and
-  // with no result, which the page says as being written, and it is never shown to be reviewed again. A reopened draft
-  // still carries the stamp of the confirm before, which is not this one's.
+  // with no result, which the page says as being written, and it is never shown to be reviewed again. Where a press
+  // waits and the model cannot be read, nobody knows which of the two it is: the request fails, to be tried again, and
+  // the draft is not answered as open. A reopened draft still carries the stamp of the confirm before, which is not
+  // this one's.
   const confirmFinished: {
     (draft: Draft): (actor: Member) => Effect.Effect<Draft, ImportNotFound | StorageUnavailable>
     (actor: Member, draft: Draft): Effect.Effect<Draft, ImportNotFound | StorageUnavailable>
@@ -746,28 +772,33 @@ export const importsEndpoints = Effect.gen(function* () {
         Effect.provideService(ImportStore, imports),
         Effect.provideService(SuggestionStore, suggestionStore),
         Effect.flatMap((now) =>
-          imports.commit(
-            ConfirmWrite.make({
-              draft: draft.id,
-              fileName: draft.fileName,
-              confirm: confirmId,
-              stamp: O.some(stamp),
-              plan: now.plan,
-              itemIds,
-              audit,
-              expected: draft.revision,
-              read: now.read,
-              line: taken.line,
-              finishedLate: O.none()
-            })
-          )
+          imports
+            .commit(
+              ConfirmWrite.make({
+                draft: draft.id,
+                fileName: draft.fileName,
+                confirm: confirmId,
+                stamp: O.some(stamp),
+                plan: now.plan,
+                itemIds,
+                audit,
+                expected: draft.revision,
+                read: now.read,
+                line: taken.line,
+                finishedLate: O.none()
+              })
+            )
+            .pipe(Effect.map((done) => ({ done, plan: now.plan })))
         )
       )
       // Overtaken between the comparison and the write, nothing was written: compared again, and written then.
-      const done = yield* Effect.repeat(written, { while: Confirmed.guards.ItemsChanged, times: draftTries - 1 })
+      const { done, plan: writtenPlan } = yield* Effect.repeat(written, {
+        while: (attempt) => Confirmed.guards.ItemsChanged(attempt.done),
+        times: draftTries - 1
+      })
       return yield* Confirmed.match(done, {
-        // Counted once the store has written, by the five words: a press that wrote nothing counts nothing.
-        Confirmed: () => Effect.as(countRows(current.counts), draft),
+        // Counted once the store has written, from the plan it wrote: a press that wrote nothing counts nothing.
+        Confirmed: () => Effect.as(countRows({ counts: current.counts, plan: writtenPlan }), draft),
         Closed: () => Effect.fail(closed(draft)),
         Moved: (now) => Effect.fail(moved(now.revision)),
         // Overtaken on every try: the model holds the press, and the next read of the import finishes it.
