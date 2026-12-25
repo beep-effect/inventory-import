@@ -28,11 +28,13 @@ A step is one move of [the brief](../../explorations/alchemy-domain/BRIEF.md). A
 
 ## Inventory audit on December 25
 
-At [410442597b](https://github.com/beep-effect/inventory-import/commit/410442597bf39c10223389c8d72eab9efce0cfc8)
-the [inventory](INVENTORY.md) has **221 items**: **178 done, 27 closed, 16 open**.
+At [db15b2eb84](https://github.com/beep-effect/inventory-import/commit/db15b2eb84ecee58ac882d7af8f2d6e10697565c)
+the [inventory](INVENTORY.md) has **221 items**: **180 done, 27 closed, 14 open**.
 The earlier audit of the same day, read at [718aa281cf](https://github.com/beep-effect/inventory-import/commit/718aa281cf39af8340e910634f9940c45ffd683e),
-counted 157 done, 27 closed and 37 open. The pull requests merged since finished 21 items, and none was reopened.
-The last two, access-03 and catalog-37, came with [#2418](https://github.com/beep-effect/inventory-import/pull/2418).
+counted 157 done, 27 closed and 37 open. The pull requests merged since finished 23 of those 37, and none of the 157
+was reopened. The last three, ops-01, ops-02 and web-26, came with [#2421](https://github.com/beep-effect/inventory-import/pull/2421).
+host-23 was finished by [#2373](https://github.com/beep-effect/inventory-import/pull/2373) and is open again since
+[#2419](https://github.com/beep-effect/inventory-import/pull/2419), which split the policy that tells the team channel.
 
 This list supersedes the [December 22 reading](history/2026-12-22-open-moves.md) and the older item notes below.
 The move table records delivery milestones, so an item can still be open after its move landed.
@@ -45,20 +47,21 @@ The move table records delivery milestones, so an item can still be open after i
 This was a reading of source, records and CI logs, and no check was run for it. It read again the 37 items that were
 open at [e52d106bdf](https://github.com/beep-effect/inventory-import/commit/e52d106bdf8ddfdba013a3866d8d84a84bf48313),
 where readers tried twice to refute each item newly marked `done` and kept access-03, access-22, catalog-37, ops-01,
-ops-02 and web-26 open. After #2418 those six but access-22 were read once more, and ops-01, ops-02 and web-26 stay
-open. The other `done` and `closed` entries are carried over from the earlier audit as they were.
+ops-02 and web-26 open. After #2418 those six but access-22 were read once more, and after #2421 ops-01, ops-02 and
+web-26. host-23 was read again after #2419. The other `done` and `closed` entries are carried over from the earlier
+audit as they were.
 The [acceptance list](SPEC.md#acceptance) also needs the paired check results for each move. A merge alone supplies neither.
 
 ### Open inventory items
 
-- **Move 3** (7) catalog-18, web-14, web-26, web-27, host-16, host-20, tests-15.
+- **Move 3** (7) catalog-18, web-14, web-27, host-16, host-20, host-23, tests-15.
 - **Move 5** (4) catalog-40, catalog-43, web-35, host-25.
-- **Move 6** (4) access-08, access-22, ops-01, ops-02.
+- **Move 6** (2) access-08, access-22.
 - **Move 8** (1) web-41.
 
 By what each one waits for:
 
-- **Code or a test that can be built now** (5): host-16, ops-01, ops-02, tests-15, web-26.
+- **Code or a test that can be built now** (3): host-16, host-23, tests-15.
 - **Something seen in a local browser** (1): web-27.
 - **A release of `@alchemy.run/domain`** (2): catalog-18, catalog-40. Verify has to be able to search their policies.
 - **Hosting** (6): catalog-43, host-20, host-25, web-14, web-35, web-41. The [December 22 decision](../../explorations/alchemy-domain/decisions/2026-12-22-hosted-import-checks-wait-for-deployments.md)
@@ -278,7 +281,7 @@ See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker
   [ModelColumnMatch.test.ts](../../packages/catalog/web/test/Match/ModelColumnMatch.test.ts), [ImportPredict.property.test.ts](../../packages/catalog/domain/test/ImportPredict.property.test.ts)
 - **web-25** `done` A stale removal restores the card. A second page learns of removal without a GET.
   [RemoveImport.test.ts](../../packages/catalog/web/test/Import/RemoveImport.test.ts), [ImportPage.test.ts](../../packages/catalog/web/test/Import/ImportPage.test.ts), [ImportPredict.property.test.ts](../../packages/catalog/domain/test/ImportPredict.property.test.ts)
-- **web-26** `open` `ConfirmRequest` carries only `commandId`, `seen` and `shown`, and the server answers 400 to any other key. A press waits while an act is unsaved, and an earlier change or another digest is refused. `seen` is the change of the review read the rows are drawn from, so the screen no longer works out a gap and the property over it has nothing left to test. After `DraftMoved` a test sees the review read again, with its new digest and `progress`. The Review step does not draw `progress`: it works its counts out from the read's decisions and stored items, which that test leaves as they were. Missing is a test that changes one of those and finds the new counts in the Review step.
+- **web-26** `done` `ConfirmRequest` carries only `commandId`, `seen` and `shown`, and the server answers 400 to any other key. A press waits while an act is unsaved, and an earlier change or another digest is refused. `seen` is the change of the review read the rows are drawn from, so the screen no longer works out a gap and the property over it has nothing left to test. After `DraftMoved` a test sees the review read again with its new digest, and the counts the Review step draws from move with a colleague's decision: the one row goes from cannot import to left out. The new counts were not seen on screen.
   [ReviewConfirm.test.ts](../../packages/catalog/web/test/Review/ReviewConfirm.test.ts), [ConfirmPress.api.test.ts](../../packages/catalog/domain/test/ConfirmPress.api.test.ts), [ConfirmDigest.property.test.ts](../../packages/catalog/domain/test/ConfirmDigest.property.test.ts), [Security.test.ts](../../apps/inventory/test/server/Security.test.ts)
 - **web-27** `open` Nobody has seen "Writing your items" on screen. In a local browser with the item writer slowed down, reload while the messy sample says it and follow it to 155. The [December 25 record](history/2026-12-25-four-items-on-screen.md) found the page stuck after such a reload; [#2382](https://github.com/beep-effect/inventory-import/pull/2382) mended that, and the four confirms watched for [#2397](https://github.com/beep-effect/inventory-import/pull/2397) showed placeholders instead of the words.
   [ResultRead.test.ts](../../packages/catalog/web/test/Result/ResultRead.test.ts), [CreateItems.test.ts](../../packages/catalog/domain/test/CreateItems.test.ts)
@@ -302,7 +305,7 @@ See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker
   [Correlation.slow.test.ts](../../apps/inventory/test/server/Correlation.slow.test.ts)
 - **host-22** `done` Finish waits for DraftRows before the uploader can read the table, per November 30.
   [StagedTableHeld.slow.test.ts](../../apps/inventory/test/server/StagedTableHeld.slow.test.ts)
-- **host-23** `done` Every policy has a story whose step fails. The five that send a command or start a saga are tried again by their own retry and act once. `MailOnAdd` and `MailOnConfirm` send again under the same keys when the story delivers the event again. `TellTheChannel` asks the channel once and leaves the failure to redelivery, which no story shows.
+- **host-23** `open` Every policy but `TellTheChannel` has a story whose step fails. The five that send a command or start a saga are tried again by their own retry and act once. `MailOnAdd` and `MailOnConfirm` send again under the same keys when the story delivers the event again. `TellTheChannelWhenWritten` asks the channel once, leaves the failure to redelivery and gives the same key when the trigger comes again. Since #2419 `TellTheChannel` posts the take-back alone. Missing is a story whose take-back notice fails and shows one call: a retry added to that policy would pass today.
   [MailOnAdd.story.test.ts](../../packages/access/domain/test/MailOnAdd.story.test.ts), [PolicyRetries.story.test.ts](../../packages/catalog/domain/test/PolicyRetries.story.test.ts), [TellTheChannel.story.test.ts](../../packages/catalog/domain/test/TellTheChannel.story.test.ts), [DeadlineRetries.story.test.ts](../../packages/catalog/domain/test/DeadlineRetries.story.test.ts), [MailOnConfirm.story.test.ts](../../packages/catalog/domain/test/MailOnConfirm.story.test.ts)
 - **tests-15** `open` The 96 old endpoint cases are accounted for ([map](history/2026-12-25-the-96-endpoint-cases.md)). `ImportStore` still has `remove`, `reopen`, `commit` and `takeBack`. `commit` and `takeBack` are the only writers of the tables the Result step reads, so that step moves to the model's tables first ([decision](../../explorations/alchemy-domain/decisions/2026-11-30-import-batches-writes-tables-of-its-own.md)).
   [Endpoints.test.ts](../../packages/catalog/domain/test/Endpoints.test.ts), [ImportsTwin.test.ts](../../apps/inventory/test/server/ImportsTwin.test.ts)
@@ -409,7 +412,7 @@ See the [staging and reaction controls](history/2026-12-22-reaction-controls.md)
 
 ### Move 6: Membership and departure
 
-20 done, 10 closed, 4 open.
+22 done, 10 closed, 2 open.
 
 See the [People previews](history/2026-12-16-move-6-held-directory.md), [membership controls](history/2026-12-22-membership-and-notices.md) and [lasting list decision](../../explorations/alchemy-domain/decisions/2026-12-23-keep-a-list-per-organization.md). The [decisions below](#closed-by-decision) give the scope of the People query and readable rows.
 
@@ -461,9 +464,9 @@ See the [People previews](history/2026-12-16-move-6-held-directory.md), [members
 - **host-28** `closed` The December 3 no-sealing decision removes the local root key.
 - **host-29** `closed` The December 3 no-sealing decision removes hosted wrapping keys.
 - **host-30** `closed` The December 3 no-sealing decision removes the separate key store.
-- **ops-01** `open` The operator's path, recovery and scoped cleanup are built. No single D1 test fills every table. Together they hold every catalog and knowledge table for two organizations, and the access tables with `accessProjectionMarker`, `organizationWriter` and `organizationDeparture`, except two. Missing is a removal that fills `activity` and `demoInvitation` for the organization that stays and finds those rows unchanged: a delete that took everyone's would pass today.
+- **ops-01** `done` The operator's path, recovery and scoped cleanup are built. No single D1 test fills every table. Together they hold every catalog, knowledge and access table for two organizations, with `accessProjectionMarker`, `organizationWriter` and `organizationDeparture`. The removal takes the leaving organization's `activity` and `demoInvitation` rows and leaves the other's unchanged.
   [CatalogDeparture.slow.test.ts](../../packages/catalog/host/test/CatalogDeparture.slow.test.ts), [AccessDeparture.slow.test.ts](../../packages/access/host/test/AccessDeparture.slow.test.ts), [Departure.slow.test.ts](../../apps/model/test/Departure.slow.test.ts), [Departure.prove.test.ts](../../packages/access/domain/test/Departure.prove.test.ts), [DemoInvitations.slow.test.ts](../../packages/access/host/test/DemoInvitations.slow.test.ts)
-- **ops-02** `open` The command, its slug check, closed admission and retry are built, and a story records `OrganizationLeft` with who confirmed it. The deletion half waits for the two tables ops-01 names.
+- **ops-02** `done` The command, its slug check, closed admission and retry are built, and a story records `OrganizationLeft` with who confirmed it. The deletion half is held by the ops-01 tests.
   [Departure.story.test.ts](../../packages/access/domain/test/Departure.story.test.ts), [Departure.slow.test.ts](../../apps/model/test/Departure.slow.test.ts), [AccessApis.api.test.ts](../../packages/access/domain/test/AccessApis.api.test.ts)
 - **tests-33** `closed` The December 3 no-sealing decision removes the sealed-value and shred stories.
 - **tests-34** `closed` The December 3 no-sealing decision removes the vault integration fixture.
@@ -574,7 +577,8 @@ that asks Better Auth's own router for every organization write the app closes (
 confirmed removal and recovery (ops-01, ops-02) and records new imports in a
 private history on staging (ops-10). The [implementation and its test cases](history/2026-12-24-departure-and-history.md)
 are described there. That page was written before the merge and still says its checks await CI. ops-10 is done.
-access-08, ops-01 and ops-02 stay open for the parts named above. Nothing was deployed, and hosting stays paused.
+ops-01 and ops-02 were done with [#2421](https://github.com/beep-effect/inventory-import/pull/2421).
+access-08 stays open for the part named above. Nothing was deployed, and hosting stays paused.
 
 ## Homes
 
