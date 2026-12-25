@@ -1,6 +1,6 @@
 /**
  * An import started before its file was staged through the model shows a notice in place of the review, and its result
- * offers no way into that review.
+ * never offers a fix in that review, and offers to open it again only when the import can then be removed.
  *
  * @packageDocumentation
  */
@@ -92,7 +92,7 @@ it.effect(
 )
 
 it.effect(
-  "the result of an import from before the update offers neither Fix nor Review again, and keeps the download",
+  "the result of an import from before the update never offers Fix, and Review again only when it can be removed",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
     const rows = [
       RowOutcome.cases.NotImported.make({
@@ -131,10 +131,15 @@ it.effect(
     expect(takenBack).toContain("Review again")
 
     const earlierImported = yield* actions(viewAt({ revision: 1, status: "Imported", legacyReview: true }))
-    const earlierTakenBack = yield* actions(viewAt({ revision: 1, status: "TakenBack", legacyReview: true }))
+    const removable = yield* actions(viewAt({ revision: 1, status: "TakenBack", legacyReview: true, createdRows: [] }))
+    const itemsStand = yield* actions(
+      viewAt({ revision: 1, status: "TakenBack", legacyReview: true, createdRows: [2] })
+    )
     expect(earlierImported).not.toContain("Fix 1 not imported")
     expect(earlierImported).toMatch(/Download .*1.* not imported/)
-    expect(earlierTakenBack).not.toContain("Review again")
-    expect(earlierTakenBack).toContain("View items")
+    expect(removable).toContain("Review again")
+    expect(removable).toContain("View items")
+    expect(itemsStand).not.toContain("Review again")
+    expect(itemsStand).toContain("View items")
   })
 )

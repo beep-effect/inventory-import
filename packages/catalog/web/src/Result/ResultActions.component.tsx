@@ -1,7 +1,8 @@
 /**
  * The Result step's actions: after a take-back, view the items or review again; otherwise download and fix what was
- * not imported, take the import back, and view the items. An import from before the catalog's model has no review to
- * open, so neither way into it is offered; its rows not imported can still be downloaded.
+ * not imported, take the import back, and view the items. An import from before the catalog's model has no review left
+ * to fix rows in, so Fix is never offered on it; its rows not imported can still be downloaded. Taken back, it offers
+ * Review again only when none of its items still stands: opening it again is then the way to remove it.
  *
  * @packageDocumentation
  */
@@ -20,6 +21,7 @@ import { navigate } from "@inventory/ui/Route.browser"
 import { Button } from "@inventory/ui/components/button"
 
 import { reopenImport } from "../Import/Imports.atoms.ts"
+import { removeOffered } from "../Upload/UploadStep.rules.ts"
 import { openPurchasing } from "./Purchasing.atoms.ts"
 import { saveNotImported } from "./ResultStep.atoms.ts"
 import { ResultTakeBack } from "./ResultTakeBack.component.tsx"
@@ -143,13 +145,15 @@ function ImportedActions(props: ImportedActionsProps) {
  */
 export function ResultActions(props: ResultActionsProps) {
   const { canImport, ...rest } = props
-  const canReopen = canImport && !props.view.legacyReview
+  const { legacyReview } = props.view
+  const canReopen = canImport && (!legacyReview || removeOffered(props.view))
+  const canFix = canImport && !legacyReview && props.result.notImported > 0
   return (
     <PageHeaderActions>
       {ImportStatus.is.TakenBack(props.view.status) ? (
         <TakenBackActions canReopen={canReopen} onReopen={props.onReopen} />
       ) : (
-        <ImportedActions {...rest} canFix={canReopen && props.result.notImported > 0} />
+        <ImportedActions {...rest} canFix={canFix} />
       )}
     </PageHeaderActions>
   )
