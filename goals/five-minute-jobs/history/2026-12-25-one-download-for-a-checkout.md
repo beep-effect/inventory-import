@@ -8,13 +8,15 @@ description: "Why a checkout held a job for ten minutes on 25 December, what a s
 
 The push run 51747320682 of `main` had one job stand in `actions/checkout` for 620 seconds. The other 37 jobs of that
 run checked out in 8 to 22 seconds, most of them in the same half minute. The job ran again on its own and checked out
-in 9 seconds. On 25 December 6 of about 1,230 checkouts took more than 170 seconds, about one run in six.
+in 9 seconds. In the runs of `ci.yml` on 25 December 6 of about 1,230 checkouts took 170 seconds or more, about one run
+in six.
 
 ## What was wrong
 
 Five jobs checked out with `filter: blob:none`. That is two downloads: the commits first, then the files, which git
 asks for while it writes the tree. `actions/checkout` tries the first again and never the second. All six slow
-checkouts were in the second.
+checkouts were in the second. Two checkouts without the filter, in the nights' own workflows, stood still for 302 and
+356 seconds in the first, so any connection can be slow.
 
 The limit #2390 set, one byte a second for 30 seconds, was on in the job that took 620. It did nothing, because the
 connection was slow and not silent: about 119 MB in 617 seconds is about 190 kB a second. That is worked out from the
@@ -51,17 +53,23 @@ Six hosted runs of each, run 51749549478, the whole step in seconds:
 | 50 commits | 10 to 12 | 1 |
 | Every commit and file | 13 to 18 | 1 |
 
-The five jobs read history for one thing: they derive the run's plan again. The plan printed from 50 commits and from
-all 15,008 is the same, byte for byte, for a pull request, a merge group and a push. They take 50 commits. No job keeps
-the filter.
+Four of the five jobs derive the run's plan again, and the fifth compares the domains with `HEAD^1`. They take 50
+commits. No job keeps the filter.
 
-The plan, the laws and the night's report take everything, as before. The laws compare their ledgers with a merge base,
-and the plan reads each commit a pull request adds. None of their 134 checkouts read here was slow.
+The first proof of that was wrong. It printed the plan from 50 commits and from all 15,008, on a checkout of `main`, and
+the two were the same. The jobs also compare the plan with the workflow file on `origin/main`, and a checkout of 50
+commits fetches no other branch. The whole check, run from the branch's own workflow (run 51751355220), refused all 35
+jobs that derive the plan. This pull request's own run would have passed, because it uses the workflow of `main`, and
+the next one would have failed. So those jobs fetch 50 commits of `main` too, three tries at most. One commit would not
+do: on a push the tip of `main` is the commit under test, and it would lose its parent.
+
+The plan, the laws, the night's report, the Fallow audit and the similar code review take everything, as before. The
+laws compare their ledgers with a merge base, and the plan reads each commit a pull request adds. In that same run the
+whole history took 13 to 49 seconds to check out, and 50 commits 4 to 11.
 
 ## The limit
 
-A connection under 1,000,000 bytes a second for 45 seconds is given up. In 475 healthy checkouts the longest wait
-between two lines of the log was 11 seconds with the filter and 29 with the whole history. That is the whole download,
-so no healthy one lasts 45 seconds.
+A connection under 1,000,000 bytes a second for 45 seconds is given up. The slowest healthy download seen, the whole
+history in 48 seconds, still brought about 13 million bytes a second.
 
 If all three tries are that slow the job is red, where before it was late.

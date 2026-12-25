@@ -312,8 +312,8 @@ describe("what a job is to a change", () => {
       ["Check, test and build (drivers)", "rest-app-companions", O.some("turbo-runs-rest-drivers")],
       ["Check, test and build (heaviest modeling)", "rest-drivers", O.some("turbo-runs-rest-modeling-heavy")],
       ["The search of the model", "verify", O.some("turbo-runs-verify")],
-      ["The search of the access model", "verify", O.some("turbo-runs-verify")],
-      ["The search of the other models", "verify", O.some("turbo-runs-verify")],
+      ["The search of the access model", "verify", O.some("turbo-runs-verify-access")],
+      ["The search of the other models", "verify", O.some("turbo-runs-verify-others")],
       ["A sample of the models' mutants", "mutants-catalog", O.some("turbo-runs-mutants")]
     ]
     for (const [name, child, artifact] of cases) {
@@ -331,6 +331,10 @@ describe("what a job is to a change", () => {
     expect(
       timesArtifactOf({ name: "A sample of the catalog model's mutants + The model's proofs", table: partitions })
     ).toStrictEqual(O.some("turbo-runs-mutants-catalog-prove"))
+    // A run from before the searches were joined kept its times under the ids of that day.
+    expect(
+      timesArtifactOf({ name: "The search of the other models + The model's proofs", table: partitions })
+    ).toStrictEqual(O.some("turbo-runs-verify-others-prove"))
     expect(timesArtifactOf({ name: "Two reviewers on one draft", table: partitions })).toStrictEqual(O.none())
   })
 

@@ -63,19 +63,21 @@ const slowTests = ({ times, workers = 2 }: { readonly times: string; readonly wo
     times: O.some(times)
   })
 
-/** The model's parts: two tasks at a time, an hour. */
+/** The model's parts: two tasks at a time by default, an hour. */
 const modelPart = ({
   times,
   propertyRuns,
+  concurrency = 2,
   workers = O.none<number>()
 }: {
   readonly times: string
+  readonly concurrency?: number
   readonly workers?: O.Option<number>
   readonly propertyRuns: RunnerSettings["propertyRuns"]
 }) =>
   RunnerSettings.make({
     timeoutMinutes: 60,
-    concurrency: O.some(2),
+    concurrency: O.some(concurrency),
     vitestWorkers: workers,
     forced: false,
     sharedCache: true,
@@ -187,7 +189,8 @@ const namedRootLaws = (names: ReadonlyArray<string>) =>
 /**
  * Earlier job names in reporting windows that span a rename or split. `id` names the primary partition whose settings
  * and times artifact the historical job answers to; `ids` names every partition the earlier job's work went to, so
- * relevance and replay treat the job as reached whenever any of them is allocated.
+ * relevance and replay treat the job as reached whenever any of them is allocated. `former` is the id of a partition
+ * that was folded into another: the earlier job kept its times under that id.
  *
  * @category constants
  */
@@ -195,6 +198,7 @@ export const previousPartitionNames: ReadonlyArray<{
   readonly id: Partition["id"]
   readonly ids: A.NonEmptyReadonlyArray<Partition["id"]>
   readonly name: string
+  readonly former?: string
 }> = [
   {
     id: "laws-ledgers",
@@ -257,8 +261,8 @@ export const previousPartitionNames: ReadonlyArray<{
   },
   { id: "verify", ids: ["verify"], name: "The search of the model" },
   { id: "verify", ids: ["verify"], name: "The search of the catalog's model" },
-  { id: "verify", ids: ["verify"], name: "The search of the access model" },
-  { id: "verify", ids: ["verify"], name: "The search of the other models" },
+  { id: "verify", ids: ["verify"], name: "The search of the access model", former: "verify-access" },
+  { id: "verify", ids: ["verify"], name: "The search of the other models", former: "verify-others" },
   { id: "mutants", ids: ["mutants", "mutants-catalog"], name: "A sample of the models' mutants" }
 ]
 
@@ -473,7 +477,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("ledger-laws")]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-ledgers" }),
     reach: profiled("rest"),
-    weight: 112, // From the processor time it takes beside laws-configs.
+    weight: 54, // From the processor time it takes alone on a hosted runner.
     alone: O.none()
   }),
   Partition.make({
@@ -511,7 +515,7 @@ export const partitions: ReadonlyArray<Partition> = [
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-code" }),
     reach: profiled("rest"),
-    weight: 94, // From its processor time in five hosted runs.
+    weight: 70, // From the processor time it takes alone on a hosted runner.
     alone: O.none()
   }),
   Partition.make({
@@ -530,7 +534,7 @@ export const partitions: ReadonlyArray<Partition> = [
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-heavy" }),
     reach: profiled("rest"),
-    weight: 71, // From its processor time in five hosted runs.
+    weight: 75, // From the processor time it takes beside laws-code and beside laws-configs.
     alone: O.none()
   }),
   Partition.make({
@@ -550,7 +554,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("configs")]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-configs" }),
     reach: profiled("rest"),
-    weight: 67, // From the processor time it takes beside laws-ledgers.
+    weight: 90, // From the processor time it takes beside laws-ledgers and beside laws-heavy.
     alone: O.none()
   }),
   Partition.make({
@@ -763,9 +767,10 @@ export const partitions: ReadonlyArray<Partition> = [
       slowSet: O.none(),
       extras: []
     }),
-    runner: modelPart({ times: "turbo-runs-verify", propertyRuns: "Full" }),
+    // All four searches start at once. Two at a time, the longest waited for a short one and ended last.
+    runner: modelPart({ times: "turbo-runs-verify", propertyRuns: "Full", concurrency: 4 }),
     reach: profiled("verify"),
-    weight: 175, // Every model's search forced together, two packages at a time.
+    weight: 175, // Every model's search forced together.
     alone: O.some("the searches of the catalog's and the access models fill the runner side by side")
   }),
   Partition.make({

@@ -924,9 +924,9 @@ describe("the jobs of the workflow", () => {
       ["laws-scratch"],
       ["laws-root"],
       ["laws-promises"],
-      ["laws-ledgers"],
-      ["laws-code"],
-      ["laws-heavy", "laws-configs"],
+      ["laws-configs"],
+      ["laws-heavy"],
+      ["laws-code", "laws-ledgers"],
       ["laws-operations"],
       ["laws-companions"],
       ["laws-documentation"]
@@ -939,21 +939,21 @@ describe("the jobs of the workflow", () => {
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
     const root = rowsOf({ plan: all, job: "laws" })
-    expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-heavy"))).toEqual(
+    expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-code"))).toEqual(
       O.some(
         expect.objectContaining({
-          name: "The root laws, the schemas + The root laws, the configs",
+          name: "The root laws, the code + The root laws, the ledgers",
           timeoutMinutes: 30,
-          times: "turbo-runs-laws-heavy-laws-configs"
+          times: "turbo-runs-laws-code-laws-ledgers"
         })
       )
     )
-    expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-ledgers"))).toEqual(
+    expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-configs"))).toEqual(
       O.some(
         expect.objectContaining({
-          name: "The root laws, the ledgers",
+          name: "The root laws, the configs",
           timeoutMinutes: 15,
-          times: "turbo-runs-laws-ledgers"
+          times: "turbo-runs-laws-configs"
         })
       )
     )

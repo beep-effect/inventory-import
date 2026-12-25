@@ -72,9 +72,10 @@ describe("workRun", () => {
     )
   })
 
-  it("searches every model on one partition, two packages at a time", () => {
-    const widths = ["--summarize", "--continue", "--concurrency=2"]
-    expect(O.map(runOf({ id: "verify" }), (run) => run.args)).toEqual(O.some(["run", "verify", ...widths]))
+  it("searches every model on one partition, all four at once", () => {
+    expect(O.map(runOf({ id: "verify" }), (run) => run.args)).toEqual(
+      O.some(["run", "verify", "--summarize", "--continue", "--concurrency=4"])
+    )
   })
 
   it("shortens the properties of the package checks and the screens alone", () => {

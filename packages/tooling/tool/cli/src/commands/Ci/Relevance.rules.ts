@@ -325,6 +325,12 @@ const partitionsNamed = (input: {
     return A.isReadonlyArrayNonEmpty(held) ? O.some(held) : O.none()
   })
 
+/** The id a part of a job's name kept its times under, where that partition has since been folded into another. */
+const formerId = (part: string): O.Option<string> =>
+  A.findFirst(previousPartitionNames, (previous) => previous.name === part).pipe(
+    O.flatMap((previous) => O.fromUndefinedOr(previous.former))
+  )
+
 /**
  * What a job is to a change: the planning job, a required gate, or by the partitions its name holds, reached when the
  * plan allocates one of them, not reached when it allocates none, and unmapped when the table holds a part not.
@@ -359,14 +365,24 @@ export const timesArtifactOf = (input: {
 }): O.Option<string> => {
   const named = partitionsNamed({ name: input.name, table: input.table, heirs: primaryHeir })
   if (!A.every(named, O.isSome)) return O.none()
-  const members = A.flatten(A.getSomes(named))
-  const kept = A.flatMap(members, (partition) => O.toArray(partition.runner.times))
+  const former = A.map(Str.split(" + ")(bareJobName(input.name)), formerId)
+  const members = A.flatten(
+    A.zipWith(A.getSomes(named), former, (held, earlier) =>
+      A.map(held, (partition) =>
+        O.match(earlier, {
+          onNone: () => ({ id: `${partition.id}`, times: partition.runner.times }),
+          onSome: (id) => ({ id, times: O.some(`turbo-runs-${id}`) })
+        })
+      )
+    )
+  )
+  const kept = A.flatMap(members, (member) => O.toArray(member.times))
   if (!A.isReadonlyArrayNonEmpty(kept)) return O.none()
   return kept.length === 1
     ? O.some(A.headNonEmpty(kept))
     : O.some(
         `turbo-runs-${A.join(
-          A.map(members, (partition) => partition.id),
+          A.map(members, (member) => member.id),
           "-"
         )}`
       )
