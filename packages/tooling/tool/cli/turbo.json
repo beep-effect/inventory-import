@@ -13,7 +13,11 @@
     // A Git listing skips generated example modules and test collectors. Their source comments remain inputs.
     // Git also skips Encoded tests, documentation outputs and cache files. The uncached tracked-ignored
     // law reserves these paths even if ignore rules change. Keep real .gitignore files in the hash.
-    // A compiler that opens the entire project or a disk walk can still read generated tests.
+    // A compiler that opens the entire project or a disk walk still reads the generated tests, and one checkout has them
+    // where another does not yet. A law of that kind waits for `generated:write` and names them in a `jit` entry, which
+    // turbo hashes after the write, and leaves them out of the entries it hashes before anything ran.
+    // A law that is never replayed and lists the test folders before it reads them waits too: the writer removes the
+    // example of a fence that is gone, and a file removed between the listing and the read fails the law.
     //
     // The Alchemy packages kept as files are the ones `vendor/alchemy/sources.json` names, hash for hash, and the
     // overrides, every package.json git lists, the README's table and the lockfile agree with it (`beep vendor alchemy
@@ -127,9 +131,12 @@
     },
     // Which package may import which (`beep laws boundaries`): every package.json and every import under src and test.
     "boundaries:check": {
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       // What the law reads: every manifest, every file under src and test, and for the scratchpad's rule also each
       // workspace's scripts, its root files and stylesheets, and the repository's own root files and manifest.
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        { "mode": "jit", "globs": ["$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts"] },
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/*.{ts,tsx,mts,cts,js,mjs,cjs}",
         "$TURBO_ROOT$/apps/**/package.json",
@@ -140,6 +147,8 @@
         "src/**",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/**/dist/**",
+        "!$TURBO_ROOT$/**/.cloudflare/**",
+        "!$TURBO_ROOT$/**/.alchemy/**",
         "!$TURBO_ROOT$/**/.wrangler/**",
         "$TURBO_ROOT$/turbo.json"
       ],
@@ -156,10 +165,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -202,6 +212,7 @@
     },
     "clients:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "$TURBO_ROOT$/packages/drivers/cloudflare-analytics/src/CloudflareAnalytics.service.ts",
@@ -232,10 +243,11 @@
         "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/.fallowrc.jsonc",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,vue,svelte,astro,mdx}",
         "$TURBO_ROOT$/**/package.json",
-        "!$TURBO_ROOT$/**/{node_modules,dist,.wrangler,.turbo,.scratch,.alchemy,.mutants}/**",
+        "!$TURBO_ROOT$/**/{node_modules,dist,.cloudflare,.wrangler,.turbo,.scratch,.alchemy,.mutants}/**",
         "!$TURBO_ROOT$/scratchpad/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "$TURBO_ROOT$/turbo.json",
@@ -253,7 +265,7 @@
         // The kit's manifests name the files the law leaves out.
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -274,10 +286,11 @@
         "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -348,8 +361,11 @@
         "$TURBO_ROOT$/bun.lock",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/**/dist/**",
+        "!$TURBO_ROOT$/**/.cloudflare/**",
+        "!$TURBO_ROOT$/**/.alchemy/**",
         "!$TURBO_ROOT$/**/.wrangler/**",
-        "!$TURBO_ROOT$/**/.turbo/**",
+        "!$TURBO_ROOT$/**/{.turbo,.scratch,.alchemy}/**",
+        "!$TURBO_ROOT$/apps/taxonomy/.generated/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
       ],
@@ -359,7 +375,7 @@
     // half of configs:check, uncached for the same reason.
     "configs-tests:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["@inventory/patches#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "cache": false,
       "outputs": []
     },
@@ -368,7 +384,7 @@
     // index and ignore rules, so a cached pass cannot prove coverage.
     "configs:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["@inventory/patches#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "cache": false,
       "outputs": []
     },
@@ -382,12 +398,16 @@
         "$TURBO_ROOT$/**",
         "!$TURBO_ROOT$/.git",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/**/{dist,dist-ssr,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,.mutants,__pycache__,.idea}/**",
+        "!$TURBO_ROOT$/apps/taxonomy/.generated/**",
+        "!$TURBO_ROOT$/**/{dist,dist-ssr,.cloudflare,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,.mutants,__pycache__,.idea}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/.claude/settings.local.json",
+        "!$TURBO_ROOT$/packages/infra/env/op.env.local.*",
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
+        "!$TURBO_ROOT$/**/.dev.vars.[!e]*",
+        "!$TURBO_ROOT$/.agents/traits/traits.{sqlite,sqlite-*}",
         "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
@@ -401,11 +421,12 @@
         "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/.oxlintrc.cycles.jsonc",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,vue,svelte,astro}",
         "$TURBO_ROOT$/**/tsconfig*.{json,jsonc}",
         "$TURBO_ROOT$/**/package.json",
-        "!$TURBO_ROOT$/**/{node_modules,dist,.wrangler,.turbo,.scratch,.alchemy,.mutants}/**",
+        "!$TURBO_ROOT$/**/{node_modules,dist,.cloudflare,.wrangler,.turbo,.scratch,.alchemy,.mutants}/**",
         "!$TURBO_ROOT$/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "!$TURBO_ROOT$/{.agents,.codex,.claude,vendor}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**"
@@ -426,13 +447,17 @@
         "$TURBO_ROOT$/**",
         "!$TURBO_ROOT$/.git",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/**/{dist,dist-ssr,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,__pycache__,.idea}/**",
+        "!$TURBO_ROOT$/apps/taxonomy/.generated/**",
+        "!$TURBO_ROOT$/**/{dist,dist-ssr,.cloudflare,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,__pycache__,.idea}/**",
         "!$TURBO_ROOT$/packages/{catalog/domain,patches}/.mutants/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/.claude/settings.local.json",
+        "!$TURBO_ROOT$/packages/infra/env/op.env.local.*",
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
+        "!$TURBO_ROOT$/**/.dev.vars.[!e]*",
+        "!$TURBO_ROOT$/.agents/traits/traits.{sqlite,sqlite-*}",
         "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
         "src/**"
       ],
@@ -469,8 +494,16 @@
     // in the main checkout holds every other checkout of this repository).
     "deprecated:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["@inventory/patches#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        {
+          "mode": "jit",
+          "globs": [
+            "$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+            "$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+          ]
+        },
         "$TURBO_ROOT$/.oxlintrc.deprecated-apis.jsonc",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -480,7 +513,7 @@
         "$TURBO_ROOT$/packages/**/package.json",
         "!$TURBO_ROOT$/node_modules/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/node_modules/**/tsconfig*.json",
-        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{node_modules,dist,.turbo}/**",
         "!$TURBO_ROOT$/{.claude,.codex,.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "$TURBO_ROOT$/bun.lock",
@@ -521,10 +554,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -558,9 +592,19 @@
     },
     // A thunk's return type can change in a different package from the call that discards it.
     "discarded-nested-effect:check": {
-      "dependsOn": ["@inventory/patches#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        {
+          "mode": "jit",
+          "globs": [
+            "$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+            "$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+          ]
+        },
+        "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json",
@@ -569,7 +613,7 @@
         "$TURBO_ROOT$/{apps,packages}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**"
       ],
@@ -614,10 +658,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -639,10 +684,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -677,6 +723,7 @@
       "inputs": [
         "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "!$TURBO_ROOT$/scratchpad/**/node_modules/**",
         "$TURBO_ROOT$/.fallowrc.jsonc",
         "$TURBO_ROOT$/**/tsconfig.json",
@@ -721,10 +768,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -743,12 +791,16 @@
         "$TURBO_ROOT$/**",
         "!$TURBO_ROOT$/.git",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/**/{dist,dist-ssr,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,.mutants,__pycache__,.idea}/**",
+        "!$TURBO_ROOT$/apps/taxonomy/.generated/**",
+        "!$TURBO_ROOT$/**/{dist,dist-ssr,.cloudflare,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,.mutants,__pycache__,.idea}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/.claude/settings.local.json",
+        "!$TURBO_ROOT$/packages/infra/env/op.env.local.*",
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
+        "!$TURBO_ROOT$/**/.dev.vars.[!e]*",
+        "!$TURBO_ROOT$/.agents/traits/traits.{sqlite,sqlite-*}",
         "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
@@ -766,10 +818,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -782,6 +835,7 @@
     },
     "identity:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "src/**",
         "$TURBO_ROOT$/apps/**/src/**/*.{ts,tsx,mts,cts}",
         "$TURBO_ROOT$/packages/**/src/**/*.{ts,tsx,mts,cts}",
@@ -795,6 +849,7 @@
     "imports:check": {
       "inputs": [
         "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "$TURBO_ROOT$/scratchpad/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/apps/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/packages/**/*.{ts,tsx,mts,mjs}",
@@ -814,6 +869,7 @@
     // A package's exports against its files (`beep laws internals`): each workspace's package.json and vendor.json,
     // and the files of its src, test, cli/src and cli/test, which every export target names today.
     "internals:check": {
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "cache": false,
       "inputs": [
         "$TURBO_ROOT$/{apps,packages}/**/{package,vendor}.json",
@@ -835,12 +891,16 @@
         "$TURBO_ROOT$/**",
         "!$TURBO_ROOT$/.git",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/**/{dist,dist-ssr,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,.mutants,__pycache__,.idea}/**",
+        "!$TURBO_ROOT$/apps/taxonomy/.generated/**",
+        "!$TURBO_ROOT$/**/{dist,dist-ssr,.cloudflare,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,.mutants,__pycache__,.idea}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/.claude/settings.local.json",
+        "!$TURBO_ROOT$/packages/infra/env/op.env.local.*",
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
+        "!$TURBO_ROOT$/**/.dev.vars.[!e]*",
+        "!$TURBO_ROOT$/.agents/traits/traits.{sqlite,sqlite-*}",
         "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
@@ -873,7 +933,12 @@
     // after another in one process over one reading of the tree, each printing under its own name. Each is still a
     // task of its own below, for a run by hand; `bun run check`, `check laws` and `check:changed` run this one task in
     // their place. Main is no file turbo can hash: never replayed from the cache.
-    "ledger-laws:check": { "passThroughEnv": ["RAYON_NUM_THREADS"], "cache": false, "outputs": [] },
+    "ledger-laws:check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
+      "cache": false,
+      "outputs": []
+    },
     // Every named set of words is a LiteralKit, never a type alias of string literals (`beep laws literal-aliases`).
     "literal-aliases:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
@@ -903,7 +968,7 @@
         "$TURBO_ROOT$/{apps,packages,scratchpad}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/{apps,packages}/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/{apps,packages}/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "src/**"
       ],
       "outputs": []
@@ -966,10 +1031,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -999,6 +1065,7 @@
     },
     // A new source file can become public through an unchanged export pattern. Read the current workspace tree.
     "manifests:check": {
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "inputs": [
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/{apps,packages}/**/{package,vendor}.json",
@@ -1022,10 +1089,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1043,8 +1111,16 @@
     // of this repository).
     "misused-spread:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["@inventory/patches#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        {
+          "mode": "jit",
+          "globs": [
+            "$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+            "$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+          ]
+        },
         "$TURBO_ROOT$/.oxlintrc.misused-spread.jsonc",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -1055,7 +1131,7 @@
         "$TURBO_ROOT$/scratchpad/package.json",
         "!$TURBO_ROOT$/node_modules/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/node_modules/**/tsconfig*.json",
-        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{node_modules,dist,.turbo}/**",
         "!$TURBO_ROOT$/scratchpad/**/{node_modules,dist,.turbo}/**",
         "!$TURBO_ROOT$/{.claude,.codex,.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1071,7 +1147,13 @@
     // task of its package that reads it: verify, the mutants, prove (`beep laws model-inputs`). The walk can leave a
     // package's src, so every code file under packages/ is read.
     "model-inputs:check": {
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        {
+          "mode": "jit",
+          "globs": ["$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"]
+        },
         "$TURBO_ROOT$/packages/**/package.json",
         "$TURBO_ROOT$/packages/**/turbo.json",
         // The mutants' tasks walk from each package's mutants file and the files it names.
@@ -1111,10 +1193,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1136,10 +1219,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1164,9 +1248,12 @@
         "$TURBO_ROOT$/**/package.json",
         "$TURBO_ROOT$/**/*.json",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
-        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.cloudflare,.wrangler,.alchemy,.scratch,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.alchemy,.turbo}/**",
+        "!$TURBO_ROOT$/scratchpad/**/.state/**",
+        "!$TURBO_ROOT$/apps/taxonomy/.generated/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/.claude/settings.local.json",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**",
         "$TURBO_ROOT$/package.json",
@@ -1185,10 +1272,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1250,6 +1338,10 @@
       "inputs": [
         "!$TURBO_ROOT$/packages/patches/test/doc-examples/empty.txt",
         "$TURBO_ROOT$/packages/patches/**",
+        // A proof copies the folder its patch's test is in, two below `test`: neither a file beside those folders nor
+        // what turbo and the mutants' runner leave in the package.
+        "!$TURBO_ROOT$/packages/patches/{.turbo,.mutants}/**",
+        "!$TURBO_ROOT$/packages/patches/test/Encoded.types.test.ts",
         "!$TURBO_ROOT$/packages/patches/node_modules/**",
         "$TURBO_ROOT$/vendor/alchemy/*.tgz",
         "$TURBO_ROOT$/package.json",
@@ -1307,7 +1399,7 @@
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1325,8 +1417,16 @@
     // every line, so node_modules is not excluded whole: only its code files and tsconfigs are.
     "promises:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["@inventory/patches#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        {
+          "mode": "jit",
+          "globs": [
+            "$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+            "$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+          ]
+        },
         "$TURBO_ROOT$/.oxlintrc.promises.jsonc",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -1336,7 +1436,7 @@
         "$TURBO_ROOT$/packages/**/package.json",
         "!$TURBO_ROOT$/node_modules/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/node_modules/**/tsconfig*.json",
-        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{node_modules,dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1379,12 +1479,13 @@
         "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
         "$TURBO_ROOT$/goals/**",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1421,6 +1522,7 @@
         "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts}",
         "$TURBO_ROOT$/**/package.json",
         "$TURBO_ROOT$/**/tsconfig*.json",
@@ -1468,10 +1570,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1493,10 +1596,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1533,6 +1637,17 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "!$TURBO_ROOT$/**/.data/docs/**",
         "!$TURBO_ROOT$/{apps,packages}/**/.turbo/**",
+        "!$TURBO_ROOT$/apps/**/.cloudflare/**",
+        // The program starts from the files git lists. What an install put in node_modules stays an input, since a
+        // type can come from it: only what a test or a type check writes there is left out, and what a build, a local
+        // stack or a person's own secrets leave beside an app. `.dev.vars.example` is in git, and stays.
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
+        "!$TURBO_ROOT$/apps/*/{dist,.scratch,.alchemy,.wrangler}/**",
+        "!$TURBO_ROOT$/apps/taxonomy/.generated/**",
+        "!$TURBO_ROOT$/packages/infra/env/op.env.local*",
+        "!$TURBO_ROOT$/packages/infra/.alchemy/**",
+        "!$TURBO_ROOT$/apps/*/.dev.vars",
+        "!$TURBO_ROOT$/apps/*/.dev.vars.[!e]*",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/apps/**",
         "$TURBO_ROOT$/packages/**",
@@ -1555,10 +1670,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1580,10 +1696,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1623,6 +1740,7 @@
     "screens:check": {
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "$TURBO_ROOT$/apps/inventory/package.json",
         "$TURBO_ROOT$/apps/inventory/src/web/index.css",
         "$TURBO_ROOT$/apps/inventory/vite.config.ts",
@@ -1649,13 +1767,17 @@
         "$TURBO_ROOT$/**",
         "!$TURBO_ROOT$/.git",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/**/{dist,dist-ssr,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,__pycache__,.idea}/**",
+        "!$TURBO_ROOT$/apps/taxonomy/.generated/**",
+        "!$TURBO_ROOT$/**/{dist,dist-ssr,.cloudflare,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,__pycache__,.idea}/**",
         "!$TURBO_ROOT$/packages/{catalog/domain,patches}/.mutants/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/.claude/settings.local.json",
+        "!$TURBO_ROOT$/packages/infra/env/op.env.local.*",
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
+        "!$TURBO_ROOT$/**/.dev.vars.[!e]*",
+        "!$TURBO_ROOT$/.agents/traits/traits.{sqlite,sqlite-*}",
         "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
         "src/**"
       ],
@@ -1672,10 +1794,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1697,10 +1820,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1719,7 +1843,7 @@
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/{apps,packages,scratchpad}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "src/**",
         "$TURBO_ROOT$/package.json",
@@ -1738,7 +1862,7 @@
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1758,10 +1882,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1783,10 +1908,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1808,10 +1934,11 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -1845,6 +1972,7 @@
         "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "!$TURBO_ROOT$/scratchpad/**/node_modules/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "$TURBO_ROOT$/scratchpad/**/*.{ts,tsx,mts,cts}",
@@ -1867,6 +1995,7 @@
     "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/.oxlintrc.fast-refresh.jsonc",
         "$TURBO_ROOT$/.oxlintrc.promises.jsonc",
@@ -1943,6 +2072,7 @@
     "test:second": {
       "inputs": [
         "$TURBO_EXTENDS$",
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "$TURBO_ROOT$/.github/workflows/**",
         "$TURBO_ROOT$/packages/infra/src/Inventory.stack.ts",
         "$TURBO_ROOT$/packages/infra/src/GitHub.stack.ts",
@@ -2007,6 +2137,7 @@
     "test:third": {
       "inputs": [
         "$TURBO_EXTENDS$",
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "$TURBO_ROOT$/.github/workflows/**",
         "$TURBO_ROOT$/packages/infra/src/Inventory.stack.ts",
         "$TURBO_ROOT$/packages/infra/src/GitHub.stack.ts",
@@ -2073,7 +2204,7 @@
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -2100,7 +2231,7 @@
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -2122,7 +2253,7 @@
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -2137,8 +2268,16 @@
     // the law does not read (`.agents`, and `.claude`, which in the main checkout holds every other checkout).
     "typed-lint:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["@inventory/patches#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
+        {
+          "mode": "jit",
+          "globs": [
+            "$TURBO_ROOT$/{apps,packages}/**/test/Encoded.types.test.ts",
+            "$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+          ]
+        },
         "$TURBO_ROOT$/.oxlintrc.typed-lint.jsonc",
         "$TURBO_ROOT$/.gitignore",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
@@ -2149,7 +2288,7 @@
         "$TURBO_ROOT$/scratchpad/package.json",
         "!$TURBO_ROOT$/node_modules/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/node_modules/**/tsconfig*.json",
-        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{node_modules,dist,.turbo}/**",
         "!$TURBO_ROOT$/scratchpad/**/{node_modules,dist,.turbo}/**",
         "!$TURBO_ROOT$/{.claude,.codex,.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -2235,7 +2374,7 @@
         "$TURBO_ROOT$/scratchpad/package.json",
         "!$TURBO_ROOT$/node_modules/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/node_modules/**/tsconfig*.json",
-        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{node_modules,dist,.alchemy,.cloudflare,.wrangler,.turbo}/**",
         "!$TURBO_ROOT$/packages/**/{node_modules,dist,.turbo}/**",
         "!$TURBO_ROOT$/scratchpad/**/{node_modules,dist,.turbo}/**",
         "!$TURBO_ROOT$/{.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
@@ -2250,6 +2389,7 @@
     // Vendored kit packages still match the beep-effect files they were copied from (`beep vendor check`).
     "vendor:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "$TURBO_ROOT$/packages/**/vendor.json",
         "$TURBO_ROOT$/packages/**/package.json",

@@ -1,6 +1,7 @@
 /**
- * Teams and defined roles over {@link accessMemory}: an admin groups this organization's members, a defined role
- * can only take plugin permissions away from its base, and the same person in another organization is left alone.
+ * Teams and defined roles over {@link siteStores} and {@link GroupStore}: an admin groups this organization's members,
+ * a defined role can only take plugin permissions away from its base, and the same person in another organization is
+ * left alone.
  *
  * @packageDocumentation
  */
@@ -31,7 +32,8 @@ import {
 import type { DefinedRole } from "@inventory/access-contract/People/values/DefinedRole.value"
 import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import type { Team } from "@inventory/access-contract/People/values/Team.value"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
+import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
 import {
   addTeamMember,
   createTeam,
@@ -53,9 +55,12 @@ import { ActingOperator } from "@inventory/kernel/Actor"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { as, dana, danaAtSupply, elena, marcus, priya, seed } from "./support.ts"
+import { as, dana, danaAtSupply, elena, marcus, priya, seed, siteStores } from "./support.ts"
 
-const App = Layer.mergeAll(accessMemory(seed), SecureRandom.layerWebCrypto)
+const App = Layer.mergeAll(
+  Layer.merge(siteStores, GroupStore.memory).pipe(Layer.provideMerge(AccessMemoryRef.seeded(seed))),
+  SecureRandom.layerWebCrypto
+)
 
 /** What a story may fail with; a flipped step's success is its failure. */
 type Failure =

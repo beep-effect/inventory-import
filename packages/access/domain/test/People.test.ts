@@ -1,6 +1,6 @@
 /**
  * Who can submit {@link AddPerson} and {@link ChangeRole} or remove people ({@link removePerson})?
- * The in-memory twins from {@link accessMemory} exercise the rules the People page relies on.
+ * The in-memory twins in {@link siteStores} exercise the rules the People page relies on.
  * The same scenario runs on D1 through HTTP in the app's People.slow.test.ts.
  *
  * @packageDocumentation
@@ -31,7 +31,7 @@ import { EmailToFind } from "@inventory/access-contract/People/values/EmailToFin
 import { ListBehind } from "@inventory/access-contract/People/values/ListBehind.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
-import { AccessMemoryRef, MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef, MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
 import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
 import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { noAccount } from "@inventory/access-domain/People/AddPerson.rules"
@@ -73,10 +73,14 @@ import {
   priya,
   samAccount,
   seed,
-  signedIn
+  signedIn,
+  siteStores
 } from "./support.ts"
 
-const App = Layer.mergeAll(accessMemory(seed), SecureRandom.layerWebCrypto)
+const App = Layer.mergeAll(
+  siteStores.pipe(Layer.provideMerge(AccessMemoryRef.seeded(seed))),
+  SecureRandom.layerWebCrypto
+)
 const updatedMarcus = { ...marcusAccount, name: DisplayName.make("Marcus A. Oyelaran") }
 const renamedAccount = {
   ...seed,
@@ -186,7 +190,12 @@ describe("people", () => {
       })
     )
   })
-  layer(Layer.mergeAll(accessMemory(renamedAccount), SecureRandom.layerWebCrypto))("adding", (it) => {
+  layer(
+    Layer.mergeAll(
+      siteStores.pipe(Layer.provideMerge(AccessMemoryRef.seeded(renamedAccount))),
+      SecureRandom.layerWebCrypto
+    )
+  )("adding", (it) => {
     it.effect(
       "everyone sees the list; only an admin adds, and an add is one audit line",
       Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -353,7 +362,12 @@ describe("people", () => {
   })
 
   layer(
-    Layer.mergeAll(accessMemory({ ...seed, memberships: [priya, marcus, dana, elena] }), SecureRandom.layerWebCrypto)
+    Layer.mergeAll(
+      siteStores.pipe(
+        Layer.provideMerge(AccessMemoryRef.seeded({ ...seed, memberships: [priya, marcus, dana, elena] }))
+      ),
+      SecureRandom.layerWebCrypto
+    )
   )("the list", (it) => {
     it.effect(
       "reads everyone by name whatever order they joined in, as D1 lists them",
@@ -476,10 +490,14 @@ describe("people", () => {
   // Marcus and Dana are both admins, and each asks to make the other an editor at the same moment. Dana's lands
   // between the read of Marcus's request and its write, as two requests can on D1.
   const twoAdmins = Layer.mergeAll(
-    accessMemory({
-      ...seed,
-      memberships: [dana, MemoryMembership.withRole(marcus, "admin"), priya, elena, danaAtSupply]
-    }),
+    siteStores.pipe(
+      Layer.provideMerge(
+        AccessMemoryRef.seeded({
+          ...seed,
+          memberships: [dana, MemoryMembership.withRole(marcus, "admin"), priya, elena, danaAtSupply]
+        })
+      )
+    ),
     SecureRandom.layerWebCrypto
   )
   const danaDemotesMarcus = SetRoleWrite.make({
