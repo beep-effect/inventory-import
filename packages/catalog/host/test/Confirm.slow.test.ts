@@ -49,6 +49,8 @@ import { skipKeyOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import { failedAction } from "@inventory/catalog-domain/Import/values/FailedKind.value"
+import { FailedWrite } from "@inventory/catalog-domain/Import/values/FailedWrite.value"
 import { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
@@ -61,8 +63,10 @@ import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/Sugge
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { SuggestionStoreD1 } from "@inventory/catalog-host/SuggestionStoreD1"
+import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { WritePlace } from "@inventory/kernel/EventPlace"
+import { ActivityId } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, edits, stores } from "./support/database.ts"
@@ -675,6 +679,55 @@ const creating = Effect.fnUntraced(function* (
   }
 })
 
+/** The item a press created in the model and an edit of it 30 seconds later, neither in today's table: the edited record. */
+const editedInTheModel = Effect.fnUntraced(function* ({
+  cutOff,
+  item
+}: Pick<Effect.Success<ReturnType<typeof creating>>, "cutOff" | "item">): Effect.fn.Return<
+  ItemFields,
+  S.SchemaError | StorageUnavailable,
+  ItemRowStore
+> {
+  const rows = yield* ItemRowStore
+  const instance = `${cutOff.organizationId}/${item.sku}`
+  const createdFields = yield* ItemFields.FromJson.encodeEffect(item)
+  const edited = ItemFields.make(
+    Struct.assign(item, {
+      name: "Edited bracket",
+      quantityOnHand: 7,
+      stocking: discontinued(DateTime.makeUnsafe("2025-02-26"))
+    })
+  )
+  const editedFields = yield* ItemFields.FromJson.encodeEffect(edited)
+  const created = ItemRowWrite.cases.Created.make({
+    place: WritePlace.make({ stream: `Item/${instance}`, seq: 1 }),
+    at: cutOff.confirmedAt,
+    row: ItemRow.make({
+      item: instance,
+      organizationId: cutOff.organizationId,
+      createdBy: editor.id,
+      importId: cutOff.importId,
+      confirm: cutOff.confirm,
+      row: 2,
+      part: 0,
+      fields: createdFields,
+      version: "v1"
+    })
+  })
+  const edit = ItemRowWrite.cases.Edited.make({
+    place: WritePlace.make({ stream: `Item/${instance}`, seq: 2 }),
+    item: instance,
+    by: "mem_dana",
+    at: DateTime.add(cutOff.confirmedAt, { seconds: 30 }),
+    audit: O.some(EditAudit.make({ operator: "" })),
+    fields: editedFields,
+    aisle: "A-12",
+    version: "v2"
+  })
+  yield* rows.write([created, edit], cutOff.organizationId)
+  return edited
+})
+
 /** Whether the history says the confirm was finished late, and the Activity lines that say so. */
 const saidLate = Effect.fnUntraced(function* (
   cutOff: CutOffConfirm
@@ -877,46 +930,9 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 confirm written tw
       Cause.NoSuchElementError | S.SchemaError | StorageUnavailable,
       ImportStore | ItemRowStore | SuggestionStore | SecureRandom.SecureRandom
     > {
-      const rows = yield* ItemRowStore
       const { cutOff, item, staged } = yield* creating("TWC-0006")
       const untouched = yield* creating("TWC-0007")
-      const instance = `${cutOff.organizationId}/${item.sku}`
-      const createdFields = yield* ItemFields.FromJson.encodeEffect(item)
-      const edited = ItemFields.make(
-        Struct.assign(item, {
-          name: "Edited bracket",
-          quantityOnHand: 7,
-          stocking: discontinued(DateTime.makeUnsafe("2025-02-26"))
-        })
-      )
-      const editedFields = yield* ItemFields.FromJson.encodeEffect(edited)
-      const created = ItemRowWrite.cases.Created.make({
-        place: WritePlace.make({ stream: `Item/${instance}`, seq: 1 }),
-        at: cutOff.confirmedAt,
-        row: ItemRow.make({
-          item: instance,
-          organizationId: cutOff.organizationId,
-          createdBy: editor.id,
-          importId: cutOff.importId,
-          confirm: cutOff.confirm,
-          row: 2,
-          part: 0,
-          fields: createdFields,
-          version: "v1"
-        })
-      })
-      const edit = ItemRowWrite.cases.Edited.make({
-        place: WritePlace.make({ stream: `Item/${instance}`, seq: 2 }),
-        item: instance,
-        by: "mem_dana",
-        at: DateTime.add(cutOff.confirmedAt, { seconds: 30 }),
-        audit: O.some(EditAudit.make({ operator: "" })),
-        fields: editedFields,
-        aisle: "A-12",
-        version: "v2"
-      })
-      // The model has the item and its edit; today's table has neither until the confirm is finished.
-      yield* rows.write([created, edit], cutOff.organizationId)
+      const edited = yield* editedInTheModel({ cutOff, item })
       const finished = yield* finishCutOffConfirm({ cutOff, staged })
       yield* finishCutOffConfirm(untouched)
       expect(finished).toBe(true)
@@ -926,6 +942,39 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 confirm written tw
       const other = yield* storedAs(untouched.item.sku)
       expect(fieldsOf(other)).toEqual(untouched.item)
       expect([other.aisleLabel, other.revision]).toEqual([O.none(), 1])
+    })
+  )
+
+  it.effect(
+    "an item edited after a press that failed keeps the edit when the next press writes it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | S.SchemaError | StorageUnavailable,
+      ImportStore | ItemRowStore | SecureRandom.SecureRandom
+    > {
+      const imports = yield* ImportStore
+      const { cutOff, item, staged } = yield* creating("TWC-0010")
+      // The model took the first press and its write here failed: a line says so, and the import stays open.
+      const line = yield* audit(failedAction.Confirm)
+      const said = yield* imports.failed(
+        FailedWrite.cases.Confirm.make({
+          draft: cutOff.importId,
+          confirms: [cutOff.confirm],
+          line: Activity.make(Struct.assign(line, { id: ActivityId.make(cutOff.confirm) }))
+        })
+      )
+      expect(said).toBe(true)
+      const edited = yield* editedInTheModel({ cutOff, item })
+      // The next press comes after the edit, with a later time of its own.
+      yield* TestClock.adjust("2 minutes")
+      yield* confirm({
+        draft: cutOff.importId,
+        rows: staged.plan.rows,
+        itemIds: [ItemId.make("40000000-0000-4000-8000-000000000010")]
+      })
+      const kept = yield* storedAs(item.sku)
+      expect(fieldsOf(kept)).toEqual(edited)
+      expect([kept.aisleLabel, kept.revision]).toEqual([O.some("A-12"), 2])
     })
   )
 

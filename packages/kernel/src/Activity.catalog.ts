@@ -439,7 +439,7 @@ export const actions = {
     Imported: "Imported items",
     TookBack: "Took back an import",
     FinishedTakeBack: "Finished a take-back that was interrupted",
-    FinishedImport: "Finished an import that was interrupted"
+    FinishedImport: "Finished an import late"
   },
   es: {
     Matched: modelEntry({

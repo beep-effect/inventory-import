@@ -82,7 +82,7 @@ export const ImportEvent = S.TaggedUnion({
       S.withConstructorDefault(Effect.succeed(false)),
       S.annotateKey({
         description:
-          "The confirm's request was cut off after the catalog's model took it, and the server finished it more than a minute after the press; false when it was finished in time"
+          "The catalog's model took the confirm, and the server finished it more than a minute after the press; false when it was finished in time"
       })
     )
   },

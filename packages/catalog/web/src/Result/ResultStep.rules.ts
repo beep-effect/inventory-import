@@ -354,7 +354,7 @@ export const importFinishedLateSentence = (view: ImportView): O.Option<string> =
     O.filter((event) => event.finishedLate && ImportStatus.is.Imported(view.status)),
     O.map(
       (event) =>
-        `The import of ${view.fileName} was interrupted and has now finished: created ${items(event.created)}${event.updated === 0 ? "" : `, replaced ${event.updated}`}.`
+        `The import of ${view.fileName} took longer than usual and has now finished: created ${items(event.created)}${event.updated === 0 ? "" : `, replaced ${event.updated}`}.`
     )
   )
 

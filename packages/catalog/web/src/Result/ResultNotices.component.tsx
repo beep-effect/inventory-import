@@ -1,6 +1,6 @@
 /**
  * The lines between the Result step's header and its table: whether Take back is ready, the items changed since the
- * import, an import or a take-back that was cut off and finished later, the items a take-back kept, what was not
+ * import, an import or a take-back that the server finished late, the items a take-back kept, what was not
  * imported, and the import's history.
  *
  * @packageDocumentation
@@ -75,7 +75,7 @@ function TakeBackWait(props: TakeBackWaitProps) {
 }
 
 /**
- * The import whose confirm, or whose take-back, was cut off and finished later; nothing is drawn otherwise.
+ * The import whose confirm, or whose take-back, the server finished late; nothing is drawn otherwise.
  *
  * @category models
  */

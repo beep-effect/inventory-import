@@ -322,8 +322,10 @@ export const confirmOf = Effect.fnUntraced(function* (
         .onConflictDoNothing({ target: [item.organizationId, item.skuKey] })
   })
   // An item the model created can be edited before this write: the edit then found no item here to write to. So each
-  // item just written with an edit's line since the press takes the values and the revision of the model's row, with who
-  // edited it last and when: SQLite reads a bare column beside max() from the row that holds the maximum.
+  // item just written whose row in the model is past its first revision takes that row's values and revision, with who
+  // edited it last and when. The edit is looked for since the model created the item, never since this press: a press
+  // that failed here leaves the item in the model, and the next press writes it. SQLite reads a bare column beside
+  // max() from the row that holds the maximum, and CROSS JOIN keeps the order: this press's items, then their rows.
   const keepEdits = yield* Drizzle.statement({
     Request: CommitScope,
     Result: NoRows,
@@ -342,13 +344,14 @@ export const confirmOf = Effect.fnUntraced(function* (
         })
         .from(
           sql`(SELECT found.rowid AS at, made.fields AS fields, made.aisle AS aisle, made.revision AS revision,
-              line.actorId AS actorId, line.actorName AS actorName, line.editedAt AS editedAt
-            FROM (SELECT json_extract(fact, '$.sku') AS sku, max(createdAt) AS editedAt, actorId, actorName
-              FROM ${activity} WHERE organizationId = ${r.org} AND action = 'ItemEdited' AND createdAt >= ${r.at} GROUP BY 1) AS line
-            CROSS JOIN ${itemRow} AS made ON made.organizationId = ${r.org} AND made.item = ${r.org} || '/' || line.sku
-              AND made.importId = ${r.id}
-            CROSS JOIN ${item} AS found ON found.organizationId = ${r.org} AND found.skuKey = line.sku
-            LIMIT -1) AS e`
+              line.actorId AS actorId, line.actorName AS actorName, max(line.createdAt) AS editedAt
+            FROM ${item} AS found
+            CROSS JOIN ${itemRow} AS made ON made.organizationId = ${r.org} AND made.item = ${r.org} || '/' || found.skuKey
+              AND made.importId = ${r.id} AND made.revision > 1
+            CROSS JOIN ${activity} AS line ON line.organizationId = ${r.org} AND line.action = 'ItemEdited'
+              AND line.createdAt >= made.createdAt AND json_extract(line.fact, '$.sku') = found.skuKey
+            WHERE found.organizationId = ${r.org} AND found.batchId = ${r.batch}
+            GROUP BY found.rowid) AS e`
         )
         .where(
           and(

@@ -25,17 +25,21 @@ item of the import (155 in the sample). When a take-back is finished this way, t
 ([decision](2026-12-10-a-cut-off-take-back-is-finished-and-said.md)). What does the person read after a confirm?
 
 **Answer.** The orchestrator, to whom Benjamin delegated the choice, took the recommendation. A confirm finished more
-than a minute after the press is said in two places. The Result step reads "The import of items_messy.csv was
-interrupted and has now finished: created 155 items." for as long as the import stands. Activity holds a second line
-beside the import's own, "Finished an import that was interrupted", with the counts, the person who pressed Import and
-the time it was finished. A confirm finished within the minute says nothing extra.
+than a minute after the press is said in two places. The Result step reads "The import of items_messy.csv took longer
+than usual and has now finished: created 155 items." for as long as the import stands. Activity holds a second line
+beside the import's own, "Finished an import late", with the counts, the person who pressed Import and the time it was
+finished. A confirm finished within the minute says nothing extra.
 
 **Rationale.** A minute is how long the schedule already leaves a confirm to its own request, so one number decides
 both. Within it the person is most likely still watching the import being written, and a page reloaded during a slow
-confirm sees it finish: a line about an interruption would worry them about nothing they noticed. After it they have
+confirm sees it finish: a line about a delay would worry them about nothing they noticed. After it they have
 probably left the page, and items appear that they last saw unconfirmed. The import's own line keeps the time of the
 press, so the second line is the only place that says when the items arrived. The Result step reads that line, so no
 column was added to the stored confirm.
+
+The words do not claim an interruption, as the take-back's do. The server finishes a press once it is a minute old,
+whether its request was cut off or is only slow, and it cannot tell the two apart. "Took longer than usual" is true of
+both.
 
 **How to reverse.** A new decision. The confirm's write itself is unchanged by this one, and a line already in Activity
 stays as it was recorded.
