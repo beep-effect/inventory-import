@@ -365,17 +365,25 @@ names each with the tests that run its route (Benjamin, 2026-11-30:
 policy out changes no proof: every locked rule is still required proved. What is lost is that no searched sequence
 runs the policy's own reaction, so its tests carry that route.
 
-#### The confirm writer
+Four are left out. The search stops a policy at the first thing it cannot read, and the report says which:
 
-The symbolic search leaves out `WriteOnConfirm`: its policy reads the import through an aggregate client, and the
-saga reads the staged plan and waits for `ItemRows`. The memory-host test in `ImportsTwin.test.ts` and the two-Worker
-test in `Stack.slow.test.ts` use the registered policy and wait for the completion it records.
+| Policy | Where the search stops | The tests that run its route |
+| --- | --- | --- |
+| `WriteOnConfirm` | It decodes the confirm's id | `ImportsTwin.test.ts` on the memory host, `Stack.slow.test.ts` on two Workers, and `ConfirmResult.slow.test.ts` for a piece run again and a run started again |
+| `SuggestOnAsk` | It reads the import through its aggregate client | `SuggestionPass.api.test.ts`, with the steps that work, take a scoring call and write each run twice, and the model's `SuggestionPass.story.test.ts` |
+| `SuggestionDeadline` | It encodes the pass's outcome | `SuggestionDeadline.story.test.ts` |
+| `TellTheChannel` | It asks `SessionLookup`, a service the search has no value for | `TellTheChannel.story.test.ts` |
 
-#### The take-back walk, followed
+An answer to the aggregate read alone brings neither writer into the search. It was tried with a patched explorer that
+answers the state its sequence holds: `SuggestOnAsk` then stops where it starts its saga, `SuggestionPass` stops at
+`DraftStore`, and `WriteOnConfirm` stops at the id as before. The library would also have to answer a model's own
+ports, as it answers an external system.
 
-`TakeBackItemsOnTakenBack` is not left out: the search reads it and runs the walk `TakeBackItems` behind each
-`ImportTakenBack` (seen in the run of 2026-11-30), so Verify and the nightly search name only `WriteOnConfirm` as
-skipped. Its route, from `TakeBackImport` through `ItemsTakenBack`, is also run by `test/TakeBackHosted.test.ts` on the
+#### The policies no sequence reaches
+
+`TakeBackItemsOnTakenBack` and `MailOnConfirm` are not left out, but Verify reports them idle: no sequence it runs
+records an event for them, so the report is no evidence for either. `MailOnConfirm.story.test.ts` runs both notices.
+The take-back's route, from `TakeBackImport` through `ItemsTakenBack`, is run by `test/TakeBackHosted.test.ts` on the
 hosted `Catalog` (the walk, an item changed since kept and named by its row, the reopen after it), by
 `test/TakeBackItems.test.ts`, by the take-back stories, and on the app's harness by the catalog-22 case of
 `apps/inventory/test/server/TakeBack.slow.test.ts`. These are tests of what each valid act does, not proofs: the sagas
