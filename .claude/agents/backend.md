@@ -28,8 +28,8 @@ Items example, each step of it in `docs/building.md`, "Adding a feature: follow 
 
 1. Schema: `packages/catalog/contract/src/Item/Item.read.ts`, `ItemQuery.payload.ts`.
 2. Contract: `packages/catalog/contract/src/Catalog.contract.ts`; `src/api/v1/Api.contract.ts` adds the group.
-3. Port: `packages/catalog/domain/src/Item/ItemStore.port.ts`. Adapter:
-   `packages/catalog/host/src/ItemStore.adapter.ts`, a `D1.statement` from `@beep/d1/D1` for every write. SQL lives
+3. Port: `packages/catalog/domain/src/Item/ItemRowStore.port.ts`. Adapter:
+   `packages/catalog/host/src/ItemRowStore.adapter.ts`, a `Drizzle.statement` from `@beep/d1/Drizzle` for every write. SQL lives
    in the host package only.
 4. Handler: `packages/catalog/domain/src/Item/Items.handler.ts`; the group Layer is built in
    `src/server/App.handlers.ts`.

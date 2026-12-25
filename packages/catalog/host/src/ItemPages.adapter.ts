@@ -1,9 +1,9 @@
 /**
  * `ItemPages` on D1: the Items page's questions asked of the rows the catalog's model writes (`itemRow`, which
- * `ItemRows` keeps), through the same SQL as today's `item` table (`itemPageReads`). Each column the table
- * may filter or sort by is read out of the row's record with SQLite's JSON functions, the search reads the
- * `itemRowSearch` index the table's triggers keep, and the creator is named from the member record. The one rule not
- * to break: every read says the organization, outside any filter's group.
+ * `ItemRows` keeps), through the SQL of `itemPageReads`. Each column the table may filter or sort by is read
+ * out of the row's record with SQLite's JSON functions, the search reads the `itemRowSearch` index the table's
+ * triggers keep, and the creator is named from the member record. The one rule not to break: every read says the
+ * organization, outside any filter's group.
  *
  * @packageDocumentation
  */
@@ -134,8 +134,8 @@ class BySkuAsked extends S.Opaque<BySkuAsked, { readonly brand: unique symbol }>
 ) {}
 
 /**
- * `ItemPages` on D1: the page and the facets through the SQL every source of items shares, and every item by SKU a
- * page at a time.
+ * `ItemPages` on D1: the page and the facets through the SQL of `itemPageReads`, and every item by SKU a page at a
+ * time.
  *
  * @category layers
  */

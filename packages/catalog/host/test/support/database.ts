@@ -14,7 +14,6 @@ import { ImportListStoreD1 } from "@inventory/catalog-host/ImportListStoreD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { ItemPagesD1 } from "@inventory/catalog-host/ItemPagesD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
-import { ItemStoreD1 } from "@inventory/catalog-host/ItemStoreD1"
 import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -36,7 +35,6 @@ export const databaseServices = Layer.merge(database, SecureRandom.layerWebCrypt
 export const stores = Layer.mergeAll(
   ImportListStoreD1,
   ImportStoreD1,
-  ItemStoreD1,
   HeldItemsD1,
   ItemPagesD1,
   ItemRowStoreD1,

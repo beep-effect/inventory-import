@@ -26,8 +26,7 @@ import { ItemFilter } from "@inventory/catalog-contract/Item/values/ItemFilter.v
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"
-import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
-import { OrganizationId } from "@inventory/kernel/Ids"
+import { facetsOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
@@ -53,7 +52,7 @@ layer(TypedApp)("the Items queries as members of two organizations on D1", (it) 
       | Cause.NoSuchElementError
       | StorageUnavailable,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"imports"> | Models | Scope.Scope | ItemStore
+      TestApiNeeds<"imports"> | Models | Scope.Scope
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports"])
       const member = yield* (yield* Models).catalogMember
@@ -108,14 +107,6 @@ layer(TypedApp)("the Items queries as members of two organizations on D1", (it) 
       const page = yield* member.ItemsPage(query, asked).pipe(marcus, Effect.orDie)
       const skus = A.map(page.data, (item) => item.sku)
       expect([skus, page.total, page.pageCount]).toEqual([["ZMQ-7740", "ZKP-6473"], 5, 3])
-      const store = yield* ItemStore
-      const prairie = OrganizationId.make("org_prairie")
-      const old = yield* store.page(query, prairie)
-      expect([skus, page.total, page.pageCount]).toEqual([
-        A.map(old.data, (item) => item.sku),
-        old.total,
-        old.pageCount
-      ])
 
       // The two cheapest items pass on quantity alone. The second arm also matches Tom's items,
       // so an OR outside the organization condition would let them through.
@@ -139,13 +130,9 @@ layer(TypedApp)("the Items queries as members of two organizations on D1", (it) 
         return Struct.omit(item, ["version"])
       })
       expect(records).toEqual(cleanItems)
-      expect(A.map(own.data, (item) => item.sku)).toEqual(
-        A.map((yield* store.page(broad, prairie)).data, (item) => item.sku)
-      )
       const ownFacets = yield* member.ItemFacets({}, asked).pipe(marcus, Effect.orDie)
       expect(ownFacets.total).toBe(25)
-      const storedFacets = yield* store.facets(prairie)
-      expect(ownFacets).toEqual(storedFacets)
+      expect(ownFacets).toEqual(facetsOf(cleanItems))
 
       // Facets have no filter input. Each list counts the entire organization, including the last partial SKU page.
       const stored = yield* itemsAs("mem_tom")

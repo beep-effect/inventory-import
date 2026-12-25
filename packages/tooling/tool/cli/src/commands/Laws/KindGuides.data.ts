@@ -157,7 +157,7 @@ export const kindGuides: { readonly [Ending in KindEnding]: KindGuide } = {
   compaction: KindGuide.make({ laws: [...blockLaws] }),
   external: KindGuide.make({ laws: [...blockLaws] }),
   port: KindGuide.make({
-    copy: O.some("packages/catalog/domain/src/Item/ItemStore.port.ts"),
+    copy: O.some("packages/catalog/domain/src/Item/ItemPages.port.ts"),
     laws: [...placed, "service-shape"]
   }),
   ports: KindGuide.make({
@@ -177,7 +177,7 @@ export const kindGuides: { readonly [Ending in KindEnding]: KindGuide } = {
     laws: [...placed, "service-shape"]
   }),
   adapter: KindGuide.make({
-    copy: O.some("packages/catalog/host/src/ItemStore.adapter.ts"),
+    copy: O.some("packages/catalog/host/src/ItemPages.adapter.ts"),
     laws: [...placed, "service-shape"]
   }),
   http: KindGuide.make({

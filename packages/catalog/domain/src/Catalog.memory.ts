@@ -6,8 +6,7 @@
  *
  * **Details**
  *
- * Two things a twin does not imitate, and a test of them belongs on D1: the size limits of a stored value, and the
- * search's forgiveness of one wrong letter (the twin finds a word only as it is typed).
+ * One thing a twin does not imitate, and a test of it belongs on D1: the size limits of a stored value.
  *
  * @packageDocumentation
  */
@@ -29,9 +28,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Span from "@beep/observability/Span"
 
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import type { ItemFacets, ItemPage } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import type { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import {
@@ -68,9 +65,6 @@ import type { ImportStoreShape } from "./Import/ImportStore.port.ts"
 import { ImportStore } from "./Import/ImportStore.port.ts"
 import { Draft } from "./Import/values/Draft.value.ts"
 import { DraftStatus } from "./Import/values/DraftStatus.value.ts"
-import { facetsOf, pageOf } from "./Item/ItemPage.rules.ts"
-import type { ItemStoreShape } from "./Item/ItemStore.port.ts"
-import { ItemStore } from "./Item/ItemStore.port.ts"
 import { itemKeyOf } from "./Item/ItemText.schema.ts"
 import type { LegacyMemoryShape } from "./Item/LegacyMemory.port.ts"
 import { LegacyMemory } from "./Item/LegacyMemory.port.ts"
@@ -332,41 +326,6 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 
 /**
- * `ItemStore` in memory, over the same items the import store writes.
- *
- * @category layers
- */
-export const ItemStoreMemory: Layer.Layer<ItemStore, never, CatalogMemoryRef> = Layer.effect(
-  ItemStore,
-  Effect.gen(function* () {
-    const ref = yield* CatalogMemoryRef
-    const of: {
-      (organizationId: OrganizationId): (state: CatalogState) => ReadonlyArray<StoredItem>
-      (state: CatalogState, organizationId: OrganizationId): ReadonlyArray<StoredItem>
-    } = dual(2, (state: CatalogState, organizationId: OrganizationId): ReadonlyArray<StoredItem> =>
-      A.map(
-        A.filter(state.items, (entry) => entry.organizationId === organizationId),
-        (entry) => entry.item
-      )
-    )
-    const page: ItemStoreShape["page"] = dual(
-      2,
-      Effect.fnUntraced(function* (self: ItemQuery, organizationId: OrganizationId): Effect.fn.Return<ItemPage> {
-        const state = yield* Ref.get(ref)
-        return pageOf(of(state, organizationId), self)
-      })
-    )
-    const facets: ItemStoreShape["facets"] = Effect.fnUntraced(function* (
-      organizationId: OrganizationId
-    ): Effect.fn.Return<ItemFacets> {
-      const state = yield* Ref.get(ref)
-      return facetsOf(of(state, organizationId))
-    })
-    return ItemStore.of({ page, facets })
-  })
-)
-
-/**
  * `SuggestionStore` in memory.
  *
  * @category layers
@@ -531,7 +490,6 @@ export const catalogMemoryWith = (
   Layer.mergeAll(
     ImportStoreMemory,
     legacyMemory,
-    ItemStoreMemory,
     SuggestionStoreMemory,
     AssistantLogMemory,
     options.reader,

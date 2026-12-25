@@ -91,7 +91,7 @@ import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
-import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
+import type { ItemPagesShape } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import { nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
@@ -243,7 +243,7 @@ describe("an import, over the twins", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         Forbidden | ImportView | AlreadyImported | DraftBusy | ImportNotFound | DraftMoved | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | ItemStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const open = yield* imports.open().pipe(as(marcus))
@@ -335,7 +335,7 @@ describe("an import, over the twins", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         DraftBusy | DraftMoved | Forbidden | ImportNotFound | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | ItemStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
+        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const lists = yield* ImportStore
@@ -697,6 +697,22 @@ layer(App)("stock-only edits", (it) => {
   )
 })
 
+/** The Items page's reads over the model's rows, which hold what Marcus and Elena imported, each in their organization. */
+const pagesOfMarcus = Effect.fn("test.pagesOfMarcus")(function* (): Effect.fn.Return<
+  ItemPagesShape,
+  StorageUnavailable,
+  ImportStore | Effect.Services<ReturnType<typeof editsOverTwin>>
+> {
+  const stored = yield* storedOfActor().pipe(as(marcus))
+  const beside = yield* storedOfActor().pipe(as(elena))
+  const { pages } = yield* editsOverTwin({
+    who: marcus,
+    stored,
+    beside: { organizationId: elena.organizationId, stored: beside }
+  })
+  return pages
+})
+
 layer(withCrypto(catalogMemory))("items pages, as the store pages them", (it) => {
   it.effect(
     "filters and sorts before paging and counts only the actor's organization",
@@ -705,10 +721,10 @@ layer(withCrypto(catalogMemory))("items pages, as the store pages them", (it) =>
       | Effect.Error<ReturnType<typeof stage>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
       | S.SchemaError,
-      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | ItemStore
+      | Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor>
+      | Effect.Services<ReturnType<typeof pagesOfMarcus>>
     > {
       const imports = yield* importsEndpoints
-      const items = yield* ItemStore
       const local = A.take(fiveLines, 3)
       for (const actor of [marcus, elena]) {
         const rows =
@@ -723,6 +739,7 @@ layer(withCrypto(catalogMemory))("items pages, as the store pages them", (it) =>
           })
           .pipe(as(actor))
       }
+      const items = yield* pagesOfMarcus()
       for (const [page, sku] of [
         ["1", "AAA-0002"],
         ["2", "AAA-0001"]
@@ -734,7 +751,7 @@ layer(withCrypto(catalogMemory))("items pages, as the store pages them", (it) =>
           filters: '[{"id":"name","value":"t","variant":"text","operator":"iLike"}]',
           joinOperator: "and"
         })
-        const result = yield* items.page(queryOf(query), marcus.organizationId)
+        const result = yield* items.page({ organizationId: marcus.organizationId, query: queryOf(query) })
         expect(A.map(result.data, (item) => item.sku)).toEqual([sku])
         expect([result.total, result.pageCount]).toEqual([2, 2])
       }
@@ -753,7 +770,7 @@ layer(withCrypto(catalogMemory))("items pages, as the store pages them", (it) =>
           joinOperator,
           search
         })
-        const result = yield* items.page(queryOf(query), marcus.organizationId)
+        const result = yield* items.page({ organizationId: marcus.organizationId, query: queryOf(query) })
         expect(A.map(result.data, (item) => item.sku)).toEqual(skus)
         expect(result.total).toBe(skus.length)
       }
@@ -768,10 +785,10 @@ layer(Layer.fresh(App))("item facets, as the store counts them", (it) => {
       void,
       | Effect.Error<ReturnType<typeof stage>>
       | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>,
-      Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor> | ItemStore
+      | Exclude<Effect.Services<ReturnType<typeof stage>>, CurrentActor>
+      | Effect.Services<ReturnType<typeof pagesOfMarcus>>
     > {
       const imports = yield* importsEndpoints
-      const items = yield* ItemStore
       const local = [
         {
           sku: "AAA-0001",
@@ -819,6 +836,7 @@ layer(Layer.fresh(App))("item facets, as the store counts them", (it) => {
           })
           .pipe(as(actor))
       }
+      const items = yield* pagesOfMarcus()
       const facets = yield* items.facets(marcus.organizationId)
       expect(facets.total).toBe(3)
       expect(facets.category).toEqual([
@@ -1098,7 +1116,6 @@ describe("a confirm another write overtakes after the handler read the import", 
         | StorageUnavailable,
         | SecureRandom.SecureRandom
         | ImportStore
-        | ItemStore
         | SuggestionStore
         | ModelAllowance
         | CatalogMemoryRef
