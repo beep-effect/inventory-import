@@ -356,7 +356,7 @@
         "!$TURBO_ROOT$/**/dist/**",
         "!$TURBO_ROOT$/**/.cloudflare/**",
         "!$TURBO_ROOT$/**/.wrangler/**",
-        "!$TURBO_ROOT$/**/.turbo/**",
+        "!$TURBO_ROOT$/**/{.turbo,.scratch,.alchemy}/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
       ],
@@ -395,6 +395,8 @@
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
+        "!$TURBO_ROOT$/**/.dev.vars.[!e]*",
+        "!$TURBO_ROOT$/.agents/traits/traits.{sqlite,sqlite-*}",
         "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
@@ -440,6 +442,8 @@
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
+        "!$TURBO_ROOT$/**/.dev.vars.[!e]*",
+        "!$TURBO_ROOT$/.agents/traits/traits.{sqlite,sqlite-*}",
         "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
         "src/**"
       ],
@@ -583,6 +587,7 @@
             "$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
           ]
         },
+        "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/**/.gitignore",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/package.json",
@@ -772,6 +777,8 @@
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
+        "!$TURBO_ROOT$/**/.dev.vars.[!e]*",
+        "!$TURBO_ROOT$/.agents/traits/traits.{sqlite,sqlite-*}",
         "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
@@ -864,6 +871,8 @@
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
+        "!$TURBO_ROOT$/**/.dev.vars.[!e]*",
+        "!$TURBO_ROOT$/.agents/traits/traits.{sqlite,sqlite-*}",
         "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json"
@@ -1201,8 +1210,9 @@
         "$TURBO_ROOT$/**/package.json",
         "$TURBO_ROOT$/**/*.json",
         "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/apps/**/{dist,.cloudflare,.wrangler,.turbo}/**",
-        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.cloudflare,.wrangler,.alchemy,.scratch,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.alchemy,.turbo}/**",
+        "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**",
@@ -1287,6 +1297,10 @@
       "inputs": [
         "!$TURBO_ROOT$/packages/patches/test/doc-examples/empty.txt",
         "$TURBO_ROOT$/packages/patches/**",
+        // A proof copies the folder its patch's test is in, two below `test`: neither a file beside those folders nor
+        // what turbo and the mutants' runner leave in the package.
+        "!$TURBO_ROOT$/packages/patches/{.turbo,.mutants}/**",
+        "!$TURBO_ROOT$/packages/patches/test/Encoded.types.test.ts",
         "!$TURBO_ROOT$/packages/patches/node_modules/**",
         "$TURBO_ROOT$/vendor/alchemy/*.tgz",
         "$TURBO_ROOT$/package.json",
@@ -1702,6 +1716,8 @@
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
+        "!$TURBO_ROOT$/**/.dev.vars.[!e]*",
+        "!$TURBO_ROOT$/.agents/traits/traits.{sqlite,sqlite-*}",
         "!$TURBO_ROOT$/**/test/Encoded.types.test.ts",
         "src/**"
       ],
