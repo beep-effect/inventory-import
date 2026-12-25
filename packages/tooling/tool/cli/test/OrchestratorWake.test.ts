@@ -565,7 +565,9 @@ describe("successor provider and effort", () => {
       availability: "ready",
       weeklyRemainingPercent: 65,
       hoursUntilWeeklyReset: 12,
-      dataAgeHours: 0
+      dataAgeHours: 0,
+      estimated: false,
+      signedIn: true
     }
     return inTree(
       {
@@ -580,7 +582,7 @@ describe("successor provider and effort", () => {
           models: [{ slug: "gpt-6.3-astra", supported_reasoning_levels: [{ effort: "medium" }] }]
         }),
         ".local/state/beep/palantiri/account-headroom.json": json({
-          schemaVersion: "accounts-status/v2",
+          schemaVersion: "accounts-status/v3",
           generatedAt: "2026-12-10T06:00:00Z",
           groups: [
             { section: "claude", rows: [row] },
@@ -644,4 +646,76 @@ describe("successor provider and effort", () => {
       })
     )
   })
+
+  /** The Claude plan chosen when Gmail has the most weekly quota left and Proton, the CLI's own account, has little. */
+  const chosenPlan = (report: { readonly schemaVersion: string; readonly gmail: object }) => {
+    const row = {
+      availability: "ready",
+      hoursUntilWeeklyReset: 12,
+      dataAgeHours: 0,
+      estimated: false
+    }
+    const usage = (label: string) => ({ account: { label }, outcome: { plan: "max" } })
+    const gmail = { ...row, usage: usage("example@gmail.com"), weeklyRemainingPercent: 90, signedIn: false }
+    const proton = { ...row, usage: usage("example@pm.me"), weeklyRemainingPercent: 10, signedIn: true }
+    return inTree(
+      {
+        ".t3/userdata/settings.json": json({
+          providerInstances: {
+            claude_gmail: { driver: "claudeAgent", enabled: true },
+            claude_pm: { driver: "claudeAgent", enabled: true }
+          }
+        }),
+        ".local/state/beep/palantiri/account-headroom.json": json({
+          schemaVersion: report.schemaVersion,
+          generatedAt: "2026-12-10T06:00:00Z",
+          groups: [{ section: "claude", rows: [{ ...gmail, ...report.gmail }, proton] }]
+        })
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const account = yield* localLaunch({ provider: O.none(), model: O.none() }).pipe(
+          Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: repo.root }))
+        )
+        return account.provider
+      })
+    )
+  }
+
+  it.effect(
+    "chooses the plan with the most quota left, whichever account the CLI is signed in to",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const provider = yield* chosenPlan({ schemaVersion: "accounts-status/v3", gmail: {} })
+      expect(provider).toBe("claude_gmail")
+    })
+  )
+
+  it.effect.each([
+    { why: "its session is full", gmail: { availability: "session-capped" } },
+    {
+      why: "it needs a login",
+      gmail: { availability: "unavailable" }
+    },
+    {
+      why: "its figures are only an estimate",
+      gmail: {
+        availability: "unknown",
+        estimated: true
+      }
+    }
+  ])(
+    "passes over the plan with the most quota left when $why",
+    Effect.fnUntraced(function* ({ gmail }): Effect.fn.Return<void, RepoError> {
+      const provider = yield* chosenPlan({ schemaVersion: "accounts-status/v3", gmail })
+      expect(provider).toBe("claude_pm")
+    })
+  )
+
+  it.effect.each(["accounts-status/v2", "accounts-status/v4", "accounts-status/v30"])(
+    "refuses a headroom report of version %s",
+    Effect.fnUntraced(function* (schemaVersion): Effect.fn.Return<void, string> {
+      const refused = yield* Effect.flip(chosenPlan({ schemaVersion, gmail: {} }))
+      expect(refused.message).toBe("Cannot verify local account headroom.")
+    })
+  )
 })
