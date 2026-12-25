@@ -10,17 +10,13 @@ import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import { Harness } from "@beep/agent-record-model/Common"
 import type { Segment } from "@beep/agent-record-model/Evidence"
 import { ErasedSession, EvidenceSender, Manifest, ObjectKey, Tombstone } from "@beep/agent-record-model/Evidence"
 import type { RunName } from "@beep/agent-record-model/Ingest"
 
-import { CodexThreadId, codexThreadOf } from "./CodexCapture.schema.ts"
-import { GrokSessionId } from "./GrokCapture.schema.ts"
-import { T3ThreadId, t3ThreadOf } from "./T3Capture.schema.ts"
+import { sessionOf } from "./SessionFile.rules.ts"
 
 /**
  * Partition a manifest by the selected session’s source paths.
@@ -32,24 +28,10 @@ export const sessionErasePlan = (input: {
   readonly segments: ReadonlyArray<Segment>
 }) => {
   const { sessionId, harness } = input.target
-  const matchesPath = Harness.matchOrElse(
-    harness,
-    {
-      ClaudeCode: () => (file: string) =>
-        !Str.includes(sessionId, "/") &&
-        sessionId !== "." &&
-        sessionId !== ".." &&
-        (file === `${sessionId}.jsonl` || Str.startsWith(file, `${sessionId}/`)),
-      T3Code: () => (file: string) =>
-        T3ThreadId.is(sessionId) && t3ThreadOf(file) === sessionId && Str.endsWith(".json")(file),
-      Codex: () => (file: string) =>
-        CodexThreadId.is(sessionId) && file !== sessionId && codexThreadOf(file) === sessionId,
-      Grok: () => (file: string) => GrokSessionId.is(sessionId) && Str.startsWith(`${sessionId}/`)(file)
-    },
-    () => () => false
-  )
   const [removed, retained] = A.partition(input.segments, (segment) =>
-    segment.source.harness === harness && matchesPath(segment.file) ? Result.succeed(segment) : Result.fail(segment)
+    segment.source.harness === harness && O.contains(sessionOf({ harness, file: segment.file }), sessionId)
+      ? Result.succeed(segment)
+      : Result.fail(segment)
   )
   const shared = HashSet.fromIterable(A.map(retained, (segment) => segment.sha256))
   const hashes = A.dedupe(A.map(removed, (segment) => segment.sha256))
