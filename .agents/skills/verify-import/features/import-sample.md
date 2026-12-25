@@ -21,7 +21,8 @@ to the rows in the file.
 
 Preconditions:
 
-- The skill's Launch and Doctor passed on a fresh stack; the sample was not imported on it.
+- For a fresh database run `import-series`, below: it makes these checks first, on its own stack. To drive a stack you
+  keep, the skill's Launch and Doctor passed and the sample was never imported on it.
 
 - **Whole feature.** Run `bun run beep app journey import-sample --origin <origin>`. The last line reads
   `import-sample PASS  confirmed 155, the Result step agrees, and its counts add up to the 200 rows read`.
@@ -34,7 +35,8 @@ Preconditions:
 
 ## Gotchas
 
-- Run it once per stack: a second run finds Already there 155 and stops with a sentence that says so.
+- Run it once per stack: a second run finds Already there 155 and stops with a sentence that says so. After that, add
+  `--repeatable`.
 - The numbers above are the messy sample's on 2026-12-09. When the sample or a rule changes them, the journey still
   judges by agreement between the steps, not by these numbers; update this file.
 

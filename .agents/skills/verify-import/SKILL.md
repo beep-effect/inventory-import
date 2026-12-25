@@ -13,21 +13,25 @@ It follows the contract of pstack's `create-verification-skill` (Lauren Tan, MIT
 Cleanup, Helpers, and a feature map in [`features/`](features/README.md). Its first end-to-end run is written up in
 `explorations/verification-ladder/research/04-trial-3-a-generated-verify-skill.md`.
 
-## The run, in order
+## Two ways to run it
 
-1. Launch, and wait for ready.
-2. Doctor. Stop if it fails.
-3. Drive the feature with its journey.
-4. Look at the evidence and write down what you read.
-5. Cleanup, then confirm the evidence is still there.
+- **On a fresh database** (the default): `bun run beep app journey import-series`. It starts its own empty stack, puts
+  the seeded test accounts in their organizations, drives the sample file as [Drive](#drive) describes, goes on to three
+  more imports and a take-back, and stops the stack. Run step 1 of Launch first, skip the rest of Launch and Doctor,
+  then look at the evidence and confirm with `leftovers stacks` that nothing is left.
+- **On a stack you keep running**, to look at a screen by hand or to drive one journey against it: Launch, Doctor,
+  Drive, Evidence, Cleanup, in that order. Stop if Doctor fails. Run Cleanup after a failed run too, so no stack is
+  left behind.
 
-Run Cleanup after a failed run too, so no stack is left behind.
+`bun run beep infra dev` alone is neither. Its stack is empty at every start and its test accounts belong to no
+organization, so a new browser never reaches the first screen. The journeys that start their own stack create the
+organizations through the app before they open a browser.
 
 ## Launch
 
-The Dev stack is the app as `bun run dev` runs it (the site Worker and the model Worker on Alchemy's local providers),
-**empty on every start**: its state is in memory, so each launch is a fresh database with the seeded test accounts. It
-reaches no account and needs no sign-in: a new browser is signed in as Dana Whitfield of Example Works (test).
+The stack is `bun run dev`: the site Worker and the model Worker on Alchemy's local providers. It reaches no account
+and needs no sign-in: a new browser is signed in as Dana Whitfield of Example Works (test). It **keeps its data**
+between starts, so what an earlier run imported is still there.
 
 1. Check nothing of this checkout is running:
 
@@ -43,20 +47,21 @@ reaches no account and needs no sign-in: a new browser is signed in as Dana Whit
    with its output in a log file, and keep the task or process id it gives you:
 
    ```sh
-   mkdir -p .scratch/verify-import && NO_COLOR=1 bun run beep infra dev > .scratch/verify-import/launch.log 2>&1
+   mkdir -p .scratch/verify-import && NO_COLOR=1 bun run dev > .scratch/verify-import/launch.log 2>&1
    ```
 
-3. Ready is the line `[Website] ready at http://localhost:<port>` in the log, followed by `Done: 10 succeeded`. It
-   took 28 seconds on an idle machine and 2 minutes on a loaded one (2026-12-09). Wait for it, up to 3 minutes; the
-   command prints the line and returns as soon as it is there:
+3. Ready is the line `Local app: https://<host>.localhost:<port>` in the log. The command gives up by itself when the
+   site has not answered within three minutes. Wait for the line; this prints it and returns as soon as it is there:
 
    ```sh
-   for i in $(seq 90); do grep -m1 "Website\] ready at" .scratch/verify-import/launch.log && break; sleep 2; done
+   for i in $(seq 120); do grep -m1 "Local app:" .scratch/verify-import/launch.log && break; sleep 2; done
    ```
 
    Do not wait with `tail -f | grep -m1`: `tail` keeps the pipe open, so it returns only at its timeout.
 
-   The address on that line is **the origin**. Read it from the line; do not assume port 1337.
+   The address on that line is **the origin**. Read it from the line. The site answers sign-in only on that address,
+   not on the `http://localhost:<port>` the log names before it. The browser must trust the certificate behind it:
+   [Local development in a worktree](../../../docs/local-development.md#one-time-workstation-setup) has the setup.
 
 ## Doctor
 
@@ -67,14 +72,14 @@ curl -s -o /dev/null -w '%{http_code}\n' <origin>/api/v1/system/status
 bun run beep leftovers stacks
 ```
 
-- The status answers `200` or `401` (401 is the site listening before sign-in). `000` means nothing listens: read the
-  end of `.scratch/verify-import/launch.log` for why.
+- The status answers `200` or `401` (401 is the site listening before sign-in). `000` means nothing listens, or curl
+  does not trust the certificate: read the end of `.scratch/verify-import/launch.log` for why.
 - `leftovers stacks` lists exactly one `dev stack` whose `Where` is this checkout, its `alchemy dev` running. Its
   `Size` was 3.6 GiB: on a machine short of memory, run one stack and one browser at a time.
 
-Run Doctor again after any failed drive before driving again. For a failed `import-sample` drive that already confirmed the sample,
-use a fresh stack. For `take-back`, retry on the same site with the same evidence folder so the journey can
-recover its own pending import.
+Run Doctor again after any failed drive before driving again. When a failed `import-sample` drive had already confirmed
+the sample, drive again with `--repeatable`. For `take-back`, retry on the same site with the same evidence folder so
+the journey can recover its own pending import.
 
 ## Drive
 
@@ -82,13 +87,18 @@ The import of the sample file, from the first screen to the Result step
 ([feature](features/import-sample.md)):
 
 ```sh
-bun run beep app journey import-sample --origin <origin>
+bun run beep app journey import-sample --origin <origin>               # the sample was never imported here
+bun run beep app journey import-sample --origin <origin> --repeatable  # it was, or you do not know
 ```
+
+`import-series` runs the first form on its fresh stack, then the second one twice. Both make the checks below. The
+second uploads a copy of the sample with its own name and fresh SKUs, and also checks that Items grew by 155.
 
 It opens Chromium (the one `CHROME_PATH` names, or the system's), and does what a person does: on the first screen it
 presses **Use items_messy.csv**, waits for the Review's "200 rows read" line, reads the **Show** counts, presses the
 Review's **Import 155, skip 45**, reads the confirm's **Import 155 items**, presses it, waits for the heading
 **Imported items_messy.csv** and reads the **Rows to show** counts. It took 29 seconds on 2026-12-09.
+With `--repeatable` it chooses its copy with **Choose file** instead of the sample's button.
 
 It prints one line a step, then its verdict as the last line:
 
@@ -99,6 +109,8 @@ It prints one line a step, then its verdict as the last line:
 What it checks: the Review's outcomes add up to its All, and All is the rows read; the confirm imports what the Review
 counted Ready; the Result step's Imported (and Updated) is what the confirm said; the Result step's Not imported,
 Imported, Updated and Already there add up to its All, which is the rows read; and no page threw.
+
+`import-series` ends with `import-series PASS  0 → 155 → 310 → 465 → 620 → 465, TJF-4602 preserved. Evidence in <folder>`.
 
 A FAIL is a finding. Report it with the evidence; never change the journey to make it pass.
 
@@ -125,6 +137,9 @@ The journey writes to `.scratch/shots/verify-import/run-*/` (git-ignored; from t
 | `record.txt` | One line a step of what was read, then every disagreement |
 | `record.json` | The same as data, with the origin and the verdict |
 
+`import-series` keeps the same files for each of its imports under `.scratch/shots/verify-import/import-series/run-*/`:
+the first one is in `original/run-*/`.
+
 While the run is incomplete the records say `INTERRUPTED` and name the last completed checkpoint.
 A handled failure leaves `FAIL`. After sign-in the browser also tries to save `failure.png` with form
 fields masked. A missing screenshot can mean the browser was already closed. Keep any pending take-back
@@ -140,7 +155,7 @@ write in your report what you read on them, in the form "Review: Needs a decisio
 Kill only what you started.
 
 1. Stop the background launch by the id you kept (Claude Code: `TaskStop` on its task; otherwise `kill -INT` on the
-   process id of the `bun run beep infra dev` you started). Interrupting it ends the whole stack, its Workers
+   process id of the `bun run dev` you started). Interrupting it ends the whole stack, its Workers
    included.
 2. Confirm:
 
@@ -172,10 +187,10 @@ There is no script. The one helper is the journey command, code of the app's CLI
 ## Gotchas
 
 - **A second import on the same stack** finds the sample stored: the Review counts Already there 155 and nothing
-  Ready. The journey stops with "this app has imported items_messy.csv before. Launch a fresh Dev stack". Cleanup,
-  then Launch; never take the import back by hand to reach a fresh state.
-- **Other journeys start their own stack** (`two-reviewers`, `browser-accounts`, `browser-handoff`, `username`,
-  `api-reference`). Stop yours before running one of them.
+  Ready. Without `--repeatable` the journey stops with "this app has imported items_messy.csv before". Use
+  `--repeatable`, or `import-series` for a fresh database; never take the import back by hand to reach a fresh state.
+- **Other journeys start their own stack** (`import-series`, `take-back-kept`, `two-reviewers`, `browser-accounts`,
+  `browser-handoff`, `username`, `api-reference`). Stop yours before running one of them.
 - **No browser**: the journey says where it looked. Set `CHROME_PATH` to a Chromium or Chrome binary.
 - **The Result step opens on Not imported** when rows were left out; the counts are on the **Rows to show** buttons,
   whichever is pressed.
