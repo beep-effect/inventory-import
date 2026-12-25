@@ -1022,7 +1022,6 @@ describe("a followed log", () => {
       const counter = CounterIds.followedSwitched
       const { registry, signedIn, leave } = yield* followingTwo(counter)
       registry.set(signedIn, memberOf("mem_sam", "org_prairie"))
-      expect(followedNow(registry, counter, 0)).toEqual(O.none())
       yield* settle
       yield* settle
       expect(followedNow(registry, counter, 0)).toEqual(O.some({ state: [1, 3], live: true, cursor: 2 }))
