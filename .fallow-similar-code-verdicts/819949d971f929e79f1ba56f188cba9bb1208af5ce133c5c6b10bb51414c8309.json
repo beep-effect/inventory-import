@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:819949d971f929e79f1ba56f188cba9bb1208af5ce133c5c6b10bb51414c8309",
+  "review_key": "similar-code:review:v1:97a865c096c4ab102f5e1cdaeaa58420d7e365f3a224dca3a3ed82cdf0775c97",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Each names the sets that run a file of its own package. The CLI's reads its Vitest configuration through the law's glob matcher. The app map's is given the sets and allows only the two shapes of glob its test checks. The packages share no test support."
+}

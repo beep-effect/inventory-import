@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a79adbf9999258ff015b3544ecb9e3fe9514b9e43330d5a3dc16cc87b72a32e8",
+  "review_key": "similar-code:review:v1:9b9c773f3bc249b7c63a1d9a76b8342ec505098d1cbb3b237973cd557aac9bfb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "runsExtras asks that some step names each extra in its condition. runsWork asks that one step hands ci work every partition of its row, then calls runsExtras. One is built on the other."
+}

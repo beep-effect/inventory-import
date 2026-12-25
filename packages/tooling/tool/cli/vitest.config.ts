@@ -8,23 +8,32 @@ const documentation = "test/Doc*.test.ts"
 /** The test of the CLI's start against a budget of processor time, which grows with what else the cores are doing. */
 const startUp = "test/Startup.test.ts"
 
+/** The tests of the guard over a check's processes, which run with the short set. */
+const runGuard = "test/RunGuard*.test.ts"
+
 /**
- * The fast tests in two sets of files, each its own project and its own turbo task, so CI runs them on two runners:
- * `first` (`bun run test`, the `test` task) holds the files whose names start with A to O, except those starting with
- * Doc, and the examples written from the doc blocks; `second` (`bun run test:second`, the `test:second` task) holds
- * those starting with Doc and with P to Z. The same task then runs `startup`, the start-up test, once every other file
- * has ended: beside two more test workers a start used twice the processor time it uses alone. The cut is by name, near the middle of the tests' time, imports included. A
- * test of this package fails on a fast test file of it that is in no set or in two, so a file named outside
- * these letters is found there, not lost.
+ * The fast tests in three sets of files, each its own project and its own turbo task, so CI can start them apart:
+ * `first` (`bun run test`, the `test` task) holds the files whose names start with A to O, except those of the other
+ * two sets, and the examples written from the doc blocks; `second` (`bun run test:second`, the `test:second` task)
+ * holds those starting with Doc and with P to Z, except those starting with RunGuard; `third` (`bun run test:third`,
+ * the `test:third` task) holds those starting with B, G, H and RunGuard. The `test:second` task then runs `startup`,
+ * the start-up test, once every other file has ended: beside two more test workers a start used twice the processor
+ * time it uses alone. The cut is by name: the first two sets take about the same time, imports included, and the third
+ * is short enough to share a runner. A test of this package fails on a fast test file of it that is in no set or in
+ * two, so a file named outside these letters is found there, not lost.
  */
 export const testSets = {
   first: {
-    include: ["test/{A,B,C,D,E,F,G,H,I,J,K,L,M,N,O}*.test.ts", "test/doc-examples/**/*.test.ts"],
+    include: ["test/{A,C,D,E,F,I,J,K,L,M,N,O}*.test.ts", "test/doc-examples/**/*.test.ts"],
     exclude: [documentation]
   },
   second: {
     include: [documentation, "test/{P,Q,R,S,T,U,V,W,X,Y,Z}*.test.ts"],
-    exclude: [startUp]
+    exclude: [runGuard, startUp]
+  },
+  third: {
+    include: ["test/{B,G,H}*.test.ts", runGuard],
+    exclude: []
   },
   startup: {
     include: [startUp],
@@ -32,7 +41,7 @@ export const testSets = {
   }
 } as const
 
-// Each project keeps its own module cache: turbo starts both sets side by side, and each would empty the other's
+// Each project keeps its own module cache: turbo starts the sets side by side, and each would empty another's
 // folder (the shared Vitest configuration's `fastAndSlow` says why). The one above them holds only what vitest knows
 // of the lockfile.
 const project = (name: keyof typeof testSets) => ({
@@ -56,6 +65,6 @@ export default defineConfig({
     env: { LEDGER_BASE: "", BEEP_CHECK_RECORD: "0" },
     ...limits,
     fsModuleCachePath: "node_modules/.vitest-cache",
-    projects: [project("first"), project("second"), project("startup")]
+    projects: [project("first"), project("second"), project("third"), project("startup")]
   }
 })

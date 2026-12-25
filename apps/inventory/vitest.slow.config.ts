@@ -5,9 +5,10 @@
  * In a fresh CI runner Vitest has no timing history. Starting WriteLimits sixth left it running alone at the
  * end of a 606-second job. Starting it early lets the remaining files run alongside it on the other workers.
  *
- * `SLOW_SHARD` (`1/2` or `2/2`) runs one half of the files: CI gives each half a runner of its own. The halves are
- * fixed in `slowSets` so timings cannot move files between runners. WriteLimits starts the first
- * half and Stack starts the second, which shares its runner with the live test. Unset, every file runs.
+ * `SLOW_SET` (`first`, `second`, `third` or `fourth`) runs one set of the files: CI gives each set a runner of its own.
+ * The sets are fixed in `slowSets` so timings cannot move files between runners. WriteLimits starts the first set with
+ * only short files beside it, Stack the second (which shares its runner with the live test), MigrateLedger the third,
+ * and MigrationCommands the fourth. Unset, every file runs.
  *
  * @packageDocumentation
  */
@@ -18,35 +19,46 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
-import { defineConfig, mergeConfig } from "vitest/config"
+import { configDefaults, defineConfig, mergeConfig } from "vitest/config"
 import type { TestSequencer, TestSequencerConstructor, TestSpecification, Vitest } from "vitest/node"
 
-import { slowSets } from "./test/support/SlowSets.data.ts"
+import { leftOut, slowSets } from "./test/support/SlowSets.data.ts"
 import base from "./vitest.config.ts"
 
 /**
- * The slow files that take longest, longest first, with their times on GitHub's runner (runs 47092943797,
- * 47096197460 and 47096877887). A file named here that is gone is passed over.
+ * The slow files that take longest, longest first, from their measured hosted times, so each set starts with its
+ * longest. A file named here that is gone or in another set is passed over.
  */
 const slowFirst = [
-  "test/server/WriteLimits.slow.test.ts", // 160 to 297 s
-  "test/stack/Stack.slow.test.ts" // 169 to 183 s
+  "test/server/WriteLimits.slow.test.ts", // 116 to 156 s
+  "test/stack/Stack.slow.test.ts", // 134 to 149 s, its three expiry tests one after another
+  "cli/test/MigrateLedger.slow.test.ts", // 124 s
+  "test/server/MigrationCommands.slow.test.ts", // 98 s
+  "test/server/TakeBack.slow.test.ts", // 80 s
+  "test/server/MemberSocket.slow.test.ts", // 64 s
+  "test/server/ActivityModelLines.slow.test.ts", // 52 s
+  "test/server/Imports.slow.test.ts", // 49 s
+  "test/server/ConfirmRevision.slow.test.ts", // 31 s
+  "test/server/ReopenOverlap.slow.test.ts", // 31 s
+  "test/server/TakeBackCutOff.slow.test.ts", // 30 s
+  "test/server/Auth.slow.test.ts" // 25 s
 ] as const
 
 /**
- * The half of the files this run takes, from `SLOW_SHARD` (above); unset runs every file. Any other value stops the
- * run before it starts, with the value named.
+ * The set of files this run takes, from `SLOW_SET` (above); unset runs every file. Any other value stops the run
+ * before it starts, with the value named.
  */
-const slowShard = Effect.runSync(
-  // literal-case: SLOW_SHARD environment values.
-  Config.option(Config.Literals(["1/2", "2/2"], "SLOW_SHARD")).parse(ConfigProvider.fromEnv())
+const slowSet = Effect.runSync(
+  Config.option(Config.Literals(R.keys(slowSets), "SLOW_SET")).parse(ConfigProvider.fromEnv())
 )
 
 /**
  * The files `first` names ahead, in its order; after them, as Vitest orders them from its record of the last run,
- * those that failed, then the longest. A file with no record keeps its place. The named sets decide membership before sorting.
+ * those that failed, then the longest. A file with no record keeps its place. It only orders: Vitest counts a run's
+ * files before it sorts them, so a set is chosen by what the run excludes.
  */
 const longestFirst = (first: ReadonlyArray<string>): TestSequencerConstructor =>
   class LongestFirst implements TestSequencer {
@@ -54,13 +66,9 @@ const longestFirst = (first: ReadonlyArray<string>): TestSequencerConstructor =>
     constructor(ctx: Vitest) {
       this.ctx = ctx
     }
+    // Vitest calls this only under its own `--shard`, a count that names no set, so no file is dropped.
     shard(files: Array<TestSpecification>) {
-      const shard = this.ctx.config.shard
-      return shard === undefined
-        ? files
-        : A.filter(files, (file) =>
-            A.some(slowSets[shard.index - 1] ?? [], (path) => file.moduleId === `${file.project.config.root}/${path}`)
-          )
+      return files
     }
     sort(files: Array<TestSpecification>) {
       return this.ordered(files)
@@ -96,7 +104,11 @@ export default mergeConfig(
   defineConfig({
     test: {
       sequence: { sequencer: longestFirst(slowFirst) },
-      ...O.match(slowShard, { onNone: () => ({}), onSome: (shard) => ({ shard }) })
+      // An `exclude` replaces Vitest's own list, so that list is said again.
+      ...O.match(slowSet, {
+        onNone: () => ({}),
+        onSome: (set) => ({ exclude: [...configDefaults.exclude, ...leftOut[set]] })
+      })
     }
   })
 )

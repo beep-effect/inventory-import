@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6949d0b788513cffb9dd81ae5907254ea11b019793f442f6b65ba93df1f7d93c",
+  "review_key": "similar-code:review:v1:a8ff4d5473c9066a45716a0c40167906b266aaa15f549eeff353acc9066515ae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Runner settings of two kinds of job. slowTests forces its tasks to run and always runs the properties in full. modelPart never forces, takes the property setting and the workers from its caller, and gives an hour."
+}

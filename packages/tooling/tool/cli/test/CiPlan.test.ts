@@ -80,7 +80,7 @@ const packages: ReadonlyArray<ProfilePackage> = [
   pkg({
     name: "@beep/repo-cli",
     dir: "packages/tooling/tool/cli",
-    scripts: [...checks, "test:second", "test:slow"],
+    scripts: [...checks, "test:second", "test:third", "test:slow"],
     dependencies: ["@beep/schema"]
   }),
   pkg({ name: "@inventory/docs", dir: "apps/docs", scripts: [...checks, "build"], dependencies: [] }),
@@ -106,7 +106,7 @@ const packages: ReadonlyArray<ProfilePackage> = [
   pkg({
     name: "@inventory/catalog-web",
     dir: "packages/catalog/web",
-    scripts: [...checks, "fold"],
+    scripts: [...checks, "fold", "fold:second"],
     dependencies: ["@inventory/catalog-domain"]
   }),
   pkg({ name: "@inventory/access-contract", dir: "packages/access/contract", scripts: checks, dependencies: [] }),
@@ -116,10 +116,53 @@ const packages: ReadonlyArray<ProfilePackage> = [
   pkg({ name: "@inventory/review", dir: "packages/review", scripts: [...checks, "mutants:sample"], dependencies: [] }),
   pkg({ name: "@inventory/model-app", dir: "apps/model", scripts: checks, dependencies: [] }),
   pkg({ name: "@beep/agent-record", dir: "packages/tooling/tool/agent-record", scripts: checks, dependencies: [] }),
+  pkg({
+    name: "@beep/app-map",
+    dir: "packages/tooling/tool/app-map",
+    scripts: [...checks, "test:slow", "test:slow:second"],
+    dependencies: []
+  }),
   pkg({ name: "@inventory/patches", dir: "packages/patches", scripts: checks, dependencies: [] }),
   pkg({ name: "@inventory/client", dir: "packages/client", scripts: checks, dependencies: [] }),
   pkg({ name: "@beep/vocabulary", dir: "packages/foundation/modeling/vocabulary", scripts: checks, dependencies: [] }),
   pkg({ name: "@beep/github", dir: "packages/drivers/github", scripts: checks, dependencies: [] }),
+  pkg({ name: "@beep/github-actions", dir: "packages/drivers/github-actions", scripts: checks, dependencies: [] }),
+  pkg({
+    name: "@inventory/data-table",
+    dir: "packages/foundation/ui-system/data-table",
+    scripts: checks,
+    dependencies: []
+  }),
+  pkg({
+    name: "@beep/config-file",
+    dir: "packages/foundation/capability/config-file",
+    scripts: checks,
+    dependencies: []
+  }),
+  pkg({
+    name: "@beep/nlp-processing",
+    dir: "packages/foundation/capability/nlp-processing",
+    scripts: checks,
+    dependencies: []
+  }),
+  pkg({
+    name: "@beep/file-processing",
+    dir: "packages/foundation/capability/file-processing",
+    scripts: checks,
+    dependencies: []
+  }),
+  pkg({
+    name: "@beep/langextract",
+    dir: "packages/foundation/capability/langextract",
+    scripts: checks,
+    dependencies: []
+  }),
+  pkg({
+    name: "@beep/mcp-kit",
+    dir: "packages/foundation/capability/mcp-kit",
+    scripts: checks,
+    dependencies: []
+  }),
   pkg({ name: "@beep/yaml", dir: "packages/foundation/modeling/yaml", scripts: checks, dependencies: [] }),
   pkg({ name: "@beep/markdown", dir: "packages/foundation/modeling/markdown", scripts: checks, dependencies: [] }),
   pkg({ name: "@beep/glob", dir: "packages/foundation/modeling/glob", scripts: checks, dependencies: [] }),
@@ -148,6 +191,16 @@ const namedByTable = A.flatMap(partitions, (partition) =>
 const unnamed = ["//#format:check", "@beep/repo-cli#words:check"]
 const documentationLaw = "@beep/repo-cli#doc-ledgers:check"
 const laws: ReadonlyArray<string> = [...unnamed, ...namedByTable, documentationLaw]
+const journeys: ReadonlyArray<string> = [
+  "TwoReviewers",
+  "ApiReference",
+  "BrowserAccounts",
+  "Username",
+  "BrowserHandoff",
+  "ImportSeries",
+  "GridKeys",
+  "UiVerification"
+]
 
 const changeOf = (changedFiles: ReadonlyArray<string>) =>
   ChangeRead.cases.Read.make({ base: "0123456789abcdef", packages, taskReads: [], changedFiles })
@@ -182,33 +235,47 @@ describe("domain verification", () => {
     })
   })
 
-  it("gives the longest package pair and mutants two test workers", () => {
-    for (const id of ["rest-longest", "mutants"]) {
+  it("gives the CLI, catalog domain, the CLI's other two sets, app and catalog web three test workers, and mutants two", () => {
+    for (const id of [
+      "rest-longest",
+      "rest-catalog-domain",
+      "cli-tests-second",
+      "cli-tests-third",
+      "rest-app",
+      "web"
+    ]) {
       expect(
-        A.findFirst(partitions, (part) => part.id === id).pipe(O.flatMap((part) => part.runner.vitestWorkers))
+        A.findFirst(partitions, (part) => part.id === id).pipe(O.flatMap((part) => part.runner.vitestWorkers)),
+        id
+      ).toEqual(O.some(3))
+    }
+    for (const id of ["mutants", "mutants-catalog"]) {
+      expect(
+        A.findFirst(partitions, (part) => part.id === id).pipe(O.flatMap((part) => part.runner.vitestWorkers)),
+        id
       ).toEqual(O.some(2))
     }
   })
 })
 
 describe("the partition table", () => {
-  it("holds the 29 parts of the check and the 3 started jobs, each id once", () => {
-    expect(everyId).toHaveLength(32)
-    expect(A.dedupe(everyId)).toHaveLength(32)
+  it("holds the 41 parts of the check and the 3 started jobs, each id once", () => {
+    expect(everyId).toHaveLength(44)
+    expect(A.dedupe(everyId)).toHaveLength(44)
     expect(A.flatMap(partitions, (partition) => startedOf(partition).pipe(O.as(partition.id), O.toArray))).toEqual(
       startedIds
     )
   })
 
   it("holds each unit of work of the fixture repository once", () => {
-    const findings = partitionFindings({ packages, laws, table: partitions })
+    const findings = partitionFindings({ packages, laws, journeys, table: partitions })
     expect(findings).toHaveLength(1)
     expect(A.every(findings, CiPartitionsFinding.guards.Held)).toBe(true)
   })
 
   it("refuses a table with a package's partition removed, naming its tasks", () => {
     const table = A.filter(partitions, (partition) => partition.id !== "web")
-    const findings = partitionFindings({ packages, laws, table })
+    const findings = partitionFindings({ packages, laws, journeys, table })
     expect(A.head(findings).pipe(O.exists(CiPartitionsFinding.guards.Refused))).toBe(true)
     const missing = A.filter(findings, CiPartitionsFinding.guards.Missing)
     expect(A.map(missing, (finding) => finding.unit)).toEqual([
@@ -225,7 +292,7 @@ describe("the partition table", () => {
             Struct.assign(partition, {
               work: PartitionWork.cases.Packages.make({
                 selection: PackageSelection.cases.Named.make({
-                  packages: ["@beep/repo-cli", "@inventory/catalog-domain", "@inventory/catalog-web"]
+                  packages: ["@beep/repo-cli", "@inventory/catalog-web"]
                 }),
                 extras: []
               })
@@ -233,7 +300,7 @@ describe("the partition table", () => {
           )
         : partition
     )
-    const twice = A.filter(partitionFindings({ packages, laws, table }), CiPartitionsFinding.guards.Twice)
+    const twice = A.filter(partitionFindings({ packages, laws, journeys, table }), CiPartitionsFinding.guards.Twice)
     expect(A.map(twice, (finding) => finding.unit)).toEqual([
       "@inventory/catalog-web#check",
       "@inventory/catalog-web#lint",
@@ -242,22 +309,114 @@ describe("the partition table", () => {
     expect(A.flatMap(twice, (finding) => finding.held)).toContain("rest-longest")
   })
 
-  it("refuses a half of the app's slow tests left out, and a name no workspace has", () => {
+  it("refuses a set of the app's slow tests left out, and a name no workspace has", () => {
     const table = A.filter(partitions, (partition) => partition.id !== "slow-app-first")
-    const missing = A.filter(partitionFindings({ packages, laws, table }), CiPartitionsFinding.guards.Missing)
+    const missing = A.filter(partitionFindings({ packages, laws, journeys, table }), CiPartitionsFinding.guards.Missing)
     expect(missing).toEqual([
-      CiPartitionsFinding.cases.Missing.make({ unit: "@inventory/app#test:slow", held: ["slow-others"] })
+      CiPartitionsFinding.cases.Missing.make({
+        unit: "@inventory/app#test:slow",
+        held: ["slow-others", "slow-app-third", "slow-app-fourth"]
+      })
     ])
     const unknown = A.filter(
       partitionFindings({
         packages: A.filter(packages, (one) => one.name !== "@inventory/ontology"),
         laws,
+        journeys,
         table: partitions
       }),
       CiPartitionsFinding.guards.UnknownName
     )
     expect(unknown).toEqual([
       CiPartitionsFinding.cases.UnknownName.make({ partition: "reason", name: "@inventory/ontology" })
+    ])
+  })
+
+  it("refuses a browser journey held by no partition, held by two, or absent from disk, and ignores local-only ones", () => {
+    const withLocalOnly = partitionFindings({
+      packages,
+      laws,
+      journeys: [...journeys, "ImportSample"],
+      table: partitions
+    })
+    expect(withLocalOnly).toHaveLength(1)
+    expect(A.every(withLocalOnly, CiPartitionsFinding.guards.Held)).toBe(true)
+
+    const unassigned = A.filter(
+      partitionFindings({ packages, laws, journeys: [...journeys, "UnheldJourney"], table: partitions }),
+      CiPartitionsFinding.guards.Missing
+    )
+    expect(unassigned).toEqual([CiPartitionsFinding.cases.Missing.make({ unit: "journey:UnheldJourney", held: [] })])
+
+    const droppedTable = A.map(partitions, (partition) =>
+      partition.id === "two-reviewers"
+        ? Partition.make(
+            Struct.assign(partition, {
+              work: PartitionWork.cases.Journeys.make({ journeys: ["TwoReviewers"], extras: [] })
+            })
+          )
+        : partition
+    )
+    const dropped = A.filter(
+      partitionFindings({ packages, laws, journeys, table: droppedTable }),
+      CiPartitionsFinding.guards.Missing
+    )
+    expect(dropped).toEqual([CiPartitionsFinding.cases.Missing.make({ unit: "journey:Username", held: [] })])
+
+    const duplicatedTable = A.map(partitions, (partition) =>
+      partition.id === "journeys-second"
+        ? Partition.make(
+            Struct.assign(partition, {
+              work: PartitionWork.cases.Journeys.make({
+                journeys: ["ImportSeries", "ApiReference", "Username"],
+                extras: []
+              })
+            })
+          )
+        : partition
+    )
+    const duplicated = A.filter(
+      partitionFindings({ packages, laws, journeys, table: duplicatedTable }),
+      CiPartitionsFinding.guards.Twice
+    )
+    expect(duplicated).toEqual([
+      CiPartitionsFinding.cases.Twice.make({
+        unit: "journey:Username",
+        held: ["two-reviewers", "journeys-second"]
+      })
+    ])
+
+    const doubleGridTable = A.map(partitions, (partition) =>
+      partition.id === "journeys-third" && PartitionWork.guards.Journeys(partition.work)
+        ? Partition.make(
+            Struct.assign(partition, {
+              work: PartitionWork.cases.Journeys.make(Struct.assign(partition.work, { extras: ["DataGrid"] as const }))
+            })
+          )
+        : partition
+    )
+    const doubleGrid = A.filter(
+      partitionFindings({ packages, laws, journeys, table: doubleGridTable }),
+      CiPartitionsFinding.guards.Twice
+    )
+    expect(doubleGrid).toEqual([
+      CiPartitionsFinding.cases.Twice.make({
+        unit: "journey:GridKeys",
+        held: ["slow-grid", "journeys-third"]
+      })
+    ])
+
+    const missingOnDisk = A.filter(
+      partitionFindings({
+        packages,
+        laws,
+        journeys: A.filter(journeys, (name) => name !== "Username"),
+        table: partitions
+      }),
+      CiPartitionsFinding.guards.UnknownName
+    )
+    expect(missingOnDisk).toEqual([
+      CiPartitionsFinding.cases.UnknownName.make({ partition: "two-reviewers", name: "Username" })
     ])
   })
 })
@@ -349,6 +508,7 @@ describe("the root laws' partitions", () => {
       partitionFindings({
         packages,
         laws,
+        journeys,
         table: named({
           id: "laws-heavy",
           names: [
@@ -371,12 +531,15 @@ describe("the root laws' partitions", () => {
     ])
     const withoutRest = A.filter(partitions, (partition) => partition.id !== "laws-root")
     const missing = A.filter(
-      partitionFindings({ packages, laws, table: withoutRest }),
+      partitionFindings({ packages, laws, journeys, table: withoutRest }),
       CiPartitionsFinding.guards.Missing
     )
     expect(A.map(missing, (finding) => finding.unit)).toEqual(unnamed)
     const gone = named({ id: "laws-ledgers", names: ["@beep/repo-cli#ledger-laws:check", "@beep/repo-cli#gone:check"] })
-    const unknown = A.filter(partitionFindings({ packages, laws, table: gone }), CiPartitionsFinding.guards.UnknownName)
+    const unknown = A.filter(
+      partitionFindings({ packages, laws, journeys, table: gone }),
+      CiPartitionsFinding.guards.UnknownName
+    )
     expect(unknown).toEqual([
       CiPartitionsFinding.cases.UnknownName.make({ partition: "laws-ledgers", name: "@beep/repo-cli#gone:check" })
     ])
@@ -392,7 +555,7 @@ describe("the plan of a run", () => {
     })
     expect(ids(plan)).toEqual(["laws-root"])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
-    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(32)
+    expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(44)
     expect(startedFor({ plan, table: partitions })).toEqual([])
   })
 
@@ -404,13 +567,17 @@ describe("the plan of a run", () => {
     })
     expect(ids(plan)).toEqual([
       "rest-longest",
+      "rest-catalog-domain",
       "cli-tests-second",
+      "cli-tests-third",
       "rest-drivers",
       "rest-modeling-heavy",
       "rest-modeling",
       "rest-others",
+      "rest-short",
       "rest-docs",
       "rest-app",
+      "rest-app-companions",
       "laws-promises",
       "laws-ledgers",
       "laws-scratch",
@@ -422,8 +589,12 @@ describe("the plan of a run", () => {
       "laws-root",
       "laws-documentation",
       "slow-grid",
+      "slow-cli-access",
+      "slow-app-map-attack",
       "slow-others",
       "slow-app-first",
+      "slow-app-third",
+      "slow-app-fourth",
       "fallow-audit",
       "similar-code-review"
     ])
@@ -431,10 +602,14 @@ describe("the plan of a run", () => {
       "web",
       "two-reviewers",
       "journeys-second",
+      "journeys-third",
       "prove",
       "verify",
+      "verify-others",
       "fold",
+      "fold-second",
       "mutants",
+      "mutants-catalog",
       "reason",
       "preview"
     ])
@@ -553,8 +728,8 @@ describe("the plan of a run", () => {
       table: partitions
     })
     const lines = planLines({ plan, table: partitions })
-    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 30 of 32 partitions allocated"))
-    expect(lines).toHaveLength(33)
+    expect(A.head(lines)).toEqual(O.some("ci plan (merge_group): 42 of 44 partitions allocated"))
+    expect(lines).toHaveLength(45)
     expect(lines).toContain(
       "  left out  Preview [preview]: a merge_group event does not start it: it starts on a pull request alone"
     )
@@ -647,73 +822,99 @@ describe("the jobs of the workflow", () => {
         "parts",
         [
           "rest-longest",
+          "rest-catalog-domain",
           "cli-tests-second",
+          "cli-tests-third",
           "rest-drivers",
           "rest-modeling-heavy",
           "rest-modeling",
           "rest-others",
+          "rest-short",
           "rest-docs",
           "rest-app",
+          "rest-app-companions",
           "web",
           "slow-grid",
+          "slow-cli-access",
+          "slow-app-map-attack",
           "slow-others",
           "slow-app-first",
+          "slow-app-third",
+          "slow-app-fourth",
           "two-reviewers",
-          "journeys-second"
+          "journeys-second",
+          "journeys-third"
         ]
       ],
-      ["model", ["prove", "verify", "fold", "mutants"]],
+      ["model", ["prove", "verify", "verify-others", "fold", "fold-second", "mutants", "mutants-catalog"]],
       ["reason", ["reason"]]
     ])
   })
 
-  it("packs within a job by weight, heaviest first: at the table's weights only the short root laws share a runner", () => {
+  it("packs within a job by weight, heaviest first: at the table's weights only short root laws, short package checks, the attack tests, the CLI's third set, the browser accounts and the shorter model checks share a runner", () => {
     expect(A.map(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions)).toEqual([
-      ["slow-others"],
       ["rest-docs"],
+      ["journeys-second"],
+      ["slow-cli-access"],
+      ["rest-others"],
       ["slow-grid"],
       ["two-reviewers"],
-      ["journeys-second"],
-      ["web"],
-      ["rest-others"],
-      ["rest-app"],
-      ["cli-tests-second"],
       ["rest-longest"],
+      ["cli-tests-second"],
+      ["rest-app"],
+      ["rest-app-companions"],
+      ["slow-app-map-attack", "rest-short"],
+      ["journeys-third", "cli-tests-third"],
+      ["rest-catalog-domain", "web"],
       ["rest-drivers"],
       ["rest-modeling-heavy"],
       ["rest-modeling"],
-      ["slow-app-first"]
+      ["slow-others"],
+      ["slow-app-first"],
+      ["slow-app-third"],
+      ["slow-app-fourth"]
     ])
     expect(A.map(rowsOf({ plan: all, job: "model" }), (row) => row.partitions)).toEqual([
-      ["prove"],
+      ["verify-others", "prove"],
       ["verify"],
       ["fold"],
-      ["mutants"]
+      ["fold-second"],
+      ["mutants"],
+      ["mutants-catalog"]
     ])
     // The rows that run alone come last. The others share a runner where their work fits one job.
     expect(A.map(rowsOf({ plan: all, job: "laws" }), (row) => row.partitions)).toEqual([
-      ["laws-promises"],
-      ["laws-code"],
       ["laws-scratch"],
-      ["laws-root", "laws-heavy"],
+      ["laws-root"],
+      ["laws-promises"],
       ["laws-ledgers", "laws-configs"],
+      ["laws-code", "laws-heavy"],
       ["laws-operations"],
       ["laws-companions"],
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Twenty-seven runners for twenty-nine partitions.
-    expect(runners).toHaveLength(27)
+    // Thirty-five runners for forty-one partitions.
+    expect(runners).toHaveLength(35)
   })
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
     const root = rowsOf({ plan: all, job: "laws" })
-    expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-root"))).toEqual(
+    expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-code"))).toEqual(
       O.some(
         expect.objectContaining({
-          name: "The root laws + The root laws, the schemas",
+          name: "The root laws, the code + The root laws, the schemas",
           timeoutMinutes: 30,
-          times: "turbo-runs-laws-root-laws-heavy"
+          times: "turbo-runs-laws-code-laws-heavy"
+        })
+      )
+    )
+    expect(A.findFirst(root, (row) => A.contains(row.partitions, "laws-ledgers"))).toEqual(
+      O.some(
+        expect.objectContaining({
+          name: "The root laws, the ledgers + The root laws, the configs",
+          timeoutMinutes: 30,
+          times: "turbo-runs-laws-ledgers-laws-configs"
         })
       )
     )
@@ -722,12 +923,12 @@ describe("the jobs of the workflow", () => {
     expect(A.head(rowsOf({ plan: documents, job: "laws" }))).toEqual(
       O.some(expect.objectContaining({ name: "The root laws", timeoutMinutes: 15, times: "turbo-runs-laws" }))
     )
-    // A ceiling with room for the screens and the two reviewers, 322 s and 350 s, packs them.
+    // A ceiling with room for the screens and the two reviewers, 73 s and 170 s, packs them.
     const roomy = matrixFor({
       plan: all,
       table: A.filter(partitions, (p) => p.id === "web" || p.id === "two-reviewers"),
       job: "parts",
-      ceiling: 672
+      ceiling: 243
     })
     const packed = A.findFirst(roomy, (row) => row.partitions.length > 1)
     expect(packed).toEqual(
@@ -740,12 +941,23 @@ describe("the jobs of the workflow", () => {
         })
       )
     )
-    // The search runs alone: one with room for it and the proofs, 692 s and 342 s, still gives each its own runner.
+    // The search of the catalog's model runs alone, even under a ceiling with room for every check of the models.
     const model = matrixFor({ plan: all, table: partitions, job: "model", ceiling: 1034 })
-    expect(A.map(model, (row) => row.partitions)).toEqual([["prove"], ["verify"], ["fold"], ["mutants"]])
+    expect(A.map(model, (row) => row.partitions)).toEqual([
+      ["verify-others", "prove"],
+      ["verify"],
+      ["fold"],
+      ["fold-second"],
+      ["mutants"],
+      ["mutants-catalog"]
+    ])
     expect(A.findFirst(model, (row) => A.contains(row.partitions, "verify"))).toEqual(
       O.some(
-        expect.objectContaining({ name: "The search of the model", timeoutMinutes: 60, times: "turbo-runs-verify" })
+        expect.objectContaining({
+          name: "The search of the catalog's model",
+          timeoutMinutes: 60,
+          times: "turbo-runs-verify"
+        })
       )
     )
   })
@@ -754,8 +966,12 @@ describe("the jobs of the workflow", () => {
     const rows = A.flatMap(jobs, (job) => rowsOf({ plan: all, job }))
     const withJourneys = A.filter(rows, (row) => A.isReadonlyArrayNonEmpty(row.journeys))
     expect(A.map(withJourneys, (row) => [row.partitions, row.journeys])).toEqual([
-      [["two-reviewers"], ["TwoReviewers", "ApiReference", "BrowserAccounts", "BrowserHandoff"]],
-      [["journeys-second"], ["Username", "ImportSeries"]]
+      [["journeys-second"], ["ImportSeries", "ApiReference"]],
+      [["two-reviewers"], ["TwoReviewers", "Username"]],
+      [
+        ["journeys-third", "cli-tests-third"],
+        ["BrowserAccounts", "BrowserHandoff"]
+      ]
     ])
     const root = A.flatMap(rows, (row) => (row.rootLaws ? row.partitions : []))
     expect(A.sort(root, Str.Order)).toEqual(
@@ -813,10 +1029,11 @@ describe("the jobs of the workflow", () => {
       packageFilters(
         PackageSelection.cases.Under.make({
           folders: ["packages/foundation/modeling"],
-          except: ["@beep/vocabulary"]
+          except: ["@beep/vocabulary"],
+          packages: ["@beep/app-map"]
         })
       )
-    ).toEqual(["--filter=./packages/foundation/modeling/**", "--filter=!@beep/vocabulary"])
+    ).toEqual(["--filter=./packages/foundation/modeling/**", "--filter=!@beep/vocabulary", "--filter=@beep/app-map"])
     expect(packageFilters(PackageSelection.cases.AllBut.make({ packages: ["@beep/repo-cli"], folders: [] }))).toEqual([
       "--filter=!@beep/repo-cli"
     ])
@@ -857,12 +1074,15 @@ describe("the check an allocated job runs on its plan", () => {
     const lintPlan = planFor({ event: "pull_request", change: changeOf([".oxlintrc.json"]), table: partitions })
     expect(ids(lintPlan)).toEqual([
       "rest-longest",
+      "rest-catalog-domain",
       "rest-drivers",
       "rest-modeling-heavy",
       "rest-modeling",
       "rest-others",
+      "rest-short",
       "rest-docs",
       "rest-app",
+      "rest-app-companions",
       "laws-promises",
       "laws-ledgers",
       "laws-scratch",
@@ -875,12 +1095,15 @@ describe("the check an allocated job runs on its plan", () => {
     ])
     for (const partition of [
       "rest-longest",
+      "rest-catalog-domain",
       "rest-drivers",
       "rest-modeling-heavy",
       "rest-modeling",
       "rest-others",
+      "rest-short",
       "rest-docs",
       "rest-app",
+      "rest-app-companions",
       "web"
     ] as const) {
       const entry = A.findFirst(lintPlan.allocated, (one) => one.partition === partition)
@@ -924,7 +1147,8 @@ describe("the check an allocated job runs on its plan", () => {
       packages,
       taskReads: [
         TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: ".mcp.json", task: O.some("test") }),
-        TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: ".mcp.json", task: O.some("test:second") })
+        TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: ".mcp.json", task: O.some("test:second") }),
+        TaskRead.cases.One.make({ reader: "@beep/repo-cli", glob: ".mcp.json", task: O.some("test:third") })
       ],
       changedFiles: [".mcp.json"]
     })
@@ -932,6 +1156,7 @@ describe("the check an allocated job runs on its plan", () => {
     expect(ids(mcpPlan)).toEqual([
       "rest-longest",
       "cli-tests-second",
+      "cli-tests-third",
       "laws-promises",
       "laws-ledgers",
       "laws-scratch",
@@ -1110,7 +1335,12 @@ describe("the check an allocated job runs on its plan", () => {
       ...packages,
       pkg({ name: "@inventory/ui", dir: "packages/foundation/ui-system/ui", scripts: checks, dependencies: [] })
     ]
-    const withKit = A.map(uiPackages, (entry) =>
+    const withSlowAccess = A.map(uiPackages, (entry) =>
+      entry.name === "@inventory/access-host"
+        ? pkg(Struct.assign(entry, { scripts: [...entry.scripts, "test:slow"] }))
+        : entry
+    )
+    const withKit = A.map(withSlowAccess, (entry) =>
       entry.name === "@inventory/app"
         ? pkg(Struct.assign(entry, { dependencies: [...entry.dependencies, "@inventory/ui"] }))
         : entry
@@ -1148,6 +1378,33 @@ describe("the check an allocated job runs on its plan", () => {
     expect(extrasForChange("merge_group")("package.json")).toContain("UiVerification")
     expect(extrasForChange("pull_request")("apps/inventory/test/AgentBridge.test.ts")).toContain("UiVerification")
     expect(extrasForChange("pull_request")("apps/inventory/test/AgentBridge.test.ts")).not.toContain("DataGrid")
+    expect(extrasForChange("pull_request")("vitest.shared.ts")).toContain("DataGrid")
+    expect(extrasForChange("pull_request")("apps/inventory/src/router.tsx")).toContain("DataGrid")
+    expect(extrasForChange("merge_group")("vitest.shared.ts")).toContain("DataGrid")
+    // The workspaces whose tests run on another partition than the extra they reach.
+    for (const file of [
+      "packages/tooling/tool/agent-record/test/Capture.test.ts",
+      "apps/model/test/AccessApi.test.ts",
+      "packages/patches/test/miniflare/Wrapper.test.ts",
+      "packages/review/test/Draft/CountStart.property.test.ts",
+      "packages/client/test/Answer.atoms.test.ts",
+      "packages/foundation/modeling/vocabulary/test/Model.property.test.ts",
+      "packages/catalog/contract/test/AiUnavailable.test.ts"
+    ]) {
+      expect(extrasForChange("pull_request")(file), file).toContain("UiVerification")
+      expect(extrasForChange("merge_group")(file), file).toContain("UiVerification")
+    }
+    expect(
+      extrasForChange("pull_request")("packages/drivers/github-actions/test/Action.coverage.test.ts")
+    ).not.toContain("UiVerification")
+    for (const file of [
+      "packages/tooling/tool/cli/src/Cli.errors.ts",
+      "packages/tooling/tool/cli/test/CiPlan.test.ts",
+      "packages/access/host/test/AccessD1.slow.test.ts"
+    ]) {
+      expect(extrasForChange("pull_request")(file), file).toContain("DataGrid")
+      expect(extrasForChange("merge_group")(file), file).toContain("DataGrid")
+    }
 
     const monotonePlan = planFor({
       event: "pull_request",
@@ -1176,15 +1433,15 @@ describe("packing by weight", () => {
         partition.id
       ).toEqual([expect.objectContaining({ partitions: [partition.id] })])
     }
-    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(32)
+    expect(A.flatMap(bins, (bin) => bin.partitions)).toHaveLength(44)
   })
 
   it("packs short work together up to the ceiling, and apart past it", () => {
     const short = A.filter(partitions, (partition) => A.contains(["web", "two-reviewers"], partition.id))
-    const together = packByWeight({ partitions: short, ceiling: 672 })
+    const together = packByWeight({ partitions: short, ceiling: 243 })
     expect(A.map(together, (bin) => bin.partitions)).toEqual([["two-reviewers", "web"]])
-    expect(A.map(together, (bin) => bin.weight)).toEqual([672])
-    const apart = packByWeight({ partitions: short, ceiling: 480 })
+    expect(A.map(together, (bin) => bin.weight)).toEqual([243])
+    const apart = packByWeight({ partitions: short, ceiling: 170 })
     expect(A.map(apart, (bin) => bin.partitions)).toEqual([["two-reviewers"], ["web"]])
   })
 
@@ -1256,7 +1513,7 @@ describe("pull request marks and summary from the plan", () => {
   it("renders a Markdown summary naming marks, plan first-stage laws, and left-out partitions", () => {
     const plan = planFor({ event: "pull_request", change: changeOf(["goals/x/PLAN.md"]), table: partitions })
     const markdown = planSummaryMarkdown({ plan, table: partitions, lawsInPlan: true })
-    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 32 partitions allocated")
+    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 44 partitions allocated")
     expect(markdown).toContain("Marks: `lane:documents`")
     expect(markdown).toContain("| The root laws (`laws-root`) | plan (first stage) |")
     expect(markdown).toContain("### Left out")

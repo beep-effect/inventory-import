@@ -19,17 +19,22 @@ import * as Digest from "effect/crypto/Digest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { ProfileJob } from "../src/commands/Check/CheckProfile.schema.ts"
+import { ChangeRead, ProfileJob, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
 import {
   CheckRun,
   CheckRunsPage,
   ReplayRow,
+  commitReplayRows,
   jobCheckNames,
   lastConclusion,
+  passesSameTarget,
   replayLines,
+  replayPartitions,
   replaySentence
 } from "../src/commands/Check/CheckReplay.schema.ts"
+import { Allocation, CiPlan, PartitionWork } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
+import { planFor } from "../src/commands/Check/CiPlan.rules.ts"
 
 const run: {
   (conclusion: O.Option<string>, completed_at: O.Option<string>): (name: string) => CheckRun
@@ -69,27 +74,138 @@ describe("a job's check on a commit", () => {
   )
   it("is the run of its name that ended latest: a run again that passed is a pass", () => {
     const runs = [
-      run(jobCheckNames.web, O.some("failure"), O.some("2026-11-29T10:00:00Z")),
-      run(jobCheckNames.web, O.some("success"), O.some("2026-11-29T11:00:00Z")),
-      run(jobCheckNames.fold, O.some("failure"), O.some("2026-11-29T12:00:00Z")),
-      run(jobCheckNames.web, O.none(), O.none())
+      run(jobCheckNames.web[0], O.some("failure"), O.some("2026-11-29T10:00:00Z")),
+      run(jobCheckNames.web[0], O.some("success"), O.some("2026-11-29T11:00:00Z")),
+      run(jobCheckNames.fold[0], O.some("failure"), O.some("2026-11-29T12:00:00Z")),
+      run(jobCheckNames.web[0], O.none(), O.none())
     ]
     expect(lastConclusion({ runs, job: "web" })).toEqual(O.some("success"))
     expect(lastConclusion({ runs, job: "fold" })).toEqual(O.some("failure"))
     expect(lastConclusion({ runs, job: "prove" })).toEqual(O.none())
   })
+  it("reports a failing partition even when another partition of the same job passed later", () => {
+    const secondFold = "The model against the review region, the second set"
+    expect(jobCheckNames.fold).toContain(secondFold)
+    const runs = [
+      run(secondFold, O.some("failure"), O.some("2026-11-29T10:00:00Z")),
+      run(jobCheckNames.fold[0], O.some("success"), O.some("2026-11-29T11:00:00Z"))
+    ]
+    expect(lastConclusion({ runs, job: "fold" })).toEqual(O.some("failure"))
+  })
   it("reads a run that CI's plan packed with another partition as the run of each it names", () => {
-    const packed = `${jobCheckNames["two-reviewers"]} + ${jobCheckNames.web}`
+    const packed = `${jobCheckNames["two-reviewers"][0]} + ${jobCheckNames.web[0]}`
     const runs = [run(packed, O.some("failure"), O.some("2026-11-29T10:00:00Z"))]
     expect(lastConclusion({ runs, job: "web" })).toEqual(O.some("failure"))
     expect(lastConclusion({ runs, job: "two-reviewers" })).toEqual(O.some("failure"))
     expect(lastConclusion({ runs, job: "slow" })).toEqual(O.none())
-    const fleetRuns = [run(`Fleet / ${jobCheckNames.rest}`, O.some("success"), O.some("2026-11-29T10:30:00Z"))]
+    const fleetRuns = [run(`Fleet / ${jobCheckNames.rest[0]}`, O.some("success"), O.some("2026-11-29T10:30:00Z"))]
     expect(lastConclusion({ runs: fleetRuns, job: "rest" })).toEqual(O.some("success"))
   })
-  it("has a name for every job, no two the same", () => {
-    const names = A.map(ProfileJob.literals, (job) => jobCheckNames[job])
-    expect(A.dedupe(names)).toHaveLength(ProfileJob.literals.length)
+  it("has a name for every job, no two the same, and excludes laws partitions from rest", () => {
+    const names = A.flatMap(ProfileJob.literals, (job) => jobCheckNames[job])
+    expect(A.dedupe(names)).toHaveLength(names.length)
+    const lawNames = A.map(
+      A.filter(partitions, (partition) => PartitionWork.guards.Laws(partition.work)),
+      (partition) => partition.name
+    )
+    for (const lawName of lawNames) {
+      expect(jobCheckNames.rest).not.toContain(lawName)
+    }
+    expect(A.some(replayPartitions, (entry) => Str.startsWith("laws-")(entry.partition))).toBe(false)
+  })
+  it("reports a failing drivers row beside a passing rest row as a failure", () => {
+    const runs = [
+      run("Check, test and build (drivers)", O.some("failure"), O.some("2026-11-29T10:00:00Z")),
+      run("Check, test and build (other workspaces)", O.some("success"), O.some("2026-11-29T11:00:00Z"))
+    ]
+    expect(lastConclusion({ runs, job: "rest" })).toEqual(O.some("failure"))
+  })
+  it("does not report a cancelled set beside a passed set as success or clear a failure on the cancelled set", () => {
+    const runs = [
+      run("The app's slow tests, the first set", O.some("cancelled"), O.some("2026-11-29T10:00:00Z")),
+      run("The app's slow tests, the second set", O.some("success"), O.some("2026-11-29T11:00:00Z"))
+    ]
+    expect(lastConclusion({ runs, job: "slow" })).toEqual(O.some("cancelled"))
+    const failedFirst = ReplayRow.make({
+      pull: 42,
+      commit: "42abcdef01234567",
+      job: "slow",
+      check: O.some("The app's slow tests, the first set"),
+      skips: true,
+      conclusion: O.some("failure")
+    })
+    expect(passesSameTarget({ row: failedFirst, runs })).toBe(false)
+  })
+  it("evaluates each partition against its own allocation so an app-only change with a red slow-app-first reports no skipped red", () => {
+    const packages = [
+      ProfilePackage.make({
+        name: "@inventory/app",
+        dir: "apps/inventory",
+        scripts: ["check", "lint", "test", "build", "test:slow", "test:live"],
+        dependencies: []
+      }),
+      ProfilePackage.make({
+        name: "@beep/app-map",
+        dir: "packages/tooling/tool/app-map",
+        scripts: ["check", "lint", "test", "test:slow", "test:slow:second"],
+        dependencies: []
+      })
+    ]
+    const plan = planFor({
+      event: "pull_request",
+      change: ChangeRead.cases.Read.make({
+        base: "0123456789abcdef",
+        packages,
+        taskReads: [],
+        changedFiles: ["apps/inventory/test/server/WriteLimits.slow.test.ts"]
+      }),
+      table: partitions
+    })
+    const runs = [run("The app's slow tests, the first set", O.some("failure"), O.some("2026-11-29T10:00:00Z"))]
+    const rows = commitReplayRows({ pull: 7, commit: "7abcdef012345678", plan, runs })
+    const slowLine = A.findFirst(replayLines(rows), (each) => each.job === "slow")
+    expect(O.map(slowLine, (each) => [each.ended, each.red, each.wouldSkip, each.skippedRed])).toEqual(
+      O.some([1, 1, 0, []])
+    )
+  })
+  it("still reads earlier split check names and skips them only when none of their target partitions is allocated", () => {
+    const oldRest = "Check, test and build (all but the two longest)"
+    const oldGrid = "Slow tests and the data grid"
+    const oldFirst = "The app's slow tests, the first half"
+    const runs = [
+      run(oldRest, O.some("failure"), O.some("2026-11-29T10:00:00Z")),
+      run(oldGrid, O.some("failure"), O.some("2026-11-29T10:00:00Z")),
+      run(oldFirst, O.some("success"), O.some("2026-11-29T10:00:00Z"))
+    ]
+    expect(lastConclusion({ runs, job: "rest" })).toEqual(O.some("failure"))
+    expect(lastConclusion({ runs, job: "slow" })).toEqual(O.some("failure"))
+    const splitPlan = CiPlan.make({
+      event: "pull_request",
+      allocated: [
+        Allocation.make({ partition: "rest-modeling", why: "modeling changed" }),
+        Allocation.make({ partition: "slow-app-map-attack", why: "attack slow test changed" })
+      ],
+      leftOut: []
+    })
+    const rows = commitReplayRows({ pull: 9, commit: "9abcdef012345678", plan: splitPlan, runs })
+    const skipsOf = (name: string) =>
+      A.findFirst(rows, (entry) => O.contains(entry.check, name)).pipe(O.map((entry) => entry.skips))
+    // rest-modeling is allocated so oldRest is not skipped even though rest-others is absent;
+    // slow-app-map-attack is allocated so oldGrid is not skipped; none of slow-app-* is allocated so oldFirst skips.
+    expect(skipsOf(oldRest)).toEqual(O.some(false))
+    expect(skipsOf(oldGrid)).toEqual(O.some(false))
+    expect(skipsOf(oldFirst)).toEqual(O.some(true))
+  })
+  it("counts a red under a job's earlier name as reached when only the partition cut from it is allocated", () => {
+    const oldMutants = "A sample of the models' mutants"
+    const catalogOnly = CiPlan.make({
+      event: "pull_request",
+      allocated: [Allocation.make({ partition: "mutants-catalog", why: "the catalog's model changed" })],
+      leftOut: []
+    })
+    const runs = [run(oldMutants, O.some("failure"), O.some("2026-11-29T10:00:00Z"))]
+    const rows = commitReplayRows({ pull: 11, commit: "11abcdef01234567", plan: catalogOnly, runs })
+    expect(A.map(rows, (entry) => [entry.check, entry.skips])).toEqual([[O.some(oldMutants), false]])
   })
 })
 
@@ -119,6 +235,24 @@ describe("the replay's lines", () => {
     )
     expect(O.map(line("web"), replaySentence)).toEqual(
       O.some("web: 4 runs, 2 red; 2 would be skipped, 1 of them red (#3@3abcdef0)")
+    )
+  })
+  it("counts every red check the profile would skip and names their commit once", () => {
+    const red = (check: string) =>
+      ReplayRow.make({
+        pull: 7,
+        commit: "7abcdef012345678",
+        job: "slow",
+        check: O.some(check),
+        skips: true,
+        conclusion: O.some("failure")
+      })
+    const found = A.findFirst(
+      replayLines([red("The app's slow tests, the first set"), red("The app's slow tests, the second set")]),
+      (each) => each.job === "slow"
+    )
+    expect(O.map(found, replaySentence)).toEqual(
+      O.some("slow: 2 runs, 2 red; 2 would be skipped, 2 of them red (#7@7abcdef0)")
     )
   })
   it("clears skipped reds resolved by a later passing commit into skippedFlake while leaving unresolved ones in skippedRed", () => {
@@ -159,8 +293,9 @@ layer(here)("on this repository", (it) => {
       const all = A.join(texts, "\n")
       const partitionNames = A.map(partitions, (partition) => partition.name)
       for (const job of ProfileJob.literals) {
-        const name = jobCheckNames[job]
-        expect(A.contains(partitionNames, name) || Str.includes(`name: ${name}\n`)(all), job).toBe(true)
+        for (const name of jobCheckNames[job]) {
+          expect(A.contains(partitionNames, name) || Str.includes(`name: ${name}\n`)(all), `${job}: ${name}`).toBe(true)
+        }
       }
     })
   )

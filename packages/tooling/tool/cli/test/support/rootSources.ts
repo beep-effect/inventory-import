@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import { catalogDomainConfigFile } from "../../src/commands/Lint/BoundaryOverrides.schema.ts"
 import { SCHEMA_INDEX_DIRECTORY } from "../../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
 
 /** Claude Code's settings, where each hook is registered. */
@@ -80,6 +81,16 @@ export const workspaceManifestGlobs = ["apps/**/package.json", "packages/**/pack
 
 /** Every workspace's Vitest configs, which the census of the run's worker default reads. */
 export const vitestConfigGlobs = ["apps/**/vitest*.config.ts", "packages/**/vitest*.config.ts"] as const
+
+/**
+ * What only the third set of the CLI's tests reads: the root's lint configuration and the generated one of the
+ * catalog's domain, which the boundary overrides are held to, and the state files the catalog's screens may import.
+ */
+export const thirdSetGlobs: ReadonlyArray<string> = [
+  ".oxlintrc.json",
+  catalogDomainConfigFile,
+  "packages/catalog/web/src/**/*.state.ts"
+]
 
 /** Each of them, a file or a folder, as an input of the CLI's test task must cover it. */
 export const rootSources = [

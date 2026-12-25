@@ -246,7 +246,7 @@
     // explicit inputs let the CI profile select the app's slow tests when the validator changes.
     "@inventory/app#test:slow": {
       "dependsOn": ["transit", "@inventory/ontology#transit"],
-      "env": ["PROPERTY_RUNS", "SLOW_SHARD"],
+      "env": ["PROPERTY_RUNS", "SLOW_SET"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/vitest.shared.ts",
@@ -569,9 +569,17 @@
       "passThroughEnv": ["EXPLORE_SEED"]
     },
     // A long property beside a package's fast tests (`*.fold.test.ts`, the "fold" project): the review's model held
-    // against the review region, over a minute. Like the fast tests it reads its package and what it depends on, so
-    // it is replayed until one of them changes; it is in `bun run check:full`, not in `bun run check`.
+    // against the review region, over a minute, in the first of its two sets of files. Like the fast tests it reads
+    // its package and what it depends on, so it is replayed until one of them changes; it is in
+    // `bun run check:full`, not in `bun run check`.
     "fold": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "outputs": []
+    },
+    // The second set of that property's files (the package's vitest.config.ts names both sets): the same task as
+    // `fold` over the other set, with its own cache key.
+    "fold:second": {
       "dependsOn": ["transit"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
@@ -614,8 +622,8 @@
     // Pwned). The service's answer is in no file, so a result is never replayed. `PROPERTY_RUNS` is named so it
     // reaches the task under strict `envMode`, as the slow tests' limits provide it (vitest.shared.ts).
     "test:live": { "dependsOn": ["transit"], "cache": false, "env": ["PROPERTY_RUNS"] },
-    // The second set of a package's fast tests, where one package's tests are cut in two by their files (its
-    // vitest.config.ts names both sets): the same task as `test` over the other set, with its own cache key.
+    // The second set of a package's fast tests, where one package's tests are cut in sets by their files (its
+    // vitest.config.ts names them): the same task as `test` over the other set, with its own cache key.
     "test:second": {
       "dependsOn": ["transit", "encoded:write", "examples:write"],
       "env": ["PROPERTY_RUNS"],
@@ -624,11 +632,27 @@
     },
     // The slow tests: workerd, a real D1 database and sign-in. Everything they read is in their package or one it
     // imports, so like the fast tests they are replayed until one of those changes. Their limits provide
-    // `PROPERTY_RUNS` too (vitest.shared.ts), so it is in the hash, as it is in the fast tests'. `SLOW_SHARD` names the
-    // half of the app's slow tests a run takes, so a half's result is never replayed for the other or for the whole.
+    // `PROPERTY_RUNS` too (vitest.shared.ts), so it is in the hash, as it is in the fast tests'. `SLOW_SET` names the
+    // set of the app's slow tests a run takes, so a set's result is never replayed for another or for the whole.
     "test:slow": {
       "dependsOn": ["transit"],
-      "env": ["PROPERTY_RUNS", "SLOW_SHARD"],
+      "env": ["PROPERTY_RUNS", "SLOW_SET"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "outputs": []
+    },
+    // The second set of a package's slow tests, where a package splits its slow files across two Vitest projects
+    // (its vitest.config.ts names both sets): the same task as `test:slow` over the other set, with its own cache key.
+    "test:slow:second": {
+      "dependsOn": ["transit"],
+      "env": ["PROPERTY_RUNS"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "outputs": []
+    },
+    // The third set of a package's fast tests, where its tests are cut in three: the same task as `test` over that set,
+    // with its own cache key.
+    "test:third": {
+      "dependsOn": ["transit", "encoded:write", "examples:write"],
+      "env": ["PROPERTY_RUNS"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
       "outputs": []
     },

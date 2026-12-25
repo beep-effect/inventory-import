@@ -77,6 +77,18 @@ const journeyCommands: R.ReadonlyRecord<Journey, string> = {
   ImportSeries: "bun run beep app journey import-series"
 }
 
+/** Whether some step names each extra in its condition. */
+const runsExtras = (input: {
+  readonly steps: ReadonlyArray<WorkflowStep>
+  readonly extras: ReadonlyArray<string>
+}): boolean =>
+  A.every(input.extras, (extra) =>
+    A.some(
+      input.steps,
+      ({ condition }) => P.isString(condition) && Str.includes(`contains(matrix.extras, '${extra}')`)(condition)
+    )
+  )
+
 /** The step that hands `ci work` every partition of its row, and a step for each extra the partition has. */
 const runsWork = (input: {
   readonly steps: ReadonlyArray<WorkflowStep>
@@ -88,13 +100,7 @@ const runsWork = (input: {
       condition === everyRow &&
       Str.includes("beep ci work ")(run) &&
       Str.includes("${{ join(matrix.partitions, ' ') }}")(run)
-  ) &&
-  A.every(input.extras, (extra) =>
-    A.some(
-      input.steps,
-      ({ condition }) => P.isString(condition) && Str.includes(`contains(matrix.extras, '${extra}')`)(condition)
-    )
-  )
+  ) && runsExtras(input)
 
 /**
  * Whether the job runs a partition from the table alone: its laws, or its package and turbo work, through the step
@@ -117,7 +123,7 @@ const coveredByTable = (input: {
             condition === verified(`contains(matrix.journeys, '${journey}')`) &&
             Str.includes(journeyCommands[journey])(run)
         )
-      ),
+      ) && runsExtras({ steps, extras }),
     Packages: () => runsWork({ steps, extras }),
     Turbo: () => runsWork({ steps, extras }),
     Started: () => false

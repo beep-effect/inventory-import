@@ -1835,7 +1835,7 @@ export const ciPartitionsCommand = Command.make("ci-partitions", {}, () =>
   Effect.flatMap(ciPartitions(), emit(CiPartitionsFinding.ciPartitionsSentence))
 ).pipe(
   Command.withDescription(
-    "Every workspace's task of the full tier, each root law and the documentation laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every workspace, law and profile rule a partition names exists"
+    "Every workspace's task of the full tier, each root law, the documentation laws and every CI browser journey command on disk is held exactly once by the partition table (CiPartitions.data.ts), whole or in every set, and every workspace, law, journey and profile rule a partition names exists"
   ),
   example({ does: "Checks that the partition table holds each of CI's units of work once" })
 )

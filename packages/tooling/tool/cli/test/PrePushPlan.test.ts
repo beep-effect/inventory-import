@@ -40,9 +40,9 @@ import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.t
 import { CheckFinding, FixLine } from "../src/commands/Check/CheckSummary.schema.ts"
 import { checkSentence } from "../src/commands/Check/CheckSummary.task.ts"
 import { CheckTier } from "../src/commands/Check/CheckTier.schema.ts"
-import { Allocation, CiPlan, LeftOut, LeftOutReason } from "../src/commands/Check/CiPartition.schema.ts"
+import { Allocation, CiPlan, LeftOut, LeftOutReason, PartitionWork } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
-import { planFor, planLines } from "../src/commands/Check/CiPlan.rules.ts"
+import { packageFilters, planFor, planLines } from "../src/commands/Check/CiPlan.rules.ts"
 import {
   Ceilings,
   HostBudgetFile,
@@ -97,12 +97,15 @@ const planWith = Effect.fn("planWith")(function* ({
             !A.contains(
               [
                 "rest-longest",
+                "rest-catalog-domain",
                 "rest-drivers",
                 "rest-modeling-heavy",
                 "rest-modeling",
                 "rest-others",
+                "rest-short",
                 "rest-docs",
-                "rest-app"
+                "rest-app",
+                "rest-app-companions"
               ],
               id
             )
@@ -208,7 +211,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
   const packageOptions = ["--summarize", "--continue", "--concurrency=2"]
   const slowOptions = [...packageOptions, "--", "--no-cache"]
   const remaining = A.filter(CheckTier.tierTasks("loop"), (task) =>
-    task === "prove" ? false : documents || !A.contains(["check", "lint", "test", "test:second"], task)
+    task === "prove" ? false : documents || !A.contains(["check", "lint", "test", "test:second", "test:third"], task)
   )
   return [
     ...todaysLaws,
@@ -217,15 +220,13 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
       ? []
       : [
           {
-            name: "CI packages (CLI and catalog domain)",
-            args: beep(
-              "check",
-              "packages",
-              "--",
-              "--filter=@beep/repo-cli",
-              "--filter=@inventory/catalog-domain",
-              ...packageOptions
-            ),
+            name: "CI packages (CLI)",
+            args: beep("check", "packages", "--", "--filter=@beep/repo-cli", ...packageOptions),
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
+          },
+          {
+            name: "CI packages (catalog domain)",
+            args: beep("check", "packages", "--", "--filter=@inventory/catalog-domain", ...packageOptions),
             env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
           {
@@ -234,12 +235,21 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
             env: R.singleton("VITEST_MAX_WORKERS", "1")
           },
           {
-            name: "CI packages (the app and the longest tests)",
+            name: "CI CLI tests (third set)",
+            args: turbo(["test:third", "--filter=@beep/repo-cli", ...packageOptions]),
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
+          },
+          {
+            name: "CI packages (the app)",
+            args: beep("check", "packages", "--", "--filter=@inventory/app", ...packageOptions),
+            env: R.singleton("VITEST_MAX_WORKERS", "1")
+          },
+          {
+            name: "CI packages (app companions and github-actions)",
             args: beep(
               "check",
               "packages",
               "--",
-              "--filter=@inventory/app",
               "--filter=@beep/agent-record",
               "--filter=@inventory/model-app",
               "--filter=@inventory/patches",
@@ -247,6 +257,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=@inventory/client",
               "--filter=@beep/vocabulary",
               "--filter=@inventory/catalog-contract",
+              "--filter=@beep/github-actions",
               ...packageOptions
             ),
             env: R.singleton("VITEST_MAX_WORKERS", "1")
@@ -258,7 +269,15 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
           },
           {
             name: "CI packages (drivers)",
-            args: beep("check", "packages", "--", "--filter=./packages/drivers/**", ...packageOptions),
+            args: beep(
+              "check",
+              "packages",
+              "--",
+              "--filter=./packages/drivers/**",
+              "--filter=!@beep/github-actions",
+              "--filter=@beep/epistemics",
+              ...packageOptions
+            ),
             env: { VITEST_MAX_WORKERS: "1" }
           },
           {
@@ -274,7 +293,6 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=@beep/rdf",
               "--filter=@beep/lockfiles",
               "--filter=@beep/toml",
-              "--filter=@beep/epistemics",
               ...packageOptions
             ),
             env: { VITEST_MAX_WORKERS: "1" }
@@ -295,6 +313,23 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@beep/lockfiles",
               "--filter=!@beep/toml",
               "--filter=!@beep/epistemics",
+              "--filter=@beep/nlp-processing",
+              "--filter=@beep/app-map",
+              "--filter=@beep/file-processing",
+              "--filter=@beep/langextract",
+              "--filter=@beep/mcp-kit",
+              ...packageOptions
+            ),
+            env: { VITEST_MAX_WORKERS: "1" }
+          },
+          {
+            name: "CI packages (the data table and the config file reader)",
+            args: beep(
+              "check",
+              "packages",
+              "--",
+              "--filter=@inventory/data-table",
+              "--filter=@beep/config-file",
               ...packageOptions
             ),
             env: { VITEST_MAX_WORKERS: "1" }
@@ -317,6 +352,14 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@inventory/client",
               "--filter=!@beep/vocabulary",
               "--filter=!@inventory/catalog-contract",
+              "--filter=!@beep/github-actions",
+              "--filter=!@beep/nlp-processing",
+              "--filter=!@beep/app-map",
+              "--filter=!@beep/file-processing",
+              "--filter=!@beep/langextract",
+              "--filter=!@beep/mcp-kit",
+              "--filter=!@inventory/data-table",
+              "--filter=!@beep/config-file",
               "--filter=!./packages/drivers/**",
               "--filter=!./packages/foundation/modeling/**",
               ...packageOptions
@@ -332,18 +375,44 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
       env: R.singleton("VITEST_MAX_WORKERS", "1")
     },
     {
-      name: "CI slow tests (1/2)",
+      name: "CI slow tests (first)",
       args: turbo(["test:slow", "--filter=@inventory/app", ...slowOptions]),
-      env: { VITEST_MAX_WORKERS: "2", SLOW_SHARD: "1/2" }
+      env: { VITEST_MAX_WORKERS: "2", SLOW_SET: "first" }
     },
     {
-      name: "CI slow tests (2/2)",
+      name: "CI slow tests (second)",
       args: turbo(["test:slow", "--filter=@inventory/app", ...slowOptions]),
-      env: { VITEST_MAX_WORKERS: "2", SLOW_SHARD: "2/2" }
+      env: { VITEST_MAX_WORKERS: "2", SLOW_SET: "second" }
+    },
+    {
+      name: "CI slow tests (third)",
+      args: turbo(["test:slow", "--filter=@inventory/app", ...slowOptions]),
+      env: { VITEST_MAX_WORKERS: "2", SLOW_SET: "third" }
+    },
+    {
+      name: "CI slow tests (fourth)",
+      args: turbo(["test:slow", "--filter=@inventory/app", ...slowOptions]),
+      env: { VITEST_MAX_WORKERS: "2", SLOW_SET: "fourth" }
     },
     {
       name: "CI slow tests (other workspaces)",
-      args: turbo(["test:slow", "--filter=!@inventory/app", ...slowOptions]),
+      args: turbo([
+        "test:slow",
+        "--filter=!@inventory/app",
+        "--filter=!@beep/repo-cli",
+        "--filter=!@inventory/access-host",
+        ...slowOptions
+      ]),
+      env: R.singleton("VITEST_MAX_WORKERS", "2")
+    },
+    {
+      name: "CI slow tests (CLI and access host)",
+      args: turbo(["test:slow", "--filter=@beep/repo-cli", "--filter=@inventory/access-host", ...slowOptions]),
+      env: R.singleton("VITEST_MAX_WORKERS", "2")
+    },
+    {
+      name: "CI slow tests (app-map attack)",
+      args: turbo(["test:slow:second", "--filter=@beep/app-map", ...slowOptions]),
       env: R.singleton("VITEST_MAX_WORKERS", "2")
     },
     { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] },
@@ -356,6 +425,7 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
     { name: "CI model proofs", args: turbo(["prove", "--concurrency=2", "--summarize"]) },
     { name: "CI model search", args: turbo(["verify", "--concurrency=2", "--summarize"]) },
     { name: "CI model fold", args: turbo(["fold", "--concurrency=2", "--summarize"]) },
+    { name: "CI model fold (second set)", args: turbo(["fold:second", "--concurrency=2", "--summarize"]) },
     { name: "CI model mutants", args: turbo(["mutants:sample", "--concurrency=2", "--summarize"]) },
     { name: "CI vocabulary reasoner", args: turbo(["reason", "--filter=@inventory/ontology"]) },
     {
@@ -402,21 +472,30 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
 const todaysWidths: R.ReadonlyRecord<string, readonly [number, number | undefined]> = {
   "CI documentation laws": [2, 1],
   "CI root laws": [10, 1],
-  "CI packages (CLI and catalog domain)": [2, 2],
+  "CI packages (CLI)": [2, 2],
+  "CI packages (catalog domain)": [2, 2],
   "CI CLI tests (second set)": [2, 1],
-  "CI packages (the app and the longest tests)": [2, 1],
+  "CI CLI tests (third set)": [2, 1],
+  "CI packages (the app)": [2, 2],
+  "CI packages (app companions and github-actions)": [2, 1],
   "CI packages (documentation site)": [2, 1],
   "CI packages (drivers)": [2, 1],
   "CI packages (heaviest modeling packages)": [2, 1],
   "CI packages (modeling packages)": [2, 1],
+  "CI packages (the data table and the config file reader)": [2, 1],
   "CI packages (other workspaces)": [2, 1],
   "CI catalog web": [2, 1],
-  "CI slow tests (1/2)": [2, 2],
-  "CI slow tests (2/2)": [2, 2],
+  "CI slow tests (first)": [2, 2],
+  "CI slow tests (second)": [2, 2],
+  "CI slow tests (third)": [2, 2],
+  "CI slow tests (fourth)": [2, 2],
   "CI slow tests (other workspaces)": [2, 2],
+  "CI slow tests (CLI and access host)": [2, 2],
+  "CI slow tests (app-map attack)": [2, 2],
   "CI model proofs": [2, undefined],
   "CI model search": [2, undefined],
   "CI model fold": [2, undefined],
+  "CI model fold (second set)": [2, undefined],
   "CI model mutants": [2, 2],
   "Preview production bundle": [2, undefined],
   "Remaining workstation check tasks": [2, 1]
@@ -531,7 +610,7 @@ describe("the push's plan", () => {
       expect(A.map(withDocuments, checked)).toEqual(A.map(today(true), checked))
       // The slow tests' own words still reach vitest, after turbo's -- and past the runner's.
       expect(
-        A.findFirst(without, (step) => step.name === "CI slow tests (1/2)").pipe(O.map((step) => step.args))
+        A.findFirst(without, (step) => step.name === "CI slow tests (first)").pipe(O.map((step) => step.args))
       ).toEqual(
         O.some([
           "run",
@@ -554,12 +633,28 @@ describe("the push's plan", () => {
   )
 
   it.effect(
+    "has a step on the workspaces of every partition of package checks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const steps = yield* planWith({ documents: false, stage: "reached" })
+      for (const partition of partitions) {
+        if (!PartitionWork.guards.Packages(partition.work)) continue
+        const filters = packageFilters(partition.work.selection)
+        const holding = A.filter(
+          steps,
+          ({ args }) => A.contains(args, "packages") && A.every(filters, (filter) => A.contains(args, filter))
+        )
+        expect(holding, partition.id).toHaveLength(1)
+      }
+    })
+  )
+
+  it.effect(
     "agrees with ci plan on a single-package change, printing the plan in the hook's receipt and selecting only what it allocates",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
       const checks: ReadonlyArray<string> = ["check", "lint", "test"]
       const rows: ReadonlyArray<readonly [string, string, ReadonlyArray<string>, ReadonlyArray<string>]> = [
         ["@inventory/ontology", "packages/ontology", [...checks, "reason"], []],
-        ["@beep/repo-cli", "packages/tooling/tool/cli", [...checks, "test:second", "test:slow"], []],
+        ["@beep/repo-cli", "packages/tooling/tool/cli", [...checks, "test:second", "test:third", "test:slow"], []],
         ["@inventory/catalog-contract", "packages/catalog/contract", [...checks, "mutants:sample"], []],
         [
           "@inventory/catalog-domain",
@@ -568,7 +663,12 @@ describe("the push's plan", () => {
           ["@inventory/catalog-contract"]
         ],
         ["@inventory/catalog-host", "packages/catalog/host", [...checks, "test:slow"], ["@inventory/catalog-domain"]],
-        ["@inventory/catalog-web", "packages/catalog/web", [...checks, "fold"], ["@inventory/catalog-domain"]],
+        [
+          "@inventory/catalog-web",
+          "packages/catalog/web",
+          [...checks, "fold", "fold:second"],
+          ["@inventory/catalog-domain"]
+        ],
         ["@inventory/access-contract", "packages/access/contract", checks, []],
         ["@inventory/access-domain", "packages/access/domain", checks, []],
         ["@inventory/access-host", "packages/access/host", checks, []],
@@ -612,17 +712,21 @@ describe("the push's plan", () => {
       )
       const [logs] = yield* linesSince(mark)
       const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
-      expect(printed).toContain("ci plan (pull_request): 21 of 32 partitions allocated")
+      expect(printed).toContain("ci plan (pull_request): 25 of 44 partitions allocated")
       expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
       expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
         "CI ONLY: CI domain verification",
-        "CI ONLY: CI packages (CLI and catalog domain)",
+        "CI ONLY: CI packages (CLI)",
+        "CI ONLY: CI packages (catalog domain)",
         "CI ONLY: CI CLI tests (second set)",
-        "CI ONLY: CI packages (the app and the longest tests)",
+        "CI ONLY: CI CLI tests (third set)",
+        "CI ONLY: CI packages (the app)",
+        "CI ONLY: CI packages (app companions and github-actions)",
         "CI ONLY: CI packages (documentation site)",
         "CI ONLY: CI packages (drivers)",
         "CI ONLY: CI packages (heaviest modeling packages)",
         "CI ONLY: CI packages (modeling packages)",
+        "CI ONLY: CI packages (the data table and the config file reader)",
         "CI ONLY: CI packages (other workspaces)",
         "CI ONLY: CI static reference",
         "CI ONLY: CI kit and Result controls",
@@ -641,7 +745,7 @@ describe("a step's environment", () => {
   it("keeps the clone home, short lease TMPDIR and read-only shared cache when a step requests overrides", () => {
     const step: PrePushStep = {
       ...rootLaws,
-      env: { HOME: "/elsewhere", TMPDIR: "/elsewhere/tmp", TURBO_CACHE: "local:rw", SLOW_SHARD: "1/2" }
+      env: { HOME: "/elsewhere", TMPDIR: "/elsewhere/tmp", TURBO_CACHE: "local:rw", SLOW_SET: "first" }
     }
     const push = PushHost.make({
       run: HostRun.make({ runs: 2, file: O.some("/people/u/.cache/beep/host-runs/48213-k2j9x") }),
@@ -659,7 +763,7 @@ describe("a step's environment", () => {
     ).toEqual({
       HOME: "/clone/.scratch/preflight-home",
       TMPDIR: "/cache/beep/t/k3",
-      SLOW_SHARD: "1/2",
+      SLOW_SET: "first",
       BEEP_TURBO_CEILING: "10",
       BEEP_VITEST_CEILING: "1",
       BEEP_HOST_BUDGET: "/people/u/.config/beep/host-budget.json",
@@ -1096,13 +1200,17 @@ describe("the draft path", () => {
       ).toEqual([
         "CI documentation laws",
         "CI root laws",
-        "CI packages (CLI and catalog domain)",
+        "CI packages (CLI)",
+        "CI packages (catalog domain)",
         "CI CLI tests (second set)",
-        "CI packages (the app and the longest tests)",
+        "CI CLI tests (third set)",
+        "CI packages (the app)",
+        "CI packages (app companions and github-actions)",
         "CI packages (documentation site)",
         "CI packages (drivers)",
         "CI packages (heaviest modeling packages)",
         "CI packages (modeling packages)",
+        "CI packages (the data table and the config file reader)",
         "CI packages (other workspaces)"
       ])
     })
@@ -1239,20 +1347,28 @@ describe("the push's widths on this host's budget", () => {
         // Each of its two turbo runs: 10x1 each before, whatever ran beside it.
         ["CI root laws", "3x1", "2x1"],
         ["CI domain verification", "no turbo", "no turbo"],
-        ["CI packages (CLI and catalog domain)", "2x2", "2x2"],
+        ["CI packages (CLI)", "2x2", "2x2"],
+        ["CI packages (catalog domain)", "2x2", "2x2"],
         ["CI CLI tests (second set)", "2x1", "2x1"],
-        ["CI packages (the app and the longest tests)", "2x1", "2x1"],
+        ["CI CLI tests (third set)", "2x1", "2x1"],
+        ["CI packages (the app)", "2x2", "2x2"],
+        ["CI packages (app companions and github-actions)", "2x1", "2x1"],
         ["CI packages (documentation site)", "2x1", "2x1"],
         ["CI packages (drivers)", "2x1", "2x1"],
         ["CI packages (heaviest modeling packages)", "2x1", "2x1"],
         ["CI packages (modeling packages)", "2x1", "2x1"],
+        ["CI packages (the data table and the config file reader)", "2x1", "2x1"],
         ["CI packages (other workspaces)", "2x1", "2x1"],
         ["CI static reference", "no turbo", "no turbo"],
         ["CI kit and Result controls", "no turbo", "no turbo"],
         ["CI catalog web", "2x1", "2x1"],
-        ["CI slow tests (1/2)", "2x2", "2x2"],
-        ["CI slow tests (2/2)", "2x2", "2x2"],
+        ["CI slow tests (first)", "2x2", "2x2"],
+        ["CI slow tests (second)", "2x2", "2x2"],
+        ["CI slow tests (third)", "2x2", "2x2"],
+        ["CI slow tests (fourth)", "2x2", "2x2"],
         ["CI slow tests (other workspaces)", "2x2", "2x2"],
+        ["CI slow tests (CLI and access host)", "2x2", "2x2"],
+        ["CI slow tests (app-map attack)", "2x2", "2x2"],
         ["CI data grid", "no turbo", "no turbo"],
         ["CI two reviewers", "no turbo", "no turbo"],
         ["CI API reference", "no turbo", "no turbo"],
@@ -1264,6 +1380,7 @@ describe("the push's widths on this host's budget", () => {
         ["CI model proofs", "2x4", "2x2"],
         ["CI model search", "2x4", "2x2"],
         ["CI model fold", "2x4", "2x2"],
+        ["CI model fold (second set)", "2x4", "2x2"],
         ["CI model mutants", "2x2", "2x2"],
         ["CI vocabulary reasoner", "4x4", "3x2"],
         ["Fallow audit", "no turbo", "no turbo"],
@@ -1276,16 +1393,19 @@ describe("the push's widths on this host's budget", () => {
   )
 
   it.effect(
-    "runs only narrowed tasks in `prePushPlan` and omits `CI static reference` and `cli-tests-second` when excluded",
+    "runs only narrowed tasks in `prePushPlan` and omits `CI static reference` and the CLI's other test sets when excluded",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
       const lintIds: ReadonlyArray<(typeof partitions)[number]["id"]> = [
         "rest-longest",
+        "rest-catalog-domain",
         "rest-drivers",
         "rest-modeling-heavy",
         "rest-modeling",
         "rest-others",
+        "rest-short",
         "rest-docs",
         "rest-app",
+        "rest-app-companions",
         "laws-promises",
         "laws-ledgers",
         "laws-scratch",
@@ -1305,12 +1425,15 @@ describe("the push's widths on this host's budget", () => {
             tasks: A.contains(
               [
                 "rest-longest",
+                "rest-catalog-domain",
                 "rest-drivers",
                 "rest-modeling-heavy",
                 "rest-modeling",
                 "rest-others",
+                "rest-short",
                 "rest-docs",
                 "rest-app",
+                "rest-app-companions",
                 "web"
               ],
               partition
@@ -1348,6 +1471,7 @@ describe("the push's widths on this host's budget", () => {
       )
       const names = A.map(steps, (step) => step.name)
       expect(names).not.toContain("CI CLI tests (second set)")
+      expect(names).not.toContain("CI CLI tests (third set)")
       expect(names).not.toContain("CI static reference")
       const docsStep = A.findFirst(steps, (step) => step.name === "CI packages (documentation site)")
       expect(O.map(docsStep, (step) => checkedWords(step.args))).toEqual(

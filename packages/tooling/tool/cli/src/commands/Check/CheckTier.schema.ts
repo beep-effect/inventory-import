@@ -39,18 +39,21 @@ export const CheckTier = LiteralKit(["loop", "ci", "full"]).pipe(
      * ```
      */
     tierTasks: schema.match({
-      loop: (): ReadonlyArray<string> => ["check", "lint", "test", "test:second", "prove"],
+      loop: (): ReadonlyArray<string> => ["check", "lint", "test", "test:second", "test:third", "prove"],
       ci: (): ReadonlyArray<string> => ["check", "lint", "test", "build"],
       full: (): ReadonlyArray<string> => [
         "check",
         "lint",
         "test",
         "test:second",
+        "test:third",
         "prove",
         "verify",
         "fold",
+        "fold:second",
         "mutants:sample",
         "test:slow",
+        "test:slow:second",
         "test:live",
         "reason",
         "build"
@@ -99,7 +102,16 @@ export const RootRun = LiteralKit(["tests", "lint", "build"]).pipe(
      * @category getters
      */
     rootRunTasks: schema.match({
-      tests: (): ReadonlyArray<string> => ["test", "test:second", "prove", "verify", "test:slow", "test:live"],
+      tests: (): ReadonlyArray<string> => [
+        "test",
+        "test:second",
+        "test:third",
+        "prove",
+        "verify",
+        "test:slow",
+        "test:slow:second",
+        "test:live"
+      ],
       lint: (): ReadonlyArray<string> => ["lint", "@beep/repo-cli#cycles:check", "@beep/repo-cli#scratch-lint:check"],
       build: (): ReadonlyArray<string> => ["build"]
     })
@@ -119,19 +131,21 @@ export declare namespace RootRun {
 }
 
 /**
- * The tasks `check proofs` gives turbo: the models' proofs, Verify's search, the fold and a sample of the mutants, as
- * `bun run beep check proofs` ran them; with `--nightly`, the walks and every mutant too, nothing replayed, as
- * `bun run beep check proofs --nightly` ran them.
+ * The tasks `check proofs` gives turbo: the models' proofs, Verify's search, both sets of the fold and a sample of the
+ * mutants, as `bun run beep check proofs` ran them; with `--nightly`, the walks and every mutant too, nothing
+ * replayed, as `bun run beep check proofs --nightly` ran them.
  *
  * **Example** (Selecting the proof tasks for a short run)
  *
  * ```ts
  * import { proofsTasks } from "./CheckTier.schema.ts"
  *
- * proofsTasks(false) // => ["prove", "verify", "fold", "mutants:sample"]
+ * proofsTasks(false) // => ["prove", "verify", "fold", "fold:second", "mutants:sample"]
  * ```
  *
  * @category getters
  */
 export const proofsTasks = (nightly: boolean): ReadonlyArray<string> =>
-  nightly ? ["prove", "verify", "fold", "explore", "mutants", "--force"] : ["prove", "verify", "fold", "mutants:sample"]
+  nightly
+    ? ["prove", "verify", "fold", "fold:second", "explore", "mutants", "--force"]
+    : ["prove", "verify", "fold", "fold:second", "mutants:sample"]

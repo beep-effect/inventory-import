@@ -171,7 +171,7 @@ export const changedCheckPlan = (input: ChangedCheckInput): ChangedCheckPlan => 
   }
   const tests = A.flatMap(changed, (pkg) =>
     A.map(
-      A.filter(["test", "test:second", "prove"], (script) => A.contains(pkg.scripts, script)),
+      A.filter(["test", "test:second", "test:third", "prove"], (script) => A.contains(pkg.scripts, script)),
       (script) => `${pkg.name}#${script}`
     )
   )

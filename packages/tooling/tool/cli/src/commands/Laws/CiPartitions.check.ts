@@ -1,31 +1,32 @@
 /**
- * Every package task CI runs is held by exactly one partition of the partition table, and every partition's names
- * and profile rule exist.
+ * Every package task and browser journey CI runs is held by exactly one partition of the partition table, and every
+ * partition's names and profile rule exist.
  *
  * **Details**
  *
- * The law reads the workspaces and the laws, never the workflow. A unit of work is one workspace's task among the full
- * tier's (`CheckTier.tierTasks("full")`) that the workspace has a script for, each law of the root half as turbo runs
- * it (`lawTasks`), and the documentation half of the laws. Each is held once: by
- * one partition whole, or by partitions that run every part of it (`SLOW_SHARD`), each part once. A package added to
+ * The law reads the workspaces, the laws and the journey commands, never the workflow. A unit of work is one
+ * workspace's task among the full tier's (`CheckTier.tierTasks("full")`) that the workspace has a script for, each law
+ * of the root half as turbo runs it (`lawTasks`), the documentation half of the laws, and each browser journey command
+ * outside `localOnlyJourneys`. Each is held once: by
+ * one partition whole, or by partitions that run every set of it (`SLOW_SET`), each set once. A package added to
  * the repository lands in the partition whose selection takes every other one; a partition that names a workspace
- * the repository does not have or a law that is not one of its half, a profile rule that names one, or an id given
- * twice is refused too.
+ * the repository does not have, a law that is not one of its half or a journey command that does not exist, a profile
+ * rule that names one, or an id given twice is refused too.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { RepoError } from "../../Cli.errors.ts"
-import type { Repo } from "../../Repo.service.ts"
+import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { isDocLedgerTask } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
@@ -34,17 +35,18 @@ import { lawTasks } from "../Check/CheckLaws.command.ts"
 import type { ProfileJob, ProfilePackage } from "../Check/CheckProfile.schema.ts"
 import { JobRule, jobs } from "../Check/CheckProfile.schema.ts"
 import { CheckTier } from "../Check/CheckTier.schema.ts"
-import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
-import { PackageSelection, PartitionReach, PartitionWork } from "../Check/CiPartition.schema.ts"
+import type { Partition, PartitionExtra, PartitionId } from "../Check/CiPartition.schema.ts"
+import { PackageSelection, PartitionReach, PartitionWork, SlowSetName } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
-import { lawNamesOf, lawsHeldBy, partitionWorkspaces } from "../Check/CiPlan.rules.ts"
+import { journeysOf, lawNamesOf, lawsHeldBy, partitionExtrasFor, partitionWorkspaces } from "../Check/CiPlan.rules.ts"
 
 const named = (held: ReadonlyArray<string>): string =>
   A.isReadonlyArrayNonEmpty(held) ? A.join(held, ", ") : "no partition"
 
 const unit = S.NonEmptyString.pipe(
   S.annotateKey({
-    description: "The unit of work: a workspace's task or a root law as `<package>#<task>`, or the documentation laws"
+    description:
+      "The unit of work: a workspace's task or a root law as `<package>#<task>`, the documentation laws, or a browser journey as `journey:<Name>`"
   })
 )
 const partitionList = (description: string) => S.Array(S.String).pipe(S.annotateKey({ description }))
@@ -65,7 +67,9 @@ export const CiPartitionsFinding = S.TaggedUnion({
   Twice: { unit, held: partitionList("Every partition that holds it or a part of it") },
   UnknownName: {
     partition: S.String.pipe(S.annotateKey({ description: "The partition that names it" })),
-    name: S.String.pipe(S.annotateKey({ description: "The workspace or law name no workspace or law has" }))
+    name: S.String.pipe(
+      S.annotateKey({ description: "The workspace, law or browser journey name that does not exist" })
+    )
   },
   UnknownRule: {
     partition: S.String.pipe(S.annotateKey({ description: "The partition whose rule it is" })),
@@ -95,7 +99,7 @@ export const CiPartitionsFinding = S.TaggedUnion({
         err(`  ${name} is held more than once, by ${named(held)}. Leave it in one partition`),
       UnknownName: ({ partition, name }) =>
         err(
-          `  ${partition} names ${name}, which no workspace or law of its half is. Name a package as its package.json does, a law as turbo runs it`
+          `  ${partition} names ${name}, which no workspace, law of its half or browser journey command is. Name a package as its package.json does, a law as turbo runs it, or a journey as its command module does`
         ),
       UnknownRule: ({ partition, why }) => err(`  ${partition}'s profile rule does not exist: ${why}`),
       SameId: ({ partition }) => err(`  ${partition} is the id of more than one partition. Give each its own`)
@@ -280,12 +284,49 @@ export declare namespace CiPartitionsFinding {
     | SameId.Encoded
 }
 
-/** One partition's hold on a unit of work: the whole of it, or one part of so many. */
+/** One partition's hold on a unit of work: the whole of it, or one named set of it. */
 interface Holding {
   readonly unit: string
   readonly partition: PartitionId
-  readonly part: O.Option<{ readonly index: number; readonly count: number }>
+  readonly part: O.Option<SlowSetName>
 }
+
+/** Browser journey commands kept for local or manual verification and excluded from CI partition coverage. */
+const localOnlyJourneys: R.ReadonlyRecord<string, string> = {
+  ImportSample: "local sample-import verification run by hand or by the qa agent",
+  ItemEditor: "local item-editor verification run by hand or by the qa agent",
+  OfflineImportDraft: "local offline draft verification run by hand or by the qa agent",
+  TakeBack: "local take-back verification run by hand or by the qa agent",
+  TakeBackKept: "local take-back kept-rows verification run by hand or by the qa agent"
+}
+
+/** The browser journey command stem run by each partition extra, if any. */
+const extraJourneyName: R.ReadonlyRecord<PartitionExtra, O.Option<string>> = {
+  Ripgrep: O.none(),
+  StaticReference: O.none(),
+  StartupCpu: O.none(),
+  DataGrid: O.some("GridKeys"),
+  UiVerification: O.some("UiVerification"),
+  SystemChrome: O.none(),
+  JavaFromPin: O.none()
+}
+
+/** The browser journeys that extras run, by their command's stem. */
+const journeysOfExtras = (extras: ReadonlyArray<PartitionExtra>): ReadonlyArray<string> =>
+  A.getSomes(A.map(extras, (extra) => extraJourneyName[extra]))
+
+const extraJourneyHoldings = ({
+  partition,
+  extras
+}: {
+  readonly partition: Partition
+  readonly extras: ReadonlyArray<PartitionExtra>
+}): ReadonlyArray<Holding> =>
+  A.map(journeysOfExtras(extras), (name): Holding => ({
+    unit: `journey:${name}`,
+    partition: partition.id,
+    part: O.none()
+  }))
 
 /** The words the documentation half of the laws is held under. */
 const documentationUnit = "laws --shard documentation"
@@ -304,7 +345,7 @@ const holdingsOfTasks = (input: {
     )
   )
 
-const whole = () => () => O.none<{ readonly index: number; readonly count: number }>()
+const whole = () => () => O.none<SlowSetName>()
 
 /** Every unit of work a partition holds, among the workspaces and the laws given. */
 const holdingsOf =
@@ -316,23 +357,29 @@ const holdingsOf =
   (partition: Partition): ReadonlyArray<Holding> => {
     const { packages, laws, table } = input
     return PartitionWork.match({
-      Packages: ({ selection }) =>
-        holdingsOfTasks({
-          partition,
-          packages: partitionWorkspaces({ packages, selection }),
-          tasks: CheckTier.tierTasks("ci"),
-          part: whole
-        }),
-      Turbo: ({ tasks, selection, slowShard }) =>
-        holdingsOfTasks({
-          partition,
-          packages: partitionWorkspaces({ packages, selection }),
-          tasks,
-          part: (pkg) => (task) =>
-            O.filter(slowShard, (shard) => shard.package === pkg.name && shard.task === task).pipe(
-              O.map((shard) => ({ index: shard.index, count: shard.count }))
-            )
-        }),
+      Packages: ({ selection, extras }) =>
+        A.appendAll(
+          holdingsOfTasks({
+            partition,
+            packages: partitionWorkspaces({ packages, selection }),
+            tasks: CheckTier.tierTasks("ci"),
+            part: whole
+          }),
+          extraJourneyHoldings({ partition, extras })
+        ),
+      Turbo: ({ tasks, selection, slowSet, extras }) =>
+        A.appendAll(
+          holdingsOfTasks({
+            partition,
+            packages: partitionWorkspaces({ packages, selection }),
+            tasks,
+            part: (pkg) => (task) =>
+              O.filter(slowSet, (entry) => entry.package === pkg.name && entry.task === task).pipe(
+                O.map((entry) => entry.set)
+              )
+          }),
+          extraJourneyHoldings({ partition, extras })
+        ),
       Laws: ({ shard }) =>
         shard === "Documentation"
           ? A.of<Holding>({ unit: documentationUnit, partition: partition.id, part: O.none() })
@@ -341,15 +388,22 @@ const holdingsOf =
               partition: partition.id,
               part: O.none()
             })),
-      Journeys: () => A.empty<Holding>(),
+      Journeys: ({ journeys, extras }) =>
+        A.appendAll(
+          A.map(journeys, (journey): Holding => ({
+            unit: `journey:${journey}`,
+            partition: partition.id,
+            part: O.none()
+          })),
+          extraJourneyHoldings({ partition, extras })
+        ),
       Started: () => A.empty<Holding>()
     })(partition.work)
   }
 
-/** Whether the parts of a unit are each of one count, each index from 1 to it once. */
-const partsComplete = (parts: ReadonlyArray<{ readonly index: number; readonly count: number }>): boolean =>
-  A.every(parts, (part) => part.count === parts.length) &&
-  A.every(A.makeBy(parts.length, Num.increment), (index) => A.some(parts, (part) => part.index === index))
+/** Whether the named sets held for a unit cover every set name in `SlowSetName`. */
+const setsComplete = (parts: ReadonlyArray<SlowSetName>): boolean =>
+  A.every(SlowSetName.literals, (name) => A.contains(parts, name))
 
 /** What one unit of work's holds come to: nothing when it is held once, else the finding. */
 const verdict = (input: {
@@ -362,27 +416,25 @@ const verdict = (input: {
   const parts = A.flatMap(holdings, (holding) => O.toArray(holding.part))
   if (parts.length < holdings.length)
     return holdings.length === 1 ? O.none() : O.some(CiPartitionsFinding.cases.Twice.make({ unit: name, held }))
-  const indices = A.map(parts, (part) => part.index)
-  if (A.dedupe(indices).length < indices.length)
-    return O.some(CiPartitionsFinding.cases.Twice.make({ unit: name, held }))
-  return partsComplete(parts) ? O.none() : O.some(CiPartitionsFinding.cases.Missing.make({ unit: name, held }))
+  if (A.dedupe(parts).length < parts.length) return O.some(CiPartitionsFinding.cases.Twice.make({ unit: name, held }))
+  return setsComplete(parts) ? O.none() : O.some(CiPartitionsFinding.cases.Missing.make({ unit: name, held }))
 }
 
-/** The workspace names a partition gives, in its selection and its shard. */
+/** The workspace names a partition gives, in its selection and its slow set. */
 const namesOf = (partition: Partition): ReadonlyArray<string> => {
   const ofSelection = PackageSelection.match({
     All: () => A.empty<string>(),
     Named: ({ packages }) => packages,
-    Under: ({ except }) => except,
+    Under: ({ except, packages }) => A.appendAll(except, packages),
     AllBut: ({ packages }) => packages
   })
   return PartitionWork.match({
     Packages: ({ selection }) => ofSelection(selection),
-    Turbo: ({ selection, slowShard }) =>
+    Turbo: ({ selection, slowSet }) =>
       A.appendAll(
         ofSelection(selection),
-        slowShard.pipe(
-          O.map((shard) => shard.package),
+        slowSet.pipe(
+          O.map((entry) => entry.package),
           O.toArray
         )
       ),
@@ -392,15 +444,26 @@ const namesOf = (partition: Partition): ReadonlyArray<string> => {
   })(partition.work)
 }
 
-/** What is wrong with a partition's names and rule, among the workspace names and the root laws given. */
+/** The browser journey command stems referenced by a partition's journeys and extras. */
+const journeyNamesOf = (partition: Partition): ReadonlyArray<string> =>
+  A.appendAll(journeysOf(partition), journeysOfExtras(partitionExtrasFor({ partition, tasks: O.none() })))
+
+/** What is wrong with a partition's names and rule, among the workspace names, root laws, and journeys given. */
 const namingFindings =
-  (input: { readonly names: ReadonlyArray<string>; readonly rootLaws: ReadonlyArray<string> }) =>
+  (input: {
+    readonly names: ReadonlyArray<string>
+    readonly rootLaws: ReadonlyArray<string>
+    readonly journeys: ReadonlyArray<string>
+  }) =>
   (partition: Partition): ReadonlyArray<CiPartitionsFinding> => {
-    const { names, rootLaws } = input
+    const { names, rootLaws, journeys } = input
     const unknown = A.map(
       A.appendAll(
-        A.filter(namesOf(partition), (name) => !A.contains(names, name)),
-        A.filter(lawNamesOf(partition), (name) => !A.contains(rootLaws, name))
+        A.appendAll(
+          A.filter(namesOf(partition), (name) => !A.contains(names, name)),
+          A.filter(lawNamesOf(partition), (name) => !A.contains(rootLaws, name))
+        ),
+        A.filter(journeyNamesOf(partition), (name) => !A.contains(journeys, name))
       ),
       (name): CiPartitionsFinding => CiPartitionsFinding.cases.UnknownName.make({ partition: partition.id, name })
     )
@@ -445,10 +508,12 @@ const namingFindings =
 export const partitionFindings = (input: {
   readonly packages: ReadonlyArray<ProfilePackage>
   readonly laws: ReadonlyArray<string>
+  readonly journeys: ReadonlyArray<string>
   readonly table: ReadonlyArray<Partition>
 }): ReadonlyArray<CiPartitionsFinding> => {
-  const { packages, laws, table } = input
+  const { packages, laws, journeys, table } = input
   const rootLaws = A.filter(laws, (law) => !isDocLedgerTask(law))
+  const ciJourneys = A.filter(journeys, (name) => !R.has(localOnlyJourneys, name))
   const holdings = A.flatMap(table, holdingsOf({ packages, laws, table }))
   const units = [
     ...A.flatMap(packages, (pkg) =>
@@ -458,7 +523,8 @@ export const partitionFindings = (input: {
       )
     ),
     ...rootLaws,
-    documentationUnit
+    documentationUnit,
+    ...A.map(ciJourneys, (name) => `journey:${name}`)
   ]
   const coverage = A.flatMap(units, (name) =>
     O.toArray(verdict({ unit: name, holdings: A.filter(holdings, (holding) => holding.unit === name) }))
@@ -470,15 +536,17 @@ export const partitionFindings = (input: {
     ),
     (partition): CiPartitionsFinding => CiPartitionsFinding.cases.SameId.make({ partition })
   )
-  const naming = A.flatMap(table, namingFindings({ names: A.map(packages, (pkg) => pkg.name), rootLaws }))
+  const naming = A.flatMap(table, namingFindings({ names: A.map(packages, (pkg) => pkg.name), rootLaws, journeys }))
   const wrong = [...sameIds, ...naming, ...coverage]
   return A.isReadonlyArrayNonEmpty(wrong)
     ? A.prepend<CiPartitionsFinding, CiPartitionsFinding>(wrong, CiPartitionsFinding.cases.Refused.make({}))
     : A.of<CiPartitionsFinding>(CiPartitionsFinding.cases.Held.make({ partitions: table.length, units: units.length }))
 }
 
+const commandSuffix = ".command.ts"
+
 /**
- * Reads the workspaces and judges the partition table against them.
+ * Reads the workspaces, laws and browser journey commands and judges the partition table against them.
  *
  * @category programs
  */
@@ -487,7 +555,17 @@ export const ciPartitions = Effect.fn("CiPartitions.ciPartitions")(function* ():
   RepoError,
   Repo
 > {
+  const repo = yield* Repo
   const packages = yield* workspacePackages()
   const laws = yield* lawTasks()
-  return partitionFindings({ packages, laws, table: partitions })
+  const journeyDir = repo.join(repo.root, "apps/inventory/cli/src/commands/Journey")
+  const journeyEntries = yield* repo.entries(journeyDir)
+  const journeys = A.map(
+    A.filter(
+      journeyEntries,
+      (entry) => !entry.directory && Str.endsWith(commandSuffix)(entry.name) && entry.name !== "Journey.command.ts"
+    ),
+    (entry) => Str.slice(0, entry.name.length - commandSuffix.length)(entry.name)
+  )
+  return partitionFindings({ packages, laws, journeys, table: partitions })
 })

@@ -194,6 +194,7 @@
         "$TURBO_ROOT$/apps/**/package.json",
         "$TURBO_ROOT$/packages/**/package.json",
         "$TURBO_ROOT$/scratchpad/package.json",
+        "$TURBO_ROOT$/apps/inventory/cli/src/commands/Journey/*.command.ts",
         "src/**",
         "!$TURBO_ROOT$/**/node_modules/**"
       ],
@@ -1861,7 +1862,7 @@
       ],
       "outputs": []
     },
-    // This package's fast tests, the first of their two sets (vitest.config.ts): they read the compiler and lint
+    // This package's fast tests, the first of their three sets (vitest.config.ts): they read the compiler and lint
     // profiles, manifests and sources below besides its own files.
     "test": {
       "inputs": [
@@ -1998,6 +1999,66 @@
         "$TURBO_ROOT$/packages/access/domain/tsconfig.json",
         "$TURBO_ROOT$/packages/access/domain/src/AccessState.memory.ts",
         "$TURBO_ROOT$/packages/access/domain/src/internal/peopleAudit.ts"
+      ]
+    },
+    // The third set of this package's fast tests (vitest.config.ts), over the inputs of the first two, and what its own
+    // tests read besides: the root's lint configuration, the generated one of the catalog's domain, and the names of the
+    // catalog screens' state files.
+    "test:third": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/.github/workflows/**",
+        "$TURBO_ROOT$/packages/infra/src/Inventory.stack.ts",
+        "$TURBO_ROOT$/packages/infra/src/GitHub.stack.ts",
+        "$TURBO_ROOT$/packages/infra/src/AuthTrialWorkflow.stack.ts",
+        "$TURBO_ROOT$/apps/model/src/ModelWorker.main.ts",
+        "$TURBO_ROOT$/apps/model/src/ModelRuntime.host.ts",
+        "$TURBO_ROOT$/apps/model/src/BackfillWait.data.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/app-map/test/SignInBrowser.slow.test.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/app-map/test/fixtures/WallClock.fixture.ts",
+        "$TURBO_ROOT$/apps/inventory/cli/src/**",
+        "$TURBO_ROOT$/packages/ontology/src/**",
+        "$TURBO_ROOT$/turbo.json",
+        "$TURBO_ROOT$/apps/*/turbo.json",
+        "$TURBO_ROOT$/packages/**/turbo.json",
+        "$TURBO_ROOT$/.oxlintrc.deprecated-apis.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.misused-spread.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.typed-lint.jsonc",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/node_modules/*/package.json",
+        "$TURBO_ROOT$/node_modules/@*/*/package.json",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/.oxlintrc.fast-refresh.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.promises.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.sort-imports.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.atoms.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.effect-fixes.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.type-imports.jsonc",
+        "$TURBO_ROOT$/.oxfmtrc.json",
+        "$TURBO_ROOT$/oxfmt.scratchpad.config.ts",
+        "$TURBO_ROOT$/.mcp.json",
+        "$TURBO_ROOT$/opencode.jsonc",
+        "$TURBO_ROOT$/packages/foundation/ui-system/form/.oxlintrc.json",
+        "$TURBO_ROOT$/packages/review/.oxlintrc.json",
+        "$TURBO_ROOT$/apps/**/package.json",
+        "$TURBO_ROOT$/packages/**/package.json",
+        "$TURBO_ROOT$/apps/**/vitest*.config.ts",
+        "$TURBO_ROOT$/packages/**/vitest*.config.ts",
+        "$TURBO_ROOT$/.claude/settings.json",
+        "$TURBO_ROOT$/packages/foundation/ui-system/ui/src/PageHeader.component.tsx",
+        "$TURBO_ROOT$/packages/access/web/src/People/AddPerson.component.tsx",
+        "$TURBO_ROOT$/packages/review/src/Region/ReviewRegion.component.tsx",
+        "$TURBO_ROOT$/packages/foundation/ui-system/ui/src/Views.component.tsx",
+        "$TURBO_ROOT$/packages/catalog/web/src/Notices/**",
+        "$TURBO_ROOT$/packages/catalog/web/src/Upload/Upload.atoms.ts",
+        "$TURBO_ROOT$/packages/catalog/web/src/Upload/UploadStep.screen.tsx",
+        "$TURBO_ROOT$/packages/catalog/web/src/Items/ItemEditor.atoms.ts",
+        "$TURBO_ROOT$/.agents/skills/schema-first-development/references/schema-index/**",
+        "$TURBO_ROOT$/.agents/skills/effect-first-development/references/module-index/**",
+        "$TURBO_ROOT$/.oxlintrc.json",
+        "$TURBO_ROOT$/packages/catalog/domain/.oxlintrc.json",
+        "$TURBO_ROOT$/packages/catalog/web/src/**/*.state.ts"
       ]
     },
     // No `throw` statement is written (`beep laws throw`), read as `try:check` reads: every code file git would

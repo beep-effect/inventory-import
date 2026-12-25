@@ -1,18 +1,13 @@
 /**
- * Checks the two-person review fold when a step names only the rows it actually changed.
+ * Checks the two-person review fold when a step names only the rows it actually changed, over the even half of the cases.
  *
  * @packageDocumentation
  */
 
 import { expect, it } from "@effect/vitest"
-import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
 
-import type { StoryFailure } from "@alchemy.run/domain/Story"
-
-import { sample } from "../support/files.ts"
-import { Picks, Presses, RUNS, SEED, addUp, nothingYet, twoPeopleTally, walk } from "../support/reviewModelFold.ts"
-import { stage } from "../support/stage.ts"
+import { Picks, Presses, RUNS, SEED } from "../support/reviewModelFold.ts"
+import { halfCases, halfWalker, twoPeopleHalves } from "../support/reviewModelFoldHalves.ts"
 
 /*
  * Under the reference's touching "Named", a press that writes a row without changing it still names the row, so a
@@ -24,32 +19,18 @@ import { stage } from "../support/stage.ts"
  * failed at run 169, a group's typed value kept past its undo by a covered row's no-change act, as in C2. Now the
  * model records nothing for such a press, and the hand-written C2 test shows both translations agreeing on it. These
  * runs reach it too: two covered rows' no-change presses sent with every row `act` wrote (`noChangeCovered`), each
- * answered with nothing recorded, and the fold agreed with `act` after them. 25 runs.
+ * answered with nothing recorded, and the fold agreed with `act` after them.
  */
-let changedRuns = 0
-let changedTally = nothingYet
+const cases = halfWalker({ half: "Even", people: "Two", touching: "Changed" })
 
 it.effect.prop(
-  "two people, some presses from a screen that is behind, a step naming a row only when it changed it: where `act` has an answer the fold is what it holds",
+  "two people, some presses from a screen that is behind, a step naming a row only when it changed it: where `act` has an answer the fold is what it holds (the even cases)",
   { picks: Picks, presses: Presses },
-  Effect.fnUntraced(function* ({ picks, presses }): Effect.fn.Return<void, StoryFailure> {
-    const table = yield* stage(sample("items_messy.csv"))
-    const walked = yield* walk(table, { picks: A.take(picks, presses), people: "Two", touching: "Changed" })
-    changedRuns += 1
-    changedTally = addUp(changedTally, walked)
-    expect(walked.apart).toEqual([])
-  }),
+  cases.property,
   { arbitrary: { runs: RUNS, seed: SEED }, timeout: 600_000 }
 )
 
-it("two people, a step naming a row only when it changed it: compared presses, no-answer presses and refusals", () => {
-  expect(changedRuns).toBe(RUNS)
-  // The same sequences as the other two-person property, so the same presses; at
-  // this seed the two references also meet the same presses with an answer (1,578) and without one (21), and every
-  // other tally is the same: the one that file holds its own runs to.
-  const { compared, noAnswer, ...rest } = changedTally
-  const { compared: twoCompared, noAnswer: twoNoAnswer, ...twoRest } = twoPeopleTally
-  expect([compared, noAnswer]).toEqual([1578, 21])
-  expect([twoCompared, twoNoAnswer]).toEqual([1578, 21])
-  expect(rest).toEqual(twoRest)
+it("two people, a step naming a row only when it changed it: compared presses, no-answer presses and refusals (the even cases)", () => {
+  // Offered every case and walked its own, so with the other half every case is walked.
+  expect(cases.report()).toEqual({ offered: RUNS, ...halfCases.Even, tally: twoPeopleHalves.Even })
 })

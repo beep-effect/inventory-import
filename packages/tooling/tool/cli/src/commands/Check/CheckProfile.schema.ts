@@ -417,7 +417,8 @@ export declare namespace ProfileJob {
  *
  * Each workspace and root check belongs to one of these kinds: package `lint`, formatter `format`, type-checking
  * `types`, fast and slow `test` suites, production `build`, model `proof` (`prove`, `verify`, `fold`,
- * `mutants:sample`), root `laws`, `fallow` checks (`audit`, `similar-code-review`), and `preview` deploys.
+ * `fold:second`, `mutants:sample`), root `laws`, `fallow` checks (`audit`, `similar-code-review`), and `preview`
+ * deploys.
  *
  * @see {@link TaskKind.Encoded} for the input alternatives including `"Lint"` and `"Format"`
  * @category models
@@ -501,7 +502,7 @@ export const rootSettings: ReadonlyArray<RootSetting> = [
   setting({
     path: ".oxlintrc.json",
     kinds: ["Lint", "Laws"],
-    why: "base oxlint configuration read by package lint and root laws"
+    why: "base oxlint configuration read by package lint, root laws and CLI tests"
   }),
   setting({
     path: ".oxlintrc.web.jsonc",
@@ -709,12 +710,15 @@ const rootTaskKindsMap: R.ReadonlyRecord<string, ReadonlyArray<TaskKind>> = {
   check: ["Types"],
   test: ["Test"],
   "test:second": ["Test"],
+  "test:third": ["Test"],
   "test:slow": ["Test"],
+  "test:slow:second": ["Test"],
   "test:live": ["Test"],
   build: ["Build"],
   prove: ["Proof"],
   verify: ["Proof"],
   fold: ["Proof"],
+  "fold:second": ["Proof"],
   "mutants:sample": ["Proof"],
   mutants: ["Proof"],
   "encoded:write": ["Types", "Test", "Build"],
@@ -749,12 +753,12 @@ export const jobTaskKinds: R.ReadonlyRecord<ProfileJob, ReadonlyArray<TaskKind>>
 }
 
 const jobTouchTasks: R.ReadonlyRecord<ProfileJob, ReadonlyArray<string>> = {
-  rest: ["check", "lint", "test", "test:second", "build"],
+  rest: ["check", "lint", "test", "test:second", "test:third", "build"],
   web: ["check", "lint", "test"],
-  slow: ["test:slow", "test:live"],
+  slow: ["test:slow", "test:slow:second", "test:live"],
   prove: ["prove"],
   verify: ["verify"],
-  fold: ["fold", "mutants:sample"],
+  fold: ["fold", "fold:second", "mutants:sample"],
   reason: ["reason"],
   "two-reviewers": ["build"],
   preview: ["build"],
@@ -1356,10 +1360,10 @@ export const jobs: R.ReadonlyRecord<ProfileJob, JobRule> = {
   rest: JobRule.cases.RootLaws.make({}),
   fallow: JobRule.cases.EveryCodeChange.make({}),
   web: named("@inventory/catalog-web"),
-  slow: running("test:slow", "test:live"),
+  slow: running("test:slow", "test:slow:second", "test:live"),
   prove: running("prove"),
   verify: running("verify"),
-  fold: running("fold", "mutants:sample"),
+  fold: running("fold", "fold:second", "mutants:sample"),
   reason: running("reason"),
   "two-reviewers": named(
     "@inventory/app",

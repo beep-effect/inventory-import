@@ -1,6 +1,6 @@
 /**
  * The local execution of the pull request workflow jobs. Every step is selected by the same plan as Actions
- * (`ci plan`, from the partition table), and each step's workspace filters and slow-test halves are read from that
+ * (`ci plan`, from the partition table), and each step's workspace filters and slow-test sets are read from that
  * table. Workflow fingerprints make a change in the hosted plan an explicit review of this projection.
  * @packageDocumentation
  */
@@ -27,7 +27,7 @@ import { recordVariable, recordedByVariable } from "../Check/CheckRecord.schema.
 import { CurrentRecording } from "../Check/CheckRecorder.service.ts"
 import { CheckTier } from "../Check/CheckTier.schema.ts"
 import type { PartitionId } from "../Check/CiPartition.schema.ts"
-import { CiPlan, PartitionWork } from "../Check/CiPartition.schema.ts"
+import { CiPlan, PartitionWork, SlowSetName } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
 import {
   allocates,
@@ -65,7 +65,7 @@ const beep = (...args: ReadonlyArray<string>) => ["run", "--silent", "beep", ...
 // Every turbo step goes through the check's runner, which counts it among the host's runs and gives it its widths.
 const checked = (args: ReadonlyArray<string>) => beep("check", "run", "--", "turbo", "run", ...args)
 const packageOptions = ["--summarize", "--continue"]
-// CI's halves start in separate checkouts. Reusing Vitest's timings here would reorder the second half.
+// CI's sets start in separate checkouts. Reusing Vitest's timings here would reorder every set after the first.
 const slowOptions = [...packageOptions, "--", "--no-cache"]
 // A step's widths are ceilings, which the host's budget and the runs beside the push may lower and never raise.
 const lawsWidth = Ceilings.make({ turbo: 10, vitest: O.some(1) })
@@ -276,32 +276,54 @@ const filtersOf = Effect.fn("PrePush.filters")(function* (
   return packageFilters(selection.value)
 })
 
-/** A partition's `SLOW_SHARD`, `<index>/<count>`, as the table gives it to CI's job. */
-const slowShardOf = Effect.fn("PrePush.slowShard")(function* (
-  partition: PartitionId
-): Effect.fn.Return<string, RepoError> {
-  const shard = partitionOf({ table: partitions, partition }).pipe(
-    O.flatMap((found) => (PartitionWork.guards.Turbo(found.work) ? found.work.slowShard : O.none()))
+/** The partitions that run the app's slow tests, one for each set of its files, in the sets' order. */
+const slowSetPartitions: ReadonlyArray<PartitionId> = A.getSomes(
+  A.map(SlowSetName.literals, (set) =>
+    A.findFirst(
+      partitions,
+      ({ work }) => PartitionWork.guards.Turbo(work) && O.exists(work.slowSet, (entry) => entry.set === set)
+    ).pipe(O.map(({ id }) => id))
   )
-  if (O.isNone(shard))
-    return yield* RepoError.make({ path: partition, message: "The partition table gives this partition no SLOW_SHARD" })
-  return `${shard.value.index}/${shard.value.count}`
+)
+
+/** Every partition that runs slow tests: the app's sets, and the other workspaces' beside them. */
+const slowPartitions: ReadonlyArray<PartitionId> = [
+  ...slowSetPartitions,
+  "slow-grid",
+  "slow-cli-access",
+  "slow-app-map-attack"
+]
+
+/** The step of one set of the app's slow tests: its workspaces and its `SLOW_SET`, as the table gives CI's job both. */
+const slowSetStep = Effect.fn("PrePush.slowSetStep")(function* (
+  partition: PartitionId
+): Effect.fn.Return<PrePushStep, RepoError> {
+  const filters = yield* filtersOf(partition)
+  const slowSet = partitionOf({ table: partitions, partition }).pipe(
+    O.flatMap((found) => (PartitionWork.guards.Turbo(found.work) ? found.work.slowSet : O.none()))
+  )
+  if (O.isNone(slowSet))
+    return yield* RepoError.make({ path: partition, message: "The partition table gives this partition no SLOW_SET" })
+  const { set } = slowSet.value
+  return {
+    name: `CI slow tests (${set})`,
+    args: checked(["test:slow", ...filters, ...slowOptions]),
+    env: R.singleton("SLOW_SET", set),
+    ceilings: twoWorkers
+  }
 })
 
 /** The tasks `web` runs when the plan carries no narrowed list for it. */
 const defaultWebTasks: ReadonlyArray<string> = ["check", "lint", "test"]
 
+/** The sets of the CLI's fast tests that have a partition of their own; the first runs with the CLI's other checks. */
+const cliTestSets: ReadonlyArray<PartitionId> = ["cli-tests-second", "cli-tests-third"]
+
 /** The package and follow-up partitions grouped into the non-document step block. */
-const restPartitions: ReadonlyArray<PartitionId> = [
-  "rest-longest",
-  "rest-drivers",
-  "rest-modeling-heavy",
-  "rest-modeling",
-  "rest-others",
-  "rest-docs",
-  "rest-app",
-  "cli-tests-second"
-]
+const restPartitions: ReadonlyArray<PartitionId> = A.map(
+  A.filter(partitions, ({ id, work }) => PartitionWork.guards.Packages(work) || A.contains(cliTestSets, id)),
+  ({ id }) => id
+)
 
 /** The tasks allocated to a partition in `plan`, when the plan carried a narrowed task list for it. */
 const partitionTasksOf = (input: {
@@ -324,7 +346,7 @@ const packageStepArgs = (input: {
     onSome: (tasks) => checked([...tasks, ...input.filters, ...packageOptions])
   })
 
-/** The non-document `rest-*`, `cli-tests-second`, and static-reference steps selected by `plan`. */
+/** The non-document `rest-*`, CLI test set, and static-reference steps selected by `plan`. */
 const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
   plan: CiPlan
 ): Effect.fn.Return<ReadonlyArray<PrePushStep>, RepoError> {
@@ -339,12 +361,34 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
       {
         name: input.name,
         args: packageStepArgs({ plan, partition: input.partition, filters }),
-        ceilings: input.partition === "rest-longest" ? twoWorkers : oneWorker,
+        ceilings:
+          input.partition === "rest-longest" ||
+          input.partition === "rest-catalog-domain" ||
+          input.partition === "rest-app"
+            ? twoWorkers
+            : oneWorker,
         draftable: true
       }
     ] as const
   })
-  const cliSecondFilters = yield* filtersOf("cli-tests-second")
+  // A plan that runs every task of the CLI's checks takes the whole of its tests with them.
+  const runsWholeCli = runs("rest-longest") && O.isNone(partitionTasksOf({ plan, partition: "rest-longest" }))
+  const cliSetStep = Effect.fn("PrePush.cliSetStep")(function* (input: {
+    readonly partition: PartitionId
+    readonly task: string
+    readonly name: string
+  }): Effect.fn.Return<readonly [boolean, PrePushStep], RepoError> {
+    const filters = yield* filtersOf(input.partition)
+    return [
+      runsWholeCli || runs(input.partition),
+      {
+        name: input.name,
+        args: checked([input.task, ...filters, ...packageOptions]),
+        ceilings: oneWorker,
+        draftable: true
+      }
+    ] as const
+  })
   const runsAppTests = O.match(partitionTasksOf({ plan, partition: "rest-app" }), {
     onNone: () => true,
     onSome: (tasks) => A.contains(tasks, "test")
@@ -353,25 +397,21 @@ const restPackageSteps = Effect.fn("PrePush.restSteps")(function* (
     onNone: () => true,
     onSome: (tasks) => A.contains(tasks, "build")
   })
-  const runsCliSecond =
-    runs("cli-tests-second") ||
-    (runs("rest-longest") && O.isNone(partitionTasksOf({ plan, partition: "rest-longest" })))
   const entries: ReadonlyArray<readonly [boolean, PrePushStep]> = [
-    yield* packageStep({ partition: "rest-longest", name: "CI packages (CLI and catalog domain)" }),
-    [
-      runsCliSecond,
-      {
-        name: "CI CLI tests (second set)",
-        args: checked(["test:second", ...cliSecondFilters, ...packageOptions]),
-        ceilings: oneWorker,
-        draftable: true
-      }
-    ],
-    yield* packageStep({ partition: "rest-app", name: "CI packages (the app and the longest tests)" }),
+    yield* packageStep({ partition: "rest-longest", name: "CI packages (CLI)" }),
+    yield* packageStep({ partition: "rest-catalog-domain", name: "CI packages (catalog domain)" }),
+    yield* cliSetStep({ partition: "cli-tests-second", task: "test:second", name: "CI CLI tests (second set)" }),
+    yield* cliSetStep({ partition: "cli-tests-third", task: "test:third", name: "CI CLI tests (third set)" }),
+    yield* packageStep({ partition: "rest-app", name: "CI packages (the app)" }),
+    yield* packageStep({
+      partition: "rest-app-companions",
+      name: "CI packages (app companions and github-actions)"
+    }),
     yield* packageStep({ partition: "rest-docs", name: "CI packages (documentation site)" }),
     yield* packageStep({ partition: "rest-drivers", name: "CI packages (drivers)" }),
     yield* packageStep({ partition: "rest-modeling-heavy", name: "CI packages (heaviest modeling packages)" }),
     yield* packageStep({ partition: "rest-modeling", name: "CI packages (modeling packages)" }),
+    yield* packageStep({ partition: "rest-short", name: "CI packages (the data table and the config file reader)" }),
     yield* packageStep({ partition: "rest-others", name: "CI packages (other workspaces)" }),
     [
       runs("rest-docs") && runsDocsBuild,
@@ -433,28 +473,27 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const selected = {
     documents: documentsOnlyFor({ plan, partition: "rest-longest" }),
     web: runs("web"),
-    slow: A.some(["slow-grid", "slow-others", "slow-app-first"] as const, runs),
-    reviewers: runs("two-reviewers"),
+    slow: A.some(slowPartitions, runs),
+    reviewers: A.some(["two-reviewers", "journeys-second", "journeys-third"] as const, runs),
     prove: runs("prove"),
-    verify: runs("verify"),
-    fold: A.some(["fold", "mutants"] as const, runs),
+    verify: A.some(["verify", "verify-others"] as const, runs),
+    fold: A.some(["fold", "fold-second", "mutants", "mutants-catalog"] as const, runs),
     reason: runs("reason"),
     fallow: A.some(["fallow-audit", "similar-code-review"] as const, runs),
     preview: runs("preview")
   }
   const remaining = A.filter(CheckTier.tierTasks("loop"), (task) => {
     if (task === "prove") return !selected.prove
-    return selected.documents || !A.contains(["check", "lint", "test", "test:second"], task)
+    return selected.documents || !A.contains(["check", "lint", "test", "test:second", "test:third"], task)
   })
   const rest = !selected.documents && A.some(restPartitions, runs)
   const web = selected.web
   const restSteps = yield* restPackageSteps(plan)
   const webFilters = yield* filtersOf("web")
-  const firstHalfFilters = yield* filtersOf("slow-app-first")
-  const secondHalfFilters = yield* filtersOf("slow-others")
+  const slowSetSteps = yield* Effect.forEach(slowSetPartitions, slowSetStep, { concurrency: 1 })
   const slowOthersFilters = yield* filtersOf("slow-grid")
-  const firstHalf = yield* slowShardOf("slow-app-first")
-  const secondHalf = yield* slowShardOf("slow-others")
+  const slowCliAccessFilters = yield* filtersOf("slow-cli-access")
+  const slowAppMapAttackFilters = yield* filtersOf("slow-app-map-attack")
   const groups: ReadonlyArray<readonly [boolean, ReadonlyArray<PrePushStep>]> = [
     [true, first],
     [true, [{ name: "CI domain verification", args: beep("check", "verification", "--base", base) }]],
@@ -472,21 +511,20 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     [
       selected.slow,
       [
-        {
-          name: `CI slow tests (${firstHalf})`,
-          args: checked(["test:slow", ...firstHalfFilters, ...slowOptions]),
-          env: R.singleton("SLOW_SHARD", firstHalf),
-          ceilings: twoWorkers
-        },
-        {
-          name: `CI slow tests (${secondHalf})`,
-          args: checked(["test:slow", ...secondHalfFilters, ...slowOptions]),
-          env: R.singleton("SLOW_SHARD", secondHalf),
-          ceilings: twoWorkers
-        },
+        ...slowSetSteps,
         {
           name: "CI slow tests (other workspaces)",
           args: checked(["test:slow", ...slowOthersFilters, ...slowOptions]),
+          ceilings: twoWorkers
+        },
+        {
+          name: "CI slow tests (CLI and access host)",
+          args: checked(["test:slow", ...slowCliAccessFilters, ...slowOptions]),
+          ceilings: twoWorkers
+        },
+        {
+          name: "CI slow tests (app-map attack)",
+          args: checked(["test:slow:second", ...slowAppMapAttackFilters, ...slowOptions]),
           ceilings: twoWorkers
         },
         { name: "CI data grid", args: ["run", "--cwd", "apps/inventory", "grid:keys"] }
@@ -512,6 +550,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
       selected.fold,
       [
         { name: "CI model fold", args: checked(["fold", "--summarize"]), ceilings: twoTasks },
+        { name: "CI model fold (second set)", args: checked(["fold:second", "--summarize"]), ceilings: twoTasks },
         { name: "CI model mutants", args: checked(["mutants:sample", "--summarize"]), ceilings: twoWorkers }
       ]
     ],

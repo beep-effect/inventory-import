@@ -293,16 +293,35 @@ export const runsByPull = (input: {
   )
 }
 
-/** The partitions a job's name holds: a matrix row names its partitions joined by " + ". */
-const partitionsNamed = (input: { readonly name: string; readonly table: ReadonlyArray<Partition> }) =>
-  A.map(Str.split(" + ")(bareJobName(input.name)), (part) =>
-    A.findFirst(
-      input.table,
-      (partition) =>
-        partition.name === part ||
-        A.some(previousPartitionNames, (previous) => previous.id === partition.id && previous.name === part)
+/** The partitions that answer for a job an earlier layout of the table named. */
+type Heirs = (previous: (typeof previousPartitionNames)[number]) => ReadonlyArray<PartitionId>
+
+/** The partition whose runner settings and times artifact the earlier job's are read as. */
+const primaryHeir: Heirs = (previous) => [previous.id]
+
+/** Every partition the earlier job's work went to. */
+const everyHeir: Heirs = (previous) => previous.ids
+
+/**
+ * The partitions each part of a job's name holds: a matrix row names its partitions joined by " + ". A part is a
+ * partition of the table by its name, or an earlier job's name, answered by its heirs.
+ */
+const partitionsNamed = (input: {
+  readonly name: string
+  readonly table: ReadonlyArray<Partition>
+  readonly heirs: Heirs
+}): ReadonlyArray<O.Option<A.NonEmptyReadonlyArray<Partition>>> =>
+  A.map(Str.split(" + ")(bareJobName(input.name)), (part) => {
+    const ids = A.findFirst(previousPartitionNames, (previous) => previous.name === part).pipe(
+      O.map(input.heirs),
+      O.getOrElse(A.empty<PartitionId>)
     )
-  )
+    const current = A.filter(input.table, (partition) => partition.name === part)
+    const held = A.isReadonlyArrayNonEmpty(current)
+      ? current
+      : A.filter(input.table, (partition) => A.contains(ids, partition.id))
+    return A.isReadonlyArrayNonEmpty(held) ? O.some(held) : O.none()
+  })
 
 /**
  * What a job is to a change: the planning job, a required gate, or by the partitions its name holds, reached when the
@@ -318,9 +337,9 @@ export const jobVerdict = (input: {
   const bare = bareJobName(input.name)
   if (bare === planningJob) return JobVerdict.Enum.Planning
   if (A.contains(requiredNames, bare)) return JobVerdict.Enum.Gate
-  const named = partitionsNamed(input)
+  const named = partitionsNamed({ name: input.name, table: input.table, heirs: everyHeir })
   if (!A.every(named, O.isSome)) return JobVerdict.Enum.Unmapped
-  return A.some(A.getSomes(named), (partition) => A.contains(input.allocated, partition.id))
+  return A.some(A.flatten(A.getSomes(named)), (partition) => A.contains(input.allocated, partition.id))
     ? JobVerdict.Enum.Reached
     : JobVerdict.Enum.NotReached
 }
@@ -336,9 +355,9 @@ export const timesArtifactOf = (input: {
   readonly name: string
   readonly table: ReadonlyArray<Partition>
 }): O.Option<string> => {
-  const named = partitionsNamed(input)
+  const named = partitionsNamed({ name: input.name, table: input.table, heirs: primaryHeir })
   if (!A.every(named, O.isSome)) return O.none()
-  const members = A.getSomes(named)
+  const members = A.flatten(A.getSomes(named))
   const kept = A.flatMap(members, (partition) => O.toArray(partition.runner.times))
   if (!A.isReadonlyArrayNonEmpty(kept)) return O.none()
   return kept.length === 1
@@ -363,7 +382,10 @@ export const forcedJob = (input: {
   readonly table: ReadonlyArray<Partition>
 }): boolean =>
   input.event === CiEvent.Enum.merge_group &&
-  A.some(A.getSomes(partitionsNamed(input)), (partition) => partition.runner.forced)
+  A.some(
+    A.flatten(A.getSomes(partitionsNamed({ name: input.name, table: input.table, heirs: primaryHeir }))),
+    (partition) => partition.runner.forced
+  )
 
 /**
  * The partitions the plan allocates for a pull request's change, asked as a pull request is, over the workspaces and

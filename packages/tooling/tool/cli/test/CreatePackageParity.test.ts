@@ -95,7 +95,10 @@ const cases: ReadonlyArray<Case> = [
     sibling: "packages/catalog/web",
     siblingFiles: {},
     shellFiles: {},
-    siblingKeys: { "scripts.fold": "the review region's long property: the catalog's alone" }
+    siblingKeys: {
+      "scripts.fold": "the review region's long property: the catalog's alone",
+      "scripts.fold:second": "the second set of that property's files"
+    }
   },
   {
     label: "drivers",
@@ -169,8 +172,9 @@ const cases: ReadonlyArray<Case> = [
     siblingKeys: {
       bin: "the `beep` command",
       "scripts.doc-workspace-inputs": "the CLI computes the shared documentation fingerprint once for all packages",
-      "scripts.test:second": "the CLI's fast tests are cut into two sets for their time: a new package's fit in one",
-      "scripts.test:slow": "comes with the first slow test"
+      "scripts.test:second": "the CLI's fast tests are cut into three sets for their time: a new package's fit in one",
+      "scripts.test:slow": "comes with the first slow test",
+      "scripts.test:third": "the third of those sets"
     }
   },
   {

@@ -208,7 +208,7 @@ const graph = [
   pkg("@inventory/review", "packages/review", { dependencies: ["@beep/types"] }),
   pkg("@inventory/catalog-web", "packages/catalog/web", {
     dependencies: ["@inventory/review"],
-    scripts: ["test", "fold"]
+    scripts: ["test", "fold", "fold:second"]
   }),
   pkg("@inventory/catalog-domain", "packages/catalog/domain", {
     dependencies: ["@beep/types"],
@@ -353,6 +353,20 @@ describe("the profile of a change", () => {
     expect(profile("fold", ["packages/review/src/A.ts"]).run).toBe(true)
     expect(profile("web", ["packages/review/src/A.ts"]).run).toBe(true)
     expect(profile("slow", ["packages/tooling/tool/cli/src/A.ts"]).run).toBe(true)
+  })
+  it("on code, the fold's job runs for a workspace that has either set of the fold's files", () => {
+    for (const script of ["fold", "fold:second"]) {
+      const answer = changeProfile(
+        ProfileInput.make({
+          job: "fold",
+          base: "1234567890abcdef",
+          packages: [pkg("@inventory/catalog-web", "packages/catalog/web", { scripts: [script] })],
+          taskReads: [],
+          changedFiles: ["packages/catalog/web/src/A.ts"]
+        })
+      )
+      expect(answer.run, script).toBe(true)
+    }
   })
   it("on code, a job skips a change its subjects do not reach, and says how far it looked", () => {
     const answer = profile("prove", ["packages/review/src/A.ts", "docs/ui.md"])
@@ -769,10 +783,12 @@ layer(here)("on this repository", (it) => {
       const without = ({ step, instead = "false" }: { readonly step: string; readonly instead?: string }) =>
         A.map(uncoveredPartitions({ workflow: Str.replaceAll(step, instead)(text), partitions }), (part) => part.id)
       expect(without({ step: "contains(matrix.extras, 'Ripgrep')" })).toEqual(["cli-tests-second"])
-      expect(without({ step: "contains(matrix.journeys, 'Username')" })).toEqual(["journeys-second"])
+      expect(without({ step: "contains(matrix.extras, 'DataGrid')" })).toEqual(["slow-grid"])
+      expect(without({ step: "contains(matrix.extras, 'SystemChrome')" })).toEqual(["slow-app-map-attack"])
+      expect(without({ step: "contains(matrix.journeys, 'Username')" })).toEqual(["two-reviewers"])
       // A step turned on by one journey that runs another does not cover it.
       expect(without({ step: "beep app journey username", instead: "beep app journey import-series" })).toEqual([
-        "journeys-second"
+        "two-reviewers"
       ])
       const turbo = A.filter(
         [...partitionsOf("parts"), ...partitionsOf("model")],
@@ -969,12 +985,15 @@ const fakePlan = (documents: boolean) =>
     : planLine({
         allocated: [
           "rest-longest",
+          "rest-catalog-domain",
           "rest-drivers",
           "rest-modeling-heavy",
           "rest-modeling",
           "rest-others",
+          "rest-short",
           "rest-docs",
           "rest-app",
+          "rest-app-companions",
           "laws-promises",
           "laws-ledgers",
           "laws-scratch",

@@ -117,11 +117,11 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   command does not know is code. Tracked root files outside workspaces (`.oxlintrc*`, `.oxfmtrc.json`,
   `vitest.shared.ts`, `.fallowrc.jsonc`, `alchemy.run.ts`, `tsconfig.json`, and the remaining root config files) are
   mapped in `rootSettings` (`CheckProfile.schema.ts`) to the task kinds (`TaskKind`) and explicit workspace tasks
-  (`TaskRead`) they reach, so a change to `.oxlintrc.json` runs only lint and the root laws without tests, builds,
-  proofs, or deploys; an unmapped root file still runs everything and is named by `bun run beep ci relevance`. Weekly CI
-  waste tracking (`bun run beep ci relevance-weekly`) warms its cache each `03:17 UTC` night under `--budget 800` and
-  opens or comments on an advisory `ci-relevance` issue on Mondays UTC if irrelevant minutes exceed 10% or
-  documents-only median exceeds 5 billed minutes. On
+  (`TaskRead`) they reach, so a change to `.oxlintrc.json` runs only lint, the root laws and the CLI's third set of
+  tests, which reads it, without other tests, builds, proofs, or deploys; an unmapped root file still runs everything
+  and is named by `bun run beep ci relevance`. Weekly CI waste tracking (`bun run beep ci relevance-weekly`) warms its
+  cache each `03:17 UTC` night under `--budget 800` and opens or comments on an advisory `ci-relevance` issue on Mondays
+  UTC if irrelevant minutes exceed 10% or documents-only median exceeds 5 billed minutes. On
   documents only no package task runs and no preview is deployed; the root laws run on every change, in the `laws`
   job. A change to the install (`package.json`, `tsconfig.base.json`, `turbo.json`), any workspace's `turbo.json`, a
   workflow or the rule files themselves (`ruleFiles` in `CheckProfile.schema.ts`, held true by a test of their
@@ -136,37 +136,55 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   that step succeeds. Matrix jobs check their selectors against HEAD on main and on a release branch, and origin/main on other refs.
   When workflow support lands after a run starts, push again or rerun all jobs. Rerunning only failed jobs keeps
   the earlier version of the called workflow.
-- **Package checks run two tasks at a time.** The CLI and catalog domain pair and the mutant sample use two test workers per task. Other package checks use one. The entry point
+- **Package checks run three tasks at a time by default.** The CLI (`rest-longest`), the catalog's domain
+  (`rest-catalog-domain`), the CLI's second and third test sets (`cli-tests-second`, `cli-tests-third`), and the
+  catalog's screens (`web`) run three tasks and three test workers.
+  The app (`rest-app`) runs two tasks and three test workers. Other package checks use one test worker. The entry point
   `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`, and a release branch calls its own
-  copy. The latter sets
-  `--concurrency=2` and `--continue` so a failed task leaves the others running.
-  Slow tests use two workers per task. With one worker the app ran its slow files one after another on
+  copy. The latter reads each partition's width and worker count from the partition table and sets `--continue` so a failed task leaves the others running.
+  Slow tests use two workers per task, and the app's four named sets (`SLOW_SET`: `first`, `second`, `third`, `fourth`)
+  use three. With one worker the app ran its slow files one after another on
   one core of four (`goals/ci-speed`, step 15).
-  The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for seven groups
-  selected by `--part`. They cover the CLI with the catalog domain (`rest-longest`), drivers (`rest-drivers`),
-  modeling (`rest-modeling-heavy` and `rest-modeling`), the documentation site (`rest-docs`), the app with
-  other long tests (`rest-app`) and the remaining packages (`rest-others`).
-  The matrix also runs the catalog screens, browser journeys and the CLI's second set of fast tests
-  (`test:second`). The CLI's `vitest.config.ts` splits tests by file glob. Its `test/TestSets.test.ts`
-  checks that each file belongs to exactly one set. The start-up test runs last in that task, alone, because its
-  processor time grows with the tests beside it.
-  Three partitions cover the slow tests. Two split the app's files, with the live test in the second.
-  The app's `test/support/SlowSets.data.ts` assigns each slow file to one runner. `test/SlowSets.test.ts` compares both lists
-  with the files on disk, so a missing or repeated file fails the fast tests. The third partition runs the other
-  workspaces' slow tests and the data grid journey when selected.
-  The username and import-series journeys run together on a second runner whenever the two reviewers run.
-  The `model` matrix runs proofs, the search, the fold and the mutant sample. The catalog sample starts in one
-  slot while the other domains share the second. Either slot can fail the job.
+  The plan assigns work to runners. The `parts` matrix runs `bun run beep check packages` for ten groups
+  selected by `--part`. They cover the CLI (`rest-longest`), the catalog's domain (`rest-catalog-domain`), drivers
+  without `@beep/github-actions` and with `@beep/epistemics` (`rest-drivers`), the other modeling packages with five
+  packages moved from `rest-others` (`rest-modeling-heavy` and `rest-modeling`), the documentation site
+  (`rest-docs`), the app alone (`rest-app`), its companions with `@beep/github-actions`
+  (`rest-app-companions`), the data table and the config file reader (`rest-short`) and the remaining packages
+  (`rest-others`). A change that reaches a companion's fast tests also runs `rest-app`'s, so the `UiVerification`
+  step runs for it.
+  The matrix also runs the catalog screens, browser journeys and the CLI's second and third sets of fast tests
+  (`test:second` and `test:third`; the first, `test`, runs with `rest-longest`). The CLI's `vitest.config.ts` splits
+  tests by file glob. Its `test/TestSets.test.ts` checks that each file belongs to exactly one set. The start-up
+  test runs last in `test:second`, alone, because its processor time grows with the tests beside it.
+  Seven partitions cover the slow tests. Four split the app's files into named sets (`slow-app-first`, `slow-others`
+  holding `second` and the live test, `slow-app-third`, and `slow-app-fourth`).
+  The app's `test/support/SlowSets.data.ts` assigns each slow file to one runner. `test/SlowSets.test.ts` compares all
+  four lists with the files on disk, so a missing or repeated file fails the fast tests. Two more split the other
+  workspaces' slow tests: `slow-grid` (`@beep/app-map` without `Attack.slow.test.ts`, the smaller packages, and the
+  `DataGrid` extra) and
+  `slow-cli-access` (`@beep/repo-cli` and `@inventory/access-host`). A change that reaches those two packages' slow
+  tests also runs `slow-grid`, so the grid is typed on for it. The seventh (`slow-app-map-attack`) runs
+  `@beep/app-map`'s `Attack.slow.test.ts` through `test:slow:second` with the `SystemChrome` extra, whose
+  `test/SlowSets.test.ts` checks that each slow file belongs to exactly one set.
+  Three browser runners split the journeys whenever the two reviewers run: `two-reviewers` (`TwoReviewers`,
+  `Username`), `journeys-second` (`ImportSeries`, `ApiReference`) and `journeys-third` (`BrowserAccounts`,
+  `BrowserHandoff`).
+  The `model` matrix runs the proofs, the search in two partitions (`verify` for the catalog's model,
+  `verify-others` for the other models), the two fold sets and the two mutant samples. The fold's files are in
+  two sets, `fold` and `fold:second`, split by file glob in the web package's `vitest.config.ts`; its
+  `test/Review/FoldSets.test.ts` checks that each file belongs to exactly one. The catalog domain's mutant sample
+  runs on its own runner (`mutants-catalog`) with `--jobs 4`; the other packages' mutant samples run in `mutants`.
   The `reason` matrix runs the ontology reasoner. The laws matrix runs the seven documentation laws
   with `check laws --shard documentation` two tasks at a time. The companion check reads the current workspace
   in parallel on its own runner.
   The root laws run by partition with `check laws --part <partition>`.
   `laws-promises` and `laws-ledgers` each run one long law, the second the ledger comparisons. `laws-scratch` runs the
   scratchpad checks, the configs of the tests' projects and `shared-laws:check`, which parses each file once for
-  twenty laws and reports each rule separately. `laws-code` runs the laws that parse the code alone, `laws-heavy` the
-  short schema laws and `laws-configs` every other project's config. `laws-root` takes every remaining root law and,
-  on a push, compares the bans’ ledgers again with the last passing push. A change of documents alone runs it and no
-  other part, so a law that reads a document belongs there (`test/LawDocuments.test.ts`).
+  twenty laws and reports each rule separately. `laws-code` runs most laws that parse the code alone, `laws-heavy` the
+  short schema laws with three of those, and `laws-configs` every other project's config. `laws-root` takes every
+  remaining root law and, on a push, compares the bans’ ledgers again with the last passing push. A change of documents
+  alone runs it and no other part, so a law that reads a document belongs there (`test/LawDocuments.test.ts`).
   The plan puts short parts on one runner while their work stays within 170 seconds (`packingCeiling`): a job is held
   to five minutes at its 95th percentile, setup included.
   The CLI runs at most four root laws at once on four cores. With ten scans together the runner had

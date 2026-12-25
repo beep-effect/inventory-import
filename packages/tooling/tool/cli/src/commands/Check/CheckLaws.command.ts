@@ -34,8 +34,8 @@ import { LedgerLaw, ledgerLawTask } from "./LedgerLaws.schema.ts"
 
 /**
  * Every law of the check, each as turbo runs it: a root task of `turbo.json` (`//#name`), and a task the tooling
- * package's own `turbo.json` declares that no package shares (`@beep/repo-cli#name`; its `test`, `test:second` and
- * `test:slow` extend the root's and are not laws). Each check tier uses this same list.
+ * package's own `turbo.json` declares that no package shares (`@beep/repo-cli#name`; its `test`, `test:second`,
+ * `test:third` and `test:slow` extend the root's and are not laws). Each check tier uses this same list.
  *
  * @category programs
  */
@@ -84,7 +84,7 @@ export const longestLaws: ReadonlyArray<string> = [
   `${lawPackage}#promises:check`, // 182 to 192 s
   `${lawPackage}#ledger-laws:check`, // the 23 ledger laws, one after another
   `${lawPackage}#shared-laws:check`,
-  `${lawPackage}#patches:prove` // 85 to 134 s; started last, it ended the job alone
+  `${lawPackage}#patches:prove` // two patches at a time; started last, it ended the job alone
 ]
 
 /**

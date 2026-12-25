@@ -22,12 +22,17 @@ import { Manifest } from "../src/Repo.schema.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { lawPackage, lawPackageDir, taskNameOf } from "../src/Turbo.schema.ts"
 import { longestLaws, rootLaws } from "../src/commands/Check/CheckLaws.command.ts"
-import { CheckTier } from "../src/commands/Check/CheckTier.schema.ts"
+import { CheckTier, proofsTasks } from "../src/commands/Check/CheckTier.schema.ts"
 
 describe("tierTasks", () => {
   it("gives CI's tier its four package tasks, and no root law", () => {
     expect(CheckTier.tierTasks("ci")).toEqual(["check", "lint", "test", "build"])
     expect(A.some(CheckTier.tierTasks("full"), Str.startsWith("//#"))).toBe(false)
+  })
+
+  it("runs both sets of the fold's files in the full tier, in the proofs and in the nightly's", () => {
+    for (const tasks of [CheckTier.tierTasks("full"), proofsTasks(false), proofsTasks(true)])
+      expect(A.filter(tasks, Str.startsWith("fold"))).toEqual(["fold", "fold:second"])
   })
 })
 

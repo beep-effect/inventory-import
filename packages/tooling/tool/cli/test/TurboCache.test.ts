@@ -34,7 +34,13 @@ import { LedgerLaw, ledgerLawTask } from "../src/commands/Check/LedgerLaws.schem
 import { docLawNames } from "../src/commands/Laws/DocLaw.data.ts"
 import { readImports } from "../src/commands/Laws/internal/importsCode.ts"
 import { installedTask } from "../src/commands/Patches/PatchesCheck.check.ts"
-import { compilerProfileSource, rootSources, vitestConfigGlobs, workspaceManifestGlobs } from "./support/rootSources.ts"
+import {
+  compilerProfileSource,
+  rootSources,
+  thirdSetGlobs,
+  vitestConfigGlobs,
+  workspaceManifestGlobs
+} from "./support/rootSources.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
@@ -330,9 +336,13 @@ layer(here)("turbo's results, shared between machines", (it) => {
   )
 
   // Each set of the CLI's fast tests is held to the whole list, so a test file the cut moves keeps what it reads.
-  it.effect.each([{ set: "test" }, { set: "test:second" }])(
+  it.effect.each([
+    { set: "test", own: A.empty<string>() },
+    { set: "test:second", own: A.empty<string>() },
+    { set: "test:third", own: thirdSetGlobs }
+  ])(
     "every file of another package the CLI's tests read is an input of $set, so a change there is never replayed",
-    Effect.fnUntraced(function* ({ set }): Effect.fn.Return<void, RepoError, Repo> {
+    Effect.fnUntraced(function* ({ set, own }): Effect.fn.Return<void, RepoError, Repo> {
       const files = yield* turboFiles
       const inputs = A.flatMap(files, ({ file, decoded }) =>
         file === "turbo.json"
@@ -361,6 +371,7 @@ layer(here)("turbo's results, shared between machines", (it) => {
       )
       expect(inputs).toEqual(expect.arrayContaining(A.map(workspaceManifestGlobs, (glob) => `$TURBO_ROOT$/${glob}`)))
       expect(inputs).toEqual(expect.arrayContaining(A.map(vitestConfigGlobs, (glob) => `$TURBO_ROOT$/${glob}`)))
+      expect(inputs).toEqual(expect.arrayContaining(A.map(own, (glob) => `$TURBO_ROOT$/${glob}`)))
       // A file is covered by its own path from the root, a folder by every file under it.
       const uncovered = A.filter(
         rootSources,

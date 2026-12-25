@@ -48,7 +48,9 @@ import type { How, Instances } from "../support/reviewModelFold.ts"
 import {
   GroupUnit,
   Picks,
+  RUNS,
   Sent,
+  addUp,
   ana,
   dana,
   decoded,
@@ -66,6 +68,14 @@ import {
   walk,
   walkStart
 } from "../support/reviewModelFold.ts"
+import {
+  halfCases,
+  onePersonHalves,
+  onePersonTally,
+  twoPeopleHalves,
+  twoPeopleTally,
+  walksCase
+} from "../support/reviewModelFoldHalves.ts"
 import { stage } from "../support/stage.ts"
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -474,3 +484,34 @@ it.effect(
     }
   })
 )
+
+// ---------------------------------------------------------------------------------------------------------------
+// The long properties, each walked in two halves by files of their own
+// ---------------------------------------------------------------------------------------------------------------
+
+it("each generated case of a long property is walked by exactly one half, and by either once a walk has failed", () => {
+  for (const index of A.range(0, RUNS - 1)) {
+    const even = walksCase({ half: "Even", index, failed: false })
+    expect(walksCase({ half: "Odd", index, failed: false }), `case ${index}`).toBe(!even)
+    expect(walksCase({ half: "Even", index, failed: true }), `case ${index}, shrinking`).toBe(true)
+    expect(walksCase({ half: "Odd", index, failed: true }), `case ${index}, shrinking`).toBe(true)
+  }
+  for (const index of [RUNS, RUNS + 1]) {
+    expect(walksCase({ half: "Even", index, failed: false }), `call ${index}`).toBe(true)
+    expect(walksCase({ half: "Odd", index, failed: false }), `call ${index}`).toBe(true)
+  }
+})
+
+it("the two halves of a long property have all its cases, from the shortest to the longest", () => {
+  const { Even, Odd } = halfCases
+  expect(Even.walked + Odd.walked).toBe(RUNS)
+  expect([Math.min(Even.shortest, Odd.shortest), Math.max(Even.longest, Odd.longest)]).toEqual([60, 89])
+})
+
+it("one person's two halves add up to what the whole property did", () => {
+  expect(addUp(onePersonHalves.Even, onePersonHalves.Odd)).toEqual(onePersonTally)
+})
+
+it("two people's two halves add up to what the whole property did", () => {
+  expect(addUp(twoPeopleHalves.Even, twoPeopleHalves.Odd)).toEqual(twoPeopleTally)
+})
