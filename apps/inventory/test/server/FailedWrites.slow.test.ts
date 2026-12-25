@@ -1,10 +1,11 @@
 /**
- * A confirm or take-back whose D1 batch fails part-way leaves its audit line, "ImportFailed" or
- * "TakeBackFailed", with the file's name, who tried and the reference, and the stored items
- * are as they were (decisions "failed-confirm-in-activity" and "failed-activity-words" of the observability packet).
- * The one thing not to break: the line is written only when nothing was, so a batch that landed and then lost its
- * answer leaves no such line, and a refusal leaves none. On the real handlers and SQL, a fresh D1, with a D1 that
- * breaks the store's next batch when a test says: a statement that fails when it runs, put in just before the last.
+ * A confirm whose D1 batch fails part-way, or loses its answer, after the catalog's model took it is finished for the
+ * person: answered as imported, written once, and never said to have failed. A take-back whose batch fails part-way
+ * leaves its audit line, "TakeBackFailed", with the file's name, who tried and the reference, and the stored items are
+ * as they were (decisions "failed-confirm-in-activity" and "failed-activity-words" of the observability packet). The one
+ * thing not to break: no line says that nothing was written of a press the model took, and a refusal leaves none. On the
+ * real handlers and SQL, a fresh D1, with a D1 that breaks the store's next batch when a test says: a statement that
+ * fails when it runs, put in just before the last.
  *
  * @packageDocumentation
  */
@@ -17,13 +18,13 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
 import * as SqlClient from "effect/sql/SqlClient"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { D1Shape, Pending } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
@@ -41,6 +42,7 @@ import type {
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
@@ -51,7 +53,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { Models } from "../../src/server/Models.service.ts"
-import type { TestApiNeeds } from "./support/app.ts"
+import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
@@ -65,9 +67,7 @@ import { upload } from "./support/upload.ts"
 /** The defect a lost answer is, here: the batch landed, and what it answered never came back. */
 class AnswerLost extends S.TaggedError<AnswerLost, { readonly brand: unique symbol }>()("AnswerLost", {
   message: S.String
-}) {
-  static readonly is = S.is(AnswerLost)
-}
+}) {}
 declare namespace AnswerLost {
   export interface Encoded {
     readonly _tag: "AnswerLost"
@@ -249,80 +249,62 @@ const refusalOf = <A, E>(exit: Exit.Exit<A, E>) => Exit.findErrorOption(exit).pi
 /** A new press of Confirm on what `view` shows. */
 const confirmOf = (view: ImportView): ConfirmRequest => ConfirmRequest.make(pressed(view))
 
+/** The import as reads of it leave it once its result is there, the test's clock moved on so the model's writes land. */
+const finishedByReads = ({ client, id }: { readonly client: Pick<TestClient, "imports">; readonly id: ImportId }) =>
+  Effect.andThen(TestClock.adjust("25 millis"), client.imports.get({ query: { row: [] }, params: { id } })).pipe(
+    Effect.repeat({ until: (view) => O.isSome(view.result), times: 2000 }),
+    as("mem_marcus")
+  )
+
+type ConfirmFailure =
+  | Effect.Error<ReturnType<typeof stage>>
+  | Effect.Error<ReturnType<typeof upload>>
+  | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
+  | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+  | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>
+  | Cause.NoSuchElementError
+
 layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
+  // decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
   it.effect(
-    "a confirm that fails part-way leaves 'ImportFailed' with the file, who and the reference, and nothing else",
+    "a confirm that fails part-way is finished for the person, and Activity says the import and no failure",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      | S.SchemaError
-      | FileProblem
-      | Forbidden
-      | NotSignedIn
-      | StorageUnavailable
-      | UploadNotFound
-      | ImportNotFound
-      | AlreadyImported
-      | DraftBusy
-      | DraftMoved
-      | BadRequestProblem
-      | RequestRejected
-      | InternalServerErrorProblem
-      | CrossSiteRequest
-      | HttpClientError
-      | StorageUnavailable,
+      ConfirmFailure,
       // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports"> | ImportStore
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "items_clean.csv")) }).pipe(marcus)
-      const params = { id: staged.id }
-      const itemsBefore = yield* storedItems("org_prairie")
       yield* arm({ at: "Commit", how: "Midway" })
-      const exit = yield* client.imports.commit({ params, payload: confirmOf(staged) }).pipe(marcus, Effect.exit)
-      // The person still gets the failure: the write's refusal, nothing in its place.
-      expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
-      expect(MutableRef.get(nextBatch)).toEqual(O.none())
-      const trail = yield* client.activity.recent().pipe(marcus)
-      const failed = A.filter(trail, (line) => line.action === "ImportFailed")
-      expect(A.map(failed, (line) => [line.detail, line.actorName, line.actorId])).toEqual([
-        ["items_clean.csv", "Marcus Oyelaran", "mem_marcus"]
+      const answered = yield* client.imports
+        .commit({ params: { id: staged.id }, payload: confirmOf(staged) })
+        .pipe(marcus)
+      // The confirm began and its batch broke: both were taken up.
+      expect([MutableRef.get(armed), MutableRef.get(nextBatch)]).toEqual([O.none(), O.none()])
+      expect(answered.status).toBe("Imported")
+      const finished = yield* finishedByReads({ client, id: staged.id })
+      const result = yield* Effect.fromOption(finished.result)
+      expect([result.created, result.notImported]).toEqual([25, 0])
+      const items = yield* storedItems("org_prairie")
+      expect(items.length).toBe(25)
+      const trail = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: A.some((line) => line.action === "ImportedItems")
+      })
+      const said = A.filter(trail, (line) => line.action === "ImportedItems" || line.action === "ImportFailed")
+      expect(A.map(said, (line) => [line.action, line.actorName, line.actorId])).toEqual([
+        ["ImportedItems", "Marcus Oyelaran", "mem_marcus"]
       ])
-      expect(A.map(failed, (line) => O.exists(line.reference, (id) => /^[0-9a-f]{32}$/.test(id)))).toEqual([true])
-      // The batch ran up to the failing statement and was rolled back: no item, no line for an import, the import
-      // open at the revision it had.
-      const itemsAfter = yield* storedItems("org_prairie")
-      const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect([
-        itemsAfter.length,
-        itemsBefore.length,
-        A.filter(trail, (line) => line.action === "ImportedItems").length,
-        still.status,
-        still.revision
-      ]).toEqual([0, 0, 0, "Open", staged.revision])
-      // Confirmed again with nothing broken, it imports: the failed one held nothing back.
-      const confirmed = yield* client.imports.commit({ params, payload: confirmOf(staged) }).pipe(marcus)
-      expect(confirmed.status).toBe("Imported")
     })
   )
 
   it.effect(
-    "a confirm whose batch landed and then lost its answer leaves no failure line: its own is there",
+    "a confirm whose batch landed and then lost its answer is answered as the import it made",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      | S.SchemaError
-      | FileProblem
-      | Forbidden
-      | NotSignedIn
-      | StorageUnavailable
-      | UploadNotFound
-      | ImportNotFound
-      | DraftBusy
-      | BadRequestProblem
-      | RequestRejected
-      | InternalServerErrorProblem
-      | CrossSiteRequest
-      | HttpClientError,
+      ConfirmFailure,
       // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports">
     > {
@@ -331,28 +313,18 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       const staged = yield* upload({ client, table: yield* stage(new File([clean], "landed.csv")) }).pipe(marcus)
       const before = yield* client.activity.recent().pipe(marcus)
       yield* arm({ at: "Commit", how: "Afterward" })
-      const exit = yield* client.imports
+      const answered = yield* client.imports
         .commit({ params: { id: staged.id }, payload: confirmOf(staged) })
-        .pipe(marcus, Effect.exit)
-      expect(
-        Exit.findDefect(exit).pipe(
-          Result.getSuccess,
-          O.filter(AnswerLost.is),
-          O.map((lost) => lost.message)
-        )
-      ).toEqual(O.some("the batch's answer was lost"))
+        .pipe(marcus)
+      expect([MutableRef.get(armed), MutableRef.get(nextBatch)]).toEqual([O.none(), O.none()])
+      const result = yield* Effect.fromOption(answered.result)
+      expect([answered.status, result.created + result.already]).toEqual(["Imported", 25])
       // The model took the press and its batch landed in D1: the model's line says it, once the items are written.
       const landed = (line: (typeof before)[number]) =>
         line.action === "ImportedItems" && Str.includes("landed.csv")(line.detail)
-      const trail = yield* trailHolding({
-        read: client.activity.recent().pipe(marcus),
-        holds: (lines) => A.some(lines, landed)
-      })
-      const failedCount = (lines: typeof trail) => A.filter(lines, (line) => Str.includes("failed")(line.action)).length
-      expect(failedCount(trail)).toBe(failedCount(before))
+      const trail = yield* trailHolding({ read: client.activity.recent().pipe(marcus), holds: A.some(landed) })
+      expect(A.filter(trail, (line) => line.action === "ImportFailed")).toEqual([])
       expect(A.filter(trail, landed).length).toBe(1)
-      const still = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
-      expect(still.status).toBe("Imported")
     })
   )
 

@@ -19,6 +19,7 @@ governs:
   - packages/catalog/domain/test/Endpoints.test.ts
   - apps/inventory/test/server/ConfirmRefusedAfterModel.slow.test.ts
   - apps/inventory/test/server/FailedWrites.slow.test.ts
+  - apps/inventory/test/server/ActivityModelLines.slow.test.ts
 ---
 
 # An import the app accepted is finished for the person when one of its own writes fails
