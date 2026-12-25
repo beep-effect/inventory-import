@@ -66,6 +66,7 @@ import { outcomeRates } from "./OutcomeRates.task.ts"
 import { sweep } from "./Outcomes.task.ts"
 import { ownersCommand } from "./Owners.command.ts"
 import { rebuild } from "./Rebuild.task.ts"
+import { refusedCommand } from "./Refused.command.ts"
 import { cutLines, replayCandidates, weeklyReplayCandidates } from "./ReplayCut.task.ts"
 import { repositorySessions } from "./RepositorySessions.task.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
@@ -635,6 +636,7 @@ export const agentsCommand = Command.make("agents").pipe(
       rebuildCommand,
       eraseCommand,
       fingerprintCommand,
+      refusedCommand,
       viewCommand,
       briefingsCommand,
       briefingReadsCommand,

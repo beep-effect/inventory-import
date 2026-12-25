@@ -14,7 +14,6 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
-import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpClient from "effect/http/HttpClient"
@@ -25,6 +24,7 @@ import { IngestApi } from "@beep/agent-record-model/IngestApi"
 
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
+import { savePrivateFile } from "./PrivateFile.task.ts"
 
 const stop = (reason: string) => TransferStopped.make({ reason })
 
@@ -40,20 +40,6 @@ export const remote = (input: { readonly url: string; readonly credential: Redac
       httpClient: httpClient.pipe(HttpClient.mapRequest(HttpClientRequest.bearerToken(input.credential)))
     })
   )
-
-const save = Effect.fn("agents.save")(function* (input: {
-  readonly file: string
-  readonly text: string
-}): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const directory = path.dirname(input.file)
-  yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 })
-  const temp = yield* fs.makeTempFileScoped({ directory })
-  yield* fs.chmod(temp, 0o600)
-  yield* fs.writeFileString(temp, input.text)
-  yield* fs.rename(temp, input.file)
-})
 
 /**
  * Issue a credential and persist only the machine's local configuration.
@@ -82,8 +68,8 @@ export const enroll = Effect.fn("agents.enroll")(function* (input: {
   const token = yield* client.ingest
     .issue({ payload: LocalEnrollment.toEnrollment(local) })
     .pipe(Effect.mapError(() => stop("The Worker could not issue a writer credential.")))
-  yield* Effect.scoped(save({ file: input.tokenFile, text: Redacted.value(token) }))
-  yield* Effect.scoped(save({ file: input.enrollmentFile, text }))
+  yield* savePrivateFile({ file: input.tokenFile, text: Redacted.value(token) })
+  yield* savePrivateFile({ file: input.enrollmentFile, text })
 })
 
 /**

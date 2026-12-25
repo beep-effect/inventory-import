@@ -280,6 +280,48 @@ export declare namespace TransferStopped {
 }
 
 /**
+ * The list of erased sessions could not be read
+ *
+ * **Details**
+ *
+ * A store has a list of erased sessions and this machine could not read it. Nothing may go on as though the list were
+ * empty.
+ *
+ * @see {@link RefusalsStopped.Encoded} for the `_tag` and `reason` fields
+ * @category errors
+ */
+export class RefusalsStopped extends S.TaggedError<RefusalsStopped, { readonly brand: unique symbol }>(
+  $I.id("RefusalsStopped")
+)(
+  "RefusalsStopped",
+  { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why, in words" })) },
+  { description: "The list of erased sessions could not be read" }
+) {
+  /** The reason, in one sentence. */
+  override get message(): string {
+    return this.reason
+  }
+
+  /** The same sentence, which the command line prints once, with no stack. */
+  override get [CliError.userMessage](): string {
+    return this.message
+  }
+}
+
+export declare namespace RefusalsStopped {
+  /**
+   * The reason the list of erased sessions could not be read.
+   *
+   * @see {@link RefusalsStopped} for the schema that checks the `_tag` and `reason` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "RefusalsStopped"
+    readonly reason: string
+  }
+}
+
+/**
  * The rebuild stopped
  *
  * **Details**
