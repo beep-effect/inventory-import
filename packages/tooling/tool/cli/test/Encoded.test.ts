@@ -1,5 +1,6 @@
 /**
- * `laws encoded --package`: a package's own turbo task writes its drift test and no other package's, and a folder that holds no package is said.
+ * `laws encoded`: with `--package` it writes that package's drift test and no other's, and a folder that holds no
+ * package is said; over every package, one it cannot read hides no other.
  *
  * @packageDocumentation
  */
@@ -8,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -114,6 +116,31 @@ describe("laws encoded --package", () => {
         "out: encoded:write wrote packages/a/test/Encoded.types.test.ts",
         "out: encoded:write OK  each written-out Encoded has its drift test: 1 in 1 packages (.agents/, .codex/, vendor/ and the kit's hashed files are not read)"
       ])
+    })
+  )
+
+  it.effect(
+    "names a package it cannot read and still writes the others' drift tests",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const result = yield* inTree(
+        tree,
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          // A folder where package a's drift test goes: it can be neither read nor replaced.
+          yield* repo.write(repo.join(repo.root, "packages/a", encodedTestFile, "inside.txt"), "")
+          return yield* writing(O.none())
+        })
+      )
+      expect(result.b).toBe(true)
+      const lines = printed(result.report)
+      expect(lines).toContain("out: encoded:write wrote packages/b/test/Encoded.types.test.ts")
+      expect(A.filter(lines, Str.startsWith("err: "))).toEqual([
+        expect.stringMatching(
+          /^err: encoded FAIL {2}packages\/a\/test\/Encoded\.types\.test\.ts {2}could not be read: /
+        )
+      ])
+      // A run that read less than it was asked for never says that every drift test is there.
+      expect(A.some(lines, Str.includes("encoded:write OK"))).toBe(false)
     })
   )
 

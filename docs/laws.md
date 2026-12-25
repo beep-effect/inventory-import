@@ -384,14 +384,17 @@ copied tests included, with no override.
   but cannot satisfy that requirement. A dual has a shared lead and each overload names and
   demonstrates its form (`doc-overloads`), including public static and interface members. Run
   `bun run beep laws doc-blocks`, `doc-layout`, `doc-tags`, `doc-links` or `doc-overloads` under the same
-  command. Each package's `doc-findings` task extracts the findings of all seven documentation laws in one start of
-  the CLI (`beep-cli laws doc-findings`), each law printing under its own name, and turbo caches them. The shared
-  `doc-ledgers:check` task (the name it kept from the ledgers the migration took to zero and removed) checks those
-  findings on every run: no documentation law has a ledger, so one place in any package fails it, listed with its
-  file, offset and message. Each law lists its cached findings with `--list`.
-  The uncached `companion-links:check` task runs on its own runner alongside the package findings.
+  command. One TypeScript pass writes the documentation model of every package
+  (`@beep/repo-cli#doc-workspace-inputs`), and the `doc-ledgers:check` task (the name it kept from the ledgers the
+  migration took to zero and removed) then checks all seven documentation laws over every package's model in one
+  process, on every run. No documentation law has a ledger, so one place in any package fails it, listed with its
+  file, offset and message. A package whose model cannot be read fails by name under each law, and the places of the
+  others are still listed. `--list` lists every place on standard output too. For one package at a terminal, its
+  scripts `docs:model` and then `doc-findings` write its model and each law's findings. In a fresh checkout, first run
+  `bun run beep docs model --workspace-inputs-only`, which writes what a link to another package is checked against.
+  The uncached `companion-links:check` task runs on its own runner alongside them.
   `bun run beep laws companion-links` checks every eligible pair in the current workspace. An explicit
-  `bun run beep laws doc-links` still checks both the cached findings and those pairs.
+  `bun run beep laws doc-links` checks both the links of every model and those pairs.
 
 - **Documentation categories** (`bun run beep laws doc-categories`). Each export, including a namespace
   export, carries one of the thirteen roles. The law counts missing, duplicate, out-of-list and differing
@@ -428,8 +431,9 @@ copied tests included, with no override.
 - **Every example in a doc block runs as a test** (the documentation exploration's decisions "an example is a titled
   fence run as a test" and "a fence that needs a service is type-checked only"; `Docs/Examples.task.ts`,
   `Laws/UnrunExamples.check.ts`). Each `ts` fence of a doc block in a package's `src` is written out under the
-  package's `test/doc-examples/`, git-ignored, by its turbo task `examples:write` (`bun run beep docs examples
-  --write`, `--package .` for one), which its `check`, `test` and `build` wait for: one module a fence, its relative
+  package's `test/doc-examples/`, git-ignored, by the turbo task `generated:write`, which writes every package's in
+  one process and which each `check`, `test` and `build` waits for (`bun run beep docs examples --write --package .`
+  writes one package's by hand): one module a fence, its relative
   imports read from the source's folder, and one test file a source that runs them. So the package's type-check
   checks every fence and `bun run test` runs it. A line `expr // => expected` asserts the value of the expression it
   trails (the `// =>` comment may stand alone on the next line), and `const a = expr // => expected` asserts `a`, compared with `Equal.equals` (a port of Effect's
@@ -635,8 +639,8 @@ copied tests included, with no override.
   exports its type and a written-out `Encoded` under its own name, and no code writes `typeof X.Type` or
   `typeof X.Encoded` but R4's own line and the drift test (`schema-types:check`); no named `S.Struct` or
   `S.TaggedStruct`, each an `S.Opaque` class (`opaque-structs:check`); and each package whose schemas write `Encoded`
-  out has a generated `test/Encoded.types.test.ts`, git-ignored and written by the package's own `encoded:write`
-  task before its type-check, which is the gate (`bun run beep laws encoded --write` writes them all by hand).
+  out has a generated `test/Encoded.types.test.ts`, git-ignored and written by the task `generated:write`
+  before its type-check, which is the gate (`bun run beep laws generated --write` writes them all by hand).
   goals/shape-rules emptied their ledgers and deleted them (2026-11-29), so each refuses every place but the
   exceptions named in its source (`ShapeRules.check.ts`, `Shapes.check.ts`); adding one is Benjamin's.
 - **Site Worker OTLP export uses the stage's collector rule.** Supply the same optional collector and secret

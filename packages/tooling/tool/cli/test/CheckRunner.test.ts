@@ -24,7 +24,7 @@ import { guardRecorded } from "./support/proc.ts"
 import { inTree, json } from "./support/tree.ts"
 
 describe("the check runner", () => {
-  it.effect("removes examples of deleted sources before turbo can replay a cached writer", () =>
+  it.effect("removes examples of deleted sources before turbo starts a law that reads them", () =>
     inTree(
       {
         "turbo.json": json({ tasks: {} }),

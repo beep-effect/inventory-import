@@ -136,7 +136,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("the CLI's start-up", (
     300_000
   )
 
-  // Every package's `doc-inputs` and `docs:model` start `docs model`, which loads that one command and the repository,
+  // The documentation laws and the site's build wait for `docs model`, which loads that one command and the repository,
   // not the whole tree the rest of `docs` loads (`Groups.command.ts`); it is held to the laws' budget.
   it.effect(
     "docs model starts within the laws' budget, in processor time, loading no other command",

@@ -141,7 +141,10 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   catalog's screens (`web`) run three tasks and three test workers.
   The app (`rest-app`) runs two tasks and three test workers. Other package checks use one test worker. The entry point
   `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`, and a release branch calls its own
-  copy. The latter reads each partition's width and worker count from the partition table and sets `--continue` so a failed task leaves the others running.
+  copy. The latter reads each partition's width and worker count from the partition table and sets `--continue` so a
+  failed task leaves the others running.
+  A runner writes the generated tests of every package once, in one process (`@inventory/patches#generated:write`),
+  before any package's type-check, tests or build. The documentation site's build reads the published modules alone.
   Slow tests use two workers per task, and the app's four named sets (`SLOW_SET`: `first`, `second`, `third`, `fourth`)
   use three. With one worker the app ran its slow files one after another on
   one core of four (`goals/ci-speed`, step 15).
@@ -176,7 +179,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   `test/Review/FoldSets.test.ts` checks that each file belongs to exactly one. The catalog domain's mutant sample
   runs on its own runner (`mutants-catalog`) with `--jobs 4`; the other packages' mutant samples run in `mutants`.
   The `reason` matrix runs the ontology reasoner. The laws matrix runs the seven documentation laws
-  with `check laws --shard documentation` two tasks at a time. The companion check reads the current workspace
+  with `check laws --shard documentation`: one TypeScript pass writes every package's model, then one process checks
+  them all. The companion check reads the current workspace
   in parallel on its own runner.
   The root laws run by partition with `check laws --part <partition>`.
   `laws-promises` and `laws-ledgers` each run one long law, the second the ledger comparisons. `laws-scratch` runs the

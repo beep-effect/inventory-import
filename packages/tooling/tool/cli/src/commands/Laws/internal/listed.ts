@@ -329,6 +329,16 @@ export const unlistedCase = () => ({
 })
 
 /**
+ * The fields of a package that could not be read, for a run that goes on with the other packages.
+ *
+ * @category constructors
+ */
+export const unreadPackageCase = () => ({
+  path: S.String.pipe(S.annotateKey({ description: "The file or folder that could not be read, from the root" })),
+  why: S.String.pipe(S.annotateKey({ description: "What stopped the reading" }))
+})
+
+/**
  * The fields of a comment that silences a rule: its place and its directive, as written.
  *
  * @category constructors

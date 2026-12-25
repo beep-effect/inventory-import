@@ -200,7 +200,7 @@ const whole = (call: Call) =>
   )
 
 /**
- * `docs model`, which every package's `doc-inputs` and `docs:model` start: its one command under a `docs` of its own,
+ * `docs model`, which the documentation laws and the site's build wait for: its one command under a `docs` of its own,
  * with the repository and no other command of the group. Every other `docs` call loads the whole tree, whose pages it
  * writes from every command.
  */
