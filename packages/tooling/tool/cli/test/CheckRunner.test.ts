@@ -74,7 +74,6 @@ describe("the check runner", () => {
       inTree(
         {
           "turbo.json": json({ tasks: {} }),
-          "package.json": json({ name: "fixture" }),
           [`${lawPackageDir}/turbo.json`]: json({ tasks: { [law]: {} } }),
           "scratchpad/package.json": json({ name: "scratchpad", dependencies: { left: "1.0.0" } }),
           "scratchpad/bun.lock": "{}\n",
