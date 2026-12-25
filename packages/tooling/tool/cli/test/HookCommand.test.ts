@@ -14,7 +14,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -885,57 +884,6 @@ layer(services, { timeout: "120 seconds" })("hook edit's fixes, notice and recor
   )
 
   it.effect(
-    "returns each local file's ownership advice once in patch order beside a refusal",
-    Effect.fnUntraced(
-      function* (): Effect.fn.Return<
-        void,
-        PlatformError.PlatformError | S.SchemaError | Cause.NoSuchElementError,
-        Services | Scope.Scope
-      > {
-        vi.stubEnv("BEEP_EDIT_HARNESS", "cursor")
-        const path = yield* Path.Path
-        const source = `${header}import * as S from "effect/Schema"
-
-class Wire extends S.Class<Wire>("Wire")({ value: S.String }) {}
-export const read = S.decodeEffect(Wire)
-`
-        const folder = yield* plantedIn(".data")({
-          "second.ts": source,
-          "bad.ts": `${header}${spacedFallbacks}`,
-          "first.ts": source,
-          "clean.ts": `${header}export const count = 1\n`
-        })
-        const files = A.map(
-          ["second.ts", "bad.ts", "first.ts", "clean.ts"],
-          (name) => `*** Update File: ${path.join(folder, name)}`
-        )
-        const record = yield* recordFile()
-        const stdin = json({ tool_input: { patch: A.join(files, "\n") } })
-        const ran = yield* hooked({ hook: "edit", stdin }).pipe(recordedAt(record))
-        assertSuccess(ran.ended, undefined)
-        const context = CursorEditReply.FromJson.decodeOption(ran.out)
-        const reply = yield* Effect.fromOption(context)
-        expect(reply.additional_context).toMatch(
-          /second\.ts:\d+  Use Wire\.decodeEffect[\s\S]*dual:check[\s\S]*first\.ts:\d+  Use Wire\.decodeEffect/
-        )
-        expect(Str.split("Use Wire.decodeEffect")(reply.additional_context)).toHaveLength(3)
-        const { lines } = yield* recordsIn(record)
-        expect(A.map(lines, (line) => line.outcome)).toEqual(["Passed", "Refused", "Passed", "Passed"])
-        expect(A.map(lines, (line) => line.programBuilt)).toEqual([
-          O.some(true),
-          O.some(false),
-          O.some(true),
-          O.some(false)
-        ])
-        expect(A.map(lines, ({ ms }) => O.isSome(ms.advice))).toEqual([true, false, true, false])
-        expect(A.every(lines, ({ ms }) => O.isSome(ms.format) && O.isSome(ms.laws) && O.isSome(ms.types))).toBe(true)
-      },
-      Effect.scoped,
-      Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs()))
-    )
-  )
-
-  it.effect(
     "prints the advice of a patch's files as one JSON object, in file order",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlatformError.PlatformError, Services | Scope.Scope> {
       const path = yield* Path.Path
@@ -980,7 +928,7 @@ export const read = S.decodeEffect(Wire)
   )
 
   it.effect(
-    "advises on one file after its laws, with the program's time apart from theirs",
+    "leaves a schema operation written off its class to CI and builds no program for it",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       PlatformError.PlatformError | S.SchemaError,
@@ -997,9 +945,12 @@ export const read = S.decodeEffect(Wire)
       const record = yield* recordFile()
       const ran = yield* hooked({ hook: "edit", stdin: edit(path.join(folder, "one.ts")) }).pipe(recordedAt(record))
       assertSuccess(ran.ended, undefined)
-      expect(ran.out).toContain("Use Wire.decodeEffect for this schema operation.")
+      expect(A.join([ran.out, ...ran.err], "\n")).not.toContain("Wire.decodeEffect")
       const { lines } = yield* recordsIn(record)
-      expect(A.map(lines, (line) => [line.programBuilt, O.isSome(line.ms.advice)])).toEqual([[O.some(true), true]])
+      expect(A.map(lines, (line) => [line.outcome, line.programBuilt, line.ms.advice])).toEqual([
+        ["Passed", O.none(), O.none()]
+      ])
+      expect(A.every(lines, ({ ms }) => O.isSome(ms.format) && O.isSome(ms.laws) && O.isSome(ms.types))).toBe(true)
     }, Effect.scoped)
   )
 

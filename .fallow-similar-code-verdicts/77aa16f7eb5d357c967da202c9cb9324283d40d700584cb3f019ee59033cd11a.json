@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:77aa16f7eb5d357c967da202c9cb9324283d40d700584cb3f019ee59033cd11a",
-  "review_key": "similar-code:review:v1:93d082039a3f255ddfea724dcca947d1655f442052251d898e041a5daf0157ac",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "importedNames reads an import declaration of the Schema module and needs only its own syntax. constNames reads a const declaration and must resolve its initializer through the names already known, so aliases chain. Both return pairs of a local name and a Schema export, from different syntax under different conditions."
-}

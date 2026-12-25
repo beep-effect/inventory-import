@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:5b2fab1c473720d5e614ebb3c57e4707f8380f80472356e381f49a021aab083d",
-  "review_key": "similar-code:review:v1:4be0091bede726526f6298f3e0ec80c964373e817686f8c6748e11c5d2b56cfd",
-  "candidate_worthy": false,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "unrelated",
-  "rationale": "usedAsMethod inspects a member's parent to classify its use in a UTF-8 measurement. hasOperationSite searches a subtree for calls or constants that could need schema advice. On the member Buffer.byteLength in Buffer.byteLength(text), usedAsMethod sees the enclosing call and returns true. The member itself contains no operation site, so hasOperationSite returns false."
-}

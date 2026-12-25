@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8be3c909c1273a87895ebe8deff7f6379d33caf34edbddadd74441f358567376",
+  "review_key": "similar-code:review:v1:bc4fd285889cbde1ccee373ee667a0b187e0f53acee8a63cfe10b685876aee88",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "matches (WrittenPaths rules) keeps every group of each match, one that did not take part as undefined, because its callers zip the groups with their names. groupPairs (a pdf-tools test) keeps only matches whose first two groups are both there, as pairs. A production rule and a differential test's own parser in packages that do not know each other."
+}

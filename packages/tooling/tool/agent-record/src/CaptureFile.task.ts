@@ -83,6 +83,31 @@ export const readLines = Effect.fn("CaptureFile.readLines")(function* (at: {
 })
 
 /**
+ * Read what stands after a file's last newline, if anything does.
+ *
+ * **When to use**
+ *
+ * Use it to judge a whole file, where {@link readLines} stops at its last whole line. A writer that was stopped leaves a
+ * line without its end.
+ *
+ * @see {@link readLines} for capture, which waits until the line is whole
+ * @category programs
+ */
+export const readRest = Effect.fn("CaptureFile.readRest")(function* (at: {
+  readonly file: string
+  readonly from: number
+}): Effect.fn.Return<O.Option<Uint8Array>, SourceUnreadable, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  return yield* Effect.gen(function* () {
+    const { size } = yield* fs.stat(at.file)
+    const length = Number(ByteSize.toBigInt(size)) - at.from
+    if (length <= 0) return O.none<Uint8Array>()
+    const handle = yield* fs.open(at.file)
+    return yield* handle.readAlloc(length, { position: BigInt(at.from) })
+  }).pipe(Effect.scoped, Effect.mapError(SourceUnreadable.fromError(at.file)))
+})
+
+/**
  * A row read from a capture's SQLite store with each named JSON column decoded to its value; a column whose text is
  * no JSON, and every other column, is kept as it was read.
  *

@@ -1,5 +1,5 @@
 /**
- * The schema ownership checker and the real idioms edit command agree on proven owners.
+ * The schema ownership law refuses calls that bypass a proven owner, and the edit hook leaves them to it.
  *
  * @packageDocumentation
  */
@@ -14,7 +14,6 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -26,9 +25,8 @@ import { CheckFailed } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { hookCommand } from "../src/commands/Hook/Hook.command.ts"
 import { within } from "../src/commands/Hook/Hook.task.ts"
-import { IdiomHookOutput } from "../src/commands/IdiomHook/IdiomHook.schema.ts"
 import { schemaOperationsCommand } from "../src/commands/Laws/Laws.command.ts"
-import { scanSchemaOperations, schemaAdviceSite } from "../src/commands/Laws/internal/schemaOperationsCode.ts"
+import { scanSchemaOperations } from "../src/commands/Laws/internal/schemaOperationsCode.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { HookIO } from "./support/hookIO.ts"
 import { json } from "./support/tree.ts"
@@ -60,75 +58,8 @@ const scan = (source: string) =>
     ]
   })
 
-it("keeps global declarations out of a shared patch program", () => {
-  const file = "packages/example/src/Read.ts"
-  const read = 'import * as S from "effect/Schema"\nexport const read = S.decodeEffect(Wire)\n'
-  const separate = (source: string) => schemaAdviceSite({ file, source }).separate
-  expect(schemaAdviceSite({ file, source: read })).toEqual({ needed: true, separate: false })
-  expect(separate(`${read}export declare namespace Wire { export type Encoded = string }`)).toBe(false)
-  expect(separate(`${read}declare global { const form: HTMLFormElement }`)).toBe(true)
-  expect(separate(`${read}declare module "other" { export const form: string }`)).toBe(true)
-  expect(separate("const shared = 1")).toBe(true)
-})
-
-it("avoids loading imports for edits without an operation site", () => {
-  const file = "packages/example/src/Leaf.ts"
-  const source = 'import type { Big } from "./Big"; export type Leaf = Pick<Big, "key">'
-  expect(schemaAdviceSite({ file, source }).needed).toBe(false)
-  const ordinary = 'import { app } from "./Big"; const title = app.title; app.start()'
-  expect(schemaAdviceSite({ file, source: ordinary }).needed).toBe(false)
-  expect(schemaAdviceSite({ file, source: 'import "./init"; export const label = "is()"' }).needed).toBe(false)
-})
-
-it.each([
-  'import { render } from "./Big"; render({ title: "ok" })',
-  'import { run } from "./Big"; run(() => 1)',
-  'import { emit } from "./Big"; emit("ready")',
-  'import { save } from "./Big"; save([1, 2])'
-])("avoids a type program for ordinary data and callbacks in %s", (source) => {
-  expect(schemaAdviceSite({ file: "packages/example/src/Leaf.ts", source }).needed).toBe(false)
-})
-
-const imported = 'import * as S from "effect/Schema"\nimport { Wire } from "./owner"\n'
-
-it.each([
-  "S.decodeEffect(Wire)",
-  'S["decodeEffect"](Wire)',
-  "render({ decode: S.is(Wire) })",
-  "start(() => S.encodeSync(Wire))",
-  "const read = S.decodeUnknownOption; read(Wire)",
-  "const { decodeResult: read } = S; read(Wire)",
-  "const Schema = S; const read = Schema.is; read(Wire)",
-  'import { is as fits } from "effect/Schema"; fits(Wire)',
-  'import * as Parser from "effect/SchemaParser"; Parser.decodeSync(Wire)',
-  "S.asserts(Wire, value)",
-  "const Json = S.fromJsonString(S.Unknown)",
-  "class Named { static readonly fits = S.is(Named) }",
-  "class Named { static readonly is = S.is(Wire) }",
-  "class Named { readonly is = S.is(Named) }",
-  "class Named { static readonly is = S.is(Named.Wire) }",
-  "const guards = { is: S.is(Wire) }",
-  "const statics = (schema: S.Top) => ({ fits: S.is(schema) })",
-  "const statics = (schema: S.Top) => ({ 'is': S.is(schema) })",
-  "const statics = (owner: Owner) => ({ is: S.is(owner.schema) })"
-])("builds a type program for the schema operation in %s", (source) => {
-  expect(schemaAdviceSite({ file: "packages/example/src/View.tsx", source: imported + source }).needed).toBe(true)
-})
-
-it.each([
-  "const Row = S.Struct({ wire: Wire })",
-  "S.decodeEffect(Wire, { errors: 'all' })",
-  "class Named { static readonly is = S.is(Named); static readonly equivalence = S.toEquivalence(this) }",
-  "const statics = (schema: S.Top) => ({ is: S.is(schema) })",
-  "const statics = function (schema: S.Top) { return { equivalence: S.toEquivalence(schema) } }",
-  "const guard = { is: other.is(Wire) }"
-])("builds no type program for the settled Schema use in %s", (source) => {
-  expect(schemaAdviceSite({ file: "packages/example/src/View.tsx", source: imported + source }).needed).toBe(false)
-})
-
-it("misses a renamed re-export at the edit, which the repository law still refuses", () => {
+it("refuses an operation reached through a renamed re-export", () => {
   const source = 'import { read as go } from "./reexport.ts"\nimport { Wire } from "./owner.ts"\ngo(Wire)\n'
-  expect(schemaAdviceSite({ file: "packages/example/src/Read.ts", source }).needed).toBe(false)
   const issues = scanSchemaOperations({
     root,
     files: [],
@@ -140,20 +71,6 @@ it("misses a renamed re-export at the edit, which the repository law still refus
     ]
   })
   expect(A.map(issues, (issue) => issue.message)).toEqual(["Use Wire.decodeEffect for this schema operation."])
-})
-
-it.each([
-  'const decode = (Wire["decodeEffect"] as Decoder)',
-  "const guard = Wire.guards.Ready",
-  "const ready = Wire.is.Ready",
-  "const handle = Wire.mapDecodeError",
-  "const seed = Wire.initial",
-  "new FormData(form).getAll()",
-  'const empty: Label = ""',
-  "const initial = Wire.make({ value: 0 })",
-  'const view = <span>{new FormData(form).get("name")}</span>'
-])("leaves %s, which calls no Schema export by name, to the repository law", (source) => {
-  expect(schemaAdviceSite({ file: "packages/example/src/View.tsx", source }).needed).toBe(false)
 })
 
 it("reports only reads of native form snapshots, including immutable aliases and dynamic keys", () => {
@@ -421,10 +338,10 @@ const commands = Command.runWith(
 const platform = Layer.mergeAll(NodeServices.layer, HookIO.layer, Digest.layerWebCrypto)
 layer(Repo.layer({ cwd: root }).pipe(Layer.provideMerge(platform)))((it) => {
   it.effect(
-    "refuses the caller in the law and returns advice without blocking the edit",
+    "refuses the caller in the law and says nothing of it at the edit",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      PlatformError.PlatformError | S.SchemaError,
+      PlatformError.PlatformError,
       Scope.Scope | HookIO | Effect.Services<ReturnType<typeof commands>>
     > {
       const fs = yield* FileSystem.FileSystem
@@ -433,9 +350,7 @@ layer(Repo.layer({ cwd: root }).pipe(Layer.provideMerge(platform)))((it) => {
       const directory = yield* fs.makeTempDirectoryScoped({ prefix: "schema-ownership-hook-" })
       const workspace = path.join(directory, "apps", "example")
       const file = path.join(workspace, "Use.ts")
-      const neighbor = path.join(workspace, "Neighbor.ts")
       const source = `${owner}\nexport const decode = S.decodeUnknownResult(Wire)\n`
-      const neighboringSource = `${owner}\nexport const checkNeighbor = S.is(Wire)\n`
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
       const started = yield* spawner.exitCode(ChildProcess.make("git", ["init", "--quiet"], { cwd: directory }))
       expect(started).toBe(0)
@@ -446,7 +361,6 @@ layer(Repo.layer({ cwd: root }).pipe(Layer.provideMerge(platform)))((it) => {
       )
       yield* fs.symlink(path.join(root, "node_modules"), path.join(directory, "node_modules"))
       yield* fs.writeFileString(file, source)
-      yield* fs.writeFileString(neighbor, neighboringSource)
       yield* io.reset({ stdin: "", env: {} })
       const law = yield* commands(["laws", "schema-operations", file]).pipe(
         within(Repo.layer({ cwd: directory })),
@@ -460,13 +374,7 @@ layer(Repo.layer({ cwd: root }).pipe(Layer.provideMerge(platform)))((it) => {
       const [, errors] = yield* linesSince(mark)
       expect(errors).toEqual([])
       assertSuccess(edited, undefined)
-      const hint = yield* IdiomHookOutput.FromJson.decodeEffect(output)
-      expect(hint.hookSpecificOutput.additionalContext).toContain(
-        "Use Wire.decodeUnknownResult for this schema operation."
-      )
-      expect(hint.hookSpecificOutput.additionalContext).not.toContain("Neighbor.ts")
-      const stillThere = yield* fs.readFileString(neighbor)
-      expect(stillThere).toBe(neighboringSource)
+      expect(output).toBe("")
     })
   )
 })

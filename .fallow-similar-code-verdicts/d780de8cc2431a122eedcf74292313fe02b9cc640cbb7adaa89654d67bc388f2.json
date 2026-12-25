@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:d780de8cc2431a122eedcf74292313fe02b9cc640cbb7adaa89654d67bc388f2",
-  "review_key": "similar-code:review:v1:6e13aaf86e5f0229a8c994f1806bbcc97ed48f48146b4b0f0be27d74f3d67e06",
-  "candidate_worthy": false,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "unrelated",
-  "rationale": "usedAsMethod looks at a node's parent to classify a UTF-8 measurement. hasOperationSite searches the node and its descendants for possible schema operations. In a standalone read(Wire) statement the call has an operand, so hasOperationSite accepts it. Its parent is an expression statement, so usedAsMethod rejects it."
-}
