@@ -417,7 +417,7 @@ See the [People previews](history/2026-12-16-move-6-held-directory.md), [members
   [ChangingRole.prove.test.ts](../../packages/access/domain/test/ChangingRole.prove.test.ts), [RemovingMember.prove.test.ts](../../packages/access/domain/test/RemovingMember.prove.test.ts), [Members.story.test.ts](../../packages/access/domain/test/Members.story.test.ts)
 - **access-07** `done` The account claim prevents double joins and permits a fresh join after removal.
   [Adding.story.test.ts](../../packages/access/domain/test/Adding.story.test.ts), [AddingMember.prove.test.ts](../../packages/access/domain/test/AddingMember.prove.test.ts)
-- **access-08** `open` The organization plugin's write routes are closed and founding is one operator decision. The browser's client still offers `createOrganization`. Its removal waits for the people model's release ([decision](../../decisions/2026-12-16-create-organization-closes-per-stage-with-words-for-a-new-account.md)).
+- **access-08** `open` Better Auth's member, invitation and delete routes are closed on every stage, and founding is one operator decision. `/organization/create` stays open on a stage that allows it, and rename, teams and custom roles stay open. The browser's client still offers `createOrganization`. Its removal waits for the people model's release ([decision](../../decisions/2026-12-16-create-organization-closes-per-stage-with-words-for-a-new-account.md)).
   [OrganizationEndpoints.slow.test.ts](../../packages/access/host/test/OrganizationEndpoints.slow.test.ts), [Auth.slow.test.ts](../../apps/inventory/test/server/Auth.slow.test.ts), [Founding.story.test.ts](../../packages/access/domain/test/Founding.story.test.ts), [Founding.prove.test.ts](../../packages/access/domain/test/Founding.prove.test.ts)
 - **access-09** `done` The admin and member surfaces reject missing sessions and wrong roles.
   [AccessApis.api.test.ts](../../packages/access/domain/test/AccessApis.api.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts)
@@ -569,8 +569,9 @@ The [December 14 decision](../../explorations/alchemy-domain/decisions/2026-12-1
 
 ## Organization removal and import history on December 24
 
-[#2365](https://github.com/beep-effect/inventory-import/pull/2365) merged after every job of its CI workflow that ran had passed. It closed the organization
-plugin's write routes (access-08), added confirmed removal and recovery (ops-01, ops-02) and records new imports in a
+[#2365](https://github.com/beep-effect/inventory-import/pull/2365) merged after every job of its CI workflow that ran had passed. It added the test
+that asks Better Auth's own router for every organization write the app closes (access-08; earlier commits closed them), added
+confirmed removal and recovery (ops-01, ops-02) and records new imports in a
 private history on staging (ops-10). The [implementation and its test cases](history/2026-12-24-departure-and-history.md)
 are described there. That page was written before the merge and still says its checks await CI. ops-10 is done.
 The other three stay open for the parts named above. Nothing was deployed, and hosting stays paused.
