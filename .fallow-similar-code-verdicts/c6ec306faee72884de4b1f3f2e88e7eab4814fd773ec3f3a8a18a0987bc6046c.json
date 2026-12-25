@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c6ec306faee72884de4b1f3f2e88e7eab4814fd773ec3f3a8a18a0987bc6046c",
+  "review_key": "similar-code:review:v1:d19765f32bfd188401a4c86e739fe90a65574c3a3315dfe0b1bbe7acb8d35d22",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "valueTakenBack (internal/modelChanges.ts) judges one changed value on the model's itemRowCopy and the stored item, by row and part. removable (internal/importRemoving.ts) judges a whole import on today's importDraft, item and importReplaced before a delete. One labels a line of a list, the other guards a write."
+}

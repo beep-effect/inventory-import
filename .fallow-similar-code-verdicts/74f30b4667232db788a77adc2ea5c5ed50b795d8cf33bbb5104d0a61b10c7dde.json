@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:74f30b4667232db788a77adc2ea5c5ed50b795d8cf33bbb5104d0a61b10c7dde",
+  "review_key": "similar-code:review:v1:45679ada0ee5d015c3b03cac625c3956e234078cd15766a5863eb1eada728298",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openAtPress (internal/importConfirm.ts) guards a confirm's writes: the import is still Open at the revision the press was made on. pressHeldByModelAlone picks past confirms to read from the model's tables. A guard on a write and a filter of a read, on different columns."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0887e91120a2187c0b8439a9358672b6d1194adf7bf927d5a6d6b5286d620561",
+  "review_key": "similar-code:review:v1:ed74d2176069623f62f4dd6f5bd458b94d318752270a542803617a1f2eef8e59",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readsOf (internal/importReads.ts) defines the import store's shared reads of drafts, decisions, changes, chunks and outcomes. columnsOf (internal/importColumns.ts) takes two of those reads and builds the members for the chosen columns, stored items and the count of what rules fixed. Two parts of one store on the same kit, alike in how a part is written and in no statement."
+}
