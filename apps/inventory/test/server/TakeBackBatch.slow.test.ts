@@ -1,9 +1,10 @@
 /**
  * A take-back's D1 write is one batch, so a statement D1 refuses part-way leaves every stored record as the confirm left
- * it: the items, the batch's taken-back mark, the Activity line and the outcomes are written together or not at all,
- * and the failure is recorded. Pressed again once D1 accepts the delete, everything is taken back. The refusal is a
- * trigger on the test database that aborts any delete of an item, the statement the batch runs near its end
- * (decision "the take-backs batch gets a slow test now" of the verification-ladder packet).
+ * it: the items, the batch's taken-back mark, the Activity line and the outcomes are written together or not at all.
+ * The model had taken the press, so the server writes it once more, and when D1 refuses that too no line says that
+ * nothing was changed. Pressed again once D1 accepts the delete, everything is taken back. The refusal is a trigger on
+ * the test database that aborts any delete of an item, the statement the batch runs near its end (decision "the
+ * take-backs batch gets a slow test now" of the verification-ladder packet).
  *
  * @packageDocumentation
  */
@@ -91,7 +92,7 @@ const stored = Effect.fn("test.takeBackBatch.stored")(function* (): Effect.fn.Re
 
 layer(TypedApp)("a take-back whose D1 batch is refused part-way", (it) => {
   it.effect(
-    "stores nothing of it and records the failure; pressed again once D1 accepts, everything is taken back",
+    "stores nothing of it and says no failure; pressed again once D1 accepts, everything is taken back",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | S.SchemaError
@@ -144,7 +145,7 @@ layer(TypedApp)("a take-back whose D1 batch is refused part-way", (it) => {
       const refused = yield* client.imports
         .takeBack({ params, payload: takeBackOf(confirmed) })
         .pipe(marcus, Effect.exit)
-      expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
+      expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "Read" })))
       // The model took the import back before D1 was asked: wait for its walk so it is not running under the retry.
       yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
       // Every record D1 writes in the batch is as the confirm left it. The model's own rows are not read here: that
@@ -165,7 +166,7 @@ layer(TypedApp)("a take-back whose D1 batch is refused part-way", (it) => {
           A.filter(trail, (line) => line.action === "TakeBackFailed"),
           (line) => line.detail
         )
-      ).toEqual(["items_messy.csv"])
+      ).toEqual([])
       expect(A.filter(trail, (line) => line.action === "TookBackAnImport")).toHaveLength(0)
       expect((yield* storedItems("org_prairie")).length).toBe(155)
 

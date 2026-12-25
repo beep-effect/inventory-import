@@ -317,8 +317,8 @@ sign-in secret into `.dev.vars` the first time. [Local development in a worktree
   editor for one item (`Items/ItemEditor.component.tsx`, editors and admins). With no key the assistant's fixed rules answer and
   it says so.
 - **Activity** (`src/web/Activity/ActivityPage.screen.tsx`): every value an import wrote that differs from its file, who decided
-  it, and the audit trail of uploads, imports, take-backs and changes of role. Its Imports view lists every confirmed file in the organization, newest confirmation first. Upload shows the newest 50. A confirm that failed
-  before the app accepted it, or a take-back that failed, is there too, as "Import failed, nothing was written" or "Take-back failed, nothing was changed", with the file's
+  it, and the audit trail of uploads, imports, take-backs and changes of role. Its Imports view lists every confirmed file in the organization, newest confirmation first. Upload shows the newest 50. A confirm or a take-back
+  that failed before the app accepted it is there too, as "Import failed, nothing was written" or "Take-back failed, nothing was changed", with the file's
   name, who tried and the reference (`ImportStore.failed`, written after the failed write: `docs/standards/errors.md`).
 - **People** (`@inventory/access-web/People/PeoplePage.screen`): who is in the organization; an admin adds a person by the email they
   signed up with, changes a role or removes someone, and the organization always keeps an admin: the only admin's
