@@ -135,13 +135,19 @@ const pressId = Uuid.annotateKey({
  *
  * **Details**
  *
- * The displayed result revision and the id of one download press.
+ * The change and revision of the displayed result, and the id of one download press.
  *
- * @see {@link DownloadRequest.Encoded} for the `commandId` and `revision` fields
+ * @see {@link DownloadRequest.Encoded} for fields such as `commandId` and `change`
  * @category models
  */
 export class DownloadRequest extends S.Opaque<DownloadRequest, { readonly brand: unique symbol }>()(
-  S.Struct({ commandId: pressId, revision: S.Natural }).pipe(
+  S.Struct({
+    commandId: pressId,
+    change: S.Natural.annotateKey({
+      description: "The import's last change as the screen had it (`ImportView.change`)"
+    }),
+    revision: S.Natural.annotateKey({ description: "The import's revision as the screen had it" })
+  }).pipe(
     $I.annotate("DownloadRequest", {
       description: "The result shown when the reader asked for its left-out rows"
     })
@@ -149,13 +155,14 @@ export class DownloadRequest extends S.Opaque<DownloadRequest, { readonly brand:
 ) {}
 export declare namespace DownloadRequest {
   /**
-   * The command ID and import revision sent when a reader requests the CSV.
+   * The command ID, and the import's change and revision, sent when a reader requests the CSV.
    *
-   * @see {@link DownloadRequest} for the schema that checks the `commandId` and `revision` fields
+   * @see {@link DownloadRequest} for the schema that checks fields such as `commandId` and `change`
    * @category models
    */
   export interface Encoded {
     readonly commandId: string
+    readonly change: number
     readonly revision: number
   }
 }
@@ -164,7 +171,7 @@ export declare namespace DownloadRequest {
  * Receipt metadata for a browser-generated Review CSV
  *
  * @see {@link ReviewDownloadRequest.Encoded} for fields such as `locale` and `catalogHash`
- * @see {@link DownloadRequest} for the shared command id and revision
+ * @see {@link DownloadRequest} for the shared command id, change and revision
  * @category models
  */
 export class ReviewDownloadRequest extends S.Opaque<ReviewDownloadRequest, { readonly brand: unique symbol }>()(
@@ -182,10 +189,10 @@ export class ReviewDownloadRequest extends S.Opaque<ReviewDownloadRequest, { rea
 ) {}
 export declare namespace ReviewDownloadRequest {
   /**
-   * The revision, display language, catalog edition, digest and row count sent by the browser.
+   * The change, revision, display language, catalog edition, digest and row count sent by the browser.
    *
    * @see {@link ReviewDownloadRequest} for the schema that checks fields such as `locale` and `catalogHash`
-   * @see {@link DownloadRequest.Encoded} for the inherited command id and revision fields
+   * @see {@link DownloadRequest.Encoded} for the inherited command id, change and revision fields
    * @category models
    */
   export interface Encoded extends DownloadRequest.Encoded {

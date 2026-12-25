@@ -15,10 +15,11 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import type * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { and, eq, or, sql } from "drizzle-orm"
+import { and, eq, isNull, or, sql } from "drizzle-orm"
 
 import { Drizzle } from "@beep/d1/Drizzle"
 import * as Span from "@beep/observability/Span"
@@ -147,6 +148,8 @@ export const ImportStoreD1 = Layer.effect(
       Result: kit.Ids,
       build: ({ request: { audit, fact }, db }) => {
         const tag = sql`json_extract(${fact}, '$._tag')`
+        const change = sql`json_extract(${fact}, '$.change')`
+        const revision = sql`json_extract(${fact}, '$.revision')`
         return db
           .insert(activity)
           .select(
@@ -167,7 +170,10 @@ export const ImportStoreD1 = Layer.effect(
                 and(
                   eq(importDraft.organizationId, audit.org),
                   eq(importDraft.id, sql`json_extract(${fact}, '$.importId')`),
-                  eq(importDraft.revision, sql`json_extract(${fact}, '$.revision')`),
+                  // Each number the fact names must be the draft's; a fact that names neither proves nothing.
+                  sql`coalesce(${change}, ${revision}) IS NOT NULL`,
+                  or(isNull(change), eq(importDraft.draftChange, change)),
+                  or(isNull(revision), eq(importDraft.revision, revision)),
                   or(
                     and(sql`${tag} = 'ReviewDownload'`, eq(importDraft.status, sql`'Open'`)),
                     and(sql`${tag} = 'Downloaded'`, sql`${importDraft.status} IN ('Imported', 'TakenBack')`)
@@ -191,8 +197,8 @@ export const ImportStoreD1 = Layer.effect(
           storageRefused({ step: "Imports.recordDownload", during: "Write" }),
           Span.before({
             "import.id": write.fact.importId,
-            "import.revision": write.fact.revision,
-            "import.rows": write.fact.rows
+            "import.rows": write.fact.rows,
+            ...R.getSomes({ "import.revision": write.fact.revision })
           }),
           Span.outcome((recorded) => !recorded)
         )

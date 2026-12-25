@@ -5,6 +5,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -20,6 +21,7 @@ import type { DeliverHeldCsv } from "@inventory/review/Region/HeldDownload.brows
 
 import { catalogApi } from "../Catalog.runtime.ts"
 import { saveCsvAfter } from "../Catalog/Download.runtime.ts"
+import { importReviewOf } from "../Import/Imports.atoms.ts"
 
 /**
  * Record the browser's Review CSV digest, then save those same bytes.
@@ -32,6 +34,11 @@ export const saveReviewCsv = apiRuntime.fn<{
   readonly stamp: CatalogStamp
 }>()(({ view, file, stamp }, get) => {
   const commandId = SecureRandom.uuidV4Unsafe()
+  // The review's change where the screen holds one: the import's view can be a read behind it.
+  const change = O.match(importReviewOf(view.id).peek(get.registry), {
+    onNone: () => view.change,
+    onSome: ({ press }) => press.seen
+  })
   return Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(file.csv))).pipe(
     Effect.flatMap((digest) => S.encodeEffect(S.Uint8ArrayFromHex)(new Uint8Array(digest))),
     Effect.flatMap((hex) => {
@@ -40,6 +47,7 @@ export const saveReviewCsv = apiRuntime.fn<{
           Struct.assign(
             {
               commandId,
+              change,
               revision: view.revision
             },
             stamp

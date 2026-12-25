@@ -91,6 +91,8 @@ import { comparedNow, finishCutOffConfirm } from "../Confirm/CutOffConfirms.hand
 import { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
 import { ConfirmReplacement } from "../Confirm/values/ConfirmReplacement.value.ts"
 import { skipKeyOf } from "../Draft/ImportBatches.rules.ts"
+import { ImportResultStore } from "../Draft/ImportResultStore.port.ts"
+import { StoredResult } from "../Draft/values/StoredResult.value.ts"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
 import { notImportedCsv } from "../Review/NotImported.rules.ts"
 import type { Review } from "../Review/Review.rules.ts"
@@ -248,6 +250,8 @@ export const importsEndpoints = Effect.gen(function* () {
   const commands = yield* Effect.serviceOption(ImportCommands)
   // An upload's beginning and its cancelling are recorded in the catalog's model first where the server runs one.
   const uploads = yield* Effect.serviceOption(UploadCommands)
+  // The rows the Result step lists, where the server holds the model's rows: the download is made from the same ones.
+  const results = yield* Effect.serviceOption(ImportResultStore)
 
   // The audit line of something the actor did to an import, stamped now. Its detail is the store's to fill in, from
   // what the write counted.
@@ -1169,22 +1173,44 @@ export const importsEndpoints = Effect.gen(function* () {
     return yield* imports.recordDownload({ audit, fact })
   })
 
+  // Every row of the import's result, as the Result step lists them. While the confirm's items are still being written
+  // there is no whole list, so the download is refused and never made from part of one. An import the model holds no
+  // confirm of is read as the screen reads it, from today's tables, which one batch writes whole.
+  const outcomesToDownload = Effect.fn("imports.outcomesToDownload")(function* (input: {
+    readonly actor: Member
+    readonly draft: Draft
+  }): Effect.fn.Return<ReadonlyArray<RowOutcome>, DraftBusy | StorageUnavailable> {
+    const { organizationId } = input.actor
+    const todays = imports.outcomes(input.draft.id, organizationId)
+    if (O.isNone(results)) return yield* todays
+    const latest = yield* results.value.latest({ importId: input.draft.id, organizationId })
+    return yield* StoredResult.match(latest, {
+      NotConfirmed: () => todays,
+      Writing: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
+      Written: ({ outcomes }) => Effect.succeed(outcomes)
+    })
+  })
+
   const download = Effect.fn("imports.download")(function* ({
     params,
     payload
   }: {
     readonly params: { readonly id: ImportId }
     readonly payload: DownloadRequest
-  }): Effect.fn.Return<string, ImportNotFound | DraftMoved | StorageUnavailable, CurrentActor | ReaderLocale> {
+  }): Effect.fn.Return<
+    string,
+    ImportNotFound | DraftMoved | DraftBusy | StorageUnavailable,
+    CurrentActor | ReaderLocale
+  > {
     yield* Span.note({ "import.id": params.id, "import.revision": payload.revision })
     const changed = ({ change, revision }: Draft) =>
       DraftMoved.make({ detail: failure.MovedDownload.make({}), change, revision })
     const actor = yield* CurrentActor
     const draft = yield* find(actor, params.id)
-    if (draft.revision !== payload.revision || DraftStatus.is.Open(draft.status)) return yield* changed(draft)
+    if (!ImportPlace.same(draft, payload) || DraftStatus.is.Open(draft.status)) return yield* changed(draft)
     const reader = yield* ReaderLocale
     const words = wordsFor(reader.formatters)
-    const outcomes = yield* imports.outcomes(draft.id, actor.organizationId)
+    const outcomes = yield* outcomesToDownload({ actor, draft })
     const rows = A.map(A.filter(outcomes, RowOutcome.guards.NotImported), (row) => ({
       rowNumber: row.rowNumber,
       label: O.map(row.part, String),
@@ -1198,7 +1224,8 @@ export const importsEndpoints = Effect.gen(function* () {
     const fact = ActivityFact.cases.Downloaded.make(
       Struct.assign(stampFor(reader.reader.tag), {
         importId: draft.id,
-        revision: draft.revision,
+        change: O.some(draft.change),
+        revision: O.some(draft.revision),
         fileName: draft.fileName,
         rows: rows.length,
         csvHash: SourceHash.make(hex)
@@ -1221,10 +1248,11 @@ export const importsEndpoints = Effect.gen(function* () {
       DraftMoved.make({ detail: failure.MovedReviewDownload.make({}), change, revision })
     const actor = yield* CurrentActor
     const draft = yield* find(actor, params.id)
-    if (draft.revision !== payload.revision || !DraftStatus.is.Open(draft.status)) return yield* changed(draft)
+    if (!ImportPlace.same(draft, payload) || !DraftStatus.is.Open(draft.status)) return yield* changed(draft)
     const fact = ActivityFact.cases.ReviewDownload.make({
       importId: draft.id,
-      revision: draft.revision,
+      change: O.some(draft.change),
+      revision: O.some(draft.revision),
       fileName: draft.fileName,
       locale: payload.locale,
       catalogHash: payload.catalogHash,

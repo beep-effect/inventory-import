@@ -127,7 +127,12 @@ export const matchCounts = {
 const downloadFields = {
   fileName: S.String,
   importId: S.String,
-  revision: S.Natural,
+  change: S.OptionFromOptionalKey(S.Natural).annotateKey({
+    description: "The import's last change the file was made at; left out of a line stored before downloads named it"
+  }),
+  revision: S.OptionFromOptionalKey(S.Natural).annotateKey({
+    description: "The import's revision the file was made at"
+  }),
   locale: LocaleTag,
   catalogHash: SourceHash,
   csvHash: SourceHash,
@@ -234,7 +239,8 @@ export declare namespace ActivityFact {
         readonly _tag: "Downloaded"
         readonly fileName: string
         readonly importId: string
-        readonly revision: number
+        readonly change?: number
+        readonly revision?: number
         readonly locale: LocaleTag.Encoded
         readonly catalogHash: SourceHash.Encoded
         readonly csvHash: SourceHash.Encoded
@@ -244,7 +250,8 @@ export declare namespace ActivityFact {
         readonly _tag: "ReviewDownload"
         readonly fileName: string
         readonly importId: string
-        readonly revision: number
+        readonly change?: number
+        readonly revision?: number
         readonly locale: LocaleTag.Encoded
         readonly catalogHash: SourceHash.Encoded
         readonly csvHash: SourceHash.Encoded
