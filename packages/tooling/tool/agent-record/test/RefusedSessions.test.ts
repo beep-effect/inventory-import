@@ -7,31 +7,47 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
-import { assertFailure, assertNone, assertSome, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import type * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
+import * as Digest from "effect/crypto/Digest"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
-import { EvidenceSender } from "@beep/agent-record-model/Evidence"
-import type { TransferStopped } from "@beep/agent-record/AgentRecordTool"
+import { EvidenceSender, Manifest } from "@beep/agent-record-model/Evidence"
+import type {
+  CaptureStopped,
+  EnrollmentUnreadable,
+  LedgerUnreadable,
+  OutboxUnwritable,
+  TransferStopped
+} from "@beep/agent-record/AgentRecordTool"
 import { RefusalsStopped } from "@beep/agent-record/AgentRecordTool"
+import { projectFolder } from "@beep/agent-record/ClaudeCodeReader"
 
+import { agentsCaptureCommand } from "../src/Agents.command.ts"
+import { readReference } from "../src/OnePassword.task.ts"
 import { refusedCommand } from "../src/Refused.command.ts"
 import { heldUntil, refusesEvidence, refusesFile } from "../src/RefusedSessions.rules.ts"
 import type { RefusedSessions } from "../src/RefusedSessions.schema.ts"
 import { heldRefusals, pullRefusals } from "../src/RefusedSessions.task.ts"
+import { effectfulSpawner, saidFailure } from "./support/Processes.fixture.ts"
 import { listOn, listReference, refusedList, refusedSession, refusedText } from "./support/Refused.fixture.ts"
 
 const url = "https://record.example.test"
@@ -45,10 +61,12 @@ const idsOf = (list: Pick<RefusedSessions, "entries">) => A.map(list.entries, (e
 const machineAt = ({ home, field }: { readonly home: string; readonly field: Ref.Ref<O.Option<string>> }) => {
   const atHome = Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: home }))
   return {
+    home,
     field,
     copy: `${home}/.config/agent-record/refused/record.example.test.json`,
     refused: (args: ReadonlyArray<string>) =>
       Command.runWith(refusedCommand, { version: "0.0.0" })(args).pipe(listOn(field), atHome),
+    captured: Command.runWith(agentsCaptureCommand, { version: "0.0.0" })([]).pipe(atHome),
     pulled: pullRefusals(url).pipe(Effect.map(O.map(idsOf)), listOn(field), atHome),
     held: (from: string) => heldRefusals(from).pipe(Effect.map(O.map((copy) => idsOf(copy.list))), atHome)
   }
@@ -68,15 +86,20 @@ const setUp = Effect.fnUntraced(function* (): Effect.fn.Return<
 })
 
 type Stops =
+  | CaptureStopped
   | CliError.CliError
   | Config.ConfigError
+  | ConfigProvider.SourceError
+  | EnrollmentUnreadable
+  | LedgerUnreadable
+  | OutboxUnwritable
   | PlatformError.PlatformError
   | RefusalsStopped
   | S.SchemaError
   | TransferStopped
-type Services = Command.Environment | FileSystem.FileSystem | Path.Path | Scope.Scope
+type Services = Command.Environment | Digest.Digest | FileSystem.FileSystem | Path.Path | Scope.Scope
 
-layer(NodeServices.layer)("the list of erased sessions", (it) => {
+layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of erased sessions", (it) => {
   it.effect(
     "refuses a session's own files and its sub-agents' at capture, whoever sent them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
@@ -93,15 +116,16 @@ layer(NodeServices.layer)("the list of erased sessions", (it) => {
   )
 
   it.effect(
-    "keeps another machine's session with the same id in the store",
+    "refuses one sender's session in the store, and keeps another machine's with the same id",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const list = yield* refusedList({ entries: [refusedSession({ sessionId: "gone" })] })
       const one = yield* EvidenceSender.decodeEffect({ person: "example", machine: "one" })
+      const typed = yield* EvidenceSender.decodeEffect({ person: "Example", machine: "one" })
       const two = yield* EvidenceSender.decodeEffect({ person: "example", machine: "two" })
       const refuses = refusesEvidence(list)
       deepStrictEqual(
-        A.map([one, two], (sender) => refuses({ harness: "ClaudeCode", file: "gone.jsonl", sender })),
-        [true, false]
+        A.map([one, typed, two], (sender) => refuses({ harness: "ClaudeCode", file: "gone.jsonl", sender })),
+        [true, true, false]
       )
     })
   )
@@ -153,10 +177,10 @@ layer(NodeServices.layer)("the list of erased sessions", (it) => {
       const before = yield* machine.pulled
       assertNone(before)
       const unset = yield* Effect.result(machine.refused(["--worker", url]))
-      assertFailure(
-        unset,
-        RefusalsStopped.make({ reason: "No list of erased sessions is set up here. Give its place with --reference." })
-      )
+      assertFailure(saidFailure(unset), {
+        tag: "RefusalsStopped",
+        reason: "No list of erased sessions is set up here. Give its place with --reference."
+      })
       yield* machine.refused(setUpArgs)
       yield* Ref.set(machine.field, O.none())
       const away = yield* Effect.result(machine.pulled)
@@ -176,6 +200,76 @@ layer(NodeServices.layer)("the list of erased sessions", (it) => {
       yield* machine.refused(setUpArgs)
       const repaired = yield* machine.held(url)
       assertSome(repaired, ["again"])
+    })
+  )
+
+  it.effect(
+    "counts a 1Password that gives no answer within a minute as one that cannot be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Services> {
+      const asked = yield* readReference({ reference: listReference }).pipe(
+        Effect.provideService(
+          ChildProcessSpawner.ChildProcessSpawner,
+          effectfulSpawner(() => Effect.never)
+        ),
+        Effect.forkChild({ startImmediately: true })
+      )
+      yield* TestClock.adjust("1 minute")
+      const answer = yield* Fiber.join(asked)
+      assertNone(answer)
+    })
+  )
+
+  it.effect(
+    "stops on a Worker address without its scheme, which would find no list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Services> {
+      const machine = yield* setUp()
+      for (const address of ["record.example.test", "record.example.test:8787"]) {
+        const held = yield* Effect.result(machine.held(address))
+        assertFailure(
+          held,
+          RefusalsStopped.make({
+            reason: `The Worker's address "${address}" is not one that starts with https://. Correct it in the enrollment.`
+          })
+        )
+      }
+    })
+  )
+
+  it.effect(
+    "leaves a listed session out of what `agents capture` queues, by the copy that `agents refused` set up",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Services> {
+      const fs = yield* FileSystem.FileSystem
+      const machine = yield* setUp()
+      const projects = `${machine.home}/.claude/projects/${projectFolder("/invented/widgets")}`
+      yield* fs.makeDirectory(projects, { recursive: true })
+      yield* Effect.forEach(
+        ["first", "stays"],
+        (session) => fs.writeFileString(`${projects}/${session}.jsonl`, '{"type":"user","cwd":"/invented/widgets"}\n'),
+        { concurrency: 1, discard: true }
+      )
+      yield* machine.refused(setUpArgs)
+      yield* fs.writeFileString(
+        `${machine.home}/.config/agent-record/enrollment.json`,
+        `{"person":"octocat","machine":"invented","worker":"${url}","repositories":[{"repository":"invented/widgets","clones":["/invented/widgets"]}]}`
+      )
+      yield* machine.captured
+      const outbox = `${machine.home}/.local/share/agent-record/outbox`
+      const runs = yield* fs.readDirectory(outbox)
+      const captured = yield* Effect.forEach(
+        runs,
+        (run) =>
+          fs.readFileString(`${outbox}/${run}/manifest.json`).pipe(Effect.flatMap(Manifest.FromJson.decodeEffect)),
+        { concurrency: 1 }
+      )
+      const files = A.map(
+        A.flatMap(captured, ({ segments }) => segments),
+        ({ file }) => file
+      )
+      deepStrictEqual(files, ["stays.jsonl"])
+      const said = yield* TestConsole.logLines
+      assertTrue(
+        A.some(said, (line) => Str.isString(line) && Str.includes("Files of erased sessions left out: 1.")(line))
+      )
     })
   )
 })

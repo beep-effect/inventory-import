@@ -130,7 +130,7 @@ export const capture = Effect.fn("capture")(function* (input: {
   readonly enrollment: LocalEnrollment
   /** The folder the outbox and the ledger are kept in. */
   readonly data: string
-  /** The store's list of erased sessions. Their files are not read, and only the summary on this machine counts them. */
+  /** The store's list of erased sessions. Nothing of them is captured, and only the summary on this machine counts their files. */
   readonly refused?: Pick<RefusedSessions, "entries">
 }): Effect.fn.Return<
   CaptureSummary,

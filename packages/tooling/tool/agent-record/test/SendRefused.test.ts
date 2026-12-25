@@ -7,13 +7,15 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
-import { assertFailure, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import { assertFailure, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -36,6 +38,7 @@ import type { RefusedSessions } from "../src/RefusedSessions.schema.ts"
 import { sendCommand } from "../src/Transfer.command.ts"
 import type { Sent } from "../src/Transfer.task.ts"
 import { send } from "../src/Transfer.task.ts"
+import { saidFailure } from "./support/Processes.fixture.ts"
 import { queueRun, runNamed, workerTaking } from "./support/Queue.fixture.ts"
 import { listOn, listReference, refusedList, refusedSession, refusedText } from "./support/Refused.fixture.ts"
 
@@ -89,6 +92,10 @@ const takenOf = ({ taken, run }: { readonly taken: Ref.Ref<ReadonlyArray<string>
     Effect.map((names) => A.map(A.filter(names, Str.startsWith(`${run}/`)), (name) => Str.replace(`${run}/`, "")(name)))
   )
 
+/** What a sending says when segments of an erased session went with a run that was begun before. */
+const wentWith = ({ run, segments }: { readonly run: string; readonly segments: number }): string =>
+  `Segments of erased sessions that went with ${run}, whose sending had begun before: ${segments}. Erase those sessions again.`
+
 const segmentsOf = (names: ReadonlyArray<string>) => A.map(A.sort(names, Str.Order), (name) => `segments/${name}`)
 
 const services = Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)
@@ -130,14 +137,11 @@ layer(services)("sending with a list of erased sessions", (it) => {
   )
 
   it.effect(
-    "finishes a run half sent as it was, and trims the one after it",
+    "finishes a run half sent before any other, as it was, and says what of an erased session went with it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const { home, taken, sending } = yield* setUp()
-      yield* queueRun({ data: home, run: first, found: [{ root: "/a", files: ["before.jsonl"] }] })
-      yield* sending({ list: O.none() })
       const found = [{ root: "/a", files: ["stays.jsonl", "gone.jsonl"] }]
       const half = yield* queueRun({ data: home, run: second, found })
-      const later = yield* queueRun({ data: home, run: third, found })
       const cut = yield* Effect.result(sending({ list: O.none(), failsOn: `${second}/receipts.json` }))
       assertFailure(
         cut,
@@ -146,12 +150,75 @@ layer(services)("sending with a list of erased sessions", (it) => {
         })
       )
       yield* Ref.set(taken, [])
+      // A clock set back gives a later run an earlier name.
+      const later = yield* queueRun({ data: home, run: first, found })
       const list = yield* refusedList({ entries: [erased] })
       yield* sending({ list: O.some(list) })
-      const finished = yield* takenOf({ taken, run: second })
-      deepStrictEqual(finished, [...segmentsOf(half), "receipts.json", "manifest.json"])
-      const trimmed = yield* takenOf({ taken, run: third })
-      deepStrictEqual(trimmed, [...segmentsOf(A.take(later, 1)), "receipts.json", "manifest.json"])
+      const all = yield* Ref.get(taken)
+      deepStrictEqual(all, [
+        ...A.map([...segmentsOf(half), "receipts.json", "manifest.json"], (file) => `${second}/${file}`),
+        ...A.map([...segmentsOf(A.take(later, 1)), "receipts.json", "manifest.json"], (file) => `${first}/${file}`)
+      ])
+      const said = yield* TestConsole.logLines
+      assertTrue(A.contains(said, wentWith({ run: second, segments: 1 })))
+    })
+  )
+
+  it.effect(
+    "takes the oldest run as begun when no sending left a note, and trims the next",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { home, taken, sending } = yield* setUp()
+      const found = [{ root: "/a", files: ["stays.jsonl", "gone.jsonl"] }]
+      const oldest = yield* queueRun({ data: home, run: first, found })
+      const next = yield* queueRun({ data: home, run: second, found })
+      const list = yield* refusedList({ entries: [erased] })
+      yield* sending({ list: O.some(list) })
+      const whole = yield* takenOf({ taken, run: first })
+      deepStrictEqual(whole, [...segmentsOf(oldest), "receipts.json", "manifest.json"])
+      const trimmed = yield* takenOf({ taken, run: second })
+      deepStrictEqual(trimmed, [...segmentsOf(A.take(next, 1)), "receipts.json", "manifest.json"])
+      const said = yield* TestConsole.logLines
+      assertTrue(A.contains(said, wentWith({ run: first, segments: 1 })))
+      assertTrue(!A.contains(said, wentWith({ run: second, segments: 1 })))
+    })
+  )
+
+  it.effect(
+    "asks for the list again before each run, so an erase that begins meanwhile is seen",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const before = yield* refusedList({ entries: [] })
+      const end = "1970-01-02T00:00:00.000Z"
+      const holding = yield* refusedList({ entries: [erased], heldUntil: end })
+      const listing = yield* refusedList({ entries: [erased] })
+      const sendWhile = Effect.fnUntraced(function* (
+        after: RefusedSessions
+      ): Effect.fn.Return<
+        { readonly sent: Sent; readonly names: ReadonlyArray<string>; readonly later: ReadonlyArray<string> },
+        Fails,
+        Needs
+      > {
+        const { home, tokenFile, taken } = yield* setUp()
+        yield* queueRun({ data: home, run: first, found: [{ root: "/a", files: ["before.jsonl"] }] })
+        const names = yield* queueRun({
+          data: home,
+          run: second,
+          found: [{ root: "/a", files: ["stays.jsonl", "gone.jsonl"] }]
+        })
+        const reads = yield* Ref.make(0)
+        const refusals = Ref.getAndUpdate(reads, Num.increment).pipe(
+          Effect.map((count) => O.some(count === 0 ? before : after))
+        )
+        const sent = yield* send({ data: home, url, tokenFile, refusals }).pipe(workerTaking({ taken }))
+        const later = yield* takenOf({ taken, run: second })
+        return { sent, names, later }
+      })
+      const held = yield* sendWhile(holding)
+      strictEqual(held.sent.runs, 1)
+      assertSome(O.map(held.sent.heldUntil, DateTime.formatIso), end)
+      deepStrictEqual(held.later, [])
+      const listed = yield* sendWhile(listing)
+      strictEqual(listed.sent.runs, 2)
+      deepStrictEqual(listed.later, [...segmentsOf(A.take(listed.names, 1)), "receipts.json", "manifest.json"])
     })
   )
 
@@ -195,13 +262,11 @@ layer(services)("sending with a list of erased sessions", (it) => {
       ]).pipe(listOn(field), atHome)
       yield* Ref.set(field, O.none())
       const unread = yield* Effect.result(sendAll)
-      assertFailure(
-        unread,
-        TransferStopped.make({
-          reason:
-            "The list of erased sessions could not be read from 1Password. The runs not sent yet stay in the outbox."
-        })
-      )
+      assertFailure(saidFailure(unread), {
+        tag: "TransferStopped",
+        reason:
+          "The list of erased sessions could not be read from 1Password. The runs not sent yet stay in the outbox."
+      })
 
       yield* Ref.set(field, O.some(holding))
       yield* sendAll

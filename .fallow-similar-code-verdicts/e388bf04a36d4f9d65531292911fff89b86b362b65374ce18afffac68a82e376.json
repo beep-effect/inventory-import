@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e388bf04a36d4f9d65531292911fff89b86b362b65374ce18afffac68a82e376",
+  "review_key": "similar-code:review:v1:db61a947c39aa96fa31e0df19751f4b739d181ca1448e9c4d57679a3e0d3f97b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both look a file's session up in a set built from the list of erased sessions. refusesFile, for capture and send, goes by the harness and session id alone, since a machine enrolled again under another name still holds the same session. refusesEvidence, for a rebuild, also goes by the sender that the store verified, so another machine's session with the same id stays. A shared function would need a flag for whether the sender counts, and the wrong flag would hide or keep the wrong session."
+}

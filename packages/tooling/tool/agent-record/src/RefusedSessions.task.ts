@@ -12,6 +12,7 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RefusalsStopped } from "./AgentRecordTool.errors.ts"
@@ -26,11 +27,15 @@ const stop = (reason: string) => RefusalsStopped.make({ reason })
 
 type Failure = Config.ConfigError | PlatformError.PlatformError | RefusalsStopped
 
-/** The file with this machine's copy of one store's list. */
+/** The file with this machine's copy of one store's list. An address with no host has no file of its own. */
 const copyFile = Effect.fn("agents.refusedCopyFile")(function* (
   url: string
-): Effect.fn.Return<string, Config.ConfigError, Path.Path> {
+): Effect.fn.Return<string, Config.ConfigError | RefusalsStopped, Path.Path> {
   const path = yield* Path.Path
+  if (!URL.canParse(url) || Str.isEmpty(new URL(url).host))
+    return yield* stop(
+      `The Worker's address "${url}" is not one that starts with https://. Correct it in the enrollment.`
+    )
   const home = yield* Config.String("HOME")
   return path.join(home, ".config", "agent-record", "refused", `${storeName(url)}.json`)
 })

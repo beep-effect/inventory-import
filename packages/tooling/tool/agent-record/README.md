@@ -164,8 +164,9 @@ run sent later can bring the secret back.
 
 The erase looks for the secret in every stored object, and across the ranges of one file as one text. It removes each
 range that holds a part of it. Where a run was cut short and tried again, one place in a file has two readings, and both
-are searched even if the redactor changed in between. A secret written again later is captured again, unless the redactor
-knows it by then.
+are searched even if the redactor changed in between. If the two disagree, only the one that spells the secret out is
+removed, and the other can keep a part of it. A secret written again later is captured again, unless the redactor knows it
+by then.
 
 An erased session's transcript stays on its own machine and can still grow. To keep its next lines out, set up the
 [list of erased sessions](#keep-an-erased-session-out).
@@ -208,21 +209,30 @@ yet: add the session to the field yourself, before you erase it. The field holds
 }
 ```
 
+Leave `holds` empty. It is for the erase to write.
+
 Run `agents refused --worker <origin> --reference op://<vault>/<item>/<field>` once on every machine that captures or
-rebuilds. It keeps a copy that only you can read, and prints how many sessions are on the list, never which. Update the
-checkout that rebuilds before any that captures. From then on:
+rebuilds. It keeps a copy that only you can read, and prints how many sessions this machine now refuses, never which. A
+capture finds the copy by the `worker` in the machine's enrollment, which `agents enroll` writes. Update the checkout
+that rebuilds before any that captures. From then on:
 
-- A capture reads no file of a session on its machine's copy, its sub-agents' files included. Capture and
-  `agents send` go by the harness and session id alone, whichever sender the entry names.
-- `agents send` reads the list again first. It takes the session out of each queued run whose sending has not begun. A run
-  that was half sent is finished as it was, since its first part is already stored. So is the oldest queued run at the
-  first sending after this update, because nothing tells whether it was begun. Erase the session again after that.
-- A rebuild leaves out what is still stored of the session from the sender its entry names, and says so. Erase it again to
-  remove that.
+- A capture keeps nothing of a session on its machine's copy. For Claude Code that includes the session's sub-agents. A
+  Codex sub-agent is a thread of its own, so erase and list each one by its own id. Capture and `agents send` go by the
+  harness and session id alone, whichever sender the entry names.
+- `agents send` reads the list again first. It takes the session out of each queued run whose sending has not begun.
+- A run that was half sent goes first, as it was, since a part of it may already be stored. So does the oldest queued
+  run at the first sending after this update, because nothing tells whether it was begun. If such a run holds a listed
+  session, `agents send` warns how many of its segments went with it. Erase that session again then.
+- A rebuild from the Worker leaves out what is still stored of the session from the sender its entry names, and says so.
+  Erase it again to remove that. `agents rebuild --data` does not use the list, and still reads the session from `sent/`.
 
-If `agents send` cannot read the list, it sends nothing and the runs stay in the outbox. A rebuild then uses the machine's
-copy and warns. An entry in `holds` makes every machine's sending wait until its time. On a machine where no list is set
-up, nothing is left out, and `agents send` says so.
+If `agents send` cannot read the list, it sends nothing and the runs stay in the outbox. An `op` that gives no answer
+within a minute counts as one that cannot be read. A rebuild then uses the machine's copy and warns. The daily timer
+finds `op` only if the PATH of your systemd user manager has its folder.
+
+An entry in `holds` keeps each machine with the list from beginning another run until its time. A machine sees the hold
+within about a minute, and finishes a run that is under way. On a machine where no list is set up, nothing is left out,
+and `agents send` says so.
 
 A session taken off the field stays refused on each machine that has read it.
 

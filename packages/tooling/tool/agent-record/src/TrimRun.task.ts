@@ -13,7 +13,6 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import type { Segment, Source } from "@beep/agent-record-model/Evidence"
@@ -21,7 +20,7 @@ import { Coverage, Covered, Idle, Manifest, Receipt, Unparsed } from "@beep/agen
 
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { savePrivateFile } from "./PrivateFile.task.ts"
-import { refusesFile } from "./RefusedSessions.rules.ts"
+import { refusesFile, withoutRefusedName } from "./RefusedSessions.rules.ts"
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 
 const stop = (reason: string) => TransferStopped.make({ reason })
@@ -57,13 +56,10 @@ const receiptsWithout = ({
   readonly refused: Refused
 }): ReadonlyArray<Receipt> => {
   const left = A.groupBy(kept, ({ source }) => sourceKey(source))
-  // The reason of an unread source quotes a file's path, and a session's path holds its id.
-  const names = (reason: string) => A.some(refused.entries, ({ sessionId }) => Str.includes(sessionId)(reason))
+  const reasonOf = withoutRefusedName(refused)
   const coverage = ({ source, coverage: found }: Receipt): Coverage => {
     if (Coverage.guards.Covered(found)) return coverageOf(left[sourceKey(source)] ?? [])
-    return Coverage.guards.Unparsed(found) && names(found.reason)
-      ? Unparsed.make({ reason: "A file could not be read." })
-      : found
+    return Coverage.guards.Unparsed(found) ? Unparsed.make({ reason: reasonOf(found.reason) }) : found
   }
   return A.map(receipts, (receipt) => Receipt.make(Struct.assign(receipt, { coverage: coverage(receipt) })))
 }
@@ -82,6 +78,37 @@ const manifestOf = Effect.fn("agents.queuedManifest")(function* (
     Effect.transposeOption,
     Effect.mapError(() => stop("The manifest of a queued run cannot be read; the run stays in the outbox."))
   )
+})
+
+const segmentsIn = (manifest: O.Option<Manifest>): ReadonlyArray<Segment> =>
+  O.match(manifest, { onNone: () => [], onSome: ({ segments }) => segments })
+
+/** The segments of a run that belong to no refused session. */
+const keptOf = ({
+  segments,
+  refused
+}: {
+  readonly segments: ReadonlyArray<Segment>
+  readonly refused: Refused
+}): ReadonlyArray<Segment> => {
+  const refuses = refusesFile(refused)
+  return A.filter(segments, ({ source, file }) => !refuses({ harness: source.harness, file }))
+}
+
+/**
+ * How many segments of refused sessions one queued run holds.
+ *
+ * @category getters
+ */
+export const countRefused = Effect.fn("agents.countRefused")(function* (input: {
+  readonly dir: string
+  readonly refused: Refused
+}): Effect.fn.Return<number, Failure, FileSystem.FileSystem | Path.Path> {
+  const path = yield* Path.Path
+  if (A.isReadonlyArrayEmpty(input.refused.entries)) return 0
+  const manifest = yield* manifestOf(path.join(input.dir, "manifest.json"))
+  const segments = segmentsIn(manifest)
+  return segments.length - keptOf({ segments, refused: input.refused }).length
 })
 
 /** Rewrite the run's receipts when the refused sessions change what they say. */
@@ -132,9 +159,10 @@ const trimManifest = Effect.fn("agents.trimManifest")(function* (input: {
  *
  * **Details**
  *
- * The segments go before the last trace of what they were: a run that keeps some gets its new manifest first, and one
- * that keeps none loses its manifest last. A segment file that the manifest never named, which a failed read can leave,
- * goes as well. `staging` holds the files being written, since a run with an unknown file in it is not sent.
+ * A run that keeps some segments gets its new manifest first. Then every segment file that this manifest does not name
+ * is removed, which also finishes a trim that stopped, and takes a file that a failed read left behind. A run that keeps
+ * none loses its segments first and its manifest last. `staging` holds the files being written, since a run with an
+ * unknown file in it is not sent.
  *
  * @category programs
  */
@@ -149,9 +177,8 @@ export const trimRun = Effect.fn("agents.trimRun")(function* (input: {
   const file = path.join(dir, "manifest.json")
   const folder = path.join(dir, "segments")
   const manifest = yield* manifestOf(file)
-  const refuses = refusesFile(refused)
-  const segments = O.match(manifest, { onNone: () => [], onSome: (one): ReadonlyArray<Segment> => one.segments })
-  const kept = A.filter(segments, (segment) => !refuses({ harness: segment.source.harness, file: segment.file }))
+  const segments = segmentsIn(manifest)
+  const kept = keptOf({ segments, refused })
   yield* trimReceipts({ file: path.join(dir, "receipts.json"), staging, kept, refused })
   // Segments with no manifest at all are for the sender to stop on.
   if (O.isNone(manifest)) return 0

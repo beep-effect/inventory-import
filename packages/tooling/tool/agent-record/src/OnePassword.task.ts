@@ -13,7 +13,7 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 /**
- * The value that an `op://` reference names, or nothing when `op` refuses it.
+ * The value that an `op://` reference names, or nothing when `op` refuses it or does not answer within a minute.
  *
  * **Details**
  *
@@ -22,24 +22,30 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
  *
  * @category programs
  */
-export const readReference = Effect.fn("agents.readReference")(function* (input: {
-  readonly reference: string
-  readonly latest?: true
-}): Effect.fn.Return<
-  O.Option<string>,
-  PlatformError.PlatformError,
-  ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
-> {
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const child = yield* spawner.spawn(
-    ChildProcess.make("op", ["read", "--no-newline", input.reference], {
-      stdin: "ignore",
-      stderr: "ignore",
-      env: input.latest === true ? { OP_AGENT_BACKEND: "sa" } : {},
-      extendEnv: true
-    })
-  )
-  const value = yield* child.stdout.pipe(Stream.decodeText(), Stream.mkString)
-  const code = yield* child.exitCode
-  return code === 0 ? O.some(value) : O.none()
-}, Effect.scoped)
+export const readReference = Effect.fn("agents.readReference")(
+  function* (input: {
+    readonly reference: string
+    readonly latest?: true
+  }): Effect.fn.Return<
+    O.Option<string>,
+    PlatformError.PlatformError,
+    ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+  > {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const child = yield* spawner.spawn(
+      ChildProcess.make("op", ["read", "--no-newline", input.reference], {
+        stdin: "ignore",
+        stderr: "ignore",
+        env: input.latest === true ? { OP_AGENT_BACKEND: "sa" } : {},
+        extendEnv: true,
+        forceKillAfter: "5 seconds"
+      })
+    )
+    const value = yield* child.stdout.pipe(Stream.decodeText(), Stream.mkString)
+    const code = yield* child.exitCode
+    return code === 0 ? O.some(value) : O.none()
+  },
+  Effect.scoped,
+  Effect.timeoutOption("1 minute"),
+  Effect.map(O.flatten)
+)

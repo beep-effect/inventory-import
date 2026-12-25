@@ -12,6 +12,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as Struct from "effect/Struct"
 import * as HttpApiClient from "effect/http-api/HttpApiClient"
@@ -26,7 +27,7 @@ import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { savePrivateFile } from "./PrivateFile.task.ts"
 import { heldUntil } from "./RefusedSessions.rules.ts"
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
-import { trimRun } from "./TrimRun.task.ts"
+import { countRefused, trimRun } from "./TrimRun.task.ts"
 
 const stop = (reason: string) => TransferStopped.make({ reason })
 
@@ -91,31 +92,65 @@ type SendFailure = TransferStopped | PlatformError.PlatformError
 type Files = FileSystem.FileSystem | Path.Path
 
 /**
- * Make a run ready for its first upload, and note that its sending begins.
+ * Make a run ready for its first upload, note that its sending begins, and give how many segments of refused sessions
+ * go with it all the same.
  *
  * **Details**
  *
  * A run whose sending began before is left as it is, or a part already stored would have no manifest that names it.
- * Before the first note there is no telling, so the oldest run counts as begun.
  */
 const beginRun = Effect.fn("agents.beginRun")(function* (input: {
   readonly data: string
   readonly dir: string
   readonly run: string
-  readonly oldest: string
+  /** The run whose sending may have begun before. */
+  readonly begun: string
   readonly refused: O.Option<RefusedSessions>
-}): Effect.fn.Return<void, SendFailure, Files> {
+}): Effect.fn.Return<number, SendFailure, Files> {
+  const { data, dir, run, begun, refused } = input
+  const left = yield* O.match(refused, {
+    onNone: () => Effect.succeed(0),
+    onSome: (list) =>
+      run === begun
+        ? countRefused({ dir, refused: list })
+        : Effect.as(trimRun({ dir, staging: data, refused: list }), 0)
+  })
+  const note = yield* noteFile(data)
+  yield* savePrivateFile({ file: note, text: run, durable: true })
+  return left
+})
+
+/** The file that names the run whose sending began last. */
+const noteFile = (data: string) => Effect.map(Path.Path, (path) => path.join(data, "sending"))
+
+/**
+ * The queued runs in the order they are sent, and the one whose sending may have begun before.
+ *
+ * **Details**
+ *
+ * A run half sent goes first, whatever was queued since. Another run's note would replace its own, and it would then
+ * be trimmed with a part of it stored. Before the first note there is no telling, so the oldest run counts as begun.
+ */
+const queueOf = Effect.fn("agents.sendingQueue")(function* (
+  data: string
+): Effect.fn.Return<{ readonly begun: string; readonly folders: ReadonlyArray<string> }, SendFailure, Files> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const { data, dir, run, oldest, refused } = input
-  const note = path.join(data, "sending")
+  const listed = yield* fs
+    .readDirectory(path.join(data, "outbox"))
+    .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(A.empty<string>())))
+  const byAge = A.sort(listed, Order.String)
+  const note = yield* noteFile(data)
   const noted = yield* fs.readFileString(note).pipe(
     Effect.asSome,
     Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone)
   )
-  const begun = O.getOrElse(noted, () => oldest) === run
-  if (!begun && O.isSome(refused)) yield* trimRun({ dir, staging: data, refused: refused.value })
-  if (!O.contains(noted, run)) yield* savePrivateFile({ file: note, text: run })
+  const begun = noted.pipe(
+    O.orElse(() => A.head(byAge)),
+    O.getOrElse(() => "")
+  )
+  const isBegun = (folder: string) => folder === begun
+  return { begun, folders: [...A.filter(byAge, isBegun), ...A.filter(byAge, P.not(isBegun))] }
 })
 
 /** The files of a run in the order they are sent, the manifest last, once the folder holds what a run should. */
@@ -176,8 +211,8 @@ const uploadRun = Effect.fn("agents.uploadRun")(function* (input: {
  * **Details**
  *
  * `refusals` gives the store's list of erased sessions. It is asked again before each run: a run not begun is sent
- * without the sessions on it, and nothing more is sent while an erase holds the queue. With no list, runs go as they
- * were captured.
+ * without the sessions on it, and nothing more is sent while an erase holds the queue. A run half sent goes first, as
+ * it was, with a warning when it holds an erased session. With no list, runs go as they were captured.
  *
  * @category programs
  */
@@ -194,11 +229,7 @@ export const send = Effect.fn("agents.send")(function* <E = never, R = never>(in
   const client = yield* remote({ url: input.url, credential })
   const outbox = path.join(data, "outbox")
   const sent = path.join(data, "sent")
-  const listed = yield* fs
-    .readDirectory(outbox)
-    .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(A.empty<string>())))
-  const folders = A.sort(listed, Order.String)
-  const oldest = O.getOrElse(A.head(folders), () => "")
+  const { begun, folders } = yield* queueOf(data)
   return yield* Effect.reduce(
     folders,
     (): Sent => ({ runs: 0, objects: 0, bytes: 0, heldUntil: O.none() }),
@@ -212,11 +243,15 @@ export const send = Effect.fn("agents.send")(function* <E = never, R = never>(in
       const held = O.flatMap(refused, (list) => heldUntil({ list, now }))
       if (O.isSome(held)) return { ...total, heldUntil: held }
       const dir = path.join(outbox, run)
-      yield* beginRun({ data, dir, run, oldest, refused })
+      const left = yield* beginRun({ data, dir, run, begun, refused })
       const files = yield* runFiles({ dir, run })
       const counts = yield* uploadRun({ client, dir, run, files, total })
       yield* fs.makeDirectory(sent, { recursive: true })
       yield* fs.rename(dir, path.join(sent, run))
+      if (left > 0)
+        yield* Effect.logWarning(
+          `Segments of erased sessions that went with ${run}, whose sending had begun before: ${left}. Erase those sessions again.`
+        )
       return { ...counts, runs: counts.runs + 1 }
     })
   )

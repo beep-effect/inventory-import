@@ -147,6 +147,13 @@ const sessionTarget = Effect.fnUntraced(function* ({
   return { erased, fingerprint: undefined }
 })
 
+/** The reason with the escapes of a transcript undone, when it reads as the inside of a JSON string. */
+const unescaped = (reason: string): O.Option<string> => {
+  // A quote typed as it is would end the string, so it gets the backslash that a transcript gives it.
+  const inside = Str.replaceAll(/(?<=(?<!\\)(?:\\\\)*)"/g, '\\"')(reason)
+  return O.filter(UnknownValue.FromJson.decodeOption(`"${inside}"`), Str.isString)
+}
+
 /** A secret to erase by its fingerprint, refused when the reason itself holds it. */
 const secretTarget = Effect.fnUntraced(function* ({
   reason,
@@ -166,10 +173,10 @@ const secretTarget = Effect.fnUntraced(function* ({
     Effect.transposeOption
   )
   const target = Fingerprint.make({ fingerprint: value, byteLength, checksum: given })
-  // As typed, and as a transcript writes it: the fingerprint may be the one of the escaped form.
+  // As typed, as a transcript writes it and as it reads there: the fingerprint and the reason may each be escaped.
   const quoted = yield* UnknownValue.FromJson.encodeEffect(reason)
   const matches = yield* Effect.forEach(
-    [reason, quoted],
+    [reason, quoted, ...O.toArray(unescaped(reason))],
     (text) =>
       // Hashed at every offset, so that a mistyped checksum cannot let the value through.
       scanChunks({

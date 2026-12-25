@@ -11,8 +11,10 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
+import * as Ref from "effect/Ref"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -63,24 +65,32 @@ const services = Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)
 
 layer(services)("taking an erased session out of a queued run", (it) => {
   it.effect(
-    "finishes a trim that stopped before its segments were gone, whether or not the run keeps any",
+    "finishes a trim that stopped at any removal, whether or not the run keeps a segment",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
       const off = PlatformError.badArgument({ module: "FileSystem", method: "remove" })
-      const stopping = FileSystem.FileSystem.of(Struct.assign(fs, { remove: () => Effect.fail(off) }))
-      for (const { files, left, coverage } of [
-        {
-          files: ["gone.jsonl", "gone/subagents/agent-a.jsonl", "stays.jsonl"],
-          left: ["stays.jsonl"],
-          coverage: "Covered" as const
-        },
-        { files: ["gone.jsonl"], left: [], coverage: "Idle" as const }
+      const gone = ["gone.jsonl", "gone/subagents/agent-a.jsonl"]
+      const some = { files: [...gone, "stays.jsonl"], left: ["stays.jsonl"], coverage: "Covered" as const }
+      const none = { files: gone, left: [], coverage: "Idle" as const }
+      for (const { files, left, coverage, removals } of [
+        { ...some, removals: 0 },
+        { ...some, removals: 1 },
+        { ...none, removals: 1 },
+        { ...none, removals: 2 }
       ]) {
         const { dir, names, trim } = yield* setUp([{ root: "/a", files }])
+        const done = yield* Ref.make(0)
+        const remove = (file: string) =>
+          Ref.getAndUpdate(done, Num.increment).pipe(
+            Effect.flatMap((count) => (count < removals ? fs.remove(file) : Effect.fail(off)))
+          )
+        const stopping = FileSystem.FileSystem.of(Struct.assign(fs, { remove }))
         const stopped = yield* trim.pipe(Effect.provideService(FileSystem.FileSystem, stopping), Effect.result)
         assertFailure(stopped, off)
         const between = yield* fs.readDirectory(`${dir}/segments`)
-        strictEqual(between.length, files.length)
+        strictEqual(between.length, files.length - removals)
+        const isMarked = yield* fs.exists(`${dir}/manifest.json`)
+        assertTrue(isMarked)
         yield* trim
         const segments = yield* fs.readDirectory(`${dir}/segments`)
         deepStrictEqual(segments, A.drop(names, files.length - left.length))
@@ -120,6 +130,7 @@ layer(services)("taking an erased session out of a queued run", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
       const { dir, names, trim } = yield* setUp([{ root: "/a", files: ["stays.jsonl", "gone.jsonl"] }])
+      const manifest = yield* fs.readFileString(`${dir}/manifest.json`)
       yield* Effect.forEach(A.take(names, 1), (name) => fs.remove(`${dir}/segments/${name}`), { concurrency: 1 })
       const result = yield* Effect.result(trim)
       assertFailure(
@@ -130,6 +141,8 @@ layer(services)("taking an erased session out of a queued run", (it) => {
       )
       const segments = yield* fs.readDirectory(`${dir}/segments`)
       deepStrictEqual(segments, A.drop(names, 1))
+      const after = yield* fs.readFileString(`${dir}/manifest.json`)
+      strictEqual(after, manifest)
     })
   )
 

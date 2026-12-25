@@ -16,6 +16,7 @@ import * as Digest from "effect/crypto/Digest"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
+import type { StoredHarness } from "@beep/agent-record-model/Common"
 import type { Coverage, Receipt, Segment } from "@beep/agent-record-model/Evidence"
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -30,6 +31,7 @@ const at = "2031-01-03T00:00:00.000Z"
 /** What a run found at one source: the files it kept, or the reason why it could not read the source. */
 interface Found {
   readonly root: string
+  readonly harness?: StoredHarness.Encoded
   readonly files?: ReadonlyArray<string>
   readonly reason?: string
 }
@@ -65,6 +67,7 @@ export const queueRun = Effect.fnUntraced(function* (input: {
     input.found,
     Effect.fnUntraced(function* ({
       root,
+      harness,
       files,
       reason
     }): Effect.fn.Return<
@@ -72,7 +75,7 @@ export const queueRun = Effect.fnUntraced(function* (input: {
       PlatformError.PlatformError
     > {
       const source = {
-        harness: "ClaudeCode",
+        harness: harness ?? "ClaudeCode",
         repository: "invented/widgets",
         root,
         capture: { kind: "AppendOnly" }

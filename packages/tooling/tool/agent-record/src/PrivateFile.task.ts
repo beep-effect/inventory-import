@@ -16,7 +16,8 @@ import type * as Scope from "effect/Scope"
  * **Details**
  *
  * The temporary file lies beside the target. Give `staging` where the target's own folder must hold nothing else. It
- * must lie on the same file system, because the last step is a rename.
+ * must lie on the same file system, because the last step is a rename. With `durable` the file is on the disk before
+ * this returns, for a note that what comes next relies on even after a power cut.
  *
  * @category programs
  */
@@ -24,6 +25,7 @@ export const savePrivateFile = Effect.fn("agents.savePrivateFile")(function* (in
   readonly file: string
   readonly text: string
   readonly staging?: string
+  readonly durable?: true
 }): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path | Scope.Scope> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -32,5 +34,9 @@ export const savePrivateFile = Effect.fn("agents.savePrivateFile")(function* (in
   const temp = yield* fs.makeTempFileScoped({ directory })
   yield* fs.chmod(temp, 0o600)
   yield* fs.writeFileString(temp, input.text)
+  const reach = (place: string) =>
+    input.durable === true ? Effect.flatMap(fs.open(place, { flag: "r" }), (file) => file.sync) : Effect.void
+  yield* reach(temp)
   yield* fs.rename(temp, input.file)
+  yield* reach(path.dirname(input.file))
 }, Effect.scoped)

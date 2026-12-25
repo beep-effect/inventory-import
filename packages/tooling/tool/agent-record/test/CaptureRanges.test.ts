@@ -101,4 +101,23 @@ describe("readings of one file from one place", () => {
       ]
     )
   })
+
+  it("keep both readings that end at one offset when one holds less, because the next range goes on from each", () => {
+    deepStrictEqual(
+      told([
+        ["less", 9, "one"],
+        ["more", 9, "one two"]
+      ]),
+      [
+        { to: 9, pieces: [["one", ["less"]]] },
+        {
+          to: 9,
+          pieces: [
+            ["one", ["less", "more"]],
+            [" two", ["more"]]
+          ]
+        }
+      ]
+    )
+  })
 })

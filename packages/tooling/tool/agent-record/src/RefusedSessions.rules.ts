@@ -11,6 +11,7 @@ import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Str from "effect/String"
 
 import type { GitHubLogin, Harness, MachineName } from "@beep/agent-record-model/Common"
 
@@ -33,12 +34,12 @@ interface Sender {
 const sessionKey = (session: { readonly harness: Harness; readonly sessionId: string }): string =>
   `${session.harness}/${session.sessionId}`
 
-/** A session by the person and machine that sent it. */
+/** A session by the person and machine that sent it. A GitHub login is the same in any case. */
 const senderKey = (session: {
   readonly harness: Harness
   readonly sender: Sender
   readonly sessionId: string
-}): string => `${session.sender.person}/${session.sender.machine}/${sessionKey(session)}`
+}): string => `${Str.toLowerCase(session.sender.person)}/${session.sender.machine}/${sessionKey(session)}`
 
 /**
  * Tell whether a file on this machine belongs to a refused session.
@@ -73,6 +74,20 @@ export const refusesEvidence = (
       HashSet.has(refused, senderKey({ harness, sender, sessionId }))
     )
 }
+
+/**
+ * The reason why a source could not be read, in general words when the given one names a refused session.
+ *
+ * **Details**
+ *
+ * Such a reason quotes a file's path, and a session's path holds its id.
+ *
+ * @category formatting
+ */
+export const withoutRefusedName =
+  (list: Pick<RefusedSessions, "entries">): ((reason: string) => string) =>
+  (reason) =>
+    A.some(list.entries, ({ sessionId }) => Str.includes(sessionId)(reason)) ? "A file could not be read." : reason
 
 /**
  * When the last erase at work ends at the latest, or nothing when none is.
