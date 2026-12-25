@@ -1,0 +1,26 @@
+Package: z3-solver
+Applies-to: 5.3.3
+Upstream: not yet reported
+Why: The published build is linked with no `-O` flag, so Emscripten leaves its development assertions on. One of them
+  runs each time the solver calls a function through its table, which it does for every C++ call that may throw: it
+  reads the entry out of the WebAssembly table again to compare it with the copy kept in JavaScript. That read costs
+  far more than the call. In CPU profiles of a model's search it was 26% to 33% of all the time spent. The patch takes
+  out that one assertion. The copy cannot go stale: the build's one writer of the table, `setWasmTableEntry`, writes
+  the copy too. No answer changes, only how long it takes.
+Remove-when: z3-solver's `build:wasm` script links with `-O1` or higher, or with `-s ASSERTIONS=0`.
+  `bun run beep patches prove` then says this patch's test passes without it.
+Test: test/z3-solver/01-the-function-table-is-read-once/FunctionTable.test.ts
+
+diff --git a/build/z3-built.js b/build/z3-built.js
+index 33800f7..f175717 100644
+--- a/build/z3-built.js
++++ b/build/z3-built.js
+@@ -1812,8 +1812,6 @@ var ASM_CONSTS = {
+         /** @suppress {checkTypes} */
+         wasmTableMirror[funcPtr] = func = wasmTable.get(funcPtr);
+       }
+-      /** @suppress {checkTypes} */
+-      assert(wasmTable.get(funcPtr) == func, 'JavaScript-side Wasm function table mirror is out of date!');
+       return func;
+     };
+   var invokeEntryPoint = (ptr, arg) => {

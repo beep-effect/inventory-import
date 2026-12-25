@@ -892,11 +892,16 @@ layer(here)("on this repository", (it) => {
         expect(Str.includes(`contains(fromJSON(needs.plan.outputs.started || '[]'), '${job}')`)(ci), job).toBe(true)
         expect(Str.includes(`run: bun run beep ci plan --verify ${partition} "$BASE"`)(ci), job).toBe(true)
       }
-      // Heavy jobs wait for `plan` (and its first-stage laws) to succeed; `similar-code-review` also runs on the
-      // nightly events (`schedule`, `workflow_dispatch`) as the backstop for skipped pull-request reviews.
+      // Heavy jobs wait for `plan` (and its first-stage laws) to succeed. The night scans the whole repository in a job
+      // of its own, `similar-code-night`, as the backstop for skipped pull-request reviews.
       expect(
         Str.includes(
-          "if: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}"
+          "if: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}"
+        )(ci)
+      ).toBe(true)
+      expect(
+        Str.includes(
+          "if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}"
         )(ci)
       ).toBe(true)
       // Every `ci plan` of a merge group or queue push reads its change from GROUP_BASE / PUSH_BASE.

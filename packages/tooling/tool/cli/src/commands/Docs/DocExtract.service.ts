@@ -612,16 +612,22 @@ const compileConfig = (input: {
 // memory. A program is released after its last package.
 const packagesTogether = 26
 
-// The published modules of packages whose one project has the same compiler options, in one program for every few of
-// them. A program for each package would resolve Effect's types, and those of the packages they share, once for each.
-// A package with several projects is left out: which of them holds a file follows their order.
-const compileTogether = (input: {
+/** Projects one program can hold, and that program when it is asked for. */
+interface ProjectsTogether {
+  readonly configs: ReadonlyArray<string>
+  readonly compile: () => ReadonlyArray<CompiledConfig>
+}
+
+// The modules of packages whose one project has the same compiler options, in one program for every few of them. A
+// program for each package would resolve Effect's types, and those of the packages they share, once for each. A
+// package with several projects is left out: which of them holds a file follows their order.
+const projectsTogether = (input: {
   readonly session: CompilerSession
   readonly packages: ReadonlyArray<DocPackage>
   readonly configs: ReadonlyArray<ReadonlyArray<string>>
-}): ReadonlyArray<CompiledConfig> => {
+}): ReadonlyArray<ProjectsTogether> => {
   const { session, configs } = input
-  const published = HashSet.fromIterable(
+  const read = HashSet.fromIterable(
     A.flatMap(input.packages, (pkg) => A.map(pkg.files, (file) => `${session.root}/${file}`))
   )
   const uses = A.groupBy(A.flatten(configs), identity)
@@ -638,16 +644,19 @@ const compileTogether = (input: {
     Formatter.format({ ...parsed.options, configFilePath: undefined, references: parsed.projectReferences })
   )
   const parts = A.flatMap(R.values(groups), (same) => A.chunksOf(same, packagesTogether))
-  return A.flatMap(parts, (group) => {
-    const inputs = MutableHashMap.fromIterable(A.flatMap(group, (project) => A.fromIterable(project.inputs)))
-    // A package's ambient declarations are in no import, so they stay roots beside its published modules.
-    const rootNames = A.flatMap(group, ({ parsed }) =>
-      A.filter(parsed.fileNames, (file) => HashSet.has(published, file) || Str.endsWith(".d.ts")(file))
-    )
-    const { parsed } = A.headNonEmpty(group)
-    const program = programOfRoots({ session, parsed, rootNames, inputs, shareResolved: false })
-    return A.map(group, ({ config }) => ({ config, program, inputs }))
-  })
+  return A.map(parts, (group) => ({
+    configs: A.map(group, ({ config }) => config),
+    compile: () => {
+      const inputs = MutableHashMap.fromIterable(A.flatMap(group, (project) => A.fromIterable(project.inputs)))
+      // A package's ambient declarations are in no import, so they stay roots beside the modules read.
+      const rootNames = A.flatMap(group, ({ parsed }) =>
+        A.filter(parsed.fileNames, (file) => HashSet.has(read, file) || Str.endsWith(".d.ts")(file))
+      )
+      const { parsed } = A.headNonEmpty(group)
+      const program = programOfRoots({ session, parsed, rootNames, inputs, shareResolved: false })
+      return A.map(group, ({ config }) => ({ config, program, inputs }))
+    }
+  }))
 }
 
 /**
@@ -1045,26 +1054,34 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         })
       )
 
-    const hashFromCompiled = Effect.fnUntraced(function* (input: {
+    // Every file the programs read, with its hash. Packages read in one program share this list.
+    const programLines = (input: {
       readonly session: CompilerSession
+      readonly compiled: Iterable<CompiledConfig>
+    }): Effect.Effect<ReadonlyArray<string>, RepoError> =>
+      Effect.map(hashEntriesOf(input), (computed) =>
+        computed.pipe(
+          A.fromIterable,
+          A.map(([path, hash]) => `${path}\u0000${hash}`),
+          A.sort(Order.String)
+        )
+      )
+
+    const hashFromProgram = Effect.fnUntraced(function* (input: {
       readonly chosen: ReadonlyArray<DocPackage>
       readonly signatures: DocSignatures
       readonly published: boolean
       readonly workspaceHash: string
-      readonly compiled: Iterable<CompiledConfig>
+      readonly program: ReadonlyArray<string>
     }): Effect.fn.Return<string, RepoError> {
-      const computed = yield* hashEntriesOf({ session: input.session, compiled: input.compiled })
-      const program = computed.pipe(
-        A.fromIterable,
-        A.map(([path, hash]) => `${path}\u0000${hash}`),
-        A.sort(Order.String)
-      )
       const asked = [
         `signatures\u0000${input.signatures}`,
         ...(input.published ? ["published"] : []),
         ...A.map(input.chosen, (pkg) => `package\u0000${pkg.dir}`)
       ]
-      return yield* repo.sha256(encoder.encode(A.join([hashVersion, input.workspaceHash, ...asked, ...program], "\n")))
+      return yield* repo.sha256(
+        encoder.encode(A.join([hashVersion, input.workspaceHash, ...asked, ...input.program], "\n"))
+      )
     })
 
     const compileWorkspace = Effect.fnUntraced(function* ({
@@ -1088,7 +1105,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       const compile = compileOne(session)
       if (unread !== undefined) {
         const together = yield* Effect.try({
-          try: () => compileTogether({ session, packages: chosen, configs }),
+          try: () => A.flatMap(projectsTogether({ session, packages: chosen, configs }), (group) => group.compile()),
           catch: (cause) => RepoError.make({ path: "docs model --published", message: Formatter.format(cause) })
         })
         for (const entry of together) MutableHashMap.set(programs, entry.config, entry)
@@ -1106,17 +1123,18 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
           A.filter((path) => !MutableHashMap.has(programs, path))
         )
       )
-      const hash = yield* hashFromCompiled({
-        session,
+      // Projects compiled together have the same inputs, which are hashed once.
+      const compiled = A.dedupeWith(
+        programs.pipe(MutableHashMap.values, A.fromIterable),
+        (self, that) => self.inputs === that.inputs
+      )
+      const program = yield* programLines({ session, compiled })
+      const hash = yield* hashFromProgram({
         chosen,
         signatures,
         published: unread !== undefined,
         workspaceHash,
-        // Projects compiled together have the same inputs, which are hashed once.
-        compiled: A.dedupeWith(
-          programs.pipe(MutableHashMap.values, A.fromIterable),
-          (self, that) => self.inputs === that.inputs
-        )
+        program
       })
       return { session, workspace: { programs, configs, last }, hash }
     })
@@ -1186,22 +1204,21 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       )
     })
 
-    const preparedFromPkg = Effect.fnUntraced(function* (input: {
+    const preparedFromProgram = Effect.fnUntraced(function* (input: {
       readonly session: CompilerSession
       readonly workspaceHash: string
       readonly pkg: DocPackage
       readonly signatures: DocSignatures
+      readonly compiled: ReadonlyArray<CompiledConfig>
+      readonly program: ReadonlyArray<string>
     }): Effect.fn.Return<PreparedDocPackage, RepoError> {
-      const { signatures } = input
-      const configs = configsOf(`${repo.root}/${input.pkg.dir}/tsconfig.json`)
-      const compiled = yield* Effect.forEach(configs, compileOne(input.session), { concurrency: 1 })
-      const hash = yield* hashFromCompiled({
-        session: input.session,
+      const { signatures, compiled } = input
+      const hash = yield* hashFromProgram({
         chosen: [input.pkg],
         signatures,
         published: false,
         workspaceHash: input.workspaceHash,
-        compiled
+        program: input.program
       })
       const extract = Effect.fn("DocExtractor.preparedModel")(function* (
         generatedAt: O.Option<DateTime.Utc>
@@ -1211,6 +1228,16 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         return yield* decodeModel({ modules, generatedAt, inputHash: hash, signatures })
       })
       return { pkg: input.pkg, inputHash: hash, extract }
+    })
+
+    const preparedFromPkg = Effect.fnUntraced(function* (
+      input: Pick<Parameters<typeof preparedFromProgram>[0], "session" | "workspaceHash" | "pkg" | "signatures">
+    ): Effect.fn.Return<PreparedDocPackage, RepoError> {
+      const { session } = input
+      const configs = configsOf(`${repo.root}/${input.pkg.dir}/tsconfig.json`)
+      const compiled = yield* Effect.forEach(configs, compileOne(session), { concurrency: 1 })
+      const program = yield* programLines({ session, compiled })
+      return yield* preparedFromProgram({ ...input, compiled, program })
     })
 
     const preparePackage: DocExtractorShape["preparePackage"] = (input) =>
@@ -1225,15 +1252,55 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
 
     const preparePackages: DocExtractorShape["laws"]["preparePackages"] = Effect.fn("DocExtractor.preparePackages")(
       function* (input): Effect.fn.Return<void, RepoError> {
-        const { workspaceHash } = input
+        const { packages: chosen, workspaceHash, onPackage } = input
+        const signatures = "Overloads"
         const session = makeCompilerSession(repo.root)
+        const configs = A.map(chosen, (pkg) => configsOf(`${repo.root}/${pkg.dir}/tsconfig.json`))
+        const groups = yield* Effect.try({
+          try: () => projectsTogether({ session, packages: chosen, configs }),
+          catch: (cause) =>
+            RepoError.make({ path: "docs model --workspace-inputs-only", message: Formatter.format(cause) })
+        })
+        const inGroup = HashSet.fromIterable(A.flatMap(groups, (group) => group.configs))
+        const byConfig = HashMap.fromIterable(
+          A.flatMap(A.zip(chosen, configs), ([pkg, paths]) => A.map(paths, (path) => [path, pkg] as const))
+        )
+        // One program at a time: each is released with its group.
         yield* Effect.forEach(
-          input.packages,
-          Effect.fnUntraced(function* (pkg): Effect.fn.Return<void, RepoError> {
-            const prepared = yield* preparedFromPkg({ session, workspaceHash, pkg, signatures: "Overloads" })
-            yield* input.onPackage(prepared)
+          groups,
+          Effect.fnUntraced(function* (group): Effect.fn.Return<void, RepoError> {
+            const together = yield* Effect.try({
+              try: () => group.compile(),
+              catch: (cause) => RepoError.make({ path: A.join(group.configs, ", "), message: Formatter.format(cause) })
+            })
+            const program = yield* programLines({ session, compiled: A.take(together, 1) })
+            yield* Effect.forEach(
+              together,
+              Effect.fnUntraced(function* (entry): Effect.fn.Return<void, RepoError> {
+                const pkg = HashMap.get(byConfig, entry.config)
+                if (O.isNone(pkg)) return
+                const prepared = yield* preparedFromProgram({
+                  session,
+                  workspaceHash,
+                  pkg: pkg.value,
+                  signatures,
+                  compiled: [entry],
+                  program
+                })
+                yield* onPackage(prepared)
+              }),
+              { concurrency: 1, discard: true }
+            )
           }),
-          { concurrency: 1 }
+          { concurrency: 1, discard: true }
+        )
+        yield* Effect.forEach(
+          A.filter(A.zip(chosen, configs), ([, paths]) => !A.some(paths, (path) => HashSet.has(inGroup, path))),
+          Effect.fnUntraced(function* ([pkg]): Effect.fn.Return<void, RepoError> {
+            const prepared = yield* preparedFromPkg({ session, workspaceHash, pkg, signatures })
+            yield* onPackage(prepared)
+          }),
+          { concurrency: 1, discard: true }
         )
       }
     )

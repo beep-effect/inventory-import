@@ -531,6 +531,25 @@ export const nightlyLabel = "proofs-nightly"
 export const nightlyTitle = "The nightly proofs failed"
 
 /**
+ * The label on the issue of a turn of the mutants' rotation.
+ *
+ * **Details**
+ *
+ * The next night runs another turn, so its passing says nothing of the one that failed, and no green night closes this
+ * issue.
+ *
+ * @category constants
+ */
+export const rotationLabel = "proofs-rotation"
+
+/**
+ * The title of the rotation's issue, when one is opened.
+ *
+ * @category constants
+ */
+export const rotationTitle = "A turn of the nightly mutants with every file failed"
+
+/**
  * A run's address on GitHub, as Actions' context builds it.
  *
  * **Example** (A run's address on GitHub, as Actions' context builds it)

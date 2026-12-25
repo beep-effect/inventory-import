@@ -2,16 +2,20 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import type { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
+  ScanPart,
   SimilarCodeDiscovery,
   SimilarCodeFinding,
   SimilarCodeVerdict,
@@ -23,12 +27,16 @@ import {
   halves,
   joinedFindings,
   partialFindings,
+  scanParts,
+  scanSlices,
+  similarCodeFullStep,
   similarCodeScanStep,
   similarCodeSentence,
   similarCodeSplitStep,
   similarCodeStep,
   sliceCandidates,
   sliceDiscovery,
+  sliceFiles,
   unembedded,
   verdictFileName,
   verdictsFolder,
@@ -59,9 +67,13 @@ const discoveryText = ({ candidates = [], paths = [], ...completion }: Discovere
 const discovery = (discovered: Discovered) => decodeDiscovery(discoveryText(discovered))
 
 // A fallow whose discovery reaches its comparison limit when it is asked about the files `isCapped` names, with every
-// argv it was run with. A run by `--changed-since` covers `changed`.
-const fallowOver = (input: {
+// argv it was run with. A run by `--changed-since` covers `changed`, and git lists the files `listed`.
+const fallowOver = ({
+  listed = [],
+  ...input
+}: {
   readonly changed: ReadonlyArray<string>
+  readonly listed?: ReadonlyArray<string>
   readonly isCapped: (files: ReadonlyArray<string>) => boolean
 }) => {
   const asked: Array<ReadonlyArray<string>> = []
@@ -88,7 +100,20 @@ const fallowOver = (input: {
       ...repo,
       run: dual(
         (args) => P.isString(args[0]),
-        (_: string, args: ReadonlyArray<string>) => answered(args)
+        (tool: string, args: ReadonlyArray<string>) =>
+          tool === "git"
+            ? Effect.succeed(
+                toolAnswer({
+                  code: 0,
+                  stdout: A.join(
+                    A.map(listed, (file) => `${file}\0`),
+                    ""
+                  ),
+                  stderr: "",
+                  bytes: new Uint8Array()
+                })
+              )
+            : answered(args)
       )
     })
   })
@@ -116,6 +141,39 @@ const scanned = ({
           Order.String
         )
       }
+    })
+  )
+
+const saying = (said: { readonly code: number; readonly stdout?: string; readonly stderr?: string }) =>
+  toolAnswer({ stdout: "", stderr: "", ...said, bytes: new Uint8Array() })
+
+/**
+ * Runs `ci similar-code` on one discovery over a fallow that answers `strict` to the review that requires a verdict
+ * for each candidate and `plain` to the one that does not: whether each review asked required one, and how it ended.
+ */
+const reviewedOnce = (input: {
+  readonly strict: ReturnType<typeof saying>
+  readonly plain: ReturnType<typeof saying>
+}) =>
+  inTree(
+    { "out/slice-000.json": discoveryText({ status: "complete", phases: [], skips: [] }) },
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const required: Array<boolean> = []
+      const fallow = Repo.of({
+        ...repo,
+        run: dual(
+          (args) => P.isString(args[0]),
+          (_: string, args: ReadonlyArray<string>) =>
+            Effect.sync(() => {
+              const asked = A.contains("--require-verdict-for-each-candidate")(args)
+              required.push(asked)
+              return asked ? input.strict : input.plain
+            })
+        )
+      })
+      const ended = yield* Effect.exit(similarCodeStep(["out"]).pipe(Effect.provideService(Repo, fallow)))
+      return { required, passed: Exit.isSuccess(ended) }
     })
   )
 
@@ -433,6 +491,75 @@ describe("ci similar-code", () => {
       expect(found).toEqual(read)
     })
   )
+
+  it.effect.each([
+    {
+      name: "asks fallow once when every candidate has a verdict",
+      strict: saying({ code: 0, stdout: reviewed("candidate-id") }),
+      plain: saying({ code: 2, stderr: "not asked" }),
+      required: [true],
+      passed: true
+    },
+    {
+      name: "asks again without the requirement when fallow refuses, to name the open candidate",
+      strict: saying({ code: 2, stderr: "a verdict is required for each candidate" }),
+      plain: saying({ code: 0, stdout: reviewed("unverified") }),
+      required: [true, false],
+      passed: false
+    },
+    {
+      name: "fails on a refusal that leaves no candidate open",
+      strict: saying({ code: 2, stderr: "two verdicts resolve to one candidate" }),
+      plain: saying({ code: 0, stdout: reviewed("candidate-id") }),
+      required: [true, false],
+      passed: false
+    },
+    {
+      name: "fails when the answer of a review that passed cannot be read",
+      strict: saying({ code: 0, stdout: "" }),
+      plain: saying({ code: 0, stdout: reviewed("candidate-id") }),
+      required: [true],
+      passed: false
+    }
+  ])(
+    "$name",
+    Effect.fnUntraced(function* ({ strict, plain, required, passed }): Effect.fn.Return<void, RepoError | CheckFailed> {
+      const ended = yield* reviewedOnce({ strict, plain })
+      expect(ended).toEqual({ required, passed })
+    })
+  )
+
+  it("deals every slice of a full scan to exactly one part, under the name the whole scan gives it", () => {
+    const files = A.makeBy(sliceFiles * (scanParts * 2 + 3) + 1, (index) => `src/file-${index}.ts`)
+    const all = scanSlices({ files, part: O.none() })
+    const parts = A.map(A.range(1, scanParts), (part) => scanSlices({ files, part: O.some(part) }))
+    const byName = Order.mapInput(Order.String, (slice: { readonly name: string }) => slice.name)
+    expect(all).toHaveLength(scanParts * 2 + 4)
+    expect(A.flatMap(all, (slice) => slice.files)).toEqual(files)
+    expect(A.sort(A.flatten(parts), byName)).toEqual(all)
+    expect(A.map(parts, (part) => part.length)).toEqual([3, 3, 3, 3, 2, 2, 2, 2])
+  })
+
+  it.effect(
+    "scans only its part's slices, and leaves their names as the whole scan has them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const files = A.makeBy(sliceFiles * scanParts + 1, (index) => `f${Str.padStart(4, "0")(`${index}`)}.ts`)
+      const { asked, fallow } = fallowOver({ changed: [], listed: files, isCapped: () => false })
+      const kept = yield* inTree(
+        {},
+        similarCodeFullStep({ dir: "out", part: O.some(1) }).pipe(Effect.provideServiceEffect(Repo, fallow()))
+      )
+      expect(kept).toEqual(["out/slice-000.json", "out/slice-008.json"])
+      expect(asked).toEqual([
+        sliceDiscovery({ files: A.take(files, sliceFiles), file: "out/slice-000.json" }),
+        sliceDiscovery({ files: A.takeRight(files, 1), file: "out/slice-008.json" })
+      ])
+    })
+  )
+
+  it("refuses a part no runner has", () => {
+    expect(A.map([0, 1, scanParts, scanParts + 1], (part) => S.is(ScanPart)(part))).toEqual([false, true, true, false])
+  })
 
   it.effect(
     "fails on a folder that holds no discovery",
