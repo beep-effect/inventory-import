@@ -126,7 +126,8 @@ Keep the instance label in both results.
 last_over_time(import_rows_total{service_name="inventory"}[30m])
 ```
 
-Subtract the earlier value from the later one for the same `service_instance_id` and `import_row_outcome`. Compare the difference by outcome with the five review groups at Confirm. For example, 24 rows needing a decision and
+Subtract the earlier value from the later one for the same `service_instance_id` and `import_row_outcome`. Compare the difference by outcome with the five review groups at Confirm. A row whose item was edited after the
+press leaves `ready` and is counted as `changed_after_confirm`, the part Result calls Changed after Confirm. For example, 24 rows needing a decision and
 21 rows that cannot import contribute 45 to Not imported on Result. A new
 series starts at zero before its first event. An absent result means Prometheus has no sample in the query range.
 Use a longer range to find an older sample. In sparse local runs, `increase()` can miss the first increment and

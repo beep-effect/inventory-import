@@ -150,7 +150,9 @@ export interface ImportCommandsShape {
   /**
    * Where the model holds the confirm of an import today's tables still show open (`ConfirmHeld`): `CutOff`, with the
    * plan it took, once it wrote its own record of the confirm; `Writing` before that. The model is asked only while a
-   * press of the import is settled neither way. A model that cannot be read is logged and answers `NotHeld`.
+   * press of the import is settled neither way. If it cannot be read then, nobody knows whether that press stands: the
+   * read fails `StorageUnavailable`, to be tried again, and never answers `NotHeld`. An import the model has no record
+   * of answers `NotHeld`.
    */
   readonly heldConfirm: (input: {
     readonly importId: ImportId

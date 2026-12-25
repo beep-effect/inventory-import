@@ -436,7 +436,7 @@ example is `.metrics.ts` here.
 import * as Metric from "effect/Metric"
 
 export const importRows = Metric.counter("import_rows", {
-  description: "Rows of confirmed imports, by the outcome each had at Confirm",
+  description: "Rows of confirmed imports, by the outcome each had once Confirm was written",
   incremental: true
 })
 
