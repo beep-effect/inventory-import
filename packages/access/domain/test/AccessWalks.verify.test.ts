@@ -32,6 +32,13 @@ const walks = { count: 200, length: 12, seed: 1 }
 /** Every sequence of one command, which the walks need nothing from: `Access.verify.test.ts` searches up to three. */
 const DEPTH = 1
 
+/**
+ * The one thing this file leaves undone, in Verify's words. Each of the three acts needs an organization founded before
+ * it, so one command never gets there. `Access.verify.test.ts` requires that all of them are reached.
+ */
+const reachedByTheSearch =
+  "Access.APersonCanBeAdded, Access.ARoleCanBeChanged, Access.AMemberCanBeRemoved are never reached: no sequence of up to 1 command, and no walk, gets there"
+
 layer(NodeServices.layer)("Access, in long sequences", (it) => {
   it.effect(
     "no rule breaks in 200 walks of up to twelve commands, and each does on the real model what was read of it",
@@ -46,7 +53,8 @@ layer(NodeServices.layer)("Access, in long sequences", (it) => {
         allow: { skipped: ["MailOnAdd"] }
       })
       const said = Verify.render(report)
-      expect(Verify.verified(report), said).toBe(true)
+      expect(report.undone, said).toEqual([reachedByTheSearch])
+      expect(Verify.verified({ ...report, undone: [] }), said).toBe(true)
       expect({ count: report.explored.walks.count, longest: report.explored.walks.longest }, said).toEqual({
         count: walks.count,
         longest: walks.length
