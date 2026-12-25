@@ -98,8 +98,8 @@ const together = inTree(
   Effect.gen(function* () {
     const repo = yield* Repo
     yield* repo.run("git", ["init", "-q"], { cwd: repo.root })
-    const said = saidOf(yield* generatedTests({ write: true }))
-    return { said, files: yield* generatedFiles() }
+    const lines = yield* generatedTests({ write: true })
+    return { said: saidOf(lines), files: yield* generatedFiles() }
   })
 )
 
@@ -165,11 +165,11 @@ describe("laws generated --write", () => {
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* repo.run("git", ["init", "-q"], { cwd: repo.root })
-          const missing = saidOf(yield* generatedTests({ write: false }))
+          const missing = yield* generatedTests({ write: false })
           const there = yield* repo.exists(repo.join(repo.root, "packages/d", encodedTestFile))
           yield* generatedTests({ write: true })
-          const again = saidOf(yield* generatedTests({ write: false }))
-          return { missing, there, again }
+          const again = yield* generatedTests({ write: false })
+          return { missing: saidOf(missing), there, again: saidOf(again) }
         })
       )
       expect(refusals(found.missing)).toEqual([
