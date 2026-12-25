@@ -113,6 +113,22 @@ const Open = S.Union([S.String, Piece, OtherPiece])`
     ).toEqual([[3, "Union"]])
   })
 
+  it("reads an open union of error classes under the names Effect 4.2 gives them, and passes a closed one", () => {
+    const errors = `const Refused = S.TaggedError()("Refused", { reason: S.String })
+const Withheld = S.TaggedError()("Withheld", { reason: S.String })
+const Stopped = S.Error("Stopped")({ kind: S.tag("Stopped") })
+`
+    const read = (union: string) =>
+      A.map(readUnions({ file: "packages/x/src/errors.ts", source: `${errors}${union}` }).found, ({ line, form }) => [
+        line,
+        form
+      ])
+    expect(read("export const Open = S.Union([Refused, ImportedError])")).toEqual([[4, "Union"]])
+    expect(read("export const Open = S.Union([Stopped, ImportedError])")).toEqual([[4, "Union"]])
+    expect(read("export const Open = S.Union([Refused, Withheld])")).toEqual([[4, "Union"]])
+    expect(read('export const Closed = S.Union([Refused, Withheld]).pipe(S.toTaggedUnion("_tag"))')).toEqual([])
+  })
+
   it("reads each form from the syntax tree, with the word compared and the words the file declares", () => {
     const read = readUnions({ file: "packages/x/src/a.ts", source: byHand })
     expect(A.map(read.found, ({ line, form }) => [line, form])).toEqual([
