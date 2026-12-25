@@ -9,13 +9,16 @@ import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import type { AccessSeedInput } from "@inventory/access-domain/Access.memory"
-import { MembershipLink, MemoryMembership } from "@inventory/access-domain/Access.memory"
+import type { AccessSeedInput } from "@inventory/access-domain/AccessState.memory"
+import { MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
+import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { CurrentActor } from "@inventory/kernel/Actor"
@@ -105,6 +108,13 @@ export const seed = {
   ),
   memberships: [dana, marcus, priya, elena, danaAtSupply]
 } satisfies AccessSeedInput.Encoded
+
+/**
+ * The memory layers the site's people handlers run on for an organization the access model does not hold, to be
+ * given one `AccessMemoryRef`: a person added through {@link PeopleStore} then signs in through
+ * {@link MemberDirectory}, and their line reads back from {@link AuditTrailStore}.
+ */
+export const siteStores = Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, AuditTrailStore.memory)
 
 /** A {@link SignedInUser} fixture with an optional organization selection. */
 export const signedIn = ({

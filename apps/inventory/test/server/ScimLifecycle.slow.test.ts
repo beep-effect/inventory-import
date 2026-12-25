@@ -31,7 +31,7 @@ import {
   HeldDirectoryChange,
   HeldDirectoryKey
 } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
 import { HeldDirectoryChanges } from "@inventory/access-domain/People/HeldDirectoryChanges.port"
 import type { MemberCommandsShape, Sent } from "@inventory/access-domain/People/MemberCommands.port"
 import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.port"
@@ -458,7 +458,11 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
         expect((yield* identity(northlineCookie)).status).toBe(200)
         yield* Effect.orDie(readModel)
         const services = yield* Layer.build(
-          Layer.mergeAll(reviewStore, accessMemory({ accounts: [], memberships: [] }), SecureRandom.layerWebCrypto)
+          Layer.mergeAll(
+            reviewStore,
+            PeopleStore.memory.pipe(Layer.provide(AccessMemoryRef.seeded())),
+            SecureRandom.layerWebCrypto
+          )
         )
         const review = Context.get(services, HeldDirectoryChanges)
         const store = Context.get(services, PeopleStore)

@@ -30,8 +30,9 @@ import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/be
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
 import { OperatorMembership } from "@inventory/access-domain/People/OperatorMembership.port"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { HeaderIdentity } from "@inventory/access-host/AccessTest"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
@@ -45,7 +46,9 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { $I } from "../src/internal/identity.ts"
 import { dana, danaAccount, danaMembership, danaSession, sevenDayExpiry } from "./support/dana.ts"
 
-const twins = accessMemory({ accounts: [danaAccount], memberships: [danaMembership] })
+const twins = MemberDirectory.memory.pipe(
+  Layer.provide(AccessMemoryRef.seeded({ accounts: [danaAccount], memberships: [danaMembership] }))
+)
 const danaSignedIn = BetterAuthTest.signedIn(danaSession(sevenDayExpiry))
 
 /** One endpoint behind {@link Identity} whose handler opens its own span like a service call. */

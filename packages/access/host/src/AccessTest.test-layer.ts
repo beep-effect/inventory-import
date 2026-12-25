@@ -31,7 +31,10 @@ import * as Span from "@beep/observability/Span"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
+import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
+import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import type { MemberDirectoryShape } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -133,7 +136,7 @@ export const HeaderSessions = /* @__PURE__ */ Layer.effect(
 )
 
 /**
- * The access ports in memory ({@link accessMemory}) for a fast test that acts as one member whatever the
+ * The access ports in memory, over one {@link AccessMemoryRef}, for a fast test that acts as one member whatever the
  * {@link actingAsHeader} header says: {@link MemberDirectory} resolves every request to `member`, and the audit trail starts with `lines`.
  *
  * @category layers
@@ -162,10 +165,14 @@ export const actingAs = (options: { readonly member: Member; readonly lines: Rea
     })
   ).pipe(
     Layer.provideMerge(
-      accessMemory({
-        memberships: [{ member: options.member, link: { state: "Unlinked" }, joinedAt: O.none() }],
-        lines: options.lines
-      })
+      Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, GroupStore.memory, AuditTrailStore.memory).pipe(
+        Layer.provide(
+          AccessMemoryRef.seeded({
+            memberships: [{ member: options.member, link: { state: "Unlinked" }, joinedAt: O.none() }],
+            lines: options.lines
+          })
+        )
+      )
     )
   )
 
