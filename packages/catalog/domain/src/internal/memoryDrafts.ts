@@ -179,12 +179,8 @@ export const memoryDrafts = ({
         })
         return StoredDecisions.fromRows({
           rows: A.map(stored, (entry) =>
-            SavedDecisionRow.make({
-              ...Struct.pick(entry, ["rowId", "decision", "author", "authorId", "savedAt", "lastSavedOn"]),
-              lastSavedBy: O.some(entry.lastSavedBy)
-            })
-          ),
-          saves: O.map(found, (entry) => entry.saves)
+            SavedDecisionRow.make(Struct.pick(entry, ["rowId", "decision", "author", "authorId"]))
+          )
         })
       })
     )

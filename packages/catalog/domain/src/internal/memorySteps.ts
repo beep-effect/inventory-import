@@ -22,11 +22,9 @@ import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Activity } from "@inventory/kernel/Activity"
 
 import type { CatalogState } from "../Catalog.memory.ts"
-import type { MemSet } from "../CatalogRows.memory.ts"
 import {
   MemChange,
   MemConfirm,
-  MemDecision,
   MemItem,
   MemOutcome,
   MemReplaced,
@@ -34,7 +32,6 @@ import {
   MemUpdate
 } from "../CatalogRows.memory.ts"
 import { plannedItems } from "../Confirm/Confirm.rules.ts"
-import { stillAsRead } from "../Import/Rematch.rules.ts"
 import { takeBackCounts } from "../Import/TakeBackHistory.rules.ts"
 import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
 import { Confirmed } from "../Import/values/Confirmed.value.ts"
@@ -44,7 +41,7 @@ import { LineKept } from "../Import/values/LineKept.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import { TookBack } from "../Import/values/TookBack.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
-import { inForce, mapDraft, readNow, sameDraft } from "./memoryState.ts"
+import { inForce, mapDraft, sameDraft } from "./memoryState.ts"
 
 // The fields a replace writes over and a take-back puts back: every value of `ItemFields` but the SKU, over the item's
 // origin.
@@ -76,13 +73,11 @@ const trailAfter = (press: {
  * import * as Ref from "effect/Ref"
  * import * as O from "effect/Option"
  * import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
- * import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
  * import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
  * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
  * import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
  * import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
  * import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
- * import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
  * import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
  * import { Activity } from "@inventory/kernel/Activity"
  * import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -95,9 +90,8 @@ const trailAfter = (press: {
  * })
  * const write = ConfirmWrite.make({
  *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
- *   stamp: stampFor("en"), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
- *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit,
- *   line: "WithTheWrite"
+ *   stamp: stampFor("en"), expected: 0, plan: ConfirmPlan.make({ draft, rows: [] }),
+ *   itemIds: [], audit, line: "WithTheWrite"
  * })
  * const after = Effect.gen(function* () {
  *   const store = yield* ImportStore
@@ -128,9 +122,7 @@ export const commitStep: {
    * import { Activity } from "@inventory/kernel/Activity"
    * import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
    * import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-   * import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
    * import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-   * import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
    * import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
    * import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
    * import { commitStep } from "./memorySteps.ts"
@@ -144,17 +136,16 @@ export const commitStep: {
    * })
    * const write = ConfirmWrite.make({
    *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
-   *   stamp: stampFor("en"), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
-   *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit,
-   *   line: "WithTheWrite"
+   *   stamp: stampFor("en"), expected: 0, plan: ConfirmPlan.make({ draft, rows: [] }),
+   *   itemIds: [], audit, line: "WithTheWrite"
    * })
-   * const after = commitStep(write, [])(state)
+   * const after = commitStep(write)(state)
    *
    * after[0].kind // => "Closed"
    * after[1] === state // => true
    * ```
    */
-  (write: ConfirmWrite, unsaved: ReadonlyArray<MemSet>): (state: CatalogState) => readonly [Confirmed, CatalogState]
+  (write: ConfirmWrite): (state: CatalogState) => readonly [Confirmed, CatalogState]
   /**
    * Data-first. Pass the input before the other arguments.
    *
@@ -168,9 +159,7 @@ export const commitStep: {
    * import { Activity } from "@inventory/kernel/Activity"
    * import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
    * import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-   * import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
    * import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-   * import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
    * import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
    * import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
    * import { commitStep } from "./memorySteps.ts"
@@ -184,392 +173,243 @@ export const commitStep: {
    * })
    * const write = ConfirmWrite.make({
    *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
-   *   stamp: stampFor("en"), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
-   *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit,
-   *   line: "WithTheWrite"
+   *   stamp: stampFor("en"), expected: 0, plan: ConfirmPlan.make({ draft, rows: [] }),
+   *   itemIds: [], audit, line: "WithTheWrite"
    * })
-   * const after = commitStep(state, write, [])
+   * const after = commitStep(state, write)
    *
    * after[0].kind // => "Closed"
    * after[1] === state // => true
    * ```
    */
-  (state: CatalogState, write: ConfirmWrite, unsaved: ReadonlyArray<MemSet>): readonly [Confirmed, CatalogState]
-} = dual(
-  3,
-  (
-    state: CatalogState,
-    write: ConfirmWrite,
-    /** The confirming person's unsaved decisions, encoded as they are stored. */
-    unsaved: ReadonlyArray<MemSet>
-  ): readonly [Confirmed, CatalogState] => {
-    const audit = write.audit
-    const org = audit.organizationId
-    const open = A.findFirst(
-      state.drafts,
-      (entry) => sameDraft(org, write.draft)(entry) && DraftStatus.is.Open(entry.draft.status)
-    )
-    if (O.isNone(open)) return [Confirmed.cases.Closed.make({}), state]
-    // Made on another revision than the draft is at: nothing is written.
-    if (open.value.draft.revision !== write.expected)
-      return [Confirmed.cases.Moved.make({ revision: open.value.draft.revision }), state]
-    // A stored item, created row or suggestion the confirm's judgement read changed since: nothing is written, and the
-    // confirm is judged again.
-    if (!stillAsRead(write.read)(readNow(state, org, write.draft)))
-      return [Confirmed.cases.ItemsChanged.make({}), state]
-    const at = audit.createdAt
-    const written = plannedItems(write.plan)
-    const ready = A.filter(written, PlannedRow.guards.Ready)
-    const replacing = A.filter(written, PlannedRow.guards.Update)
-    const ownedKey = (entry: MemItem): string => skuKey(entry.item)
+  (state: CatalogState, write: ConfirmWrite): readonly [Confirmed, CatalogState]
+} = dual(2, (state: CatalogState, write: ConfirmWrite): readonly [Confirmed, CatalogState] => {
+  const audit = write.audit
+  const org = audit.organizationId
+  const open = A.findFirst(
+    state.drafts,
+    (entry) => sameDraft(org, write.draft)(entry) && DraftStatus.is.Open(entry.draft.status)
+  )
+  if (O.isNone(open)) return [Confirmed.cases.Closed.make({}), state]
+  // Made on another revision than the draft is at: nothing is written.
+  if (open.value.draft.revision !== write.expected)
+    return [Confirmed.cases.Moved.make({ revision: open.value.draft.revision }), state]
+  const at = audit.createdAt
+  const written = plannedItems(write.plan)
+  const ready = A.filter(written, PlannedRow.guards.Ready)
+  const replacing = A.filter(written, PlannedRow.guards.Update)
+  const ownedKey = (entry: MemItem): string => skuKey(entry.item)
 
-    // New items: a code the organization already has is left as it is.
-    const created = A.reduce(A.zip(ready, write.itemIds), state.items, (items, [row, id]) =>
-      A.some(items, (entry) => entry.organizationId === org && ownedKey(entry) === skuKey(row.item))
-        ? items
-        : A.append(
-            items,
-            MemItem.make({
-              organizationId: org,
-              item: StoredItem.make(
-                Struct.assign(Struct.assign({ id }, row.item), {
-                  createdAt: at,
-                  createdBy: audit.actorName,
-                  revision: 1
-                })
-              ),
-              importId: write.draft,
-              confirm: write.confirm,
-              rowNumber: row.rowNumber,
-              part: row.part,
-              updated: O.none()
-            })
+  // New items: a code the organization already has is left as it is.
+  const created = A.reduce(A.zip(ready, write.itemIds), state.items, (items, [row, id]) =>
+    A.some(items, (entry) => entry.organizationId === org && ownedKey(entry) === skuKey(row.item))
+      ? items
+      : A.append(
+          items,
+          MemItem.make({
+            organizationId: org,
+            item: StoredItem.make(
+              Struct.assign(Struct.assign({ id }, row.item), {
+                createdAt: at,
+                createdBy: audit.actorName,
+                revision: 1
+              })
+            ),
+            importId: write.draft,
+            confirm: write.confirm,
+            rowNumber: row.rowNumber,
+            part: row.part,
+            updated: O.none()
+          })
+        )
+  )
+  // The copies first, one per item, then the replaces.
+  const copies = A.reduce(replacing, state.replaced, (replaced, row) =>
+    O.match(
+      A.findFirst(created, (entry) => entry.organizationId === org && ownedKey(entry) === skuKey(row.item)),
+      {
+        onNone: () => replaced,
+        onSome: (stored) =>
+          A.some(
+            replaced,
+            (copy) => copy.organizationId === org && copy.confirm === write.confirm && copy.itemId === stored.item.id
           )
+            ? replaced
+            : A.append(
+                replaced,
+                MemReplaced.make({
+                  organizationId: org,
+                  importId: write.draft,
+                  confirm: write.confirm,
+                  itemId: stored.item.id,
+                  rowNumber: row.rowNumber,
+                  part: row.part,
+                  before: stored,
+                  revisionAfter: stored.item.revision + 1,
+                  restored: false
+                })
+              )
+      }
     )
-    // The copies first, one per item, then the replaces.
-    const copies = A.reduce(replacing, state.replaced, (replaced, row) =>
-      O.match(
-        A.findFirst(created, (entry) => entry.organizationId === org && ownedKey(entry) === skuKey(row.item)),
-        {
-          onNone: () => replaced,
-          onSome: (stored) =>
-            A.some(
-              replaced,
-              (copy) => copy.organizationId === org && copy.confirm === write.confirm && copy.itemId === stored.item.id
-            )
-              ? replaced
-              : A.append(
-                  replaced,
-                  MemReplaced.make({
-                    organizationId: org,
-                    importId: write.draft,
-                    confirm: write.confirm,
-                    itemId: stored.item.id,
-                    rowNumber: row.rowNumber,
-                    part: row.part,
-                    before: stored,
-                    revisionAfter: stored.item.revision + 1,
-                    restored: false
-                  })
-                )
-        }
-      )
+  )
+  const items = A.reduce(replacing, created, (list, row) =>
+    A.map(list, (entry) =>
+      entry.organizationId === org && ownedKey(entry) === skuKey(row.item)
+        ? Struct.assign(entry, {
+            item: Struct.assign(withFields(entry.item, row.item), { revision: entry.item.revision + 1 }),
+            updated: O.some(MemUpdate.make({ by: audit.actorName, at }))
+          })
+        : entry
     )
-    const items = A.reduce(replacing, created, (list, row) =>
-      A.map(list, (entry) =>
-        entry.organizationId === org && ownedKey(entry) === skuKey(row.item)
-          ? Struct.assign(entry, {
-              item: Struct.assign(withFields(entry.item, row.item), { revision: entry.item.revision + 1 }),
-              updated: O.some(MemUpdate.make({ by: audit.actorName, at }))
-            })
-          : entry
-      )
+  )
+  // A row counts as created only if its item is really there.
+  const landed = (row: PlannedRow): boolean =>
+    A.some(
+      items,
+      (entry) =>
+        entry.organizationId === org &&
+        entry.importId === write.draft &&
+        entry.rowNumber === row.rowNumber &&
+        entry.part === row.part
     )
-    // A row counts as created only if its item is really there.
-    const landed = (row: PlannedRow): boolean =>
+  const outcomeFor = (row: PlannedRow): MemOutcome => {
+    const at = {
+      organizationId: org,
+      importId: write.draft,
+      rowNumber: row.rowNumber,
+      part: row.part,
+      sku: row.sku,
+      name: row.name
+    }
+    if (PlannedRow.guards.Update(row))
+      return MemOutcome.make({ ...at, outcome: "Updated", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) })
+    if (landed(row))
+      return MemOutcome.make({ ...at, outcome: "Created", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) })
+    return PlannedRow.match(row, {
+      Ready: (): MemOutcome =>
+        MemOutcome.make({
+          ...at,
+          outcome: "Already",
+          reason: OutcomeReason.cases.AlreadyStoredAtWrite.make({}),
+          decidedBy: DecidedBy.cases.Nobody.make({})
+        }),
+      Update: (): MemOutcome =>
+        MemOutcome.make({ ...at, outcome: "Updated", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) }),
+      Already: (skipped): MemOutcome =>
+        MemOutcome.make({
+          ...at,
+          outcome: "Already",
+          reason: skipped.reason,
+          decidedBy: DecidedBy.cases.Nobody.make({})
+        }),
+      NotImported: (left): MemOutcome =>
+        MemOutcome.make({
+          ...at,
+          outcome: "NotImported",
+          reason: left.reason,
+          decidedBy: left.decidedBy
+        })
+    })
+  }
+  const fresh = A.map(write.plan.rows, outcomeFor)
+  const sameRow: {
+    (b: MemOutcome): (a: MemOutcome) => boolean
+    (a: MemOutcome, b: MemOutcome): boolean
+  } = dual(
+    2,
+    (a: MemOutcome, b: MemOutcome): boolean =>
+      a.organizationId === b.organizationId &&
+      a.importId === b.importId &&
+      a.rowNumber === b.rowNumber &&
+      a.part === b.part
+  )
+  const outcomes = [...A.filter(state.outcomes, (old) => !A.some(fresh, (next) => sameRow(old, next))), ...fresh]
+  // A changed value is recorded only for a row this confirm really wrote, and only once.
+  const changes = A.reduce(written, state.changes, (list, row) => {
+    const wrote =
+      PlannedRow.guards.Update(row) ||
       A.some(
         items,
         (entry) =>
           entry.organizationId === org &&
-          entry.importId === write.draft &&
+          entry.confirm === write.confirm &&
           entry.rowNumber === row.rowNumber &&
           entry.part === row.part
       )
-    const outcomeFor = (row: PlannedRow): MemOutcome => {
-      const at = {
-        organizationId: org,
-        importId: write.draft,
-        rowNumber: row.rowNumber,
-        part: row.part,
-        sku: row.sku,
-        name: row.name
-      }
-      if (PlannedRow.guards.Update(row))
-        return MemOutcome.make({ ...at, outcome: "Updated", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) })
-      if (landed(row))
-        return MemOutcome.make({ ...at, outcome: "Created", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) })
-      return PlannedRow.match(row, {
-        Ready: (): MemOutcome =>
-          MemOutcome.make({
-            ...at,
-            outcome: "Already",
-            reason: OutcomeReason.cases.AlreadyStoredAtWrite.make({}),
-            decidedBy: DecidedBy.cases.Nobody.make({})
-          }),
-        Update: (): MemOutcome =>
-          MemOutcome.make({ ...at, outcome: "Updated", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) }),
-        Already: (skipped): MemOutcome =>
-          MemOutcome.make({
-            ...at,
-            outcome: "Already",
-            reason: skipped.reason,
-            decidedBy: DecidedBy.cases.Nobody.make({})
-          }),
-        NotImported: (left): MemOutcome =>
-          MemOutcome.make({
-            ...at,
-            outcome: "NotImported",
-            reason: left.reason,
-            decidedBy: left.decidedBy
-          })
-      })
-    }
-    const fresh = A.map(write.plan.rows, outcomeFor)
-    const sameRow: {
-      (b: MemOutcome): (a: MemOutcome) => boolean
-      (a: MemOutcome, b: MemOutcome): boolean
-    } = dual(
-      2,
-      (a: MemOutcome, b: MemOutcome): boolean =>
-        a.organizationId === b.organizationId &&
-        a.importId === b.importId &&
-        a.rowNumber === b.rowNumber &&
-        a.part === b.part
-    )
-    const outcomes = [...A.filter(state.outcomes, (old) => !A.some(fresh, (next) => sameRow(old, next))), ...fresh]
-    // A changed value is recorded only for a row this confirm really wrote, and only once.
-    const changes = A.reduce(written, state.changes, (list, row) => {
-      const wrote =
-        PlannedRow.guards.Update(row) ||
-        A.some(
-          items,
-          (entry) =>
-            entry.organizationId === org &&
-            entry.confirm === write.confirm &&
-            entry.rowNumber === row.rowNumber &&
-            entry.part === row.part
-        )
-      if (!wrote) return list
-      return A.reduce(row.changes, list, (all, entry) =>
-        A.some(
-          all,
-          (old) =>
-            old.organizationId === org &&
-            old.confirm === write.confirm &&
-            old.rowNumber === row.rowNumber &&
-            old.part === row.part &&
-            old.change.field === entry.change.field
-        )
-          ? all
-          : A.append(
-              all,
-              MemChange.make({
-                organizationId: org,
-                importId: write.draft,
-                confirm: write.confirm,
-                rowNumber: row.rowNumber,
-                part: row.part,
-                sku: row.sku,
-                change: changeFromStored(changeToStored(entry.change)),
-                decidedByName: entry.decidedByName,
-                createdAt: at
-              })
-            )
+    if (!wrote) return list
+    return A.reduce(row.changes, list, (all, entry) =>
+      A.some(
+        all,
+        (old) =>
+          old.organizationId === org &&
+          old.confirm === write.confirm &&
+          old.rowNumber === row.rowNumber &&
+          old.part === row.part &&
+          old.change.field === entry.change.field
       )
+        ? all
+        : A.append(
+            all,
+            MemChange.make({
+              organizationId: org,
+              importId: write.draft,
+              confirm: write.confirm,
+              rowNumber: row.rowNumber,
+              part: row.part,
+              sku: row.sku,
+              change: changeFromStored(changeToStored(entry.change)),
+              decidedByName: entry.decidedByName,
+              createdAt: at
+            })
+          )
+    )
+  })
+  const count = (outcome: OutcomeKind): number =>
+    A.countBy(outcomes, (row) => row.organizationId === org && row.importId === write.draft && row.outcome === outcome)
+  const confirm = MemConfirm.make({
+    organizationId: org,
+    importId: write.draft,
+    id: write.confirm,
+    byName: audit.actorName,
+    at,
+    created: A.countBy(items, (entry) => entry.organizationId === org && entry.confirm === write.confirm),
+    updated: count("Updated"),
+    already: count("Already"),
+    notImported: count("NotImported"),
+    takeBack: O.none()
+  })
+  const said = Activity.make(
+    Struct.assign(audit, {
+      action: "ImportedItems",
+      detail: `Created ${confirm.created} items${confirm.updated === 0 ? "" : ` and replaced ${confirm.updated}`} from ${write.fileName}`
     })
-    const count = (outcome: OutcomeKind): number =>
-      A.countBy(
-        outcomes,
-        (row) => row.organizationId === org && row.importId === write.draft && row.outcome === outcome
-      )
-    const confirm = MemConfirm.make({
-      organizationId: org,
-      importId: write.draft,
-      id: write.confirm,
-      byName: audit.actorName,
-      at,
-      created: A.countBy(items, (entry) => entry.organizationId === org && entry.confirm === write.confirm),
-      updated: count("Updated"),
-      already: count("Already"),
-      notImported: count("NotImported"),
-      takeBack: O.none()
-    })
-    const said = Activity.make(
-      Struct.assign(audit, {
-        action: "ImportedItems",
-        detail: `Created ${confirm.created} items${confirm.updated === 0 ? "" : ` and replaced ${confirm.updated}`} from ${write.fileName}`
+  )
+  const activity = trailAfter({ trail: state.activity, line: write.line, said })
+  const next = mapDraft(
+    Struct.assign(state, {
+      items,
+      replaced: copies,
+      outcomes,
+      changes,
+      confirms: A.append(state.confirms, confirm),
+      activity
+    }),
+    org,
+    write.draft,
+    (entry) =>
+      Struct.assign(entry, {
+        draft: Struct.assign(entry.draft, {
+          status: "Imported",
+          // One revision on: a confirmed import is never taken for the open one of the same revision.
+          revision: entry.draft.revision + 1,
+          // What its matches took back is let go: there is nothing left to name.
+          takenBack: [],
+          confirmed: O.some(DraftStamp.make({ by: audit.actorName, at }))
+        } as const)
       })
-    )
-    const activity = trailAfter({ trail: state.activity, line: write.line, said })
-    const next = mapDraft(
-      Struct.assign(state, {
-        items,
-        replaced: copies,
-        outcomes,
-        changes,
-        confirms: A.append(state.confirms, confirm),
-        activity
-      }),
-      org,
-      write.draft,
-      (entry) =>
-        Struct.assign(entry, {
-          // The confirming person's own decisions not saved yet, in the confirm's own write.
-          decisions: withSaved(entry.decisions, {
-            sets: unsaved,
-            clear: write.unsaved.clear,
-            author: audit.actorName,
-            authorId: audit.actorId,
-            savedAt: entry.draft.revision + 1,
-            savedOn: entry.draft.revision
-          }),
-          draft: Struct.assign(entry.draft, {
-            status: "Imported",
-            // One revision on: a confirmed import is never taken for the open one of the same revision.
-            revision: entry.draft.revision + 1,
-            // What its matches took back is let go: there is nothing left to name, and from this revision on it is kept again.
-            takenBack: [],
-            takenBackFrom: entry.draft.revision + 1,
-            confirmed: O.some(DraftStamp.make({ by: audit.actorName, at }))
-          } as const)
-        })
-    )
-    return [Confirmed.cases.Confirmed.make({}), next]
-  }
-)
-
-/**
- * A draft's stored decisions after one person's save: the same decision sent again leaves the row, who made it and the
- * revision it was saved at as they are; a new or changed one is theirs, saved at `savedAt`; a cleared row has none.
- * Every row the save names, changed or not, was last saved by them, on the revision the draft was at (`savedOn`).
- *
- * **Example** (The same decision sent again keeps its author and moves who saved it last)
- *
- * ```ts
- * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
- * import { withSaved } from "./memorySteps.ts"
- *
- * const decision = RowDecision.fromFlags({ kept: true })
- * const set = { rowId: "row-2", json: '{"kept":true}', decision }
- * const first = withSaved([], { sets: [set], clear: [], author: "Ana", authorId: "ana", savedAt: 1, savedOn: 0 })
- * const again = withSaved(first, { sets: [set], clear: [], author: "Ben", authorId: "ben", savedAt: 2, savedOn: 1 })
- * const after = [again[0]?.author, again[0]?.lastSavedBy]
- *
- * after // => ["Ana", "ben"]
- * ```
- *
- * @category combinators
- */
-export const withSaved: {
-  /**
-   * Data-last. Set the other arguments before supplying the input.
-   *
-   * **Example** (Record who saved a new row decision)
-   *
-   * ```ts
-   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-   * import { withSaved } from "./memorySteps.ts"
-   *
-   * const decision = RowDecision.fromFlags({ kept: true })
-   * const save = {
-   *   sets: [{ rowId: "row-2", json: '{"kept":true}', decision }],
-   *   clear: [], author: "Ana", authorId: "ana", savedAt: 1, savedOn: 0
-   * }
-   * const after = withSaved(save)([])
-   *
-   * after[0]?.author // => "Ana"
-   * after[0]?.lastSavedBy // => "ana"
-   * ```
-   */
-  (save: {
-    readonly sets: ReadonlyArray<MemSet>
-    readonly clear: ReadonlyArray<string>
-    readonly author: string
-    readonly authorId: string
-    readonly savedAt: number
-    readonly savedOn: number
-  }): (stored: ReadonlyArray<MemDecision>) => ReadonlyArray<MemDecision>
-  /**
-   * Data-first. Pass the input before the other arguments.
-   *
-   * **Example** (Record who saved a new row decision)
-   *
-   * ```ts
-   * import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-   * import { withSaved } from "./memorySteps.ts"
-   *
-   * const decision = RowDecision.fromFlags({ kept: true })
-   * const save = {
-   *   sets: [{ rowId: "row-2", json: '{"kept":true}', decision }],
-   *   clear: [], author: "Ana", authorId: "ana", savedAt: 1, savedOn: 0
-   * }
-   * const after = withSaved([], save)
-   *
-   * after[0]?.author // => "Ana"
-   * after[0]?.lastSavedBy // => "ana"
-   * ```
-   */
-  (
-    stored: ReadonlyArray<MemDecision>,
-    save: {
-      readonly sets: ReadonlyArray<MemSet>
-      readonly clear: ReadonlyArray<string>
-      readonly author: string
-      readonly authorId: string
-      readonly savedAt: number
-      readonly savedOn: number
-    }
-  ): ReadonlyArray<MemDecision>
-} = dual(
-  2,
-  (
-    stored: ReadonlyArray<MemDecision>,
-    save: {
-      readonly sets: ReadonlyArray<MemSet>
-      readonly clear: ReadonlyArray<string>
-      readonly author: string
-      readonly authorId: string
-      readonly savedAt: number
-      readonly savedOn: number
-    }
-  ): ReadonlyArray<MemDecision> => {
-    const last = { lastSavedBy: save.authorId, lastSavedOn: save.savedOn }
-    const kept = A.map(stored, (old) =>
-      O.match(
-        A.findFirst(save.sets, (set) => set.rowId === old.rowId),
-        {
-          onNone: () => old,
-          onSome: (set) =>
-            set.json === old.json
-              ? Struct.assign(old, last)
-              : MemDecision.make({
-                  ...set,
-                  author: save.author,
-                  authorId: save.authorId,
-                  savedAt: save.savedAt,
-                  ...last
-                })
-        }
-      )
-    )
-    const added = A.map(
-      A.filter(save.sets, (set) => !A.some(stored, (old) => old.rowId === set.rowId)),
-      (set) =>
-        MemDecision.make({ ...set, author: save.author, authorId: save.authorId, savedAt: save.savedAt, ...last })
-    )
-    return A.filter([...kept, ...added], (entry) => !A.contains(save.clear, entry.rowId))
-  }
-)
+  )
+  return [Confirmed.cases.Confirmed.make({}), next]
+})
 
 // -- The take-back, as one step -----------------------------------------------------------------------------------
 

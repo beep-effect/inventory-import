@@ -51,8 +51,6 @@ export const catalogFixtures = {
     createdAt: at,
     movesJson: "[]",
     takenBackJson: "[]",
-    takenBackFrom: 0,
-    saves: 0,
     draftUploadJson: null,
     draftChange: 0,
     draftStanding: "Open"
@@ -71,9 +69,6 @@ export const catalogFixtures = {
     decidedById: "mem_marcus",
     decidedByName: "decidedByName",
     updatedAt: at,
-    savedRevision: 0,
-    lastSavedById: null,
-    lastSavedRevision: 0,
     draftHolds: null
   },
   importSuggestion: {
@@ -150,14 +145,6 @@ export const catalogFixtures = {
     basis: null,
     confidence: null,
     createdAt: at
-  },
-  importWriteList: {
-    organizationId: "org_prairie",
-    importId: id,
-    writeId: "writeId",
-    list: "Keys",
-    seq: 1,
-    piece: '["ABC-0123"]'
   },
   item: {
     id,

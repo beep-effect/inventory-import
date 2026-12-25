@@ -94,10 +94,6 @@ export class Draft extends S.Opaque<Draft, { readonly brand: unique symbol }>()(
     takenBack: TakenBackJson.annotateKey({
       description:
         "What each match of the open import took back from the stored decisions, oldest first: stored as `takenBackJson`; empty once it is confirmed"
-    }),
-    takenBackFrom: S.Int.annotateKey({
-      description:
-        "The revision from which `takenBack` holds what every match took back: 0 for an import created since it was kept, the confirm's revision after a confirm let them go. A match at or before it took back what no entry says"
     })
   }).pipe($I.annotate("Draft", { description: "An import as stored, without its rows" }))
 ) {
@@ -133,6 +129,5 @@ export declare namespace Draft {
     readonly choicesJson: string
     readonly moves: MovesJson.Encoded
     readonly takenBack: TakenBackJson.Encoded
-    readonly takenBackFrom: number
   }
 }

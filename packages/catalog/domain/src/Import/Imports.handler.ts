@@ -49,7 +49,6 @@ import type {
 } from "@inventory/catalog-contract/Import/Press.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { CatalogStamp, stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
@@ -108,7 +107,6 @@ import type { FailedKind } from "./values/FailedKind.value.ts"
 import { failedAction } from "./values/FailedKind.value.ts"
 import { FailedWrite } from "./values/FailedWrite.value.ts"
 import { ImportListQuery } from "./values/ImportListQuery.value.ts"
-import { noItemsRead } from "./values/ItemsAsRead.value.ts"
 import { LineKept, takeBackLineKept } from "./values/LineKept.value.ts"
 import { outcomeWord } from "./values/OutcomeWord.value.ts"
 import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
@@ -682,8 +680,6 @@ export const importsEndpoints = Effect.gen(function* () {
           itemIds,
           audit,
           expected: draft.revision,
-          unsaved: DecisionDelta.make({ set: {}, clear: [] }),
-          read: noItemsRead,
           line
         })
       )
@@ -691,8 +687,7 @@ export const importsEndpoints = Effect.gen(function* () {
         // Counted once the store has written, by the five words: a press that wrote nothing counts nothing.
         Confirmed: () => Effect.as(countRows(current.counts), draft),
         Closed: () => Effect.fail(closed(draft)),
-        Moved: (now) => Effect.fail(moved(now.revision)),
-        ItemsChanged: () => Effect.fail(moved(draft.revision))
+        Moved: (now) => Effect.fail(moved(now.revision))
       })
     },
     (effect, { id }) => effect.pipe(Span.before({ "import.id": id }), Span.outcome())
@@ -1186,7 +1181,7 @@ export const importsEndpoints = Effect.gen(function* () {
           tried.pipe(
             Ref.get,
             Effect.flatMap((confirms) =>
-              A.isReadonlyArrayNonEmpty(confirms) && (DraftMoved.is(refused) || DraftBusy.is(refused))
+              A.isReadonlyArrayNonEmpty(confirms) && DraftMoved.is(refused)
                 ? sayFailed({ actor, kind: "Confirm", write: failedConfirm })
                 : Effect.void
             )

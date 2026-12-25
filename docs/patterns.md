@@ -28,13 +28,11 @@ confirm (`commit` in `packages/catalog/host/src/ImportStore.adapter.ts`), tested
 statement `ON CONFLICT (organizationId, codeKey) DO NOTHING`, and a row counts as created only when its record is
 there afterwards. The smaller shape, one statement per row, is below.
 
-A statement that needs a whole list at once (does any of these 50,000 rows differ, are all these items still as read)
-cannot bind one value per piece of it: 100 values are soon passed, and one value holds at most 2 MB. Its batch first
-puts the list into `importWriteList`, a piece to a statement, the statement reads it back with `json_each` (three bound
-values however long it is), and the batch's last statement deletes it (`putPiece` and `inList` in the same adapter;
-tested at 50,000 rows in `test/server/WriteLimits.slow.test.ts`, which counts what every statement binds). A piece is
-cut by the bytes of UTF-8 of the text bound, as D1 counts them, never by characters: a "木" is three bytes, and a quote
-typed into a decision, JSON inside JSON, is escaped twice (`pieced` in `packages/catalog/host/src/internal/pieces.ts`).
+A long list never binds one value per member: 100 values are soon passed, and one value holds at most 2 MB. It
+travels in pieces, each one bound value the statement reads with `json_each` (tested at 50,000 rows in
+`test/server/WriteLimits.slow.test.ts`, which counts what every statement binds). A piece is cut by the bytes of UTF-8
+of the text bound, as D1 counts them, never by characters: a "木" is three bytes, and a quote typed into a decision,
+JSON inside JSON, is escaped twice (`jsonPieces` in `packages/catalog/host/src/internal/pieces.ts`).
 A statement that writes rows found by a key in such a piece finds them first, in a subquery that drives from the piece
 (`CROSS JOIN`, kept whole with `LIMIT -1`), and writes them by `rowid`: left to choose, SQLite reads every row of the
 organization and scans the piece for each.

@@ -8,7 +8,6 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as English from "@beep/locale/English"
 
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -18,7 +17,6 @@ import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import type { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Activity } from "@inventory/kernel/Activity"
@@ -88,8 +86,6 @@ export const confirm = Effect.fnUntraced(function* (input: {
       fileName: head.fileName,
       confirm: id,
       expected: found.value.revision,
-      unsaved: DecisionDelta.make({ set: {}, clear: [] }),
-      read: noItemsRead,
       plan: ConfirmPlan.make({ draft, rows }),
       itemIds,
       audit: line

@@ -55,7 +55,6 @@
     "./ImportBatch.table": "./src/ImportBatch.table.ts",
     "./ImportOutcome.table": "./src/ImportOutcome.table.ts",
     "./ImportChange.table": "./src/ImportChange.table.ts",
-    "./ImportWriteList.table": "./src/ImportWriteList.table.ts",
     "./Item.table": "./src/Item.table.ts",
     "./ImportReplaced.table": "./src/ImportReplaced.table.ts",
     "./ProjectionMarker.table": "./src/ProjectionMarker.table.ts",

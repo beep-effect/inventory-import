@@ -528,23 +528,6 @@
       "trialStories": ["CountsAddUp: refuses more rows fixed than were written"]
     },
     {
-      "key": "delta-set-and-clear",
-      "target": "DecisionDelta",
-      "kind": "Check",
-      "file": "src/Import/values/DecisionDelta.value.ts",
-      "anchors": ["export const clearsNoRowItSets = S.makeFilter("],
-      "old": "Iterable.filter(delta.clear, (row) => R.has(delta.set, row))",
-      "new": "Iterable.take(delta.clear, 0)",
-      "expect": "Story",
-      "trialRules": [],
-      "trialStories": [
-        "Decision.property: a save that clears a row it also sets, or clears one twice, is refused",
-        "Decision.property: a change of decisions that clears a row it also sets, or clears one twice, is refused",
-        "Decision.property: a save refuses a row cleared twice or also set",
-        "Decision.property: a change of decisions refuses a row cleared twice or also set"
-      ]
-    },
-    {
       "key": "takeback-list-past-total",
       "target": "TakeBackState",
       "kind": "Check",

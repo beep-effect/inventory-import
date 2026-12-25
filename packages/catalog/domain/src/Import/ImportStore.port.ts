@@ -801,7 +801,7 @@ export interface ImportStoreShape {
      */
     (self: Draft, actor: Member): Effect.Effect<boolean, StorageUnavailable>
   }
-  /** The saved draft: each row's decision, who made it, and the revision it was saved at. */
+  /** The saved draft: each row's decision, and who made it. */
   readonly decisions: {
     /**
      * Data-last. Set the other arguments before supplying the input.
@@ -840,7 +840,7 @@ export interface ImportStoreShape {
      * })
      * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
      *
-     * after.saves // => 0
+     * after.decisions // => {}
      * ```
      */
     (organizationId: OrganizationId): (self: string) => Effect.Effect<StoredDecisions, StorageUnavailable>
@@ -881,7 +881,7 @@ export interface ImportStoreShape {
      * })
      * const after = await Effect.runPromise(program.pipe(Effect.provide(catalogMemory)))
      *
-     * after.saves // => 0
+     * after.decisions // => {}
      * ```
      */
     (self: string, organizationId: OrganizationId): Effect.Effect<StoredDecisions, StorageUnavailable>
@@ -1318,14 +1318,12 @@ export interface ImportStoreShape {
     ): Effect.Effect<{ readonly rows: number; readonly cells: number }, StorageUnavailable>
   }
   /**
-   * Writes a confirm: the confirming person's unsaved decisions, the close of the import (one revision on, with what
-   * its matches took back let go: there is nothing left to name), its new items, the stored items it replaces (each with a kept copy), every row's outcome, the changed values and the
-   * audit line, in one atomic batch, and only while the draft is open at `expected` and the stored items, created
-   * rows and suggestions `read` names are as the confirm's judgement read them. The audit line is written only when the
-   * write's `line` says it is kept with the write; when the catalog's model took the confirm, Activity reads its line
-   * from the model's import lines instead. `closed` when the import was no longer open, `moved` when its
-   * draft is at another revision, `itemsChanged` when one of those items changed (the confirm is judged again): in
-   * each nothing was written.
+   * Writes a confirm: the close of the import (one revision on, with what its matches took back let go: there is
+   * nothing left to name), its new items, the stored items it replaces (each with a kept copy), every row's outcome,
+   * the changed values and the audit line, in one atomic batch, and only while the draft is open at `expected`. The
+   * audit line is written only when the write's `line` says it is kept with the write; when the catalog's model took
+   * the confirm, Activity reads its line from the model's import lines instead. `Closed` when the import was no longer
+   * open, `Moved` when its draft is at another revision: in each nothing was written.
    */
   readonly commit: (write: ConfirmWrite) => Effect.Effect<Confirmed, StorageUnavailable>
   /**

@@ -44,7 +44,6 @@ import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
@@ -186,10 +185,8 @@ layer(TypedApp)("a confirm names the last change its screen showed", (it) => {
           fileName: staged.fileName,
           confirm: ConfirmId.make(`00000000-0000-4000-8000-00000000000${expected}`),
           expected,
-          unsaved: { set: { "row-3": RowDecision.fromFlags({ out: true }) }, clear: ["row-2"] },
           plan: ConfirmPlan.make({ draft: staged.id, rows: [] }),
           itemIds: [],
-          read: noItemsRead,
           audit: Activity.make({
             id: ActivityId.make(`00000000-0000-4000-8000-00000000010${expected}`),
             organizationId: OrganizationId.make("org_prairie"),
@@ -206,11 +203,11 @@ layer(TypedApp)("a confirm names the last change its screen showed", (it) => {
       const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", at, ["row-2"]])
       expect((yield* storedItems("org_prairie")).length).toBe(before)
-      // On the revision the draft is at, the same write goes in, the unsent rows with it.
+      // On the revision the draft is at, the same write goes in, and the saved row stays as it was.
       const written = yield* store.commit(write(at))
       expect(written.kind).toBe("Confirmed")
       const after = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect([after.status, after.revision, R.keys(after.decisions)]).toEqual(["Imported", at + 1, ["row-3"]])
+      expect([after.status, after.revision, R.keys(after.decisions)]).toEqual(["Imported", at + 1, ["row-2"]])
     })
   )
 

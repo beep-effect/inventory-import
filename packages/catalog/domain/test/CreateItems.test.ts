@@ -34,7 +34,6 @@ import * as English from "@beep/locale/English"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -67,7 +66,6 @@ import {
 } from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
@@ -733,8 +731,6 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confi
           expected: staged.revision,
           plan,
           itemIds,
-          unsaved: DecisionDelta.make({ set: {}, clear: [] }),
-          read: noItemsRead,
           audit
         })
       )

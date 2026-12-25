@@ -67,7 +67,6 @@ const RequestIssueText = S.TaggedUnion({
   MinimumLength: { label: Label, bound: Bound },
   MaximumLength: { label: Label, bound: Bound },
   MaximumProperties: { label: Label, bound: Bound },
-  SetAndClear: { row: S.String.annotateKey({ description: "The item in both decision lists" }) },
   More: {}
 }).pipe($I.annotate("RequestIssueText", { description: "Labels and explanations used to present a rejected request." }))
 /**
@@ -99,7 +98,6 @@ export const requestIssueText = {
     MinimumLength: "{$label} must have a length of at least {$bound}.",
     MaximumLength: "{$label} must have a length of at most {$bound}.",
     MaximumProperties: "{$label} must have at most {$bound} entries.",
-    SetAndClear: "Row {$row} cannot be both set and cleared in one request.",
     More: "There are more validation issues. Fix these first and try again."
   },
   es: {
@@ -250,13 +248,6 @@ export const requestIssueText = {
       on: "2026-12-03",
       reviewed: false
     }),
-    SetAndClear: modelEntry({
-      text: "La fila {$row} no puede establecerse y borrarse a la vez en una misma solicitud.",
-      sourceHash: "cc967c116fc087d822c60303b616c43da94bd359113262e8e99932d567e7e06e",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-03",
-      reviewed: false
-    }),
     More: modelEntry({
       text: "Hay más problemas de validación. Corríjalos primero e inténtelo de nuevo.",
       sourceHash: "524e02066111a933db8876657c2a104b8e2c4f3215e6cd71d84366555206cffd",
@@ -340,11 +331,6 @@ const sayCheck = ({
       ? render(payload[key])
       : say(text.InvalidValue.make({ label }))
   return Match.value(id).pipe(
-    Match.when("inventory/import/setAndClear", () =>
-      P.hasProperty(payload, "row") && Row.is(payload.row)
-        ? say(text.SetAndClear.make({ row: Str.slice(payload.row, 4) }))
-        : say(text.InvalidValue.make({ label }))
-    ),
     Match.when("effect/schema/isInt", () => say(text.WholeNumber.make({ label }))),
     Match.when("effect/schema/isPattern", () => say(text.Pattern.make({ label }))),
     Match.when("effect/schema/isUnique", () => say(text.Unique.make({ label }))),

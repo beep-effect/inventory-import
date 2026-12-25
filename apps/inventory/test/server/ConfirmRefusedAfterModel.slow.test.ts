@@ -1,8 +1,8 @@
 /**
  * A confirm the catalog's model took, whose D1 write is then refused: the store's write names a revision the draft is
- * no longer at, as one made just before the draft moved on, so D1 answers that the draft moved and writes nothing. The person is told so, reads the
- * import again and presses again: that press is written, never answered "already imported" for an import that holds
- * nothing. On the real handlers, the catalog's model and SQL, a fresh D1, with a stand-in around the store's confirm.
+ * no longer at, as one made just before the draft moved on, so D1 answers that the draft moved and writes nothing. The
+ * person is told so, reads the import again and presses again: that press is written, never answered "already
+ * imported" for an import that holds nothing. On the real handlers, the catalog's model and SQL, a fresh D1, with a stand-in around the store's confirm.
  *
  * @packageDocumentation
  */
@@ -18,9 +18,8 @@ import * as HttpApiTest from "effect/http-api/HttpApiTest"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { DraftBusy, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -32,12 +31,7 @@ import { upload } from "./support/upload.ts"
 
 /** While true, the store's next confirm write names the revision after the one it was made on, and this turns false. */
 const movedOnce = MutableRef.make(false)
-/** While true, every confirm write answers that an item its judgement read changed, and writes nothing. */
-const itemsKeepChanging = MutableRef.make(false)
-const nothingWaiting = () => {
-  MutableRef.set(movedOnce, false)
-  MutableRef.set(itemsKeepChanging, false)
-}
+const nothingWaiting = () => MutableRef.set(movedOnce, false)
 beforeEach(nothingWaiting)
 afterEach(nothingWaiting)
 
@@ -45,14 +39,12 @@ afterEach(nothingWaiting)
 const Around = aroundWrites({
   commit: (next) => (write) =>
     Effect.suspend(() =>
-      MutableRef.get(itemsKeepChanging)
-        ? Effect.succeed(Confirmed.cases.ItemsChanged.make({}))
-        : MutableRef.get(movedOnce)
-          ? Effect.andThen(
-              Effect.sync(() => MutableRef.set(movedOnce, false)),
-              next(ConfirmWrite.make(Struct.assign(write, { expected: write.expected + 1 })))
-            )
-          : next(write)
+      MutableRef.get(movedOnce)
+        ? Effect.andThen(
+            Effect.sync(() => MutableRef.set(movedOnce, false)),
+            next(ConfirmWrite.make(Struct.assign(write, { expected: write.expected + 1 })))
+          )
+        : next(write)
     ),
   takeBack: (next) => next
 })
@@ -107,51 +99,6 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       const trail = yield* client.activity.recent().pipe(marcus)
       const failed = A.filter(trail, (line) => line.action === "ImportFailed")
       expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["items_clean.csv", "Marcus Oyelaran"]])
-    })
-  )
-
-  it.effect(
-    "refused as busy after the items kept changing is said so, writes nothing, and the next press is written",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      | Effect.Error<ReturnType<typeof stage>>
-      | Effect.Error<ReturnType<typeof upload>>
-      | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
-      | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
-      | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>
-      | ImportView
-      | Cause.NoSuchElementError,
-      // literal-case: HttpApi group names.
-      TestApiNeeds<"imports" | "activity">
-    > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
-      const marcus = as("mem_marcus")
-      const view = yield* upload({ client, table: yield* stage(new File([clean], "items_busy.csv")) }).pipe(marcus)
-      // Every try the model takes is answered by D1 with an item changed under the judgement, until the tries run out.
-      MutableRef.set(itemsKeepChanging, true)
-      const payload = ConfirmRequest.make(pressed(view))
-      const refused = yield* client.imports.commit({ params: { id: view.id }, payload }).pipe(marcus, Effect.flip)
-      assertTrue(DraftBusy.is(refused), "expected the confirm refused as DraftBusy")
-      MutableRef.set(itemsKeepChanging, false)
-      const after = yield* client.imports.get({ query: { row: [] }, params: { id: view.id } }).pipe(marcus)
-      expect([after.status, after.revision]).toEqual(["Open", view.revision])
-      // Pressed again once the items are still: it is written, and the outcomes add up to the file's
-      // rows (the test before stored most of them already).
-      const confirmed = yield* client.imports
-        .commit({
-          params: { id: after.id },
-          payload: ConfirmRequest.make(pressed(after))
-        })
-        .pipe(marcus)
-      const result = yield* Effect.fromOption(confirmed.result)
-      expect([
-        confirmed.status,
-        result.created + result.already,
-        result.created + result.updated + result.already + result.notImported + result.takenBack
-      ]).toEqual(["Imported", 25, 25])
-      const trail = yield* client.activity.recent().pipe(marcus)
-      const failed = A.filter(trail, (line) => line.action === "ImportFailed" && line.detail === "items_busy.csv")
-      expect(failed.length).toBe(1)
     })
   )
 })

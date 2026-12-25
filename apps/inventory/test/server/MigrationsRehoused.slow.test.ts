@@ -257,9 +257,7 @@ const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
           AND fromValue = 'low' AND toValue = 'rule' FROM importChange) AS change,
       (SELECT how = 'Typed' AND json_extract(change, '$.how') = 'Typed' AND json_extract(change, '$.to') = 'person'
         FROM importChangeRow) AS changeRow,
-      (SELECT list = 'Sets' AND json_type(piece, '$[0].json') = 'text'
-          AND json_extract(json_extract(piece, '$[0].json'), '$.stored') = 'Keep'
-        FROM importWriteList) AS writeList,
+      (SELECT count(*) = 0 FROM sqlite_master WHERE name = 'importWriteList') AS writeList,
       (SELECT count(*) = 5 FROM importDraftFact WHERE
         (kind = 'Fact' AND seq = 1 AND json_extract(payload, '$.standing') = 'Removed')
         OR (kind = 'Fact' AND seq = 2 AND json_extract(json_extract(payload, '$.flags'), '$.stored') = 'Keep')

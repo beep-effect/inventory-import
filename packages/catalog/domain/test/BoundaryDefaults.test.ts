@@ -75,7 +75,7 @@ it.prop("StoredDecisions generates only valid values", [Arbitrary.schema(StoredD
   expect(StoredDecisions.is(value)).toBe(true)
 })
 
-const decisionsWire = { decisions: {}, authors: {}, deciders: {}, savedAt: {}, lastSavedBy: {}, lastSavedOn: {} }
+const decisionsWire = { decisions: {}, authors: {}, deciders: {} }
 
 it.effect(
   "keeps the action notice wire case and fits the worst-case escaped value",
@@ -91,8 +91,8 @@ it.effect(
     expect(ActionNoticeText.encodeOption('{"_tag":"UnknownAction"}')).toEqual(O.none())
   })
 )
-it.effect("constructs empty saved decisions and decodes all six maps", () => {
-  expect(StoredDecisions.make({})).toEqual({ ...decisionsWire, saves: 0 })
+it.effect("constructs empty saved decisions and decodes all three maps", () => {
+  expect(StoredDecisions.make({})).toEqual(decisionsWire)
   expect(noStoredDecisions).toEqual(StoredDecisions.make({}))
   return new TestSchema.Asserts(StoredDecisions).decoding().succeedEffect(decisionsWire, noStoredDecisions)
 })

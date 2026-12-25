@@ -34,8 +34,6 @@ export const importDraft = sqliteTable(
     createdAt: text("createdAt").notNull(),
     movesJson: text("movesJson").notNull().default("[]"),
     takenBackJson: text("takenBackJson").notNull().default("[]"),
-    takenBackFrom: integer("takenBackFrom").notNull().default(0),
-    saves: integer("saves").notNull().default(0),
     draftUploadJson: text("draftUploadJson"),
     draftChange: integer("draftChange").notNull().default(0),
     draftStanding: text("draftStanding").notNull().default("Open")

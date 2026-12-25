@@ -82,8 +82,8 @@ it.effect(
           issue: Issue.cases.MissingKey.make({})
         }),
         LocatedIssue.make({
-          path: ["payload", "clear", "row-9"],
-          issue: Issue.cases.Check.make({ id: "inventory/import/setAndClear", payload: { row: "row-9" } })
+          path: ["payload", "set", "row-9"],
+          issue: Issue.cases.Check.make({ id: "effect/schema/isPattern", payload: {} })
         })
       ],
       more: true
@@ -93,7 +93,7 @@ it.effect(
     const problems = [
       "Quantity on row 7 must be between 1 and 1000.",
       "Quantity on row 8.2 is required.",
-      "Row 9 cannot be both set and cleared in one request.",
+      "This value on row 9 does not match the required format.",
       "There are more validation issues. Fix these first and try again."
     ]
     const said = sayError(rejected, { fields: {} })
@@ -103,7 +103,7 @@ it.effect(
       O.some(problems)
     )
     expect(O.map(formIssuesOfRequest(rejected), (issues) => A.map(issues, (issue) => issue.path))).toEqual(
-      O.some([["set", "row-7", "edits", "quantity"], ["set", "row-8.2", "edits", "quantity"], ["clear", "row-9"], []])
+      O.some([["set", "row-7", "edits", "quantity"], ["set", "row-8.2", "edits", "quantity"], ["set", "row-9"], []])
     )
   })
 )

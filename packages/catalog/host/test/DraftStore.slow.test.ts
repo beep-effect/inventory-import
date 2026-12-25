@@ -107,10 +107,9 @@ layer(fixture)("D1 draft comparison", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       SqlError.SqlError | S.SchemaError | StorageUnavailable,
-      DraftStore | ImportStore | SqlClient.SqlClient
+      DraftStore | SqlClient.SqlClient
     > {
       const drafts = yield* DraftStore
-      const imports = yield* ImportStore
       const sql = yield* SqlClient.SqlClient
       const at = "2026-11-30T12:00:00.123Z"
       yield* DateTime.makeUnsafe(at).pipe(DateTime.toEpochMillis, TestClock.setTime)
@@ -155,8 +154,6 @@ layer(fixture)("D1 draft comparison", (it) => {
         holds: 1
       })
       const emptyLists = { decisions: [], history: [], cleared: [], decisionHistory: [], takenBack: [] }
-      const before = yield* imports.decisions(importId, organizationId)
-      expect(before.saves).toBe(0)
       yield* drafts.write([
         DraftWrite.make({
           ...emptyLists,
@@ -178,8 +175,6 @@ layer(fixture)("D1 draft comparison", (it) => {
           decisionHistory: [DecisionHistory.make({ by: editor.id, entry, under: O.none() })]
         })
       ])
-      const after = yield* imports.decisions(importId, organizationId)
-      expect(after.saves).toBe(0)
       const read = yield* drafts.read(importId)
       expect(read.start).toEqual(O.some(start))
       expect(read.decisions).toEqual([decision])

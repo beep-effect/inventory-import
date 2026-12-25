@@ -14,7 +14,6 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { CatalogStamp } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
-import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -23,7 +22,6 @@ import { Activity } from "@inventory/kernel/Activity"
 import { $I } from "../../internal/identity.ts"
 import { ConfirmPlan } from "../../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../../values/PlannedRow.value.ts"
-import { ItemsAsRead } from "./ItemsAsRead.value.ts"
 import { LineKept } from "./LineKept.value.ts"
 
 // The fields of a confirm as it is written: given on their own, so a generated write is drawn from them.
@@ -38,16 +36,6 @@ const confirmWriteFields = {
         "The draft's revision the plan was worked out from: the confirm is written only while the draft is still at it"
     })
   ),
-  unsaved: DecisionDelta.pipe(
-    S.annotateKey({
-      description:
-        "The confirming person's own decisions not saved yet, already in the plan: saved under their name in the same write"
-    })
-  ),
-  // The stored items, created rows and suggestions the confirm's judgement of its decisions across a re-match read:
-  // the confirm is written only while they are still so. Given as the class itself, which an annotation would
-  // rebuild into a plain struct.
-  read: ItemsAsRead,
   plan: ConfirmPlan,
   itemIds: S.Array(ItemId).pipe(
     S.annotateKey({ description: "One id per row the plan creates, in the plan's order, made by the handler" })
@@ -149,8 +137,6 @@ export declare namespace ConfirmWrite {
     readonly stamp: CatalogStamp.Encoded
     readonly confirm: string
     readonly expected: number
-    readonly unsaved: DecisionDelta.Encoded
-    readonly read: ItemsAsRead.Encoded
     readonly plan: ConfirmPlan.Encoded
     readonly itemIds: ReadonlyArray<string>
     readonly audit: Activity.Encoded

@@ -1,10 +1,7 @@
 import { expect, it } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
-import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as TestSchema from "effect/testing/TestSchema"
 
 import { catalogRows } from "../src/internal/catalogRows.ts"
 import { catalogFixtures as rows } from "./support/catalogTables.ts"
@@ -47,23 +44,6 @@ it.each([
     valid
   )
 })
-
-it.effect.each([
-  { list: "Sets", piece: '[{"rowId":"row-1","json":"{}"}]' },
-  { list: "Keys", piece: '["key"]' },
-  { list: "Clears", piece: '["row-1"]' },
-  { list: "Suggestions", piece: '["suggestion"]' },
-  { list: "Items", piece: '[{"id":"7c13a2c8-b43c-4cea-b100-b7b6713a90b3","revision":1}]' },
-  { list: "Created", piece: '[{"rowNumber":1,"part":0}]' }
-] as const)(
-  "reads a $list piece using its writer's codec",
-  Effect.fnUntraced(function* ({ list, piece }): Effect.fn.Return<void, S.SchemaError> {
-    const stored = { ...rows.importWriteList, list, piece }
-    const value = yield* S.decodeEffect(catalogRows.importWriteList)(stored)
-    yield* new TestSchema.Asserts(catalogRows.importWriteList).encoding().succeedEffect(value, stored)
-    assertNone(S.decodeOption(catalogRows.importWriteList)({ ...stored, piece: "[false]" }))
-  })
-)
 
 it("describes every stored key on both kinds of plan piece", () => {
   for (const member of R.values(catalogRows.confirmPlanPiece.cases)) {

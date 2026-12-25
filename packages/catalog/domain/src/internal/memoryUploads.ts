@@ -198,8 +198,7 @@ export const memoryUploads = ({
             needsAtStart,
             choicesJson: "[]",
             moves: [],
-            takenBack: [],
-            takenBackFrom: 0
+            takenBack: []
           }),
           rows: A.flatMap(
             A.sort(
@@ -208,8 +207,7 @@ export const memoryUploads = ({
             ),
             (chunk: { readonly rows: ReadonlyArray<StagedRow> }) => chunk.rows
           ),
-          decisions: [],
-          saves: 0
+          decisions: []
         })
         return [
           true,

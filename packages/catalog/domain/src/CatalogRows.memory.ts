@@ -84,10 +84,7 @@ export class MemDecision extends S.Opaque<MemDecision, { readonly brand: unique 
     json: S.String,
     decision: RowDecision,
     author: S.String,
-    authorId: S.String,
-    savedAt: S.Finite,
-    lastSavedBy: S.String,
-    lastSavedOn: S.Finite
+    authorId: S.String
   }).pipe($I.annotate("MemDecision", { description: "The in-memory decision record." }))
 ) {}
 export declare namespace MemDecision {
@@ -103,18 +100,8 @@ export declare namespace MemDecision {
     readonly decision: RowDecision.Encoded
     readonly author: string
     readonly authorId: string
-    readonly savedAt: number
-    readonly lastSavedBy: string
-    readonly lastSavedOn: number
   }
 }
-
-/**
- * What a save leaves for the store to fill in of each decision it names.
- *
- * @category models
- */
-export type MemSet = Pick<MemDecision, "rowId" | "json" | "decision">
 
 /**
  * The in-memory draft record.
@@ -127,8 +114,7 @@ export class MemDraft extends S.Opaque<MemDraft, { readonly brand: unique symbol
     organizationId: OrganizationId,
     draft: Draft,
     rows: S.Array(StagedRow),
-    decisions: S.Array(MemDecision),
-    saves: S.Finite
+    decisions: S.Array(MemDecision)
   }).pipe($I.annotate("MemDraft", { description: "The in-memory draft record." }))
 ) {}
 export declare namespace MemDraft {
@@ -143,7 +129,6 @@ export declare namespace MemDraft {
     readonly draft: Draft.Encoded
     readonly rows: ReadonlyArray<StagedRow.Encoded>
     readonly decisions: ReadonlyArray<MemDecision.Encoded>
-    readonly saves: number
   }
 }
 

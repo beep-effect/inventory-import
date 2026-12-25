@@ -7,7 +7,6 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
@@ -28,8 +27,8 @@ import { storageRefused } from "./storage.ts"
  *
  * @category constructors
  */
-export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" | "findSaves" | "findDecisions">) => {
-  const { Scope, findChunks, findSaves, findDecisions } = deps
+export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" | "findDecisions">) => {
+  const { Scope, findChunks, findDecisions } = deps
 
   // -- The staged file and its draft ---------------------------------------------------------------------
 
@@ -53,9 +52,8 @@ export const stagedOf = (deps: ImportStoreKit & Pick<ImportReads, "findChunks" |
         importId: string,
         organizationId: OrganizationId
       ): Effect.fn.Return<StoredDecisions, S.SchemaError | D1Error> {
-        const saves = yield* findSaves(Scope.make({ org: organizationId, id: importId }))
         const rows = yield* findDecisions(Scope.make({ org: organizationId, id: importId }))
-        return StoredDecisions.fromRows({ rows, saves: O.map(A.head(saves), (row) => row.saves) })
+        return StoredDecisions.fromRows({ rows })
       },
       storageRefused({ step: "Imports.decisions", during: "Read" })
     )
