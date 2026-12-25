@@ -50,6 +50,7 @@
     "@effect/sql-d1": "catalog:",
     "@inventory/access-domain": "workspace:*",
     "@inventory/access-host": "workspace:*",
+    "@inventory/catalog-contract": "workspace:*",
     "@inventory/catalog-domain": "workspace:*",
     "@inventory/catalog-host": "workspace:*",
     "@inventory/kernel": "workspace:*",
@@ -65,7 +66,6 @@
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@inventory/access-contract": "workspace:*",
-    "@inventory/catalog-contract": "workspace:*",
     "@types/node": "catalog:",
     "vitest": "catalog:",
     "wrangler": "catalog:"

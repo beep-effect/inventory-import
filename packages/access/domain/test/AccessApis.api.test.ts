@@ -65,8 +65,8 @@ it("a member's screen may send the change of a role and the removal of a member,
   expect(AccessMemberApi.serves).toHaveLength(AccessMemberApi.commands.length + 2)
 })
 
-it("an operator may send the founding, and nothing else", () => {
-  expect(tagsOf(AccessAdminApi.commands)).toEqual(["FoundOrganization"])
+it("only an operator may send founding and departure", () => {
+  expect(tagsOf(AccessAdminApi.commands)).toEqual(["FoundOrganization", "RemoveOrganization"])
   // What it serves is those commands alone: no view, stream or query.
   expect(AccessAdminApi.serves).toHaveLength(AccessAdminApi.commands.length)
 })

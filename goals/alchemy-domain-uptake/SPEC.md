@@ -42,7 +42,8 @@ use here" with a reason that still holds.
   disagrees with it on any of those is a question for him, never a quiet change to it. Where a file lives is not the
   brief's to say (the constraint below).
 - **Production release.** Benjamin approves a release of the model's Worker, its Durable Objects and the
-  cluster to production. Agents deploy and configure test stages under the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md).
+  cluster to production. No test stage is deployed until further notice
+  ([the decision](../../decisions/2026-12-24-no-deployments-until-further-notice.md)).
 - **Carrying stored rows over.** Decision 37: each move starts empty, with `bun run db:reset` locally.
 
 ## Constraints

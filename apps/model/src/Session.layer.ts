@@ -33,6 +33,7 @@ import * as AdminSessionMiddleware from "@inventory/access-domain/Actor/AdminSes
 import { CurrentOperator, Operator } from "@inventory/access-domain/Actor/Operator.context"
 import { NotAnOperator } from "@inventory/access-domain/Actor/Operator.rejection"
 import * as AccessSessionMiddleware from "@inventory/access-domain/Actor/Session.middleware"
+import * as RemoveOrganization from "@inventory/access-domain/Organization/commands/RemoveOrganization.command"
 import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import * as CatalogSessionMiddleware from "@inventory/catalog-domain/Actor/Session.middleware"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -568,15 +569,18 @@ export const AccessAdminSession = Layer.effect(
   AdminSessionMiddleware.AdminSession,
   Effect.gen(function* () {
     const sessions = yield* SessionLookup
-    return AdminSessionMiddleware.AdminSession.of((effect, { headers }) =>
-      sessions.operatorOf(headers).pipe(
-        Effect.flatMap(
-          O.match({
-            onNone: () => Effect.fail(NotAnOperator.make({})),
-            onSome: (userId) => effect.pipe(Effect.provideService(CurrentOperator, Operator.make({ userId })))
-          })
-        )
-      )
+    return AdminSessionMiddleware.AdminSession.of((effect, { headers, rpc }) =>
+      // Departure needs the private coordinator's exact slug check and exclusive ticket.
+      rpc.key === RemoveOrganization.Command.rpc.key
+        ? Effect.fail(NotAnOperator.make({}))
+        : sessions.operatorOf(headers).pipe(
+            Effect.flatMap(
+              O.match({
+                onNone: () => Effect.fail(NotAnOperator.make({})),
+                onSome: (userId) => effect.pipe(Effect.provideService(CurrentOperator, Operator.make({ userId })))
+              })
+            )
+          )
     )
   })
 )

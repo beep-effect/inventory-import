@@ -5,16 +5,21 @@
  * @packageDocumentation
  */
 
+import { expect } from "@effect/vitest"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Cookies from "effect/http/Cookies"
 
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { D1Binding } from "@beep/d1/D1"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { signIn } from "@inventory/access-host/SignIn"
+import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
 const app = new URL("../../../../../apps/inventory/", import.meta.url)
 
@@ -63,3 +68,30 @@ export const signInLayer = Layer.unwrap(
 export const testConfig = ConfigProvider.layer(
   ConfigProvider.fromUnknown({ BETTER_AUTH_SECRET: "a-test-secret-that-is-at-least-32-characters" })
 )
+
+/**
+ * Sign in with one of the seeded accounts and return its browser headers.
+ *
+ * @category helpers
+ */
+export const signInAs = Effect.fnUntraced(function* (
+  email: string
+): Effect.fn.Return<globalThis.Headers, never, BetterAuth> {
+  const auth = yield* BetterAuth
+  const origin = "http://localhost"
+  const response = yield* UnknownValue.FromJson.encodeEffect({ email, password: testAccountPassword }).pipe(
+    Effect.flatMap((body) =>
+      auth.handle(
+        new Request(new URL("/api/auth/sign-in/email", origin), {
+          method: "POST",
+          headers: { origin, "content-type": "application/json" },
+          body
+        })
+      )
+    ),
+    Effect.orDie
+  )
+  expect(response.status).toBe(200)
+  const cookie = Cookies.toCookieHeader(Cookies.fromSetCookie(response.headers.getSetCookie()))
+  return new globalThis.Headers({ cookie, origin })
+})

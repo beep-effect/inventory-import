@@ -16,6 +16,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -31,6 +32,8 @@ import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
+import type { StoryFailure } from "@alchemy.run/domain/Story"
+import { Story } from "@alchemy.run/domain/Story"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -50,11 +53,23 @@ import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/Stag
 import type { ImportBatchesState } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import { ImportBatchesMemory, importBatchesMemory } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import { TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
+import { CatalogueHistory } from "@inventory/catalog-domain/Import/CatalogueHistory.external"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
+import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+import {
+  CatalogueAction,
+  CatalogueEntry,
+  CatalogueKey,
+  CatalogueResult
+} from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
+import { TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { Item } from "@inventory/catalog-domain/Item/Item.aggregate"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -65,6 +80,7 @@ import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceIte
 import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ImportBatches, ImportBatchesLive } from "../src/Draft/ImportBatches.projection.ts"
@@ -107,6 +123,7 @@ const walkKey = `takeback:${importId}:2`
 
 /** What a run leaves to look at, read once the walk has run. */
 type Walked = {
+  readonly history: ReadonlyArray<CatalogueEntry>
   /** The walk's status, as the saga answers it. */
   readonly status: unknown
   /** The walk's status after the same take-back is started again. */
@@ -132,6 +149,18 @@ const walkedAfter = Effect.fnUntraced(function* (
   const memory = yield* Effect.clockWith((clock) =>
     Effect.succeed(InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() }))
   )
+  const history = yield* Ref.make<ReadonlyArray<CatalogueEntry>>([])
+  const recorder = CatalogueHistory.toLayer(
+    Effect.succeed(
+      CatalogueHistory.of({
+        write: Effect.fn("CatalogueHistory.write")(({ entry }) =>
+          Ref.update(history, A.append(entry)).pipe(
+            Effect.as(O.some({ commit: "1234567890123456789012345678901234567890" }))
+          )
+        )
+      })
+    )
+  )
   const model = yield* Layer.build(
     TakeBackModel.layer(
       Layer.mergeAll(
@@ -143,6 +172,7 @@ const walkedAfter = Effect.fnUntraced(function* (
         TakeBackItemsOnTakenBackLive
       )
     ).pipe(
+      Layer.provide(recorder),
       Layer.provide(memory.layer),
       Layer.provide(EveryoneStillIn),
       Layer.provideMerge(importBatchesMemory),
@@ -274,10 +304,112 @@ const walkedAfter = Effect.fnUntraced(function* (
   yield* Effect.repeat(memory.control.drain, { times: 3 })
   const restatus = yield* walker.get(walkKey).status
   const restartCommits = memory.control.commits.length - commits
-  return { status, restatus, restartCommits, life, rows, batches, pressedAt, created, replaced }
+  return {
+    history: yield* Ref.get(history),
+    status,
+    restatus,
+    restartCommits,
+    life,
+    rows,
+    batches,
+    pressedAt,
+    created,
+    replaced
+  }
 })
 
+type WalkRun = ReturnType<Context.Service.Shape<typeof TakeBackItems>["get"]>
+const WalkStatus = Data.taggedEnum<Effect.Success<WalkRun["status"]>>()
+
+class HistoryAfterCutover extends Domain.Model("HistoryAfterCutover", {
+  aggregates: [Import, Item],
+  projections: [ItemRows],
+  sagas: [TakeBackItems],
+  policies: [TakeBackItemsOnTakenBack]
+}) {}
+
+it.effect(
+  "records a new take-back of an older import and skips a completed walk on replay",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
+    const story = Story.make(HistoryAfterCutover, {
+      layer: Layer.mergeAll(TakeBackItemsLive, ItemRowsLive, TakeBackItemsOnTakenBackLive).pipe(
+        Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
+        Layer.provide(ConfirmPlanStoreMemory)
+      ),
+      stub: [CatalogueHistory]
+    })
+    const life = Import.ref(importId)
+    const totals = { removed: 0, restored: 0, kept: 0, keptReplaced: 0 }
+    const entry = CatalogueEntry.make({
+      key: CatalogueKey.make({ organizationId: OrganizationId.make(organizationId), importId, change: 2 }),
+      actions: [],
+      result: CatalogueResult.cases.ImportTakenBack.make(totals)
+    })
+    const previous = [
+      ImportStaged.Event.make({ organizationId, by, rows: 1, fileName: "earlier.csv", columns: "by heading" }),
+      ImportConfirmed.Event.make({
+        change: 1,
+        plan: confirmId,
+        by,
+        created: 0,
+        updated: 0,
+        already: 1,
+        notImported: 0
+      }),
+      ItemsWritten.Event.make({ plan: confirmId, created: 0, updated: 0, skipped: [] })
+    ] as const
+    const pressed = ImportTakenBack.Event.make({ ...totals, by, change: 2, since: 0 })
+    const walked = ItemsTakenBack.Event.make({ ...totals, by, takeBack: 2, keptRows: [] })
+    const completed = WalkStatus.Completed({ result: TakeBackWalk.make({ ...totals, keptRows: [] }) })
+    const input = { importId, organizationId, change: 2, since: 0, by }
+    yield* story(
+      Story.given(life, ...previous, pressed, walked),
+      Story.start(TakeBackItems, walkKey, input),
+      Story.then(life),
+      Story.saga(TakeBackItems, walkKey, completed)
+    )
+    yield* story(
+      Story.given(life, ...previous),
+      Story.provide(CurrentActor, owner),
+      Story.when(TakeBackImport.Command.make({ importId, seen: 1, kept: 0, keptReplaced: 0 })),
+      Story.then(life, pressed, walked),
+      Story.call(CatalogueHistory.write, { entry }),
+      Story.succeed(CatalogueHistory.write, O.some({ commit: "1234567890123456789012345678901234567890" })),
+      Story.saga(TakeBackItems, walkKey, completed),
+      // A fresh execution sees the old command receipt, including its original completion event.
+      Story.start(TakeBackItems, "replay", input),
+      Story.then(life),
+      Story.saga(TakeBackItems, "replay", completed)
+    )
+  })
+)
+
 describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
+  it.effect(
+    "writes one file per completed press and never repeats the walk on restart",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+      const run = yield* walkedAfter("Replaced")
+      const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.Ready).pipe(Effect.fromOption, Effect.orDie)
+      const update = yield* A.findFirst(plan.rows, PlannedRow.guards.Update).pipe(Effect.fromOption, Effect.orDie)
+      const created = CatalogueAction.cases.Created.make({ version: `${confirmId}/2/0`, fields: ready.item })
+      const updated = CatalogueAction.cases.Updated.make({ version: `${confirmId}/3/0`, fields: update.item })
+      expect(run.history).toEqual([
+        {
+          key: { organizationId, importId, change: 1 },
+          result: CatalogueResult.cases.ImportIn.make({ created: 1, updated: 1, already: 1, notImported: 1 }),
+          actions: [created, updated]
+        },
+        {
+          key: { organizationId, importId, change: 2 },
+          result: CatalogueResult.cases.ImportTakenBack.make({ removed: 1, restored: 0, kept: 0, keptReplaced: 1 }),
+          actions: [
+            CatalogueAction.cases.Kept.make({ sku: run.replaced, after: updated.version, why: "ReplacedChangedSince" }),
+            CatalogueAction.cases.Removed.make({ sku: run.created, after: created.version })
+          ]
+        }
+      ])
+    })
+  )
   it.effect(
     "an edited replacement is kept and named by its row; the created item is removed; the numbers are the walk's",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {

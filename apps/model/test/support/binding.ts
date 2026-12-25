@@ -65,12 +65,10 @@ export const hal: Actor = Actor.make({
   role: "admin"
 })
 
-const people = HashMap.make(["ana", ana], ["hal", hal])
-
 /** The header a test call names its person in. */
 const header = "x-test-person"
 
-/** The member record of a person above. */
+/** The member record for a signed-in test actor. */
 const memberOf = (actor: Actor): Member =>
   Member.make({
     id: actor.memberId,
@@ -85,38 +83,43 @@ export const as = (actor: Actor) => ({ headers: R.singleton(header, actor.member
 
 /**
  * The kernel's `SessionLookup` the tests run the Worker's own sessions over: a call's verdict is the person its header
- * names, or `NotSignedIn`, and a member asked about is still in while the people above hold them in that organization.
+ * names, or `NotSignedIn`, and the supplied members are still in their own organizations.
  */
-export const PeopleStillIn = Layer.sync(SessionLookup, () => {
-  const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
-    headers: Headers.Headers
-  ): Effect.fn.Return<SessionVerdict, NotSignedIn> {
-    const named = yield* O.flatMap(Headers.get(headers, header), (name) => HashMap.get(people, name)).pipe(
-      Effect.fromOption,
-      Effect.mapError(() => NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
-    )
-    const at = yield* DateTime.now
-    return SessionVerdict.judged({
-      member: memberOf(named),
-      at,
-      sessionEnds: O.none(),
-      operator: false,
-      impersonator: O.none()
-    })
-  })
-  const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
-    function* (asked): Effect.fn.Return<O.Option<Member>> {
-      return yield* people.pipe(
-        HashMap.get(asked.id),
-        O.filter((actor) => actor.organizationId === asked.organizationId),
-        O.map(memberOf),
-        Effect.succeed
+export const sessionsForMembers = (actors: ReadonlyArray<Actor>) =>
+  Layer.sync(SessionLookup, () => {
+    const people = HashMap.fromIterable<string, Actor>(A.map(actors, (actor) => [actor.memberId, actor] as const))
+    const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(function* (
+      headers: Headers.Headers
+    ): Effect.fn.Return<SessionVerdict, NotSignedIn> {
+      const named = yield* O.flatMap(Headers.get(headers, header), (name) => HashMap.get(people, name)).pipe(
+        Effect.fromOption,
+        Effect.mapError(() => NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
       )
-    }
-  )
-  const operatorOf: SessionLookupShape["operatorOf"] = noOperator
-  return SessionLookup.of({ verdictOf, memberNow, operatorOf })
-})
+      const at = yield* DateTime.now
+      return SessionVerdict.judged({
+        member: memberOf(named),
+        at,
+        sessionEnds: O.none(),
+        operator: false,
+        impersonator: O.none()
+      })
+    })
+    const memberNow: SessionLookupShape["memberNow"] = Effect.fn("SessionLookup.memberNow")(
+      function* (asked): Effect.fn.Return<O.Option<Member>> {
+        return yield* people.pipe(
+          HashMap.get(asked.id),
+          O.filter((actor) => actor.organizationId === asked.organizationId),
+          O.map(memberOf),
+          Effect.succeed
+        )
+      }
+    )
+    const operatorOf: SessionLookupShape["operatorOf"] = noOperator
+    return SessionLookup.of({ verdictOf, memberNow, operatorOf })
+  })
+
+/** The usual two signed-in members of the model Worker tests. */
+export const PeopleStillIn = sessionsForMembers([ana, hal])
 
 /**
  * The catalog's `DraftStore` and `ItemRowStore` as their twins in memory, each test its own: what a fast test of the

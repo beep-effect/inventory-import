@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:51d53c2c5618b48acf7bc65d7f5497c4a5b30cdec1d1bd4aaa497734721c5d3b",
+  "review_key": "similar-code:review:v1:a69d9b4ab6785236237d726ee06b970dab59794a863c52212a8d44fb67356723",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openingSession skips demo redemption and internal bookkeeping, then calls ssoSession. Only an ordinary sign-in may fall back to the earliest organization. ssoSession checks the callback and refuses a disallowed SSO organization. Treating that refusal as an absent selection would bypass the SSO policy."
+}

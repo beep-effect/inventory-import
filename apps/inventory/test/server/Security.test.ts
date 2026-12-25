@@ -392,8 +392,8 @@ layer(App)("the API over HTTP", (it) => {
       expect(document.headers.get("content-type")).toContain("application/json")
       const spec = yield* OpenApiDocument.decodeUnknownEffect(document.json)
       const path = "/api/model/access/admin"
-      expect(R.keys(spec.paths)).toEqual([path])
-      expect(A.flatMap(R.values(spec.paths), R.keys)).toEqual(["post"])
+      expect(R.keys(spec.paths)).toEqual([path, `${path}/departure`])
+      expect(A.flatMap(R.values(spec.paths), R.keys)).toEqual(["post", "post"])
       // A new rejection with the default status would still pass the partial response match below.
       expect(document.json).not.toHaveProperty(["paths", path, "post", "responses", "422"])
       expect(spec.components.securitySchemes).toMatchObject({
@@ -405,6 +405,13 @@ layer(App)("the API over HTTP", (it) => {
       const message = ref("FoundingMessage")
       expect(document.json).toMatchObject({
         paths: {
+          [`${path}/departure`]: {
+            post: {
+              security: [{ bearer: [] }, { sessionCookie: [] }],
+              requestBody: { required: true, ...json(ref("DepartureRequest")) },
+              responses: { "200": json(ref("DepartureReport")), "502": expect.anything(), "503": expect.anything() }
+            }
+          },
           [path]: {
             post: {
               description: expect.stringMatching(/\S/),

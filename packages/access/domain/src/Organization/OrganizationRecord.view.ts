@@ -19,6 +19,7 @@ import * as OrganizationState from "./Organization.state.ts"
 import * as JoinCounted from "./events/JoinCounted.event.ts"
 import * as LeaveCounted from "./events/LeaveCounted.event.ts"
 import * as OrganizationFounded from "./events/OrganizationFounded.event.ts"
+import * as OrganizationLeft from "./events/OrganizationLeft.event.ts"
 import * as RoleChangeCounted from "./events/RoleChangeCounted.event.ts"
 
 /**
@@ -46,6 +47,7 @@ export class OrganizationRecord extends Domain.View(
     state: OrganizationState.State,
     initial: OrganizationState.Unfounded.make({}),
     evolve: {
+      OrganizationLeft: OrganizationLeft.evolve,
       OrganizationFounded: OrganizationFounded.evolve,
       JoinCounted: JoinCounted.evolve,
       RoleChangeCounted: RoleChangeCounted.evolve,
@@ -54,7 +56,7 @@ export class OrganizationRecord extends Domain.View(
     // The library's count of changes to what the view computes, 0 by default (`@alchemy.run/domain/src/View.ts:260`).
     // The view has never been deployed, so nothing is rebuilt from an earlier version. Once a deploy is kept, raise it
     // with any change to what the view computes: an event's `evolve`, the organization's state, or the events it reads.
-    version: 0
+    version: 1
   },
   $I.named("OrganizationRecord", {
     description: "Whether an organization was founded in the access model, and how many of its members are admins"

@@ -14,11 +14,14 @@
 
 import * as A from "effect/Array"
 
+import type * as Aggregate from "@alchemy.run/domain/Aggregate"
+
 import * as MemberState from "./Member/Member.state.ts"
 import { MemberEvent } from "./Member/events/MemberEvent.union.ts"
 import * as MemberAccountState from "./MemberAccount/MemberAccount.state.ts"
 import type * as AccountClaimed from "./MemberAccount/events/AccountClaimed.event.ts"
 import type * as AccountReleased from "./MemberAccount/events/AccountReleased.event.ts"
+import type { Organization } from "./Organization/Organization.aggregate.ts"
 import * as OrganizationState from "./Organization/Organization.state.ts"
 import { OrganizationEvent } from "./Organization/events/OrganizationEvent.union.ts"
 
@@ -49,7 +52,7 @@ type Invariant<Over> = (all: Over) => boolean
 /** What every instance of each aggregate recorded, as a `sometimes` rule sees it. */
 type Sometimes = (all: {
   readonly Organization: ReadonlyArray<{
-    readonly events: ReadonlyArray<OrganizationEvent>
+    readonly events: ReadonlyArray<Aggregate.EventOf<typeof Organization>>
   }>
   readonly Member: ReadonlyArray<{
     readonly events: ReadonlyArray<MemberEvent>

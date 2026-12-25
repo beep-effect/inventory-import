@@ -38,9 +38,10 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { AccessStoresD1 } from "./Access.host.ts"
 import { boundDatabase, receiptKeyBinding } from "./Bindings.rules.ts"
 import { CatalogStoresD1 } from "./Catalog.host.ts"
+import { catalogueOn } from "./CatalogueHistory.host.ts"
 import { modelD1 } from "./Database.layer.ts"
 import { KnowledgeStoresD1 } from "./Knowledge.host.ts"
-import { modelsOn } from "./Models.host.ts"
+import { departureOn, modelsOn } from "./Models.host.ts"
 import { authDatabaseOver, secureCookiesSetting, sessionsOver } from "./SignIn.layer.ts"
 import { ModelLogging, ModelObservability } from "./Telemetry.layer.ts"
 
@@ -51,7 +52,7 @@ import { ModelLogging, ModelObservability } from "./Telemetry.layer.ts"
  *
  * @category constructors
  */
-export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
+export const modelServices = <A, E, R>(platform: Layer.Layer<A | Domain.Platform, E, R>) =>
   Layer.unwrap(
     Effect.gen(function* () {
       const env = yield* WorkerEnvironment
@@ -60,6 +61,21 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
       const sql = modelD1(database)
       // The session lookup and the access model's stores, over the site's database, or over the authentication
       // trial's when the stage binds one; each call is judged by the binding read then, so both answer alike.
+      const connection = trialConnection(
+        Effect.suspend(() => {
+          const binding = env["AUTH_DATABASE"]
+          return P.hasProperty(binding, "connectionString") && P.isString(binding.connectionString)
+            ? Effect.succeed(binding.connectionString)
+            : Effect.die(Invariant.make({ message: "The authentication trial has no PostgreSQL connection." }))
+        })
+      )
+      const databaseContext = yield* Layer.build(sql)
+      const trial = () => (O.isSome(R.get(env, "AUTH_DATABASE")) ? O.some(connection) : O.none())
+      const departure = yield* departureOn({
+        trial,
+        retainedCopy: env["AUTH_RETAINED_COPY"] === "true",
+        history: O.map(R.get(env, "CATALOGUE"), () => catalogueOn(() => env["CATALOGUE"]))
+      }).pipe(Effect.provideContext(databaseContext))
       const signedIn = Layer.effectContext(
         Effect.gen(function* () {
           const primaryContext = yield* Layer.build(
@@ -67,14 +83,6 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
               auth: authDatabaseOver(database),
               directory: MemberDirectoryD1,
               secureCookies
-            })
-          )
-          const connection = trialConnection(
-            Effect.suspend(() => {
-              const binding = env["AUTH_DATABASE"]
-              return P.hasProperty(binding, "connectionString") && P.isString(binding.connectionString)
-                ? Effect.succeed(binding.connectionString)
-                : Effect.die(Invariant.make({ message: "The authentication trial has no PostgreSQL connection." }))
             })
           )
           const integratedContext = yield* Layer.build(
@@ -134,10 +142,15 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
           )
         })
       ).pipe(Layer.provide(ModelLogging))
+      const catalogStores = O.match(departure.history, {
+        onNone: () => CatalogStoresD1,
+        onSome: (history) => Layer.merge(CatalogStoresD1, history.layer(departure.records))
+      })
       const models = modelsOn({
+        departure,
         platform,
         sessions: signedIn,
-        catalogStores: CatalogStoresD1,
+        catalogStores,
         accessStores: signedIn,
         demoClaims: { grant: (invitationId) => Effect.flatMap(database, (db) => demoClaims(db).grant(invitationId)) },
         knowledgeStores: KnowledgeStoresD1,
@@ -146,7 +159,7 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
       })
       // The item seed's cron reads the items stored before the model from the same database the models write, and the
       // probe recheck's cron reads the knowledge model's version rows and probes as the model does.
-      return Layer.mergeAll(models, CatalogStoresD1, ItemsBeforeTheModelD1, KnowledgeStoresD1, ModelObservability).pipe(
+      return Layer.mergeAll(models, catalogStores, ItemsBeforeTheModelD1, KnowledgeStoresD1, ModelObservability).pipe(
         Layer.provide(sql)
       )
     })

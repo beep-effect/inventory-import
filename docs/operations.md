@@ -9,7 +9,7 @@ tags: [tooling, deploy, operations]
 
 A stage is one deployed copy of the app: `pr-<number>`, `staging`, `prod` or `test_<user>`
 ([Releasing and deploying](releasing.md) says which event deploys which). This page is how to look at one without
-changing it.
+changing it. No stage is deployed now, and none is until further notice ([standing rules](../AGENTS.md#standing-rules)).
 
 The Alchemy commands below use the selected Cloudflare account. Check the profile before running them. The plan checker reads a local file.
 
@@ -62,10 +62,10 @@ cf --profile preview auth whoami
 reads, wins over every profile: unset it before using one. An error that the account "does not belong to the
 authenticated user" means a login of the other account.
 
-Agents deploy staging, previews and the GitHub stack and change Cloudflare and GitHub settings. Start with
-Alchemy or the API and record the change in the goal plan. For a browser-only step, follow [Asking Benjamin](../AGENTS.md#sign-ins-and-credentials)
-and verify the dashboard shows the intended account before making changes. A production release, a production
-data export and the hard stops still require Benjamin. See the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md).
+Nobody deploys staging, previews, production or the GitHub stack until further notice. Agents change Cloudflare and
+GitHub settings through the API and record the change in the goal plan. For a browser-only step, follow [Asking Benjamin](../AGENTS.md#sign-ins-and-credentials)
+and verify the dashboard shows the intended account before making changes. A production data export and the hard
+stops still require Benjamin.
 
 Seen on 2026-11-26: `cf` 1.0.0-rc.4 held one profile, `default`; Alchemy held `default`, `inventory-preview` and
 `inventory-production`; the dashboard under Benjamin's login answered for the previews' account that it "does not
@@ -146,6 +146,34 @@ On staging the workflow passes `--require-existing-data` when checking the saved
 model Worker must appear as `noop` or `update`. When the workflow deploys, Alchemy checks both protected resource
 identities again in the plan it applies. A staging D1 export covers database rows only.
 Moving the models requires a separate verified transfer.
+
+When hosting resumes, staging alone will keep each organization’s new import completions in private Git
+storage. Earlier imports stay in the app. A new take-back gets its own entry even if its original import
+predates this history. An ordinary import removal leaves these files available.
+
+To verify a result, sign in on staging as an admin of the organization and select it. Open
+`/api/model/catalog/history` on the same origin. Match the import ID and change number in the list, then
+open `/api/model/catalog/history?commit=<hash>` with that entry’s 40-character hash. Check the counts,
+the item versions written in file order or the take-back outcomes in walk order. A new completion can
+appear after the app shows the result. During a Git outage the workflow keeps retrying, at most an
+hour apart, until delivery succeeds or organization removal closes admission. The wait between attempts
+leaves the organization free to start a take-back, another import or removal. Switching organizations,
+losing admin access or using an impersonated session makes the file unavailable. The mirror token and
+the operator list grant no access to these files.
+
+Organization removal closes history reads and writes before starting the Git purge. Git releases the
+name before it finishes erasing storage. Removal uses the saved repository ID to check that the
+repository has no metadata and its storage prefix is empty. An organization without a repository skips
+this step.
+
+If the metadata check hits a storage error, the Git Worker waits 15 seconds and tries once more.
+If removal still reports unavailable storage, leave the repository idle for three minutes before
+repeating the same confirmed request. Rapid retries can keep the old repository instance in memory.
+The wait gives Cloudflare time to unload it. Only a successful check lets removal continue.
+
+Roll staging back only to a revision that supports organization removal and import history. Keep the model’s
+private `CATALOGUE` binding. Older revisions ignore it, leave pending history undelivered and cannot finish a
+removal or keep the organization closed to writes. Production requires separate review.
 
 The Git mirror also waits for hosting to resume. Before the first staging deployment, store a random 32-byte
 hex token in 1Password and put the same value in the staging environment secret `GIT_MIRROR_TOKEN`. Use it
@@ -234,6 +262,43 @@ retained, so dropping one removes it from GitHub, and a change of owner still se
 variables and its read token to the old address. The guard refuses that plan when it also replaces `[Repository]`. A
 plan narrowed to those three passes it.
 
+## Removing an organization
+
+On staging, `Standby` keeps a second PostgreSQL copy that the Workers cannot reach. Removal stops before
+changing either store. Deploy the `Postgres` phase and run the same command again.
+
+Apply the [organization records migration](../apps/inventory/migrations/20261224161652_organization_records/migration.sql)
+before the Workers that use it. Wait for the ownership views to catch up. With an operator bearer in
+`INVENTORY_OPERATOR_TOKEN`, use `bun run beep app admin remove-organization` with `--url`, `--organization`
+and `--slug`. Check the site and ID before typing the exact current slug. This permanently removes the
+organization, including its activity, scoped keys and private import history. Sign-in accounts stay.
+We keep the record of what operators did to people's accounts because it names no organization.
+
+The command requests each next page automatically. After an interruption, retry with the same ID and slug.
+Once removal starts, writes to that organization stay closed through retries. A live writer or another
+removal must finish first. A crashed removal's claim expires ten minutes after its last renewal.
+An interrupted write can delay the start of removal for up to an hour. People can still write meanwhile.
+If a decision is still settling, the reply can name the stream to investigate. Keep the ticket and retry
+after the model recovers.
+
+When sign-in resumes OAuth authorization during removal, it creates no consent but can leave a code
+in `verification` that a client can exchange for up to ten minutes with a valid session.
+That exchange or one already in progress when removal finishes can leave a token row that names the
+removed organization. The token grants no access because each use checks consent and membership again.
+The row goes away when the token expires or the account is deleted.
+
+An active membership or import notice holds a writer ticket through address lookup and sending.
+After closure a queued attempt finishes without reading an address or sending mail. The model cannot
+erase a stored policy delivery on demand. It can retain account, member and organization IDs, roles,
+import counts, row references, times and routing data until the queue processes it. See the
+[fields held by the two notice policies](../goals/alchemy-domain-uptake/history/2026-12-24-departure-and-history.md#stored-notices).
+Removal cannot recall a message the mail provider has already accepted.
+
+The final counts distinguish abandoned writes from historical addresses and personal keys whose owners
+could not be identified. The latter two counts cover the stores searched, since those records cannot
+be attributed to one organization. They remain in storage. If a final response was lost, the command
+can report that removal already finished without repeating those counts.
+
 ## Who may open a preview
 
 A preview (`pr-<number>`) is behind Cloudflare Access. People use a one-time PIN sent to an email listed in
@@ -248,7 +313,8 @@ account to edit the item, pass values on stdin, and keep only the `op://` refere
 writes it to the `preview` environment as a secret. Production's sign-up list is handled the same way, through the
 line `SIGN_UP` there, written to the `production` environment. To change either list, pass the updated value
 to the item's field through the PATH `op` shim on stdin. If the write fails, run `op-doctor` and address the
-failing line. The [cutover hold](../goals/consoles-as-code/history/2026-12-09-staging-cutover-runbook.md) blocks the repository stack apply. After verification and plan review, deploy with the following command.
+failing line. The [cutover hold](../goals/consoles-as-code/history/2026-12-09-staging-cutover-runbook.md) blocks the repository stack apply. No deployment is made until further notice, so do not run this now. When
+deployments resume, deploy with the following command after verification and plan review.
 
 ```bash
 bun run beep infra setup --staging

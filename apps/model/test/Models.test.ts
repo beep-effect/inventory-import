@@ -381,14 +381,14 @@ describe("how the Worker hosts the usage model", () => {
     "fills the day's count lazily: a deploy that adds it, or bumps its version, starts no backfill of it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const asHosted = yield* startedWith(UsageHosted)
-      // The views keyed by the allowance fill themselves; only the cron's list, keyed by one value, is backfilled.
+      // The views keyed by the allowance fill themselves; the deploy fills the cron's list and the ownership index.
       expect(asHosted.consumers).toEqual(
-        HashSet.make("view:AllowanceToday@1", "view:AllowanceDays@1", "view:DaysToClose")
+        HashSet.make("view:AllowanceToday@1", "view:AllowanceDays@1", "view:DaysToClose", "view:UsageRecords")
       )
-      expect(asHosted.backfilled).toEqual(HashSet.make("view:DaysToClose"))
+      expect(asHosted.backfilled).toEqual(HashSet.make("view:DaysToClose", "view:UsageRecords"))
       // The bumped views rebuild in place even without an explicit lazy option.
       const byDefault = yield* startedWith(Usage.layer(UsageReads, { legacyData: false }))
-      expect(byDefault.backfilled).toEqual(HashSet.make("view:DaysToClose"))
+      expect(byDefault.backfilled).toEqual(HashSet.make("view:DaysToClose", "view:UsageRecords"))
       const differentKey = yield* startedWith(LazyTrial.layer(Layer.empty))
       expect(differentKey.backfilled).toEqual(differentKey.consumers)
     })

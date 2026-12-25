@@ -135,12 +135,12 @@ what the repository claims, what would disprove it and what is weak today.
 - **Sign-ins.** Try the API or CLI first. In a browser, paste the password and one-time code from 1Password with
   `op-clip`. If a passkey with no other method, a device approval or a CAPTCHA stops you, name the screen and
   ask with the harness's ask tool. Write no script for Benjamin to run. See [Asking Benjamin](AGENTS.md#sign-ins-and-credentials).
-- **Do it yourself.** Store secrets, mint tokens, sign in, change console settings, deploy outside production,
-  push your feature branch, pick a free port and run your own dev server, remove your own merged worktree, and
-  merge your own green pull request through the gate. A heavy check or a push takes its host slot by itself:
+- **Do it yourself.** Store secrets, mint tokens, sign in, change console settings, push your
+  feature branch, pick a free port and run your own dev server, remove your own merged worktree, and merge your own
+  green pull request through the gate. A heavy check or a push takes its host slot by itself:
   start it, and let it wait. Plan these as your work.
-  Use Alchemy or the API first for staging, previews, the GitHub stack and account settings. Record account
-  changes in the goal plan. See [deploy and account settings](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md),
+  Make no deployment until further notice ([standing rules](AGENTS.md#standing-rules)). Use the API first for
+  account settings. Record account changes in the goal plan. See [account settings](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md),
   [merge through the gate](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-merge-through-the-gate-when-green.md) and [pushes, ports, checks and cleanup](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-push-ports-slots-and-cleanup-need-no-ask.md).
 - **Still his.** Product and architecture decisions, production releases and production data exports. The
   [hard stops](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-the-hard-stops-are-money-deletion-people-and-dns.md) also stay his whatever a goal says. They cover payment methods and
@@ -161,8 +161,8 @@ what the repository claims, what would disprove it and what is weak today.
   provenance footer naming the session that owns the pull request. A branch that already has a pull request is
   pushed again, not given a second one, and `bun run beep pr open` is run again after the push. A body is replaced
   with `bun run beep pr body <n> --body-file <md>`, never `gh pr edit --body`. Fold dependent work into the parent
-  pull request or wait for it to land. Say the pull request's address in the hand-back. Opening one starts CI and, by the
-  deploy workflow, the pull request's preview (`docs/releasing.md`): that is the workflow's deploy, not the agent's.
+  pull request or wait for it to land. Say the pull request's address in the hand-back. Opening one starts CI. No
+  preview is deployed until further notice (`docs/releasing.md`).
   A sub-agent given a lane of a split commits and hands back; the agent that owns the branch pushes and opens the
   pull request.
 - **Worktrees** follow [AGENTS.md](AGENTS.md). Once your worktree's commit is in main and the worktree is clean,

@@ -9,13 +9,13 @@ import { expect, it } from "@effect/vitest"
 import * as Domain from "@alchemy.run/domain"
 import { Story } from "@alchemy.run/domain/Story"
 
+import { ForgetMember } from "@inventory/access-domain/Member/ForgetMember.rewrite"
 import { Member } from "@inventory/access-domain/Member/Member.aggregate"
+import { ForgetMemberAccount } from "@inventory/access-domain/MemberAccount/ForgetMemberAccount.rewrite"
 import { MemberAccount } from "@inventory/access-domain/MemberAccount/MemberAccount.aggregate"
+import { ForgetOrganization } from "@inventory/access-domain/Organization/ForgetOrganization.rewrite"
 import { Organization } from "@inventory/access-domain/Organization/Organization.aggregate"
 
-import { ForgetMember } from "../src/Member/ForgetMember.rewrite.ts"
-import { ForgetMemberAccount } from "../src/MemberAccount/ForgetMemberAccount.rewrite.ts"
-import { ForgetOrganization } from "../src/Organization/ForgetOrganization.rewrite.ts"
 import {
   ana,
   bo,

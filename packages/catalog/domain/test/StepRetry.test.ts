@@ -30,7 +30,8 @@ import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { Invariant } from "@inventory/kernel/Invariant"
+import { StorageUnavailable, storageInBackground } from "@inventory/kernel/Storage"
 
 import { retriedStep, stepSchedule } from "../src/internal/stepRetry.ts"
 
@@ -68,14 +69,18 @@ const quick = Schedule.max([Schedule.spaced("10 millis"), Schedule.recurs(3)])
 
 const probe = Probe.toLayer(
   Effect.fnUntraced(function* ({
-    failures
+    failures,
+    run
   }): Effect.fn.Return<number, never, WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance> {
     return yield* retriedStep({
       name: "StepRetryProbe.step",
       success: S.Int,
       execute: Effect.suspend(() => {
         tries = tries + 1
-        return tries <= failures ? Effect.fail(StorageUnavailable.make({ during: "Read" })) : Effect.succeed(tries)
+        if (tries > failures) return Effect.succeed(tries)
+        if (run === "invariant") return Effect.die(Invariant.make({ message: "Invalid command" }))
+        if (run === "gate") return Effect.fail(StorageUnavailable.make({ during: "Write" })).pipe(storageInBackground)
+        return Effect.fail(StorageUnavailable.make({ during: "Read" }))
       }),
       why: "the probe's store was not reached",
       schedule: quick
@@ -107,6 +112,21 @@ describe("retriedStep on the saga engine", () => {
         assertExitSuccess(first.exit, 3)
         assertExitSuccess(again.exit, 3)
         expect(tries).toBe(3)
+      })
+    )
+
+    it.effect(
+      "retries a storage defect from the aggregate gate and preserves an unrelated defect",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, string, WorkflowEngine.WorkflowEngine> {
+        tries = 0
+        const gate = yield* Probe.execute({ failures: 1, run: "gate" }, { discard: true })
+        const recovered = yield* awaitComplete(gate)
+        assertExitSuccess(recovered.exit, 2)
+        expect(tries).toBe(2)
+        tries = 0
+        const invalid = yield* Probe.execute({ failures: 1, run: "invariant" }, { discard: true })
+        const stopped = yield* awaitComplete(invalid)
+        expect({ failed: Exit.isFailure(stopped.exit), tries }).toEqual({ failed: true, tries: 1 })
       })
     )
 

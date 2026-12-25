@@ -74,6 +74,7 @@ import {
   refusalsAsConfig,
   secretOf
 } from "./internal/deployment.ts"
+import { whileDeploymentsArePaused } from "./internal/deploymentsPaused.ts"
 import {
   StagingIsolationRefused,
   distinctAccounts,
@@ -585,15 +586,17 @@ export const github = Effect.gen(function* () {
  *
  * @category programs
  */
-export default Alchemy.Stack(
-  "inventory-github",
-  {
-    providers: Layer.mergeAll(Cloudflare.providers(), GitHub.providers()),
-    state: Cloudflare.state(),
-    // This stack writes production's model key and sign-up list, the previews' password and the emails that may
-    // open a preview to GitHub, so it asks 1Password for each that `env/op.env` or `env/op.env.local` gives a
-    // reference for. A `.env` at the root is still read first.
-    secrets: [Secrets.DotEnv(), opEnvReferences(() => repositorySecrets)]
-  },
-  github.pipe(InfraStage.provided, refusalsAsConfig)
+export default whileDeploymentsArePaused(
+  Alchemy.Stack(
+    "inventory-github",
+    {
+      providers: Layer.mergeAll(Cloudflare.providers(), GitHub.providers()),
+      state: Cloudflare.state(),
+      // This stack writes production's model key and sign-up list, the previews' password and the emails that may
+      // open a preview to GitHub, so it asks 1Password for each that `env/op.env` or `env/op.env.local` gives a
+      // reference for. A `.env` at the root is still read first.
+      secrets: [Secrets.DotEnv(), opEnvReferences(() => repositorySecrets)]
+    },
+    github.pipe(InfraStage.provided, refusalsAsConfig)
+  )
 )

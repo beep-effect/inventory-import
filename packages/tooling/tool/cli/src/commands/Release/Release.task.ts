@@ -265,7 +265,7 @@ export const ReleaseFinding = S.TaggedUnion({
             [
               `release OK  ${tag} is tagged on ${branch}${cut ? ", a new branch from main" : ""}. Nothing was pushed.`,
               ...pickedLines(changed),
-              "  Push the branch and the tag together. Production deploys once CI passes on the branch and the production environment's reviewer approves:",
+              "  Nothing deploys until further notice. To publish the release, push the branch and the tag together:",
               `  BEEP_KEPT_PUSH=1 git push --atomic origin ${branch} ${tag}`
             ],
             "\n"

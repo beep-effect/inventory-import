@@ -37,3 +37,28 @@ export declare namespace DemoSession {
     readonly member: MemberKey.Encoded
   }
 }
+
+/**
+ * A returning reviewer signed in without a workspace
+ *
+ * @see {@link AccountOnlySession.Encoded} for the response sent to the browser
+ * @category models
+ */
+export class AccountOnlySession extends S.Opaque<AccountOnlySession, { readonly brand: unique symbol }>()(
+  S.Struct({
+    accountOnly: S.Literal(true).pipe(S.annotateKey({ description: "The account has no demo workspace" }))
+  }).pipe($I.annotate("AccountOnlySession", { description: "A returning reviewer signed in without a workspace" }))
+) {
+  static readonly is = S.is(this)
+}
+export declare namespace AccountOnlySession {
+  /**
+   * No member or invitation identifier travels on this path.
+   *
+   * @see {@link AccountOnlySession} for the decoded receipt
+   * @category models
+   */
+  export interface Encoded {
+    readonly accountOnly: true
+  }
+}

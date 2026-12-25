@@ -64,7 +64,7 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
 - [Better Auth for inventory](better-auth/README.md) graduated to [auth-provider-foundations](../goals/auth-provider-foundations/SPEC.md) on 2026-12-03. It covers provider setup, Access migrations and authentication for people, organizations and software clients.
 - [ideal-architecture](ideal-architecture/README.md): what inventory-import becomes as a model-first Turborepo of deep
   packages, shipped with Alchemy. Graduated on 2026-11-29 to eighteen goals, eleven done; every step of its order of
-  work has its goal, and the first deploy (`infra`) waits on Benjamin's Cloudflare login. Its DECISIONS.md stays the
+  work has its goal. No deployment is made until further notice. Its DECISIONS.md stays the
   binding architecture log.
 - [ERP taxonomy browser](erp-taxonomy-browser/README.md) (graduated): a FOLIO-style tree and class graph for exploring the ERP vocabulary with Effect UI. The [browser goal](../goals/erp-taxonomy-browser/SPEC.md) follows its signed brief.
 - [erp-ontology](erp-ontology/README.md): a vocabulary for an operations ERP that this repository's records point

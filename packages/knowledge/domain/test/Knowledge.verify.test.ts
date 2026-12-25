@@ -153,7 +153,9 @@ layer(NodeServices.layer)("Knowledge", (it) => {
       ])
       expect(report.rules, said).toHaveLength(8)
       for (const rule of report.rules) expect(rule.standing, said).toBe("proved")
-      expect(report.changes, said).toEqual([])
+      expect(report.changes, said).toEqual([
+        { kind: "rewrite", name: "ForgetWorkItem", standing: "proved", runs: 0, broken: undefined, unproved: undefined }
+      ])
       expect(report.runs, said).toEqual([])
       expect(report.relocked, said).toEqual([])
       expect(report.assumptions).toEqual([

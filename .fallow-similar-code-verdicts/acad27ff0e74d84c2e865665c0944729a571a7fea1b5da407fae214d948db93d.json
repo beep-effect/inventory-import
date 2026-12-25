@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:acad27ff0e74d84c2e865665c0944729a571a7fea1b5da407fae214d948db93d",
+  "review_key": "similar-code:review:v1:fa26460e9dc7b126d40d129b76aef592ce0e509c544f4cdfc9b5eea528e05acb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sameDeparture builds a SELECT that can confirm the organization and slug before any lease is held. For a claimed departure it delegates to heldDeparture, the SQL predicate that also requires the exact holder and an unexpired lease. A slug match alone cannot authorize a sweep."
+}

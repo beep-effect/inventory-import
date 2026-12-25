@@ -16,6 +16,7 @@
   "sideEffects": [],
   "exports": {
     "./package.json": "./package.json",
+    "./KnowledgeDeparture": "./src/KnowledgeDeparture.adapter.ts",
     "./VersionRowsD1": "./src/VersionRows.adapter.ts",
     "./ProposalRowsD1": "./src/ProposalRows.adapter.ts",
     "./KnowledgeRoutes": "./src/Knowledge.http.ts",
