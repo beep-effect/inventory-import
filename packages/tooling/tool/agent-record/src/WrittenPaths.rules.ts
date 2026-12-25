@@ -105,9 +105,9 @@ const hereWritten = /\$\{PWD\}|\$PWD\b|\$\(pwd\)|\$\(git rev-parse --show-toplev
 const topWritten = "--show-toplevel"
 const variable = /\$\{[^{}]*\}|\$\w+|\$\([^()]*\)/g
 
-/** What stands for a part of a name that is not known, and a part of a path that is no more than a star. */
+/** What stands for a part of a name that is not known, and a part of a path that is no more than a star, as `.*` is. */
 const isOpen = /[$*?]/
-const everything = /^\*+$/
+const everything = /^\.?\*+$/
 const aLetter = /[\p{L}\p{N}]/u
 const beginsWithLetters = /^[^$*?]*[\p{L}\p{N}]/u
 

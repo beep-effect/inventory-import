@@ -65,7 +65,7 @@ With no client's file, a thread is kept private until it is sorted for any of th
 A folder of yours or a shared tool inside a client's folder is held back as well when a wildcard may lead to it.
 
 What this misses: a file seen only in what a tool answered is no sign, because a search names many files that nobody
-opened. So a search through a folder around a client's shows nothing, nor does `*` alone. A name that a person gave only as
+opened. So a search through a folder around a client's shows nothing, nor does `*` or `.*` alone. A name that a person gave only as
 the answer to an agent's question is not read either.
 
 ## Verify

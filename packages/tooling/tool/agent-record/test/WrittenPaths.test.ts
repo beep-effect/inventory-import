@@ -21,6 +21,7 @@ const file = `${home}/clients/acme/a.md`
 const clients = [
   `${home}/clients/acme`,
   `${home}/My Client`,
+  `${home}/.zenith`,
   `${home}/clients/[zen] site`,
   `${home}/clients/Bo's`,
   `${home}/sites/acme-*`,
@@ -159,6 +160,7 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
         "cd ~/clients && grep -r word acme",
         "git -C ~/clients log -- acme",
         "cat ~/clients/ac*/a.md",
+        "cat ~/.z*/a.md",
         "cat ~/clients/[ab]cme/a.md",
         "cat ~/clients/?cme/a.md",
         "cat ~/cl*/acme/a.md",
@@ -207,6 +209,7 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
         'ls "$OUT"/*.json',
         'cat "$OUT/$name.json"',
         'rm -f "$OUT"/*',
+        "cd ~ && echo $url | sed 's#.*/page/##'",
         "ls ~/clients/acme/*.md"
       ]
       deepStrictEqual(A.filter(clear, isUnclear), [])
