@@ -47,7 +47,27 @@ describe("laws tracked-ignored", () => {
     ".fallow/.gitignore",
     ".fallow/graph-cache.bin",
     ".fallow/cache/dupes-tokens-v36/.gitignore",
-    "packages/a/.turbo/turbo-check.log"
+    "packages/a/.turbo/turbo-check.log",
+    "apps/taxonomy/.generated/terms.public-index.json",
+    "packages/patches/.mutants/results.json",
+    "apps/a/node_modules/.mf/cf.json",
+    "apps/a/node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "apps/a/node_modules/.vite/deps/package.json",
+    "apps/a/node_modules/.vite-temp/vite.config.mjs",
+    "packages/a/node_modules/.vitest-cache/module.js",
+    "packages/infra/.alchemy/log/run.json",
+    "apps/a/.cloudflare/output/worker.js",
+    "apps/a/.wrangler/deploy/config.json",
+    "scratchpad/experiments/probe/.state/result.json",
+    ".idea/workspace.xml",
+    ".scratch/copy/package.json",
+    ".agents/traits/traits.sqlite",
+    ".agents/traits/traits.sqlite-wal",
+    ".claude/settings.local.json",
+    "packages/infra/env/op.env.local",
+    "packages/infra/env/op.env.local.backup",
+    "apps/a/.dev.vars",
+    "apps/a/.dev.vars.backup"
   ])(
     "refuses the reserved output %s even without ignore rules",
     Effect.fnUntraced(function* (file): Effect.fn.Return<void, RepoError> {
@@ -64,6 +84,29 @@ describe("laws tracked-ignored", () => {
       )
       expect(report.failed).toBe(true)
       expect(printed(report)[1]).toBe(`err:   ${file}`)
+    })
+  )
+
+  it.effect(
+    "holds the committed files beside the reserved paths, which the laws hash",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = yield* inTree(
+        {
+          ".gitignore": "",
+          "apps/a/.dev.vars.example": "KEY=\n",
+          "packages/infra/env/op.env": "KEY=\n",
+          ".claude/settings.json": "{}\n",
+          "packages/a/node_modules/library/package.json": "{}\n"
+        },
+        Effect.gen(function* () {
+          yield* onMain()
+          const found = yield* trackedIgnored()
+          return render(TrackedIgnoredFinding.trackedIgnoredSentence)(found)
+        })
+      )
+      expect(printed(report)).toEqual([
+        "out: tracked-ignored:check OK  no ignored file or reserved build output is tracked"
+      ])
     })
   )
 

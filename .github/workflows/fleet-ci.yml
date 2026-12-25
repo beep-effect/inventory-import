@@ -265,8 +265,8 @@ jobs:
       # A merge group runs every law again with `--force`, and the queue's push to main replays them. The runner runs
       # the laws the table gives each partition it holds (`--part`, one for each), of either half. The CLI caps this
       # width by the partition table and runs schema-operations alone after the other scans.
-      # The one law that starts vitest (`patches:prove`) runs one test file at a time, so one worker is what it
-      # always used.
+      # The one law that starts vitest (`patches:prove`) proves two patches at a time, each in a run of its own with
+      # one worker.
       - name: The laws the plan gives this runner
         if: ${{ !cancelled() && steps.verified.outcome == 'success' }}
         run: bun run beep check laws --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=10 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
@@ -516,7 +516,7 @@ jobs:
   # leaves those files alone, or whose commit passed them locally, replays them in seconds. The search is the
   # exception: its hash holds `CI` (under CI it writes no lock), so it replays what a merge group wrote and never a
   # workstation's run without `CI=true`. Of this workflow's runs only the nightly run of everything on main forces
-  # them, the group does not; every night they also run with nothing replayed and every mutant (proofs-nightly.yml).
+  # them, the group does not, and no other workflow runs them. Every mutant runs each night in proofs-nightly.yml.
   model:
     needs: plan
     if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'model') }}
@@ -564,8 +564,8 @@ jobs:
           MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
       # The model's checks this runner holds, as the partition table gives them: two tasks at a time and no more, since
-      # the runner has four cores and each proof file starts its own solver. The mutants and the search start the
-      # catalog's domain, the longest, at once in a run of its own, beside the other domains one after another.
+      # the runner has four cores and each proof file starts its own solver. The mutants and the search each have a
+      # partition for the catalog's domain, the longest, and another for the other domains.
       # The search of the catalog's model walks everything on every event, a pull request included: its test reads
       # `PROPERTY_RUNS` (packages/catalog/domain/test/Catalog.verify.test.ts) and nothing in this job sets it, so a pull
       # request's search hashes as the merge group's and replays the result the group wrote when the model is unchanged.
@@ -624,7 +624,7 @@ jobs:
     # A reporting outage must not block merges when every required job passed.
     continue-on-error: true
     if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
-    needs: [plan, laws, parts, verification, check, model, proofs, reason, similar-code-review, rehearsal]
+    needs: [plan, laws, parts, verification, check, model, proofs, reason, similar-code-night, rehearsal]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -658,19 +658,29 @@ jobs:
         if: needs.rehearsal.result == 'skipped' && !inputs.rehearse_red
         env:
           GH_TOKEN: ${{ github.token }}
-          NIGHT_RESULTS: ${{ needs.plan.result }},${{ needs.laws.result }},${{ needs.parts.result }},${{ needs.verification.result }},${{ needs.check.result }},${{ needs.model.result }},${{ needs.proofs.result }},${{ needs.reason.result }},${{ needs.similar-code-review.result }}
+          NIGHT_RESULTS: ${{ needs.plan.result }},${{ needs.laws.result }},${{ needs.parts.result }},${{ needs.verification.result }},${{ needs.check.result }},${{ needs.model.result }},${{ needs.proofs.result }},${{ needs.reason.result }},${{ needs.similar-code-night.result }}
         run: bun run beep ci night-green
 
-  # Weekly CI relevance cache warming and line check (goals/check-relevance, step 5; decision
-  # 2026-12-15-weekly-relevance-warms-cache-nightly): each 03:17 UTC night warms `~/.cache/beep/ci-census` and
-  # `~/.cache/beep/ci-relevance` incrementally within `--budget 800` so Monday's run evaluates the 7-day report
-  # within GITHUB_TOKEN's 1,000/hour limit and opens or comments on the `ci-relevance` issue when over the 10%
-  # irrelevant share or 5-minute documents median line. Advisory only: never blocks merges and never fails the night.
+  # The weekly CI relevance report (goals/check-relevance, step 5), read in short steps every night
+  # (explorations/ci-sharding/decisions/2026-12-24-the-relevance-report-is-read-in-short-steps.md). The steps are this
+  # job's matrix, one at a time, and the list is the one place that says how many there are. Which runs first does not
+  # matter: each restores the newest cache of this run, reads whatever is left for its time, and saves under a key of
+  # its own, since a cache key is written once. The first lists the window for them all; the one that finds every run
+  # read prints the report, and writes the `ci-relevance` issue on a Monday or a rehearsal; the ones after it end.
+  # Advisory only. The merge gate reads every job of the night, so no failure here may show as a red or cancelled job:
+  # each step may fail, and each has a limit, together under the job's. An unfinished report shows in the two jobs below.
   relevance:
-    name: Weekly CI relevance
+    name: Reading for the weekly CI relevance report, step ${{ matrix.step }}
     if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        step: [1, 2, 3, 4]
+    outputs:
+      report: ${{ steps.weekly.outputs.report }}
     permissions:
       contents: read
       actions: read
@@ -678,48 +688,112 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v7
+        continue-on-error: true
+        timeout-minutes: 2
         with:
           fetch-depth: 1
       - uses: actions/setup-node@v7
+        continue-on-error: true
+        timeout-minutes: 1
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
+        continue-on-error: true
+        timeout-minutes: 1
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+        continue-on-error: true
+        timeout-minutes: 2
       - name: Install GitHub CLI for weekly relevance report
+        continue-on-error: true
+        timeout-minutes: 1
         uses: ./.github/actions/setup-fleet-tools
         with:
           gh: "true"
+      # A restore that fails or is stopped leaves an empty folder. Nothing is read or saved after it, or the empty folder
+      # would be the newest cache, and the next step and the next night would start from nothing. The action says a
+      # failed download was a cache not found, and succeeds, so the step after it asks again without downloading. A cache
+      # service that answers neither time still looks like a first night.
       - name: Restore the relevance cache
+        id: restore
+        continue-on-error: true
+        timeout-minutes: 2
         uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cache/beep/ci-census
             ~/.cache/beep/ci-relevance
-          key: ci-relevance-cache-${{ github.run_id }}
+          key: ci-relevance-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.step }}
           restore-keys: |
+            ci-relevance-cache-${{ github.run_id }}-
             ci-relevance-cache-
-      - name: Warm the relevance cache and check the weekly line
+      - name: Look for a cache the restore did not bring
+        id: kept
+        if: ${{ steps.restore.outcome == 'success' && steps.restore.outputs.cache-matched-key == '' }}
         continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/beep/ci-census
+            ~/.cache/beep/ci-relevance
+          key: ci-relevance-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.step }}
+          restore-keys: |
+            ci-relevance-cache-${{ github.run_id }}-
+            ci-relevance-cache-
+          lookup-only: true
+      - name: Read what is left and print the report once nothing is
+        id: weekly
+        if: ${{ steps.restore.outcome == 'success' && (steps.restore.outputs.cache-matched-key != '' || (steps.kept.outcome == 'success' && steps.kept.outputs.cache-matched-key == '')) }}
+        continue-on-error: true
+        timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
           XDG_CACHE_HOME: ""
           REHEARSE_RELEVANCE: ${{ github.event_name == 'workflow_dispatch' && inputs.rehearse_relevance && 'true' || '' }}
           RELEVANCE_SINCE: ${{ github.event_name == 'workflow_dispatch' && inputs.relevance_since || '' }}
           RELEVANCE_UNTIL: ${{ github.event_name == 'workflow_dispatch' && inputs.relevance_until || '' }}
-        # A job timeout cancels the cache save even with continue-on-error. Stop the
-        # advisory command first so the next night can resume from completed reads.
-        run: timeout --kill-after=30s 24m bun run beep ci relevance-weekly --budget 800
+        # The command stops itself at 180 seconds and keeps each read as it ends. `timeout` is for a command that does
+        # not stop. Setup takes 46 seconds at the median and 64 at p95, so a job stopped that way ends within 300.
+        run: timeout --kill-after=5s 205s bun run beep ci relevance-weekly --within 180
       - name: Save the relevance cache
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' && (steps.restore.outputs.cache-matched-key != '' || (steps.kept.outcome == 'success' && steps.kept.outputs.cache-matched-key == '')) }}
         continue-on-error: true
+        timeout-minutes: 2
         uses: actions/cache/save@v6
         with:
           path: |
             ~/.cache/beep/ci-census
             ~/.cache/beep/ci-relevance
-          key: ci-relevance-cache-${{ github.run_id }}
+          key: ci-relevance-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.step }}
+
+  # Green only when a step above printed the report, and skipped, never green, on a night that did not finish it.
+  relevance-report:
+    name: Weekly CI relevance
+    needs: relevance
+    if: ${{ !cancelled() && needs.relevance.outputs.report == 'printed' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: The report was printed
+        run: echo "Every run of the window was read. The report is in this run's summary and in the log of the step that printed it."
+
+  # The night that did not finish the report, said as an error on the run. The job itself passes, since the merge gate
+  # would refuse every merge on a red one and the report blocks nothing.
+  relevance-unfinished:
+    name: Weekly CI relevance is UNFINISHED
+    needs: relevance
+    if: ${{ !cancelled() && needs.relevance.result != 'skipped' && needs.relevance.outputs.report != 'printed' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Say so on the run
+        run: |
+          echo "::error title=Weekly CI relevance is unfinished::No report was made this night. What was read is kept and the next night goes on from it. A reading step that ended by itself says in its log how far it came, and one that was stopped or failed shows its error there."
+          echo "### Weekly CI relevance: UNFINISHED, no report this night" >> "$GITHUB_STEP_SUMMARY"
 
   # Gate 9 of the ERP vocabulary, apart from the jobs above (explorations/erp-ontology/DECISIONS.md, decision 114): a
   # reasoner reads the generated ontology with the thread's data and with each refused case, so a change that lets a
@@ -997,7 +1071,7 @@ jobs:
   similar-code-review:
     name: Fallow similar code review
     needs: plan
-    if: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
+    if: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -1022,20 +1096,14 @@ jobs:
         run: bun run beep ci plan --verify similar-code-review "$BASE"
       # The pinned local model, from the cache the nightly job keeps, under the same key (decision 6).
       - uses: actions/cache/restore@v6
-        id: model
         with:
           path: ~/.cache/fallow/similar-code/models
           key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
           restore-keys: fallow-similar-code-model-
       - run: bunx fallow similar-code setup --local --yes
-      # Saved from main only. Each pull request and each queue group saved its own copy of the 282 MB model whenever
-      # its lockfile differed from main's, 34 copies of one model on 2026-12-10, and the repository's 10 GB of caches
-      # then dropped main's vectors. A change restores main's model by the prefix.
-      - uses: actions/cache/save@v6
-        if: ${{ steps.model.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
-        with:
-          path: ~/.cache/fallow/similar-code/models
-          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+      # Never saved here, nor are the vectors below: main saves both. Each pull request and each queue group saved its
+      # own copy of the 282 MB model whenever its lockfile differed from main's, 34 copies of one model on 2026-12-10,
+      # and the repository's 10 GB of caches then dropped main's vectors. A change restores main's by the prefix.
       # fallow's vectors of each function, keyed by its source, kept between runs: a function the base already had
       # reuses its vector, so only the changed ones go through the model. Main's push saves them under its own commit
       # (fallow.yml, `similar-code-vectors`), the key a group or pull request built on that commit asks for first. A
@@ -1044,7 +1112,6 @@ jobs:
       # functions again, fifty minutes each. A new major version of fallow reads none of them and starts an empty
       # store, so the change that brings one embeds every function until main has saved the new vectors.
       - uses: actions/cache/restore@v6
-        id: vectors
         with:
           path: ~/.cache/fallow/similar-code/vectors
           key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
@@ -1052,17 +1119,7 @@ jobs:
             fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
             fallow-similar-code-vectors-
       - name: Similar functions
-        if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
         run: bun run beep ci similar-code-scan HEAD^1 "$RUNNER_TEMP/similar-code"
-      - name: Similar functions across the repository
-        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-        run: bun run beep ci similar-code-full "$RUNNER_TEMP/similar-code"
-      # Only persist shared vectors. A pull request or queue ref would save a private copy.
-      - uses: actions/cache/save@v6
-        if: ${{ !cancelled() && steps.vectors.outputs.cache-hit != 'true' && github.event_name != 'merge_group' && github.event_name != 'pull_request' }}
-        with:
-          path: ~/.cache/fallow/similar-code/vectors
-          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
       # Fails on each candidate with no verdict, naming its two functions and how to record one; warns of a partial
       # discovery, naming what stopped it.
       - name: Every candidate has a verdict
@@ -1071,5 +1128,88 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: fallow-similar-code-review
+          path: ${{ runner.temp }}/similar-code/*.json
+          if-no-files-found: warn
+
+  # The night's scan of the whole repository, one runner for each part: a pair no change touched, and one a skipped
+  # review left out, is found here. Every part cuts the same list of source files into the same slices and scans each
+  # eighth one (`scanSlices`), so together the parts scan each slice once, and a red part makes the night red. fallow
+  # reads at most 10,000 functions a run, a slice's own first and then the rest in path order, so two functions past
+  # that limit are compared only when one slice holds both. Each run warns with the count (`input-limit`).
+  similar-code-night:
+    name: Fallow similar code, part ${{ matrix.part }} of 8
+    needs: plan
+    if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
+    runs-on: ubuntu-latest
+    # The two long steps stop first. A step past its own limit fails the job, so the night is red and the part's vectors
+    # are still saved; a job past its limit is cancelled, and the merge gate passes a cancelled night over.
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # Half of them at a time, so a merge group that starts meanwhile finds runners.
+      max-parallel: 4
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      FALLOW_TELEMETRY_DISABLED: "1"
+      FALLOW_UPDATE_CHECK: "off"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      # The plan derived again, when the plan job gave one.
+      - name: The plan holds this job's work
+        env:
+          BASE: HEAD^1
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: bun run beep ci plan --verify similar-code-review "$BASE"
+      - uses: actions/cache/restore@v6
+        id: model
+        with:
+          path: ~/.cache/fallow/similar-code/models
+          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+          restore-keys: fallow-similar-code-model-
+      - run: bunx fallow similar-code setup --local --yes
+      # One part saves the model for them all.
+      - uses: actions/cache/save@v6
+        if: ${{ matrix.part == 1 && steps.model.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' }}
+        with:
+          path: ~/.cache/fallow/similar-code/models
+          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+      # Main's newest vectors, not this part's from last night: the vectors are one file, so only one copy can be
+      # restored, and a day of merges changes many more functions than the few of a part's slices that main's scan
+      # leaves out at fallow's limit of 10,000 functions.
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}
+          restore-keys: |
+            fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
+            fallow-similar-code-vectors-
+      - name: Similar functions across the repository
+        timeout-minutes: 8
+        run: bun run beep ci similar-code-full --part ${{ matrix.part }} "$RUNNER_TEMP/similar-code"
+      # Under a key of the part's own, with the prefix main's next push restores its newest vectors by, so the functions
+      # beyond the limit reach main's copy instead of being embedded every night.
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}-night-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Every candidate has a verdict
+        timeout-minutes: 4
+        run: bun run beep ci similar-code "$RUNNER_TEMP/similar-code"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fallow-similar-code-night-${{ matrix.part }}
           path: ${{ runner.temp }}/similar-code/*.json
           if-no-files-found: warn

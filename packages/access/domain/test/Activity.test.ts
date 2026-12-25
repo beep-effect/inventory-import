@@ -9,13 +9,14 @@ import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
 import { activityCount, recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
-import type { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
-import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
@@ -43,7 +44,11 @@ const supply = line(elena.member)(502)
 // Appended out of time order, as overlapping requests can: the newer half first.
 const lines = [...A.drop(works, 250), supply, ...A.take(works, 250)]
 
-layer(accessMemory({ ...seed, lines }))("the audit trail", (it) => {
+layer(
+  Layer.mergeAll(MemberDirectory.memory, AuditTrailStore.memory).pipe(
+    Layer.provide(AccessMemoryRef.seeded({ ...seed, lines }))
+  )
+)("the audit trail", (it) => {
   it.effect(
     "counts all tenant lines and returns exactly the newest 500 for that tenant, by time whatever the append order",
     Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -64,7 +69,11 @@ layer(accessMemory({ ...seed, lines }))("the audit trail", (it) => {
   )
 })
 
-layer(accessMemory({ ...seed, lines: [worksLine(1)] }))("an organization with no audit lines", (it) => {
+layer(
+  Layer.mergeAll(MemberDirectory.memory, AuditTrailStore.memory).pipe(
+    Layer.provide(AccessMemoryRef.seeded({ ...seed, lines: [worksLine(1)] }))
+  )
+)("an organization with no audit lines", (it) => {
   it.effect("counts zero when only another organization has activity", () =>
     activityCount().pipe(
       as(elena),

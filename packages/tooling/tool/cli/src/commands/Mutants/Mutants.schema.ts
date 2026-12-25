@@ -22,6 +22,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoFile } from "../../Sync.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { Seconds } from "../../internal/time.ts"
 
 /**
  * Where a package keeps its mutants, from the package's folder.
@@ -29,6 +30,13 @@ import { $I } from "../../internal/identity.ts"
  * @category constants
  */
 export const mutantsFile = "mutants/mutants.json"
+
+/**
+ * What a comparing run leaves beside its results: what it saw of each mutant.
+ *
+ * @category constants
+ */
+export const observedFile = "observed.json"
 
 /**
  * A check removed, a field given a wrong value, or an act made empty
@@ -193,7 +201,15 @@ export class Mutant extends S.Class<Mutant, { readonly brand: unique symbol }>($
     trialRules: S.Array(S.String).pipe(
       S.annotateKey({ description: "The rules seen violated in that run, each of which must stay named" })
     ),
-    trialStories: S.Array(S.String).pipe(S.annotateKey({ description: "The stories seen failing in that run" }))
+    trialStories: S.Array(S.String).pipe(S.annotateKey({ description: "The stories seen failing in that run" })),
+    seconds: Seconds.pipe(
+      S.annotateKey({
+        description:
+          "The seconds its recorded evidence alone takes on a hosted runner, by which a night's parts are dealt; left out until one is known"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   },
   { description: "One change to a model's source that its proof or its stories must notice" }
 ) {
@@ -220,6 +236,7 @@ export declare namespace Mutant {
     readonly expect: Holder.Encoded
     readonly trialRules: ReadonlyArray<string>
     readonly trialStories: ReadonlyArray<string>
+    readonly seconds?: Seconds.Encoded
   }
 }
 
@@ -294,6 +311,116 @@ export declare namespace MutantsFile {
     readonly stories: ReadonlyArray<PackageFile.Encoded>
     readonly sample: ReadonlyArray<SampleEntry.Encoded>
     readonly mutants: ReadonlyArray<Mutant.Encoded>
+  }
+}
+
+/**
+ * What a mutant is judged on: every file, its recorded evidence first, or both compared
+ *
+ * **Details**
+ *
+ * `every-file` runs a mutant's proof and every story file. `evidence-first` runs the proof or the story file on record
+ * as holding it, and every file only for a mutant that evidence no longer holds. `compare` runs both over every mutant
+ * and fails where their verdicts differ.
+ *
+ * @see {@link JudgeMode.Encoded} for the input alternatives including `"every-file"` and `"evidence-first"`
+ * @category models
+ */
+// literal-case: typed on the command line (`beep mutants <package> --all --judge evidence-first`)
+export const JudgeMode = LiteralKit(["every-file", "evidence-first", "compare"]).pipe(
+  $I.annotate("JudgeMode", {
+    description: "What a mutant is judged on: every file, its recorded evidence first, or both compared"
+  })
+)
+export type JudgeMode = typeof JudgeMode.Type
+
+export declare namespace JudgeMode {
+  /**
+   * `JudgeMode` as it is written.
+   *
+   * @see {@link JudgeMode} for the schema that distinguishes the cases including `"every-file"` and `"evidence-first"`
+   * @category models
+   */
+  export type Encoded = "every-file" | "evidence-first" | "compare"
+}
+
+/**
+ * What a comparing run saw of one mutant
+ *
+ * **Details**
+ *
+ * `rules` and `stories` are what noticed the change when every file ran. `seconds` is what the recorded evidence took
+ * on its own, and is there only where it held the mutant.
+ *
+ * @see {@link Observation.Encoded} for fields such as `key` and `rules`
+ * @category models
+ */
+export class Observation extends S.Class<Observation, { readonly brand: unique symbol }>($I.id("Observation"))(
+  {
+    key: MutantKey.pipe(S.annotateKey({ description: "The mutant's key" })),
+    rules: S.Array(S.String).pipe(S.annotateKey({ description: "The rules violated with every file run" })),
+    stories: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The stories that failed with every file run, each after its file's name" })
+    ),
+    seconds: Seconds.pipe(
+      S.annotateKey({ description: "What its recorded evidence alone took, where that held it" }),
+      S.OptionFromOptionalKey
+    )
+  },
+  { description: "What a comparing run saw of one mutant" }
+) {}
+
+export declare namespace Observation {
+  /**
+   * `Observation` as it is written.
+   *
+   * @see {@link Observation} for the schema that checks fields such as `key` and `rules`
+   * @category models
+   */
+  export interface Encoded {
+    readonly key: MutantKey.Encoded
+    readonly rules: ReadonlyArray<string>
+    readonly stories: ReadonlyArray<string>
+    readonly seconds?: Seconds.Encoded
+  }
+}
+
+/**
+ * What one comparing run saw of a package's mutants
+ *
+ * **Details**
+ *
+ * A run with `--judge compare` leaves one beside its results, and `mutants record` writes them into the package's
+ * mutants file.
+ *
+ * @see {@link ObservedFile.Encoded} for the `folder` and `mutants` fields
+ * @see {@link Observation} for what is kept of each mutant
+ * @category models
+ */
+export class ObservedFile extends S.Class<ObservedFile, { readonly brand: unique symbol }>($I.id("ObservedFile"))(
+  {
+    folder: PackageFile.pipe(S.annotateKey({ description: "The package's folder, from the repository's root" })),
+    mutants: S.Array(Observation).pipe(S.annotateKey({ description: "The mutants the run took" }))
+  },
+  { description: "What one comparing run saw of a package's mutants" }
+) {
+  static readonly FromJson = S.fromJsonString(ObservedFile).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
+
+export declare namespace ObservedFile {
+  /**
+   * `ObservedFile` as it is written.
+   *
+   * @see {@link ObservedFile} for the schema that checks the `folder` and `mutants` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly folder: PackageFile.Encoded
+    readonly mutants: ReadonlyArray<Observation.Encoded>
   }
 }
 

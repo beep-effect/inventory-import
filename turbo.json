@@ -191,7 +191,7 @@
     },
     "dev": { "dependsOn": ["@inventory/patches#patches:installed"], "cache": false, "persistent": true },
     // The nightly's longer search of a whole model (`*.explore.test.ts`, the "explore" project): every short sequence
-    // again, then thousands of walks on a seed taken from the day. Never cached: the same files are searched another
+    // again, and thousands of walks on a seed taken from the day, a file each. Never cached: the same files are searched another
     // way each night. Only the nightly workflow runs it.
     "explore": {
       "dependsOn": ["@inventory/patches#patches:installed"],

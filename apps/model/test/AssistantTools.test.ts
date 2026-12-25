@@ -27,7 +27,7 @@ import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.me
 import type { AiUnavailable } from "@inventory/catalog-contract/Answer/AiUnavailable.rejection"
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
-import { CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
+import { ActingAgent, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { ScriptedAnswer } from "@inventory/catalog-domain/Answer/values/ScriptedAnswer.value"
 import { viewReader } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { viewReaderScripted } from "@inventory/catalog-domain/Assistant/ViewReader.memory"
@@ -54,9 +54,10 @@ const stores = Layer.effect(
       ReturnType<typeof facetsOf>
     > {
       const actor = yield* Effect.serviceOption(CurrentActor)
-      expect(actor).toMatchObject(
-        O.some(expect.objectContaining({ role: "viewer", agent: O.some(viewReader), organizationId: id }))
-      )
+      // Ana is an editor and Hal an admin: both are read for as viewers, with the role they hold themselves beside.
+      const personRole = id === ana.organizationId ? ana.role : hal.role
+      const agent = O.some(ActingAgent.make({ agent: viewReader.agent, maxRole: viewReader.maxRole, personRole }))
+      expect(actor).toMatchObject(O.some(expect.objectContaining({ role: "viewer", agent, organizationId: id })))
       if (id === ana.organizationId) return facetsOf([])
       const count = 7
       const range = { min: O.some(1), max: O.some(1) }

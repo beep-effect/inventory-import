@@ -1862,7 +1862,7 @@ export const wordsCommand = Command.make("words", {}, () =>
 
 /**
  * `laws ci-partitions`: every package task CI runs is held once by the partition table, and every partition's names
- * and profile rule exist.
+ * and profile rule exist; every source file the nightly mutates is in one mutation group.
  *
  * @category programs
  */
@@ -1870,9 +1870,11 @@ export const ciPartitionsCommand = Command.make("ci-partitions", {}, () =>
   Effect.flatMap(ciPartitions(), emit(CiPartitionsFinding.ciPartitionsSentence))
 ).pipe(
   Command.withDescription(
-    "Every workspace's task of the full tier, each root law, the documentation laws and every CI browser journey command on disk is held exactly once by the partition table (CiPartitions.data.ts), whole or in every set, and every workspace, law, journey and profile rule a partition names exists"
+    "Every workspace's task of the full tier, each root law, the documentation laws and every CI browser journey command on disk is held exactly once by the partition table (CiPartitions.data.ts), whole or in every set, and every workspace, law, journey and profile rule a partition names exists; and every source file the nightly mutates is in exactly one mutation group (FallowGroups.data.ts)"
   ),
-  example({ does: "Checks that the partition table holds each of CI's units of work once" })
+  example({
+    does: "Checks that the partition table holds each of CI's units of work once, and the mutation groups each source file"
+  })
 )
 
 /**

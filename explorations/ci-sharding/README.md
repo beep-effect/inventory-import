@@ -52,6 +52,7 @@ delegation, each as recommended and since confirmed by him.
 - [A nightly mutant is judged on its recorded evidence first](decisions/2026-12-24-a-mutant-is-judged-on-its-recorded-evidence-first.md) (2026-12-24)
 - [Fallow's catalog sample keeps its size and is split](decisions/2026-12-24-fallows-catalog-sample-is-split-at-its-present-size.md) (2026-12-24)
 - [The scheduled night on main may hold about fifty jobs](decisions/2026-12-24-the-night-on-main-may-hold-about-fifty-jobs.md) (2026-12-24)
+- [The night's similar-code scan is split across eight runners](decisions/2026-12-24-the-nights-similar-code-scan-is-split-across-eight-runners.md) (2026-12-24)
 - [The relevance report is read in short steps](decisions/2026-12-24-the-relevance-report-is-read-in-short-steps.md) (2026-12-24)
 - [One process checks the documentation of every package](decisions/2026-12-24-one-process-checks-every-packages-documentation.md) (2026-12-24)
 - [The documentation site reads only what it publishes](decisions/2026-12-24-the-documentation-site-reads-only-what-it-publishes.md) (2026-12-24)

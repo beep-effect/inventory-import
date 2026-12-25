@@ -72,13 +72,16 @@ describe("workRun", () => {
     )
   })
 
-  it("searches the catalog's model on one partition and every other model on the next", () => {
+  it("searches the two longest models each on a partition and every other model on the next", () => {
     const widths = ["--summarize", "--continue", "--concurrency=2"]
     expect(O.map(runOf({ id: "verify" }), (run) => run.args)).toEqual(
       O.some(["run", "verify", "--filter=@inventory/catalog-domain", ...widths])
     )
+    expect(O.map(runOf({ id: "verify-access" }), (run) => run.args)).toEqual(
+      O.some(["run", "verify", "--filter=@inventory/access-domain", ...widths])
+    )
     expect(O.map(runOf({ id: "verify-others" }), (run) => run.args)).toEqual(
-      O.some(["run", "verify", "--filter=!@inventory/catalog-domain", ...widths])
+      O.some(["run", "verify", "--filter=!@inventory/catalog-domain", "--filter=!@inventory/access-domain", ...widths])
     )
   })
 

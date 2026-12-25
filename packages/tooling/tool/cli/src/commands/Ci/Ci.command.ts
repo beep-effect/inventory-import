@@ -19,10 +19,13 @@
  *   comment.
  * - `ci similar-code-scan <base> <dir>` (ci.yml, `similar-code-review`): fallow's similar-code discovery of a change,
  *   run again while its run limit left functions without a vector, and in halves when it reached the comparison limit.
- * - `ci similar-code-full <dir>` (fallow.yml, `similar-code`): fallow's similar-code discovery of the whole repository,
- *   in slices of source files, so every pair is compared under fallow's comparison limit.
- * - `ci similar-code <candidates>...` (ci.yml, `similar-code-review`): complete similar-code discoveries, each of
- *   their candidates with a verdict.
+ * - `ci similar-code-full [--part <n>] <dir>` (ci.yml, `similar-code-night`): fallow's similar-code discovery of the
+ *   whole repository, or of one part of it, in slices of source files, so no run reaches fallow's comparison limit.
+ * - `ci similar-code <candidates>...` (ci.yml, `similar-code-review` and `similar-code-night`): complete similar-code
+ *   discoveries, each of their candidates with a verdict.
+ * - `ci fallow-group <id>` (fallow.yml, `mutation`): a mutation group's folder and the name its saved answers go by.
+ * - `ci fallow-mutation <id> <report>` (fallow.yml, `mutation`): the group's edits, as many as its time answers, and how
+ *   many are left.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, on main): the issue a failed night opens or comments on.
  * - `ci night-red` (ci.yml, `night`): the issue a red nightly run of everything on main opens or comments on, naming
  *   its red jobs and the merges since the last green night.
@@ -38,13 +41,14 @@
  *   partition a runner holds, as the partition table gives it.
  * - `ci relevance [--since <instant>] [--until <instant>] [--json]`: for each merged pull request, the billed minutes
  *   spent on jobs and tasks its change could not fail, by event and cause.
- * - `ci relevance-weekly [--budget <calls>] [--emit] [--rehearse]`: nightly cache warming and Monday issue check
- *   for weekly CI relevance.
+ * - `ci relevance-weekly [--within <seconds>] [--emit] [--rehearse]` (ci.yml, `relevance`): one step of the nightly
+ *   relevance report, which reads what the steps before it left, and Monday's issue check.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -54,7 +58,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
-import { example } from "../../Door.data.ts"
+import { example, examples } from "../../Door.data.ts"
 import { LocalStage } from "../Check/CheckChanged.schema.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
 import { ciCensusCommand } from "./Census.command.ts"
@@ -76,6 +80,7 @@ import {
 import { CiGitHubLive } from "./CiGitHub.service.ts"
 import { ciPlanCommand } from "./CiPlan.command.ts"
 import { ciWorkCommand } from "./CiWork.command.ts"
+import { fallowGroupStep, fallowMutationStep, mutationSeconds, mutationStop } from "./FallowMutation.task.ts"
 import { fallowTestsStep } from "./FallowTests.task.ts"
 import { ciNotHeldCommand } from "./Hold.command.ts"
 import { mirrorSource } from "./MirrorSource.task.ts"
@@ -84,8 +89,10 @@ import { PrePushLeases, ciLeftovers } from "./PrePushLeases.service.ts"
 import { ciRelevanceCommand, ciRelevanceWeeklyCommand } from "./Relevance.command.ts"
 import { RunnerLive } from "./Runner.service.ts"
 import {
+  ScanPart,
   formerVerdictsFile,
   scanAttempts,
+  scanParts,
   similarCodeFullStep,
   similarCodeScanStep,
   similarCodeSplitStep,
@@ -241,6 +248,52 @@ const ciFallowTestsCommand = Command.make(
   example({ words: "fallow-results.json", does: "Checks introduced test functions against the PR complexity limits" })
 )
 
+const mutationGroup = Argument.String("group").pipe(
+  Argument.withDescription("The mutation group, as FallowGroups.data.ts names it")
+)
+
+/**
+ * `ci fallow-group <group>`.
+ *
+ * @category programs
+ */
+export const ciFallowGroupCommand = Command.make("fallow-group", { group: mutationGroup }, ({ group }) =>
+  fallowGroupStep(group)
+).pipe(
+  Command.withShortDescription(
+    "A mutation group's folder and the name its saved answers go by: root, key and restore, as the step's outputs"
+  ),
+  Command.withDescription(
+    "`fallow.yml`, job `mutation`: writes the group's package folder as `root`, the name its answers are saved under as `key` and the start of the name earlier ones are restored by as `restore`. The name holds what Fallow's own keys leave out: the lockfile's resolved versions, the patches and packed libraries, the shared configuration, every file of the workspaces the package depends on, the package's own files outside its code, and each file a test imports as text. While a file of the package may read another in a way the name cannot hold (the file system, `import.meta`, an import of a computed name), it says so and `restore` is empty, so no answer is reused."
+  ),
+  example({ words: "catalog-07", does: "Writes the folder and the saved answers' name of the group catalog-07" })
+)
+
+/**
+ * `ci fallow-mutation <group> <report>`.
+ *
+ * @category programs
+ */
+export const ciFallowMutationCommand = Command.make(
+  "fallow-mutation",
+  {
+    group: mutationGroup,
+    report: Argument.String("report").pipe(Argument.withDescription("The JSON file Fallow's report is written to"))
+  },
+  ({ group, report }) => fallowMutationStep({ id: group, report })
+).pipe(
+  Command.withShortDescription(
+    "Fallow's mutation testing of one group of source files, for as long as its time allows, and how many edits are left"
+  ),
+  Command.withDescription(
+    `\`fallow.yml\`, job \`mutation\`: runs \`fallow mutation\` on the group's files with the package's "fast" tests, for ${mutationSeconds} seconds from its start, and writes its report. Says in the log and the run's summary how many edits have an answer and how many wait for a later night; a group is called complete only when Fallow says so and none waits. A command still running after ${Duration.toSeconds(mutationStop)} seconds is stopped, and the answers it had count when it left a report. Fails when Fallow ended with an error or without a report, and when it did not find a file of the group.`
+  ),
+  example({
+    words: 'catalog-07 "$RUNNER_TEMP/mutation.json"',
+    does: "Mutates the files of catalog-07 and says how many edits have an answer"
+  })
+)
+
 /**
  * `ci security <base> [<pr>]`.
  *
@@ -297,27 +350,38 @@ export const ciSimilarCodeScanCommand = Command.make(
 )
 
 /**
- * `ci similar-code-full <dir>`.
+ * `ci similar-code-full [--part <n>] <dir>`.
  *
  * @category programs
  */
 export const ciSimilarCodeFullCommand = Command.make(
   "similar-code-full",
   {
-    dir: Argument.String("dir").pipe(Argument.withDescription("The folder each slice's discovery JSON is written to"))
+    dir: Argument.String("dir").pipe(Argument.withDescription("The folder each slice's discovery JSON is written to")),
+    part: Flag.Int("part").pipe(
+      Flag.withSchema(ScanPart),
+      Flag.withDescription(
+        `The part to scan, 1 to ${scanParts}: every ${scanParts}th slice, from this one. Without it, every slice`
+      ),
+      Flag.optional
+    )
   },
-  ({ dir }) => similarCodeFullStep(dir)
+  ({ dir, part }) => similarCodeFullStep({ dir, part })
 ).pipe(
-  Command.withShortDescription(
-    "fallow's similar-code discovery of the whole repository, in slices of source files, every pair compared"
-  ),
+  Command.withShortDescription("fallow's similar-code discovery of the whole repository, in slices of source files"),
   Command.withDescription(
-    `\`fallow.yml\`, job \`similar-code\`: lists every tracked TypeScript and JavaScript source file but declarations (\`sources.txt\` in <dir>), cuts them into slices of ${sliceFiles} files in git's order, and runs \`fallow similar-code --file <each file of the slice> --top 4096 --format json\` for each into <dir>/slice-NNN.json. fallow compares the pairs touching a slice's files, so a slice stays under the 1,000,000 comparisons fallow fixes for one run; a slice that still reaches that limit is halved until it does not, or is one file. Each run resumes, as \`similar-code-scan\` does, while functions lack a vector. A pair across two slices is listed by both. \`ci similar-code <dir>\` then reviews every candidate.`
+    `\`ci.yml\`, job \`similar-code-night\`, one runner for each of ${scanParts} parts: lists every tracked TypeScript and JavaScript source file but declarations (\`sources.txt\` in <dir>), cuts them into slices of ${sliceFiles} files in git's order, and runs \`fallow similar-code --file <each file of the slice> --top 4096 --format json\` for each into <dir>/slice-NNN.json. fallow compares the pairs touching a slice's files, so a slice stays under the 1,000,000 comparisons fallow fixes for one run; a slice that still reaches that limit is halved until it does not, or is one file. Each run resumes, as \`similar-code-scan\` does, while functions lack a vector. A pair across two slices is listed by both. fallow reads at most 10,000 functions a run, the slice's own first and then the rest in path order, so two functions past that limit are compared only when one slice holds both. With --part, only every ${scanParts}th slice is scanned, from that one, under the name it has in the whole scan: the ${scanParts} parts together hold each slice once. \`ci similar-code <dir>\` then reviews every candidate.`
   ),
-  example({
-    words: '"$RUNNER_TEMP/similar-code"',
-    does: "Writes one discovery for each slice of the repository's source files, every pair of functions compared"
-  })
+  examples([
+    {
+      words: '"$RUNNER_TEMP/similar-code"',
+      does: "Writes one discovery for each slice of the repository's source files"
+    },
+    {
+      words: '--part 3 "$RUNNER_TEMP/similar-code"',
+      does: "Writes the discoveries of the third part's slices alone"
+    }
+  ])
 )
 
 /**
@@ -356,7 +420,7 @@ export const ciSimilarCodeCommand = Command.make(
     `Each similar-code discovery is complete and each of its candidates has a verdict in ${verdictsFolder}; exit 1 with what is open`
   ),
   Command.withDescription(
-    `\`ci.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan, or every discovery of a folder, which fails when it holds none; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped, and fails when it left functions without a vector, which a run on a warmer cache would compare; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against the verdicts of ${verdictsFolder}, one file for each verdict named by its candidate id's last part (a file named otherwise fails), failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
+    `\`ci.yml\`, jobs \`similar-code-review\` and \`similar-code-night\`: reads one or more discovery files, one for each shard of the scan, or every discovery of a folder, which fails when it holds none; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped, and fails when it left functions without a vector, which a run on a warmer cache would compare; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against the verdicts of ${verdictsFolder}, one file for each verdict named by its candidate id's last part (a file named otherwise fails), and, where that refuses, the review again without the requirement, failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
   ),
   example({
     words: '"$RUNNER_TEMP/similar-code"',
@@ -374,18 +438,24 @@ export const ciNightlyFailedCommand = Command.make(
   {
     sentence: Argument.String("sentence").pipe(
       Argument.withDescription("What failed, without the run's address, which is added after a colon")
+    ),
+    rotation: Flag.Boolean("rotation").pipe(
+      Flag.withDescription(
+        "The job ran a turn of the mutants' rotation: use the issue labelled proofs-rotation, which no green night closes"
+      ),
+      Flag.withDefault(false)
     )
   },
-  (args) => nightlyFailedStep(args.sentence)
+  nightlyFailedStep
 ).pipe(
   Command.withShortDescription(
     'A nightly job failed: comment on the open issue labelled proofs-nightly, or open "The nightly proofs failed"'
   ),
   Command.withDescription(
-    '`proofs-nightly.yml`, each job after a failure on main: comments `<sentence>: <the run\'s address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it.'
+    '`proofs-nightly.yml`, each job after a failure on main: comments `<sentence>: <the run\'s address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it. With `--rotation`, the issue is the one labelled `proofs-rotation`: the next night runs other mutants, so `ci night-green` never closes it, and a person does once the turn its log names passes (`--turn <index>/<total>`).'
   ),
   example({
-    words: '"The nightly run of the model\'s proofs and search failed"',
+    words: '"The nightly run of the usage model\'s mutants failed"',
     does: "Comments on the open proofs-nightly issue with this sentence, or opens the issue"
   })
 )
@@ -519,6 +589,8 @@ export const ciSteps = A.make(
   ciSimilarCodeFullCommand,
   ciSimilarCodeSplitCommand,
   ciSimilarCodeCommand,
+  ciFallowGroupCommand,
+  ciFallowMutationCommand,
   ciNightlyFailedCommand,
   ciNightRedCommand,
   ciNightGreenCommand,

@@ -4,7 +4,7 @@ title: Agent metrics
 description: A coding-agent metrics and eval system designed from first principles for a team on many harnesses and providers; how agent behaviour is modelled, where the record lives, and how the evidence improves the harness.
 status: graduated
 stage: graduated
-next: agent-record, agent-outcomes and agent-briefings are done; agent-loop waits on Benjamin's step 1.
+next: agent-record, agent-outcomes and agent-briefings are done; agent-loop waits on Benjamin's step 1; agent-threads is at step 1.
 ---
 
 # Agent metrics
@@ -43,7 +43,7 @@ Twenty-two answers, 2026-12-03, each a file in `decisions/`:
 - No trace viewer runs all the time; a command exports a session into one started when wanted.
 - The MCP server gives prebuilt briefings and read-only SQL, and takes no writes.
 - The out-of-band agent changes the harness only by opening a pull request a person merges.
-- A machine collects only the sessions of the repositories it has enrolled.
+- A machine collects only the sessions of the repositories it has enrolled (superseded on 2026-12-24, below).
 - Redaction replaces each secret with a typed placeholder and counts it; the session still uploads.
 - The model has one neutral unit of work; each repository declares its kinds.
 - The first slice is Claude Code alone, from capture to one true number.
@@ -53,6 +53,31 @@ Twenty-two answers, 2026-12-03, each a file in `decisions/`:
 - The work is four goals in order: `agent-record`, `agent-outcomes`, `agent-briefings`, `agent-loop`.
 - The brief matches, and with it two rules it proposed: an outcome never defaults to success, and a session is
   linked to a merge by evidence with a confidence. The goals are seeded and none is started.
+
+Five more, 2026-12-24:
+
+- [Every thread is kept](decisions/2026-12-24-every-thread-is-kept-in-its-owners-store.md), each in the store of its
+  one owner: Benjamin, a client or private.
+- [Compressed plain files on R2](decisions/2026-12-24-plain-files-on-r2-with-a-store-for-each-owner.md), a separate
+  store for each owner. The Iceberg catalog gets a trial when a second learning pass starts writing.
+- [The stores are the backup](decisions/2026-12-24-the-stores-are-the-backup.md); there is no nightly copy of the
+  harness folders.
+- [The first learning pass](decisions/2026-12-24-the-first-learning-pass-is-my-corrections.md) looks for Benjamin's
+  corrections to agents.
+- [Only a general lesson he signs](decisions/2026-12-24-only-general-lessons-i-sign-leave-a-clients-store.md) leaves a
+  client's store.
+
+Eight more the same day, once the threads had been counted:
+
+- [Who counts as a client](decisions/2026-12-24-who-counts-as-a-client-is-a-private-list.md) is answered, and the list is
+  private. [A repository of his can be on it as private](decisions/2026-12-24-a-repository-of-mine-can-be-listed-private.md),
+  and [a client's own clients share its store](decisions/2026-12-24-a-clients-own-clients-share-its-store.md).
+- [A thread with no certain owner](decisions/2026-12-24-a-thread-with-no-certain-owner-goes-to-private.md) goes to the
+  private store, marked to sort.
+- [A thread is sorted and sent](decisions/2026-12-24-a-thread-is-sent-after-twelve-quiet-hours.md) after twelve quiet
+  hours, and [one in the wrong store is moved](decisions/2026-12-24-a-thread-in-the-wrong-store-is-moved.md).
+- [The client stores and the private store are encrypted on the machine](decisions/2026-12-24-client-and-private-stores-are-encrypted-on-the-machine.md),
+  and each is [a bucket with no Worker in front](decisions/2026-12-24-a-bucket-for-each-client-with-no-worker.md).
 
 ## Open questions
 
@@ -87,3 +112,8 @@ Deferred, each asked when its step is reached (the brief's "Deferred" gives the 
   kept and erased by command, four goals in order. The brief written.
 - 2026-12-03: Benjamin signed the brief. Graduated to `agent-record`, `agent-outcomes`, `agent-briefings` and
   `agent-loop`, seeded and not started.
+- 2026-12-24: Benjamin asked whether whole threads are kept for later learning. Five decisions answered: every thread
+  kept in its owner's store, plain files on R2 for each owner, the stores as the backup, his corrections as the first
+  learning pass, and only general lessons he signs leaving a client's store.
+- 2026-12-24: the threads were counted and the owner rule tried on them. Eight more decisions answered in two rounds.
+  `agent-threads` seeded, with its first step under way.

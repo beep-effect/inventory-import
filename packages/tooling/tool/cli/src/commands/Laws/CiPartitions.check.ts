@@ -1,6 +1,6 @@
 /**
- * Every package task and browser journey CI runs is held by exactly one partition of the partition table, and every
- * partition's names and profile rule exist.
+ * Every package task and browser journey CI runs is held by exactly one partition of the partition table, every
+ * partition's names and profile rule exist, and every source file the nightly mutates is in exactly one of its groups.
  *
  * **Details**
  *
@@ -12,6 +12,9 @@
  * the repository lands in the partition whose selection takes every other one; a partition that names a workspace
  * the repository does not have, a law that is not one of its half or a journey command that does not exist, a profile
  * rule that names one, or an id given twice is refused too.
+ *
+ * The mutation groups (`FallowGroups.data.ts`) are held to the same rule by file: each TypeScript source of their
+ * packages is in one group, and each file a group names exists.
  *
  * @packageDocumentation
  */
@@ -39,6 +42,8 @@ import type { Partition, PartitionExtra, PartitionId } from "../Check/CiPartitio
 import { PackageSelection, PartitionReach, PartitionWork, SlowSetName } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
 import { journeysOf, lawNamesOf, lawsHeldBy, partitionExtrasFor, partitionWorkspaces } from "../Check/CiPlan.rules.ts"
+import type { FallowGroup } from "../Ci/FallowGroup.schema.ts"
+import { fallowGroups, mutationRoots } from "../Ci/FallowGroups.data.ts"
 
 const named = (held: ReadonlyArray<string>): string =>
   A.isReadonlyArrayNonEmpty(held) ? A.join(held, ", ") : "no partition"
@@ -48,6 +53,9 @@ const unit = S.NonEmptyString.pipe(
     description:
       "The unit of work: a workspace's task or a root law as `<package>#<task>`, the documentation laws, or a browser journey as `journey:<Name>`"
   })
+)
+const sourceFile = S.NonEmptyString.pipe(
+  S.annotateKey({ description: "A source file the nightly mutates, from the repository's root" })
 )
 const partitionList = (description: string) => S.Array(S.String).pipe(S.annotateKey({ description }))
 
@@ -75,7 +83,17 @@ export const CiPartitionsFinding = S.TaggedUnion({
     partition: S.String.pipe(S.annotateKey({ description: "The partition whose rule it is" })),
     why: S.String.pipe(S.annotateKey({ description: "What the rule names that does not exist" }))
   },
-  SameId: { partition: S.String.pipe(S.annotateKey({ description: "The id two partitions share" })) }
+  SameId: { partition: S.String.pipe(S.annotateKey({ description: "The id two partitions share" })) },
+  Grouped: {
+    groups: S.Int.pipe(S.annotateKey({ description: "How many mutation groups there are" })),
+    files: S.Int.pipe(S.annotateKey({ description: "How many source files they hold" }))
+  },
+  Ungrouped: { file: sourceFile },
+  GroupedTwice: { file: sourceFile, held: partitionList("Each mutation group that names it, once for each time") },
+  GroupedGone: {
+    file: sourceFile,
+    group: S.String.pipe(S.annotateKey({ description: "The mutation group that names it" }))
+  }
 }).pipe(
   $I.annotate("CiPartitionsFinding", {
     description: "Every unit of CI's work held once by the partition table, or each way it is not"
@@ -102,7 +120,23 @@ export const CiPartitionsFinding = S.TaggedUnion({
           `  ${partition} names ${name}, which no workspace, law of its half or browser journey command is. Name a package as its package.json does, a law as turbo runs it, or a journey as its command module does`
         ),
       UnknownRule: ({ partition, why }) => err(`  ${partition}'s profile rule does not exist: ${why}`),
-      SameId: ({ partition }) => err(`  ${partition} is the id of more than one partition. Give each its own`)
+      SameId: ({ partition }) => err(`  ${partition} is the id of more than one partition. Give each its own`),
+      Grouped: ({ groups, files }) =>
+        out(
+          `ci-partitions:check OK  the ${groups} groups of FallowGroups.data.ts hold each of ${files} source files once`
+        ),
+      Ungrouped: ({ file }) =>
+        err(
+          `ci-partitions:check FAIL  ${file} is in no mutation group. Add it to one of its package's in FallowGroups.data.ts`
+        ),
+      GroupedTwice: ({ file, held }) =>
+        err(
+          `ci-partitions:check FAIL  ${file} is named more than once, by ${named(held)}. Leave it in one mutation group`
+        ),
+      GroupedGone: ({ file, group }) =>
+        err(
+          `ci-partitions:check FAIL  ${group} names ${file}, which is no source file. Take it out of FallowGroups.data.ts`
+        )
     })
   }))
 )
@@ -269,6 +303,97 @@ export declare namespace CiPartitionsFinding {
     }
   }
   /**
+   * The `Grouped` case.
+   *
+   * @category models
+   */
+  export type Grouped = Extract<CiPartitionsFinding, { readonly _tag: "Grouped" }>
+  /**
+   * The `Grouped` case, encoded.
+   *
+   * @category models
+   */
+  export namespace Grouped {
+    /**
+     * The value as it is written, encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Grouped"
+      readonly groups: number
+      readonly files: number
+    }
+  }
+  /**
+   * The `Ungrouped` case.
+   *
+   * @category models
+   */
+  export type Ungrouped = Extract<CiPartitionsFinding, { readonly _tag: "Ungrouped" }>
+  /**
+   * The `Ungrouped` case, encoded.
+   *
+   * @category models
+   */
+  export namespace Ungrouped {
+    /**
+     * The value as it is written, encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Ungrouped"
+      readonly file: string
+    }
+  }
+  /**
+   * The `GroupedTwice` case.
+   *
+   * @category models
+   */
+  export type GroupedTwice = Extract<CiPartitionsFinding, { readonly _tag: "GroupedTwice" }>
+  /**
+   * The `GroupedTwice` case, encoded.
+   *
+   * @category models
+   */
+  export namespace GroupedTwice {
+    /**
+     * The value as it is written, encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "GroupedTwice"
+      readonly file: string
+      readonly held: ReadonlyArray<string>
+    }
+  }
+  /**
+   * The `GroupedGone` case.
+   *
+   * @category models
+   */
+  export type GroupedGone = Extract<CiPartitionsFinding, { readonly _tag: "GroupedGone" }>
+  /**
+   * The `GroupedGone` case, encoded.
+   *
+   * @category models
+   */
+  export namespace GroupedGone {
+    /**
+     * The value as it is written, encoded.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "GroupedGone"
+      readonly file: string
+      readonly group: string
+    }
+  }
+  /**
    * The value as it is written, encoded.
    *
    * @see {@link CiPartitionsFinding} for the schema that distinguishes the cases including `Held.Encoded` and `Refused.Encoded`
@@ -282,6 +407,10 @@ export declare namespace CiPartitionsFinding {
     | UnknownName.Encoded
     | UnknownRule.Encoded
     | SameId.Encoded
+    | Grouped.Encoded
+    | Ungrouped.Encoded
+    | GroupedTwice.Encoded
+    | GroupedGone.Encoded
 }
 
 /** One partition's hold on a unit of work: the whole of it, or one named set of it. */
@@ -543,10 +672,61 @@ export const partitionFindings = (input: {
     : A.of<CiPartitionsFinding>(CiPartitionsFinding.cases.Held.make({ partitions: table.length, units: units.length }))
 }
 
+/**
+ * What the law finds of the mutation groups among the source files given, each from the repository's root: a file in no
+ * group or named twice, a named file that does not exist; or, when there is none, how many groups hold how many files.
+ *
+ * @category getters
+ */
+export const groupFindings = (input: {
+  readonly groups: ReadonlyArray<FallowGroup>
+  readonly sources: ReadonlyArray<string>
+}): ReadonlyArray<CiPartitionsFinding> => {
+  const { groups, sources } = input
+  const entries = A.flatMap(groups, ({ files, id, root }) =>
+    A.map(files, (file) => ({ file: `${root}/${file}`, group: id }))
+  )
+  const gone = A.map(
+    A.filter(entries, ({ file }) => !A.contains(sources, file)),
+    (entry): CiPartitionsFinding => CiPartitionsFinding.cases.GroupedGone.make(entry)
+  )
+  const heldOtherwise = A.flatMap(sources, (file): ReadonlyArray<CiPartitionsFinding> => {
+    const held = A.map(
+      A.filter(entries, (entry) => entry.file === file),
+      ({ group }) => group
+    )
+    if (held.length === 1) return []
+    return A.isReadonlyArrayNonEmpty(held)
+      ? [CiPartitionsFinding.cases.GroupedTwice.make({ file, held })]
+      : [CiPartitionsFinding.cases.Ungrouped.make({ file })]
+  })
+  const wrong = A.appendAll(gone, heldOtherwise)
+  return A.isReadonlyArrayNonEmpty(wrong)
+    ? wrong
+    : [CiPartitionsFinding.cases.Grouped.make({ groups: groups.length, files: sources.length })]
+}
+
+/** The source files of the packages the nightly mutates, from the repository's root. */
+const mutationSources = Effect.fn("CiPartitions.mutationSources")(function* (): Effect.fn.Return<
+  ReadonlyArray<string>,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const files = yield* Effect.forEach(mutationRoots, (root) => repo.files(repo.join(repo.root, root, "src")), {
+    concurrency: 1
+  })
+  return A.filter(
+    A.map(A.flatten(files), (file) => repo.relative(file, repo.root)),
+    (file) => /\.tsx?$/.test(file) && !Str.endsWith(".d.ts")(file)
+  )
+})
+
 const commandSuffix = ".command.ts"
 
 /**
- * Reads the workspaces, laws and browser journey commands and judges the partition table against them.
+ * Reads the workspaces, laws and browser journey commands and judges the partition table against them, then the source
+ * files the nightly mutates and judges their groups.
  *
  * @category programs
  */
@@ -567,5 +747,9 @@ export const ciPartitions = Effect.fn("CiPartitions.ciPartitions")(function* ():
     ),
     (entry) => Str.slice(0, entry.name.length - commandSuffix.length)(entry.name)
   )
-  return partitionFindings({ packages, laws, journeys, table: partitions })
+  const sources = yield* mutationSources()
+  return A.appendAll(
+    partitionFindings({ packages, laws, journeys, table: partitions }),
+    groupFindings({ groups: fallowGroups, sources })
+  )
 })

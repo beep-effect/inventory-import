@@ -44,6 +44,7 @@ import { sessionErasePlan } from "../src/Erase.rules.ts"
 import { openParquet, writePartition } from "../src/Parquet.task.ts"
 import { rebuild } from "../src/Rebuild.task.ts"
 import { repositorySessions } from "../src/RepositorySessions.task.ts"
+import { unpackSegment } from "../src/SegmentBytes.rules.ts"
 import { databaseFixture } from "./support/Database.fixture.ts"
 
 const repository = RepositoryName.make("example/widgets")
@@ -164,7 +165,7 @@ layer(services)("Codex capture", (it) => {
         (segment) =>
           fs
             .readFile(path.join(first.run, "segments", `${segment.sha256}.seg`))
-            .pipe(Effect.map((bytes) => ({ segment, bytes: O.some(bytes) }))),
+            .pipe(Effect.map((stored) => ({ segment, bytes: unpackSegment({ stored, size: segment.size }) }))),
         { concurrency: 1 }
       )
       const records = A.map(loaded, (part) => new TextDecoder().decode(O.getOrThrow(part.bytes)))

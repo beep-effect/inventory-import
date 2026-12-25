@@ -31,7 +31,8 @@ export interface ObservedFile {
   readonly day: string
   readonly observation: O.Option<Observation>
   readonly evidence: ReadonlyArray<Sha256>
-  readonly identityEvidence: ReadonlyArray<Sha256>
+  /** The segments that record the session's own identifier, each with the hash of its text. */
+  readonly identityEvidence: ReadonlyArray<{ readonly segment: Sha256; readonly text: string }>
   readonly spawns: ReadonlyArray<{ readonly child: string; readonly evidence: ReadonlyArray<Sha256> }>
 }
 
@@ -45,14 +46,18 @@ export const observeFile = (input: {
   readonly scope: string
   readonly segment: Segment
   readonly batch: DatedRows
+  readonly parts: ReadonlyArray<{ readonly segment: Segment; readonly text: string }>
 }): ObservedFile => {
   const { segment, batch } = input
+  const identity = batch.identityEvidence ?? []
   const session = A.findFirst(batch.rows, WitnessRow.guards.session)
   return {
     key: input.key,
     scope: input.scope,
     segment,
-    identityEvidence: batch.identityEvidence ?? [],
+    identityEvidence: A.flatMap(input.parts, (one) =>
+      A.contains(identity, one.segment.sha256) ? [{ segment: one.segment.sha256, text: one.text }] : []
+    ),
     day: batch.day,
     observation: O.map(session, (row) =>
       Observation.make({
@@ -142,7 +147,11 @@ const sameRunClaims = (group: ReadonlyArray<ObservedSession>): Array<DatedClaim>
   A.flatMap(group, (a) =>
     A.flatMap(group, (b) => {
       if (a.file.key >= b.file.key || a.endpoint.repository !== b.endpoint.repository) return []
-      const evidence = A.intersection(a.file.identityEvidence, b.file.identityEvidence)
+      const evidence = A.dedupe(
+        A.flatMap(a.file.identityEvidence, (left) =>
+          A.flatMap(b.file.identityEvidence, (right) => (left.text === right.text ? [left.segment, right.segment] : []))
+        )
+      )
       return A.isReadonlyArrayNonEmpty(evidence)
         ? [
             {

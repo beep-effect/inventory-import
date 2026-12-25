@@ -7,6 +7,9 @@
  * confirmed: the write is tried again and lands (decision 19). The one thing not to break: nothing is counted before
  * the projection has stored it.
  *
+ * And a piece of the item writer that fails after its commands reached some items is run again under the same command
+ * ids: every item is written once, and none is counted as already there.
+ *
  * Said plainly: tests on D1, not a proof. The same 155 and 200 read by polling, and compared row by row with today's
  * tables, are `ImportBatchesHosted.slow.test.ts`'s; a write handed twice, `ImportBatchStore.slow.test.ts`'s.
  *
@@ -37,6 +40,7 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AcceptsTakenBack,
   AlreadyImported,
@@ -62,8 +66,8 @@ import clean from "../../public/samples/items_clean.csv?raw"
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { Models } from "../../src/server/Models.service.ts"
-import type { TestApiNeeds } from "./support/app.ts"
-import { as, heldStores, testAppOn } from "./support/app.ts"
+import type { TestApiNeeds, TestClient } from "./support/app.ts"
+import { as, heldStores, losingAnItemsAnswer, testAppOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { itemsTakenBack, itemsWritten, statusOf } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
@@ -71,6 +75,8 @@ import { itemsAs } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 const host = heldStores()
+// The clean sample's 25 rows are one piece, sent 16 at a time: the tenth send is lost with others beside it.
+const lossy = losingAnItemsAnswer(10)
 
 class Asked extends S.Opaque<Asked, { readonly brand: unique symbol }>()(
   S.Struct({ importId: S.String }).annotate({ description: "The import a read names" })
@@ -134,6 +140,28 @@ const countsAfter = Effect.fn("test.countsAfter")(function* ({
   return yield* member.ImportResultCounts({ importId }, { headers, atLeast: receipt }).pipe(Effect.orDie)
 })
 
+/** Marcus presses Confirm on the import as it was staged, with no decision of its own. */
+const confirm = Effect.fn("test.confirm")(function* ({
+  client,
+  staged
+}: {
+  readonly client: TestClient
+  readonly staged: ImportView
+}): Effect.fn.Return<
+  void,
+  Effect.Error<ReturnType<TestClient["imports"]["commit"]>>,
+  SqlClient.SqlClient | Effect.Services<ReturnType<TestClient["imports"]["commit"]>>
+> {
+  const payload = ConfirmRequest.make({
+    ...pressed(staged),
+    revision: staged.revision,
+    madeOn: {},
+    set: {},
+    clear: []
+  })
+  yield* client.imports.commit({ params: { id: staged.id }, payload }).pipe(as("mem_marcus"), delivering)
+})
+
 type ConfirmErrors =
   | S.SchemaError
   | FileProblem
@@ -169,20 +197,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       const staged = yield* delivering(upload({ client, table }).pipe(marcus))
       yield* host.batchesWritten.close
       yield* Effect.gen(function* () {
-        yield* delivering(
-          client.imports
-            .commit({
-              params: { id: staged.id },
-              payload: ConfirmRequest.make({
-                ...pressed(staged),
-                revision: staged.revision,
-                madeOn: {},
-                set: {},
-                clear: []
-              })
-            })
-            .pipe(marcus)
-        )
+        yield* confirm({ client, staged })
         yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
         const stored = yield* itemsAs("mem_marcus")
         expect(stored.length).toBe(155)
@@ -225,20 +240,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       const table = yield* stage(new File([clean], "items_clean.csv"))
       const staged = yield* delivering(upload({ client, table }).pipe(marcus))
       yield* host.failWritten(1)
-      yield* delivering(
-        client.imports
-          .commit({
-            params: { id: staged.id },
-            payload: ConfirmRequest.make({
-              ...pressed(staged),
-              revision: staged.revision,
-              madeOn: {},
-              set: {},
-              clear: []
-            })
-          })
-          .pipe(marcus)
-      )
+      yield* confirm({ client, staged })
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const counted = (importId: string) =>
         SqlSchema.findAll({
@@ -282,6 +284,38 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
         counts.takenBack,
         counts.rows
       ]).toEqual([0, 0, 0, 0, 25, 25])
+    })
+  )
+})
+
+layer(testAppOn(lossy.models))("a piece of the item writer that is run again, on D1", (it) => {
+  it.effect(
+    "a piece that failed with an item's answer lost sends the same commands again and writes every item once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      ConfirmErrors,
+      TestApiNeeds<"imports"> | Models | SqlClient.SqlClient | Scope.Scope
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const table = yield* stage(new File([clean], "items_clean.csv"))
+      const staged = yield* delivering(upload({ client, table }).pipe(as("mem_marcus")))
+      yield* confirm({ client, staged })
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+
+      // The command whose answer was lost went out twice under one id, and no row was given a second one.
+      const sent = yield* lossy.sent
+      const lost = yield* A.get(sent, 9).pipe(Effect.fromOption, Effect.orDie)
+      expect(A.filter(sent, (id) => id === lost)).toHaveLength(2)
+      expect(A.dedupe(sent)).toHaveLength(25)
+
+      // Each item is stored once, and counted as created: none is reported as already there.
+      const stored = yield* itemsAs("mem_marcus")
+      expect(A.dedupe(A.map(stored, (item) => item.sku))).toHaveLength(25)
+      expect(stored).toHaveLength(25)
+      const written = yield* receiptOf({ importId: staged.id, is: isA.ItemsWritten })
+      const counts = yield* delivering(countsAfter({ importId: staged.id, receipt: written }))
+      assertTrue(ResultCounts.guards.Written(counts), `expected the counts, read ${counts.kind}`)
+      expect([counts.created, counts.already, counts.notImported, counts.rows]).toEqual([25, 0, 0, 25])
     })
   )
 })

@@ -5,10 +5,12 @@
  */
 
 import * as A from "effect/Array"
-import * as Duration from "effect/Duration"
+import type * as Duration from "effect/Duration"
+import { flow } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Headers from "effect/http/Headers"
@@ -110,7 +112,8 @@ export const extractJsonFault = (input: {
 }
 
 /**
- * Parses an HTTP Retry-After header (seconds or HTTP-date) into an Effect Duration.
+ * Parses an HTTP Retry-After header (whole seconds or HTTP-date) into an Effect Duration. A past date gives zero and a
+ * malformed value gives none.
  *
  * @category converting
  */
@@ -118,17 +121,10 @@ export const parseRetryAfter = (input: {
   readonly headers: Headers.Headers
   readonly nowMillis: number
 }): O.Option<Duration.Duration> =>
-  O.flatMap(Headers.get(input.headers, "retry-after"), (raw) => {
-    const trimmed = trimText(raw)
-    if (/^\d+$/.test(trimmed)) {
-      const seconds = Number(trimmed)
-      return seconds >= 0 ? O.some(Duration.seconds(seconds)) : O.none()
-    }
-    const parsedDate = Date.parse(trimmed)
-    if (Number.isNaN(parsedDate)) return O.none()
-    const deltaMs = parsedDate - input.nowMillis
-    return O.some(Duration.millis(deltaMs > 0 ? deltaMs : 0))
-  })
+  Headers.get(input.headers, "retry-after").pipe(
+    O.flatMap(flow(Headers.parseRetryAfter, Result.getSuccess)),
+    O.map((retryAfter) => Headers.retryAfterDelay(retryAfter, input.nowMillis))
+  )
 
 /**
  * Reads Intuit's intuit_tid correlation header from response headers.

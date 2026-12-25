@@ -8,7 +8,7 @@
 import { it } from "@effect/vitest"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { AccessSeedInput, MembershipLink } from "@inventory/access-domain/Access.memory"
+import { AccessSeedInput, MembershipLink } from "@inventory/access-domain/AccessState.memory"
 import { AdminCandidate } from "@inventory/access-domain/People/LastAdmin.rules"
 import { AddPersonWrite, RemovePersonWrite, SetRoleWrite } from "@inventory/access-domain/People/PeopleStore.port"
 import { Account } from "@inventory/access-domain/People/values/Account.value"

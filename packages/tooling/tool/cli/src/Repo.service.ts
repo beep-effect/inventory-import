@@ -22,6 +22,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
+import * as Random from "effect/Random"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -276,6 +277,12 @@ export interface RepoShape {
      */
     (self: string, text: string): Effect.Effect<void, RepoError>
   }
+  /**
+   * Puts a whole file in place in one step, making its folder first: the text is written elsewhere in the repository
+   * and moved over the path. A process that reads the path meanwhile gets the old text or the new, never a part, so
+   * two processes may put the same files in place at once.
+   */
+  readonly replace: (input: { readonly path: string; readonly text: string }) => Effect.Effect<void, RepoError>
   /** Writes a file's bytes, making its folder first. */
   readonly writeBytes: {
     /**
@@ -331,7 +338,10 @@ export interface RepoShape {
   readonly json: <Sch extends S.Constraint>(
     schema: Sch
   ) => (path: string) => Effect.Effect<Sch["Type"], RepoError, Sch["DecodingServices"]>
-  /** A folder's entries, in the order the file system gives them. A folder that does not exist has none. */
+  /**
+   * A folder's entries, in the order the file system gives them. A folder that does not exist has none, and a file
+   * another process removes meanwhile is none of them.
+   */
   readonly entries: (dir: string) => Effect.Effect<ReadonlyArray<Entry>, RepoError>
   /** Every path under a folder, files and folders, each from that folder. A folder that does not exist has none. */
   readonly tree: (dir: string) => Effect.Effect<ReadonlyArray<string>, RepoError>
@@ -438,6 +448,29 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
               RepoError.mapWriteError({ path: file, root: displayRoot })
             )
         )
+        const replace: RepoShape["replace"] = Effect.fn("Repo.replace")(function* ({
+          path: file,
+          text: content
+        }): Effect.fn.Return<void, RepoError> {
+          // Inside the repository, so the move stays on one file system, and in the folder turbo keeps its own files
+          // in, which no law reads: a file left by a stopped process is in nobody's way.
+          const folder = path.join(root, ".turbo", "replacing")
+          const name = `${yield* Random.nextIntBetween(0, Number.MAX_SAFE_INTEGER)}`
+          const whole = path.join(folder, name)
+          yield* fs.makeDirectory(folder, { recursive: true }).pipe(
+            Effect.andThen(fs.makeDirectory(path.dirname(file), { recursive: true })),
+            Effect.andThen(fs.writeFileString(whole, content)),
+            Effect.andThen(fs.rename(whole, file)),
+            Effect.onError(() =>
+              fs
+                .remove(whole, { force: true })
+                .pipe(
+                  Effect.ignore({ log: "Debug", message: "The text written to replace a file could not be removed" })
+                )
+            ),
+            RepoError.mapWriteError({ path: file, root: displayRoot })
+          )
+        })
         const writeData: RepoShape["writeBytes"] = dual(2, (file: string, data: Uint8Array) =>
           fs
             .makeDirectory(path.dirname(file), { recursive: true })
@@ -463,18 +496,33 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
           dir: string
         ): Effect.fn.Return<ReadonlyArray<Entry>, RepoError> {
           if (!(yield* exists(dir))) return A.empty<Entry>()
-          const names = yield* fs.readDirectory(dir).pipe(RepoError.mapReadError({ path: dir, root: displayRoot }))
-          return yield* Effect.forEach(
+          const names = yield* fs.readDirectory(dir).pipe(
+            // The folder went after it was asked for.
+            Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(A.empty<string>())),
+            RepoError.mapReadError({ path: dir, root: displayRoot })
+          )
+          const found = yield* Effect.forEach(
             names,
             (name) => {
               const full = path.join(dir, name)
               return fs.stat(full).pipe(
-                RepoError.mapReadError({ path: full, root: displayRoot }),
-                Effect.map((info) => Entry.make({ name, path: full, directory: FileType.is.Directory(info.type) }))
+                Effect.map((info) =>
+                  O.some(Entry.make({ name, path: full, directory: FileType.is.Directory(info.type) }))
+                ),
+                // Another process removed the file after its folder was listed, so it is no entry. A link whose target
+                // is missing is still there, and stays a failure.
+                Effect.catchReason("PlatformError", "NotFound", (_reason, error) =>
+                  fs.readLink(full).pipe(
+                    Effect.option,
+                    Effect.flatMap((target) => (O.isSome(target) ? Effect.fail(error) : Effect.succeedNone))
+                  )
+                ),
+                RepoError.mapReadError({ path: full, root: displayRoot })
               )
             },
             { concurrency: 1 }
           )
+          return A.getSomes(found)
         })
         const files: RepoShape["files"] = Effect.fn("Repo.files")(function* (
           dir: string
@@ -624,6 +672,7 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
           text,
           bytes,
           write,
+          replace,
           writeBytes,
           remove,
           normalize,

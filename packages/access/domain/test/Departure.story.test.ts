@@ -1,5 +1,5 @@
 /**
- * Exercise the access rewrites on two organizations, apart from host storage and projection cleanup.
+ * Record a departure and exercise the access rewrites, apart from host storage and projection cleanup.
  *
  * @packageDocumentation
  */
@@ -9,12 +9,16 @@ import { expect, it } from "@effect/vitest"
 import * as Domain from "@alchemy.run/domain"
 import { Story } from "@alchemy.run/domain/Story"
 
+import { CurrentOperator, Operator } from "@inventory/access-domain/Actor/Operator.context"
 import { ForgetMember } from "@inventory/access-domain/Member/ForgetMember.rewrite"
 import { Member } from "@inventory/access-domain/Member/Member.aggregate"
 import { ForgetMemberAccount } from "@inventory/access-domain/MemberAccount/ForgetMemberAccount.rewrite"
 import { MemberAccount } from "@inventory/access-domain/MemberAccount/MemberAccount.aggregate"
 import { ForgetOrganization } from "@inventory/access-domain/Organization/ForgetOrganization.rewrite"
 import { Organization } from "@inventory/access-domain/Organization/Organization.aggregate"
+import * as RemoveOrganization from "@inventory/access-domain/Organization/commands/RemoveOrganization.command"
+import * as OrganizationLeft from "@inventory/access-domain/Organization/events/OrganizationLeft.event"
+import { UserId } from "@inventory/kernel/Ids"
 
 import {
   ana,
@@ -28,7 +32,8 @@ import {
   ivy,
   memberRef,
   prairie,
-  prairieHistory
+  prairieHistory,
+  unfounded
 } from "./people.ts"
 
 class AccessDeparture extends Domain.Model("AccessDeparture", {
@@ -36,6 +41,9 @@ class AccessDeparture extends Domain.Model("AccessDeparture", {
   rewrites: [ForgetOrganization, ForgetMember, ForgetMemberAccount]
 }) {}
 const story = Story.make(AccessDeparture)
+
+/** Another operator than the one who founded the organizations, so the event cannot take its `by` from their history. */
+const closing = Operator.make({ userId: UserId.make("u-closing") })
 
 const forget = (who: typeof ana) =>
   [
@@ -63,4 +71,26 @@ it.effect(
       Story.state(claimRef(hal), { memberId: hal.memberId }),
       Story.state(claimRef(ivy), { memberId: ivy.memberId })
     )
+)
+
+it.effect("records that an organization left and which operator confirmed it, and nothing on the one that stays", () =>
+  story(
+    ...prairieHistory,
+    ...harborHistory,
+    Story.provide(CurrentOperator, closing),
+    Story.when(RemoveOrganization.Command.make({ organizationId: prairie })),
+    Story.then(Organization.ref(prairie), OrganizationLeft.Event.make({ by: closing.userId })),
+    // The counts stay as they were until the rewrites erase the histories they came from.
+    Story.state(Organization.ref(prairie), { admins: 2 }),
+    Story.then(Organization.ref(harbor)),
+    Story.state(Organization.ref(harbor), { admins: 1 })
+  )
+)
+
+it.effect("records the departure of an organization stored before anyone's founding was recorded", () =>
+  story(
+    Story.provide(CurrentOperator, closing),
+    Story.when(RemoveOrganization.Command.make({ organizationId: unfounded })),
+    Story.then(Organization.ref(unfounded), OrganizationLeft.Event.make({ by: closing.userId }))
+  )
 )

@@ -11,7 +11,7 @@ import * as Result from "effect/Result"
 
 import { AuthEmail, AuthOrganizationId, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 
-import { MembershipLink, MemoryMembership } from "@inventory/access-domain/Access.memory"
+import { MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 

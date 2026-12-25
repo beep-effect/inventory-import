@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bd8802d68622ff7e7dd873608263107847bf114c6ca2fa1195e461a7bbef5cd3",
+  "review_key": "similar-code:review:v1:64bdab361dbd436b0ed4ee1b9493ad94872edc6fe6b534303ae74831f00c9615",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "awaitEvidence is a test helper that reads a process's state again every 50 ms until it finds one or its caller's deadline passes, and fails naming what it did not observe. boundedWrite runs one organization write once, stops it after five minutes and answers StorageUnavailable. They share only Effect.timeoutOrElse, and a retried write would be wrong."
+}

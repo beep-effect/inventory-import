@@ -119,8 +119,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   mapped in `rootSettings` (`CheckProfile.schema.ts`) to the task kinds (`TaskKind`) and explicit workspace tasks
   (`TaskRead`) they reach, so a change to `.oxlintrc.json` runs only lint, the root laws and the CLI's third set of
   tests, which reads it, without other tests, builds, proofs, or deploys; an unmapped root file still runs everything
-  and is named by `bun run beep ci relevance`. Weekly CI waste tracking (`bun run beep ci relevance-weekly`) warms its
-  cache each `03:17 UTC` night under `--budget 800` and opens or comments on an advisory `ci-relevance` issue on Mondays
+  and is named by `bun run beep ci relevance`. Weekly CI waste tracking (`bun run beep ci relevance-weekly`) reads its
+  7-day window in short steps each `03:17 UTC` night and opens or comments on an advisory `ci-relevance` issue on Mondays
   UTC if irrelevant minutes exceed 10% or documents-only median exceeds 5 billed minutes. On
   documents only no package task runs and no preview is deployed; the root laws run on every change, in the `laws`
   job. A change to the install (`package.json`, `tsconfig.base.json`, `turbo.json`), any workspace's `turbo.json`, a
@@ -173,8 +173,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   Three browser runners split the journeys whenever the two reviewers run: `two-reviewers` (`TwoReviewers`,
   `Username`), `journeys-second` (`ImportSeries`, `ApiReference`) and `journeys-third` (`BrowserAccounts`,
   `BrowserHandoff`).
-  The `model` matrix runs the proofs, the search in two partitions (`verify` for the catalog's model,
-  `verify-others` for the other models), the two fold sets and the two mutant samples. The fold's files are in
+  The `model` matrix runs the proofs, the search in three partitions (`verify` for the catalog's model,
+  `verify-access` for the access model, `verify-others` for the other models), the two fold sets and the two mutant samples. The fold's files are in
   two sets, `fold` and `fold:second`, split by file glob in the web package's `vitest.config.ts`; its
   `test/Review/FoldSets.test.ts` checks that each file belongs to exactly one. The catalog domain's mutant sample
   runs on its own runner (`mutants-catalog`) with `--jobs 4`; the other packages' mutant samples run in `mutants`.
@@ -232,11 +232,14 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   runner derives the plan again (`bun run beep ci plan --verify <partition>`) and fails on any gap. "Check, test and
   build" and "Proofs and search of the model" pass a job skipped by the plan and fail on a failed `plan` or any planned
   job that failed, was cancelled, or never reported. Every night at 03:17 UTC (and on `workflow_dispatch`), `ci.yml`
-  runs every task forced on `main` including `similar-code-review` (`ci similar-code-full` + `ci similar-code`); a red
+  runs every task forced on `main` including the similar-code scan of the whole repository, in eight parts
+  (`similar-code-night`: `ci similar-code-full --part <n>` + `ci similar-code`); a red
   night opens or updates the `main-nightly` issue and blocks `bun run beep pr merge` until a green night clears it.
   The proofs workflow reports failures on `proofs-nightly`. Only scheduled or dispatched runs on `main` report
   to either issue. Once every required job passes, including all matrix shards, the workflow comments with the
   passing run and closes each labelled issue unless GitHub Actions reported a newer failure there.
+  A failed turn of the mutants' rotation goes on `proofs-rotation`, which a person closes once that turn passes: the
+  next night runs other mutants.
   `bun run beep laws ci-partitions` refuses a table that leaves a package task or a half of the laws out or holds one
   twice, and `bun run check:changed` and the pre-push hook run the plan's first stage alone (`firstStage`).
 - **Off CI, a check is as wide as its host allows, never a fixed count.** Every check that starts turbo goes through
