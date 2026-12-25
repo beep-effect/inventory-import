@@ -1,0 +1,152 @@
+/**
+ * Take an erased session out of a queued run, also when an earlier try stopped halfway. Every session here is invented.
+ *
+ * @packageDocumentation
+ */
+
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { layer } from "@effect/vitest"
+import { assertFailure, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Path from "effect/Path"
+import * as PlatformError from "effect/PlatformError"
+import type * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+import * as Digest from "effect/crypto/Digest"
+
+import { Manifest, Receipt } from "@beep/agent-record-model/Evidence"
+import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
+
+import { trimRun } from "../src/TrimRun.task.ts"
+import { queueRun, runNamed } from "./support/Queue.fixture.ts"
+import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
+
+type Fails = PlatformError.PlatformError | S.SchemaError | TransferStopped
+type Needs = Digest.Digest | FileSystem.FileSystem | Path.Path | Scope.Scope
+
+const run = runNamed(1)
+
+/** One queued run with what it found, and the ways a test acts on it and looks at it. */
+const setUp = Effect.fnUntraced(function* (found: Parameters<typeof queueRun>[0]["found"]): Effect.fn.Return<
+  {
+    readonly dir: string
+    readonly names: ReadonlyArray<string>
+    readonly trim: Effect.Effect<number, Fails, FileSystem.FileSystem | Path.Path>
+  },
+  Fails,
+  Needs
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const data = yield* fs.makeTempDirectoryScoped()
+  const names = yield* queueRun({ data, run, found })
+  const dir = path.join(data, "outbox", run)
+  const refused = yield* refusedList({ entries: [refusedSession({ sessionId: "gone" })] })
+  return { dir, names, trim: trimRun({ dir, staging: data, refused }) }
+})
+
+const coverageAt = Effect.fnUntraced(function* (
+  dir: string
+): Effect.fn.Return<ReadonlyArray<Receipt["coverage"]["kind"]>, Fails, Needs> {
+  const fs = yield* FileSystem.FileSystem
+  const text = yield* fs.readFileString(`${dir}/receipts.json`)
+  const receipts = yield* Receipt.Collection.FromJson.decodeEffect(text)
+  return A.map(receipts, ({ coverage }) => coverage.kind)
+})
+
+const services = Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)
+
+layer(services)("taking an erased session out of a queued run", (it) => {
+  it.effect(
+    "finishes a trim that stopped before its segments were gone, whether or not the run keeps any",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const off = PlatformError.badArgument({ module: "FileSystem", method: "remove" })
+      const stopping = FileSystem.FileSystem.of(Struct.assign(fs, { remove: () => Effect.fail(off) }))
+      for (const { files, left, coverage } of [
+        {
+          files: ["gone.jsonl", "gone/subagents/agent-a.jsonl", "stays.jsonl"],
+          left: ["stays.jsonl"],
+          coverage: "Covered" as const
+        },
+        { files: ["gone.jsonl"], left: [], coverage: "Idle" as const }
+      ]) {
+        const { dir, names, trim } = yield* setUp([{ root: "/a", files }])
+        const stopped = yield* trim.pipe(Effect.provideService(FileSystem.FileSystem, stopping), Effect.result)
+        assertFailure(stopped, off)
+        const between = yield* fs.readDirectory(`${dir}/segments`)
+        strictEqual(between.length, files.length)
+        yield* trim
+        const segments = yield* fs.readDirectory(`${dir}/segments`)
+        deepStrictEqual(segments, A.drop(names, files.length - left.length))
+        const seen = yield* coverageAt(dir)
+        deepStrictEqual(seen, [coverage])
+        const hasManifest = yield* fs.exists(`${dir}/manifest.json`)
+        strictEqual(hasManifest, A.isReadonlyArrayNonEmpty(left))
+        if (!hasManifest) continue
+        const text = yield* fs.readFileString(`${dir}/manifest.json`)
+        const manifest = yield* Manifest.FromJson.decodeEffect(text)
+        deepStrictEqual(
+          A.map(manifest.segments, ({ file }) => file),
+          left
+        )
+      }
+    })
+  )
+
+  it.effect(
+    "removes a segment that the manifest never named, and leaves the rest as it was",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const { dir, names, trim } = yield* setUp([{ root: "/a", files: ["stays.jsonl"] }])
+      const manifest = yield* fs.readFileString(`${dir}/manifest.json`)
+      yield* fs.writeFileString(`${dir}/segments/stray.seg`, "left by a read that failed")
+      const removed = yield* trim
+      strictEqual(removed, 0)
+      const segments = yield* fs.readDirectory(`${dir}/segments`)
+      deepStrictEqual(segments, names)
+      const after = yield* fs.readFileString(`${dir}/manifest.json`)
+      strictEqual(after, manifest)
+    })
+  )
+
+  it.effect(
+    "stops before it changes the manifest when a segment that stays is missing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const { dir, names, trim } = yield* setUp([{ root: "/a", files: ["stays.jsonl", "gone.jsonl"] }])
+      yield* Effect.forEach(A.take(names, 1), (name) => fs.remove(`${dir}/segments/${name}`), { concurrency: 1 })
+      const result = yield* Effect.result(trim)
+      assertFailure(
+        result,
+        TransferStopped.make({
+          reason: "A queued run misses a segment that its manifest names; the run stays in the outbox."
+        })
+      )
+      const segments = yield* fs.readDirectory(`${dir}/segments`)
+      deepStrictEqual(segments, A.drop(names, 1))
+    })
+  )
+
+  it.effect(
+    "takes the erased session's name out of the reason why a source could not be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const { dir, trim } = yield* setUp([
+        { root: "/a", reason: "Could not read /a/gone.jsonl" },
+        { root: "/b", reason: "Could not read /b/stays.jsonl" }
+      ])
+      const removed = yield* trim
+      strictEqual(removed, 0)
+      const receipts = yield* fs.readFileString(`${dir}/receipts.json`)
+      assertTrue(!Str.includes("gone")(receipts))
+      assertTrue(Str.includes("A file could not be read.")(receipts))
+      assertTrue(Str.includes("Could not read /b/stays.jsonl")(receipts))
+    })
+  )
+})

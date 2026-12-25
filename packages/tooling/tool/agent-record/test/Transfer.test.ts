@@ -41,7 +41,7 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 import { Briefing, BriefingCandidate, buildBriefing } from "@beep/agent-record-model/Briefing"
 import { Sha256 } from "@beep/agent-record-model/Common"
 import { WitnessSqlResult } from "@beep/agent-record-model/WitnessSql"
-import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
+import type { RebuildStopped, RefusalsStopped } from "@beep/agent-record/AgentRecordTool"
 import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
 import { LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 import { UnknownValue } from "@beep/schema/Wire"
@@ -111,6 +111,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       | PlatformError.PlatformError
       | TransferStopped
       | RebuildStopped
+      | RefusalsStopped
       | McpClientError,
       | Scope.Scope
       | Path.Path
@@ -203,7 +204,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       yield* fs.writeFileString(path.join(folder, "segments", segment), "bytes")
       yield* fs.writeFileString(path.join(folder, "receipts.json"), "first")
       yield* fs.writeFileString(path.join(folder, "manifest.json"), "{}")
-      const deliver = send({ data: root, url, tokenFile })
+      const deliver = send({ data: root, url, tokenFile, refusals: Effect.succeedNone })
       const sendCli = Command.runWith(sendCommand, { version: "0.0.0" })(["--data", root]).pipe(
         Effect.provideService(ConfigProvider.ConfigProvider, config)
       )
@@ -216,7 +217,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       assertTrue(archived)
       yield* sendCli
       const second = yield* deliver
-      deepStrictEqual(second, { runs: 0, objects: 0, bytes: 0 })
+      deepStrictEqual(second, { runs: 0, objects: 0, bytes: 0, heldUntil: O.none() })
       const list = `${url}/rebuild/evidence`
       for (const credential of [token, admin]) {
         strictEqual((yield* call({ method: "GET", target: list, credential })).status, 401)
@@ -628,7 +629,9 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       const rejected = yield* Effect.result(deliver)
       assertFailure(
         rejected,
-        TransferStopped.make({ reason: `The Worker did not acknowledge ${run}/segments/${segment}.` })
+        TransferStopped.make({
+          reason: `The Worker did not acknowledge ${run}/segments/${segment}, or an erase is running; the run stays in the outbox.`
+        })
       )
       const pending = yield* fs.readDirectory(path.join(root, "outbox"))
       deepStrictEqual(pending, [run])

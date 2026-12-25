@@ -1,0 +1,168 @@
+/**
+ * Take the sessions a store refuses out of a queued run before any of it is sent. The one thing not to break: a trim
+ * that stops anywhere is finished by running it again, and until then the run cannot be sent with a gap in it.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+
+import type { Segment, Source } from "@beep/agent-record-model/Evidence"
+import { Coverage, Covered, Idle, Manifest, Receipt, Unparsed } from "@beep/agent-record-model/Evidence"
+
+import { TransferStopped } from "./AgentRecordTool.errors.ts"
+import { savePrivateFile } from "./PrivateFile.task.ts"
+import { refusesFile } from "./RefusedSessions.rules.ts"
+import type { RefusedSessions } from "./RefusedSessions.schema.ts"
+
+const stop = (reason: string) => TransferStopped.make({ reason })
+
+type Refused = Pick<RefusedSessions, "entries">
+type Failure = TransferStopped | PlatformError.PlatformError
+
+/** What a run holds of each source is told apart by all that names the source. */
+const sourceKey = (source: Pick<Source, "capture" | "harness" | "repository" | "root">): string =>
+  A.join([source.harness, source.repository, source.capture.kind, source.root], "\n")
+
+const segmentFile = (segment: Pick<Segment, "sha256">): string => `${segment.sha256}.seg`
+
+/** What a source's receipt says of the segments that are left. */
+const coverageOf = (segments: ReadonlyArray<Segment>): Coverage =>
+  A.match(segments, {
+    onEmpty: () => Idle.make({}),
+    onNonEmpty: (kept) =>
+      Covered.make({
+        segments: kept.length,
+        size: ByteSize.bytes(A.reduce(kept, 0, (total, { size }) => total + Number(ByteSize.toBigInt(size))))
+      })
+  })
+
+/** The receipts of a run as they read once the refused sessions are gone from it. */
+const receiptsWithout = ({
+  receipts,
+  kept,
+  refused
+}: {
+  readonly receipts: ReadonlyArray<Receipt>
+  readonly kept: ReadonlyArray<Segment>
+  readonly refused: Refused
+}): ReadonlyArray<Receipt> => {
+  const left = A.groupBy(kept, ({ source }) => sourceKey(source))
+  // The reason of an unread source quotes a file's path, and a session's path holds its id.
+  const names = (reason: string) => A.some(refused.entries, ({ sessionId }) => Str.includes(sessionId)(reason))
+  const coverage = ({ source, coverage: found }: Receipt): Coverage => {
+    if (Coverage.guards.Covered(found)) return coverageOf(left[sourceKey(source)] ?? [])
+    return Coverage.guards.Unparsed(found) && names(found.reason)
+      ? Unparsed.make({ reason: "A file could not be read." })
+      : found
+  }
+  return A.map(receipts, (receipt) => Receipt.make(Struct.assign(receipt, { coverage: coverage(receipt) })))
+}
+
+/** The run's manifest, or nothing when the run captured nothing. */
+const manifestOf = Effect.fn("agents.queuedManifest")(function* (
+  file: string
+): Effect.fn.Return<O.Option<Manifest>, Failure, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const text = yield* fs.readFileString(file).pipe(
+    Effect.asSome,
+    Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone)
+  )
+  return yield* text.pipe(
+    O.map(Manifest.FromJson.decodeEffect),
+    Effect.transposeOption,
+    Effect.mapError(() => stop("The manifest of a queued run cannot be read; the run stays in the outbox."))
+  )
+})
+
+/** Rewrite the run's receipts when the refused sessions change what they say. */
+const trimReceipts = Effect.fn("agents.trimReceipts")(function* (input: {
+  readonly file: string
+  readonly staging: string
+  readonly kept: ReadonlyArray<Segment>
+  readonly refused: Refused
+}): Effect.fn.Return<void, Failure, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const { file, staging, kept, refused } = input
+  const unread = stop("The receipts of a queued run cannot be read; the run stays in the outbox.")
+  const text = yield* fs.readFileString(file)
+  const receipts = yield* Receipt.Collection.FromJson.decodeEffect(text).pipe(Effect.mapError(() => unread))
+  const encode = (values: ReadonlyArray<Receipt>) =>
+    Receipt.Collection.FromJson.encodeEffect(values).pipe(Effect.mapError(() => unread))
+  const before = yield* encode(receipts)
+  const after = yield* encode(receiptsWithout({ receipts, kept, refused }))
+  if (after !== before) yield* savePrivateFile({ file, text: after, staging })
+})
+
+/** Rewrite the manifest with the segments that are left, once each of them is known to be in the run. */
+const trimManifest = Effect.fn("agents.trimManifest")(function* (input: {
+  readonly file: string
+  readonly staging: string
+  readonly manifest: Manifest
+  readonly kept: A.NonEmptyReadonlyArray<Segment>
+  readonly stored: ReadonlyArray<string>
+}): Effect.fn.Return<void, Failure, FileSystem.FileSystem | Path.Path> {
+  const { file, staging, manifest, kept, stored } = input
+  const present = HashSet.fromIterable(stored)
+  if (!A.every(kept, (segment) => HashSet.has(present, segmentFile(segment))))
+    return yield* stop("A queued run misses a segment that its manifest names; the run stays in the outbox.")
+  if (kept.length === manifest.segments.length) return
+  const text = yield* Manifest.FromJson.encodeEffect(Manifest.make(Struct.assign(manifest, { segments: kept }))).pipe(
+    Effect.mapError(() => stop("The manifest of a queued run could not be written as text."))
+  )
+  yield* savePrivateFile({ file, text, staging })
+})
+
+/**
+ * Take the refused sessions out of one queued run, and give how many of its segments that removed.
+ *
+ * **When to use**
+ *
+ * Only before the first upload of a run. Once a part of it is stored, a segment taken out here would stay in the store
+ * with no manifest that names it.
+ *
+ * **Details**
+ *
+ * The segments go before the last trace of what they were: a run that keeps some gets its new manifest first, and one
+ * that keeps none loses its manifest last. A segment file that the manifest never named, which a failed read can leave,
+ * goes as well. `staging` holds the files being written, since a run with an unknown file in it is not sent.
+ *
+ * @category programs
+ */
+export const trimRun = Effect.fn("agents.trimRun")(function* (input: {
+  readonly dir: string
+  readonly staging: string
+  readonly refused: Refused
+}): Effect.fn.Return<number, Failure, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const { dir, staging, refused } = input
+  const file = path.join(dir, "manifest.json")
+  const folder = path.join(dir, "segments")
+  const manifest = yield* manifestOf(file)
+  const refuses = refusesFile(refused)
+  const segments = O.match(manifest, { onNone: () => [], onSome: (one): ReadonlyArray<Segment> => one.segments })
+  const kept = A.filter(segments, (segment) => !refuses({ harness: segment.source.harness, file: segment.file }))
+  yield* trimReceipts({ file: path.join(dir, "receipts.json"), staging, kept, refused })
+  // Segments with no manifest at all are for the sender to stop on.
+  if (O.isNone(manifest)) return 0
+  const stored = yield* fs.readDirectory(folder)
+  if (A.isReadonlyArrayNonEmpty(kept)) yield* trimManifest({ file, staging, manifest: manifest.value, kept, stored })
+  const named = HashSet.fromIterable(A.map(kept, segmentFile))
+  yield* Effect.forEach(
+    A.filter(stored, (name) => !HashSet.has(named, name)),
+    (name) => fs.remove(path.join(folder, name)),
+    { concurrency: 1, discard: true }
+  )
+  if (A.isReadonlyArrayEmpty(kept)) yield* fs.remove(file)
+  return segments.length - kept.length
+})

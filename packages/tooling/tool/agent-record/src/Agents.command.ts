@@ -67,7 +67,7 @@ import { sweep } from "./Outcomes.task.ts"
 import { ownersCommand } from "./Owners.command.ts"
 import { rebuild } from "./Rebuild.task.ts"
 import { refusedCommand } from "./Refused.command.ts"
-import { refusalsAtHand } from "./RefusedSessions.task.ts"
+import { heldRefusals, refusalsAtHand } from "./RefusedSessions.task.ts"
 import { cutLines, replayCandidates, weeklyReplayCandidates } from "./ReplayCut.task.ts"
 import { repositorySessions } from "./RepositorySessions.task.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
@@ -149,7 +149,9 @@ export const agentsCaptureCommand = Command.make(
     | CaptureStopped
     | EnrollmentUnreadable
     | LedgerUnreadable
-    | OutboxUnwritable,
+    | OutboxUnwritable
+    | RefusalsStopped
+    | PlatformError.PlatformError,
     FileSystem.FileSystem | Path.Path | Digest.Digest
   > {
     const where = yield* folders(args)
@@ -186,7 +188,9 @@ export const agentsCaptureCommand = Command.make(
     const read: SourceReaderShape["read"] = (request) => readerFor(request.source.harness).read(request)
     const reader = SourceReader.of({ sources, files, read })
     const secrets = yield* machineSecrets
-    const summary = yield* capture({ enrollment, data: where.data }).pipe(
+    const held = yield* pipe(O.fromUndefinedOr(enrollment.worker), O.map(heldRefusals), Effect.transposeOption)
+    const refused = held.pipe(O.flatten, O.match({ onNone: () => ({ entries: [] }), onSome: (copy) => copy.list }))
+    const summary = yield* capture({ enrollment, data: where.data, refused }).pipe(
       Effect.provideService(SourceReader, reader),
       Effect.provideService(Redactor, makeRedactor({ machineSecrets: secrets })),
       Effect.catchTag("SourceUnreadable", (error) => Effect.fail(CaptureStopped.make({ reason: error.message })))
