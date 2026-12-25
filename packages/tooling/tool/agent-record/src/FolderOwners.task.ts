@@ -383,7 +383,8 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
     readonly keeper: Effect.Success<ReturnType<typeof keeperOf>>
   }): Effect.fn.Return<Repository, never, ChildProcessSpawner.ChildProcessSpawner> {
     if (O.isNone(keeper) || !keeper.value.isWorktrees) return repository
-    if (O.isSome(yield* Cache.get(remotes, repository.settings))) return repository
+    const told = yield* Cache.get(remotes, repository.settings)
+    if (O.isSome(told)) return repository
     const kept = yield* repositoryAt(keeper.value.at).pipe(Effect.orElseSucceed(() => O.none<Repository>()))
     return O.getOrElse(kept, () => repository)
   })
@@ -396,7 +397,8 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
     if (HashSet.has(met, repository.settings)) return nobody
     const further = HashSet.add(met, repository.settings)
     const keeper = yield* keeperOf(repository)
-    const own = yield* byRemotes({ ...(yield* holderOf({ repository, keeper })), met })
+    const holder = yield* holderOf({ repository, keeper })
+    const own = yield* byRemotes({ ...holder, met })
     const kept = yield* O.match(keeper, {
       onNone: () => Effect.succeed(nobody),
       onSome: ({ at }) => ofPlace({ at, met: further })
