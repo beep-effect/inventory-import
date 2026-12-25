@@ -168,8 +168,8 @@ const movedToModeling = [
   "@beep/langextract",
   "@beep/mcp-kit"
 ]
-// Modeling packages that run with the drivers, whose runner has room for them.
-const movedToDrivers = ["@beep/epistemics", "@beep/annotation"]
+// A modeling package that runs with the drivers, whose runner has room for it.
+const movedToDrivers = ["@beep/epistemics"]
 const profiled = (job: PartitionReach.Profiled["job"]) => PartitionReach.cases.Profiled.make({ job })
 const all = PackageSelection.cases.All.make({})
 const law = (name: string) => `@beep/repo-cli#${name}:check`
@@ -333,7 +333,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-drivers" }),
     reach: profiled("rest"),
-    weight: 170, // Estimate until the next census.
+    weight: 150, // Estimate until the next census.
     alone: O.some("its driver checks need headroom on a dedicated runner as new drivers land")
   }),
   Partition.make({
