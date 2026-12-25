@@ -816,6 +816,9 @@ const discoveryFindings = Effect.fn("Ci.similarCodeDiscovery")(function* (input:
   return [...partial, reviewFailed({ answer: strict, file, otherwise })]
 })
 
+/** How many discoveries are reviewed at once: a review is a process that works on one core, and a runner has four. */
+const reviewsAtOnce = 4
+
 /**
  * `ci similar-code <candidates>...`: each discovery's JSON file, one per shard of the scan, is complete, and fallow's
  * review finds a verdict in the committed verdicts folder for each of its candidates.
@@ -833,7 +836,7 @@ export const similarCodeStep = Effect.fn("Ci.similarCode")(function* (
   const committed = yield* committedVerdicts()
   const files = yield* Effect.forEach(paths, discoveriesAt, { concurrency: 1 })
   const found = yield* Effect.forEach(A.flatten(files), (file) => discoveryFindings({ file, committed }), {
-    concurrency: 1
+    concurrency: reviewsAtOnce
   })
   yield* emit(similarCodeSentence)(joinedFindings(found))
 })

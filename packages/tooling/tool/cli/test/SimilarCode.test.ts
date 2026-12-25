@@ -218,7 +218,7 @@ const reviewedOnce = (input: {
     })
   )
 
-/** Runs `ci similar-code` on `paths` in a tree of `files`, its every candidate reviewed: the discoveries it read. */
+/** Runs `ci similar-code` on `paths` in a tree of `files`, its every candidate reviewed: what it read, by name. */
 const reviewedFrom = (input: {
   readonly files: Readonly<Record<string, string>>
   readonly paths: ReadonlyArray<string>
@@ -242,7 +242,7 @@ const reviewedFrom = (input: {
         )
       })
       yield* similarCodeStep(input.paths).pipe(Effect.provideService(Repo, fallow))
-      return A.dedupe(read)
+      return A.sort(A.dedupe(read), Order.String)
     })
   )
 
