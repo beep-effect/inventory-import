@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -355,6 +356,19 @@ const clientOf: (owner: Owner) => O.Option<ClientName> = Owner.match({
   Private: () => O.none()
 })
 
+/** A question on a path that keeps each answer. The same few paths come up in every command, and the list is long. */
+const remembered = <Answer>(ask: (at: string) => Answer): ((at: string) => Answer) => {
+  const answers = MutableHashMap.empty<string, Answer>()
+  return (at) =>
+    MutableHashMap.get(answers, at).pipe(
+      O.getOrElse(() => {
+        const answer = ask(at)
+        MutableHashMap.set(answers, at, answer)
+        return answer
+      })
+    )
+}
+
 /**
  * Make the reader of a session's lines for one list of owners.
  *
@@ -372,7 +386,7 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
 }): Effect.fn.Return<(part: { readonly lines: string; readonly isMain: boolean }) => Shown, never, Path.Path> {
   const path = yield* Path.Path
   const { list, home } = input
-  const ofPath = OwnerList.ofPath(list)
+  const ofPath = remembered(OwnerList.ofPath(list))
   const ofServer = OwnerList.ofServer(list)
   const names = A.map(
     A.flatMap(list.listed, (entry) => entry.names),
@@ -383,7 +397,7 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
     return A.some(names, (name) => Str.includes(name)(text))
   }
   const isOfClient = (at: string): boolean => ofPath(at).pipe(O.flatMap(clientOf), O.isSome)
-  const isSharedTool = OwnerList.isSharedTool(list)
+  const isSharedTool = remembered(OwnerList.isSharedTool(list))
   const foldersOf = A.flatMap(({ folders }: ListedOwner) => folders)
   const written = makeWrittenPaths({
     path,
