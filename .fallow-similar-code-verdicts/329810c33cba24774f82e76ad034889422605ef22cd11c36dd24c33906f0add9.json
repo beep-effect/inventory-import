@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:329810c33cba24774f82e76ad034889422605ef22cd11c36dd24c33906f0add9",
+  "review_key": "similar-code:review:v1:4e6f535d883424e595823f3b3af372e8b75b3b2402604f61c5eb867e2d5e6662",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "insertLine (internal/importFailed.ts) writes one new activity line that says an attempt failed, from the values of the request, and answers its id. preserveModelAlone copies the lines the model already wrote for an import's confirms and take-backs, before the import is removed. Alike only in being an insert into activity from a select on importDraft."
+}

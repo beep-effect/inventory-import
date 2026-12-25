@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dcbbffc303e2452630f21d71211b04634c04831d78b94a41560756c77c559a0d",
+  "review_key": "similar-code:review:v1:f13d544f7716154eb9a3c682f98bfa2efda9a399297902da9bcc4ed894607093",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "draftHeldByModelAlone chooses which tables an import is read from: confirmed, and no importBatch row left. removable (internal/importRemoving.ts) decides whether a person may remove an import: open, no item of it stored and no replace in force. Different questions on different tables, alike in being an and of NOT EXISTS."
+}

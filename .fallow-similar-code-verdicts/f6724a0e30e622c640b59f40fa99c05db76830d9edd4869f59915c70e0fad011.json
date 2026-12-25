@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f6724a0e30e622c640b59f40fa99c05db76830d9edd4869f59915c70e0fad011",
+  "review_key": "similar-code:review:v1:6384820b7e9b59137a8231181fe0c15c4420dc652f64ddba0827cc1eff2fde82",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "changesOfModel (internal/modelChanges.ts) lists an organization's changed values from the model's tables, for imports importBatch no longer holds. columnsOf (internal/importColumns.ts) builds the members for one import's chosen columns and stored items, and counts what rules fixed in its confirm in force from importChange and importOutcome. A list across imports and a count for one, on different tables; alike only in being Drizzle joins on changed values."
+}

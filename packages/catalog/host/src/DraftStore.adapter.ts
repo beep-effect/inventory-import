@@ -83,6 +83,7 @@ import { JournalEntry, JournalKind } from "./internal/draftJournal.ts"
 import { $I } from "./internal/identity.ts"
 import { memberNameOf } from "./internal/memberName.ts"
 import { fieldsFromJson, jsonPieces, piece } from "./internal/pieces.ts"
+import type { PreservedLines } from "./internal/preserveConfirmLines.ts"
 import { preserveConfirmLines } from "./internal/preserveConfirmLines.ts"
 import { marking, unmarked } from "./internal/projectionMarkers.ts"
 import { storageRefused } from "./internal/storage.ts"
@@ -894,7 +895,7 @@ export const DraftStoreD1 = Layer.effect(
         build: ({ request: at, db }) => db.delete(table).where(and(ofImport({ table, at }), fresh({ db, at })))
       })
     const eraseHistory = yield* erase(importDecisionHistory)
-    const preserveLines = (source: "Model" | "Batch" | "TakeBack") =>
+    const preserveLines = (source: PreservedLines) =>
       Drizzle.statement({
         Request: DraftAt,
         Result: NoRows,
@@ -910,6 +911,7 @@ export const DraftStoreD1 = Layer.effect(
     const preserveModelLines = yield* preserveLines("Model")
     const preserveBatchLines = yield* preserveLines("Batch")
     const preserveTakeBacks = yield* preserveLines("TakeBack")
+    const preserveModelAlone = yield* preserveLines("ModelAlone")
     const eraseChildren = yield* Effect.forEach(removedChildren, erase, { concurrency: 1 })
     const clearDecisions = yield* Drizzle.statement({
       Request: S.Struct({ at: DraftAt, rows: piece(S.String) }),
@@ -1129,6 +1131,7 @@ export const DraftStoreD1 = Layer.effect(
               preserveModelLines(at),
               preserveBatchLines(at),
               preserveTakeBacks(at),
+              preserveModelAlone(at),
               ...A.map(eraseChildren, (eraseOne) => eraseOne(at)),
               removeDraft(at)
             ]

@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:bf74e7b4575c0040bcda4469c092b080ec34bf72336aac91757dbfd386024a84",
-  "review_key": "similar-code:review:v1:6bbee84edb68e160e425835d794df4252bb9ff5bb917043b5b9d589a131355c0",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "Both are parts of the import store built once from its kit, and both hold SqlSchema statements scoped to one import. readsOf builds the shared reads from the kit alone (drafts, chunks, changes, outcomes, batches, items). columnsOf takes two of those reads, findCreatedRows and findStored, and makes the store's members of them (choices, createdRows, storedAmong) with their spans and storage refusals, and adds the count of what rules fixed. No statement is in both: one feeds the other."
-}

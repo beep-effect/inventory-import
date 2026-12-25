@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:19e0970512e8ad92fc7d6c06fda34cb0d0a36d6bf344a68e819891d4961ea230",
+  "review_key": "similar-code:review:v1:bab8a27b89a796cb9e883f5080e1635be761d9e0d4a587e0504448aff1824eb3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "draftHeldByModelAlone chooses which tables an import is read from. valueTakenBack (internal/modelChanges.ts) says whether one changed value is no longer in force: its confirm was taken back, and its item is gone or was put back. Different subjects and tables, alike in the shape isNotNull and NOT EXISTS."
+}

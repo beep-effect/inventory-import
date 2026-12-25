@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:43a9b5880ba0897569a35be79fe3c2dd4464dcc3b0e8da87772507fe275af6f1",
+  "review_key": "similar-code:review:v1:aff04aeef9966863ea34f665ccd9d93e183204a82496304e79fd15c988985fcb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "changesOfModel (internal/modelChanges.ts) builds one half of a UNION ALL: the changed values of the imports only the model's tables hold, from importDraft, importChangeRow and importBatchRow in a fixed join order. readsOf (internal/importReads.ts) defines all the import store's shared reads, and its read of changed values calls changesOfModel for that half. The other half reads importChange and importBatch, whose columns hold plainly what the model keeps in JSON, and has its own statement of what was taken back. Both halves must answer the same columns, which is the likeness; caller and part."
+}
