@@ -31,7 +31,9 @@ import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Queue from "effect/Queue"
@@ -64,6 +66,9 @@ import { pageMemberHeader } from "@inventory/access-contract/Access.contract"
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
+import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
+import { Organization } from "@inventory/access-domain/Organization/Organization.aggregate"
+import { Founded } from "@inventory/access-domain/Organization/Organization.state"
 import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
 import * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -153,6 +158,8 @@ const filesUnder = Effect.fnUntraced(function* (
 // What was under the runtime's folder before this run: only what the run adds is removed after it.
 const before = beforeAll(filesUnder(runtimeData))
 const seedEmail = "priya@example-works.test"
+/** What a seeded organization's own record holds: the founding with its first admin, then the two people added. */
+const seededEvents = 3
 // The disposable stack starts without the persistent local fixture. Exercise the same operator
 // founding and two admin sign-ins as a rehearsal before any test opens the site as a member.
 const stack = beforeAll(
@@ -161,14 +168,38 @@ const stack = beforeAll(
     const url = String(outputs.url)
     const { password } = yield* testAccountsAt(url)
     const operator = yield* SeedOperator.decodeEffect({ email: seedEmail, password })
-    yield* seedPeople({ site: { origin: url, access: O.none() }, operator, adminPassword: operator.password })
-    // Share four sessions across the suite. Only the two tests that sign out need their own.
-    // With the operator and both founding admins that makes nine email sign-ins, under the limit of ten.
-    const dana = yield* signInAs(url, O.some("dana@example-works.test"))
-    const elena = yield* signInAs(url, O.some("elena@sample-supply.test"))
-    const priya = yield* signInAs(url, O.some(seedEmail))
+    /** One run of the seed, with the sessions it opened: the operator's, then each founding admin's. */
+    const seeding = Effect.gen(function* () {
+      const opened = MutableRef.make(A.empty<string>())
+      const keepingSignIns = HttpClient.tap((response) =>
+        Effect.sync(() =>
+          response.status === 200 && Str.endsWith(emailSignInPath)(response.request.url)
+            ? MutableRef.update(opened, A.appendAll(O.toArray(sessionCookieOf(response.headers))))
+            : opened
+        )
+      )
+      yield* seedPeople({ site: { origin: url, access: O.none() }, operator, adminPassword: operator.password }).pipe(
+        Effect.updateService(HttpClient.HttpClient, keepingSignIns)
+      )
+      const cookies = MutableRef.get(opened)
+      deepStrictEqual(cookies.length, 3)
+      const priya = yield* Effect.fromOption(A.get(cookies, 0))
+      const dana = yield* Effect.fromOption(A.get(cookies, 1))
+      const elena = yield* Effect.fromOption(A.get(cookies, 2))
+      return { priya, dana, elena }
+    })
+    const first = yield* seeding
+    const once = yield* Effect.forEach([first.dana, first.elena], (cookie) => seededOf({ url, cookie }), {
+      concurrency: 2
+    })
+    const { priya, dana, elena } = yield* seeding
+    const twice = yield* Effect.forEach([dana, elena], (cookie) => seededOf({ url, cookie }), {
+      concurrency: 2
+    })
+    // Share four sessions across the suite: the second seeding's three and Marcus's. Only the two tests that sign out
+    // need their own. With the first seeding's three that makes nine email sign-ins, under the limit of ten.
     const marcus = yield* signInAs(url, O.some("marcus@example-works.test"))
-    return { url, dana, elena, priya, marcus }
+    return { url, dana, elena, priya, marcus, seededRuns: { once, twice } }
   }),
   { timeout: 240_000 }
 )
@@ -252,6 +283,12 @@ const testAccountsAt = (url: string) =>
     Effect.map((offer) => offer.features.testAccounts)
   )
 
+const emailSignInPath = "/api/auth/sign-in/email"
+
+/** The session cookie an answered sign-in set, as the `cookie` header sends it back. */
+const sessionCookieOf = (headers: Headers.Headers): O.Option<string> =>
+  Headers.get(headers, "set-cookie").pipe(O.flatMap((header) => A.head(Str.split(";")(header))))
+
 /**
  * A test account signed in on the site over HTTP, as the sign-in page does: the first the page offers, or the one with
  * `email`; the `cookie` header the browser sends back from then on.
@@ -294,7 +331,7 @@ const signInAs: {
       Effect.fromOption
     )
     const signedIn = yield* http.execute(
-      HttpClientRequest.post(`${url}/api/auth/sign-in/email`).pipe(
+      HttpClientRequest.post(`${url}${emailSignInPath}`).pipe(
         HttpClientRequest.setHeader("origin", url),
         HttpClientRequest.bodyJsonUnsafe({ email: account.email, password })
       )
@@ -308,8 +345,7 @@ const signInAs: {
       )
       return yield* CommandFailed.make({ message: `Stack sign-in failed (HTTP ${signedIn.status}). ${refusal}` })
     }
-    return yield* Headers.get(signedIn.headers, "set-cookie").pipe(
-      O.flatMap((header) => A.head(Str.split(";")(header))),
+    return yield* sessionCookieOf(signedIn.headers).pipe(
       Effect.fromOption,
       Effect.mapError(() => CommandFailed.make({ message: "Stack sign-in returned HTTP 200 without a cookie." }))
     )
@@ -355,6 +391,42 @@ const modelWorkerUrl = Effect.gen(function* () {
   const served = yield* ServedAt.decodeUnknownEffect(persisted)
   return Str.replace(/\/$/, "")(served.attr.url)
 })
+
+/**
+ * What the seed left of the organization `cookie`'s admin acts for: its record on the model's Worker, its people and
+ * its activity, each read once the seed's last event is in it.
+ */
+const seededOf = ({ url, cookie }: { readonly url: string; readonly cookie: string }) =>
+  Effect.all(
+    {
+      admin: memberOf(url, cookie),
+      server: Effect.flatMap(modelWorkerUrl, (model) =>
+        AccessServerApi.clientHttp(`${model}${HostedModel.serverPath("access")}`)
+      ),
+      throughSite: AccessMemberApi.clientHttp(`${url}/api/model/access/member`)
+    },
+    { concurrency: 1 }
+  ).pipe(
+    Effect.flatMap(({ admin, server, throughSite }) => {
+      const headers = { origin: url, cookie, [pageMemberHeader]: `${admin.id}/${admin.organizationId}` }
+      const stream = Aggregate.streamOf(Organization.ref(admin.organizationId))
+      const atLeast = { stream, version: seededEvents }
+      return Effect.all(
+        {
+          organizationId: Effect.succeed(admin.organizationId),
+          record: server.OrganizationRecord.snapshot(admin.organizationId, { atLeast }),
+          // Every join, role change and removal is counted here, so a fourth event would be anything the seed added.
+          further: server.OrganizationRecord.snapshot(admin.organizationId, {
+            atLeast: { stream, version: seededEvents + 1 }
+          }).pipe(Effect.timeoutOption("3 seconds")),
+          people: throughSite.People({}, { headers, atLeast }),
+          lines: throughSite.AuditTrail({ reader: O.none() }, { headers, atLeast })
+        },
+        { concurrency: 1 }
+      )
+    }),
+    Effect.scoped
+  )
 
 /**
  * A WebSocket that sends `cookie` with its upgrade, as a browser sends the site's cookie with every request to its
@@ -436,6 +508,41 @@ const comparable = <A, E, R>(call: Effect.Effect<A, E, R>) =>
 /** What a call was refused with, or what it answered, as a value a test compares. */
 const answerOf = <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<E | { readonly accepted: A }, never, R> =>
   Effect.match(call, { onFailure: (refusal) => refusal, onSuccess: (answer) => ({ accepted: answer }) })
+
+test(
+  "the seed run a second time records no event and leaves the same people and activity",
+  Effect.gen(function* () {
+    const { seededRuns } = yield* stack
+    const { once, twice } = seededRuns
+    // What the first run wrote, so that two empty answers cannot agree.
+    deepStrictEqual(
+      A.map(once, ({ organizationId, record, further, people }) => ({
+        organizationId: `${organizationId}`,
+        state: record.state,
+        furtherEvent: O.isSome(further),
+        people: A.sort(
+          A.map(people, (person) => `${person.memberId} ${person.role}`),
+          Order.String
+        )
+      })),
+      [
+        {
+          organizationId: "org_prairie",
+          state: Founded.make({ admins: 1 }),
+          furtherEvent: false,
+          people: ["mem_dana admin", "mem_marcus editor", "mem_priya viewer"]
+        },
+        {
+          organizationId: "org_northline",
+          state: Founded.make({ admins: 1 }),
+          furtherEvent: false,
+          people: ["mem_dana_northline viewer", "mem_elena admin", "mem_tom editor"]
+        }
+      ]
+    )
+    deepStrictEqual(twice, once)
+  })
+)
 
 test(
   "a test account signs in over HTTP, imports items_clean.csv and reads 25 items back; the secret is in no file",
