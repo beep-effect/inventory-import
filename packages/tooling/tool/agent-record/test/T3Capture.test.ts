@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -35,6 +36,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { sessionErasePlan } from "../src/Erase.rules.ts"
 import { rebuild } from "../src/Rebuild.task.ts"
 import { repositorySessions } from "../src/RepositorySessions.task.ts"
+import { unpackSegment } from "../src/SegmentBytes.rules.ts"
 import { T3Page } from "../src/T3Capture.schema.ts"
 import { makeT3CodeReader } from "../src/T3CodeReader.service.ts"
 import { databaseFixture } from "./support/Database.fixture.ts"
@@ -111,7 +113,14 @@ layer(services)("T3 Code capture", (it) => {
         .pipe(Effect.flatMap(Manifest.FromJson.decodeEffect))
       const pages = yield* Effect.forEach(
         manifest.segments,
-        (segment) => fs.readFileString(path.join(first.run, "segments", `${segment.sha256}.seg`)),
+        (segment) =>
+          fs
+            .readFile(path.join(first.run, "segments", `${segment.sha256}.seg`))
+            .pipe(
+              Effect.map((stored) =>
+                new TextDecoder().decode(O.getOrThrow(unpackSegment({ stored, size: segment.size })))
+              )
+            ),
         { concurrency: 1 }
       )
       const decoded = yield* Effect.forEach(pages, (page) => T3Page.decodeEffect(page), { concurrency: 1 })

@@ -18,7 +18,8 @@ import { Memory } from "@alchemy.run/better-auth/Memory"
 import { BetterAuth, loopbackIssuer } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings, PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 
-import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authRules } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
@@ -77,7 +78,7 @@ it.effect(
     })
     const mounted = McpRoute.pipe(
       Layer.provide(auth),
-      Layer.provide(accessMemory({ accounts: [], memberships: [] })),
+      Layer.provide(MemberDirectory.memory.pipe(Layer.provide(AccessMemoryRef.seeded()))),
       Layer.provide(items)
     )
     yield* Effect.acquireUseRelease(

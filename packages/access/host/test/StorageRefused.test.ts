@@ -37,7 +37,7 @@ import { DefinedRole } from "@inventory/access-contract/People/values/DefinedRol
 import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import { TeamId } from "@inventory/access-contract/People/values/Team.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
 import {
@@ -301,7 +301,9 @@ const ProbeLive = HttpApiBuilder.group(ProbeApi, "probe", (handlers) =>
   )
 )
 
-const twins = accessMemory({ accounts: [danaAccount], memberships: [danaMembership] })
+const twins = MemberDirectory.memory.pipe(
+  Layer.provide(AccessMemoryRef.seeded({ accounts: [danaAccount], memberships: [danaMembership] }))
+)
 
 layer(
   Layer.mergeAll(

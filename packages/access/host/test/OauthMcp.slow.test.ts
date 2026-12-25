@@ -38,13 +38,8 @@ import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import {
-  AccessMemoryRef,
-  AccessMemoryState,
-  MemoryMembership,
-  accessMemory
-} from "@inventory/access-domain/Access.memory"
-import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { AccessMemoryRef, AccessMemoryState, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
@@ -303,13 +298,17 @@ const list: McpItemSourceShape["list"] = Effect.fn("McpItemSource.list")((organi
 )
 
 const ports = Layer.mergeAll(
-  accessMemory({
-    accounts: [{ userId: ana.id, name: "Ana", email: ana.email }],
-    memberships: [
-      membership({ id: "mem_a", organizationId: "org_a", organizationName: "A" }),
-      membership({ id: "mem_b", organizationId: "org_b", organizationName: "B" })
-    ]
-  }),
+  MemberDirectory.memory.pipe(
+    Layer.provideMerge(
+      AccessMemoryRef.seeded({
+        accounts: [{ userId: ana.id, name: "Ana", email: ana.email }],
+        memberships: [
+          membership({ id: "mem_a", organizationId: "org_a", organizationName: "A" }),
+          membership({ id: "mem_b", organizationId: "org_b", organizationName: "B" })
+        ]
+      })
+    )
+  ),
   Layer.succeed(McpItemSource, McpItemSource.of({ list }))
 )
 

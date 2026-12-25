@@ -34,8 +34,8 @@ import {
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { accessMemory } from "@inventory/access-domain/Access.memory"
-import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
+import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
@@ -355,13 +355,17 @@ const list: McpItemSourceShape["list"] = Effect.fn("McpItemSource.list")((organi
 )
 
 const ports = Layer.mergeAll(
-  accessMemory({
-    accounts: [{ userId: ana.id, name: "Ana", email: ana.email }],
-    memberships: [
-      membership({ id: "mem_prairie", organizationId: prairie, organizationName: "Prairie" }),
-      membership({ id: "mem_northline", organizationId: northline, organizationName: "Northline" })
-    ]
-  }),
+  MemberDirectory.memory.pipe(
+    Layer.provide(
+      AccessMemoryRef.seeded({
+        accounts: [{ userId: ana.id, name: "Ana", email: ana.email }],
+        memberships: [
+          membership({ id: "mem_prairie", organizationId: prairie, organizationName: "Prairie" }),
+          membership({ id: "mem_northline", organizationId: northline, organizationName: "Northline" })
+        ]
+      })
+    )
+  ),
   Layer.succeed(McpItemSource, McpItemSource.of({ list }))
 )
 
