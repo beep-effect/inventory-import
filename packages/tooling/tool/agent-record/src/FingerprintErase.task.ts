@@ -5,8 +5,8 @@
  */
 
 import * as A from "effect/Array"
-import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
@@ -37,8 +37,6 @@ interface Range {
   readonly source: string
   readonly from: number
   readonly to: number
-  /** How many bytes the range holds after redaction; a placeholder is rarely as long as the secret it replaced. */
-  readonly size: number
   readonly object: LocalEvidence
 }
 const byOffset = Order.mapInput(Num.Order, (range: Range) => range.from)
@@ -46,16 +44,6 @@ const incomplete = (key: string) =>
   RebuildStopped.make({
     reason: `A capture range is missing or ambiguous at ${key}. Its boundary could not be scanned. No erase started.`
   })
-
-/** An object's bytes as they were captured: a segment out of its frame, any other object as it is stored. */
-const captured = Effect.fn("erase.captured")(function* (
-  object: LocalEvidence
-): Effect.fn.Return<Uint8Array, PlatformError.PlatformError | RebuildStopped, FileSystem.FileSystem> {
-  const fs = yield* FileSystem.FileSystem
-  const stored = yield* fs.readFile(object.path)
-  if (!Str.endsWith(object.key, ".seg")) return stored
-  return yield* Effect.fromOption(unpackSegment(stored), () => incomplete(object.key))
-})
 
 /**
  * Include every physical replica of a matching range without joining different snapshots, people or files.
@@ -71,19 +59,7 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
   FileSystem.FileSystem | Digest.Digest
 > {
   const { snapshot, target } = input
-  const standalone = yield* Stream.runFoldEffect(
-    Stream.fromIterable(HashMap.values(snapshot.objects), { chunkSize: 1 }),
-    HashSet.empty<string>,
-    Effect.fnUntraced(function* (matched, object): Effect.fn.Return<
-      HashSet.HashSet<string>,
-      PlatformError.PlatformError | RebuildStopped,
-      Digest.Digest | FileSystem.FileSystem
-    > {
-      const bytes = yield* captured(object)
-      const matches = yield* scanChunks({ target, chunks: [{ bytes, key: object.key }] })
-      return HashSet.union(matched, matches)
-    })
-  )
+  const fs = yield* FileSystem.FileSystem
   const segments = Iterable.flatMap(snapshot.captures, ({ sender, run, manifest }) => {
     const prefix = `evidence/${sender.person}/${sender.machine}/${run}`
     return Iterable.map(manifest.segments, (segment, index) => ({
@@ -94,7 +70,32 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
       key: `${prefix}/segments/${segment.sha256}.seg`
     }))
   })
-  const referenced = HashSet.fromIterable(Iterable.map(segments, ({ key }) => key))
+  const sizes = HashMap.fromIterable(Iterable.map(segments, ({ key, segment }) => [key, segment.size] as const))
+  /**
+   * An object's bytes as they were captured. A segment that no manifest names, or that does not open to the size its
+   * manifest says, could hide the secret: it stops the erase.
+   */
+  const captured = Effect.fnUntraced(function* (
+    object: LocalEvidence
+  ): Effect.fn.Return<Uint8Array, PlatformError.PlatformError | RebuildStopped> {
+    const stored = yield* fs.readFile(object.path)
+    if (!Str.endsWith(object.key, ".seg")) return stored
+    const opened = HashMap.get(sizes, object.key).pipe(O.flatMap((size) => unpackSegment({ stored, size })))
+    return yield* Effect.fromOption(opened, () => incomplete(object.key))
+  })
+  const standalone = yield* Stream.runFoldEffect(
+    Stream.fromIterable(HashMap.values(snapshot.objects), { chunkSize: 1 }),
+    HashSet.empty<string>,
+    Effect.fnUntraced(function* (matched, object): Effect.fn.Return<
+      HashSet.HashSet<string>,
+      PlatformError.PlatformError | RebuildStopped,
+      Digest.Digest
+    > {
+      const bytes = yield* captured(object)
+      const matches = yield* scanChunks({ target, chunks: [{ bytes, key: object.key }] })
+      return HashSet.union(matched, matches)
+    })
+  )
   const ranges = yield* Stream.fromIterable(segments, { chunkSize: 1 }).pipe(
     Stream.mapEffect(
       Effect.fnUntraced(function* ({
@@ -129,7 +130,6 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
           source,
           from: segment.cursor.from,
           to: segment.cursor.to,
-          size: Number(ByteSize.toBigInt(segment.size)),
           object: object.value
         })
       })
@@ -137,18 +137,15 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
     Stream.filterMap(Filter.fromPredicateOption((range) => range)),
     Stream.runCollect
   )
-  for (const object of HashMap.values(snapshot.objects)) {
-    if (Str.endsWith(object.key, ".seg") && !HashSet.has(referenced, object.key)) return yield* incomplete(object.key)
-  }
   const joined = yield* Effect.reduce(
     R.values(A.groupBy(ranges, (range) => range.source)),
     HashSet.empty<string>,
     Effect.fnUntraced(function* (joined, group): Effect.fn.Return<
       HashSet.HashSet<string>,
       PlatformError.PlatformError | RebuildStopped,
-      Digest.Digest | FileSystem.FileSystem
+      Digest.Digest
     > {
-      const aliases = A.groupBy(group, (range): string => `${range.from}:${range.to}:${range.object.digest}`)
+      const aliases = A.groupBy(group, (range): string => `${range.from}:${range.to}`)
       const ordered = A.sort(
         R.collect(aliases, (_, group) => A.headNonEmpty(group)),
         byOffset
@@ -167,12 +164,18 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
             readonly joined: HashSet.HashSet<string>
           },
           PlatformError.PlatformError | RebuildStopped,
-          Digest.Digest | FileSystem.FileSystem
+          Digest.Digest
         > {
           if (range.from !== to || range.to < range.from) return yield* incomplete(range.object.key)
           const bytes = yield* captured(range.object)
-          if (bytes.length !== range.size) return yield* incomplete(range.object.key)
-          const key = `${range.from}:${range.to}:${range.object.digest}`
+          const key = `${range.from}:${range.to}`
+          // The same text may be stored under two hashes. Two different texts for one range are ambiguous.
+          const copies = R.get(aliases, key).pipe(O.getOrElse(() => [range]))
+          for (const { object } of A.dedupeWith(copies, (one, other) => one.object.digest === other.object.digest)) {
+            if (object.digest === range.object.digest) continue
+            const copy = yield* captured(object)
+            if (!Eq.equals(copy, bytes)) return yield* incomplete(object.key)
+          }
           // A crossing window needs at most length-1 new bytes and length-1 earlier bytes.
           const boundary = yield* scanChunks({
             target,

@@ -10,16 +10,26 @@ import { assertEquals, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
-import { KnownText } from "@beep/agent-record-model/Common"
-import { Segment } from "@beep/agent-record-model/Evidence"
+import { KnownText, MachineName, Sha256, Writer } from "@beep/agent-record-model/Common"
+import { Manifest, Segment } from "@beep/agent-record-model/Evidence"
 import { WitnessRow, WitnessTable } from "@beep/agent-record-model/Witness"
+import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
 import { parseTranscript } from "@beep/agent-record/ClaudeWitness"
 import { UnknownValue } from "@beep/schema/Wire"
+
+import { rebuild } from "../src/Rebuild.task.ts"
+import { packSegment } from "../src/SegmentBytes.rules.ts"
 
 type Needs = Digest.Digest
 type Fails = S.SchemaError
@@ -61,6 +71,47 @@ const part = Effect.fnUntraced(function* (input: {
 })
 const services = Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)
 layer(services)("Witness rebuild", (it) => {
+  it.effect(
+    "reads a range once when it was stored plain and again compressed, and still knows the session on another machine",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Fails | PlatformError.PlatformError | RebuildStopped,
+      Needs | FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const digest = yield* Digest.Digest
+      const data = yield* fs.makeTempDirectoryScoped()
+      const { segment, bytes } = yield* part({ file: "sample.jsonl", text: `${lines[0]}\n`, from: 0 })
+      const store = Effect.fnUntraced(function* (input: {
+        readonly run: string
+        readonly machine: string
+        readonly stored: Uint8Array
+      }): Effect.fn.Return<void, Fails | PlatformError.PlatformError> {
+        const folder = path.join(data, "outbox", input.run)
+        const hex = yield* digest.digestHex(Digest.sha256, input.stored)
+        const owner = Writer.make(Struct.assign(segment.writer, { machine: MachineName.make(input.machine) }))
+        const manifest = yield* Manifest.FromJson.encodeEffect(
+          Manifest.make({
+            writer: owner,
+            createdAt: segment.capturedAt,
+            segments: [Segment.make(Struct.assign(segment, { writer: owner, sha256: Sha256.make(hex) }))],
+            redactions: []
+          })
+        )
+        yield* fs.makeDirectory(path.join(folder, "segments"), { recursive: true })
+        yield* fs.writeFile(path.join(folder, "segments", `${hex}.seg`), input.stored)
+        yield* fs.writeFileString(path.join(folder, "manifest.json"), manifest)
+      })
+      yield* store({ run: "2031-01-01T00-00-00-000Z-000001", machine: "sample", stored: bytes })
+      yield* store({ run: "2031-01-01T00-00-00-000Z-000002", machine: "sample", stored: packSegment(bytes) })
+      yield* store({ run: "2031-01-01T00-00-00-000Z-000003", machine: "other", stored: packSegment(bytes) })
+      const said = yield* rebuild({ data })
+      assertTrue(Str.includes("Read 2 sessions (session 2, turn 2,")(said))
+      assertTrue(Str.includes("with 0 unread rows. Wrote 1 claims;")(said))
+    })
+  )
+
   it.effect(
     "counts completed briefing reads and marks partial call evidence unread",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {

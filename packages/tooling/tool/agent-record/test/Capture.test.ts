@@ -7,11 +7,15 @@
  * @packageDocumentation
  */
 
+import * as NodeZlib from "node:zlib"
+
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertEquals, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -24,7 +28,8 @@ import * as Digest from "effect/crypto/Digest"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { GitHubLogin, MachineName, RepositoryName } from "@beep/agent-record-model/Common"
-import { Coverage, Manifest, Receipt } from "@beep/agent-record-model/Evidence"
+import type { Segment } from "@beep/agent-record-model/Evidence"
+import { Coverage, Cursor, Manifest, Receipt } from "@beep/agent-record-model/Evidence"
 import { Redactor } from "@beep/agent-record-model/Redactor"
 import { SourceReader } from "@beep/agent-record-model/SourceReader"
 import type { OutboxUnwritable } from "@beep/agent-record/AgentRecordTool"
@@ -226,7 +231,7 @@ layer(services)("agents capture", (it) => {
   )
 
   it.effect(
-    "keeps a session with a planted secret, the secret replaced in its segment and counted in the manifest",
+    "keeps a session with a planted secret replaced and counted, compressed, named by its hash, with the size it kept",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
@@ -239,15 +244,32 @@ layer(services)("agents capture", (it) => {
       yield* fs.writeFileString(transcript, `${first}{"type":"tool_result","content":"${key} ${machine}"}\n`)
       const summary = yield* run({ ...where, machineSecrets: [machine] })
       const manifest = yield* manifestOf(summary)
+      const digest = yield* Digest.Digest
       const kept = yield* Effect.forEach(
         manifest.segments,
-        (segment) =>
-          fs
-            .readFile(path.join(summary.run, "segments", `${segment.sha256}.seg`))
-            .pipe(Effect.map((stored) => new TextDecoder().decode(O.getOrThrow(unpackSegment(stored))))),
+        Effect.fnUntraced(function* (segment): Effect.fn.Return<
+          { readonly segment: Segment; readonly text: string },
+          Fails
+        > {
+          const stored = yield* fs.readFile(path.join(summary.run, "segments", `${segment.sha256}.seg`))
+          const hash = yield* digest.digestHex(Digest.sha256, stored)
+          assertEquals(hash, segment.sha256)
+          // Opened by zstd itself: bytes stored plain would not open.
+          const opened = new Uint8Array(NodeZlib.zstdDecompressSync(stored))
+          assertSome(unpackSegment({ stored, size: segment.size }).pipe(O.map(Eq.equals(opened))), true)
+          return { segment, text: new TextDecoder().decode(opened) }
+        }),
         { concurrency: 1 }
       )
-      assertTrue(A.every(kept, (text) => !Str.includes(key)(text) && !Str.includes(machine)(text)))
+      assertTrue(A.every(kept, ({ text }) => !Str.includes(key)(text) && !Str.includes(machine)(text)))
+      // The planted secrets left placeholders of another length, so the range read is not the size kept.
+      const shortened = A.filter(
+        kept,
+        ({ segment }) =>
+          Cursor.guards.Bytes(segment.cursor) &&
+          !Eq.equals(segment.size, ByteSize.bytes(segment.cursor.to - segment.cursor.from))
+      )
+      expect(A.map(shortened, ({ segment }) => segment.file)).toStrictEqual(["s1.jsonl"])
       expect(
         A.sort(
           A.map(manifest.redactions, (one) => `${one.kind}:${one.count}`),

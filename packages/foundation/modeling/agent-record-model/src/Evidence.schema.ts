@@ -301,7 +301,9 @@ export class Segment extends S.Opaque<Segment, { readonly brand: unique symbol }
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The file, relative to the source's root" })),
     cursor: Cursor.pipe(S.annotateKey({ description: "Which part of the file" })),
     sha256: Sha256.pipe(
-      S.annotateKey({ description: "The hash of the bytes as stored: after redaction, and compressed" })
+      S.annotateKey({
+        description: "The hash of the bytes as stored: after redaction, compressed unless captured before that"
+      })
     ),
     size: S.ByteSizeFromNumber.pipe(
       S.annotateKey({ description: "How many bytes were kept after redaction, before compression" })

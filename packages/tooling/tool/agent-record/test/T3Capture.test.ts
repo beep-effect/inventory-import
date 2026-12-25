@@ -116,7 +116,11 @@ layer(services)("T3 Code capture", (it) => {
         (segment) =>
           fs
             .readFile(path.join(first.run, "segments", `${segment.sha256}.seg`))
-            .pipe(Effect.map((stored) => new TextDecoder().decode(O.getOrThrow(unpackSegment(stored))))),
+            .pipe(
+              Effect.map((stored) =>
+                new TextDecoder().decode(O.getOrThrow(unpackSegment({ stored, size: segment.size })))
+              )
+            ),
         { concurrency: 1 }
       )
       const decoded = yield* Effect.forEach(pages, (page) => T3Page.decodeEffect(page), { concurrency: 1 })

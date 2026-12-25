@@ -103,7 +103,7 @@ layer(services)("Grok Build capture", (it) => {
         (segment) =>
           fs
             .readFile(path.join(first.run, "segments", `${segment.sha256}.seg`))
-            .pipe(Effect.map((stored) => ({ segment, bytes: unpackSegment(stored) }))),
+            .pipe(Effect.map((stored) => ({ segment, bytes: unpackSegment({ stored, size: segment.size }) }))),
         { concurrency: 1 }
       )
       const contents = A.map(loaded, (part) => new TextDecoder().decode(O.getOrThrow(part.bytes)))
