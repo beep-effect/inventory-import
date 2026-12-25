@@ -16,6 +16,7 @@ import { Allowance } from "./Allowance/Allowance.aggregate.ts"
 import { AllowanceDays, DaysToClose } from "./Allowance/AllowanceDays.view.ts"
 import { AllowanceToday } from "./Allowance/AllowanceToday.view.ts"
 import { ForgetAllowance } from "./Allowance/ForgetAllowance.rewrite.ts"
+import { UsageRecords } from "./Allowance/UsageRecords.view.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -32,7 +33,7 @@ export class Usage extends Domain.Model(
   {
     aggregates: [Allowance],
     rewrites: [ForgetAllowance],
-    views: [AllowanceToday, AllowanceDays, DaysToClose],
+    views: [UsageRecords, AllowanceToday, AllowanceDays, DaysToClose],
     sometimes: {
       ACallCanBeTaken: (all) => A.some(all.Allowance, (allowance) => A.isReadonlyArrayNonEmpty(allowance.events))
     }

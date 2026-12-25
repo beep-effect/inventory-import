@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:876178f78e5758f3ab51e9a53ffe5de4f320eeb4607b4c3db1485ff7f6e73cd7",
+  "review_key": "similar-code:review:v1:ffa0d950637556e66a0abc5e6ba7709ed2fc706802055505f26dcf017b833c46",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "beginAt records departure after slug verification and exclusion of active writers, preserving an existing departure on retry. admission grants per-stream writer tickets only while departure is absent and renews the same ticket after a lost reply. The two inserts guard opposite sides of the race."
+}

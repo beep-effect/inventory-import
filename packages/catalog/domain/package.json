@@ -23,6 +23,7 @@
     "./*.memory": "./src/*.memory.ts",
     "./*.metrics": "./src/*.metrics.ts",
     "./*.middleware": "./src/*.middleware.ts",
+    "./*.rewrite": "./src/*.rewrite.ts",
     "./*.model": "./src/*.model.ts",
     "./*.port": "./src/*.port.ts",
     "./*.ports": "./src/*.ports.ts",

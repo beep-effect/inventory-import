@@ -9,6 +9,7 @@
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -16,6 +17,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Headers from "effect/http/Headers"
 import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -23,7 +25,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
 import type { D1Database } from "@cloudflare/workers-types"
 
-import type { BetterAuthLayerOptions } from "@beep/better-auth/BetterAuth"
+import type { BetterAuthLayerOptions, BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
 import * as Span from "@beep/observability/Span"
@@ -46,6 +48,7 @@ import type { WorkspaceLinks } from "./WorkspaceLinks.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
 import { offlineHandler } from "./internal/offlineAccess.ts"
 import { profileVerification } from "./internal/profileVerification.ts"
+import { protectOrganizationWrites } from "./internal/protectOrganizationWrites.ts"
 
 /**
  * The site's own address when it is a local HTTPS site (a `*.localhost` origin, as `bun run dev` serves it), which
@@ -157,7 +160,18 @@ export const signIn = (options: {
           ]
         })
         return options.configureReference(composed)
-      }).pipe(Layer.provide(authDatabaseOver(Effect.succeed(options.database))))
+      }).pipe(
+        Layer.provide(authDatabaseOver(Effect.succeed(options.database))),
+        Layer.flatMap((context) => {
+          const auth = Context.get(context, BetterAuth)
+          const handle: BetterAuthShape["handle"] = protectOrganizationWrites({
+            handle: auth.handle,
+            session: auth.session,
+            database: options.database
+          })
+          return context.pipe(Context.add(BetterAuth, Struct.assign(auth, { handle })), Layer.succeedContext)
+        })
+      )
     })
   )
 

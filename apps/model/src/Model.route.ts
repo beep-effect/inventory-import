@@ -54,6 +54,8 @@ export type HostedApis = R.ReadonlyRecord<HostedModel, ServedApis> & {
   >
   readonly usernameServer: ApiServer
   readonly accessAdmin: ApiServer
+  readonly history?: HostedApis["demoFounding"]
+  readonly departure?: HostedApis["demoFounding"]
   readonly demoFounding: Effect.Effect<
     HttpServerResponse.HttpServerResponse,
     never,
@@ -83,11 +85,19 @@ export const accessServerPath = HostedModel.serverPath(HostedModel.Enum.access)
  */
 export const accessAdminPath = "/access/admin"
 
+/** The operator's confirmed request, carried only by the site. @category constants */
+export const departurePath = "/access/admin/departure"
+
+/** Private history reads use the active organization of the signed-in admin. @category constants */
+export const historyPath = "/catalog/server/history"
+
 /** Private routes have exact paths. A member request can never select the administrative or founding operation. */
 const privateApi = ({ hosted, at }: { readonly hosted: HostedApis; readonly at: (path: string) => boolean }) => {
   if (at(assistantPath)) return O.some(hosted.assistant)
   if (at(usernameServerPath)) return O.some(hosted.usernameServer.fetch)
   if (at(demoFoundingPath)) return O.some(hosted.demoFounding)
+  if (at(historyPath)) return O.fromUndefinedOr(hosted.history)
+  if (at(departurePath)) return O.fromUndefinedOr(hosted.departure)
   if (at(accessAdminPath)) return O.some(hosted.accessAdmin.fetch)
   return O.none()
 }

@@ -147,6 +147,34 @@ model Worker must appear as `noop` or `update`. When the workflow deploys, Alche
 identities again in the plan it applies. A staging D1 export covers database rows only.
 Moving the models requires a separate verified transfer.
 
+When hosting resumes, staging alone will keep each organization’s new import completions in private Git
+storage. Earlier imports stay in the app. A new take-back gets its own entry even if its original import
+predates this history. An ordinary import removal leaves these files available.
+
+To verify a result, sign in on staging as an admin of the organization and select it. Open
+`/api/model/catalog/history` on the same origin. Match the import ID and change number in the list, then
+open `/api/model/catalog/history?commit=<hash>` with that entry’s 40-character hash. Check the counts,
+the item versions written in file order or the take-back outcomes in walk order. A new completion can
+appear after the app shows the result. During a Git outage the workflow keeps retrying, at most an
+hour apart, until delivery succeeds or organization removal closes admission. The wait between attempts
+leaves the organization free to start a take-back, another import or removal. Switching organizations,
+losing admin access or using an impersonated session makes the file unavailable. The mirror token and
+the operator list grant no access to these files.
+
+Organization removal closes history reads and writes before starting the Git purge. Git releases the
+name before it finishes erasing storage. Removal uses the saved repository ID to check that the
+repository has no metadata and its storage prefix is empty. An organization without a repository skips
+this step.
+
+If the metadata check hits a storage error, the Git Worker waits 15 seconds and tries once more.
+If removal still reports unavailable storage, leave the repository idle for three minutes before
+repeating the same confirmed request. Rapid retries can keep the old repository instance in memory.
+The wait gives Cloudflare time to unload it. Only a successful check lets removal continue.
+
+Roll staging back only to a revision that supports organization removal and import history. Keep the model’s
+private `CATALOGUE` binding. Older revisions ignore it, leave pending history undelivered and cannot finish a
+removal or keep the organization closed to writes. Production requires separate review.
+
 The Git mirror also waits for hosting to resume. Before the first staging deployment, store a random 32-byte
 hex token in 1Password and put the same value in the staging environment secret `GIT_MIRROR_TOKEN`. Use it
 for the plan and deploy. Without a valid token the Git Worker has no public address and the mirror step fails.
@@ -233,6 +261,43 @@ the stack does not hold, until a person removes it. The secrets, the variables a
 retained, so dropping one removes it from GitHub, and a change of owner still sends the delete of the cache's two
 variables and its read token to the old address. The guard refuses that plan when it also replaces `[Repository]`. A
 plan narrowed to those three passes it.
+
+## Removing an organization
+
+On staging, `Standby` keeps a second PostgreSQL copy that the Workers cannot reach. Removal stops before
+changing either store. Deploy the `Postgres` phase and run the same command again.
+
+Apply the [organization records migration](../apps/inventory/migrations/20261224161652_organization_records/migration.sql)
+before the Workers that use it. Wait for the ownership views to catch up. With an operator bearer in
+`INVENTORY_OPERATOR_TOKEN`, use `bun run beep app admin remove-organization` with `--url`, `--organization`
+and `--slug`. Check the site and ID before typing the exact current slug. This permanently removes the
+organization, including its activity, scoped keys and private import history. Sign-in accounts stay.
+We keep the record of what operators did to people's accounts because it names no organization.
+
+The command requests each next page automatically. After an interruption, retry with the same ID and slug.
+Once removal starts, writes to that organization stay closed through retries. A live writer or another
+removal must finish first. A crashed removal's claim expires ten minutes after its last renewal.
+An interrupted write can delay the start of removal for up to an hour. People can still write meanwhile.
+If a decision is still settling, the reply can name the stream to investigate. Keep the ticket and retry
+after the model recovers.
+
+When sign-in resumes OAuth authorization during removal, it creates no consent but can leave a code
+in `verification` that a client can exchange for up to ten minutes with a valid session.
+That exchange or one already in progress when removal finishes can leave a token row that names the
+removed organization. The token grants no access because each use checks consent and membership again.
+The row goes away when the token expires or the account is deleted.
+
+An active membership or import notice holds a writer ticket through address lookup and sending.
+After closure a queued attempt finishes without reading an address or sending mail. The model cannot
+erase a stored policy delivery on demand. It can retain account, member and organization IDs, roles,
+import counts, row references, times and routing data until the queue processes it. See the
+[fields held by the two notice policies](../goals/alchemy-domain-uptake/history/2026-12-24-departure-and-history.md#stored-notices).
+Removal cannot recall a message the mail provider has already accepted.
+
+The final counts distinguish abandoned writes from historical addresses and personal keys whose owners
+could not be identified. The latter two counts cover the stores searched, since those records cannot
+be attributed to one organization. They remain in storage. If a final response was lost, the command
+can report that removal already finished without repeating those counts.
 
 ## Who may open a preview
 

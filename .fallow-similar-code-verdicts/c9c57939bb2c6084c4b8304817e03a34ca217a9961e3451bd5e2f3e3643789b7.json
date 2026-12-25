@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c9c57939bb2c6084c4b8304817e03a34ca217a9961e3451bd5e2f3e3643789b7",
+  "review_key": "similar-code:review:v1:846113289a106e535fcc2a34aac9e8b8bc0bc1cfdc28090b2f9b39ca6ad6eda8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "judging always returns the same member and fixes the verdict at the epoch for expiry tests. sessionsForMembers refuses missing or unknown member headers and reads the current clock. Refreshing the verdict in judging would change when the test session expires."
+}

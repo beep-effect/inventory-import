@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -22,9 +23,12 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestClock from "effect/testing/TestClock"
+import * as DurableClock from "effect/workflow/DurableClock"
 
 import * as Domain from "@alchemy.run/domain"
 import * as InMemory from "@alchemy.run/domain/InMemory"
+import type { StoryFailure } from "@alchemy.run/domain/Story"
+import { Story } from "@alchemy.run/domain/Story"
 
 import * as English from "@beep/locale/English"
 
@@ -44,6 +48,7 @@ import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/Confir
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
+import { CatalogueHistory } from "@inventory/catalog-domain/Import/CatalogueHistory.external"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -54,6 +59,12 @@ import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/Import
 import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
+import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
+import {
+  CatalogueEntry,
+  CatalogueKey,
+  CatalogueResult
+} from "@inventory/catalog-domain/Import/values/CatalogueEntry.value"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { ItemWriteSkip } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
@@ -64,11 +75,13 @@ import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
 import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Activity } from "@inventory/kernel/Activity"
 import type { CurrentActor as KernelCurrentActor } from "@inventory/kernel/Actor"
 import { ActivityId } from "@inventory/kernel/Ids"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { OrganizationId } from "@inventory/kernel/Ids"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CreateItems, CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
@@ -85,6 +98,116 @@ class CreateItemsModel extends Domain.Model("CreateItemsModel", {
   sagas: [CreateItems],
   policies: [WriteOnConfirm]
 }) {}
+
+it.effect(
+  "a completed import retries beyond 400 seconds, stops on closure and never backfills an old press",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
+    const organizationId = OrganizationId.make("org_prairie")
+    const importId = ImportId.make("00000000-0000-4000-8000-000000000018")
+    const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000019")
+    const ref = Import.ref(importId)
+    const by = "ana"
+    const rows = A.filter(
+      confirmPlan({ draft: importId, review: unstocked, authors: {} }).rows,
+      PlannedRow.guards.NotImported
+    )
+    expect(rows).toHaveLength(1)
+    const counts = { created: 0, updated: 0, already: 0, notImported: 1 }
+    const entry = CatalogueEntry.make({
+      key: CatalogueKey.make({ organizationId, importId, change: 1 }),
+      result: CatalogueResult.cases.ImportIn.make(counts),
+      actions: []
+    })
+    const plans = ConfirmPlanStoreMemory.pipe(
+      Layer.tap((context) =>
+        Context.get(context, ConfirmPlanStore)
+          .stage({
+            organizationId,
+            plan: StagedConfirmPlan.make({
+              commandId: confirmId,
+              seen: 0,
+              planAt: 0,
+              shown: "reviewed",
+              digest: "reviewed",
+              replacements: [],
+              plan: ConfirmPlan.make({ draft: importId, rows })
+            })
+          })
+          .pipe(Effect.orDie)
+      )
+    )
+    const story = Story.make(CreateItemsModel, {
+      layer: Layer.mergeAll(CreateItemsLive, ItemRowsLive, WriteOnConfirmLive).pipe(
+        Layer.provide(Layer.merge(plans, itemRowsMemory))
+      ),
+      stub: [CatalogueHistory]
+    })
+    const staged = ImportStaged.Event.make({
+      organizationId,
+      fileName: "confirm.csv",
+      rows: 1,
+      columns: "by heading",
+      by
+    })
+    const confirmed = ImportConfirmed.Event.make({ change: 1, plan: confirmId, by, ...counts })
+    const written = ItemsWritten.Event.make({ plan: confirmId, created: 0, updated: 0, skipped: [] })
+    const key = `${organizationId}/${confirmId}`
+    const completed = Story.saga(CreateItems, key, ItemStatus.Completed({ result: { ...counts, skipped: [] } }))
+    // Starting a fresh workflow for events recorded before the binding existed must make no call.
+    yield* story(
+      Story.given(ref, staged, confirmed, written),
+      Story.start(CreateItems, key, { importId, organizationId, confirmId, by }),
+      Story.then(ref),
+      completed
+    )
+    const start = [
+      Story.given(ref, staged),
+      Story.provide(
+        CurrentActor,
+        Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none() })
+      ),
+      Story.when(
+        ConfirmImport.Command.make({
+          importId,
+          planId: confirmId,
+          seen: 0,
+          planAt: 0,
+          shown: "reviewed",
+          plan: "reviewed",
+          ...counts
+        })
+      ),
+      Story.then(ref, confirmed, written)
+    ] as const
+    // Story.advance fires workflow timers. Use the durable host threshold so the 10 s and 30 s
+    // retries also suspend the workflow instead of blocking the story on an activity sleep.
+    const durable = Effect.provideService(DurableClock.InMemoryThreshold, Duration.zero)
+    const attempt = Story.call(CatalogueHistory.write, { entry })
+    const outage = Story.fail(CatalogueHistory.write, StorageUnavailable.make({ during: "Write" }))
+    yield* story(
+      ...start,
+      ...A.flatMap([10_000, 30_000, 90_000, 270_000, 810_000, 2_430_000, 3_600_000], (wait) => [
+        attempt,
+        outage,
+        Story.advance(wait)
+      ]),
+      attempt,
+      Story.succeed(CatalogueHistory.write, O.some({ commit: "1234567890123456789012345678901234567890" })),
+      Story.advance("2 hours"),
+      completed
+    ).pipe(durable)
+    yield* story(
+      ...start,
+      attempt,
+      outage,
+      Story.advance(10_000),
+      attempt,
+      Story.succeed(CatalogueHistory.write, O.none()),
+      Story.advance("2 hours"),
+      completed
+    ).pipe(durable)
+  })
+)
 
 it.effect(
   "writes each remaining ready item once when another import stored one of them first",

@@ -6,24 +6,25 @@
 
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 
 import { makeDemoBrowser } from "@beep/better-auth/Client"
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
 import { DemoEntry } from "@inventory/access-contract/Session/values/DemoEntry.value"
 import { DemoMailbox } from "@inventory/access-contract/Session/values/DemoMailbox.value"
-import { DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
+import { AccountOnlySession, DemoSession } from "@inventory/access-contract/Session/values/DemoSession.value"
 import { demoPaths } from "@inventory/access-contract/Session/values/DemoTicket.value"
 import { request } from "@inventory/client/Http.browser"
 
 import { DemoSignIn } from "./values/DemoSignIn.value.ts"
 
-const demo = makeDemoBrowser<DemoEntry, DemoMailbox, DemoSession>({
+const demo = makeDemoBrowser<DemoEntry, DemoMailbox, DemoSession | AccountOnlySession>({
   request,
   paths: demoPaths,
   entry: DemoEntry,
   mailbox: DemoMailbox,
-  session: DemoSession
+  session: S.Union([DemoSession, AccountOnlySession])
 })
 
 const refusalOf = (error: BetterAuthRefused | "InvalidLink") => {

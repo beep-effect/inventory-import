@@ -14,7 +14,6 @@ import * as O from "effect/Option"
 import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Struct from "effect/Struct"
-import * as Cookies from "effect/http/Cookies"
 import * as Headers from "effect/http/Headers"
 import * as SqlClient from "effect/sql/SqlClient"
 
@@ -60,7 +59,6 @@ import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { MemberRowStoreD1 } from "@inventory/access-host/MemberRowStoreD1"
 import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
 import { ReaderPreferences, ReaderPreferencesD1 } from "@inventory/access-host/ReaderPreferences"
-import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
@@ -72,7 +70,7 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
 
-import { database, signInLayer, testConfig } from "./support/seededD1.ts"
+import { database, signInAs, signInLayer, testConfig } from "./support/seededD1.ts"
 
 const adapters = Layer.mergeAll(
   PeopleStoreD1,
@@ -82,23 +80,6 @@ const adapters = Layer.mergeAll(
   AuditTrailStoreD1,
   ReaderPreferencesD1
 ).pipe(Layer.provideMerge(signInLayer), Layer.provideMerge(database), Layer.provide(testConfig))
-
-const signInAs = Effect.fnUntraced(function* (email: string): Effect.fn.Return<globalThis.Headers, never, BetterAuth> {
-  const auth = yield* BetterAuth
-  const body = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect({ email, password: testAccountPassword }))
-  const response = yield* Effect.orDie(
-    auth.handle(
-      new Request("http://localhost/api/auth/sign-in/email", {
-        method: "POST",
-        headers: { "content-type": "application/json", origin: "http://localhost" },
-        body
-      })
-    )
-  )
-  expect(response.status).toBe(200)
-  const cookie = Cookies.toCookieHeader(Cookies.fromSetCookie(response.headers.getSetCookie()))
-  return new globalThis.Headers({ cookie, origin: "http://localhost" })
-})
 
 const prairie = OrganizationId.make("org_prairie")
 const northline = OrganizationId.make("org_northline")

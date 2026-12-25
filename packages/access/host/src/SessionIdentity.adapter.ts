@@ -33,8 +33,9 @@ import { signUpOfferOf } from "@inventory/access-domain/Session/SignUp.rules"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { ActingOperator, CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
+import { OrganizationRecords } from "@inventory/kernel/OrganizationRecords"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { authSettings } from "./Auth.config.ts"
 import { SessionLookupLive } from "./SessionLookup.adapter.ts"
@@ -55,6 +56,7 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
   Identity,
   Effect.gen(function* () {
     const sessions = yield* SessionLookup
+    const records = yield* Effect.serviceOption(OrganizationRecords)
     return Identity.of(
       Effect.fn("Identity.provide")(function* (httpEffect): Effect.fn.Return<
         HttpServerResponse.HttpServerResponse,
@@ -80,10 +82,14 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
           verdict.operator || O.isSome(verdict.impersonator)
             ? provided.pipe(Effect.provideService(OperatorMembership, { held: true }))
             : provided
-        return yield* O.match(verdict.impersonator, {
+        const run = O.match(verdict.impersonator, {
           onNone: () => withOperator,
           onSome: (name) => withOperator.pipe(Effect.provideService(ActingOperator, { name }))
         })
+        if (request.method === "GET" || request.method === "HEAD" || O.isNone(records)) return yield* run
+        const answer = yield* records.value.write({ organizationId: verdict.member.organizationId, run })
+        if (O.isNone(answer)) return yield* StorageUnavailable.make({ during: "Write" })
+        return answer.value
       })
     )
   })

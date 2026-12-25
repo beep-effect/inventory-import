@@ -1007,6 +1007,9 @@ export interface BrowserAnswer {
   readonly setCookie: O.Option<string>
 }
 
+const emailSignInPath = "/api/auth/sign-in/email"
+const signInCredentials = (email: string) => ({ email, password: testAccountPassword })
+
 /**
  * One browser on the app's own page: keeps the session cookie between requests and sends the headers such a page
  * sends (`Origin`, `Sec-Fetch-Site`), from its own address (`cf-connecting-ip`, which rate limits count by). An empty
@@ -1062,9 +1065,9 @@ export const browser = (address: string) => {
     /** The session cookie this browser holds, if it holds one. */
     cookie: (): O.Option<string> => MutableRef.get(cookie),
     signIn: (email: string) =>
-      send("/api/auth/sign-in/email", {
+      send(emailSignInPath, {
         method: "POST",
-        body: O.some({ email, password: testAccountPassword }),
+        body: O.some(signInCredentials(email)),
         extra: {}
       })
   }
@@ -1075,12 +1078,13 @@ export const signInHeaders = Effect.fn("test.signInHeaders")(function* (
   email: string
 ): Effect.fn.Return<Headers, never, BetterAuth> {
   const auth = yield* BetterAuth
-  const body = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect({ email, password: testAccountPassword }))
+  const origin = "http://localhost"
+  const body = yield* UnknownValue.FromJson.encodeEffect(signInCredentials(email)).pipe(Effect.orDie)
   const response = yield* Effect.orDie(
     auth.handle(
-      new Request("http://localhost/api/auth/sign-in/email", {
+      new Request(new URL(emailSignInPath, origin), {
         method: "POST",
-        headers: { "content-type": "application/json", origin: "http://localhost" },
+        headers: { origin, "content-type": "application/json" },
         body
       })
     )
@@ -1091,5 +1095,5 @@ export const signInHeaders = Effect.fn("test.signInHeaders")(function* (
     )
   }
   const cookie = Cookies.toCookieHeader(Cookies.fromSetCookie(response.headers.getSetCookie()))
-  return new Headers({ cookie, origin: "http://localhost" })
+  return new Headers({ cookie, origin })
 })

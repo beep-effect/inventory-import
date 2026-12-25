@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ac613748a9c398e52cc8faa97e56d56ed3da1bcaaab64cf39ee1d0f1292e6f68",
+  "review_key": "similar-code:review:v1:fa28fbcba6534943536ae702b0348a6afb9a68812f4df109c074c7baaa6ecc2c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "servicesWith takes a Models layer as input and wires request handlers to model clients, catalog commands and access services. modelsOn builds the hosted models themselves on a platform, optionally guards writes during departure and installs receipt keys. A client over a binding cannot build the remote host."
+}

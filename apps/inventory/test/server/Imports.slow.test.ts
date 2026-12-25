@@ -61,6 +61,7 @@ import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.val
 import { ItemSort } from "@inventory/catalog-contract/Item/values/ItemSort.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
@@ -428,6 +429,11 @@ const PurchasingSampleApp = Layer.unwrap(
   })
 ).pipe(Layer.merge(PurchasingSample.layer), Layer.provideMerge(TypedApp))
 
+const waitForMarcus = {
+  written: (importId: ImportId) => itemsWritten({ importId, memberId: "mem_marcus" }),
+  takenBack: (importId: ImportId) => itemsTakenBack({ importId, memberId: "mem_marcus" })
+}
+
 layer(PurchasingSampleApp)("the food supplier sample", (it) => {
   it.effect(
     "redirects the bare path once and serves the shell and its assets without signing in",
@@ -494,7 +500,7 @@ layer(PurchasingSampleApp)("the food supplier sample", (it) => {
       | StorageUnavailable
       | AcceptsTakenBack,
       // literal-case: HttpApi group name.
-      TestApiNeeds<"imports"> | PurchasingSample | TestFetch
+      TestApiNeeds<"imports"> | PurchasingSample | TestFetch | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports"])
       const { read: readSample } = yield* PurchasingSample
@@ -514,6 +520,7 @@ layer(PurchasingSampleApp)("the food supplier sample", (it) => {
           })
         })
         .pipe(marcus)
+      yield* waitForMarcus.written(staged.id)
       const batchId = yield* Effect.fromOption(A.last(saved.takeBack.confirms))
       const scope = { organizationId: OrganizationId.make("org_prairie"), importId: saved.id, batchId }
       const found = yield* readSample(scope)
@@ -566,11 +573,11 @@ layer(PurchasingSampleApp)("the food supplier sample", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<ReturnType<typeof confirmTwice>> | S.SchemaError | FileProblem | StorageUnavailable,
-      TestApiNeeds<"imports"> | ImportStore
+      TestApiNeeds<"imports"> | ImportStore | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports"])
       const table = yield* stage(new File([foodSuppliers], "food_suppliers.csv"))
-      const { first, again } = yield* confirmTwice({ client, table, acting: as("mem_marcus") })
+      const { first, again } = yield* confirmTwice({ client, table, acting: as("mem_marcus"), wait: waitForMarcus })
       expect([first.created, first.notImported, again.created, again.notImported]).toEqual([3, 0, 3, 0])
       const items = yield* storedItems("org_prairie")
       expect(A.map(items, (item) => [item.sku, item.uom, digits(item.unitCost)])).toEqual([
@@ -603,11 +610,11 @@ layer(TypedApp)("an import confirmed, taken back and confirmed again", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<ReturnType<typeof confirmTwice>> | S.SchemaError | FileProblem,
-      TestApiNeeds<"imports">
+      TestApiNeeds<"imports"> | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports"])
       const table = yield* stage(new File([messy], "items_messy.csv"))
-      const { first, again } = yield* confirmTwice({ client, table, acting: as("mem_marcus") })
+      const { first, again } = yield* confirmTwice({ client, table, acting: as("mem_marcus"), wait: waitForMarcus })
       expect([first.created, again.created]).toEqual([155, 155])
       expect([first.fixed, again.fixed]).toEqual([
         { rows: 17, cells: 20 },

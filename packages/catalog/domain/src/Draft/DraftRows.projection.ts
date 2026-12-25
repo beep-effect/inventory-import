@@ -38,6 +38,7 @@ import * as Tuple from "effect/Tuple"
 
 import * as Domain from "@alchemy.run/domain"
 import type * as Projection from "@alchemy.run/domain/Projection"
+import type * as DomainStream from "@alchemy.run/domain/Stream"
 
 import type { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -838,7 +839,7 @@ export const DraftRowsLive = DraftRows.toLayer(
       )
       return R.getSomes(R.fromEntries(found))
     })
-    return Effect.fn("DraftRows.write")(function* (
+    const write = Effect.fn("DraftRows.write")(function* (
       batch: ReadonlyArray<DraftRowsInput>
     ): Effect.fn.Return<void, StorageUnavailable> {
       const first = A.head(batch)
@@ -862,6 +863,10 @@ export const DraftRowsLive = DraftRows.toLayer(
         if (!eventGuards.ImportStaged(input.event)) yield* acts.append(input, input.event)
       }
     }, storageInBackground)
+    // Deletion is the only rewrite. Replace every append from this input with no entries.
+    const rewrite = (batch: ReadonlyArray<DomainStream.Origin<typeof Import>>) =>
+      Effect.forEach(batch, (input) => acts.rewrite(input), { concurrency: 1, discard: true })
+    return { write, rewrite }
   }),
   { version: 1 }
 )

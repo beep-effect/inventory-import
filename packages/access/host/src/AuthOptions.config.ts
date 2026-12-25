@@ -71,6 +71,7 @@ import { definedRoleLimits } from "./DefinedRole.config.ts"
 import type { SocialProviders } from "./SocialSignIn.config.ts"
 import { socialAuthOptions } from "./SocialSignIn.config.ts"
 import { ssoSession } from "./SsoSession.config.ts"
+import { admittedSessionGuard } from "./internal/admittedSession.ts"
 import { boundSessionCreation, freshAccountGuard } from "./internal/freshAccount.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
@@ -424,27 +425,30 @@ const openingSession = <Session extends { readonly token: string; readonly userI
   readonly session: Session
   readonly context: GenericEndpointContext | null
 }): Effect.Effect<{ readonly data: Session & { readonly activeOrganizationId: string } } | undefined, HookRefused> =>
-  O.match(O.fromNullishOr(input.context), {
-    // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
-    onNone: () => Effect.undefined,
-    onSome: (endpoint) =>
-      ssoSession({
-        session: input.session,
-        context: endpoint,
-        findOne: (query) =>
-          authCall({
-            call: "BetterAuth.ssoSessionRow",
-            run: () => endpoint.context.adapter.findOne<unknown>({ model: query.model, where: [...query.where] })
-          })
-      }).pipe(
-        Effect.flatMap(
-          O.match({
-            onNone: () => earliestOrganizationSession({ session: input.session, adapter: endpoint.context.adapter }),
-            onSome: Effect.succeed
-          })
-        )
-      )
-  })
+  input.context?.path === demoPaths.redeem
+    ? Effect.undefined
+    : O.match(O.fromNullishOr(input.context), {
+        // No request behind it (Better Auth's own bookkeeping): the session is left as it is.
+        onNone: () => Effect.undefined,
+        onSome: (endpoint) =>
+          ssoSession({
+            session: input.session,
+            context: endpoint,
+            findOne: (query) =>
+              authCall({
+                call: "BetterAuth.ssoSessionRow",
+                run: () => endpoint.context.adapter.findOne<unknown>({ model: query.model, where: [...query.where] })
+              })
+          }).pipe(
+            Effect.flatMap(
+              O.match({
+                onNone: () =>
+                  earliestOrganizationSession({ session: input.session, adapter: endpoint.context.adapter }),
+                onSome: Effect.succeed
+              })
+            )
+          )
+      })
 
 /** Seven days, then sign in again; the expiry moves forward once a day while the person keeps using the app. */
 const sessionExpiry = Duration.days(7)
@@ -765,6 +769,7 @@ export const authRules = (input: AuthRulesInput) => {
       }
     },
     plugins: [
+      admittedSessionGuard,
       freshAccountGuard,
       // Have I Been Pwned: only the first five characters of the password's SHA-1 hash leave the Worker. It fails
       // closed: when the service cannot be reached, sign-up and a password change are refused (README, "Signing in").

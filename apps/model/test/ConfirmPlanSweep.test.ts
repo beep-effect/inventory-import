@@ -46,7 +46,8 @@ import {
   confirmPlanSweepCron,
   confirmPlanSweepLauncher,
   makeConfirmPlanSweep,
-  startScheduledConfirmPlanSweep
+  startScheduledConfirmPlanSweep,
+  sweepWith
 } from "../src/ConfirmPlanSweep.host.ts"
 import { CatalogTwins, PeopleStillIn } from "./support/binding.ts"
 import { first, importId, missing, organizationId, second } from "./support/sweepPlans.ts"
@@ -111,91 +112,97 @@ interface SweepFixture {
   readonly replay: Effect.Effect<void>
 }
 
-const fixture = Effect.fnUntraced(function* (
-  pages: ReadonlyArray<ReadonlyArray<ExpiringConfirmPlan>>
-): Effect.fn.Return<SweepFixture, never, HostedModels | ConfirmPlanStore> {
-  const cache = yield* Ref.make(HashMap.empty<string, unknown>())
-  const unexpected = Effect.fnUntraced(function* (): Effect.fn.Return<never> {
-    return yield* Effect.die(Invariant.make({ message: "Unexpected workflow wait" }))
-  })
-  const step: WorkflowStep["Service"] = {
-    do: Effect.fnUntraced(function* <T, E>({
-      name,
-      effect,
-      retries
-    }: WorkflowTaskOptions<T, never, never, E>): Effect.fn.Return<T, E> {
-      // As the engine does: a typed failure runs the step again, up to its limit; a defect never does.
-      const value = yield* O.match(O.fromUndefinedOr(retries), {
-        onNone: () => effect,
-        onSome: ({ limit }) => effect.pipe(Effect.retry({ times: limit }))
+const fixtureWith = (build: typeof makeConfirmPlanSweep) =>
+  Effect.fnUntraced(function* (
+    pages: ReadonlyArray<ReadonlyArray<ExpiringConfirmPlan>>
+  ): Effect.fn.Return<SweepFixture, never, HostedModels | ConfirmPlanStore> {
+    const cache = yield* Ref.make(HashMap.empty<string, unknown>())
+    const unexpected = Effect.fnUntraced(function* (): Effect.fn.Return<never> {
+      return yield* Effect.die(Invariant.make({ message: "Unexpected workflow wait" }))
+    })
+    const step: WorkflowStep["Service"] = {
+      do: Effect.fnUntraced(function* <T, E>({
+        name,
+        effect,
+        retries
+      }: WorkflowTaskOptions<T, never, never, E>): Effect.fn.Return<T, E> {
+        // As the engine does: a typed failure runs the step again, up to its limit; a defect never does.
+        const value = yield* O.match(O.fromUndefinedOr(retries), {
+          onNone: () => effect,
+          onSome: ({ limit }) => effect.pipe(Effect.retry({ times: limit }))
+        })
+        const copy = structuredClone(value)
+        yield* Ref.update(cache, (saved) => HashMap.set(saved, name, copy))
+        return copy
+      }),
+      sleep: unexpected,
+      sleepUntil: unexpected,
+      waitForEvent: unexpected
+    }
+    const tasks = vi.spyOn(step, "do")
+    const reads = yield* Ref.make(0)
+    const calls = yield* Ref.make<ReadonlyArray<StoreCall>>([])
+    const fault = yield* Ref.make(noFault)
+    /** Records a store call and fails where `fault` says it does. */
+    const called = Effect.fnUntraced(function* (asked: Asked): Effect.fn.Return<void, StorageUnavailable> {
+      const before = yield* Ref.get(calls)
+      const call = { ...asked, attempt: attemptsAt(asked)(before) }
+      yield* Ref.set(calls, A.append(before, call))
+      const fails = yield* Ref.get(fault)
+      return yield* O.match(fails(call), {
+        onNone: () => Effect.void,
+        onSome: (failure) => (StorageUnavailable.is(failure) ? Effect.fail(failure) : Effect.die(failure))
       })
-      const copy = structuredClone(value)
-      yield* Ref.update(cache, (saved) => HashMap.set(saved, name, copy))
-      return copy
-    }),
-    sleep: unexpected,
-    sleepUntil: unexpected,
-    waitForEvent: unexpected
-  }
-  const tasks = vi.spyOn(step, "do")
-  const reads = yield* Ref.make(0)
-  const calls = yield* Ref.make<ReadonlyArray<StoreCall>>([])
-  const fault = yield* Ref.make(noFault)
-  /** Records a store call and fails where `fault` says it does. */
-  const called = Effect.fnUntraced(function* (asked: Asked): Effect.fn.Return<void, StorageUnavailable> {
-    const before = yield* Ref.get(calls)
-    const call = { ...asked, attempt: attemptsAt(asked)(before) }
-    yield* Ref.set(calls, A.append(before, call))
-    const fails = yield* Ref.get(fault)
-    return yield* O.match(fails(call), {
-      onNone: () => Effect.void,
-      onSome: (failure) => (StorageUnavailable.is(failure) ? Effect.fail(failure) : Effect.die(failure))
     })
-  })
-  const remaining = yield* Ref.make<ReadonlyArray<ExpiringConfirmPlan>>(A.flatten(pages))
-  const models = yield* HostedModels
-  const imports = Context.get(models.catalog, Import)
-  yield* imports
-    .import(
-      Import.ref(importId),
-      [ImportStaged.Event.make({ organizationId, fileName: "items.csv", rows: 1, columns: "by heading", by: "ana" })],
-      { commandId: "stage-sweep-fixture" }
-    )
-    .pipe(Effect.orDie)
-  const memory = yield* ConfirmPlanStore
-  const store: ConfirmPlanStoreShape = {
-    ...memory,
-    expired: Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<ExpiringConfirmPlan>, StorageUnavailable> {
-      const index = yield* Ref.getAndUpdate(reads, Num.increment)
-      yield* called({ operation: "expired", generation: "" })
-      yield* TestClock.adjust(Duration.hours(1))
-      return yield* Effect.fromOption(A.get(pages, index)).pipe(Effect.orDie)
-    }),
-    removeExpired: Effect.fnUntraced(function* (candidate): Effect.fn.Return<void, StorageUnavailable> {
-      yield* called({ operation: "removeExpired", generation: candidate.generation })
-      yield* Ref.update(
-        remaining,
-        A.filter((plan) => plan.generation !== candidate.generation)
+    const remaining = yield* Ref.make<ReadonlyArray<ExpiringConfirmPlan>>(A.flatten(pages))
+    const models = yield* HostedModels
+    const imports = Context.get(models.catalog, Import)
+    yield* imports
+      .import(
+        Import.ref(importId),
+        [ImportStaged.Event.make({ organizationId, fileName: "items.csv", rows: 1, columns: "by heading", by: "ana" })],
+        { commandId: "stage-sweep-fixture" }
       )
+      .pipe(Effect.orDie)
+    const memory = yield* ConfirmPlanStore
+    const store: ConfirmPlanStoreShape = {
+      ...memory,
+      expired: Effect.fnUntraced(function* (): Effect.fn.Return<
+        ReadonlyArray<ExpiringConfirmPlan>,
+        StorageUnavailable
+      > {
+        const index = yield* Ref.getAndUpdate(reads, Num.increment)
+        yield* called({ operation: "expired", generation: "" })
+        yield* TestClock.adjust(Duration.hours(1))
+        return yield* Effect.fromOption(A.get(pages, index)).pipe(Effect.orDie)
+      }),
+      removeExpired: Effect.fnUntraced(function* (candidate): Effect.fn.Return<void, StorageUnavailable> {
+        yield* called({ operation: "removeExpired", generation: candidate.generation })
+        yield* Ref.update(
+          remaining,
+          A.filter((plan) => plan.generation !== candidate.generation)
+        )
+      })
+    }
+    const expired = vi.spyOn(store, "expired")
+    const sweep = yield* build.pipe(Effect.provideService(ConfirmPlanStore, store))
+    const run = sweep().pipe(Effect.provideService(WorkflowStep, step))
+    const replay = Effect.gen(function* () {
+      const saved = yield* Ref.get(cache)
+      tasks.mockImplementation(({ name }) =>
+        HashMap.get(saved, name).pipe(
+          Effect.fromOption,
+          Effect.mapError(() => Invariant.make({ message: `No saved workflow result for ${name}` })),
+          Effect.orDie,
+          Effect.map((value) => structuredClone(value))
+        )
+      )
+      yield* run
     })
-  }
-  const expired = vi.spyOn(store, "expired")
-  const sweep = yield* makeConfirmPlanSweep.pipe(Effect.provideService(ConfirmPlanStore, store))
-  const run = sweep().pipe(Effect.provideService(WorkflowStep, step))
-  const replay = Effect.gen(function* () {
-    const saved = yield* Ref.get(cache)
-    tasks.mockImplementation(({ name }) =>
-      HashMap.get(saved, name).pipe(
-        Effect.fromOption,
-        Effect.mapError(() => Invariant.make({ message: `No saved workflow result for ${name}` })),
-        Effect.orDie,
-        Effect.map((value) => structuredClone(value))
-      )
-    )
-    yield* run
+    return { cache, calls, fault, tasks, expired, reads, remaining, run, replay }
   })
-  return { cache, calls, fault, tasks, expired, reads, remaining, run, replay }
-})
+
+const fixture = fixtureWith(makeConfirmPlanSweep)
 
 /** The log lines since line `since` that include `words`. */
 const linesSaying = Effect.fnUntraced(function* (said: {
@@ -230,6 +237,26 @@ const storedPage: ReadonlyArray<ExpiringConfirmPlan.Encoded> = [
 ]
 
 layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) => {
+  it.effect(
+    "leaves a closed plan alone and sweeps the next organization",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {
+      yield* afterFirstDay.pipe(DateTime.toEpochMillis, TestClock.setTime)
+      const closed = ExpiringConfirmPlan.make(
+        Struct.assign(missing, { organizationId: "org_closed", generation: "closed" })
+      )
+      const sweep = yield* fixtureWith(
+        sweepWith({
+          write: ({ organizationId, run }) =>
+            organizationId === "org_closed" ? Effect.succeedNone : Effect.asSome(run)
+        })
+      )([[closed, second], []])
+      yield* sweep.run
+      const remaining = yield* Ref.get(sweep.remaining)
+      expect(remaining).toEqual([closed])
+      const calls = yield* Ref.get(sweep.calls)
+      expect(attemptsAt({ operation: "removeExpired", generation: second.generation })(calls)).toBe(1)
+    })
+  )
   it.effect(
     "keeps the original cutoff and uses the last candidate of each page on fresh and replayed steps",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, HostedModels | ConfirmPlanStore> {

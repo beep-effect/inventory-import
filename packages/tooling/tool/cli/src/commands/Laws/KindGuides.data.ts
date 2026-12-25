@@ -150,7 +150,10 @@ export const kindGuides: { readonly [Ending in KindEnding]: KindGuide } = {
     copy: O.some("packages/catalog/domain/src/Item/CreateItems.saga.ts"),
     laws: [...blockLaws]
   }),
-  rewrite: KindGuide.make({ laws: [...blockLaws] }),
+  rewrite: KindGuide.make({
+    copy: O.some("packages/catalog/domain/src/Item/ForgetItem.rewrite.ts"),
+    laws: [...blockLaws]
+  }),
   compaction: KindGuide.make({ laws: [...blockLaws] }),
   external: KindGuide.make({ laws: [...blockLaws] }),
   port: KindGuide.make({

@@ -446,11 +446,10 @@ const answeredTo = Effect.fnUntraced(function* ({
 })
 
 /**
- * The views no client reads. `CatalogApi` serves every view of the model, and these are read by a policy inside it:
- * `ImportNoticeRecipient` tells `MailOnConfirm` whom to write to. They ask for no session, so neither Api a client is
- * given may serve one, which a test below holds.
+ * Only the host indexes ownership through CatalogRecords. MailOnConfirm reads ImportNoticeRecipient.
+ * Neither view has a session check, so neither may be exposed to a client.
  */
-const viewsNoClientReads = ["ImportNoticeRecipient"]
+const viewsNoClientReads = ["CatalogRecords", "ImportNoticeRecipient"]
 
 describe("CatalogApi, served in process through Session", () => {
   it("has a case for every entry it serves, and no case for one it does not", () => {
@@ -459,7 +458,7 @@ describe("CatalogApi, served in process through Session", () => {
     )
   })
 
-  it("gives no client a view that only a policy reads", () => {
+  it("gives no client a view that only the host or a policy reads", () => {
     const given = A.map([...CatalogMemberApi.serves, ...CatalogServerApi.serves], nameOf)
     expect(A.intersection(viewsNoClientReads, given)).toEqual([])
   })
@@ -618,7 +617,7 @@ describe("CatalogApi, served in process through Session", () => {
   // Nothing is staged or begun first: a block without `Session` in front of it answers by its own rules, never this.
   // The views no client reads are left out: they ask for no session, and the test above holds that no client is given one.
   it.effect(
-    "with no session every entry the Api serves is refused NotSignedIn, but an upload's deadline and the views only a policy reads",
+    "with no session every entry the Api serves is refused NotSignedIn, but an upload's deadline and the views only the host or a policy reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { clientAs, control } = yield* hosted
       const nobody = yield* clientAs(noSession)

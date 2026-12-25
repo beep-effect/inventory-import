@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:32cd5d113f73e293e5e358aa3caea0a763f7491a746228da179d2a8a4a0fa39b",
+  "review_key": "similar-code:review:v1:84df019ef0c816aa6f90e104de702cf73a2202b0aa27eaabfecd5ad78e3a1bbe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "admitted requires an owner, tracks stream reads and changed addresses, and treats refused platform commands as defects. scheduledWrite allows maintenance on a host without a gate, skips closed organizations with None and preserves typed errors. The two paths already share the write operation."
+}

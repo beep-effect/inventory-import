@@ -67,3 +67,20 @@ class DemoInvitationRow extends S.Opaque<DemoInvitationRow, { readonly brand: un
  * @category constructors
  */
 export const demoInvitationChecks = checksForRow({ table: "demoInvitation", row: DemoInvitationRow })
+
+/**
+ * The account's remaining email sign-in entitlement. It never holds an issuer or founding key.
+ *
+ * @category constructors
+ */
+export const demoReturnChecks = checksForRow({
+  table: "demoReturn",
+  row: S.Struct({
+    origin: DemoInvitationRow.fields.origin,
+    email: DemoInvitationRow.fields.email,
+    userId: UserId.pipe(S.annotateKey({ description: "The verified sign-in account" })),
+    digest: DemoInvitationRow.fields.digest,
+    expiresAt: DemoInvitationRow.fields.expiresAt,
+    resendAt: DemoInvitationRow.fields.resendAt
+  }).pipe($I.annotate("DemoReturnRow", { description: "Account-only email sign-in after departure" }))
+})

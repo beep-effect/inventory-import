@@ -1,6 +1,6 @@
 /**
  * One organization as its own instance, keyed by its id: whether it was founded, and how many of its members are
- * admins. It decides nothing alone: `Founding`, `AddingMember`, `ChangingRole` and `RemovingMember` record its events
+ * admins. An operator can record its departure. `Founding`, `AddingMember`, `ChangingRole` and `RemovingMember` record its events
  * beside the member's. {@link OrganizationState.AnOrganizationKeepsAnAdmin} checks that a founded organization
  * always keeps at least one admin.
  *
@@ -23,9 +23,11 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import { $I } from "../internal/identity.ts"
 import * as OrganizationState from "./Organization.state.ts"
 import { AFoundedOrganizationStaysFounded } from "./Organization.transition.ts"
+import * as RemoveOrganization from "./commands/RemoveOrganization.command.ts"
 import * as JoinCounted from "./events/JoinCounted.event.ts"
 import * as LeaveCounted from "./events/LeaveCounted.event.ts"
 import * as OrganizationFounded from "./events/OrganizationFounded.event.ts"
+import * as OrganizationLeft from "./events/OrganizationLeft.event.ts"
 import * as RoleChangeCounted from "./events/RoleChangeCounted.event.ts"
 
 /**
@@ -34,7 +36,7 @@ import * as RoleChangeCounted from "./events/RoleChangeCounted.event.ts"
  * **Details**
  *
  * The {@link OrganizationState.State} records whether the organization was founded and tracks its admin count.
- * It has no command of its own, so the rules of who may change it are rules of the decisions that record on it.
+ * The host checks the operator and the slug before this aggregate records departure.
  *
  * @category models
  */
@@ -46,8 +48,12 @@ export class Organization extends Domain.Aggregate(
     initial: OrganizationState.Unfounded.make({}),
     invariants: { AnOrganizationKeepsAnAdmin: OrganizationState.AnOrganizationKeepsAnAdmin },
     transitions: { AFoundedOrganizationStaysFounded },
+    commands: [RemoveOrganization.Command],
+    keyOf: (command) => command.organizationId,
+    decide: { RemoveOrganization: RemoveOrganization.decide },
     events: [OrganizationFounded.Event, JoinCounted.Event, RoleChangeCounted.Event, LeaveCounted.Event],
     evolve: {
+      OrganizationLeft: OrganizationLeft.evolve,
       OrganizationFounded: OrganizationFounded.evolve,
       JoinCounted: JoinCounted.evolve,
       RoleChangeCounted: RoleChangeCounted.evolve,
