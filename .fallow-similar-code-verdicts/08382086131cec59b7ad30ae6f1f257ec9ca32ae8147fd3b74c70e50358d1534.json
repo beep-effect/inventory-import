@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:08382086131cec59b7ad30ae6f1f257ec9ca32ae8147fd3b74c70e50358d1534",
+  "review_key": "similar-code:review:v1:72fef4cf494222b0ea4862d56e8c7576f191fe3bbf2ec55088cab6c14596c01f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both ask whether a function draws JSX and answer differently. defaultsCode's stops at a function inside the one it reads, so a factory that returns a renderer is no component; uiComponentsCode's takes a function and reads everything in its body, the functions it makes included. One rule for both would change what a law refuses."
+}

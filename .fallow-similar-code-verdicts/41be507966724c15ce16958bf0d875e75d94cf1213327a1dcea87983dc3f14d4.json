@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:41be507966724c15ce16958bf0d875e75d94cf1213327a1dcea87983dc3f14d4",
+  "review_key": "similar-code:review:v1:4c3cb6d596e06eb5f2a46d3fc852a74630cef27353ce36d121ed2ffc70ab1ea6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readUnchecked finds the disableChecks options outside a decode, through the shared lawReadOf. listedReader parses a file and gives a reader for any law's offsets. One is a law's rule over a parse, the other is a parse for rules."
+}

@@ -18,6 +18,7 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -967,13 +968,15 @@ interface Slice {
   readonly dir: string
   readonly name: string
   readonly files: ReadonlyArray<string>
+  /** The configuration fallow reads in place of the repository's own. */
+  readonly config: O.Option<string>
 }
 
 const halvedSlices = (slice: Slice): ReadonlyArray<Slice> => {
   const [first, second] = halves(slice.files)
   return [
-    { dir: slice.dir, name: `${slice.name}a`, files: first },
-    { dir: slice.dir, name: `${slice.name}b`, files: second }
+    { ...slice, name: `${slice.name}a`, files: first },
+    { ...slice, name: `${slice.name}b`, files: second }
   ]
 }
 
@@ -1003,12 +1006,14 @@ const scanSlice = Effect.fn("Ci.similarCodeSlice")(function* (
   slice: Slice
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const file = sliceFile(slice)
-  yield* scanFrom({ args: sliceDiscovery({ files: slice.files, file }), file, attempt: 1 })
+  const config = O.match(slice.config, { onNone: () => [], onSome: (path) => ["--config", path] })
+  const args = A.appendAll(sliceDiscovery({ files: slice.files, file }), config)
+  yield* scanFrom({ args, file, attempt: 1 })
   return yield* settledSlice(slice)
 })
 
 /** A discovery a scan names itself, whole or halved, or the verdicts a review wrote beside one. */
-const ownFile = /^slice-\d{3}[ab]*\.json(?:\.verdicts\.json)?$/
+const ownFile = /^(?:slice|last)-\d{3}[ab]*\.json(?:\.verdicts\.json)?$/
 
 /** Removes what an earlier scan of the same folder left, whose halves this one may not write over. */
 const clearSlices = Effect.fn("Ci.similarCodeClear")(function* (dir: string): Effect.fn.Return<void, RepoError, Repo> {
@@ -1040,11 +1045,24 @@ export const similarCodeScanStep = Effect.fn("Ci.similarCodeScan")(function* (in
 }): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   yield* clearSlices(input.dir)
-  const change: Slice = { dir: input.dir, name: "slice-000", files: [] }
+  const change: Slice = { dir: input.dir, name: "slice-000", files: [], config: O.none() }
   const file = sliceFile(change)
   yield* scanFrom({ args: discover({ base: input.base, file }), file, attempt: 1 })
   const discovery = yield* repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, file))
   return yield* settledSlice({ ...change, files: discovery.generation.scope.paths })
+})
+
+/** The most files any of these discoveries did not read. */
+const mostUnread = Effect.fn("Ci.similarCodeUnread")(function* (
+  kept: ReadonlyArray<string>
+): Effect.fn.Return<number, RepoError, Repo> {
+  const repo = yield* Repo
+  const counts = yield* Effect.forEach(
+    kept,
+    (file) => repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, file)).pipe(Effect.map(unreadFiles)),
+    { concurrency: 1 }
+  )
+  return A.reduce(counts, 0, (most, count) => Math.max(most, count))
 })
 
 /**
@@ -1082,15 +1100,10 @@ export const vectorFiles = 160
 export const similarCodeVectorsStep = Effect.fn("Ci.similarCodeVectors")(function* (
   dir: string
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-  const repo = yield* Repo
   const files = yield* gitListed(sourcePathspecs)
-  const first = yield* scanSlice({ dir, name: "slice-000", files: A.takeRight(files, sliceFiles) })
-  const read = yield* Effect.forEach(
-    first,
-    (file) => repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, file)).pipe(Effect.map(unreadFiles)),
-    { concurrency: 1 }
-  )
-  const unread = A.reduce(read, 0, (most, count) => Math.max(most, count))
+  const last = A.takeRight(files, sliceFiles)
+  const first = yield* scanSlice({ dir, name: "slice-000", files: last, config: O.none() })
+  const unread = yield* mostUnread(first)
   const before = unread === 0 ? [] : A.takeRight(A.dropRight(files, sliceFiles), unread + sliceFiles)
   const others = yield* Effect.forEach(
     A.chunksOf(before, vectorFiles),
@@ -1160,15 +1173,105 @@ export const scanSlices = (input: {
 }
 
 /**
+ * The files a slice is compared with once more, itself among them, or none when its first run missed no pair of its own.
+ *
+ * **Details**
+ *
+ * A slice's run reads the slice first, so the files it leaves out reach back `unread` files and the slice's own from the
+ * end. The last files are those and a slice's more, for a file fallow leaves out or orders otherwise than git. A slice
+ * among them is compared again with them alone.
+ *
+ * Two slices whose first runs each left the other out are then compared all the same. The one that left more files out
+ * is among the last files, for the other left it out too, and its second run holds the other.
+ *
+ * **Example** (The last files, for a slice among them)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import { lastFiles } from "./SimilarCode.task.ts"
+ *
+ * const files = A.makeBy(200, (index) => `${index}.ts`)
+ *
+ * lastFiles({ files, slice: ["199.ts"], unread: 2 }).length // => 98
+ * lastFiles({ files, slice: ["0.ts"], unread: 2 }).length // => 0
+ * ```
+ *
+ * @category getters
+ */
+export const lastFiles = (input: {
+  readonly files: ReadonlyArray<string>
+  readonly slice: ReadonlyArray<string>
+  readonly unread: number
+}): ReadonlyArray<string> => {
+  if (input.unread === 0) return []
+  const last = A.takeRight(input.files, input.unread + 2 * sliceFiles)
+  const held = HashSet.fromIterable(last)
+  if (!A.some(input.slice, (file) => HashSet.has(held, file))) return []
+  return A.appendAll(
+    A.filter(input.slice, (file) => !HashSet.has(held, file)),
+    last
+  )
+}
+
+/**
+ * Where a scan writes the configuration that hides every file but the last, from the root: a folder git ignores.
+ *
+ * @category constants
+ */
+export const lastFilesConfig = ".fallow/last-files.json"
+
+/** The repository's configuration with files hidden from the similar-code scan, each by a glob of its own. */
+const encodeHidden = S.encodeEffect(
+  S.fromJsonString(S.Struct({ extends: S.String, similarCode: S.Struct({ ignore: S.Array(S.String) }) }))
+)
+
+/** A path as a glob that matches it alone. */
+const literally = Str.replace(/[[\]{}*?]/g, "[$&]")
+
+/**
+ * A slice compared again with the last files alone, when it is among those its own run left files of unread. Answers
+ * the discovery files kept, none when no pair was missed.
+ */
+const lastScan = Effect.fn("Ci.similarCodeLast")(function* (input: {
+  readonly files: ReadonlyArray<string>
+  readonly slice: Slice
+  readonly kept: ReadonlyArray<string>
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const { files, slice } = input
+  const unread = yield* mostUnread(input.kept)
+  const among = lastFiles({ files, slice: slice.files, unread })
+  if (A.isReadonlyArrayEmpty(among)) return []
+  const repo = yield* Repo
+  const read = HashSet.fromIterable(among)
+  const hidden = A.filter(files, (file) => !HashSet.has(read, file))
+  const text = yield* encodeHidden({
+    extends: "../.fallowrc.jsonc",
+    similarCode: { ignore: A.map(hidden, literally) }
+  }).pipe(Effect.mapError((issue) => RepoError.make({ path: lastFilesConfig, message: issue.message })))
+  yield* repo.write(repo.join(repo.root, lastFilesConfig), text)
+  const name = Str.replace("slice", "last")(slice.name)
+  yield* Console.log(
+    `similar-code ${slice.name}: ${unread} files unread; compared again with the last ${among.length}, as ${name}`
+  )
+  return yield* scanSlice({ ...slice, name, config: O.some(lastFilesConfig) })
+})
+
+/**
  * `ci similar-code-full [--part <n>] <dir>`: fallow's similar-code discovery of the whole repository, in slices of
  * source files, so that no run reaches fallow's fixed comparison limit. Each slice's discovery is a JSON file in `dir`,
  * for `ci similar-code` to review; a pair across two slices is listed by both. With a part, only that part's slices are
  * scanned.
  *
+ * **Details**
+ *
+ * fallow reads at most 10,000 functions a run, the slice's own first and then the rest in path order, so the last files
+ * of the repository go unread. A slice among them is compared a second time with those files alone (`last-NNN.json`), and
+ * every pair of files is then compared in one discovery or another.
+ *
  * **Gotchas**
  *
- * fallow reads at most 10,000 functions a run, the slice's own first and then the rest in path order. Two functions
- * past that limit are compared only when one slice holds both; `ci similar-code` warns with the count.
+ * `ci similar-code` still warns of the files each first run left unread. A `last-NNN.json` that leaves files unread
+ * means the last files hold more than 10,000 functions themselves, and pairs among them are missed again.
  *
  * @category programs
  */
@@ -1187,7 +1290,16 @@ export const similarCodeFullStep = Effect.fn("Ci.similarCodeFull")(function* (in
   yield* clearSlices(dir)
   yield* repo.write(repo.resolve(repo.root, repo.join(dir, "sources.txt")), `${A.join(files, "\n")}\n`)
   yield* Console.log(`${scan}: ${slices.length} slices of the ${files.length} source files`)
-  const scanned = yield* Effect.forEach(slices, (slice) => scanSlice({ ...slice, dir }), { concurrency: 1 })
+  const scanned = yield* Effect.forEach(
+    slices,
+    Effect.fnUntraced(function* (named): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+      const slice: Slice = { ...named, dir, config: O.none() }
+      const first = yield* scanSlice(slice)
+      const again = yield* lastScan({ files, slice, kept: first })
+      return A.appendAll(first, again)
+    }),
+    { concurrency: 1 }
+  )
   const kept = A.flatten(scanned)
   yield* Console.log(`${scan}: ${kept.length} discoveries in ${dir}`)
   return kept

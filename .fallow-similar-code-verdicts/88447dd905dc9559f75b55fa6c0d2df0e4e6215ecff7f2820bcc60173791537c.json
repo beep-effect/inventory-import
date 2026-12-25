@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:88447dd905dc9559f75b55fa6c0d2df0e4e6215ecff7f2820bcc60173791537c",
+  "review_key": "similar-code:review:v1:4b3a11e9d5ff847d2e9f982021044554d64c7c799350d5e1051256d7f650196e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "same-responsibility",
+  "rationale": "Both answer the property a destructured name reads, from its property name or its own, when that is an identifier or a string. schemaOperationsCode is one of the files whose text the edit hook's trial compares by digest until 9 January 2027, so neither copy moves before then. After that one exported function can serve both."
+}
