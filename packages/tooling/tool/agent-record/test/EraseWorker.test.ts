@@ -29,6 +29,7 @@ import { Tombstone } from "@beep/agent-record-model/Evidence"
 import { ReplayCandidate, candidateKey } from "@beep/agent-record-model/ReplayCandidate"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { packSegment } from "../src/SegmentBytes.rules.ts"
 import { workerScript } from "./support/Worker.fixture.ts"
 
 const bytesOf = (text: string) => new TextEncoder().encode(text)
@@ -119,15 +120,17 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
           readonly file: string
           readonly bytes: Uint8Array<ArrayBuffer>
           readonly from: number
+          /** What is stored for the bytes, when they are kept compressed. */
+          readonly stored?: Uint8Array<ArrayBuffer>
         }>
       }): Effect.fn.Return<void, S.SchemaError> {
         const where = `evidence/example/${input.machine}/${run}`
         const entries = yield* Effect.forEach(
           input.files,
-          (file) =>
-            digest(file.bytes).pipe(
+          ({ stored, ...file }) =>
+            digest(stored ?? file.bytes).pipe(
               Effect.flatMap((sha256) =>
-                Effect.promise(() => bucket.put(`${where}/segments/${sha256}.seg`, file.bytes)).pipe(
+                Effect.promise(() => bucket.put(`${where}/segments/${sha256}.seg`, stored ?? file.bytes)).pipe(
                   Effect.as({
                     source,
                     writer,
@@ -175,6 +178,7 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       const cut = bytesOf("before-invented-").length + 1
       const left = body.subarray(0, cut)
       const right = body.subarray(cut)
+      const [leftStored, rightStored] = [new Uint8Array(packSegment(left)), new Uint8Array(packSegment(right))]
       const spawnEvents = (children: ReadonlyArray<string>) =>
         bytesOf(
           A.join(
@@ -207,8 +211,8 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
           common,
           { file: "embedded.jsonl", bytes: body, from: 0 },
           ...A.makeBy(12, (n) => ({ file: `embedded-${n}.jsonl`, bytes: bytesOf(`${n}-${secret}`), from: 0 })),
-          { file: "split.jsonl", bytes: left, from: 0 },
-          { file: "split.jsonl", bytes: right, from: cut }
+          { file: "split.jsonl", bytes: left, stored: leftStored, from: 0 },
+          { file: "split.jsonl", bytes: right, stored: rightStored, from: cut }
         ]
       })
       const claimRows = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -378,8 +382,9 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       const byFingerprint = yield* spawner.string(fingerprintCommand)
       assertTrue(Str.includes("Erase complete")(byFingerprint))
       const remaining = yield* keys("evidence/")
-      for (const piece of [left, right, body]) {
+      for (const piece of [leftStored, rightStored, body]) {
         const hash = yield* digest(piece)
+        assertTrue(A.contains(before, `evidence/example/two/${run}/segments/${hash}.seg`))
         assertTrue(!A.contains(remaining, `evidence/example/two/${run}/segments/${hash}.seg`))
       }
       const last = yield* keys("witness/")

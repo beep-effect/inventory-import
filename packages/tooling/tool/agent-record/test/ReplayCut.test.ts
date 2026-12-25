@@ -45,6 +45,7 @@ import {
   replayCandidates,
   weeklyReplayCandidates
 } from "../src/ReplayCut.task.ts"
+import { packSegment } from "../src/SegmentBytes.rules.ts"
 import { answerOf, effectfulSpawner, scriptedSpawner } from "./support/Processes.fixture.ts"
 
 const marker = "PLANTED-MARKER-c41e"
@@ -76,15 +77,19 @@ layer(services)("the replay cut", (it) => {
       const data = yield* fs.makeTempDirectoryScoped()
       const segments = path.join(data, "sent", "run-1", "segments")
       yield* fs.makeDirectory(segments, { recursive: true })
-      const keep = Effect.fnUntraced(function* (text: string): Effect.fn.Return<string, PlatformError.PlatformError> {
-        const bytes = new TextEncoder().encode(text)
+      const keep = Effect.fnUntraced(function* (
+        bytes: Uint8Array
+      ): Effect.fn.Return<string, PlatformError.PlatformError> {
         const sha256 = yield* digest.digestHex(Digest.sha256, bytes)
         yield* fs.writeFile(path.join(segments, `${sha256}.seg`), bytes)
         return sha256
       })
-      const first = yield* keep(`{"type":"user","text":"${marker}"}\n`)
-      const second = yield* keep(`{"type":"assistant","text":"done"}\n`)
-      const tampered = yield* keep("original")
+      const asked = `{"type":"user","text":"${marker}"}\n`
+      const answered = `{"type":"assistant","text":"done"}\n`
+      // The first was stored before segments were compressed, the second after.
+      const first = yield* keep(new TextEncoder().encode(asked))
+      const second = yield* keep(packSegment(new TextEncoder().encode(answered)))
+      const tampered = yield* keep(new TextEncoder().encode("original"))
       yield* fs.writeFileString(path.join(segments, `${tampered}.seg`), "changed")
       const absent = Str.repeat("e", 64)
       const sessionOf = (input: { readonly sessionId: string; readonly evidence: ReadonlyArray<string> }) => ({
@@ -133,8 +138,8 @@ layer(services)("the replay cut", (it) => {
         Effect.map((rows) => O.flatten(A.head(rows)))
       )
       assertSome(
-        O.map(kept, (row) => Str.includes(marker)(row.transcript)),
-        true
+        O.map(kept, (row) => row.transcript),
+        `${asked}${answered}`
       )
       assertSome(
         O.map(kept, (row) => row.failure.kind),
