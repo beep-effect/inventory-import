@@ -33,9 +33,9 @@ import {
   AccessMemoryRef,
   AccessMemoryState,
   MembershipLink,
-  MemoryMembership,
-  accessMemory
-} from "@inventory/access-domain/Access.memory"
+  MemoryMembership
+} from "@inventory/access-domain/AccessState.memory"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { ApiKeyRefused } from "@inventory/access-host/ApiKeyItems"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authRules } from "@inventory/access-host/AuthOptions"
@@ -119,47 +119,51 @@ const buildSeedRows = Effect.fnUntraced(function* (): Effect.fn.Return<MemoryDB,
   }
 })
 
-const seedAccessLayer = accessMemory({
-  accounts: [
-    { userId: anaId, name: "Ana", email: anaEmail },
-    { userId: benId, name: "Ben", email: benEmail }
-  ],
-  memberships: [
-    MemoryMembership.make({
-      member: Member.make({
-        id: MemberId.make("mem_ana_prairie"),
-        name: "Ana",
-        role: "admin",
-        organizationId: prairie,
-        organizationName: "Prairie"
-      }),
-      link: MembershipLink.cases.Linked.make({ userId: anaId }),
-      joinedAt: O.none()
-    }),
-    MemoryMembership.make({
-      member: Member.make({
-        id: MemberId.make("mem_ben_prairie"),
-        name: "Ben",
-        role: "editor",
-        organizationId: prairie,
-        organizationName: "Prairie"
-      }),
-      link: MembershipLink.cases.Linked.make({ userId: benId }),
-      joinedAt: O.none()
-    }),
-    MemoryMembership.make({
-      member: Member.make({
-        id: MemberId.make("mem_ben_northline"),
-        name: "Ben",
-        role: "editor",
-        organizationId: northline,
-        organizationName: "Northline"
-      }),
-      link: MembershipLink.cases.Linked.make({ userId: benId }),
-      joinedAt: O.none()
+const seedAccessLayer = MemberDirectory.memory.pipe(
+  Layer.provideMerge(
+    AccessMemoryRef.seeded({
+      accounts: [
+        { userId: anaId, name: "Ana", email: anaEmail },
+        { userId: benId, name: "Ben", email: benEmail }
+      ],
+      memberships: [
+        MemoryMembership.make({
+          member: Member.make({
+            id: MemberId.make("mem_ana_prairie"),
+            name: "Ana",
+            role: "admin",
+            organizationId: prairie,
+            organizationName: "Prairie"
+          }),
+          link: MembershipLink.cases.Linked.make({ userId: anaId }),
+          joinedAt: O.none()
+        }),
+        MemoryMembership.make({
+          member: Member.make({
+            id: MemberId.make("mem_ben_prairie"),
+            name: "Ben",
+            role: "editor",
+            organizationId: prairie,
+            organizationName: "Prairie"
+          }),
+          link: MembershipLink.cases.Linked.make({ userId: benId }),
+          joinedAt: O.none()
+        }),
+        MemoryMembership.make({
+          member: Member.make({
+            id: MemberId.make("mem_ben_northline"),
+            name: "Ben",
+            role: "editor",
+            organizationId: northline,
+            organizationName: "Northline"
+          }),
+          link: MembershipLink.cases.Linked.make({ userId: benId }),
+          joinedAt: O.none()
+        })
+      ]
     })
-  ]
-})
+  )
+)
 
 const authPost = Effect.fnUntraced(function* (input: {
   readonly auth: BetterAuth["Service"]

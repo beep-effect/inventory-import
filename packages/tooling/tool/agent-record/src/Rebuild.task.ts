@@ -41,6 +41,7 @@ import { codexThreadOf } from "./CodexCapture.schema.ts"
 import { codexParserVersion, parseCodex } from "./CodexWitness.task.ts"
 import { grokParserVersion, grokSessionOf, parseGrok } from "./GrokWitness.task.ts"
 import { openParquet, writePartition } from "./Parquet.task.ts"
+import { unpackSegment } from "./SegmentBytes.rules.ts"
 import { t3ThreadFile, t3ThreadOf } from "./T3Capture.schema.ts"
 import { parseT3, t3ParserVersion } from "./T3Witness.task.ts"
 
@@ -50,7 +51,11 @@ interface Located {
   readonly segment: Segment
   readonly folder: string
 }
-const offset = ({ segment }: Located) =>
+/** A part and the hash of its text, which stays the same however the text was stored; the stored hash if unreadable. */
+interface LoadedPart extends TranscriptPart {
+  readonly text: string
+}
+const offset = ({ segment }: Pick<Located, "segment">) =>
   Cursor.match(segment.cursor, {
     Bytes: (cursor) => cursor.from,
     Changes: (cursor) => cursor.after,
@@ -456,7 +461,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
   )
   const loadPart = Effect.fnUntraced(function* (
     locations: A.NonEmptyReadonlyArray<Located>
-  ): Effect.fn.Return<TranscriptPart, PlatformError.PlatformError> {
+  ): Effect.fn.Return<LoadedPart, PlatformError.PlatformError> {
     const { segment } = A.headNonEmpty(locations)
     const file = path.join("segments", `${segment.sha256}.seg`)
     const replicas = A.flatMap(locations, ({ folder }) => [folder, path.join(data, "sent", path.basename(folder))])
@@ -464,9 +469,11 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
       const bytes = yield* fs.readFile(path.join(directory, file)).pipe(Effect.option)
       if (O.isNone(bytes) || (yield* hash(bytes.value)) !== segment.sha256) continue
       if (input.keepSegment !== undefined) yield* input.keepSegment({ segment, bytes: bytes.value })
-      return { segment, bytes }
+      const opened = unpackSegment({ stored: bytes.value, size: segment.size })
+      const text = O.isSome(opened) ? yield* hash(opened.value) : segment.sha256
+      return { segment, bytes: opened, text }
     }
-    return { segment, bytes: O.none() }
+    return { segment, bytes: O.none(), text: segment.sha256 }
   })
   const rebuilt = yield* Effect.reduce(
     R.values(A.groupBy(segments, fileKey)),
@@ -489,7 +496,12 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
         A.sort(group, byOffset),
         (location) => `${location.segment.file}:${offset(location)}:${location.segment.sha256}`
       )
-      const loaded = yield* Effect.forEach(R.values(replicas), loadPart, { concurrency: 1 })
+      const copies = yield* Effect.forEach(R.values(replicas), loadPart, { concurrency: 1 })
+      // One range kept plain and compressed, or by two versions of the compressor, is still one range.
+      const loaded = A.map(
+        R.values(A.groupBy(copies, (copy) => `${copy.segment.file}:${offset(copy)}:${copy.text}`)),
+        A.headNonEmpty
+      )
       if (!A.isArrayNonEmpty(loaded)) return state
       const location = A.headNonEmpty(group)
       const key = fileKey(location)
@@ -502,7 +514,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
       const observations = O.isNone(adapter)
         ? Chunk.append(
             state.observations,
-            observeFile({ key, scope: sourceFile({ segment, file: "" }), segment, batch })
+            observeFile({ key, scope: sourceFile({ segment, file: "" }), segment, batch, parts: loaded })
           )
         : state.observations
       if (!A.some(batch.rows, WitnessRow.guards.session))

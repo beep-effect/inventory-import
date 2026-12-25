@@ -8,7 +8,7 @@
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
-import { MembershipLink, MemoryMembership } from "@inventory/access-domain/Access.memory"
+import { MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
 import { listGrantedItems } from "@inventory/access-host/McpItems"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"

@@ -25,11 +25,17 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
+import * as HttpRouter from "effect/http/HttpRouter"
+import * as HttpServer from "effect/http/HttpServer"
 import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { ConsistencyTimeout } from "@alchemy.run/domain"
 import type * as Api from "@alchemy.run/domain/Api"
 import type { CommandIdReused } from "@alchemy.run/domain/Command"
+import * as DomainHttp from "@alchemy.run/domain/Http"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -41,8 +47,13 @@ import { CatalogApi } from "@inventory/catalog-domain/Catalog.api"
 import { Catalog } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
-import type { ImportNotFound, NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
-import { MatchedSince, NoImportThere, ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
+import type { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
+import {
+  MatchedSince,
+  NoImportThere,
+  NotPermitted,
+  ReviewMovedOn
+} from "@inventory/catalog-domain/Import/Import.rejection"
 import { NotClosed } from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
 import { AlreadyStaged } from "@inventory/catalog-domain/Import/commands/StageImport.command"
 import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
@@ -97,6 +108,22 @@ type Client = Context.Service.Shape<typeof CatalogApi.Client>
 const answer = <A, E>(call: Effect.Effect<A, E>): Effect.Effect<unknown> =>
   Effect.match(call, { onFailure: told, onSuccess: (receipt) => ({ accepted: receipt }) })
 
+/** One decision on a row, as it is sent in process and over HTTP: the redo and the notice may be left out. */
+const decided = {
+  importId,
+  row,
+  step: "s1",
+  sawGroup: 0,
+  covered: false,
+  asItReads: false,
+  opening: 0,
+  saw: 0,
+  sawUndone: 0,
+  flags: '{"out":true}',
+  madeOn: 0,
+  label: "Decide"
+}
+
 /**
  * One call of each command the Api serves, on the import `ana` staged, sent in this order. They are not all valid as
  * written: from an editor of Prairie most are refused by the import's state (staged already, moved on, not closed),
@@ -149,25 +176,7 @@ const cases: R.ReadonlyRecord<string, (client: Client) => Effect.Effect<unknown>
     ),
   ReopenImport: (client) => answer(client.ReopenImport({ importId, seen: 0 })),
   RemoveImport: (client) => answer(client.RemoveImport({ importId, seen: 0 })),
-  DecideRow: (client) =>
-    answer(
-      client.DecideRow({
-        importId,
-        row,
-        step: "s1",
-        sawGroup: 0,
-        covered: false,
-        asItReads: false,
-        opening: 0,
-        saw: 0,
-        sawUndone: 0,
-        flags: '{"out":true}',
-        madeOn: 0,
-        label: "Decide",
-        redoes: O.none(),
-        notice: ""
-      })
-    ),
+  DecideRow: (client) => answer(client.DecideRow({ ...decided, redoes: O.none(), notice: "" })),
   UndoRowStep: (client) =>
     answer(
       client.UndoRowStep({
@@ -354,18 +363,20 @@ const nameOf = Match.type<Api.Servable>().pipe(
 
 /**
  * The model on a memory host of its own, and the record of every event a command committed. `clientAs` builds a client
- * of `CatalogApi` over it whose every call runs through `session`, as a Worker builds one per request.
+ * of `CatalogApi` over it whose every call runs through `session`, as a Worker builds one per request. `servedAs` is
+ * what serves the Api that way: the session and the model.
  */
 const hosted = Effect.gen(function* () {
   const memory = yield* memoryOnTestClock
   const model = yield* Layer.build(Catalog.layer(CatalogHandlersAnyone).pipe(Layer.provide(memory.layer)))
+  const servedAs = (session: Layer.Layer<Session>) => Layer.merge(session, Layer.succeedContext(model))
   const clientAs = (session: Layer.Layer<Session>) =>
     CatalogApi.layerClientInProcess.pipe(
-      Layer.provide(Layer.merge(session, Layer.succeedContext(model))),
+      Layer.provide(servedAs(session)),
       Layer.build,
       Effect.map(Context.get(CatalogApi.Client))
     )
-  return { clientAs, control: memory.control }
+  return { clientAs, servedAs, control: memory.control }
 })
 
 /**
@@ -673,6 +684,53 @@ describe("CatalogApi, served in process through Session", () => {
       expect(items).toEqual(R.map(itemCases, () => ({ refused: "NotPermitted", required: "editor" })))
       expect(after).toBe(staged)
     })
+  )
+
+  it.effect(
+    "a viewer's DecideRow published over HTTP answers 403 with the refusal it declares, and nothing is committed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<Client["StageImport"]>>,
+      Scope.Scope
+    > {
+      const { clientAs, servedAs, control } = yield* hosted
+      const asAna = yield* clientAs(sessionAs(ana))
+      yield* asAna.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+      yield* asAna
+        .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
+      const staged = control.commits.length
+      const published = DomainHttp.toHttpApi(CatalogApi, { expose: ["DecideRow"] })
+      const mounted = HttpApiBuilder.layer(published.api).pipe(
+        Layer.provide(published.layer),
+        Layer.provide(HttpServer.layerServices),
+        Layer.provide(servedAs(sessionAs(priya)))
+      )
+      const body = yield* UnknownValue.FromJson.encodeEffect({ input: decided }).pipe(Effect.orDie)
+      const refused = yield* Effect.acquireUseRelease(
+        Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
+        Effect.fnUntraced(function* ({ handler }): Effect.fn.Return<{
+          readonly status: number
+          readonly said: unknown
+        }> {
+          const response = yield* Effect.promise(() =>
+            handler(
+              new Request("http://localhost/DecideRow", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body
+              })
+            )
+          )
+          const said: unknown = yield* Effect.promise(() => response.json())
+          return { status: response.status, said }
+        }),
+        ({ dispose }) => Effect.promise(() => dispose())
+      )
+      const declared = yield* NotPermitted.encodeEffect(NotPermitted.make({ required: "editor" })).pipe(Effect.orDie)
+      expect(refused).toEqual({ status: 403, said: declared })
+      expect(control.commits.length).toBe(staged)
+    }, Effect.scoped)
   )
 
   it.effect(

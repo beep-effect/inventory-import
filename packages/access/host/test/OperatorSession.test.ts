@@ -16,7 +16,8 @@ import { AuthSession } from "@beep/better-auth/BetterAuthSession"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
 import { SessionState } from "@inventory/access-contract/Session/SessionState.read"
-import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { accessServices } from "@inventory/access-host/Host"
 import { Sessions } from "@inventory/access-host/SessionIdentity"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -28,7 +29,11 @@ const markedFields = Struct.assign(original, { impersonatorName: O.some("Casey O
 const marked = AuthSession.make(markedFields)
 const services = accessServices({ production: false }).pipe(
   Layer.provide(BetterAuthTest.signedIn(marked)),
-  Layer.provide(accessMemory({ accounts: [danaAccount], memberships: [danaMembership] }))
+  Layer.provide(
+    MemberDirectory.memory.pipe(
+      Layer.provide(AccessMemoryRef.seeded({ accounts: [danaAccount], memberships: [danaMembership] }))
+    )
+  )
 )
 
 layer(services)("a marked session", (it) => {

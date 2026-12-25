@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:955a37f6097c6dd757f1b8d8f464b9d059d3c913323b615cff585ffb1f2fadd2",
+  "review_key": "similar-code:review:v1:6b63f90de4bc97b3cabf92facfb681ed17024fdf452affa24b79020639d7a156",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "problemSaid words only the API's problem documents, listing each problem of a refused request; worded is the whole order of readings (the screen's own refusal, known failures, page failures, a reason) and calls problemSaid as one step of it. A caller and its part."
+}

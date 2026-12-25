@@ -44,6 +44,7 @@ import { ReadRequest, SourceReader } from "@beep/agent-record-model/SourceReader
 import { CaptureInvariant, LedgerUnreadable, OutboxUnwritable } from "./AgentRecordTool.errors.ts"
 import { CaptureLedger, LedgerEntry, lastCapture, record } from "./CaptureLedger.schema.ts"
 import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
+import { packSegment } from "./SegmentBytes.rules.ts"
 import { $I } from "./internal/identity.ts"
 
 const $Natural = S.Natural
@@ -66,7 +67,7 @@ export class CaptureSummary extends S.Opaque<CaptureSummary, { readonly brand: u
     unparsed: $Natural.pipe(S.annotateKey({ description: "Sources with a file that could not be read" })),
     absent: $Natural.pipe(S.annotateKey({ description: "Sources not on the machine" })),
     segments: $Natural.pipe(S.annotateKey({ description: "Segments written" })),
-    size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "Bytes written in segments" })),
+    size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "Bytes captured in segments, before compression" })),
     unjudged: $Natural.pipe(S.annotateKey({ description: "Sessions left out: their repository could not be told" }))
   }).pipe($I.annotate("CaptureSummary", { description: "What a capture run did" }))
 ) {
@@ -171,7 +172,7 @@ export const capture = Effect.fn("capture")(function* (input: {
     account: UnknownSetting.make({})
   })
 
-  /** Keeps one chunk: redacted, written under its hash, and described. */
+  /** Keeps one chunk: redacted, compressed, written under the hash of what is stored, and described. */
   const keep = Effect.fn("capture.keep")(function* (part: {
     readonly source: Source
     readonly file: string
@@ -183,9 +184,10 @@ export const capture = Effect.fn("capture")(function* (input: {
   > {
     const { source, file, cursor, bytes } = part
     const redacted = yield* redactor.redact(bytes)
-    const hash = yield* sha256(redacted.bytes)
+    const stored = packSegment(redacted.bytes)
+    const hash = yield* sha256(stored)
     const target = path.join(segmentsFolder, `${hash}.seg`)
-    yield* fs.writeFile(target, redacted.bytes).pipe(Effect.mapError(OutboxUnwritable.fromError(target)))
+    yield* fs.writeFile(target, stored).pipe(Effect.mapError(OutboxUnwritable.fromError(target)))
     return {
       segment: Segment.make({
         source,

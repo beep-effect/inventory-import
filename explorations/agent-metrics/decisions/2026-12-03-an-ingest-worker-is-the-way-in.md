@@ -4,6 +4,8 @@ title: "A writer reaches the bucket through an ingest Worker, with a token of it
 date: 2026-12-03
 state: answered
 reversal: "Give each writer a scoped R2 token and retire the Worker; the files in the bucket do not change."
+superseded_by:
+  - "explorations/agent-metrics/decisions/2026-12-24-a-bucket-for-each-client-with-no-worker#the client stores and the private store"
 ---
 
 Question: how does a writer (my machine, later a teammate's, or CI) get data into the R2 bucket? The repository is public, so anything given to GitHub Actions lives in a public repository's settings.
