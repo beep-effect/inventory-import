@@ -26,6 +26,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as DevTools from "effect/devtools/DevTools"
 import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
@@ -73,6 +74,7 @@ import {
   SuggestionStoreMemory
 } from "@inventory/catalog-domain/Catalog.memory"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
+import { CutOffConfirmsNone } from "@inventory/catalog-domain/Confirm/CutOffConfirms.memory"
 import { draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
@@ -100,12 +102,13 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
+import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { AccessStoresD1 } from "@inventory/model-app/AccessHost"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
-import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
+import { HostedModels, departureOn, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
 import worker from "../../../cloudflare.config.ts"
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
@@ -396,7 +399,9 @@ const InMemoryStorage = Layer.mergeAll(
   PeopleFoundingLive.pipe(Layer.provide(MemberCommandsOverAccess)),
   McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
   KnowledgeOverModel,
-  ImportCommandsOverCatalog.pipe(Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone))),
+  ImportCommandsOverCatalog.pipe(
+    Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone, CutOffConfirmsNone))
+  ),
   HostedViewReader,
   ModelAllowanceViaUsage
 )
@@ -663,23 +668,61 @@ export const aroundWrites = (wrap: {
  * `*.slow.test.ts`.
  */
 export const testAppAround = (around: Layer.Layer<ImportStore, never, StoreNeeds>) =>
-  handlersOn({ ai: noAi, around: O.some(around), auth: TestAuth(authStart), models: ModelsInMemory })
+  testAppAroundOn({ around, models: ModelsInMemory })
+
+/** `testAppAround` with the app's models on a platform or stores a test gives. Slow, as `testAppOn`. */
+export const testAppAroundOn = <ME, MR>({
+  around,
+  models
+}: {
+  readonly around: Layer.Layer<ImportStore, never, StoreNeeds>
+  readonly models: Layer.Layer<Models, ME, MR>
+}) => handlersOn({ ai: noAi, around: O.some(around), auth: TestAuth(authStart), models })
 
 /**
- * The app's models on the fixture's D1 and clock, with two of their projections' writes behind gates the test shuts
- * and opens: `DraftRows`' (`draftRows`) and the counts `ImportBatches` writes once a confirm's items are written
- * (`batchesWritten`). Shut, a command is recorded and what the projection writes of it waits until the test opens the
- * gate again, so the rows are behind the record for as long as the test says. `failWritten(n)` makes the next `n`
+ * `ModelsInMemory` on `catalogStores`, with the list of an organization's records written as each view applies an
+ * event, as `bun run dev` and the model Worker write it. `remember` stands around that write, so a test can make it
+ * slow. It cannot make it fail: this platform delivers nothing more once one delivery died.
+ */
+export const modelsRemembering = <E, R>({
+  catalogStores,
+  remember
+}: {
+  readonly catalogStores: Layer.Layer<Layer.Success<typeof CatalogStoresD1>, E, R>
+  readonly remember: (next: OrganizationRecordsShape["remember"]) => OrganizationRecordsShape["remember"]
+}) =>
+  Layer.unwrap(
+    departureOn({ trial: () => O.none(), history: O.none() }).pipe(
+      Effect.map((departure) =>
+        Models.inMemoryOn({
+          platform: clockedPlatform,
+          catalogStores,
+          departure: Struct.assign(departure, {
+            records: Struct.assign(departure.records, { remember: remember(departure.records.remember) })
+          })
+        })
+      )
+    )
+  )
+
+/**
+ * The app's models on the fixture's D1 and clock, with three of their projections' writes behind gates the test shuts
+ * and opens: `DraftRows`' (`draftRows`), the model's own record of a confirm (`batchesConfirmed`) and the counts
+ * `ImportBatches` writes once a confirm's items are written (`batchesWritten`). Shut, a command is recorded and what
+ * the projection writes of it waits until the test opens the gate again, so the rows are behind the record for as long
+ * as the test says. `failWritten(n)` makes the next `n`
  * writes of those counts die before they are written, as a D1 that refuses a batch would. `failDraftAfter(n)` makes
  * the next `n` writes of `DraftRows` die once they are written, as a host that loses the answer of a batch D1 took
  * would, so the host hands the batch again. `groupRows` holds only `DraftRows`' batches that carry an act on a group's
  * rows (`GroupDecided`, in the group's stream); `draftWrites` counts every write `DraftRows` asked for. Everything else is
  * delivered as `ModelsInMemory` delivers it. A take-back signals `readingItems` on reaching its first read and waits
- * at `takeBackRead` before reading the items to restore or remove. Each call makes new gates, open.
+ * at `takeBackRead` before reading the items to restore or remove. `catalogStores` is the gated stores by themselves,
+ * for models a test hosts its own way. Each call makes new gates, open.
  */
 export const heldStores = () => {
   const draftRows = Latch.makeUnsafe(true)
   const groupRows = Latch.makeUnsafe(true)
+  const batchesConfirmed = Latch.makeUnsafe(true)
   const batchesWritten = Latch.makeUnsafe(true)
   const readingItems = Latch.makeUnsafe(false)
   const takeBackRead = Latch.makeUnsafe(true)
@@ -737,7 +780,8 @@ export const heldStores = () => {
     Effect.gen(function* () {
       const real = yield* ImportBatchStore
       const staged: ImportBatchStoreShape["staged"] = real.staged
-      const confirmed: ImportBatchStoreShape["confirmed"] = real.confirmed
+      const confirmed: ImportBatchStoreShape["confirmed"] = (write) =>
+        Effect.andThen(batchesConfirmed.await, real.confirmed(write))
       const tookBack: ImportBatchStoreShape["tookBack"] = real.tookBack
       const walked: ImportBatchStoreShape["walked"] = real.walked
       const written: ImportBatchStoreShape["written"] = (write) =>
@@ -765,13 +809,16 @@ export const heldStores = () => {
     })
   )
   const gated = Layer.mergeAll(gatedDraftRows, gatedBatches, gatedItems).pipe(Layer.provide(CatalogStoresD1))
+  const catalogStores = Layer.merge(CatalogStoresD1, gated)
   const failWritten = (n: number): Effect.Effect<void> => Effect.sync(() => MutableRef.set(failures, n))
   const failDraftAfter = (n: number): Effect.Effect<void> => Effect.sync(() => MutableRef.set(lostAnswers, n))
   const draftWrites: Effect.Effect<number> = Effect.sync(() => MutableRef.get(asked))
   return {
-    models: Models.inMemoryOn({ platform: clockedPlatform, catalogStores: Layer.merge(CatalogStoresD1, gated) }),
+    models: Models.inMemoryOn({ platform: clockedPlatform, catalogStores }),
+    catalogStores,
     draftRows,
     groupRows,
+    batchesConfirmed,
     batchesWritten,
     readingItems,
     takeBackRead,

@@ -36,6 +36,7 @@ import { DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
 import { StillBeingTakenBack } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
@@ -57,6 +58,8 @@ const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
 const takeBackSeeded: ImportCommandsShape["takeBackSeeded"] = () => Effect.succeed(nothingTakenBack)
 // Still walking, with D1's take-back written by the twins: a reopen has nothing to finish first.
 const heldTakenBack: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.NotHeld)
+// Every confirm here is written by the request that pressed it.
+const heldConfirm: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
 const reopen: ImportCommandsShape["reopen"] = () => Effect.fail(StillBeingTakenBack.make({}))
 const remove: ImportCommandsShape["remove"] = () => Effect.void
 const stillWalking = ImportCommands.of({
@@ -65,6 +68,7 @@ const stillWalking = ImportCommands.of({
   takeBack,
   takeBackSeeded,
   heldTakenBack,
+  heldConfirm,
   reopen,
   remove
 })
@@ -82,6 +86,7 @@ const viewBehind = (reopens: Ref.Ref<number>) => {
     takeBack,
     takeBackSeeded,
     heldTakenBack: heldWalking,
+    heldConfirm,
     reopen: counted,
     remove
   })
