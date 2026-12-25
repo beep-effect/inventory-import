@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b04d3602ed07471b3972cb5b2d34291aa4ac0ff6f9a7eee6d517601cc21f7308",
+  "review_key": "similar-code:review:v1:54d5f3496e409ac1e05e9f63a3ac7f1431dc6c8ab04179a28d4bd92f88d996d0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "finishedLateSentence and importFinishedLateSentence each say that the server finished something late, but of different events under opposite statuses: the last take-back while the import stands taken back, with the counts removed, restored and kept, against the last confirm while the import stands imported, with created and replaced. The words differ on purpose: the take-back says it was interrupted, the import only that it took longer than usual. One function would need the event, the status, the words and the counts as inputs."
+}
