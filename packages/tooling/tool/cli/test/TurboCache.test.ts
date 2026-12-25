@@ -749,6 +749,21 @@ layer(here)("turbo's results, shared between machines", (it) => {
     })
   )
 
+  it.effect.each(["configs:check", "configs-tests:check", "internals:check", "ledger-laws:check", "manifests:check"])(
+    "%s lists the test folders and then reads them, so it waits until the generated tests are written",
+    Effect.fnUntraced(function* (law): Effect.fn.Return<void, RepoError, Repo> {
+      const files = yield* turboFiles
+      const task = A.flatMap(files, ({ file, decoded }) =>
+        file === "packages/tooling/tool/cli/turbo.json" ? O.toArray(R.get(decoded.tasks, law)) : []
+      )
+      expect(A.map(task, (one) => one.dependsOn)).toEqual([
+        O.some([installedTask, "@inventory/patches#generated:write"])
+      ])
+      // It is never replayed, so it needs no `jit` entry for the generated tests as the stored laws do.
+      expect(A.map(task, (one) => one.cache)).toEqual([O.some(false)])
+    })
+  )
+
   it.effect(
     "the task that writes every package's generated tests hashes the CLI files that write them, and no other file of a package",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {

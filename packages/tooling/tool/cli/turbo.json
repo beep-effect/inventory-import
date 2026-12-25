@@ -16,6 +16,8 @@
     // A compiler that opens the entire project or a disk walk still reads the generated tests, and one checkout has them
     // where another does not yet. A law of that kind waits for `generated:write` and names them in a `jit` entry, which
     // turbo hashes after the write, and leaves them out of the entries it hashes before anything ran.
+    // A law that is never replayed and lists the test folders before it reads them waits too: the writer removes the
+    // example of a fence that is gone, and a file removed between the listing and the read fails the law.
     //
     // The Alchemy packages kept as files are the ones `vendor/alchemy/sources.json` names, hash for hash, and the
     // overrides, every package.json git lists, the README's table and the lockfile agree with it (`beep vendor alchemy
@@ -129,7 +131,7 @@
     },
     // Which package may import which (`beep laws boundaries`): every package.json and every import under src and test.
     "boundaries:check": {
-      "dependsOn": ["@inventory/patches#generated:write"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       // What the law reads: every manifest, every file under src and test, and for the scratchpad's rule also each
       // workspace's scripts, its root files and stylesheets, and the repository's own root files and manifest.
       "inputs": [
@@ -372,7 +374,7 @@
     // half of configs:check, uncached for the same reason.
     "configs-tests:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["@inventory/patches#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "cache": false,
       "outputs": []
     },
@@ -381,7 +383,7 @@
     // index and ignore rules, so a cached pass cannot prove coverage.
     "configs:check": {
       "passThroughEnv": ["RAYON_NUM_THREADS"],
-      "dependsOn": ["@inventory/patches#patches:installed"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "cache": false,
       "outputs": []
     },
@@ -863,6 +865,7 @@
     // A package's exports against its files (`beep laws internals`): each workspace's package.json and vendor.json,
     // and the files of its src, test, cli/src and cli/test, which every export target names today.
     "internals:check": {
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "cache": false,
       "inputs": [
         "$TURBO_ROOT$/{apps,packages}/**/{package,vendor}.json",
@@ -925,7 +928,12 @@
     // after another in one process over one reading of the tree, each printing under its own name. Each is still a
     // task of its own below, for a run by hand; `bun run check`, `check laws` and `check:changed` run this one task in
     // their place. Main is no file turbo can hash: never replayed from the cache.
-    "ledger-laws:check": { "passThroughEnv": ["RAYON_NUM_THREADS"], "cache": false, "outputs": [] },
+    "ledger-laws:check": {
+      "passThroughEnv": ["RAYON_NUM_THREADS"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
+      "cache": false,
+      "outputs": []
+    },
     // Every named set of words is a LiteralKit, never a type alias of string literals (`beep laws literal-aliases`).
     "literal-aliases:check": {
       // Its ledger is compared with main's, and main is no file turbo can hash: never replayed from the cache.
@@ -1052,6 +1060,7 @@
     },
     // A new source file can become public through an unchanged export pattern. Read the current workspace tree.
     "manifests:check": {
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "inputs": [
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/{apps,packages}/**/{package,vendor}.json",
@@ -1133,7 +1142,7 @@
     // task of its package that reads it: verify, the mutants, prove (`beep laws model-inputs`). The walk can leave a
     // package's src, so every code file under packages/ is read.
     "model-inputs:check": {
-      "dependsOn": ["@inventory/patches#generated:write"],
+      "dependsOn": ["@inventory/patches#patches:installed", "@inventory/patches#generated:write"],
       "inputs": [
         "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         {
