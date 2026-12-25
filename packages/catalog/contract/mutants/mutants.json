@@ -540,10 +540,8 @@
       "trialStories": [
         "Decision.property: a save that clears a row it also sets, or clears one twice, is refused",
         "Decision.property: a change of decisions that clears a row it also sets, or clears one twice, is refused",
-        "Decision.property: a confirm that clears a row it also sets, or clears one twice, is refused",
         "Decision.property: a save refuses a row cleared twice or also set",
-        "Decision.property: a change of decisions refuses a row cleared twice or also set",
-        "Decision.property: a confirm refuses a row cleared twice or also set"
+        "Decision.property: a change of decisions refuses a row cleared twice or also set"
       ]
     },
     {

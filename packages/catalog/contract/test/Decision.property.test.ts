@@ -23,7 +23,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { ConfirmRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
+import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import {
   RowDecision,
@@ -290,22 +290,8 @@ describe("the decisions of a draft", () => {
     runs
   )
 
-  it.prop(
-    "a confirm names its rows and their revisions by row ids, each spelling its row's number and part",
-    [Arbitrary.schema(ConfirmRequest)],
-    ([confirm]) => {
-      for (const key of [...confirm.clear, ...R.keys(confirm.set), ...R.keys(confirm.madeOn)]) {
-        expect(respelled(key)).toBe(key)
-      }
-    },
-    runs
-  )
-
   // Each is generated valid, then given a row it also sets to clear, or a row it already clears to clear again.
-  for (const [name, schema] of [
-    ["a change of decisions", DecisionDelta],
-    ["a confirm", ConfirmRequest]
-  ] as const) {
+  for (const [name, schema] of [["a change of decisions", DecisionDelta]] as const) {
     it.prop(
       `${name} that clears a row it also sets, or clears one twice, is refused`,
       [Arbitrary.schema(schema)],
@@ -330,24 +316,12 @@ describe("the decisions of a draft", () => {
   const setId = RowId.make("row-7")
   const clearId = RowId.make("row-8")
   const decision = RowDecision.fromParts({ accepted: ["uom"] })
-  for (const [name, schema] of [
-    ["a change of decisions", DecisionDelta],
-    ["a confirm", ConfirmRequest]
-  ] as const) {
+  for (const [name, schema] of [["a change of decisions", DecisionDelta]] as const) {
     it.effect(
       `${name} refuses a row cleared twice or also set`,
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        S.SchemaError | SchemaIssue.Issue | ConfirmRequest | DecisionDelta
-      > {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SchemaIssue.Issue | DecisionDelta> {
         const wire = yield* RowDecision.encodeEffect(decision)
-        // A confirm's press (its id and what its screen named) rides along; the others do not read it.
         const baseline = {
-          commandId: "0b5d3c0e-6a4c-4f8e-9a3e-2f6f1b7c9d10",
-          seen: 0,
-          shown: "",
-          madeOn: R.singleton(setId, 2),
-          revision: 2,
           set: R.singleton(setId, wire),
           clear: [clearId]
         }

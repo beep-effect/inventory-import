@@ -32,13 +32,10 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -160,7 +157,6 @@ it.live(
   "a Confirm whose client leaves still writes every row and records its result",
   Effect.fnUntraced(function* (): Effect.fn.Return<
     void,
-    | AcceptsTakenBack
     | AlreadyImported
     | BadRequestProblem
     | CrossSiteRequest
@@ -173,8 +169,6 @@ it.live(
     | InternalServerErrorProblem
     | NotSignedIn
     | RequestRejected
-    | RevisionAhead
-    | DecisionsInConfirm
     | SchemaError
     | StorageUnavailable
     | UploadNotFound,
@@ -184,13 +178,7 @@ it.live(
     const table = yield* stage(new File([messy], "items_messy.csv"))
     const staged = yield* upload({ client: api, table })
     const params = { id: staged.id }
-    const payload = ConfirmRequest.make({
-      ...pressed(staged),
-      revision: staged.revision,
-      madeOn: {},
-      set: {},
-      clear: []
-    })
+    const payload = ConfirmRequest.make(pressed(staged))
     // The client leaves as the store begins its write: after the review, before the batch.
     const before = spans.length
     MutableRef.set(leaveAt, O.some("Imports.commit"))

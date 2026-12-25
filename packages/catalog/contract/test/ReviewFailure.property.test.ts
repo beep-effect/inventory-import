@@ -14,12 +14,13 @@ it("generates valid Review failures", () => {
   new TestSchema.Asserts(ReviewFailure).arbitrary().verifyGeneration()
 })
 
-it("names all fields and says the full row count without grouping", () => {
-  const failure = ReviewFailure.cases.SeveralFieldsSeveralRows.make({
-    named: ["unitCost", "sku"],
-    rows: 1000
+it("names the first changed item and says how many others changed without grouping", () => {
+  const failure = ReviewFailure.cases.ChangedReplacement.make({
+    sku: "SHH-9574",
+    name: "Oak Foam Insert",
+    others: 1000
   })
   expect(englishFailure(failure)).toBe(
-    "SKU and Unit cost were matched again after you decided 1000 rows that rest on them. Nothing was imported: look at the rows they changed, then confirm again."
+    "An item this import would replace changed since this review, so nothing was changed. Look again at SHH-9574 (Oak Foam Insert) and 1000 others before you confirm."
   )
 })

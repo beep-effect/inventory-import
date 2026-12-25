@@ -83,9 +83,7 @@ export const ReviewScreen = S.TaggedUnion({
   HeldReading: {},
   HeldChanged: {},
   HeldApart: { count: S.Natural },
-  HeldAccepts: { count: S.Natural, accepts: S.String },
-  HeldDecisions: { count: S.Natural, accepts: S.String },
-  HeldReady: { why: S.String, taken: S.String },
+  HeldReady: { why: S.String },
   TrimValue: {},
   KeepOrReplace: {},
   KeepStored: {},
@@ -305,9 +303,7 @@ export declare namespace ReviewScreen {
     | { readonly _tag: "HeldReading" }
     | { readonly _tag: "HeldChanged" }
     | { readonly _tag: "HeldApart"; readonly count: number }
-    | { readonly _tag: "HeldAccepts"; readonly count: number; readonly accepts: string }
-    | { readonly _tag: "HeldDecisions"; readonly count: number; readonly accepts: string }
-    | { readonly _tag: "HeldReady"; readonly why: string; readonly taken: string }
+    | { readonly _tag: "HeldReady"; readonly why: string }
     | { readonly _tag: "TrimValue" }
     | { readonly _tag: "KeepOrReplace" }
     | { readonly _tag: "KeepStored" }
@@ -537,12 +533,8 @@ export const reviewScreen = {
     HeldChanged: "the import changed while you were reviewing.",
     HeldApart:
       ".input {$count :integer useGrouping=never}\n.match $count\n1 {{1 row is decided otherwise since you pressed Import.}}\n* {{{$count} rows are decided otherwise since you pressed Import.}}",
-    HeldAccepts:
-      ".input {$count :integer useGrouping=never}\n.match $count\n1 {{A column was matched again after you accepted its proposal, so that accept was taken back: {$accepts}.}}\n* {{A column was matched again after you accepted its proposal, so those accepts were taken back: {$accepts}.}}",
-    HeldDecisions:
-      ".input {$count :integer useGrouping=never}\n.match $count\n1 {{A column was matched again after you decided, so that decision was taken back: {$accepts}.}}\n* {{A column was matched again after you decided, so those decisions were taken back: {$accepts}.}}",
     HeldReady:
-      "Nothing was imported: {$why} {$taken}The review and its totals below show the import as it is now. Check them, then import again.",
+      "Nothing was imported: {$why} The review and its totals below show the import as it is now. Check them, then import again.",
     TrimValue: "the value without its spaces",
     KeepOrReplace: "Keep or replace",
     KeepStored: "Keep the stored item",
@@ -1712,23 +1704,9 @@ export const reviewScreen = {
       on: "2026-12-04",
       reviewed: false
     }),
-    HeldAccepts: modelEntry({
-      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{Se volvió a emparejar una columna después de que usted aceptara su propuesta, así que se revirtió esa aceptación: {$accepts}.}}\n* {{Se volvió a emparejar una columna después de que usted aceptara su propuesta, así que se revirtieron esas aceptaciones: {$accepts}.}}",
-      sourceHash: "e21140cef2c82f76fa475c7e5760e4cc8c40dd05e90a2aad7f844e890f9a625e",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-04",
-      reviewed: false
-    }),
-    HeldDecisions: modelEntry({
-      text: ".input {$count :integer useGrouping=never}\n.match $count\n1 {{Una columna volvió a coincidir después de que usted decidiera, así que esa decisión se anuló: {$accepts}.}}\n* {{Una columna volvió a coincidir después de que usted decidiera, así que esas decisiones se anularon: {$accepts}.}}",
-      sourceHash: "b0e35f4fe60259e31b67a4d451ef35903e37cf7ad8960a56c3d2a2a1676a4a1b",
-      model: "anthropic/claude-haiku-5.5",
-      on: "2026-12-04",
-      reviewed: false
-    }),
     HeldReady: modelEntry({
-      text: "No se importó nada: {$why} {$taken}La revisión y sus totales a continuación muestran la importación tal como está ahora. Revíselos y luego vuelva a importar.",
-      sourceHash: "d41006d750cf19ebaee9456a7f6b9c8b44c55b1791d6e9b15bd07aa11ee5e52c",
+      text: "No se importó nada: {$why} La revisión y sus totales a continuación muestran la importación tal como está ahora. Revíselos y luego vuelva a importar.",
+      sourceHash: "b7a54342b5845b52a5877e114289575c15fee129a659fbbbbc2932727a0bcfd2",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-04",
       reviewed: false

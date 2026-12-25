@@ -73,8 +73,7 @@ const importedFrom = (fileName: string) => (line: Activity) =>
 const tookBack = (line: Activity) => line.action === "TookBackAnImport"
 
 /** A new press of Confirm on what `view` shows, at its revision. */
-const confirmOf = (view: ImportView) =>
-  ConfirmRequest.make({ ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] })
+const confirmOf = (view: ImportView) => ConfirmRequest.make(pressed(view))
 
 /** How many lines of `action` the organization's `activity` table holds that name `fileName`. */
 const ownLines = Effect.fn("test.ownLines")(function* (input: {
@@ -545,11 +544,7 @@ const setupOperatorUploadConfirm = Effect.fnUntraced(function* (input: {
     body: O.some({
       commandId,
       seen: stagedPress.seen,
-      shown: stagedPress.shown,
-      revision: finishedView.revision,
-      madeOn: {},
-      set: {},
-      clear: []
+      shown: stagedPress.shown
     }),
     extra: {}
   })

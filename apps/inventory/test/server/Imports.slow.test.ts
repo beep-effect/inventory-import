@@ -40,12 +40,9 @@ import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   ImportKept,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -108,10 +105,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -160,13 +154,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       const confirmed = yield* client.imports
         .commit({
           params: { id: staged.id },
-          payload: ConfirmRequest.make({
-            ...pressed(decided),
-            revision: decided.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(decided))
         })
         .pipe(marcus)
       const result = yield* Effect.fromOption(confirmed.result)
@@ -318,7 +306,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       const second = yield* client.imports
         .commit({
           params: { id: again.id },
-          payload: ConfirmRequest.make({ ...pressed(again), revision: again.revision, madeOn: {}, set: {}, clear: [] })
+          payload: ConfirmRequest.make(pressed(again))
         })
         .pipe(marcus)
       const secondResult = yield* Effect.fromOption(second.result)
@@ -335,7 +323,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       yield* client.imports
         .commit({
           params: { id: first.id },
-          payload: ConfirmRequest.make({ ...pressed(first), revision: first.revision, madeOn: {}, set: {}, clear: [] })
+          payload: ConfirmRequest.make(pressed(first))
         })
         .pipe(marcus)
       const third = yield* upload({ client, table: changed }).pipe(marcus)
@@ -351,13 +339,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       const replaced = yield* client.imports
         .commit({
           params: { id: third.id },
-          payload: ConfirmRequest.make({
-            ...pressed(chosen),
-            revision: chosen.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(chosen))
         })
         .pipe(marcus)
       const replacedResult = yield* Effect.fromOption(replaced.result)
@@ -497,8 +479,7 @@ layer(PurchasingSampleApp)("the food supplier sample", (it) => {
       | Cause.NoSuchElementError
       | S.SchemaError
       | FileProblem
-      | StorageUnavailable
-      | AcceptsTakenBack,
+      | StorageUnavailable,
       // literal-case: HttpApi group name.
       TestApiNeeds<"imports"> | PurchasingSample | TestFetch | Models
     > {
@@ -511,13 +492,7 @@ layer(PurchasingSampleApp)("the food supplier sample", (it) => {
       const saved = yield* client.imports
         .commit({
           params,
-          payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
       yield* waitForMarcus.written(staged.id)

@@ -58,12 +58,11 @@ export declare namespace TrialPressPicture {
 /**
  * The import view fields required to confirm, take back, reopen, or remove an import
  *
- * @see {@link TrialImportView.Encoded} for the `revision` and `press` fields
+ * @see {@link TrialImportView.Encoded} for the `press` field
  * @category models
  */
 export class TrialImportView extends S.Opaque<TrialImportView, { readonly brand: unique symbol }>()(
   S.Struct({
-    revision: S.Int.pipe(S.annotateKey({ description: "The current import revision" })),
     press: S.OptionFromOptionalNullOr(TrialPressPicture).pipe(
       S.annotateKey({ description: "The press picture if projection has caught up" })
     )
@@ -78,11 +77,10 @@ export declare namespace TrialImportView {
   /**
    * The import view fields as returned on the wire.
    *
-   * @see {@link TrialImportView} for the schema that checks the `revision` and `press` fields
+   * @see {@link TrialImportView} for the schema that checks the `press` field
    * @category models
    */
   export interface Encoded {
-    readonly revision: number
     readonly press?: TrialPressPicture.Encoded | null | undefined
   }
 }

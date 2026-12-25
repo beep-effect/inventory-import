@@ -34,6 +34,27 @@ it("omits further issues when multibyte paths reach the byte budget before the c
   expect(json).not.toContain("private rejected value")
 })
 
+it("answers a key the struct does not know with the check the struct names, and with a plain leaf where it names none", () => {
+  const named = Issue.cases.Check.make({
+    id: "example/onlyPathAndIssue",
+    payload: { message: "Send only `path` and `issue`." }
+  })
+  const input = { path: ["payload"], issue: { _tag: "MissingKey" }, note: "private rejected value" }
+  const refusalOf = (schema: S.Codec<LocatedIssue, LocatedIssue.Encoded>) => {
+    const result = S.decodeUnknownResult(schema)(input, { errors: "all", onExcessProperty: "error" })
+    const { issue } = result.pipe(Result.flip, Result.getOrThrow)
+    return locatedIssues({ root: issue, slot: "payload" })
+  }
+  expect(refusalOf(LocatedIssue.annotate({ requestIssue: named }))).toEqual({
+    errors: [LocatedIssue.make({ path: ["payload", "note"], issue: named })],
+    more: false
+  })
+  expect(refusalOf(LocatedIssue)).toEqual({
+    errors: [LocatedIssue.make({ path: ["payload", "note"], issue: Issue.cases.UnexpectedKey.make({}) })],
+    more: false
+  })
+})
+
 it("returns a safe summary when the first path itself is oversized", () => {
   const key = Str.repeat(129)("x")
   const result = S.decodeUnknownResult(S.Record(S.String, S.Finite))(R.singleton(key, "private rejected value"))

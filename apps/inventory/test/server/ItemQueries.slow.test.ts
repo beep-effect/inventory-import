@@ -62,13 +62,7 @@ layer(TypedApp)("the Items queries as members of two organizations on D1", (it) 
         const confirmed = yield* client.imports
           .commit({
             params: { id: staged.id },
-            payload: ConfirmRequest.make({
-              ...pressed(staged),
-              revision: staged.revision,
-              madeOn: {},
-              set: {},
-              clear: []
-            })
+            payload: ConfirmRequest.make(pressed(staged))
           })
           .pipe(acting)
         const result = yield* Effect.fromOption(confirmed.result)

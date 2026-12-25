@@ -38,13 +38,10 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -144,10 +141,7 @@ type ConfirmErrors =
   | ImportNotFound
   | AlreadyImported
   | DraftBusy
-  | RevisionAhead
-  | DecisionsInConfirm
   | DraftMoved
-  | AcceptsTakenBack
   | BadRequestProblem
   | RequestRejected
   | InternalServerErrorProblem
@@ -173,13 +167,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
           client.imports
             .commit({
               params: { id: staged.id },
-              payload: ConfirmRequest.make({
-                ...pressed(staged),
-                revision: staged.revision,
-                madeOn: {},
-                set: {},
-                clear: []
-              })
+              payload: ConfirmRequest.make(pressed(staged))
             })
             .pipe(marcus)
         )
@@ -229,13 +217,7 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
         client.imports
           .commit({
             params: { id: staged.id },
-            payload: ConfirmRequest.make({
-              ...pressed(staged),
-              revision: staged.revision,
-              madeOn: {},
-              set: {},
-              clear: []
-            })
+            payload: ConfirmRequest.make(pressed(staged))
           })
           .pipe(marcus)
       )

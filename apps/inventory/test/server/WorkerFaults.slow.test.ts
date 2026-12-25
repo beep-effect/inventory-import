@@ -34,13 +34,10 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -159,10 +156,7 @@ layer(testAppWithOn({ ai: sorting.layer, models: FailingModels }))(
         | ImportNotFound
         | AlreadyImported
         | DraftBusy
-        | RevisionAhead
-        | DecisionsInConfirm
         | DraftMoved
-        | AcceptsTakenBack
         | BadRequestProblem
         | RequestRejected
         | InternalServerErrorProblem
@@ -176,13 +170,7 @@ layer(testAppWithOn({ ai: sorting.layer, models: FailingModels }))(
         const marcus = as("mem_marcus")
         const staged = yield* upload({ client, table: yield* stage(new File([clean], "unreached.csv")) }).pipe(marcus)
         const params = { id: staged.id }
-        const payload = ConfirmRequest.make({
-          ...pressed(staged),
-          revision: staged.revision,
-          madeOn: {},
-          set: {},
-          clear: []
-        })
+        const payload = ConfirmRequest.make(pressed(staged))
         yield* arm("Confirm")
         const refused = yield* client.imports.commit({ params, payload }).pipe(marcus, Effect.exit)
         expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
@@ -211,10 +199,7 @@ layer(testAppWithOn({ ai: sorting.layer, models: FailingModels }))(
         | ImportNotFound
         | AlreadyImported
         | DraftBusy
-        | RevisionAhead
-        | DecisionsInConfirm
         | DraftMoved
-        | AcceptsTakenBack
         | BadRequestProblem
         | RequestRejected
         | InternalServerErrorProblem
@@ -228,13 +213,7 @@ layer(testAppWithOn({ ai: sorting.layer, models: FailingModels }))(
         const marcus = as("mem_marcus")
         const staged = yield* upload({ client, table: yield* stage(new File([clean], "kept.csv")) }).pipe(marcus)
         const params = { id: staged.id }
-        const payload = ConfirmRequest.make({
-          ...pressed(staged),
-          revision: staged.revision,
-          madeOn: {},
-          set: {},
-          clear: []
-        })
+        const payload = ConfirmRequest.make(pressed(staged))
         const confirmed = yield* client.imports.commit({ params, payload }).pipe(marcus)
         yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
         const itemsBefore = yield* storedItems("org_prairie")

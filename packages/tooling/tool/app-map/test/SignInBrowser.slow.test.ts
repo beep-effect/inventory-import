@@ -52,7 +52,7 @@ const upload = {
   head: { fileName: "a.csv", kind: "Csv", sheet: null, headerRowNumber: 1, notes: [],
     columns: [{ index: 0, letter: "A", label: "sku" }] }
 }
-const confirm = { commandId: "c-1", seen: 0, shown: "digest", revision: 0, madeOn: {}, set: {}, clear: [] }
+const confirm = { commandId: "c-1", seen: 0, shown: "digest" }
 const read = (id, tag = "ImportReview") => ({ _tag: "Request", id, tag, headers: [], payload: { input: { importId: "imp-1" } } })
 ;(async () => {
   await post("/api/model/catalog/member/", read("before"))

@@ -1,186 +1,25 @@
 /**
  * What a draft keeps of its matches' take-backs (every entry while the import is open, counted only by the rows it can
- * name), what a judgement read and whether it is still so, and that a `madeOn` key naming no row of the save is not
- * read (a confirm sets none: one carrying a decision is refused), over the twins. What a match takes back is tested in
- * the model's reader (`OutOfForce.test.ts`); the match is the model's `MatchColumn`, so no case here sends one.
+ * name), and what a judgement read and whether it is still so. What a match takes back is tested in the model's reader
+ * (`OutOfForce.test.ts`); the match is the model's `MatchColumn`, so no case here sends one.
  *
  * @packageDocumentation
  */
 
-import { describe, expect, it, layer } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import type * as Cause from "effect/Cause"
-import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
-import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as Struct from "effect/Struct"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import type {
-  AlreadyImported,
-  DraftMoved,
-  ImportNotFound,
-  RevisionAhead,
-  UploadNotFound
-} from "@inventory/catalog-contract/Import/Import.rejection"
-import { AcceptsTakenBack, DecisionsInConfirm, DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
 import { MatchTakeBack } from "@inventory/catalog-contract/Import/values/MatchTakeBack.value"
-import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { SuggestionId } from "@inventory/catalog-contract/values/SuggestionId.id"
-import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
-import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { stillAsRead, takenBackOfMatch, withTakeBacks } from "@inventory/catalog-domain/Import/Rematch.rules"
 import { ItemsAsRead, noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
-import type { Forbidden } from "@inventory/kernel/AccessError"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { as, confirmPress, marcus, stagedTableOf } from "./support.ts"
-import { stage } from "./support.ts"
-
-const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
-const headings = ["sku", "name", "category", "uom", "unit_cost", "quantity_on_hand", "Alt code", "Net cost"] as const
-type Line = Partial<Record<(typeof headings)[number], string>>
-
-const tableOf: {
-  (fileName: string): (lines: ReadonlyArray<Line>) => StagedTable
-  (lines: ReadonlyArray<Line>, fileName: string): StagedTable
-} = dual(2, (lines: ReadonlyArray<Line>, fileName: string): StagedTable => stagedTableOf({ fileName, headings, lines }))
-
-const item = { category: "packaging", uom: "EA", quantity_on_hand: "10" }
-const stocked = tableOf(
-  [
-    { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "12.50" },
-    { ...item, sku: "AAA-0002", name: "Steel Bolt", unit_cost: "3" }
-  ],
-  "stocked.csv"
-)
-/** Rows 2 and 3 have a stored item; rows 4 and 5 share a SKU; row 6 is new. */
-const reviewed = tableOf(
-  [
-    { ...item, sku: "AAA-0001", name: "Oak Crate", unit_cost: "99.00", "Alt code": "ZZZ-0001" },
-    { ...item, sku: "AAA-0002", name: "Steel Bolt XL", unit_cost: "3", "Alt code": "ZZZ-0002", "Net cost": "call" },
-    { ...item, sku: "BBB-0001", name: "Twin A", unit_cost: "1", "Alt code": "YYY-0001" },
-    { ...item, sku: "BBB-0001", name: "Twin B", unit_cost: "2", "Alt code": "YYY-0002" },
-    { ...item, sku: "CCC-0001", name: "Hemp Rope", unit_cost: "4", "Alt code": "XXX-0001" }
-  ],
-  "reviewed.csv"
-)
-
-const flags = (set: R.ReadonlyRecord<string, RowDecisionFlags.Encoded>) => R.map(set, RowDecision.fromFlags)
-
-/** The two items stocked and confirmed, then `table` staged: the import to decide and match on. */
-const seeded = Effect.fn("seeded")(function* (table: StagedTable): Effect.fn.Return<
-  {
-    readonly imports: Effect.Success<typeof importsEndpoints>
-    readonly view: ImportView
-    readonly params: { readonly id: ImportId }
-  },
-  | AcceptsTakenBack
-  | AlreadyImported
-  | DraftBusy
-  | DraftMoved
-  | FileProblem
-  | Forbidden
-  | ImportNotFound
-  | Cause.NoSuchElementError
-  | RevisionAhead
-  | DecisionsInConfirm
-  | UploadNotFound
-  | StorageUnavailable,
-  Effect.Services<typeof importsEndpoints>
-> {
-  const imports = yield* importsEndpoints
-  const first = yield* stage(stocked).pipe(as(marcus))
-  yield* imports
-    .commit({
-      params: { id: first.id },
-      payload: ConfirmRequest.make(
-        { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
-        { disableChecks: true }
-      )
-    })
-    .pipe(as(marcus))
-  const view = yield* stage(table).pipe(as(marcus))
-  return { imports, view, params: { id: view.id } }
-})
-
-describe("a madeOn key that names no row of the confirm", () => {
-  layer(App)("is not read", (it) => {
-    it.effect(
-      "a confirm sets no row, so no key is read; one that sets a row is refused before its keys are",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | AlreadyImported
-        | DraftBusy
-        | ImportNotFound
-        | ImportView
-        | RevisionAhead
-        | DecisionsInConfirm
-        | AcceptsTakenBack
-        | DraftMoved
-        | Cause.NoSuchElementError
-        | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance
-      > {
-        const { imports, view, params } = yield* seeded(reviewed)
-        // It sets no row (its decisions were saved before it), so no key of its `madeOn` is read, even one ahead.
-        const confirmed = yield* imports
-          .commit({
-            params,
-            payload: ConfirmRequest.make(
-              {
-                ...confirmPress(),
-                revision: view.revision,
-                madeOn: { "row-2": 999_999, "not-a-row": 999_999 },
-                set: {},
-                clear: []
-              },
-              { disableChecks: true }
-            )
-          })
-          .pipe(as(marcus))
-        expect(confirmed.status).toBe("Imported")
-        // One that sets a row is refused before any key is read: the decision is saved first.
-        const { params: other, view: otherView } = yield* seeded(reviewed)
-        const carried = yield* Effect.flip(
-          imports
-            .commit({
-              params: other,
-              payload: ConfirmRequest.make(
-                {
-                  ...confirmPress(),
-                  revision: otherView.revision,
-                  madeOn: { "row-2": 999_999 },
-                  set: flags({ "row-2": { out: true } }),
-                  clear: []
-                },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-        )
-        expect(DecisionsInConfirm.is(carried)).toBe(true)
-      })
-    )
-  })
-})
+import { as } from "./support.ts"
 
 describe("what a draft keeps of its matches' take-backs", () => {
   const entry = (revision: number): MatchTakeBack =>

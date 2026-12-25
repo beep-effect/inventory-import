@@ -69,8 +69,8 @@ class OpenApiDocument extends S.Opaque<OpenApiDocument, { readonly brand: unique
 // A request to the table assistant: a POST any member may send, so it stands for every write in these tests.
 const view = viewRequest
 
-/** What a confirm sends besides its rows, valid: the tests below are about the rows alone. */
-const confirmPress = { commandId: "0b5d3c0e-6a4c-4f8e-9a3e-2f6f1b7c9d10", seen: 0, shown: "", revision: 0 }
+/** All a confirm sends, valid: the tests below are about what else a caller puts beside it. */
+const confirmPress = { commandId: "0b5d3c0e-6a4c-4f8e-9a3e-2f6f1b7c9d10", seen: 0, shown: "" }
 
 layer(App)("the API over HTTP", (it) => {
   it.effect(
@@ -317,64 +317,49 @@ layer(App)("the API over HTTP", (it) => {
   )
 
   it.effect(
-    "names a row submitted in both decision lists",
+    "refuses a confirm carrying decisions, naming each key it does not take and saying to send the decisions first",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestFetch> {
+      const carried = { revision: 0, madeOn: {}, set: { "row-7": { out: true } }, clear: ["row-8"] }
       const response = yield* send({
         method: "POST",
         actingAs: O.none(),
         headers: {},
         path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/commit",
-        body: O.some({ ...confirmPress, set: { "row-7": {} }, clear: ["row-7"], madeOn: {} })
+        body: O.some({ ...confirmPress, ...carried })
       })
       expect(response.status).toBe(400)
       expect(response.json).toMatchObject({
-        errors: [
-          {
-            path: ["payload", "clear", "row-7"],
-            issue: Issue.cases.Check.make({ id: "inventory/import/setAndClear", payload: { row: "row-7" } })
-          }
-        ],
+        errors: A.map(R.keys(carried), (key) => ({
+          path: ["payload", key],
+          issue: Issue.cases.Check.make({
+            id: "inventory/import/onlyThePress",
+            payload: {
+              message:
+                "A confirm carries only `commandId`, `seen` and `shown`. Send each decision first, then confirm again."
+            }
+          })
+        })),
         more: false
       })
     })
   )
 
   it.effect(
-    "bounds validation by issue count and UTF-8 response size",
+    "bounds validation by issue count and UTF-8 response size, and answers a prefix of what is wrong",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
+      const rows = A.makeBy(200, (index) => `row-${index + 1}`)
       const response = yield* send({
         method: "POST",
         actingAs: O.none(),
         headers: {},
         path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/commit",
-        body: O.some({ ...confirmPress, set: {}, clear: A.makeBy(200, (index) => index), madeOn: {} })
+        body: O.some({ ...confirmPress, ...R.fromEntries(A.map(rows, (row) => [row, {}] as const)) })
       })
       expect(response.status).toBe(400)
       const problem = yield* RequestRejected.decodeUnknownEffect(response.json)
-      expect(problem.errors.length).toBe(32)
+      expect(A.map(problem.errors, (issue) => issue.path)).toEqual(A.map(A.take(rows, 32), (row) => ["payload", row]))
       expect(response.json).toHaveProperty("more", true)
       expect(new TextEncoder().encode(response.text).byteLength).toBeLessThanOrEqual(8192)
-    })
-  )
-
-  it.effect(
-    "returns a bounded prefix when many rows are in both decision lists",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, TestFetch> {
-      const clear = A.makeBy(200, (index) => `row-${index + 1}`)
-      const set = R.fromIterableWith(clear, (row) => [row, {}])
-      const response = yield* send({
-        method: "POST",
-        actingAs: O.none(),
-        headers: {},
-        path: "/api/v1/imports/3dfafecd-4546-4708-926d-80af2cacfc92/commit",
-        body: O.some({ ...confirmPress, set, clear, madeOn: {} })
-      })
-      expect(response.status).toBe(400)
-      const problem = yield* RequestRejected.decodeUnknownEffect(response.json)
-      expect(problem.more).toBe(true)
-      expect(A.map(problem.errors, (issue) => issue.path)).toEqual(
-        A.makeBy(32, (index) => ["payload", "clear", `row-${index + 1}`])
-      )
     })
   )
 

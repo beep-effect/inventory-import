@@ -80,13 +80,7 @@ layer(testAppOn(ModelsSeeding))("a take-back of an import staged before the mode
       const confirmed = yield* client.imports
         .commit({
           params: { id },
-          payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
       const stored = yield* storedItems("org_prairie")

@@ -80,7 +80,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       const refused = yield* client.imports
         .commit({
           params: { id: view.id },
-          payload: ConfirmRequest.make({ ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] })
+          payload: ConfirmRequest.make(pressed(view))
         })
         .pipe(marcus, Effect.flip)
       assertTrue(DraftMoved.is(refused), "expected the confirm refused as DraftMoved")
@@ -92,7 +92,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       const confirmed = yield* client.imports
         .commit({
           params: { id: after.id },
-          payload: ConfirmRequest.make({ ...pressed(after), revision: after.revision, madeOn: {}, set: {}, clear: [] })
+          payload: ConfirmRequest.make(pressed(after))
         })
         .pipe(marcus)
       expect(confirmed.status).toBe("Imported")
@@ -129,7 +129,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       const view = yield* upload({ client, table: yield* stage(new File([clean], "items_busy.csv")) }).pipe(marcus)
       // Every try the model takes is answered by D1 with an item changed under the judgement, until the tries run out.
       MutableRef.set(itemsKeepChanging, true)
-      const payload = ConfirmRequest.make({ ...pressed(view), revision: view.revision, madeOn: {}, set: {}, clear: [] })
+      const payload = ConfirmRequest.make(pressed(view))
       const refused = yield* client.imports.commit({ params: { id: view.id }, payload }).pipe(marcus, Effect.flip)
       assertTrue(DraftBusy.is(refused), "expected the confirm refused as DraftBusy")
       MutableRef.set(itemsKeepChanging, false)
@@ -140,7 +140,7 @@ layer(testAppAround(Around), { timeout: "60 seconds" })("a confirm the model too
       const confirmed = yield* client.imports
         .commit({
           params: { id: after.id },
-          payload: ConfirmRequest.make({ ...pressed(after), revision: after.revision, madeOn: {}, set: {}, clear: [] })
+          payload: ConfirmRequest.make(pressed(after))
         })
         .pipe(marcus)
       const result = yield* Effect.fromOption(confirmed.result)

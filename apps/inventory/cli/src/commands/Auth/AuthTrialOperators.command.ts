@@ -589,11 +589,7 @@ const verifyImpersonatedActivityAndStop = Effect.fn("AuthTrialOperators.verifyIm
       body: {
         commandId: SecureRandom.uuidV4Unsafe(),
         seen: stagedPress.seen,
-        shown: stagedPress.shown,
-        revision: finished.success.revision,
-        madeOn: {},
-        set: {},
-        clear: []
+        shown: stagedPress.shown
       },
       what: "Confirming the temporary Prairie import while impersonating an admin"
     })

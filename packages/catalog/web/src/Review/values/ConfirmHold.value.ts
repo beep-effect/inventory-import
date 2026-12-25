@@ -1,5 +1,5 @@
 /**
- * Where one import's confirm stands in this tab: out or not, the revision it named, and why the last one was held
+ * Where one import's confirm stands in this tab: out or not, the revision it was pressed on, and why the last one was held
  * back.
  *
  * @packageDocumentation
@@ -18,8 +18,8 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * Sent and not answered yet (`out`), the revision it named (`confirmOn`), the revision a held-back confirm waits for the
- * screen to have read (`heldUntil`) and why it was held back, whether the Review step is drawn (`onScreen`), and the
+ * Sent and not answered yet (`out`), the revision of the screen it was pressed on (`confirmOn`), the revision a held-back
+ * confirm waits for the screen to have read (`heldUntil`) and why it was held back, whether the Review step is drawn (`onScreen`), and the
  * member the review was opened or last pressed for (`owner`).
  *
  * @see {@link ConfirmHold.Encoded} for fields such as `out` and `confirmOn`
@@ -32,7 +32,7 @@ export class ConfirmHold extends S.Opaque<ConfirmHold, { readonly brand: unique 
       S.withConstructorDefault(Effect.succeed(false))
     ),
     confirmOn: S.Int.pipe(
-      S.annotateKey({ description: "The revision the last confirm named" }),
+      S.annotateKey({ description: "The revision of the screen the last confirm was pressed on" }),
       S.withConstructorDefault(Effect.succeed(0))
     ),
     heldUntil: S.Int.pipe(

@@ -279,6 +279,18 @@ export const maxRequestRejectionBytes = 8192
 const issueBudget = ByteSize.bytes(maxRequestRejectionBytes - 64)
 const separatorSize = ByteSize.bytes(1)
 
+/** The check a schema or an issue names for a caller (`requestIssue`), or the leaf where it names none. */
+const publicIssue = ({
+  annotations,
+  leaf
+}: {
+  readonly annotations: S.Annotations.Annotations | undefined
+  readonly leaf: Issue
+}): Issue => {
+  const detail = annotations?.["requestIssue"]
+  return S.is(Issue.cases.Check)(detail) ? detail : leaf
+}
+
 /** Collect a bounded prefix in Effect's issue order, keeping the outer check and the path of each leaf.
  *
  * @category converting
@@ -362,14 +374,13 @@ export const locatedIssues = ({
         A.isReadonlyArrayEmpty(union.issues) ? leaf(Issue.cases.AnyOf.make({})) : children(union.issues),
       Composite: (group) => children(group.issues),
       MissingKey: () => leaf(Issue.cases.MissingKey.make({})),
-      UnexpectedKey: () => leaf(Issue.cases.UnexpectedKey.make({})),
+      UnexpectedKey: (extra) =>
+        leaf(publicIssue({ annotations: extra.ast.annotations, leaf: Issue.cases.UnexpectedKey.make({}) })),
       Forbidden: () => leaf(Issue.cases.Forbidden.make({})),
       OneOf: () => leaf(Issue.cases.OneOf.make({})),
       InvalidType: () => leaf(Issue.cases.InvalidType.make({})),
-      InvalidValue: (failure) => {
-        const detail = failure.annotations?.["requestIssue"]
-        return leaf(S.is(Issue.cases.Check)(detail) ? detail : Issue.cases.InvalidValue.make({}))
-      }
+      InvalidValue: (failure) =>
+        leaf(publicIssue({ annotations: failure.annotations, leaf: Issue.cases.InvalidValue.make({}) }))
     })
   }
   const path = [slot]

@@ -148,10 +148,7 @@ const confirmed = Effect.fnUntraced(function* (
   yield* imports
     .commit({
       params: { id: view.id },
-      payload: ConfirmRequest.make(
-        { ...confirmPress(), set: {}, clear: [], revision: view.revision, madeOn: {} },
-        { disableChecks: true }
-      )
+      payload: ConfirmRequest.make(confirmPress())
     })
     .pipe(as(marcus), Effect.provide(host.twins), Effect.orDie)
   const receipt = yield* Context.get(host.model, Import)

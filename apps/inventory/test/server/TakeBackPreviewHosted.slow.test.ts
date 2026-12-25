@@ -26,12 +26,9 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
-  RevisionAhead,
   UploadNotFound,
   ImportNotFound as ViewNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -80,7 +77,6 @@ layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it)
       | Cause.NoSuchElementError
       | SchemaError
       | FileProblem
-      | AcceptsTakenBack
       | Forbidden
       | NotSignedIn
       | StorageUnavailable
@@ -89,8 +85,6 @@ layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it)
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
       | BadRequestProblem
       | RequestRejected
@@ -106,13 +100,7 @@ layer(TypedApp)("TakeBackPreview hosted on D1, beside today's import view", (it)
       const committed = yield* client.imports
         .commit({
           params: { id: staged.id },
-          payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
       // Today's confirm answered its result: what follows reads the import it wrote.

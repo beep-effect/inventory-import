@@ -12,7 +12,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 
-/** A confirm's new id and what `view` names: spread into `ConfirmRequest.make` beside the revision. */
+/** A confirm's new id and what `view` names: all `ConfirmRequest.make` takes. */
 export const pressed = (view: Pick<ImportView, "press">) => {
   const named = pressOf(view.press)
   return { commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()), seen: named.seen, shown: named.shown }

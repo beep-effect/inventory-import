@@ -19,13 +19,10 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportKept,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -62,10 +59,7 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       | ImportKept
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -87,13 +81,7 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       const confirmed = yield* client.imports
         .commit({
           params: { id: staged.id },
-          payload: ConfirmRequest.make({
-            ...pressed(staged),
-            revision: staged.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
       const stored = yield* storedItems("org_prairie")

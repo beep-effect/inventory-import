@@ -8,7 +8,6 @@
 
 import * as A from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
@@ -34,14 +33,11 @@ import * as Span from "@beep/observability/Span"
 import { ConfirmRequest, rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportView, OpenImports, openImportsShown } from "@inventory/catalog-contract/Import/Import.read"
 import {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportKept,
   ImportNotFound,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import type {
@@ -53,17 +49,15 @@ import type {
 } from "@inventory/catalog-contract/Import/Press.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { CatalogStamp, stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
-import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewOutcome.value"
-import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { RowOutcome, sayOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
+import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -105,15 +99,6 @@ import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
 import { ImportCommands } from "./ImportCommands.port.ts"
 import { ImportStore, draftTries } from "./ImportStore.port.ts"
-import type { ComparisonQuestion, HeldTries } from "./Rematch.rules.ts"
-import { Compared } from "./Rematch.rules.ts"
-import {
-  comparisonQuestions,
-  comparisonsChanged,
-  heldToTries,
-  sameDecision,
-  withoutStaleDecisions
-} from "./Rematch.rules.ts"
 import { StageUpload } from "./StageUpload.port.ts"
 import { ConfirmWrite } from "./values/ConfirmWrite.value.ts"
 import { Confirmed } from "./values/Confirmed.value.ts"
@@ -123,11 +108,10 @@ import type { FailedKind } from "./values/FailedKind.value.ts"
 import { failedAction } from "./values/FailedKind.value.ts"
 import { FailedWrite } from "./values/FailedWrite.value.ts"
 import { ImportListQuery } from "./values/ImportListQuery.value.ts"
-import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
+import { noItemsRead } from "./values/ItemsAsRead.value.ts"
 import { LineKept, takeBackLineKept } from "./values/LineKept.value.ts"
 import { outcomeWord } from "./values/OutcomeWord.value.ts"
 import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
-import { StoredDecisions } from "./values/StoredDecisions.value.ts"
 import { TakeBackHeld } from "./values/TakeBackHeld.value.ts"
 import { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
 import { TookBack } from "./values/TookBack.value.ts"
@@ -136,47 +120,7 @@ import type { Upload } from "./values/Upload.value.ts"
 /** How a confirm's send to the catalog's model is refused, in today's words: before anything is written. */
 type ConfirmSendRefused = AlreadyImported | DraftBusy | DraftMoved | Forbidden | ImportNotFound | StorageUnavailable
 
-/**
- * What kept changing under a request that gave up busy: its import (a save or a match landed between its read and
- * its write), what its judgement read beside the import (stored items, created rows, suggestions), or both. The words
- * it is refused with say which, so the person knows whether to look at the import or at the items.
- */
-type Overtaken = Data.TaggedEnum<{
-  readonly Nothing: {}
-  readonly Draft: {}
-  readonly Items: {}
-  readonly Both: {}
-}>
-const Overtaken = Data.taggedEnum<Overtaken>()
-
 const failure = ReviewFailure.cases
-
-/**
- * A request's `madeOn` for the rows it sets, and only those: a key that names none says nothing about any decision, so
- * it is not read (not judged, not counted against the draft's revision). Worked out once per request.
- */
-const madeOnRead = (request: {
-  readonly madeOn: R.ReadonlyRecord<string, number>
-  readonly set: SavedDecisions
-}): R.ReadonlyRecord<string, number> => R.intersection(request.madeOn, request.set, (revision) => revision)
-
-/** What a match asks the file's review: the columns as matched, their moves, and the rows to compare. */
-type Asked = {
-  readonly choices: ReadonlyArray<MappingChoice>
-  readonly moves: ReadonlyArray<ColumnMove>
-  readonly questions: ReadonlyArray<ComparisonQuestion>
-}
-
-/** What a confirm is judged on: the revision each row was decided at, and the decisions it sets. */
-type JudgedRequest = { readonly madeOn: R.ReadonlyRecord<string, number>; readonly set: SavedDecisions }
-
-/** A request's decisions as judged: what may be applied, what was taken back, and what was read. */
-type Judged = {
-  readonly applied: SavedDecisions
-  readonly notApplied: ReadonlyArray<StaleAccept>
-  readonly read: ItemsAsRead
-  readonly held: O.Option<HeldTries>
-}
 
 /** An import's review as the server works it out, with what it was worked out from. */
 type ServerReview = {
@@ -235,14 +179,10 @@ const writtenAsBefore = (unrecorded: {
     Effect.as<LineKept>(LineKept.Enum.WithTheWrite)
   )
 
-/** How many tries a request has left, what overtook the earlier ones, and what they answered. */
+/** The import changed while it was being read: it is read again, at most `draftTries` times. */
 class DraftContention extends S.TaggedError<DraftContention, { readonly brand: unique symbol }>(
   $I.id("DraftContention")
-)(
-  "DraftContention",
-  {},
-  { description: "How many tries a request has left, what overtook the earlier ones, and what they answered." }
-) {
+)("DraftContention", {}, { description: "The import changed while it was being read: it is read again." }) {
   static readonly is = S.is(this)
 }
 
@@ -256,82 +196,6 @@ const contentionRetry = {
 const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.currentParentSpan.pipe(
   Effect.map((span) => TraceId.decodeOption(span.traceId)),
   Effect.orElseSucceed(O.none)
-)
-
-/**
- * The latest revision a request names, of a row's `madeOn` and `also` (a confirm's `revision`): none may be ahead of
- * the draft's.
- */
-const latestNamed: {
-  (also: number): (madeOn: R.ReadonlyRecord<string, number>) => number
-  (madeOn: R.ReadonlyRecord<string, number>, also: number): number
-} = dual(2, (madeOn: R.ReadonlyRecord<string, number>, also: number): number =>
-  R.reduce(madeOn, also, (latest, revision) => Math.max(latest, revision))
-)
-
-/**
- * A draft's stored decisions with one person's unsaved ones laid over them, as the confirm will store them: a row
- * they set is theirs unless it says what is stored already, and a row they cleared has no decision.
- */
-const withUnsaved: {
-  (unsaved: {
-    readonly delta: DecisionDelta
-    readonly author: string
-    readonly authorId: string
-  }): (stored: StoredDecisions) => StoredDecisions
-  (
-    stored: StoredDecisions,
-    unsaved: { readonly delta: DecisionDelta; readonly author: string; readonly authorId: string }
-  ): StoredDecisions
-} = dual(
-  2,
-  (
-    stored: StoredDecisions,
-    unsaved: { readonly delta: DecisionDelta; readonly author: string; readonly authorId: string }
-  ): StoredDecisions => {
-    const changed = R.filter(
-      unsaved.delta.set,
-      (decision, id) => !O.exists(R.get(stored.decisions, id), (old) => sameDecision(old, decision))
-    )
-    // Handed to `R.filter` by name, so its values keep the order a record's predicate takes: the value, then its key.
-    const cleared: {
-      (id: string): (_: unknown) => boolean
-      (_: unknown, id: string): boolean
-    } = dual(2, (_: unknown, id: string): boolean => !A.contains(unsaved.delta.clear, id))
-    return StoredDecisions.make({
-      decisions: R.filter(
-        R.union(stored.decisions, unsaved.delta.set, (_, next) => next),
-        cleared
-      ),
-      authors: R.filter(
-        R.union(
-          stored.authors,
-          R.map(changed, () => unsaved.author),
-          (_, next) => next
-        ),
-        cleared
-      ),
-      deciders: R.filter(
-        R.union(
-          stored.deciders,
-          R.map(changed, () => unsaved.authorId),
-          (_, next) => next
-        ),
-        cleared
-      ),
-      savedAt: R.filter(stored.savedAt, cleared),
-      lastSavedBy: R.filter(
-        R.union(
-          stored.lastSavedBy,
-          R.map(unsaved.delta.set, () => unsaved.authorId),
-          (_, next) => next
-        ),
-        cleared
-      ),
-      lastSavedOn: R.filter(stored.lastSavedOn, cleared),
-      saves: stored.saves
-    })
-  }
 )
 
 /**
@@ -519,132 +383,19 @@ export const importsEndpoints = Effect.gen(function* () {
     })
   )
 
-  // The file's review, asked whether re-matches changed how rows compare with their stored items: each side as the
-  // screen would draw it, with the import's stored items, suggestions and created rows; and all three as it read them,
-  // which the write checks are still so. `asked.questions` has a row at most once: a match asks of the stored decisions,
-  // a save and a confirm of their own rows (never of what a row that waited names: that is judged from what the matches
-  // recorded). `known` saves a read of the staged table when the caller holds it.
-  const compared: {
-    (draft: Draft, asked: Asked, table: StagedTable): (actor: Member) => Effect.Effect<Compared, StorageUnavailable>
-    (actor: Member, draft: Draft, asked: Asked, table: StagedTable): Effect.Effect<Compared, StorageUnavailable>
-  } = dual(
-    4,
-    Effect.fn("imports.compare")(function* (
-      actor: Member,
-      draft: Draft,
-      asked: Asked,
-      table: StagedTable
-    ): Effect.fn.Return<Compared, StorageUnavailable> {
-      const typed = A.map(asked.questions, (question) => question.asMade)
-      const { keys, found } = yield* storedAmongFile(actor, table, asked.choices, typed)
-      const created = yield* imports.createdRows(draft.id, actor.organizationId)
-      const suggestions = yield* suggestionStore.list(draft.id, actor.organizationId)
-      const changed = comparisonsChanged({
-        table,
-        choices: asked.choices,
-        moves: asked.moves,
-        storedItems: A.map(found, fieldsOf),
-        createdIds: A.map(created, (row) => rowId({ rowNumber: row.rowNumber, part: O.some(row.part) })),
-        suggestions,
-        itemsOf,
-        questions: asked.questions
-      })
-      const read = ItemsAsRead.cases.Performed.make({
-        keys,
-        items: A.map(found, (item) => ({ id: item.id, revision: item.revision })),
-        created: A.map(created, (row) => ({ rowNumber: row.rowNumber, part: row.part })),
-        suggestions: A.map(suggestions, (suggestion) => suggestion.id)
-      })
-      return Compared.make({ changed, read })
-    })
-  )
-
-  // The file's head as staged: its columns, with no row read.
-  const headOf = Draft.stagedHead
-
-  // Decisions as they may be applied, judged against every column matched again since each row's revision; what was
-  // taken back; and what the judgement read (`read`), which the confirm's write checks is still so. The file's review is
-  // read only when a Replace or a Keep-stored of the request's own rows rests on another column than the SKU's that was
-  // matched again since; otherwise nothing was read. `earlier` is what the earlier tries of the same request answered: an answer is held to them while the columns they were asked with are the same, so an item
-  // stocked or edited in between never adds a take-back, and a column matched in between starts them afresh
-  // (`heldToTries`); `held` is what the next try is held to.
-  const judged: {
-    (
-      draft: Draft,
-      request: JudgedRequest,
-      earlier: O.Option<HeldTries>
-    ): (actor: Member) => Effect.Effect<Judged, StorageUnavailable>
-    (
-      actor: Member,
-      draft: Draft,
-      request: JudgedRequest,
-      earlier: O.Option<HeldTries>
-    ): Effect.Effect<Judged, StorageUnavailable>
-  } = dual(
-    4,
-    Effect.fn("imports.judged")(function* (
-      actor: Member,
-      draft: Draft,
-      request: JudgedRequest,
-      earlier: O.Option<HeldTries>
-    ): Effect.fn.Return<Judged, StorageUnavailable> {
-      const choices = yield* imports.choices(draft)
-      const moves = draft.moves
-      const { madeOn, set } = request
-      const questions = comparisonQuestions({ choices, moves, madeOn, set })
-      const answer = A.isReadonlyArrayNonEmpty(questions)
-        ? yield* Effect.flatMap(imports.table(draft, actor.organizationId), (table) =>
-            compared(actor, draft, { choices, moves, questions }, table)
-          )
-        : { changed: [], read: noItemsRead }
-      const own = answer.changed
-      const tried = A.isReadonlyArrayNonEmpty(questions)
-        ? yield* Effect.map(headOf(draft), (head) =>
-            O.some(heldToTries({ earlier, head, choices, moves, questions, changed: own }))
-          )
-        : O.none()
-      const tries = O.match(tried, {
-        onNone: () => ({ changed: own, held: earlier }),
-        onSome: (made) => ({ changed: made.changed, held: O.some(made.held) })
-      })
-      const { applied, notApplied } = withoutStaleDecisions({ choices, moves, madeOn, set, changed: tries.changed })
-      return { applied, notApplied, read: answer.read, held: tries.held }
-    })
-  )
-
   // The one place a review is worked out on the server, so the commit applies decisions exactly as the screen did.
   // The stored draft is normalised first: a lossless fix the person did not take is held back, whatever was saved.
   // `known` is the staged table when the caller already holds it (an upload that just finished), saving a read.
-  // `unsaved` is the confirming person's own decisions not saved yet: the review is worked out with them laid over
-  // what is stored, under their name, as the confirm will store them.
   const reviewOf: {
-    (
-      draft: Draft,
-      table: StagedTable,
-      unsaved: O.Option<DecisionDelta>
-    ): (actor: Member) => Effect.Effect<ServerReview, StorageUnavailable>
-    (
-      actor: Member,
-      draft: Draft,
-      table: StagedTable,
-      unsaved: O.Option<DecisionDelta>
-    ): Effect.Effect<ServerReview, StorageUnavailable>
+    (draft: Draft, table: StagedTable): (actor: Member) => Effect.Effect<ServerReview, StorageUnavailable>
+    (actor: Member, draft: Draft, table: StagedTable): Effect.Effect<ServerReview, StorageUnavailable>
   } = dual(
-    4,
+    3,
     // Its span says the import, its rows by outcome and the cells the rules fixed. Never a row's value.
     Effect.fn("imports.reviewOf")(
-      function* (
-        actor: Member,
-        draft: Draft,
-        table: StagedTable,
-        unsaved: O.Option<DecisionDelta>
-      ): Effect.fn.Return<ServerReview, StorageUnavailable> {
+      function* (actor: Member, draft: Draft, table: StagedTable): Effect.fn.Return<ServerReview, StorageUnavailable> {
         const choices = yield* imports.choices(draft)
-        const held = yield* imports.decisions(draft.id, actor.organizationId)
-        const stored = O.match(unsaved, {
-          onNone: () => held,
-          onSome: (delta) => withUnsaved(held, { delta, author: actor.name, authorId: actor.id })
-        })
+        const stored = yield* imports.decisions(draft.id, actor.organizationId)
         const storedItems = yield* storedFor(actor, table, choices, stored.decisions)
         const created = yield* imports.createdRows(draft.id, actor.organizationId)
         const createdIds = A.map(created, (row) => rowId({ rowNumber: row.rowNumber, part: O.some(row.part) }))
@@ -701,8 +452,7 @@ export const importsEndpoints = Effect.gen(function* () {
     const { storedItems, decisions, current, choices, createdRows, createdIds, suggestions } = yield* reviewOf(
       actor,
       draft,
-      table,
-      O.none()
+      table
     )
     const confirmed = !DraftStatus.is.Open(draft.status)
     const outcomes = confirmed ? yield* imports.outcomes(draft.id, actor.organizationId) : []
@@ -873,136 +623,80 @@ export const importsEndpoints = Effect.gen(function* () {
     })
   )
 
-  // A confirm judged against the draft at the revision it names and what its judgement read, and written only while
-  // both are still so (the store checks them in the confirm's own batch). A draft moved on is the person's to look at
-  // (`DraftMoved`); a stored item, created row or suggestion changed under the judgement is not on their screen's
-  // draft, so the confirm is judged again against them as they are, held to what the earlier tries answered (a take-back
-  // comes only from a column matched again after the decision, never from an item stocked or edited in between), at
-  // most `draftTries` times (then busy, in words that say the items kept changing; nothing written). `earlier` is
-  // what the earlier tries answered. Answers the draft the confirm closed.
-  const confirmChecked = Effect.fnUntraced(function* ({
-    actor,
-    id,
-    payload,
-    stamp,
-    tried,
-    beforeWrite
-  }: {
-    readonly actor: Member
-    readonly id: ImportId
-    readonly stamp: CatalogStamp
-    readonly payload: ConfirmRequest
-    readonly tried: Ref.Ref<ReadonlyArray<ConfirmId>>
-    /**
-     * Sent once every check of today's write has passed, right before it: the confirm's command to the model. It is
-     * given what a refusal says when a stored item the review compares with changed since the screen's (`itemsChanged`),
-     * and answers where the confirm's Activity line is kept: by the model where it took the press, else with the write.
-     */
-    readonly beforeWrite: (
-      itemsChanged: ReturnType<typeof itemsChangedFailure>
-    ) => Effect.Effect<LineKept, ConfirmSendRefused>
-  }): Effect.fn.Return<
-    Draft,
-    | AlreadyImported
-    | ImportNotFound
-    | RevisionAhead
-    | DraftMoved
-    | AcceptsTakenBack
-    | DraftBusy
-    | Forbidden
-    | StorageUnavailable
-  > {
-    let earlier: O.Option<HeldTries> = O.none()
-    const attempt = Effect.fn("imports.confirmChecked")(
-      function* (
-        _triesLeft: number
-      ): Effect.fn.Return<
-        Draft,
-        | AlreadyImported
-        | ImportNotFound
-        | RevisionAhead
-        | DraftMoved
-        | AcceptsTakenBack
-        | DraftContention
-        | DraftBusy
-        | Forbidden
-        | StorageUnavailable
-      > {
-        const draft = yield* find(actor, id)
-        if (!DraftStatus.is.Open(draft.status)) return yield* closed(draft)
-        // A revision the draft has not reached is not taken on the client's word.
-        const madeOn = madeOnRead(payload)
-        if (latestNamed(madeOn, payload.revision) > draft.revision) return yield* ahead(draft)
-        // Somebody has changed the draft since the picture this confirm was made on: nothing is written, and the
-        // person is shown the newer picture before they confirm. The store checks the same again inside its write.
-        if (draft.revision !== payload.revision) return yield* moved(draft.revision)
-        // A decision among the ones it carries, made before a column it rests on was matched again (an accept, an undone
-        // fix, a Replace or Keep-stored, a keep-one-of-two), is about what the row no longer reads: confirming would
-        // write another thing than the screen shows. Nothing is written.
-        const { notApplied: stale, read, held } = yield* judged(actor, draft, { madeOn, set: payload.set }, earlier)
-        if (A.isReadonlyArrayNonEmpty(stale)) {
-          return yield* AcceptsTakenBack.make({ accepts: stale })
-        }
-        // Decisions made a moment before the confirm, not saved yet, are the person's own: the review counts them, and
-        // the store saves them in the confirm's own write.
-        const unsaved: DecisionDelta = DecisionDelta.make({ set: payload.set, clear: payload.clear })
-        const table = yield* imports.table(draft, actor.organizationId)
-        const { current, authors, storedItems } = yield* reviewOf(actor, draft, table, O.some(unsaved))
-        yield* Span.note(rowCounts(current.counts))
-        const plan = confirmPlan({ draft: draft.id, review: current, authors })
-        // The confirm's id is the press's own, so a press sent again finds it stored; the ids of each item it creates are
-        // made here, so the store only writes.
-        const confirmId = payload.commandId
-        const itemIds = yield* Effect.forEach(
-          A.filter(plannedItems(plan), PlannedRow.guards.Ready),
-          () => Effect.map(random.uuidV4(), (id) => ItemId.make(id)),
-          { concurrency: 1 }
-        )
-        const audit = yield* auditLine(actor, "ImportedItems")
-        // Recorded in the catalog's model first, once every check of today's write has passed: refused there, nothing
-        // is written here. Sent again on a later try, it is answered with the first receipt.
-        const line = yield* beforeWrite(itemsChangedFailure({ rows: current.rows, storedItems }))
-        // Kept before it is sent: a write that dies leaves its line only while no confirm this request sent is stored.
-        yield* Ref.update(tried, A.append(confirmId))
-        const done = yield* imports.commit(
-          ConfirmWrite.make({
-            draft: draft.id,
-            fileName: draft.fileName,
-            confirm: confirmId,
-            stamp,
-            plan,
-            itemIds,
-            audit,
-            expected: payload.revision,
-            unsaved,
-            read,
-            line
-          })
-        )
-        return yield* Confirmed.match(done, {
-          // Counted once the store has written, by the five words: a retry that wrote nothing counts nothing.
-          Confirmed: () => Effect.as(countRows(current.counts), draft),
-          Closed: () => Effect.fail(closed(draft)),
-          Moved: (now) => Effect.fail(moved(now.revision)),
-          // Only what the judgement read beside the import changed: the draft is still the one the screen showed.
-          ItemsChanged: () => {
-            earlier = held
-            return Effect.fail(DraftContention.make({}))
-          }
+  // One confirm: the import as stored, reviewed, planned and written while its draft is still at the revision that review
+  // read (the store checks it in the confirm's own batch, and a draft moved on is the person's to look at:
+  // `DraftMoved`). Whether the screen the person pressed on had read the import's last change is the catalog's model's
+  // to judge, from the press (`beforeWrite`). Answers the draft the confirm closed.
+  const confirmChecked = Effect.fn("imports.confirmChecked")(
+    function* ({
+      actor,
+      id,
+      payload,
+      stamp,
+      tried,
+      beforeWrite
+    }: {
+      readonly actor: Member
+      readonly id: ImportId
+      readonly stamp: CatalogStamp
+      readonly payload: ConfirmRequest
+      readonly tried: Ref.Ref<ReadonlyArray<ConfirmId>>
+      /**
+       * Sent once every check of today's write has passed, right before it: the confirm's command to the model. It is
+       * given what a refusal says when a stored item the review compares with changed since the screen's
+       * (`itemsChanged`), and answers where the confirm's Activity line is kept: by the model where it took the press,
+       * else with the write.
+       */
+      readonly beforeWrite: (
+        itemsChanged: ReturnType<typeof itemsChangedFailure>
+      ) => Effect.Effect<LineKept, ConfirmSendRefused>
+    }): Effect.fn.Return<Draft, ConfirmSendRefused> {
+      const draft = yield* find(actor, id)
+      yield* Span.note({ "import.revision": draft.revision })
+      if (!DraftStatus.is.Open(draft.status)) return yield* closed(draft)
+      const table = yield* imports.table(draft, actor.organizationId)
+      const { current, authors, storedItems } = yield* reviewOf(actor, draft, table)
+      yield* Span.note(rowCounts(current.counts))
+      const plan = confirmPlan({ draft: draft.id, review: current, authors })
+      // The confirm's id is the press's own, so a press sent again finds it stored; the ids of each item it creates are
+      // made here, so the store only writes.
+      const confirmId = payload.commandId
+      const itemIds = yield* Effect.forEach(
+        A.filter(plannedItems(plan), PlannedRow.guards.Ready),
+        () => Effect.map(random.uuidV4(), (id) => ItemId.make(id)),
+        { concurrency: 1 }
+      )
+      const audit = yield* auditLine(actor, "ImportedItems")
+      // Recorded in the catalog's model first, once every check of today's write has passed: refused there, nothing is
+      // written here.
+      const line = yield* beforeWrite(itemsChangedFailure({ rows: current.rows, storedItems }))
+      // Kept before it is sent: a write that dies leaves its line only while no confirm this request sent is stored.
+      yield* Ref.update(tried, A.append(confirmId))
+      const done = yield* imports.commit(
+        ConfirmWrite.make({
+          draft: draft.id,
+          fileName: draft.fileName,
+          confirm: confirmId,
+          stamp,
+          plan,
+          itemIds,
+          audit,
+          expected: draft.revision,
+          unsaved: DecisionDelta.make({ set: {}, clear: [] }),
+          read: noItemsRead,
+          line
         })
-      },
-      (effect, triesLeft) =>
-        effect.pipe(
-          Span.before({ "import.id": id, "import.revision": payload.revision, "app.retry.left": triesLeft }),
-          Span.outcome()
-        )
-    )
-    return yield* Ref.get(tried).pipe(
-      Effect.flatMap((ids) => attempt(draftTries - ids.length)),
-      Effect.retry(contentionRetry),
-      Effect.catchTag("DraftContention", () => Effect.fail(busy(Overtaken.Items())))
-    )
-  })
+      )
+      return yield* Confirmed.match(done, {
+        // Counted once the store has written, by the five words: a press that wrote nothing counts nothing.
+        Confirmed: () => Effect.as(countRows(current.counts), draft),
+        Closed: () => Effect.fail(closed(draft)),
+        Moved: (now) => Effect.fail(moved(now.revision)),
+        ItemsChanged: () => Effect.fail(moved(draft.revision))
+      })
+    },
+    (effect, { id }) => effect.pipe(Span.before({ "import.id": id }), Span.outcome())
+  )
 
   const gone = () =>
     UploadNotFound.make({
@@ -1034,35 +728,19 @@ export const importsEndpoints = Effect.gen(function* () {
       revision
     })
 
-  // The words say what kept changing: the import, items it would change (and what else beside the import its
-  // judgement read), or both, which is all a match that gave up busy can say. Never who: the same person's other tab
-  // moves the import as anyone else does, so the words are true of both.
-  const importKeptChanging = failure.BusyDraft.make({})
-  const busy = (overtaken: Overtaken) =>
-    DraftBusy.make({
-      detail: Overtaken.$match(overtaken, {
-        Both: () => failure.BusyBoth.make({}),
-        Items: () => failure.BusyItems.make({}),
-        Draft: () => importKeptChanging,
-        Nothing: () => importKeptChanging
-      })
-    })
+  // The words say that the import kept changing, never who changed it: the same person's other tab moves the import as
+  // anyone else does, so the words are true of both.
+  const keptChanging = () => DraftBusy.make({ detail: failure.BusyDraft.make({}) })
 
   // Confirm and Reopen both wait for the draft rows and for items an earlier import is still writing.
   const pendingWrites = {
-    ConfirmStillSaving: (): Effect.Effect<never, DraftBusy> => Effect.fail(busy(Overtaken.Draft())),
+    ConfirmStillSaving: (): Effect.Effect<never, DraftBusy> => Effect.fail(keptChanging()),
     // An item this confirm would replace is still being written by an earlier import: said as a reopen pressed
     // then is, and the person presses again once it is written.
     // decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
     ItemsStillBeingWritten: (): Effect.Effect<never, DraftBusy> =>
       Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) }))
   }
-
-  const ahead = (draft: Draft) =>
-    RevisionAhead.make({
-      detail: failure.Ahead.make({}),
-      revision: draft.revision
-    })
 
   const kept = (draft: Draft) =>
     ImportKept.make({
@@ -1240,7 +918,7 @@ export const importsEndpoints = Effect.gen(function* () {
     })
     return yield* attempt().pipe(
       Effect.retry(contentionRetry),
-      Effect.catchTag("DraftContention", () => Effect.fail(busy(Overtaken.Draft())))
+      Effect.catchTag("DraftContention", () => Effect.fail(keptChanging()))
     )
   })
 
@@ -1406,24 +1084,10 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly payload: ConfirmRequest
   }): Effect.fn.Return<
     ImportView,
-    | AcceptsTakenBack
-    | AlreadyImported
-    | DecisionsInConfirm
-    | DraftBusy
-    | DraftMoved
-    | Forbidden
-    | ImportNotFound
-    | RevisionAhead
-    | StorageUnavailable,
+    AlreadyImported | DraftBusy | DraftMoved | Forbidden | ImportNotFound | StorageUnavailable,
     CurrentActor | ReaderLocale
   > {
     const actor = yield* requireRole("editor")
-    // A confirm carries no decisions of its own: each is saved first, so the catalog's model plans the confirm from the
-    // same decisions D1 writes. One that carries some is refused before anything is sent or written.
-    // decision: 2026-12-15-a-confirm-carrying-choices-is-refused
-    if (!R.isEmptyReadonlyRecord(payload.set) || A.isReadonlyArrayNonEmpty(payload.clear)) {
-      return yield* DecisionsInConfirm.make({ detail: failure.DecisionsInConfirm.make({}) })
-    }
     const stamp = stampFor((yield* ReaderLocale).reader.tag)
     const tried = yield* Ref.make<ReadonlyArray<ConfirmId>>([])
     // The line carries the press's id as its own, so a later press can know this one failed and nothing of it was
@@ -1482,8 +1146,8 @@ export const importsEndpoints = Effect.gen(function* () {
             ...pendingWrites,
             StillBeingTakenBack: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
             ConfirmPlanExpired: () => Effect.fail(moved(draft.revision)),
-            // The import is at the revision the screen showed (checked before this is sent), so what changed is a
-            // stored item it compares with: the refusal names what the server knows of it.
+            // The screen had read the import's last change (`ReviewMovedOn` otherwise), so what changed is a stored
+            // item it compares with: the refusal names what the server knows of it.
             NotWhatWasShown: () =>
               itemsChanged.pipe(
                 O.match({
@@ -1513,7 +1177,7 @@ export const importsEndpoints = Effect.gen(function* () {
         beforeWrite: sent(before)
       }).pipe(
         // The model took this press, then D1 refused its write: the draft moved between the two (another person's
-        // save), or the items under the judgement kept changing. Nothing was written, and the model still holds the
+        // save). Nothing was written, and the model still holds the
         // press as made, so the next press would be answered "already imported" for an import that holds nothing. Its
         // failure line is written as for a write that died: the model then lets the next press through, and Activity
         // says this one was tried and nothing changed. Refused before the model took it, nothing was sent (`tried` is

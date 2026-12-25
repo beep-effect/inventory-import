@@ -16,7 +16,6 @@ import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/al
 
 import type { HeldBack } from "../Draft/values/HeldBack.value.ts"
 import { heldBackSentence } from "../Import/ImportWords.rules.ts"
-import { acceptsSentenceFor } from "./ReviewDraft.rules.ts"
 import { ReviewScreen, reviewScreen } from "./ReviewScreen.catalog.ts"
 
 /**
@@ -44,13 +43,7 @@ export function NotImportedYet(props: NotImportedYetProps) {
       <TriangleAlertIcon aria-hidden />
       <AlertTitle>{say(ReviewScreen.cases.NothingImported.make({}))}</AlertTitle>
       <AlertDescription>
-        <p>
-          {heldBackSentence({
-            why: props.why.value,
-            accepts: acceptsSentenceFor(words)(props.why.value.accepts),
-            words
-          })}
-        </p>
+        <p>{heldBackSentence({ why: props.why.value, words })}</p>
         {A.isReadonlyArrayNonEmpty(replacing) ? (
           <>
             <p>{say(ReviewScreen.cases.WouldReplace.make({}))}</p>

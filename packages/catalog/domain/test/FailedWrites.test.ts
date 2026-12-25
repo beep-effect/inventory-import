@@ -32,15 +32,12 @@ import { beforeEach } from "vitest"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
-  AcceptsTakenBack,
-  AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
+  DraftMoved,
   ImportNotFound,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
-import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { AlreadyImported } from "@inventory/catalog-contract/Import/Import.rejection"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
@@ -168,7 +165,6 @@ const failedLines = Effect.map(
   trail,
   A.filter((line) => Str.includes("failed")(activityActionWord(line.action)))
 )
-const none = { set: {}, clear: [] }
 /** The defect a failed exit carries, if it is one of ours. */
 const brokenOf = <A, E>(exit: Exit.Exit<A, E>) =>
   Exit.findDefect(exit).pipe(
@@ -193,10 +189,7 @@ describe("a confirm or take-back that dies on our side", () => {
         const exit = yield* imports
           .commit({
             params,
-            payload: ConfirmRequest.make(
-              { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make(confirmPress())
           })
           .pipe(as(marcus), Effect.exit)
         // The caller gets the same failure: the write's own defect, nothing in its place.
@@ -251,10 +244,7 @@ describe("a confirm or take-back that dies on our side", () => {
         const exit = yield* imports
           .commit({
             params: { id: view.id },
-            payload: ConfirmRequest.make(
-              { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make(confirmPress())
           })
           .pipe(as(marcus), Effect.exit)
         expect(brokenOf(exit)).toEqual(O.some("the confirm's answer was lost"))
@@ -278,9 +268,6 @@ describe("a confirm or take-back that dies on our side", () => {
         | AlreadyImported
         | DraftBusy
         | ImportNotFound
-        | RevisionAhead
-        | DecisionsInConfirm
-        | AcceptsTakenBack
         | DraftMoved
         | Cause.NoSuchElementError
         | StorageUnavailable,
@@ -292,10 +279,7 @@ describe("a confirm or take-back that dies on our side", () => {
         const confirmed = yield* imports
           .commit({
             params,
-            payload: ConfirmRequest.make(
-              { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make(confirmPress())
           })
           .pipe(as(marcus))
         assertTrue(O.isSome(confirmed.result))
@@ -324,7 +308,7 @@ describe("a confirm or take-back that dies on our side", () => {
     )
 
     it.effect(
-      "a refusal leaves no failure line: a confirm on a moved draft, a viewer's confirm and take-back",
+      "a refusal leaves no failure line: a second confirm, a viewer's confirm and take-back",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         FileProblem | Forbidden | UploadNotFound | ImportView | Cause.NoSuchElementError | StorageUnavailable,
@@ -334,30 +318,12 @@ describe("a confirm or take-back that dies on our side", () => {
         const view = yield* stage(tableOf({ fileName: "refused.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
         const before = yield* failedLines
-        const moved = yield* Effect.flip(
-          imports
-            .commit({
-              params,
-              payload: ConfirmRequest.make(
-                { ...confirmPress(), ...none, revision: view.revision - 1, madeOn: {} },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-        )
-        expect(moved).toBeInstanceOf(DraftMoved)
-        const viewer = yield* Effect.flip(
-          imports
-            .commit({
-              params,
-              payload: ConfirmRequest.make(
-                { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(priya))
-        )
+        const confirm = Effect.suspend(() => imports.commit({ params, payload: ConfirmRequest.make(confirmPress()) }))
+        const viewer = yield* Effect.flip(confirm.pipe(as(priya)))
         expect(viewer).toBeInstanceOf(Forbidden)
+        yield* confirm.pipe(as(marcus))
+        const again = yield* Effect.flip(confirm.pipe(as(marcus)))
+        expect(again).toBeInstanceOf(AlreadyImported)
         const back = yield* Effect.flip(imports.takeBack({ params, payload: takeBackPress() }).pipe(as(priya)))
         expect(back).toBeInstanceOf(Forbidden)
         expect((yield* failedLines).length).toBe(before.length)
@@ -382,10 +348,7 @@ describe("a confirm or take-back that dies on our side", () => {
           return yield* imports
             .commit({
               params: { id: view.id },
-              payload: ConfirmRequest.make(
-                { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
-                { disableChecks: true }
-              )
+              payload: ConfirmRequest.make(confirmPress())
             })
             .pipe(as(marcus), Effect.provideContext(logging), Effect.exit)
         }).pipe(Effect.scoped)

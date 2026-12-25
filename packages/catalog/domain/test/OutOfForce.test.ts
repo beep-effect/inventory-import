@@ -247,10 +247,7 @@ const storedFor = Effect.fn("storedFor")(function* (
   yield* imports
     .commit({
       params: { id: first.id },
-      payload: ConfirmRequest.make(
-        { ...confirmPress(), revision: first.revision, madeOn: {}, set: {}, clear: [] },
-        { disableChecks: true }
-      )
+      payload: ConfirmRequest.make(confirmPress())
     })
     .pipe(as(marcus))
   const view = yield* stage(table).pipe(as(marcus))

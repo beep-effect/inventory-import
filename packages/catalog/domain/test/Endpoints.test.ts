@@ -36,13 +36,10 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { pastImportsShown } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportKept, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
-  ImportNotFound,
-  RevisionAhead
+  ImportNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { RemoveRequest, pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
@@ -138,7 +135,6 @@ const lines = Effect.gen(function* () {
   return A.map(state.activity, (line) => `${line.actorName}: ${activityActionWord(line.action)}: ${line.detail}`)
 })
 const said = (word: string) => Effect.map(lines, A.filter(Str.includes(word)))
-const none = { set: {}, clear: [] }
 /**
  * A write the handler did not see, landed in the twin: Dana's decision of `row` stored on import `id`, and the draft one
  * revision on, as a write that moves the draft leaves them.
@@ -183,7 +179,7 @@ layer(App)("confirmed import history", (it) => {
           imports
             .commit({
               params: { id: entry.id },
-              payload: ConfirmRequest.make({ ...confirmPress(), ...none, revision: entry.revision, madeOn: {} })
+              payload: ConfirmRequest.make(confirmPress())
             })
             .pipe(as(marcus), Effect.orDie),
         { concurrency: 1, discard: true }
@@ -225,25 +221,16 @@ describe("an import, over the twins", () => {
       "a confirm writes the ready rows and says so; a second confirm is AlreadyImported and writes nothing",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        | Forbidden
-        | ImportView
-        | AlreadyImported
-        | DraftBusy
-        | ImportNotFound
-        | RevisionAhead
-        | DecisionsInConfirm
-        | AcceptsTakenBack
-        | DraftMoved
-        | StorageUnavailable,
+        Forbidden | ImportView | AlreadyImported | DraftBusy | ImportNotFound | DraftMoved | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | ItemStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const open = yield* imports.open().pipe(as(marcus))
-        const { id, revision } = O.getOrThrow(A.head(open.views))
+        const { id } = O.getOrThrow(A.head(open.views))
         const confirmed = yield* imports
           .commit({
             params: { id },
-            payload: ConfirmRequest.make({ ...confirmPress(), ...none, revision, madeOn: {} }, { disableChecks: true })
+            payload: ConfirmRequest.make(confirmPress())
           })
           .pipe(as(marcus))
         const result = O.getOrThrow(confirmed.result)
@@ -276,10 +263,7 @@ describe("an import, over the twins", () => {
           imports
             .commit({
               params: { id },
-              payload: ConfirmRequest.make(
-                { ...confirmPress(), ...none, revision, madeOn: {} },
-                { disableChecks: true }
-              )
+              payload: ConfirmRequest.make(confirmPress())
             })
             .pipe(as(marcus)),
           AlreadyImported
@@ -392,10 +376,7 @@ describe("an import, over the twins", () => {
         yield* imports
           .commit({
             params: { id: first.id },
-            payload: ConfirmRequest.make(
-              { ...confirmPress(), ...none, revision: first.revision, madeOn: {} },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make(confirmPress())
           })
           .pipe(as(marcus))
         const second = yield* stage(
@@ -414,14 +395,10 @@ describe("an import, over the twins", () => {
           row: "row-2",
           decision: RowDecision.fromFlags({ stored: "Replace" })
         })
-        const chosen = yield* imports.get({ params: { id: second.id }, query: { row: [] } }).pipe(as(marcus))
         const confirmed = yield* imports
           .commit({
             params: { id: second.id },
-            payload: ConfirmRequest.make(
-              { ...confirmPress(), ...none, revision: chosen.revision, madeOn: {} },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make(confirmPress())
           })
           .pipe(as(marcus))
         assertTrue(O.isSome(confirmed.result), "expected confirmed.result to be present")
@@ -445,49 +422,6 @@ describe("an import, over the twins", () => {
         expect(bothEdited).toEqual(TakeBackCounts.make({ kept: 1, keptReplaced: 1 }))
         const otherOrganization = yield* store.takeBackCounts(second.id, elena.organizationId)
         expect(otherOrganization).toEqual(TakeBackCounts.make({ kept: 0, keptReplaced: 0 }))
-      })
-    )
-  })
-
-  layer(App)("a confirm carrying decisions of its own", (it) => {
-    it.effect(
-      "is refused, whether it sets a row or clears one, and writes nothing: the draft, its decisions and Items stay",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | Effect.Error<ReturnType<typeof stage>>
-        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>
-        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>
-        | ImportView
-        | StorageUnavailable,
-        Effect.Services<typeof importsEndpoints | typeof stage> | CatalogMemoryRef | ImportStore
-      > {
-        const imports = yield* importsEndpoints
-        const staged = yield* stage(tableOf({ fileName: "carried.csv", lines: fiveLines })).pipe(as(marcus))
-        yield* landed({
-          memory: yield* CatalogMemoryRef,
-          id: staged.id,
-          row: "row-3",
-          decision: RowDecision.fromFlags({ out: true })
-        })
-        const read = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
-        const carrying = (choices: { readonly set: ConfirmRequest["set"]; readonly clear: ReadonlyArray<string> }) =>
-          imports
-            .commit({
-              params: { id: staged.id },
-              payload: ConfirmRequest.make(
-                { ...confirmPress(), ...choices, revision: read.revision, madeOn: {} },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-        yield* refusedAs(
-          carrying({ set: { "row-2": RowDecision.fromFlags({ out: true }) }, clear: [] }),
-          DecisionsInConfirm
-        )
-        yield* refusedAs(carrying({ set: {}, clear: ["row-3"] }), DecisionsInConfirm)
-        const after = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
-        expect([after.status, after.revision, R.keys(after.decisions)]).toEqual(["Open", read.revision, ["row-3"]])
-        expect((yield* storedOfActor().pipe(as(marcus))).length).toBe(0)
       })
     )
   })
@@ -717,10 +651,7 @@ layer(App)("stock-only edits", (it) => {
       yield* imports
         .commit({
           params: { id: ready.id },
-          payload: ConfirmRequest.make(
-            { ...confirmPress(), ...none, revision: ready.revision, madeOn: {} },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make(confirmPress())
         })
         .pipe(as(marcus))
       const stored = storedOfActor().pipe(as(marcus))
@@ -767,10 +698,7 @@ layer(withCrypto(catalogMemory))("items pages, as the store pages them", (it) =>
         yield* imports
           .commit({
             params: { id: view.id },
-            payload: ConfirmRequest.make(
-              { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make(confirmPress())
           })
           .pipe(as(actor))
       }
@@ -866,10 +794,7 @@ layer(Layer.fresh(App))("item facets, as the store counts them", (it) => {
         yield* imports
           .commit({
             params: { id: view.id },
-            payload: ConfirmRequest.make(
-              { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
-              { disableChecks: true }
-            )
+            payload: ConfirmRequest.make(confirmPress())
           })
           .pipe(as(actor))
       }
@@ -927,14 +852,10 @@ layer(Layer.fresh(App))("decision history after take-back", (it) => {
         row: "row-3",
         decision: RowDecision.fromFlags({ edits: { name: "Steel Bolt, large" } })
       })
-      const decided = yield* imports.get({ params, query: { row: [] } }).pipe(as(marcus))
       yield* imports
         .commit({
           params,
-          payload: ConfirmRequest.make(
-            { ...confirmPress(), ...none, revision: decided.revision, madeOn: {} },
-            { disableChecks: true }
-          )
+          payload: ConfirmRequest.make(confirmPress())
         })
         .pipe(as(marcus))
       const lists = yield* ImportStore
@@ -1181,10 +1102,7 @@ describe("a confirm another write overtakes after the handler checked its revisi
           imports
             .commit({
               params,
-              payload: ConfirmRequest.make(
-                { ...confirmPress(), ...none, revision: view.revision, madeOn: {} },
-                { disableChecks: true }
-              )
+              payload: ConfirmRequest.make(confirmPress())
             })
             .pipe(as(marcus))
         )
@@ -1200,43 +1118,6 @@ describe("a confirm another write overtakes after the handler checked its revisi
           ["row-2"],
           []
         ])
-      })
-    )
-  })
-})
-
-describe("a revision the draft has not reached", () => {
-  layer(withCrypto(catalogMemory))("is not taken on the client's word", (it) => {
-    it.effect(
-      "a confirm naming a later revision is refused and writes nothing",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | ImportView
-        | ImportNotFound
-        | Cause.NoSuchElementError
-        | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance
-      > {
-        const imports = yield* importsEndpoints
-        const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-        const params = { id: view.id }
-        const confirm = yield* Effect.flip(
-          imports
-            .commit({
-              params,
-              payload: ConfirmRequest.make(
-                { ...confirmPress(), revision: view.revision + 1, madeOn: {}, set: {}, clear: [] },
-                { disableChecks: true }
-              )
-            })
-            .pipe(as(marcus))
-        )
-        assertTrue(RevisionAhead.is(confirm))
-        const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-        expect([still.status, still.revision, R.keys(still.decisions)]).toEqual(["Open", view.revision, []])
       })
     )
   })

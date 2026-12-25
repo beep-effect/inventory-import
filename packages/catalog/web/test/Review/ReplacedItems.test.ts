@@ -33,13 +33,11 @@ describe("what a refused confirm would replace", () => {
       "SHH-9574 (Oak Foam Insert) changed since this review, so nothing was changed. Look at it again before you confirm."
     expect([
       heldBackSentence({
-        why: { read: true, apart: 0, accepts: [], said: O.some(said) },
-        accepts: "",
+        why: { read: true, apart: 0, said: O.some(said) },
         words: englishWords
       }),
       heldBackSentence({
-        why: { read: false, apart: 0, accepts: [], said: O.none() },
-        accepts: "",
+        why: { read: false, apart: 0, said: O.none() },
         words: englishWords
       })
     ]).toEqual([

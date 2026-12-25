@@ -41,13 +41,10 @@ import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
   ImportNotFound,
-  RevisionAhead,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
@@ -128,10 +125,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         | ImportNotFound
         | AlreadyImported
         | DraftBusy
-        | RevisionAhead
-        | DecisionsInConfirm
         | DraftMoved
-        | AcceptsTakenBack
         | BadRequestProblem
         | RequestRejected
         | InternalServerErrorProblem
@@ -202,13 +196,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         const decided = yield* client.imports.get({ params, query: { row: [] } })
         const confirmed = yield* client.imports.commit({
           params,
-          payload: ConfirmRequest.make({
-            ...pressed(decided),
-            revision: decided.revision,
-            madeOn: {},
-            set: {},
-            clear: []
-          })
+          payload: ConfirmRequest.make(pressed(decided))
         })
         const resultOption = confirmed.result
         assertTrue(O.isSome(resultOption), "expected result to be present")
@@ -268,7 +256,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         expect(again.progress).toMatchObject({ ready: 1, needs: 44 })
         const second = yield* client.imports.commit({
           params: { id: again.id },
-          payload: ConfirmRequest.make({ ...pressed(again), revision: again.revision, madeOn: {}, set: {}, clear: [] })
+          payload: ConfirmRequest.make(pressed(again))
         })
         const secondResultOption = second.result
         assertTrue(O.isSome(secondResultOption), "expected secondResult to be present")

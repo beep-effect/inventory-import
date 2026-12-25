@@ -8,7 +8,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
@@ -23,11 +22,9 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { perKey } from "@beep/browser/PerKey"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import { AcceptsTakenBack, DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewNotice, reviewNotices } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
-import type { StaleAccept } from "@inventory/catalog-contract/Import/values/StaleAccept.value"
-import { TakenBackKind } from "@inventory/catalog-contract/Import/values/TakenBackKind.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { registryOf } from "@inventory/client/Api.atoms"
@@ -50,7 +47,6 @@ import { importRefusalFor } from "../Import/ImportWords.rules.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
 import { putConfirmed } from "../Import/Imports.runtime.ts"
 import { forgetReview } from "./ReviewDraft.atoms.ts"
-import { acceptsSentenceFor } from "./ReviewDraft.rules.ts"
 import { ConfirmHold } from "./values/ConfirmHold.value.ts"
 
 /** A confirm as the JSON text that goes on the wire, to weigh it before it is sent; none when it cannot be encoded. */
@@ -156,16 +152,11 @@ export const confirmOnScreenOf = perKey((id: ImportId) =>
   })
 )
 
-/** True when every decision taken back was an accept: said in the words an accept always had. */
-const onlyAccepts = (accepts: ReadonlyArray<StaleAccept>): boolean =>
-  A.every(accepts, (taken) => TakenBackKind.is.Accept(taken.kind))
-
 /** Not made, and held back until the screen has read the revision `until`: the import is asked for again. */
 const heldBackUntil = (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly id: ImportId
   readonly until: number
-  readonly accepts: ReadonlyArray<StaleAccept>
   readonly said: O.Option<string>
 }): void =>
   input.registry.update(holdOf(input.id), (now) =>
@@ -173,12 +164,15 @@ const heldBackUntil = (input: {
       Struct.assign(now, {
         out: false,
         heldUntil: input.until,
-        heldBack: O.some(HeldBack.make({ read: false, accepts: input.accepts, said: input.said }))
+        heldBack: O.some(HeldBack.make({ read: false, said: input.said }))
       })
     )
   )
 
-/** Sends the confirm the person pressed, as `owner`, on the picture at `revision`, and does what its answer says. */
+/**
+ * Sends the confirm the person pressed, as `owner`, and does what its answer says. `revision` is the picture's the
+ * press was made on: it is not sent, and says whether a refusal is about a newer one.
+ */
 const send = Effect.fnUntraced(function* (input: {
   readonly registry: AtomRegistry.AtomRegistry
   readonly id: ImportId
@@ -223,11 +217,7 @@ const send = Effect.fnUntraced(function* (input: {
   yield* ConfirmRequest.makeEffect({
     commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
     seen: named.seen,
-    shown: named.shown,
-    revision,
-    madeOn: {},
-    set: {},
-    clear: []
+    shown: named.shown
   }).pipe(
     Effect.mapError((issue) => new S.SchemaError(issue)),
     Effect.flatMap((payload) => {
@@ -256,29 +246,13 @@ const send = Effect.fnUntraced(function* (input: {
               onSome: (error) => {
                 if (DraftMoved.is(error)) {
                   // The import, or a stored item the confirm compares with, changed since this screen read it: both
-                  // reads are taken anew. Past the revision the confirm named, the newer picture is one after it at
+                  // reads are taken anew. Past the revision the person pressed on, the newer picture is one after it at
                   // least; still at it, only a stored item changed, and the server's words name it.
                   importViewOf(id).askAgain(registry, O.none())
                   if (registry.getNodes().has(importReviewOf(id))) registry.refresh(importReviewOf(id))
                   return error.revision > revision
-                    ? heldBackUntil({ registry, id, until: revision + 1, accepts: [], said: O.none() })
-                    : heldBackUntil({ registry, id, until: revision, accepts: [], said: O.some(error.reason) })
-                }
-                if (AcceptsTakenBack.is(error)) {
-                  const accepts = error.accepts
-                  const sentence = acceptsSentenceFor(registry.get(readerWording))(accepts)
-                  void toast.error(
-                    onlyAccepts(accepts)
-                      ? sayNotice(ReviewNotice.cases.AcceptTitle.make({ count: accepts.length }))
-                      : sayNotice(ReviewNotice.cases.DecisionTitle.make({ count: accepts.length })),
-                    {
-                      description: onlyAccepts(accepts)
-                        ? sayNotice(ReviewNotice.cases.Accepted.make({ accepts: sentence }))
-                        : sayNotice(ReviewNotice.cases.Decisions.make({ accepts: sentence }))
-                    }
-                  )
-                  heldBackUntil({ registry, id, until: revision, accepts, said: O.none() })
-                  return askAgain()
+                    ? heldBackUntil({ registry, id, until: revision + 1, said: O.none() })
+                    : heldBackUntil({ registry, id, until: revision, said: O.some(error.reason) })
                 }
                 // Closed already, or the answer was lost: said, and the import's picture says what was written.
                 const reader = registry.get(readerWording)

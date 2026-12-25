@@ -59,7 +59,7 @@ export const confirmTwice = Effect.fn("confirmTwice")(function* <R = never>(inpu
   const confirmed = yield* client.imports
     .commit({
       params,
-      payload: ConfirmRequest.make({ ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] })
+      payload: ConfirmRequest.make(pressed(staged))
     })
     .pipe(acting)
   const wait = O.fromUndefinedOr(input.wait)
@@ -77,13 +77,7 @@ export const confirmTwice = Effect.fn("confirmTwice")(function* <R = never>(inpu
   const again = yield* client.imports
     .commit({
       params,
-      payload: ConfirmRequest.make({
-        ...pressed(reopened),
-        revision: reopened.revision,
-        madeOn: {},
-        set: {},
-        clear: []
-      })
+      payload: ConfirmRequest.make(pressed(reopened))
     })
     .pipe(acting)
   assertTrue(O.isSome(confirmed.result) && O.isSome(again.result), "expected both confirms to have a result")

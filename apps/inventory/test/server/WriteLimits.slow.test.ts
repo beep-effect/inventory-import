@@ -39,13 +39,10 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type {
-  AcceptsTakenBack,
   AlreadyImported,
-  DecisionsInConfirm,
   DraftBusy,
   DraftMoved,
-  ImportNotFound,
-  RevisionAhead
+  ImportNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
@@ -390,10 +387,7 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       | ImportNotFound
       | AlreadyImported
       | DraftBusy
-      | RevisionAhead
-      | DecisionsInConfirm
       | DraftMoved
-      | AcceptsTakenBack
       | BadRequestProblem
       | RequestRejected
       | InternalServerErrorProblem
@@ -433,7 +427,7 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
       const confirmed = yield* client.imports
         .commit({
           params: { id },
-          payload: ConfirmRequest.make({ ...pressed(shown), revision: 1, madeOn: {}, set: {}, clear: [] })
+          payload: ConfirmRequest.make(pressed(shown))
         })
         .pipe(as("mem_marcus"))
       const resultOption = confirmed.result
