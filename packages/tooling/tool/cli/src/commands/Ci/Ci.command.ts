@@ -21,6 +21,8 @@
  *   run again while its run limit left functions without a vector, and in halves when it reached the comparison limit.
  * - `ci similar-code-full [--part <n>] <dir>` (ci.yml, `similar-code-night`): fallow's similar-code discovery of the
  *   whole repository, or of one part of it, in slices of source files, so no run reaches fallow's comparison limit.
+ * - `ci similar-code-vectors <dir>` (fallow.yml, `similar-code-vectors`): the vectors of the functions a scan of a change
+ *   leaves out at fallow's limit of functions.
  * - `ci similar-code <candidates>...` (ci.yml, `similar-code-review` and `similar-code-night`): complete similar-code
  *   discoveries, each of their candidates with a verdict.
  * - `ci fallow-group <id>` (fallow.yml, `mutation`): a mutation group's folder and the name its saved answers go by.
@@ -97,6 +99,7 @@ import {
   similarCodeScanStep,
   similarCodeSplitStep,
   similarCodeStep,
+  similarCodeVectorsStep,
   sliceFiles,
   verdictsFolder
 } from "./SimilarCode.task.ts"
@@ -385,6 +388,30 @@ export const ciSimilarCodeFullCommand = Command.make(
 )
 
 /**
+ * `ci similar-code-vectors <dir>`.
+ *
+ * @category programs
+ */
+export const ciSimilarCodeVectorsCommand = Command.make(
+  "similar-code-vectors",
+  {
+    dir: Argument.String("dir").pipe(Argument.withDescription("The folder the discovery's JSON is written to"))
+  },
+  ({ dir }) => similarCodeVectorsStep(dir)
+).pipe(
+  Command.withShortDescription(
+    "fallow's vectors of the functions a scan of a change leaves out at fallow's limit of 10,000 functions a run"
+  ),
+  Command.withDescription(
+    "`fallow.yml`, job `similar-code-vectors`, after `ci similar-code-scan`: runs `fallow similar-code --file <each file of the later half>` over the tracked source files in git's order, into <dir>/vectors.json, which nothing reviews. fallow reads at most 10,000 functions a run, those of the files it is asked about first and then the rest in path order, so a scan of a change gives the last functions in path order no vector. This run begins with them, and main saves the vectors of both, so the night's scan of the whole repository makes none again. Run again while functions lack a vector, as `similar-code-scan` is."
+  ),
+  example({
+    words: '"$RUNNER_TEMP/similar-code-later"',
+    does: "Leaves the vectors of the later half's functions in fallow's cache"
+  })
+)
+
+/**
  * `ci similar-code-split`.
  *
  * @category programs
@@ -587,6 +614,7 @@ export const ciSteps = A.make(
   ciFallowTestsCommand,
   ciSimilarCodeScanCommand,
   ciSimilarCodeFullCommand,
+  ciSimilarCodeVectorsCommand,
   ciSimilarCodeSplitCommand,
   ciSimilarCodeCommand,
   ciFallowGroupCommand,

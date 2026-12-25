@@ -1022,6 +1022,33 @@ export const similarCodeScanStep = Effect.fn("Ci.similarCodeScan")(function* (in
 })
 
 /**
+ * `ci similar-code-vectors <dir>`: one discovery of the later half of the source files, for the vectors it leaves in
+ * fallow's cache. Answers its file, which nothing reviews.
+ *
+ * **When to use**
+ *
+ * Use after `ci similar-code-scan` where main saves its vectors, so a scan of the whole repository finds each
+ * function's.
+ *
+ * **Details**
+ *
+ * fallow reads at most 10,000 functions a run: those of the files it is asked about first, then the rest in path
+ * order. A scan of a change therefore leaves out the last functions in path order, and this one begins with them.
+ * Between them the two hold every function while the later half has at most 10,000. The comparisons stop at fallow's
+ * limit, which costs no vector.
+ *
+ * @category programs
+ */
+export const similarCodeVectorsStep = Effect.fn("Ci.similarCodeVectors")(function* (
+  dir: string
+): Effect.fn.Return<string, RepoError, Repo> {
+  const [, later] = halves(yield* gitListed(sourcePathspecs))
+  const file = `${dir}/vectors.json`
+  yield* scanFrom({ args: sliceDiscovery({ files: later, file }), file, attempt: 1 })
+  return file
+})
+
+/**
  * How many parts the night deals a full scan's slices into, one for each runner.
  *
  * @category constants

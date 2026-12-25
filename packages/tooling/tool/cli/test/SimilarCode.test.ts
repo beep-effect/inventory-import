@@ -34,6 +34,7 @@ import {
   similarCodeSentence,
   similarCodeSplitStep,
   similarCodeStep,
+  similarCodeVectorsStep,
   sliceCandidates,
   sliceDiscovery,
   sliceFiles,
@@ -554,6 +555,20 @@ describe("ci similar-code", () => {
         sliceDiscovery({ files: A.take(files, sliceFiles), file: "out/slice-000.json" }),
         sliceDiscovery({ files: A.takeRight(files, 1), file: "out/slice-008.json" })
       ])
+    })
+  )
+
+  it.effect(
+    "asks fallow once for the later half of the files, and keeps the one discovery though it reaches the limit",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { asked, fallow } = fallowOver({
+        changed: [],
+        listed: ["a.ts", "b.ts", "c.ts", "d.ts", "e.ts"],
+        isCapped: () => true
+      })
+      const kept = yield* inTree({}, similarCodeVectorsStep("out").pipe(Effect.provideServiceEffect(Repo, fallow())))
+      expect(kept).toBe("out/vectors.json")
+      expect(asked).toEqual([sliceDiscovery({ files: ["d.ts", "e.ts"], file: "out/vectors.json" })])
     })
   )
 

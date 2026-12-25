@@ -94,6 +94,12 @@ jobs:
       - name: Every function's vector
         continue-on-error: true
         run: bun run beep ci similar-code-scan HEAD~5 "$RUNNER_TEMP/similar-code"
+      # fallow reads 10,000 functions a run, and the scan above leaves out the last ones in path order. Without theirs,
+      # each part of the night's scan made the vectors of its own again.
+      - name: The vectors of the functions past fallow's limit
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: bun run beep ci similar-code-vectors "$RUNNER_TEMP/similar-code-later"
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.vectors.outputs.cache-hit != 'true' }}
         with:
