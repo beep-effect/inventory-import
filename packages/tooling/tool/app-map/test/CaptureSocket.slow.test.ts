@@ -7,6 +7,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
@@ -36,6 +37,14 @@ const ping = '{"type":"ping"}'
 const subscribe = '{"type":"subscribe","id":"one","payload":{"query":"subscription { tick }"}}'
 const write = '{"type":"subscribe","id":"two","payload":{"query":"mutation { mark }"}}'
 const complete = '{"type":"complete","id":"one"}'
+
+// What a handshake carried, in words a failed comparison can print: the names of its cookies, and never a value.
+const cookiesOf = (header: string | undefined): string => {
+  if (header === undefined) return "no Cookie header"
+  if (header === "session=fixture") return "session, as the trial set it"
+  const names = A.map(Str.split(header, "; "), (pair) => Str.split(pair, "=")[0])
+  return names.length + " other than the trial set: " + A.join(names, ", ")
+}
 
 const html = HttpServerResponse.html(`<output></output><script>
   const out = document.querySelector("output")
@@ -74,6 +83,27 @@ const html = HttpServerResponse.html(`<output></output><script>
 </script>`)
 
 layer(NodeServices.layer)("capture WebSocket", (it) => {
+  // Chrome deletes a profile's session cookies shortly after its last window closes. A launch that left no page open
+  // raced that deletion with the cookie a trial added next, and a handshake went out without its session.
+  it.effect(
+    "hands out an owned browser with its blank page open, launched online or offline, so a session cookie is kept",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      string | ReadonlyArray<string> | PlatformError.PlatformError,
+      FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+    > {
+      const opened = (offline: boolean) =>
+        fixtureBrowser({ offline }).pipe(
+          Effect.map(({ context }) => A.map(context.pages(), (page) => page.url())),
+          Effect.scoped
+        )
+      const online = yield* opened(false)
+      expect(online).toEqual(["about:blank"])
+      const offline = yield* opened(true)
+      expect(offline).toEqual(["about:blank"])
+    }),
+    { timeout: 20000 }
+  )
   it.effect(
     "binds subscriptions to their sending document, checks every ancestor and releases the peer",
     Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -220,18 +250,20 @@ layer(NodeServices.layer)("capture WebSocket", (it) => {
     > {
       const wire: string[] = []
       const upgrades: string[] = []
-      const headers: Array<ReadonlyArray<string | undefined>> = []
+      const handshakes: Array<Readonly<Record<string, string | undefined>>> = []
+      let runtime = "Node"
       const origin = yield* originFor(
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest
           if (!Str.startsWith(request.url, "/graphql")) return html
           upgrades.push(request.url)
-          headers.push([
-            request.headers.cookie,
-            request.headers.origin,
-            request.headers["user-agent"],
-            request.headers["sec-websocket-protocol"]
-          ])
+          handshakes.push({
+            handshake: upgrades.length + " " + request.url + " from " + runtime,
+            cookies: cookiesOf(request.headers.cookie),
+            origin: request.headers.origin,
+            agent: request.headers["user-agent"],
+            protocol: request.headers["sec-websocket-protocol"]
+          })
           if (request.url === "/graphql-refused") return HttpServerResponse.empty({ status: 403 })
           const first = upgrades.length % 3 === 1
           const socket = yield* request.upgrade
@@ -270,6 +302,7 @@ layer(NodeServices.layer)("capture WebSocket", (it) => {
         ["socket-operation", "A write requires a single named root field over POST"]
       ])
       expect(stops).toEqual([])
+      runtime = "Bun"
       const paths = yield* Path.Path
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
       const exit = yield* spawner.exitCode(
@@ -282,8 +315,26 @@ layer(NodeServices.layer)("capture WebSocket", (it) => {
       expect(exit).toBe(0)
       expect(upgrades).toEqual([...expected, ...expected])
       expect(wire).toEqual([init, ping, subscribe, complete, init, init, ping, subscribe, complete, init])
-      for (const handshake of headers)
-        expect(handshake).toEqual(["session=fixture", origin, agent, "graphql-transport-ws"])
+      // One comparison of all six, so a failure names each handshake that differs, its path and its runtime.
+      expect(handshakes).toEqual(
+        A.map(
+          [
+            "1 /graphql from Node",
+            "2 /graphql from Node",
+            "3 /graphql-refused from Node",
+            "4 /graphql from Bun",
+            "5 /graphql from Bun",
+            "6 /graphql-refused from Bun"
+          ],
+          (handshake) => ({
+            handshake,
+            cookies: "session, as the trial set it",
+            origin,
+            agent,
+            protocol: "graphql-transport-ws"
+          })
+        )
+      )
     }, Effect.scoped),
     { timeout: 30000 }
   )

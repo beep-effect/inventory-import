@@ -496,7 +496,12 @@ const denyBrowserTraffic = Effect.fnUntraced(function* (): Effect.fn.Return<
  * Launched offline, the browser is sealed before the context is handed out: its startup page's sockets and peer
  * connections are refused in every realm, the page and the context are named to the guard, and the guard holds every
  * request of every target with no judge yet (`sealBrowser`), so nothing any context, page or worker of the browser
- * does is sent until the owner installs its guard.
+ * does is sent until the owner installs its guard. Launched online, the browser is handed out as it started, and the
+ * guard will not install on it.
+ *
+ * Either way the context is handed out with a blank page open. On Linux, Chrome deletes a profile's session cookies
+ * when its last window closes, after it has reported the close, so a session cookie added to a context with no page
+ * can be lost.
  *
  * The browser launches headless, or headed only on the hidden X display `APP_MAP_HIDDEN_DISPLAY` names
  * (`launchDisplay`), and is refused before launch when none is named. `onScreen` puts a headed launch on the person's
@@ -552,31 +557,25 @@ export const openOwnedBrowser = Effect.fn("Map.openOwnedBrowser")(function* (inp
     }),
     (opened) => Effect.promise(() => opened.close())
   )
-  yield* settleStartupPage({ context, offline: input.offline })
-  const chrome = yield* browserProcess(context)
-  yield* lease.registerBrowser(chrome.id)
-  if (input.offline) yield* sealBrowser(context)
+  yield* takeOwnership({ context, lease, offline: input.offline })
   return context
 })
 
-// The blank page a persistent context opens with has run nothing. Launched offline, its sockets and peer connections
-// are refused at once and it is named to the guard, which replaces it (a headed Chrome quits when its last window
-// closes); launched online, it is closed, and the guard will not install on that browser.
-const settleStartupPage = (input: {
+// Record the launched browser in the session lock. Launched offline, its startup page is refused sockets first and the
+// browser is sealed last, so a seal that fails still leaves a lock receipt that names the browser.
+const takeOwnership = Effect.fnUntraced(function* (input: {
   readonly context: BrowserContext
+  readonly lease: SessionLease
   readonly offline: boolean
-}): Effect.Effect<void, string> =>
-  input.offline
-    ? nameLaunchedOffline(input.context)
-    : Effect.forEach(
-        A.filter(input.context.pages(), (page) => page.url() === "about:blank"),
-        (page) =>
-          Effect.tryPromise({
-            try: () => page.close(),
-            catch: () => "Could not close the browser's blank startup page."
-          }),
-        { discard: true, concurrency: 1 }
-      )
+}): Effect.fn.Return<void, string | PlatformError.PlatformError, FileSystem.FileSystem | Scope.Scope> {
+  const register = browserProcess(input.context).pipe(
+    Effect.flatMap((chrome) => input.lease.registerBrowser(chrome.id))
+  )
+  if (!input.offline) return yield* register
+  yield* nameLaunchedOffline(input.context)
+  yield* register
+  yield* sealBrowser(input.context)
+})
 
 // The owned browser's own process, as Chrome reports it, for the session lock to record.
 const browserProcess = Effect.fnUntraced(function* (
