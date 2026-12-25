@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6396b0e7e1bbe90a06558ff963c55d481f2e05be680e06f2200d1d026ed530c0",
+  "review_key": "similar-code:review:v1:72afeeca2764423d08c05ab40d02d3d01d0d2e5bb83dd9b0f0470c931504c8f5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "noLineOfTakeBack asks whether activity keeps no line of a press's take-back, by takeBackId or by member and moment for older lines. notRefused asks whether activity holds no failure line of the confirm, by the line's own id. Different events, actions and keys."
+}

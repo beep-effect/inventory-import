@@ -31,6 +31,7 @@ import type { ImportStoreKit, Scope } from "./importKit.ts"
 import { OutcomeRead } from "./importRows.ts"
 import { StoredItemFromRow } from "./itemRow.ts"
 import { itemSelection } from "./itemSelection.ts"
+import { changesOfModel } from "./modelChanges.ts"
 import { piece } from "./pieces.ts"
 import { decodeStoredRows } from "./storage.ts"
 
@@ -123,6 +124,7 @@ export const readsOf = (kit: ImportStoreKit) => {
   })
   // A value counts as taken back when its confirm was taken back and the item it went into is gone with it, or,
   // for a replace, was put back as it was; an item that was kept because someone had changed it still holds it.
+  // An import today's tables no longer hold is read from the model's, by the same rule.
   const selectChanges = SqlSchema.findAll({
     Request: OrganizationId,
     Result: S.Unknown,
@@ -158,13 +160,13 @@ export const readsOf = (kit: ImportStoreKit) => {
               )
           )
         )
-        return db
+        const fromToday = db
           .select({
             importId: importChange.importId,
             fileName: importDraft.fileName,
-            rowNumber: importChange.rowNumber,
+            rowNumber: sql<number>`${importChange.rowNumber}`.as("rowNumber"),
             sku: importChange.sku,
-            field: importChange.field,
+            field: sql<string>`${importChange.field}`.as("field"),
             from: importChange.fromValue,
             to: importChange.toValue,
             source: importChange.source,
@@ -174,9 +176,9 @@ export const readsOf = (kit: ImportStoreKit) => {
             basis: importChange.basis,
             basisFormat: importChange.basisFormat,
             confidence: importChange.confidence,
-            createdAt: importChange.createdAt,
-            part: importChange.part,
-            takenBack: sql<number>`(${takenBack})`
+            createdAt: sql<string>`${importChange.createdAt}`.as("createdAt"),
+            part: sql<number>`${importChange.part}`.as("part"),
+            takenBack: sql<number>`(${takenBack})`.as("takenBack")
           })
           .from(importChange)
           .innerJoin(
@@ -188,7 +190,10 @@ export const readsOf = (kit: ImportStoreKit) => {
             and(eq(importBatch.organizationId, importChange.organizationId), eq(importBatch.id, importChange.batchId))
           )
           .where(eq(importChange.organizationId, org))
-          .orderBy(desc(importChange.createdAt), importChange.rowNumber, importChange.part, importChange.field)
+        // The answer's own names: a union is ordered by its columns, whichever table a row came from.
+        return fromToday
+          .unionAll(changesOfModel({ db, org }))
+          .orderBy(sql`"createdAt" DESC`, sql`"rowNumber"`, sql`"part"`, sql`"field"`)
           .limit(5000)
       })
   })

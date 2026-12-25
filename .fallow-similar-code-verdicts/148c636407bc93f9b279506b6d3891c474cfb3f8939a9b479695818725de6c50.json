@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:148c636407bc93f9b279506b6d3891c474cfb3f8939a9b479695818725de6c50",
+  "review_key": "similar-code:review:v1:b7a0ddde7d6c1d9ca0311fc56a08f738d05c43d03e66eefcb8c3e30cf0b95ef0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pressHeldByModelAlone picks the confirms read from the model's tables, for the lists and the kept lines. removable (internal/importRemoving.ts) guards the removal of an import by its status, its items and its replaces in force. Alike only in being an and of conditions."
+}
