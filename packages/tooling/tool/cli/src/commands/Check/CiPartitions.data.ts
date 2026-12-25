@@ -771,7 +771,7 @@ export const partitions: ReadonlyArray<Partition> = [
       concurrency: O.some(3)
     }),
     reach: profiled("verify"),
-    weight: 155, // Estimate: the catalog's search nearly alone is 145.
+    weight: 200, // Median of six forced hosted runs, four of them on the slowest processor.
     alone: O.some("the catalog's search is one test file, and the smaller models' searches run beside it")
   }),
   Partition.make({
@@ -786,7 +786,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: modelPart({ times: "turbo-runs-verify-access", propertyRuns: "Full" }),
     reach: profiled("verify"),
-    weight: 165, // Its search forced, with the long walks beside it in a test file of their own.
+    weight: 175, // Median of six forced hosted runs, with the long walks beside the search in a test file of their own.
     alone: O.none()
   }),
   Partition.make({
