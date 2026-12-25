@@ -58,7 +58,8 @@ import {
   verificationSelection
 } from "../src/commands/Check/CiPlan.rules.ts"
 import { TaskDep, TaskInputRule, TaskSpec } from "../src/commands/Check/TaskInputs.schema.ts"
-import { CiPartitionsFinding, partitionFindings } from "../src/commands/Laws/CiPartitions.check.ts"
+import { FallowGroup } from "../src/commands/Ci/FallowGroup.schema.ts"
+import { CiPartitionsFinding, groupFindings, partitionFindings } from "../src/commands/Laws/CiPartitions.check.ts"
 
 const pkg = (input: {
   readonly name: string
@@ -417,6 +418,44 @@ describe("the partition table", () => {
     )
     expect(missingOnDisk).toEqual([
       CiPartitionsFinding.cases.UnknownName.make({ partition: "two-reviewers", name: "Username" })
+    ])
+  })
+})
+
+describe("the groups the nightly mutates", () => {
+  const groups = [
+    FallowGroup.make({ id: "first", root: "packages/one", files: ["src/A.ts", "src/B.ts"] }),
+    FallowGroup.make({ id: "second", root: "packages/two", files: ["src/A.ts"] })
+  ]
+  const sources = ["packages/one/src/A.ts", "packages/one/src/B.ts", "packages/two/src/A.ts"]
+
+  it("holds each source file once", () => {
+    expect(groupFindings({ groups, sources })).toEqual([
+      CiPartitionsFinding.cases.Grouped.make({ groups: 2, files: 3 })
+    ])
+  })
+
+  it("refuses a source file in no group", () => {
+    expect(groupFindings({ groups, sources: [...sources, "packages/two/src/New.ts"] })).toEqual([
+      CiPartitionsFinding.cases.Ungrouped.make({ file: "packages/two/src/New.ts" })
+    ])
+  })
+
+  it("refuses a source file in two groups, or twice in one", () => {
+    const again = FallowGroup.make({ id: "third", root: "packages/one", files: ["src/B.ts"] })
+    const doubled = FallowGroup.make({ id: "fourth", root: "packages/two", files: ["src/A.ts"] })
+    expect(groupFindings({ groups: [...groups, again, doubled, doubled], sources })).toEqual([
+      CiPartitionsFinding.cases.GroupedTwice.make({ file: "packages/one/src/B.ts", held: ["first", "third"] }),
+      CiPartitionsFinding.cases.GroupedTwice.make({
+        file: "packages/two/src/A.ts",
+        held: ["second", "fourth", "fourth"]
+      })
+    ])
+  })
+
+  it("refuses a group that names a file that is gone", () => {
+    expect(groupFindings({ groups, sources: A.take(sources, 2) })).toEqual([
+      CiPartitionsFinding.cases.GroupedGone.make({ file: "packages/two/src/A.ts", group: "second" })
     ])
   })
 })

@@ -95,7 +95,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `block-files` | Every block of a model is in a file of its own ending, and .command.ts and .external.ts hold only their block | offered to beep-effect |
 | `boundaries` | Every workspace imports only what it declares and what its family and layer allow | offered to beep-effect |
 | `cause-string` | No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format | offered to beep-effect |
-| `ci-partitions` | Every workspace's task of the full tier, each root law, the documentation laws and every CI browser journey command on disk is held exactly once by the partition table (CiPartitions.data.ts), whole or in every set, and every workspace, law, journey and profile rule a partition names exists | own |
+| `ci-partitions` | Every workspace's task of the full tier, each root law, the documentation laws and every CI browser journey command on disk is held exactly once by the partition table (CiPartitions.data.ts), whole or in every set, and every workspace, law, journey and profile rule a partition names exists; and every source file the nightly mutates is in exactly one mutation group (FallowGroups.data.ts) | own |
 | `clients` | Each outside client has a caller and a test that import its package | own |
 | `clones` | fallow duplication finds no clone group in the repository | own |
 | `collections` | Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set | offered to beep-effect |
