@@ -35,7 +35,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessGroups: ask for a signed-in member on every request but the session"],
-      "seconds": 2.4
+      "seconds": 3
     },
     {
       "key": "people-identity",
@@ -49,7 +49,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessGroups: ask for a signed-in member on every request but the session"],
-      "seconds": 2.4
+      "seconds": 3.3
     },
     {
       "key": "activity-identity",
@@ -62,7 +62,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessGroups: ask for a signed-in member on every request but the session"],
-      "seconds": 2.7
+      "seconds": 3.8
     },
     {
       "key": "add-forbidden",
@@ -76,7 +76,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessGroups: keep the statuses their refusals answer with"],
-      "seconds": 2.3
+      "seconds": 3
     },
     {
       "key": "setrole-lastadmin",
@@ -90,7 +90,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessGroups: keep the statuses their refusals answer with"],
-      "seconds": 2.5
+      "seconds": 3.2
     },
     {
       "key": "listbehind-status",
@@ -104,7 +104,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessGroups: answer a recorded act whose list is behind with 202"],
-      "seconds": 2.4
+      "seconds": 3.5
     },
     {
       "key": "notfound-status",
@@ -118,7 +118,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessGroups: keep the statuses their refusals answer with"],
-      "seconds": 2.3
+      "seconds": 3.3
     },
     {
       "key": "lastadmin-status",
@@ -132,7 +132,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessGroups: keep the statuses their refusals answer with"],
-      "seconds": 2.8
+      "seconds": 3.5
     },
     {
       "key": "addperson-role",
@@ -146,7 +146,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: AddPerson refuses the owner role"],
-      "seconds": 3.1
+      "seconds": 4.1
     },
     {
       "key": "addperson-email-message",
@@ -160,7 +160,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: tells the admin which email to give whe…"],
-      "seconds": 2.7
+      "seconds": 3.8
     },
     {
       "key": "changerole-role",
@@ -174,7 +174,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: ChangeRole refuses the owner role"],
-      "seconds": 2.8
+      "seconds": 3.9
     },
     {
       "key": "problem-already-member",
@@ -187,7 +187,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: decodes AlreadyMember"],
-      "seconds": 3
+      "seconds": 3.9
     },
     {
       "key": "find-lowercase",
@@ -200,7 +200,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: trims and lower-cases a padded mixed-case address"],
-      "seconds": 2.6
+      "seconds": 3.8
     },
     {
       "key": "find-trim",
@@ -213,7 +213,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: accepts a padded address with 254 characters after trimming"],
-      "seconds": 2.8
+      "seconds": 3.6
     },
     {
       "key": "email-max",
@@ -229,7 +229,7 @@
         "AccessContract: accepts a padded address with 254 characters after trimming",
         "AccessOpenApi: describes the encoded account email and its length limit"
       ],
-      "seconds": 2.8
+      "seconds": 3.8
     },
     {
       "key": "email-space",
@@ -242,7 +242,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: refuses an address with internal whitespace"],
-      "seconds": 2.7
+      "seconds": 3.5
     },
     {
       "key": "email-one-at",
@@ -255,7 +255,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: refuses an address with a second @"],
-      "seconds": 2.8
+      "seconds": 3.6
     },
     {
       "key": "trail-max",
@@ -268,7 +268,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: refuses 501 lines"],
-      "seconds": 2
+      "seconds": 2.4
     },
     {
       "key": "offer-password-min",
@@ -281,7 +281,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: refuses a password of length 0"],
-      "seconds": 2.6
+      "seconds": 3.7
     },
     {
       "key": "offer-password-max",
@@ -294,7 +294,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: refuses a password of length 129"],
-      "seconds": 2.7
+      "seconds": 3.7
     },
     {
       "key": "offer-accounts-max",
@@ -307,7 +307,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: refuses 51 accounts"],
-      "seconds": 2.7
+      "seconds": 3.5
     },
     {
       "key": "account-memberships-max",
@@ -320,7 +320,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: refuses 21 memberships"],
-      "seconds": 2.7
+      "seconds": 3.1
     },
     {
       "key": "signup-default",
@@ -341,7 +341,7 @@
         "AccessContract: keeps the settings flags optional on the wire and retains explicit stage values",
         "AccessContract: preserves a present test-account offer with no accounts in both directions"
       ],
-      "seconds": 2.8
+      "seconds": 3.6
     },
     {
       "key": "signup-invited",
@@ -354,7 +354,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: keeps an explicit Invited offer"],
-      "seconds": 2.1
+      "seconds": 2.5
     },
     {
       "key": "ready-email",
@@ -368,7 +368,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: encodes the ready session with its actor"],
-      "seconds": 2.6
+      "seconds": 3.5
     },
     {
       "key": "session-actor",
@@ -381,7 +381,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AccessContract: selects the original member only when the session is ready"],
-      "seconds": 3
+      "seconds": 3.6
     }
   ]
 }

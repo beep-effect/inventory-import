@@ -28,8 +28,9 @@ on the record and `improvement` with every file: 13 of the catalog's (`begin-alr
 
 `mutants record --raise` wrote what the run saw: those 14 are recorded as held by the rule they break, every mutant kept
 by a story names the test file it fails in, and every other mutant has its measured seconds. The catalog's come to 4,534,
-of which `group-groupdecided-patch` takes 125. The 14 have no time until the next such run, which should find no
-difference.
+of which `group-groupdecided-patch` takes 125. The second run,
+[51694622147](https://github.com/beep-effect/inventory-import/actions/runs/51694622147), read those records and found no
+difference among the 617. Its times are the ones on record.
 
 ## What the review found
 

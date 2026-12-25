@@ -30,7 +30,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Separation: 42. role caps, organization and the acting member constrain each command"],
-      "seconds": 3.4
+      "seconds": 4.3
     },
     {
       "key": "review-digest",
@@ -43,7 +43,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["WorkItem: 33. missing, changed and ruled proposals have distinct refusals"],
-      "seconds": 3.8
+      "seconds": 4.9
     },
     {
       "key": "review-head",
@@ -56,7 +56,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["WorkItem: 32. every command rejects a stale head, including a competing review"],
-      "seconds": 3.7
+      "seconds": 4.8
     },
     {
       "key": "recorded-clock",
@@ -69,7 +69,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["WorkItem: 40. moving the clock back cannot backdate the recorded publication"],
-      "seconds": 3.8
+      "seconds": 4.8
     }
   ]
 }

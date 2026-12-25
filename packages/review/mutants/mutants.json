@@ -55,7 +55,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["UndoHistory: edit 201 still saves: history keeps the newest 200 steps and every decision"],
-      "seconds": 2.7
+      "seconds": 3.8
     },
     {
       "key": "act-redo-cleared",
@@ -69,7 +69,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["ReviewLayout: any new decision empties the redo stack"],
-      "seconds": 3.9
+      "seconds": 5
     },
     {
       "key": "act-accept-lift",
@@ -86,7 +86,7 @@
         "Review: a group taken back is one group act even of one row, and its accept again lifts the undone fix",
         "ReviewRegion.atoms: hands on one group act for the safe rows of a kind and leaves its guess undecided"
       ],
-      "seconds": 4.2
+      "seconds": 5.7
     },
     {
       "key": "act-acceptgroup-except",
@@ -105,7 +105,7 @@
         "Review: a group typed to a new value has one edit patch and group accept respects exclusions",
         "ReviewRegion.atoms: keeps a fix-group untick through saved progress and applies the fix only to the ticked rows"
       ],
-      "seconds": 4.4
+      "seconds": 5.7
     },
     {
       "key": "act-keep-count",
@@ -119,7 +119,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: a twin the person decided on purpose keeps its decision, and both rows wait"],
-      "seconds": 4.1
+      "seconds": 5.4
     },
     {
       "key": "act-leaveout-nothing",
@@ -147,7 +147,7 @@
         "ReviewRegion.atoms: keeps the columns' parts while a decision changes no width, so the rows drawn are not drawn again",
         "ReviewRegion.atoms: says why under Left out as under All, and gives a row left out for a kept row room for its two answers"
       ],
-      "seconds": 4.4
+      "seconds": 5.8
     },
     {
       "key": "act-edit-stored",
@@ -164,7 +164,7 @@
         "Review: counts both blockers under Cannot import while only the fixable one takes an answer",
         "ReviewLayout: cannot be left out or edited: there is nothing to decide"
       ],
-      "seconds": 4.2
+      "seconds": 5.5
     },
     {
       "key": "act-edit-nothing",
@@ -202,7 +202,7 @@
         "ReviewRegion.atoms: ignores an older bulk toast while a newer decision is in force",
         "ReviewRegion.atoms: opens on the first fixable blocker, retains the tab after fixing it, and opens ready files on All"
       ],
-      "seconds": 4.1
+      "seconds": 5.4
     },
     {
       "key": "act-revert-typed",
@@ -218,7 +218,7 @@
       "trialStories": [
         "Review: undoes an applied rule fix, rejects a proposal in apply mode, and protects a typed value"
       ],
-      "seconds": 4.5
+      "seconds": 5.8
     },
     {
       "key": "act-groupact-accept",
@@ -234,7 +234,7 @@
       "trialStories": [
         "ReviewRegion.atoms: makes a new step for every press, and hands on no act for an undo, a redo or a press that changes nothing"
       ],
-      "seconds": 6.6
+      "seconds": 9
     },
     {
       "key": "act-undo-focus",
@@ -248,7 +248,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["ReviewLayout: undo moves a step to redo, redo moves it back, and each says what it did"],
-      "seconds": 4.4
+      "seconds": 4.8
     },
     {
       "key": "standing-stored",
@@ -266,7 +266,7 @@
         "ReviewLayout: cannot be left out or edited: there is nothing to decide",
         "ReviewLayout: counts apart, shows under All only, and is held with its own reason"
       ],
-      "seconds": 4.1
+      "seconds": 5.9
     },
     {
       "key": "standing-own-decided",
@@ -283,7 +283,7 @@
         "Review: a kept row still waiting names only the rival that still contends",
         "Review: a twin the person decided on purpose keeps its decision, and both rows wait"
       ],
-      "seconds": 4.5
+      "seconds": 5.5
     },
     {
       "key": "standing-cannot",
@@ -300,7 +300,7 @@
         "Review: counts both blockers under Cannot import while only the fixable one takes an answer",
         "Review: gives the exact footer variant and label when no rows are ready"
       ],
-      "seconds": 4
+      "seconds": 5.5
     },
     {
       "key": "standing-kept-reads",
@@ -314,7 +314,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: a kept row reads Kept only while a row is left out for it"],
-      "seconds": 4.6
+      "seconds": 5.4
     },
     {
       "key": "standing-recheck",
@@ -333,7 +333,7 @@
         "Review: routes a group's cross-column choice to the destination in the patch, decision and recheck",
         "TotalCells.property: completes proposal, typed, undone, redone and restored views without adding sparse output keys"
       ],
-      "seconds": 4.2
+      "seconds": 5.8
     },
     {
       "key": "standing-leaveout-remembers",
@@ -347,7 +347,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: a kept row left out and put back is kept again, and its twin is left out for it again"],
-      "seconds": 4.1
+      "seconds": 5.7
     },
     {
       "key": "lines-queue-split",
@@ -364,7 +364,7 @@
         "Review: the phone asks each thing once: a group is one decision until the person splits it",
         "ReviewRegion.atoms: counts two opening decisions and three live decisions after a proposal group is split"
       ],
-      "seconds": 4.5
+      "seconds": 5.7
     },
     {
       "key": "lines-next-wrap",
@@ -378,7 +378,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: moves to the next undecided row and wraps round"],
-      "seconds": 4.4
+      "seconds": 5.5
     },
     {
       "key": "lines-worklist-seen",
@@ -394,7 +394,7 @@
       "trialStories": [
         "ReviewLayout: lists each kind with rows left, keeps a finished one ticked, and its counts add up to Needs you"
       ],
-      "seconds": 3.8
+      "seconds": 5.6
     },
     {
       "key": "lines-progress-floor",
@@ -407,7 +407,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["ReviewLayout: counts phone progress through completion and when the queue grows"],
-      "seconds": 3.9
+      "seconds": 5.3
     },
     {
       "key": "groups-blocked",
@@ -421,7 +421,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: excludes a fixable blocker from a proposal group and its bulk accept"],
-      "seconds": 4.3
+      "seconds": 5.5
     },
     {
       "key": "groups-largest-first",
@@ -438,7 +438,7 @@
         "Review: a group holds one change only, with a count per spelling",
         "Review: puts each group's heading directly above its rows, and only its rows"
       ],
-      "seconds": 4.5
+      "seconds": 5.6
     },
     {
       "key": "groups-needs-kind",
@@ -456,7 +456,7 @@
         "Review: puts each group's heading directly above its rows, and only its rows",
         "ReviewRegion.atoms: goes to the next kind on the work list when the kind the table chose by itself is finished"
       ],
-      "seconds": 4.4
+      "seconds": 5.4
     },
     {
       "key": "confirm-unmatched",
@@ -470,7 +470,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: names the blocker when a column has no match"],
-      "seconds": 4.3
+      "seconds": 5.6
     },
     {
       "key": "confirm-idle",
@@ -484,7 +484,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: gives the exact footer variant and label when no rows are ready"],
-      "seconds": 4.9
+      "seconds": 5.7
     },
     {
       "key": "confirm-decided-by",
@@ -499,7 +499,7 @@
       "trialStories": [
         "Review: the import result says who decided each change, with the basis and confidence of a fix"
       ],
-      "seconds": 4
+      "seconds": 5.7
     },
     {
       "key": "confirm-kept",
@@ -512,7 +512,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: the import result marks the row kept over its twin, and no other"],
-      "seconds": 5.1
+      "seconds": 5.7
     },
     {
       "key": "words-reason-own",
@@ -532,7 +532,7 @@
         "HeldFile: ends every line with CRLF, the last one too, and quotes a cell with a comma, a quote, a line feed or a carriage return",
         "HeldFile: reads back as the same cells, without the byte-order mark, as text and as the bytes saved"
       ],
-      "seconds": 1.8
+      "seconds": 3.7
     },
     {
       "key": "words-out-blank",
@@ -546,7 +546,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["EmptyValues: a blank left-out reason is absent: the Reason cell says the status word"],
-      "seconds": 1.9
+      "seconds": 2.6
     },
     {
       "key": "words-no-confidence",
@@ -563,7 +563,7 @@
         "Review: is a question between its value and the alternatives, as a low one is",
         "LongValues: a group never offers an alternative longer than a cell as a button, and keeps the others in order"
       ],
-      "seconds": 2.2
+      "seconds": 4.3
     },
     {
       "key": "words-long-alternative",
@@ -579,7 +579,7 @@
       "trialStories": [
         "LongValues: a group never offers an alternative longer than a cell as a button, and keeps the others in order"
       ],
-      "seconds": 2.5
+      "seconds": 2.8
     },
     {
       "key": "words-column-for",
@@ -596,7 +596,7 @@
         "Review: routes a group's cross-column choice to the destination in the patch, decision and recheck",
         "Review: uses the first choice position and falls back when its label or target is absent"
       ],
-      "seconds": 4.2
+      "seconds": 5.7
     },
     {
       "key": "grid-actions-readonly",
@@ -611,7 +611,7 @@
       "trialStories": [
         "GridWidths: a review open only to look gives its actions column the quiet width: it has no answers to press"
       ],
-      "seconds": 3.8
+      "seconds": 4.2
     },
     {
       "key": "grid-actions-rival",
@@ -626,7 +626,7 @@
       "trialStories": [
         "ReviewRegion.atoms: says why under Left out as under All, and gives a row left out for a kept row room for its two answers"
       ],
-      "seconds": 6.8
+      "seconds": 8.7
     },
     {
       "key": "grid-actions-least",
@@ -641,7 +641,7 @@
       "trialStories": [
         "ReviewRegion.atoms: says why under Left out as under All, and gives a row left out for a kept row room for its two answers"
       ],
-      "seconds": 7.6
+      "seconds": 8.3
     },
     {
       "key": "grid-status-most",
@@ -655,7 +655,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["GridWidths: a long problem label never makes the Status column wider than 200 px"],
-      "seconds": 2.7
+      "seconds": 3.1
     },
     {
       "key": "values-counts-total",
@@ -674,7 +674,7 @@
         "ReviewDecision.property: completes 50 Counts cases with seed 1",
         "ReviewLayout: counts apart, shows under All only, and is held with its own reason"
       ],
-      "seconds": 4.2
+      "seconds": 5.4
     },
     {
       "key": "values-protects-rival",
@@ -691,7 +691,7 @@
         "Review: a twin the person decided on purpose keeps its decision, and both rows wait",
         "Review: keeping one copy leaves its twin out, but not a twin the person already gave a new SKU"
       ],
-      "seconds": 4.5
+      "seconds": 5.5
     },
     {
       "key": "values-weak-guess",
@@ -704,7 +704,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: is never a row's one-press answer: only a model's low guess is held back for typing"],
-      "seconds": 4.5
+      "seconds": 5.5
     }
   ]
 }

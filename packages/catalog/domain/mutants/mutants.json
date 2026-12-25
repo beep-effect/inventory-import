@@ -62,7 +62,7 @@
         "CatalogMemberApi and CatalogServerApi, served in process through Session: take-back records nothing before items are written and accepts the same seen after",
         "CatalogMemberApi and CatalogServerApi, served in process through Session: after a reopen only the new confirm's own plan can mark it written"
       ],
-      "seconds": 13.3
+      "seconds": 16.4
     },
     {
       "key": "reopen-still-taken-back",
@@ -78,7 +78,7 @@
       "trialStories": [
         "a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused"
       ],
-      "seconds": 13.8
+      "seconds": 17.7
     },
     {
       "key": "confirm-still-taken-back",
@@ -94,7 +94,7 @@
       "trialStories": [
         "an import whose take-back is still putting its items back is neither opened again nor confirmed"
       ],
-      "seconds": 12.9
+      "seconds": 18.4
     },
     {
       "key": "markwritten-repeat",
@@ -110,7 +110,7 @@
       "trialStories": [
         "CatalogApis.api: a repeat for the same plan under a different send id records no second completion"
       ],
-      "seconds": 9
+      "seconds": 7
     },
     {
       "key": "markwritten-plan-match",
@@ -124,7 +124,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["CatalogApis.api: after a reopen only the new confirm's own plan can mark it written"],
-      "seconds": 9
+      "seconds": 7.3
     },
     {
       "key": "markwritten-f-plan",
@@ -145,7 +145,7 @@
         "Review: counts that do not add up to the file's rows are refused, and so is more in force than the file has rows",
         "CatalogApis.api: take-back records nothing before items are written and accepts the same seen after"
       ],
-      "seconds": 9
+      "seconds": 8.4
     },
     {
       "key": "confirm-f-plan",
@@ -179,7 +179,7 @@
         "CatalogApis.api: take-back records nothing before items are written and accepts the same seen after",
         "CatalogApis.api: the walk of the last take-back is recorded once; a repeat, an unknown take-back and a superseded one record nothing"
       ],
-      "seconds": 9
+      "seconds": 12.4
     },
     {
       "key": "confirm-state-plan",
@@ -204,7 +204,7 @@
         "CatalogApis.api: take-back records nothing before items are written and accepts the same seen after",
         "CatalogApis.api: the walk of the last take-back is recorded once; a repeat, an unknown take-back and a superseded one record nothing"
       ],
-      "seconds": 9
+      "seconds": 13.2
     },
     {
       "key": "itemswritten-state-confirmed",
@@ -234,7 +234,7 @@
         "CatalogApis.api: take-back records nothing before items are written and accepts the same seen after",
         "CatalogApis.api: the walk of the last take-back is recorded once; a repeat, an unknown take-back and a superseded one record nothing"
       ],
-      "seconds": 9
+      "seconds": 12.6
     },
     {
       "key": "itemswritten-state-open",
@@ -249,7 +249,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: an import opened again is taken back without confirming it again"],
-      "seconds": 9.3
+      "seconds": 13.2
     },
     {
       "key": "stage-viewer",
@@ -267,7 +267,8 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role",
         "Upload: a staging with no upload on its way for its sender records nothing on the upload or the import"
-      ]
+      ],
+      "seconds": 5.7
     },
     {
       "key": "stage-notfound",
@@ -285,7 +286,7 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "CatalogApis.api: a member of another organization is answered every command of either Api as for an import that does not exist"
       ],
-      "seconds": 9
+      "seconds": 8.5
     },
     {
       "key": "stage-otherorg",
@@ -304,7 +305,7 @@
         "CatalogApi.api: an editor of Prairie is answered every case by the import's state, never as the sender",
         "Upload: a staging finishes the upload and stages its import together, once"
       ],
-      "seconds": 8.6
+      "seconds": 6.4
     },
     {
       "key": "stage-notpermitted-required",
@@ -323,7 +324,7 @@
         "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role",
         "Upload: a staging with no upload on its way for its sender records nothing on the upload or the import"
       ],
-      "seconds": 8.7
+      "seconds": 6.9
     },
     {
       "key": "stage-importnotfound-reason",
@@ -341,7 +342,7 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "CatalogApis.api: a member of another organization is answered every command of either Api as for an import that does not exist"
       ],
-      "seconds": 9
+      "seconds": 8.8
     },
     {
       "key": "stage-staged",
@@ -365,7 +366,8 @@
         "Review: a viewer may not stage a file; an editor stages it, once",
         "CatalogApi.api: an editor of Prairie is answered every case by the import's state, never as the sender",
         "Upload: a staging finishes the upload and stages its import together, once"
-      ]
+      ],
+      "seconds": 6.7
     },
     {
       "key": "stage-nothing",
@@ -400,7 +402,7 @@
         "SuggestionDeadline: stores a distinct probability for each model fix and keeps the guard's confidence",
         "SuggestionDeadline: takes no scoring calls and keeps every model fix when the scorer has no key"
       ],
-      "seconds": 8.9
+      "seconds": 8.4
     },
     {
       "key": "match-open",
@@ -417,7 +419,7 @@
         "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
         "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened"
       ],
-      "seconds": 14.1
+      "seconds": 15.1
     },
     {
       "key": "match-permitted",
@@ -434,7 +436,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
-      "seconds": 12.9
+      "seconds": 12.6
     },
     {
       "key": "match-guard-call",
@@ -451,7 +453,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
-      "seconds": 12.9
+      "seconds": 11.8
     },
     {
       "key": "match-notfound",
@@ -489,7 +491,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role"
       ],
-      "seconds": 6.7
+      "seconds": 8.7
     },
     {
       "key": "match-importnotfound-reason",
@@ -509,7 +511,7 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "CatalogApis.api: a member of another organization is answered every command of either Api as for an import that does not exist"
       ],
-      "seconds": 6.7
+      "seconds": 9
     },
     {
       "key": "match-opening",
@@ -525,7 +527,7 @@
       "trialStories": [
         "Review: a match, a group and an undo made before a confirm are not taken after the import is opened again either"
       ],
-      "seconds": 13.4
+      "seconds": 13
     },
     {
       "key": "match-saw",
@@ -541,7 +543,7 @@
       "trialStories": [
         "Review: a match made over one its sender never saw is refused, and the columns as they are, by heading or by hand, are no match"
       ],
-      "seconds": 12.6
+      "seconds": 13.2
     },
     {
       "key": "match-same",
@@ -557,7 +559,7 @@
       "trialStories": [
         "Review: a match made over one its sender never saw is refused, and the columns as they are, by heading or by hand, are no match"
       ],
-      "seconds": 8.7
+      "seconds": 9.2
     },
     {
       "key": "match-nothing",
@@ -583,7 +585,7 @@
         "CatalogApi.api: an editor of Prairie is answered every case by the import's state, never as the sender",
         "CatalogApis.api: a member's client has no call for a command only the server sends, and the server's has it"
       ],
-      "seconds": 10.1
+      "seconds": 8.7
     },
     {
       "key": "suggestion-open",
@@ -600,7 +602,7 @@
         "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
         "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened"
       ],
-      "seconds": 8.3
+      "seconds": 11.1
     },
     {
       "key": "suggestion-permitted",
@@ -618,7 +620,7 @@
         "Review: a suggestion is recorded as its asker's and changes no number; a viewer's is refused",
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
-      "seconds": 12.7
+      "seconds": 16.9
     },
     {
       "key": "suggestion-notfound",
@@ -636,7 +638,7 @@
         "Review: an admin of another organization changes nothing in this one's import, its rows or its groups",
         "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
       ],
-      "seconds": 13.6
+      "seconds": 17.5
     },
     {
       "key": "suggestion-notpermitted-required",
@@ -656,7 +658,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role"
       ],
-      "seconds": 7.3
+      "seconds": 10.7
     },
     {
       "key": "suggestion-importnotfound-reason",
@@ -675,7 +677,7 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "CatalogApis.api: a member of another organization is answered every command of either Api as for an import that does not exist"
       ],
-      "seconds": 7.2
+      "seconds": 10.9
     },
     {
       "key": "suggestion-nothing",
@@ -701,7 +703,7 @@
         "SuggestionDeadline: stores a distinct probability for each model fix and keeps the guard's confidence",
         "SuggestionDeadline: takes no scoring calls and keeps every model fix when the scorer has no key"
       ],
-      "seconds": 8.2
+      "seconds": 11
     },
     {
       "key": "confirm-open",
@@ -717,7 +719,7 @@
       "trialStories": [
         "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened"
       ],
-      "seconds": 13.5
+      "seconds": 21.6
     },
     {
       "key": "confirm-permitted",
@@ -734,7 +736,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
-      "seconds": 11.6
+      "seconds": 18.5
     },
     {
       "key": "confirm-guard-call",
@@ -751,7 +753,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
-      "seconds": 11.9
+      "seconds": 18.1
     },
     {
       "key": "confirm-notfound",
@@ -769,7 +771,7 @@
         "Review: an admin of another organization changes nothing in this one's import, its rows or its groups",
         "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
       ],
-      "seconds": 12
+      "seconds": 18.1
     },
     {
       "key": "confirm-notpermitted-required",
@@ -789,7 +791,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role"
       ],
-      "seconds": 6.2
+      "seconds": 13.5
     },
     {
       "key": "confirm-importnotfound-reason",
@@ -809,7 +811,7 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "CatalogApis.api: a member of another organization is answered every command of either Api as for an import that does not exist"
       ],
-      "seconds": 6.9
+      "seconds": 12.9
     },
     {
       "key": "confirm-seen",
@@ -826,7 +828,7 @@
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
       ],
-      "seconds": 12.6
+      "seconds": 18.7
     },
     {
       "key": "confirm-plan",
@@ -840,7 +842,7 @@
       "expect": "Rule",
       "trialRules": ["APlanIsOfEveryChange"],
       "trialStories": ["Review: a plan built before the last act may not be confirmed after it"],
-      "seconds": 11.9
+      "seconds": 18.9
     },
     {
       "key": "confirm-shown",
@@ -856,7 +858,7 @@
       "trialStories": [
         "Review: a plan that would do something else than the button said is refused: the stored items changed"
       ],
-      "seconds": 12.6
+      "seconds": 18.1
     },
     {
       "key": "confirm-sum",
@@ -872,7 +874,7 @@
       "trialStories": [
         "Review: counts that do not add up to the file's rows are refused, and so is more in force than the file has rows"
       ],
-      "seconds": 12.3
+      "seconds": 18.5
     },
     {
       "key": "confirm-bound",
@@ -888,7 +890,7 @@
       "trialStories": [
         "Review: counts that do not add up to the file's rows are refused, and so is more in force than the file has rows"
       ],
-      "seconds": 13
+      "seconds": 19.1
     },
     {
       "key": "confirm-nothing",
@@ -922,7 +924,7 @@
         "CatalogApis.api: take-back records nothing before items are written and accepts the same seen after",
         "CatalogApis.api: the walk of the last take-back is recorded once; a repeat, an unknown take-back and a superseded one record nothing"
       ],
-      "seconds": 11.5
+      "seconds": 13.1
     },
     {
       "key": "takeback-imported",
@@ -938,7 +940,7 @@
       "trialStories": [
         "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging"
       ],
-      "seconds": 8.3
+      "seconds": 11.3
     },
     {
       "key": "takeback-permitted",
@@ -955,7 +957,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer neither takes back nor reopens a confirmed import"
       ],
-      "seconds": 12.6
+      "seconds": 17.1
     },
     {
       "key": "takeback-guard-call",
@@ -972,7 +974,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer neither takes back nor reopens a confirmed import"
       ],
-      "seconds": 12.5
+      "seconds": 18.1
     },
     {
       "key": "takeback-notfound",
@@ -990,7 +992,7 @@
         "Review: an admin of another organization neither takes back nor reopens this one's confirmed import",
         "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
       ],
-      "seconds": 12
+      "seconds": 15.6
     },
     {
       "key": "takeback-notpermitted-required",
@@ -1010,7 +1012,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role"
       ],
-      "seconds": 5.5
+      "seconds": 7.1
     },
     {
       "key": "takeback-importnotfound-reason",
@@ -1030,7 +1032,7 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "CatalogApis.api: a member of another organization is answered every command of either Api as for an import that does not exist"
       ],
-      "seconds": 7.3
+      "seconds": 10.7
     },
     {
       "key": "takeback-standing",
@@ -1044,7 +1046,7 @@
       "expect": "Rule",
       "trialRules": ["OnlyAnImportWithAConfirmStandingIsTakenBack"],
       "trialStories": ["Review: an import never confirmed is not taken back, and an open one is not opened again"],
-      "seconds": 12.4
+      "seconds": 17.7
     },
     {
       "key": "takeback-seen",
@@ -1060,7 +1062,7 @@
       "trialStories": [
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused"
       ],
-      "seconds": 12.9
+      "seconds": 16.9
     },
     {
       "key": "takeback-kept",
@@ -1076,7 +1078,7 @@
       "trialStories": [
         "Review: a take-back counts the items that were replaced too, put back and kept, and never keeps more than there is"
       ],
-      "seconds": 8
+      "seconds": 11.4
     },
     {
       "key": "takeback-nothing",
@@ -1101,7 +1103,7 @@
         "CatalogApis.api: take-back records nothing before items are written and accepts the same seen after",
         "CatalogApis.api: the walk of the last take-back is recorded once; a repeat, an unknown take-back and a superseded one record nothing"
       ],
-      "seconds": 7.6
+      "seconds": 11.1
     },
     {
       "key": "reopen-closed",
@@ -1118,7 +1120,7 @@
         "Review: a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
         "Review: an import never confirmed is not taken back, and an open one is not opened again"
       ],
-      "seconds": 12.6
+      "seconds": 13
     },
     {
       "key": "reopen-permitted",
@@ -1135,7 +1137,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer neither takes back nor reopens a confirmed import"
       ],
-      "seconds": 12.4
+      "seconds": 16.5
     },
     {
       "key": "reopen-guard-call",
@@ -1170,7 +1172,7 @@
         "Review: an admin of another organization neither takes back nor reopens this one's confirmed import",
         "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
       ],
-      "seconds": 13
+      "seconds": 12.5
     },
     {
       "key": "reopen-notpermitted-required",
@@ -1190,7 +1192,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role"
       ],
-      "seconds": 7
+      "seconds": 8.7
     },
     {
       "key": "reopen-importnotfound-reason",
@@ -1210,7 +1212,7 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "CatalogApis.api: a member of another organization is answered every command of either Api as for an import that does not exist"
       ],
-      "seconds": 7.1
+      "seconds": 9.3
     },
     {
       "key": "reopen-seen",
@@ -1226,7 +1228,7 @@
       "trialStories": [
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused"
       ],
-      "seconds": 13.6
+      "seconds": 17.3
     },
     {
       "key": "reopen-nothing",
@@ -1249,7 +1251,7 @@
         "CatalogApis.api: after a reopen only the new confirm's own plan can mark it written",
         "CatalogApis.api: the walk of the last take-back is recorded once; a repeat, an unknown take-back and a superseded one record nothing"
       ],
-      "seconds": 9.7
+      "seconds": 9.9
     },
     {
       "key": "remove-open",
@@ -1265,7 +1267,7 @@
       "trialStories": [
         "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened"
       ],
-      "seconds": 14.6
+      "seconds": 14
     },
     {
       "key": "remove-permitted",
@@ -1282,7 +1284,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
-      "seconds": 12.4
+      "seconds": 12
     },
     {
       "key": "remove-guard-call",
@@ -1299,7 +1301,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
-      "seconds": 13.1
+      "seconds": 12.9
     },
     {
       "key": "remove-notfound",
@@ -1317,7 +1319,7 @@
         "Review: an admin of another organization changes nothing in this one's import, its rows or its groups",
         "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
       ],
-      "seconds": 11.9
+      "seconds": 9.7
     },
     {
       "key": "remove-notpermitted-required",
@@ -1337,7 +1339,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role"
       ],
-      "seconds": 5
+      "seconds": 5.5
     },
     {
       "key": "remove-importnotfound-reason",
@@ -1357,7 +1359,7 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "CatalogApis.api: a member of another organization is answered every command of either Api as for an import that does not exist"
       ],
-      "seconds": 6.3
+      "seconds": 8
     },
     {
       "key": "remove-seen",
@@ -1373,7 +1375,7 @@
       "trialStories": [
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused"
       ],
-      "seconds": 14.3
+      "seconds": 13.9
     },
     {
       "key": "remove-still-taken-back",
@@ -1387,7 +1389,7 @@
       "expect": "Rule",
       "trialRules": ["OnlyAnImportWithNothingInForceIsRemoved"],
       "trialStories": [],
-      "seconds": 13
+      "seconds": 12.8
     },
     {
       "key": "remove-inforce",
@@ -1404,7 +1406,7 @@
         "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back",
         "Review: an import with items in force is not removed: a take-back that keeps some leaves them in force"
       ],
-      "seconds": 13.3
+      "seconds": 13.4
     },
     {
       "key": "remove-nothing",
@@ -1424,7 +1426,7 @@
         "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back",
         "Review: removing a reopened import waits for its take-back to be recorded"
       ],
-      "seconds": 6.8
+      "seconds": 8.5
     },
     {
       "key": "stage-f-organizationId",
@@ -1456,7 +1458,8 @@
         "SuggestionDeadline: stops taking calls once the day is used up and keeps the remaining fixes",
         "SuggestionDeadline: stores a distinct probability for each model fix and keeps the guard's confidence",
         "SuggestionDeadline: takes no scoring calls and keeps every model fix when the scorer has no key"
-      ]
+      ],
+      "seconds": 8.1
     },
     {
       "key": "stage-f-rows",
@@ -1485,7 +1488,8 @@
         "SuggestionDeadline: stops taking calls once the day is used up and keeps the remaining fixes",
         "SuggestionDeadline: stores a distinct probability for each model fix and keeps the guard's confidence",
         "SuggestionDeadline: takes no scoring calls and keeps every model fix when the scorer has no key"
-      ]
+      ],
+      "seconds": 6.3
     },
     {
       "key": "stage-f-columns",
@@ -1509,7 +1513,8 @@
         "SuggestionDeadline: stops taking calls once the day is used up and keeps the remaining fixes",
         "SuggestionDeadline: stores a distinct probability for each model fix and keeps the guard's confidence",
         "SuggestionDeadline: takes no scoring calls and keeps every model fix when the scorer has no key"
-      ]
+      ],
+      "seconds": 9.1
     },
     {
       "key": "stage-f-by",
@@ -1533,7 +1538,8 @@
         "SuggestionDeadline: stops taking calls once the day is used up and keeps the remaining fixes",
         "SuggestionDeadline: stores a distinct probability for each model fix and keeps the guard's confidence",
         "SuggestionDeadline: takes no scoring calls and keeps every model fix when the scorer has no key"
-      ]
+      ],
+      "seconds": 8.5
     },
     {
       "key": "match-f-change",
@@ -1553,7 +1559,7 @@
         "Review: a match, a group and an undo made before a confirm are not taken after the import is opened again either",
         "Review: a suggestion is recorded as its asker's and changes no number; a viewer's is refused"
       ],
-      "seconds": 12.9
+      "seconds": 12.6
     },
     {
       "key": "match-f-matching",
@@ -1593,7 +1599,7 @@
         "Review: a match, a group and an undo made before a confirm are not taken after the import is opened again either",
         "Review: a suggestion is recorded as its asker's and changes no number; a viewer's is refused"
       ],
-      "seconds": 13.4
+      "seconds": 13.1
     },
     {
       "key": "match-f-by",
@@ -1613,7 +1619,7 @@
         "Review: a match, a group and an undo made before a confirm are not taken after the import is opened again either",
         "Review: a suggestion is recorded as its asker's and changes no number; a viewer's is refused"
       ],
-      "seconds": 13.1
+      "seconds": 13.4
     },
     {
       "key": "suggestion-f-by",
@@ -1628,7 +1634,7 @@
       "expect": "Rule",
       "trialRules": ["EveryEventSaysWhose"],
       "trialStories": ["Review: a suggestion is recorded as its asker's and changes no number; a viewer's is refused"],
-      "seconds": 13.6
+      "seconds": 18
     },
     {
       "key": "suggestion-agent-cap",
@@ -1642,7 +1648,7 @@
       "expect": "Rule",
       "trialRules": ["AnAgentAsksNoHigherThanItsRole"],
       "trialStories": [],
-      "seconds": 12.3
+      "seconds": 16.8
     },
     {
       "key": "suggestion-f-agent",
@@ -1656,7 +1662,7 @@
       "expect": "Rule",
       "trialRules": ["ASuggestionNamesItsAgent"],
       "trialStories": [],
-      "seconds": 13.4
+      "seconds": 18.7
     },
     {
       "key": "confirm-f-change",
@@ -1678,7 +1684,7 @@
         "Review: counts that do not add up to the file's rows are refused, and so is more in force than the file has rows",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken"
       ],
-      "seconds": 13.2
+      "seconds": 18.5
     },
     {
       "key": "confirm-f-created",
@@ -1699,7 +1705,7 @@
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken"
       ],
-      "seconds": 13.7
+      "seconds": 18.7
     },
     {
       "key": "confirm-f-updated",
@@ -1720,7 +1726,7 @@
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken"
       ],
-      "seconds": 11.9
+      "seconds": 19.1
     },
     {
       "key": "confirm-f-already",
@@ -1742,7 +1748,7 @@
         "Review: counts that do not add up to the file's rows are refused, and so is more in force than the file has rows",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken"
       ],
-      "seconds": 13.7
+      "seconds": 19.6
     },
     {
       "key": "confirm-f-notImported",
@@ -1764,7 +1770,7 @@
         "Review: counts that do not add up to the file's rows are refused, and so is more in force than the file has rows",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken"
       ],
-      "seconds": 13.7
+      "seconds": 19.5
     },
     {
       "key": "confirm-f-by",
@@ -1786,7 +1792,7 @@
         "Review: counts that do not add up to the file's rows are refused, and so is more in force than the file has rows",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken"
       ],
-      "seconds": 14.1
+      "seconds": 19.5
     },
     {
       "key": "takeback-f-change",
@@ -1808,7 +1814,7 @@
         "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back",
         "Review: an import with items in force is not removed: a take-back that keeps some leaves them in force"
       ],
-      "seconds": 12.8
+      "seconds": 18.4
     },
     {
       "key": "takeback-f-removed",
@@ -1827,7 +1833,7 @@
         "Review: an import opened again is taken back without confirming it again",
         "Review: an import with items in force is not removed: a take-back that keeps some leaves them in force"
       ],
-      "seconds": 12.7
+      "seconds": 17.3
     },
     {
       "key": "takeback-f-kept",
@@ -1846,7 +1852,7 @@
         "Review: an import opened again is taken back without confirming it again",
         "Review: an import with items in force is not removed: a take-back that keeps some leaves them in force"
       ],
-      "seconds": 13.2
+      "seconds": 18.3
     },
     {
       "key": "takeback-f-restored",
@@ -1863,7 +1869,7 @@
       "trialStories": [
         "Review: a take-back counts the items that were replaced too, put back and kept, and never keeps more than there is"
       ],
-      "seconds": 13.1
+      "seconds": 18
     },
     {
       "key": "takeback-f-keptReplaced",
@@ -1880,7 +1886,7 @@
       "trialStories": [
         "Review: a take-back counts the items that were replaced too, put back and kept, and never keeps more than there is"
       ],
-      "seconds": 12.8
+      "seconds": 17.4
     },
     {
       "key": "takeback-f-by",
@@ -1902,7 +1908,7 @@
         "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back",
         "Review: an import with items in force is not removed: a take-back that keeps some leaves them in force"
       ],
-      "seconds": 13
+      "seconds": 17.3
     },
     {
       "key": "reopen-f-change",
@@ -1923,7 +1929,7 @@
         "Review: counts that do not add up to the file's rows are refused, and so is more in force than the file has rows",
         "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened"
       ],
-      "seconds": 13.4
+      "seconds": 13.5
     },
     {
       "key": "reopen-f-by",
@@ -1944,7 +1950,7 @@
         "Review: counts that do not add up to the file's rows are refused, and so is more in force than the file has rows",
         "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened"
       ],
-      "seconds": 13.6
+      "seconds": 14.5
     },
     {
       "key": "remove-f-change",
@@ -1965,7 +1971,7 @@
         "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back",
         "Review: removing a reopened import waits for its take-back to be recorded"
       ],
-      "seconds": 8.8
+      "seconds": 8.4
     },
     {
       "key": "remove-f-by",
@@ -1985,7 +1991,7 @@
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused",
         "Review: an import whose confirm stands is not removed, even when it created nothing, until it is taken back"
       ],
-      "seconds": 13.6
+      "seconds": 14.1
     },
     {
       "key": "row-open",
@@ -2007,7 +2013,7 @@
       "trialStories": [
         "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened"
       ],
-      "seconds": 43.9
+      "seconds": 34.2
     },
     {
       "key": "row-permitted",
@@ -2025,7 +2031,7 @@
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken"
       ],
-      "seconds": 31.2
+      "seconds": 24.8
     },
     {
       "key": "row-guard-call",
@@ -2043,7 +2049,7 @@
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo",
         "Review: when a person is made a viewer, their next act on a row is refused, and an admin's confirm is taken"
       ],
-      "seconds": 33.2
+      "seconds": 24.6
     },
     {
       "key": "row-notfound",
@@ -2064,7 +2070,7 @@
         "Review: an admin of another organization changes nothing in this one's import, its rows or its groups",
         "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
       ],
-      "seconds": 38.3
+      "seconds": 27.7
     },
     {
       "key": "row-notpermitted-required",
@@ -2084,7 +2090,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role"
       ],
-      "seconds": 11.1
+      "seconds": 11
     },
     {
       "key": "row-importnotfound-reason",
@@ -2105,7 +2111,7 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "CatalogApis.api: a member of another organization is answered every command of either Api as for an import that does not exist"
       ],
-      "seconds": 10.3
+      "seconds": 10.1
     },
     {
       "key": "row-rowowner",
@@ -2124,7 +2130,7 @@
       "trialStories": [
         "Review: a row or a group kept under another organization's or import's name is not changed, even by its maker"
       ],
-      "seconds": 30.4
+      "seconds": 26
     },
     {
       "key": "row-rowowner-call",
@@ -2143,7 +2149,7 @@
       "trialStories": [
         "Review: a row or a group kept under another organization's or import's name is not changed, even by its maker"
       ],
-      "seconds": 29.9
+      "seconds": 25.4
     },
     {
       "key": "row-rowowner-importnotfound-reason",
@@ -2160,7 +2166,7 @@
       "trialStories": [
         "Review: a row or a group kept under another organization's or import's name is not changed, even by its maker"
       ],
-      "seconds": 10.4
+      "seconds": 9.2
     },
     {
       "key": "row-opening",
@@ -2174,7 +2180,7 @@
       "expect": "Rule",
       "trialRules": ["Violated AnActIsOfThisOpening"],
       "trialStories": ["Review: an act made before a confirm is not taken after the import is opened again"],
-      "seconds": 30.9
+      "seconds": 25.3
     },
     {
       "key": "row-sawgroup",
@@ -2191,7 +2197,7 @@
         "Group: a row's act names the last group act, and the same text over a group in force is a change",
         "Group: only its maker takes a group back, in one act, once; a row another person decided since is not touched"
       ],
-      "seconds": 15.1
+      "seconds": 12.4
     },
     {
       "key": "row-same",
@@ -2208,7 +2214,7 @@
       "trialStories": [
         "Review: a save that leaves the row as it is records nothing, seen or not: the answer says no change"
       ],
-      "seconds": 60
+      "seconds": 49.8
     },
     {
       "key": "row-same-untouched",
@@ -2223,7 +2229,7 @@
       "expect": "Rule",
       "trialRules": ["Violated AnActThatChangesNothingLeavesTheImport"],
       "trialStories": [],
-      "seconds": 29.8
+      "seconds": 24
     },
     {
       "key": "row-same-unseen",
@@ -2240,7 +2246,7 @@
       "trialStories": [
         "Review: a save that leaves the row as it is records nothing, seen or not: the answer says no change"
       ],
-      "seconds": 10.8
+      "seconds": 8.3
     },
     {
       "key": "row-same-behind",
@@ -2257,7 +2263,7 @@
       "trialStories": [
         "Group: a press that matches what the row holds is held when its screen is behind a group: Dana accepts row 14, Ana's group covers it, Dana types 8 and takes that back, and Carl, who has not received the undo, presses accept there"
       ],
-      "seconds": 13.1
+      "seconds": 11
     },
     {
       "key": "row-same-untouched-unseen",
@@ -2274,7 +2280,7 @@
       "trialStories": [
         "Review: a save that leaves the row as it is records nothing, seen or not: the answer says no change"
       ],
-      "seconds": 10.9
+      "seconds": 8.2
     },
     {
       "key": "row-same-untouched-behind",
@@ -2291,7 +2297,7 @@
       "trialStories": [
         "Group: the same on a row left with no decision: Ana's group covers row 14, Dana types 8 on it and takes that back, and Carl, who has not received the undo, clears the row"
       ],
-      "seconds": 13.8
+      "seconds": 10.8
     },
     {
       "key": "row-covered",
@@ -2306,7 +2312,7 @@
       "expect": "Rule",
       "trialRules": ["Violated AnActThatChangesNothingLeavesTheImport", "Violated AnActThatChangesNothingLeavesTheRow"],
       "trialStories": [],
-      "seconds": 33.5
+      "seconds": 25.3
     },
     {
       "key": "row-covered-early",
@@ -2324,7 +2330,7 @@
         "Group: a covered press made on an older matching is held too: Ana's group leaves row 14 out, Dana matches a column, and Carl, who has not received the match, presses leave out there",
         "Group: a press from a screen that is behind is held, not lost as no change: Ana's group leaves row 14 out, Dana types 8 on it, and Carl, who has not received her 8, presses leave out there"
       ],
-      "seconds": 15.8
+      "seconds": 14.1
     },
     {
       "key": "row-covered-before-matching",
@@ -2341,7 +2347,7 @@
       "trialStories": [
         "Group: a covered press made on an older matching is held too: Ana's group leaves row 14 out, Dana matches a column, and Carl, who has not received the match, presses leave out there"
       ],
-      "seconds": 15.8
+      "seconds": 13.9
     },
     {
       "key": "row-saw",
@@ -2358,7 +2364,7 @@
       "trialStories": [
         "Review: when someone else decided the row first, the act is refused with whose decision is there"
       ],
-      "seconds": 24.5
+      "seconds": 21.8
     },
     {
       "key": "row-saw-covered",
@@ -2373,7 +2379,7 @@
       "expect": "Rule",
       "trialRules": ["Violated ADecisionIsReplacedOnlyByAnActThatSawIt"],
       "trialStories": [],
-      "seconds": 27.3
+      "seconds": 23.5
     },
     {
       "key": "row-nolonger",
@@ -2390,7 +2396,7 @@
       "trialStories": [
         "Review: a decision its sender saw that was taken back since is no longer there, and the act is refused"
       ],
-      "seconds": 31.6
+      "seconds": 26.1
     },
     {
       "key": "row-nolonger-covered",
@@ -2405,7 +2411,7 @@
       "expect": "Rule",
       "trialRules": ["Violated ADecisionIsReplacedOnlyByAnActThatSawIt"],
       "trialStories": [],
-      "seconds": 21
+      "seconds": 16.6
     },
     {
       "key": "row-madeon",
@@ -2420,7 +2426,7 @@
       "expect": "Rule",
       "trialRules": ["Violated AnActIsMadeOnTheMatchingNow"],
       "trialStories": ["Review: an act made on an older matching is refused, whatever it decides"],
-      "seconds": 21.1
+      "seconds": 17.4
     },
     {
       "key": "row-madeon-covered",
@@ -2435,7 +2441,7 @@
       "expect": "Rule",
       "trialRules": ["Violated AnActIsMadeOnTheMatchingNow"],
       "trialStories": [],
-      "seconds": 35.9
+      "seconds": 29.2
     },
     {
       "key": "row-same-matching",
@@ -2452,7 +2458,7 @@
       "trialStories": [
         "Review: the same decision made again on a newer matching is a change, and made on the older one it is refused: Ana keeps row 12, Dana matches a column, and Ana keeps it again"
       ],
-      "seconds": 10.9
+      "seconds": 8.8
     },
     {
       "key": "row-same-unseen-matching",
@@ -2469,7 +2475,7 @@
       "trialStories": [
         "Review: the same decision made again on a newer matching is a change, and made on the older one it is refused: Ana keeps row 12, Dana matches a column, and Ana keeps it again"
       ],
-      "seconds": 10.5
+      "seconds": 9.1
     },
     {
       "key": "row-putback",
@@ -2487,7 +2493,7 @@
         "Review: when the decision its sender saw was taken back and an older one is there again, the refusal says so: Ana leaves row 12 out, Dana keeps it and takes that back, and the admin, who has not received the undo, types a name",
         "Group: a press that matches what the row holds is held when its screen is behind a group: Dana accepts row 14, Ana's group covers it, Dana types 8 and takes that back, and Carl, who has not received the undo, presses accept there"
       ],
-      "seconds": 16.2
+      "seconds": 11.1
     },
     {
       "key": "row-putback-covered",
@@ -2504,7 +2510,7 @@
       "trialStories": [
         "Group: a press that matches what the row holds is held when its screen is behind a group: Dana accepts row 14, Ana's group covers it, Dana types 8 and takes that back, and Carl, who has not received the undo, presses accept there"
       ],
-      "seconds": 16.3
+      "seconds": 13.8
     },
     {
       "key": "row-resend-covered",
@@ -2521,7 +2527,7 @@
       "trialStories": [
         "Group: a covered press sent twice is written once and answered the same: Ana's group leaves row 14 out, Dana types 8 on it, and her screen sends the press again"
       ],
-      "seconds": 16.6
+      "seconds": 13.5
     },
     {
       "key": "row-resend-covered-step",
@@ -2538,7 +2544,7 @@
       "trialStories": [
         "Group: a covered press sent twice is written once and answered the same: Ana's group leaves row 14 out, Dana types 8 on it, and her screen sends the press again"
       ],
-      "seconds": 16
+      "seconds": 13.8
     },
     {
       "key": "row-resend-covered-by",
@@ -2555,7 +2561,7 @@
       "trialStories": [
         "Group: a covered press sent twice is written once and answered the same: Ana's group leaves row 14 out, Dana types 8 on it, and her screen sends the press again"
       ],
-      "seconds": 16.6
+      "seconds": 14.5
     },
     {
       "key": "row-resend-covered-text",
@@ -2572,7 +2578,7 @@
       "trialStories": [
         "Group: a covered press sent twice is written once and answered the same: Ana's group leaves row 14 out, Dana types 8 on it, and her screen sends the press again"
       ],
-      "seconds": 15.7
+      "seconds": 13.9
     },
     {
       "key": "row-resend-matched",
@@ -2589,7 +2595,7 @@
       "trialStories": [
         "Review: a press sent twice with a match landing between is answered as the first time: Dana keeps row 12, the admin matches a column, and her screen sends the keep again"
       ],
-      "seconds": 12.4
+      "seconds": 7.9
     },
     {
       "key": "row-resend-matched-step",
@@ -2606,7 +2612,7 @@
       "trialStories": [
         "Review: a press sent twice with a match landing between is answered as the first time: Dana keeps row 12, the admin matches a column, and her screen sends the keep again"
       ],
-      "seconds": 10.2
+      "seconds": 9.7
     },
     {
       "key": "row-resend-matched-by",
@@ -2623,7 +2629,7 @@
       "trialStories": [
         "Review: a press sent twice with a match landing between is answered as the first time: Dana keeps row 12, the admin matches a column, and her screen sends the keep again"
       ],
-      "seconds": 12.5
+      "seconds": 8.7
     },
     {
       "key": "row-resend-reopened",
@@ -2641,7 +2647,7 @@
         "Review: a press sent twice is answered as the first time when the import was confirmed and opened again between: Dana's keep on row 12, sent again from the first opening",
         "Review: an undo sent twice is answered as the first time when the import was confirmed and opened again between: Dana's undo of her keep on row 12, sent again from the first opening"
       ],
-      "seconds": 11.6
+      "seconds": 8.8
     },
     {
       "key": "row-resend-grouped",
@@ -2659,7 +2665,7 @@
         "Group: a press sent twice is answered as the first time when a group act landed between: Dana types 8 on row 14, Ana accepts a group, and Dana's screen sends the press again",
         "Group: an undo sent twice is answered as the first time when a group act landed between: Dana types 8 on row 14 and takes it back, Ana accepts a group, and Dana's screen sends the undo again"
       ],
-      "seconds": 16.3
+      "seconds": 14
     },
     {
       "key": "row-resend-held-step",
@@ -2676,7 +2682,7 @@
         "Review: a press sent twice is answered as the first time when the import was confirmed and opened again between: Dana's keep on row 12, sent again from the first opening",
         "Group: a press sent twice is answered as the first time when a group act landed between: Dana types 8 on row 14, Ana accepts a group, and Dana's screen sends the press again"
       ],
-      "seconds": 16.5
+      "seconds": 11.7
     },
     {
       "key": "row-resend-held-by",
@@ -2693,7 +2699,7 @@
         "Review: a press sent twice is answered as the first time when the import was confirmed and opened again between: Dana's keep on row 12, sent again from the first opening",
         "Group: a press sent twice is answered as the first time when a group act landed between: Dana types 8 on row 14, Ana accepts a group, and Dana's screen sends the press again"
       ],
-      "seconds": 16.8
+      "seconds": 12.4
     },
     {
       "key": "row-resend-held-text",
@@ -2710,7 +2716,7 @@
         "Review: a press sent twice is answered as the first time when the import was confirmed and opened again between: Dana's keep on row 12, sent again from the first opening",
         "Group: a press sent twice is answered as the first time when a group act landed between: Dana types 8 on row 14, Ana accepts a group, and Dana's screen sends the press again"
       ],
-      "seconds": 16
+      "seconds": 8.9
     },
     {
       "key": "row-resend-matched-text",
@@ -2727,7 +2733,7 @@
       "trialStories": [
         "Review: a press sent twice with a match landing between is answered as the first time: Dana keeps row 12, the admin matches a column, and her screen sends the keep again"
       ],
-      "seconds": 10.9
+      "seconds": 8.9
     },
     {
       "key": "row-undone",
@@ -2744,7 +2750,7 @@
         "Group: a press sent again after its sender took it back is not written a second time: Ana's group leaves row 14 out, Dana types 8 on it and takes that back, and the first sending of her 8 arrives late",
         "Review: a press drawn before an undo is not written over what the undo put back: Ana leaves row 12 out, Dana keeps it and takes that back, and presses that name Ana's decision from screens without the undo are refused"
       ],
-      "seconds": 29.9
+      "seconds": 25.1
     },
     {
       "key": "row-nothing",
@@ -2790,7 +2796,7 @@
         "Group: the same on a row left with no decision: Ana's group covers row 14, Dana types 8 on it and takes that back, and Carl, who has not received the undo, clears the row",
         "Group: the same text over a group in force is a change: covered, it records a decision; not covered, it records nothing"
       ],
-      "seconds": 15.4
+      "seconds": 10.5
     },
     {
       "key": "undo-open",
@@ -2813,7 +2819,7 @@
       "trialStories": [
         "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened"
       ],
-      "seconds": 21.7
+      "seconds": 15.1
     },
     {
       "key": "undo-permitted",
@@ -2830,7 +2836,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
-      "seconds": 16
+      "seconds": 10.6
     },
     {
       "key": "undo-guard-call",
@@ -2847,7 +2853,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
-      "seconds": 15.5
+      "seconds": 10.5
     },
     {
       "key": "undo-notfound",
@@ -2868,7 +2874,7 @@
         "Review: an admin of another organization changes nothing in this one's import, its rows or its groups",
         "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
       ],
-      "seconds": 15
+      "seconds": 9.3
     },
     {
       "key": "undo-notpermitted-required",
@@ -2888,7 +2894,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role"
       ],
-      "seconds": 11.2
+      "seconds": 8.4
     },
     {
       "key": "undo-importnotfound-reason",
@@ -2909,7 +2915,7 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "CatalogApis.api: a member of another organization is answered every command of either Api as for an import that does not exist"
       ],
-      "seconds": 10.6
+      "seconds": 8.4
     },
     {
       "key": "undo-rowowner",
@@ -2925,7 +2931,7 @@
       "trialStories": [
         "Review: a row or a group kept under another organization's or import's name is not changed, even by its maker"
       ],
-      "seconds": 15.2
+      "seconds": 10.2
     },
     {
       "key": "undo-rowowner-call",
@@ -2941,7 +2947,7 @@
       "trialStories": [
         "Review: a row or a group kept under another organization's or import's name is not changed, even by its maker"
       ],
-      "seconds": 14.5
+      "seconds": 8.6
     },
     {
       "key": "undo-rowowner-importnotfound-reason",
@@ -2958,7 +2964,7 @@
       "trialStories": [
         "Review: a row or a group kept under another organization's or import's name is not changed, even by its maker"
       ],
-      "seconds": 7.5
+      "seconds": 11.6
     },
     {
       "key": "undo-rowowner-import",
@@ -2972,7 +2978,7 @@
       "expect": "Rule",
       "trialRules": ["Violated AnUndoIsOfARowOfTheImportItNames"],
       "trialStories": [],
-      "seconds": 14.6
+      "seconds": 9.9
     },
     {
       "key": "undo-opening",
@@ -2988,7 +2994,7 @@
       "trialStories": [
         "Review: a match, a group and an undo made before a confirm are not taken after the import is opened again either"
       ],
-      "seconds": 14.8
+      "seconds": 9.6
     },
     {
       "key": "undo-sawgroup",
@@ -3004,7 +3010,7 @@
       "trialStories": [
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
       ],
-      "seconds": 11.5
+      "seconds": 10.7
     },
     {
       "key": "undo-own",
@@ -3021,7 +3027,7 @@
         "Review: an undo that puts back another person's decision stops there",
         "Review: undos go down every level exactly as it was, and end at none"
       ],
-      "seconds": 16.4
+      "seconds": 10.8
     },
     {
       "key": "undo-resend",
@@ -3038,7 +3044,7 @@
       "trialStories": [
         "Review: an undo sent twice is written once and answered the same, whatever was decided there since: Ana leaves row 12 out, Dana keeps it and takes that back, and her screen sends the undo again"
       ],
-      "seconds": 13
+      "seconds": 9
     },
     {
       "key": "undo-resend-grouped",
@@ -3056,7 +3062,7 @@
         "Group: a press sent twice is answered as the first time when a group act landed between: Dana types 8 on row 14, Ana accepts a group, and Dana's screen sends the press again",
         "Group: an undo sent twice is answered as the first time when a group act landed between: Dana types 8 on row 14 and takes it back, Ana accepts a group, and Dana's screen sends the undo again"
       ],
-      "seconds": 14.7
+      "seconds": 12.6
     },
     {
       "key": "undo-resend-reopened",
@@ -3074,7 +3080,7 @@
         "Review: a press sent twice is answered as the first time when the import was confirmed and opened again between: Dana's keep on row 12, sent again from the first opening",
         "Review: an undo sent twice is answered as the first time when the import was confirmed and opened again between: Dana's undo of her keep on row 12, sent again from the first opening"
       ],
-      "seconds": 11.9
+      "seconds": 8.2
     },
     {
       "key": "undo-resend-step",
@@ -3092,7 +3098,7 @@
         "Review: undos go down every level exactly as it was, and end at none",
         "Group: an undo sent twice is answered as the first time when a group act landed between: Dana types 8 on row 14 and takes it back, Ana accepts a group, and Dana's screen sends the undo again"
       ],
-      "seconds": 10.4
+      "seconds": 8.3
     },
     {
       "key": "undo-resend-by",
@@ -3108,7 +3114,7 @@
       "trialStories": [
         "Review: an undo sent twice is written once and answered the same, whatever was decided there since: Ana leaves row 12 out, Dana keeps it and takes that back, and her screen sends the undo again"
       ],
-      "seconds": 12.9
+      "seconds": 8.4
     },
     {
       "key": "undo-resend-change",
@@ -3124,7 +3130,7 @@
       "trialStories": [
         "Review: an undo sent twice is written once and answered the same, whatever was decided there since: Ana leaves row 12 out, Dana keeps it and takes that back, and her screen sends the undo again"
       ],
-      "seconds": 13.3
+      "seconds": 8.2
     },
     {
       "key": "undo-covered",
@@ -3140,7 +3146,7 @@
       "trialStories": [
         "Group: a decision a later group covers is not taken back from under it: Dana types 8 on row 14, Ana's group covers the row, Dana's undo is refused naming the group, and is taken once Ana has taken the group back"
       ],
-      "seconds": 15.8
+      "seconds": 10.3
     },
     {
       "key": "undo-madeon",
@@ -3156,7 +3162,7 @@
       "trialStories": [
         "Review: a row's undo pressed on a screen that has not received a match is refused and held, and taken once it has: Ana leaves row 12 out, Dana keeps it, the admin matches a column, and Dana presses undo"
       ],
-      "seconds": 16.1
+      "seconds": 11.2
     },
     {
       "key": "undo-undone",
@@ -3172,7 +3178,7 @@
       "trialStories": [
         "Review: a row's undo from a screen that has neither another person's decision over its sender's nor that person's undo is held, not applied: Dana keeps row 12, Ana leaves it out and takes that back, and Dana, whose screen has neither, takes her keep back"
       ],
-      "seconds": 11.8
+      "seconds": 10.5
     },
     {
       "key": "undo-confirmed",
@@ -3186,7 +3192,7 @@
       "expect": "Rule",
       "trialRules": ["Violated AnUndoDoesNotReachPastAConfirm"],
       "trialStories": ["Review: an undo does not reach past a confirm that stands"],
-      "seconds": 15.1
+      "seconds": 9.8
     },
     {
       "key": "undo-history",
@@ -3202,7 +3208,7 @@
       "trialStories": [
         "Review: a full history never refuses a decision: the oldest levels are let go, and an undo stops there and says so"
       ],
-      "seconds": 16.8
+      "seconds": 11.9
     },
     {
       "key": "undo-seal",
@@ -3222,7 +3228,7 @@
         "Violated WhatLiesUnderIsWhatWasRecorded"
       ],
       "trialStories": ["Review: an undo may not bring a text of its sender's as another person's decision"],
-      "seconds": 11.7
+      "seconds": 10.7
     },
     {
       "key": "undo-nothing",
@@ -3254,7 +3260,7 @@
         "Group: refuse and show: a row's undo or act sent before the last group act reached its screen is refused and records nothing, and is taken sent again with it",
         "Group: the same on a row left with no decision: Ana's group covers row 14, Dana types 8 on it and takes that back, and Carl, who has not received the undo, clears the row"
       ],
-      "seconds": 12.7
+      "seconds": 8.6
     },
     {
       "key": "group-open",
@@ -3276,7 +3282,7 @@
       "trialStories": [
         "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened"
       ],
-      "seconds": 6.6
+      "seconds": 9
     },
     {
       "key": "group-permitted",
@@ -3293,7 +3299,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
-      "seconds": 6.4
+      "seconds": 8.7
     },
     {
       "key": "group-guard-call",
@@ -3310,7 +3316,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
-      "seconds": 5.8
+      "seconds": 8.8
     },
     {
       "key": "group-notfound",
@@ -3328,7 +3334,7 @@
         "Review: an admin of another organization changes nothing in this one's import, its rows or its groups",
         "Review: an id no import has, and another organization's import in any state, are answered alike: not found"
       ],
-      "seconds": 5.7
+      "seconds": 9
     },
     {
       "key": "group-notpermitted-required",
@@ -3348,7 +3354,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role"
       ],
-      "seconds": 6.4
+      "seconds": 14.2
     },
     {
       "key": "group-importnotfound-reason",
@@ -3369,7 +3375,7 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "CatalogApis.api: a member of another organization is answered every command of either Api as for an import that does not exist"
       ],
-      "seconds": 6.2
+      "seconds": 13.8
     },
     {
       "key": "group-step",
@@ -3396,7 +3402,7 @@
       "trialStories": [
         "Group: a group is taken only from a screen that has every change, and a step decides one group"
       ],
-      "seconds": 4.8
+      "seconds": 6.9
     },
     {
       "key": "group-opening",
@@ -3413,7 +3419,7 @@
         "Group: a group's undo does not reach past a confirm that stands, and a group made before it is not taken after a reopen",
         "Review: a match, a group and an undo made before a confirm are not taken after the import is opened again either"
       ],
-      "seconds": 5.7
+      "seconds": 9.8
     },
     {
       "key": "group-seen",
@@ -3429,7 +3435,7 @@
       "trialStories": [
         "Group: a group is taken only from a screen that has every change, and a step decides one group"
       ],
-      "seconds": 5.5
+      "seconds": 9.7
     },
     {
       "key": "group-madeon",
@@ -3443,7 +3449,7 @@
       "expect": "Rule",
       "trialRules": ["Violated AGroupIsMadeOnTheMatchingNow"],
       "trialStories": ["Group: a group made on an older matching is refused"],
-      "seconds": 6
+      "seconds": 9.7
     },
     {
       "key": "group-nothing",
@@ -3479,7 +3485,7 @@
         "Group: the same text over a group in force is a change: covered, it records a decision; not covered, it records nothing",
         "Group: walk-back: Ana decides a group, Dana decides a group; Ana's undo is refused naming Dana's; Dana undoes hers, then Ana hers"
       ],
-      "seconds": 7.6
+      "seconds": 12.2
     },
     {
       "key": "gundo-open",
@@ -3502,7 +3508,7 @@
       "trialStories": [
         "Review: on a confirmed import nothing is reviewed, matched, suggested, confirmed again or removed until it is reopened"
       ],
-      "seconds": 9.4
+      "seconds": 7.7
     },
     {
       "key": "gundo-permitted",
@@ -3519,7 +3525,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
-      "seconds": 8.1
+      "seconds": 6.9
     },
     {
       "key": "gundo-guard-call",
@@ -3536,7 +3542,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Review: a viewer changes nothing: no match, suggestion, confirm, remove, row act, undo, group or group undo"
       ],
-      "seconds": 7.6
+      "seconds": 6.8
     },
     {
       "key": "gundo-notfound",
@@ -3577,7 +3583,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "CatalogApis.api: a viewer is refused every command of either Api NotPermitted, naming the editor role"
       ],
-      "seconds": 7.2
+      "seconds": 9.8
     },
     {
       "key": "gundo-importnotfound-reason",
@@ -3598,7 +3604,7 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "CatalogApis.api: a member of another organization is answered every command of either Api as for an import that does not exist"
       ],
-      "seconds": 8.6
+      "seconds": 10.2
     },
     {
       "key": "gundo-opening",
@@ -3614,7 +3620,7 @@
       "trialStories": [
         "Group: a group's undo does not reach past a confirm that stands, and a group made before it is not taken after a reopen"
       ],
-      "seconds": 8.2
+      "seconds": 7.6
     },
     {
       "key": "gundo-decided",
@@ -3631,7 +3637,7 @@
         "Group: an undo of a group step that decided no group is refused as not the sender's step",
         "CatalogApi.api: an editor of Prairie is answered every case by the import's state, never as the sender"
       ],
-      "seconds": 9
+      "seconds": 13.5
     },
     {
       "key": "gundo-groupowner",
@@ -3650,7 +3656,7 @@
       "trialStories": [
         "Review: a row or a group kept under another organization's or import's name is not changed, even by its maker"
       ],
-      "seconds": 7.6
+      "seconds": 7.3
     },
     {
       "key": "gundo-groupowner-importnotfound-reason",
@@ -3671,7 +3677,7 @@
       "trialStories": [
         "Review: a row or a group kept under another organization's or import's name is not changed, even by its maker"
       ],
-      "seconds": 10
+      "seconds": 10.5
     },
     {
       "key": "gundo-groupowner-import",
@@ -3685,7 +3691,7 @@
       "expect": "Rule",
       "trialRules": ["Violated AGroupsUndoIsOfAGroupOfTheImportItNames"],
       "trialStories": [],
-      "seconds": 8.1
+      "seconds": 7.9
     },
     {
       "key": "gundo-own",
@@ -3706,7 +3712,7 @@
       "trialStories": [
         "Group: only its maker takes a group back, in one act, once; a row another person decided since is not touched"
       ],
-      "seconds": 9.6
+      "seconds": 7
     },
     {
       "key": "gundo-confirmed",
@@ -3722,7 +3728,7 @@
       "trialStories": [
         "Group: a group's undo does not reach past a confirm that stands, and a group made before it is not taken after a reopen"
       ],
-      "seconds": 7.4
+      "seconds": 6.9
     },
     {
       "key": "gundo-top",
@@ -3738,7 +3744,7 @@
       "trialStories": [
         "Group: only the last group still in force is taken back, so undo walks back: Dana takes hers back, then Ana hers"
       ],
-      "seconds": 8.3
+      "seconds": 7.2
     },
     {
       "key": "gundo-seen",
@@ -3754,7 +3760,7 @@
       "trialStories": [
         "Group: a group's undo from a screen that is behind on the rows is held, and taken once the screen has them, touching none: Ana's group covers row 14, Dana types 8 on it, and Ana, who has not received the 8, takes her group back"
       ],
-      "seconds": 7.2
+      "seconds": 6.1
     },
     {
       "key": "gundo-nothing",
@@ -3778,7 +3784,7 @@
         "Group: a row's undo under a group is refused with the import's last group in force, the one to take back first, whichever group covers the row: Dana types 8 on row 14, Ana's group covers it, and Carl's later group names other rows",
         "Group: walk-back: Ana decides a group, Dana decides a group; Ana's undo is refused naming Dana's; Dana undoes hers, then Ana hers"
       ],
-      "seconds": 9.6
+      "seconds": 12.4
     },
     {
       "key": "row-rowdecided-importId",
@@ -3799,7 +3805,7 @@
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
       ],
-      "seconds": 26.9
+      "seconds": 22.1
     },
     {
       "key": "row-rowdecided-organizationId",
@@ -3820,7 +3826,7 @@
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
       ],
-      "seconds": 19.8
+      "seconds": 16
     },
     {
       "key": "row-rowdecided-change",
@@ -3841,7 +3847,7 @@
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
       ],
-      "seconds": 24.9
+      "seconds": 20.4
     },
     {
       "key": "row-rowdecided-by",
@@ -3862,7 +3868,7 @@
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
       ],
-      "seconds": 18.4
+      "seconds": 15.7
     },
     {
       "key": "row-rowdecided-step",
@@ -3883,7 +3889,7 @@
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
       ],
-      "seconds": 18.2
+      "seconds": 15.5
     },
     {
       "key": "row-rowdecided-flags",
@@ -3904,7 +3910,7 @@
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
       ],
-      "seconds": 19.9
+      "seconds": 16.9
     },
     {
       "key": "row-rowdecided-madeOn",
@@ -3922,7 +3928,7 @@
         "Review: an act made before a confirm is not taken after the import is opened again",
         "Review: an act made on an older matching is refused, whatever it decides"
       ],
-      "seconds": 32.9
+      "seconds": 27.8
     },
     {
       "key": "row-rowdecided-label",
@@ -3969,7 +3975,7 @@
         "Group: the same on a row left with no decision: Ana's group covers row 14, Dana types 8 on it and takes that back, and Carl, who has not received the undo, clears the row",
         "Group: the same text over a group in force is a change: covered, it records a decision; not covered, it records nothing"
       ],
-      "seconds": 12.3
+      "seconds": 8.5
     },
     {
       "key": "row-actcounted-change",
@@ -3994,7 +4000,7 @@
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
       ],
-      "seconds": 36.8
+      "seconds": 26.9
     },
     {
       "key": "row-actcounted-step",
@@ -4041,7 +4047,7 @@
         "Group: the same on a row left with no decision: Ana's group covers row 14, Dana types 8 on it and takes that back, and Carl, who has not received the undo, clears the row",
         "Group: the same text over a group in force is a change: covered, it records a decision; not covered, it records nothing"
       ],
-      "seconds": 15.5
+      "seconds": 11.3
     },
     {
       "key": "row-actcounted-row",
@@ -4088,7 +4094,7 @@
         "Group: the same on a row left with no decision: Ana's group covers row 14, Dana types 8 on it and takes that back, and Carl, who has not received the undo, clears the row",
         "Group: the same text over a group in force is a change: covered, it records a decision; not covered, it records nothing"
       ],
-      "seconds": 16.2
+      "seconds": 11
     },
     {
       "key": "row-actcounted-label",
@@ -4135,7 +4141,7 @@
         "Group: the same on a row left with no decision: Ana's group covers row 14, Dana types 8 on it and takes that back, and Carl, who has not received the undo, clears the row",
         "Group: the same text over a group in force is a change: covered, it records a decision; not covered, it records nothing"
       ],
-      "seconds": 15.8
+      "seconds": 10.5
     },
     {
       "key": "row-actcounted-holds",
@@ -4156,7 +4162,7 @@
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
       ],
-      "seconds": 24.2
+      "seconds": 19.4
     },
     {
       "key": "row-actcounted-by",
@@ -4177,7 +4183,7 @@
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
       ],
-      "seconds": 25.8
+      "seconds": 20.5
     },
     {
       "key": "row-actcounted-actor",
@@ -4198,7 +4204,7 @@
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
       ],
-      "seconds": 33.1
+      "seconds": 25
     },
     {
       "key": "row-actcounted-flags",
@@ -4219,7 +4225,7 @@
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: another person's act lands before the screen's own waiting act: the confirm is refused"
       ],
-      "seconds": 24
+      "seconds": 18.8
     },
     {
       "key": "row-actcounted-madeOn",
@@ -4238,7 +4244,7 @@
         "Review: an act made on an older matching is refused, whatever it decides",
         "Review: the same decision made again on a newer matching is a change, and made on the older one it is refused: Ana keeps row 12, Dana matches a column, and Ana keeps it again"
       ],
-      "seconds": 13.2
+      "seconds": 10.7
     },
     {
       "key": "undo-stepundone-next",
@@ -4256,7 +4262,7 @@
         "Review: a full history never refuses a decision: the oldest levels are let go, and an undo stops there and says so",
         "Review: undos go down every level exactly as it was, and end at none"
       ],
-      "seconds": 11
+      "seconds": 10.2
     },
     {
       "key": "undo-stepundone-below",
@@ -4271,7 +4277,7 @@
       "expect": "Rule",
       "trialRules": ["Violated WhatLiesUnderIsWhatWasRecorded"],
       "trialStories": ["Review: undos go down every level exactly as it was, and end at none"],
-      "seconds": 11.7
+      "seconds": 11.6
     },
     {
       "key": "undo-stepundone-undo",
@@ -4286,7 +4292,7 @@
       "expect": "Rule",
       "trialRules": ["Violated TheRowKeepsWhichChangeWasTakenBack"],
       "trialStories": [],
-      "seconds": 12.3
+      "seconds": 9.5
     },
     {
       "key": "undo-stepundone-step",
@@ -4301,7 +4307,7 @@
       "expect": "Rule",
       "trialRules": ["Violated AndTheStepItWasPressedIn"],
       "trialStories": [],
-      "seconds": 12.3
+      "seconds": 9.4
     },
     {
       "key": "undo-stepundone-by",
@@ -4316,7 +4322,7 @@
       "expect": "Rule",
       "trialRules": ["Violated AndWhoPressed"],
       "trialStories": [],
-      "seconds": 12.2
+      "seconds": 10.4
     },
     {
       "key": "undo-actcounted-change",
@@ -4337,7 +4343,7 @@
         "Review: an undo that puts back another person's decision stops there",
         "Review: undos go down every level exactly as it was, and end at none"
       ],
-      "seconds": 16.4
+      "seconds": 10.3
     },
     {
       "key": "undo-actcounted-step",
@@ -4370,7 +4376,7 @@
         "Group: refuse and show: a row's undo or act sent before the last group act reached its screen is refused and records nothing, and is taken sent again with it",
         "Group: the same on a row left with no decision: Ana's group covers row 14, Dana types 8 on it and takes that back, and Carl, who has not received the undo, clears the row"
       ],
-      "seconds": 12.6
+      "seconds": 8.3
     },
     {
       "key": "undo-actcounted-row",
@@ -4403,7 +4409,7 @@
         "Group: refuse and show: a row's undo or act sent before the last group act reached its screen is refused and records nothing, and is taken sent again with it",
         "Group: the same on a row left with no decision: Ana's group covers row 14, Dana types 8 on it and takes that back, and Carl, who has not received the undo, clears the row"
       ],
-      "seconds": 12.7
+      "seconds": 8.6
     },
     {
       "key": "undo-actcounted-label",
@@ -4436,7 +4442,7 @@
         "Group: refuse and show: a row's undo or act sent before the last group act reached its screen is refused and records nothing, and is taken sent again with it",
         "Group: the same on a row left with no decision: Ana's group covers row 14, Dana types 8 on it and takes that back, and Carl, who has not received the undo, clears the row"
       ],
-      "seconds": 12.6
+      "seconds": 8.3
     },
     {
       "key": "undo-actcounted-holds",
@@ -4457,7 +4463,7 @@
         "Review: an undo that puts back another person's decision stops there",
         "Review: undos go down every level exactly as it was, and end at none"
       ],
-      "seconds": 17.5
+      "seconds": 11.3
     },
     {
       "key": "undo-actcounted-by",
@@ -4477,7 +4483,7 @@
         "Review: an undo that puts back another person's decision stops there",
         "Review: undos go down every level exactly as it was, and end at none"
       ],
-      "seconds": 16
+      "seconds": 10.5
     },
     {
       "key": "undo-actcounted-actor",
@@ -4497,7 +4503,7 @@
         "Review: an undo that puts back another person's decision stops there",
         "Review: undos go down every level exactly as it was, and end at none"
       ],
-      "seconds": 17.3
+      "seconds": 10.8
     },
     {
       "key": "undo-actcounted-flags",
@@ -4518,7 +4524,7 @@
         "Review: an undo that puts back another person's decision stops there",
         "Review: undos go down every level exactly as it was, and end at none"
       ],
-      "seconds": 15.7
+      "seconds": 10.3
     },
     {
       "key": "undo-actcounted-madeOn",
@@ -4544,7 +4550,7 @@
         "Group: refuse and show: a row's undo or act sent before the last group act reached its screen is refused and records nothing, and is taken sent again with it",
         "Group: the same on a row left with no decision: Ana's group covers row 14, Dana types 8 on it and takes that back, and Carl, who has not received the undo, clears the row"
       ],
-      "seconds": 12.7
+      "seconds": 8.7
     },
     {
       "key": "group-groupdecided-importId",
@@ -4581,7 +4587,7 @@
         "Group: the same text over a group in force is a change: covered, it records a decision; not covered, it records nothing",
         "Group: walk-back: Ana decides a group, Dana decides a group; Ana's undo is refused naming Dana's; Dana undoes hers, then Ana hers"
       ],
-      "seconds": 10.7
+      "seconds": 9
     },
     {
       "key": "group-groupdecided-organizationId",
@@ -4618,7 +4624,7 @@
         "Group: the same text over a group in force is a change: covered, it records a decision; not covered, it records nothing",
         "Group: walk-back: Ana decides a group, Dana decides a group; Ana's undo is refused naming Dana's; Dana undoes hers, then Ana hers"
       ],
-      "seconds": 12.1
+      "seconds": 15.6
     },
     {
       "key": "group-groupdecided-change",
@@ -4638,7 +4644,7 @@
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
       ],
-      "seconds": 7.9
+      "seconds": 5.7
     },
     {
       "key": "group-groupdecided-by",
@@ -4658,7 +4664,7 @@
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
       ],
-      "seconds": 7.9
+      "seconds": 6.3
     },
     {
       "key": "group-groupdecided-step",
@@ -4695,7 +4701,7 @@
         "Group: the same text over a group in force is a change: covered, it records a decision; not covered, it records nothing",
         "Group: walk-back: Ana decides a group, Dana decides a group; Ana's undo is refused naming Dana's; Dana undoes hers, then Ana hers"
       ],
-      "seconds": 9.5
+      "seconds": 15.5
     },
     {
       "key": "group-groupdecided-patch",
@@ -4715,7 +4721,7 @@
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
       ],
-      "seconds": 124.5
+      "seconds": 200.3
     },
     {
       "key": "group-groupdecided-rows",
@@ -4735,7 +4741,7 @@
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
       ],
-      "seconds": 5.4
+      "seconds": 9.9
     },
     {
       "key": "group-groupdecided-count",
@@ -4755,7 +4761,7 @@
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
       ],
-      "seconds": 5.9
+      "seconds": 5.1
     },
     {
       "key": "group-groupdecided-madeOn",
@@ -4772,7 +4778,7 @@
       "trialStories": [
         "Group: a group decided after another was taken back goes over the one still in force, on the matching now"
       ],
-      "seconds": 5.7
+      "seconds": 4.5
     },
     {
       "key": "group-groupdecided-label",
@@ -4809,7 +4815,7 @@
         "Group: the same text over a group in force is a change: covered, it records a decision; not covered, it records nothing",
         "Group: walk-back: Ana decides a group, Dana decides a group; Ana's undo is refused naming Dana's; Dana undoes hers, then Ana hers"
       ],
-      "seconds": 11.5
+      "seconds": 9.4
     },
     {
       "key": "group-groupdecided-under",
@@ -4826,7 +4832,7 @@
       "trialStories": [
         "Group: a group decided after another was taken back goes over the one still in force, on the matching now"
       ],
-      "seconds": 6.2
+      "seconds": 8.7
     },
     {
       "key": "group-groupcounted-change",
@@ -4851,7 +4857,7 @@
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
       ],
-      "seconds": 7.7
+      "seconds": 6.6
     },
     {
       "key": "group-groupcounted-step",
@@ -4888,7 +4894,7 @@
         "Group: the same text over a group in force is a change: covered, it records a decision; not covered, it records nothing",
         "Group: walk-back: Ana decides a group, Dana decides a group; Ana's undo is refused naming Dana's; Dana undoes hers, then Ana hers"
       ],
-      "seconds": 11.2
+      "seconds": 9.5
     },
     {
       "key": "group-groupcounted-rows",
@@ -4908,7 +4914,7 @@
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
       ],
-      "seconds": 7.7
+      "seconds": 6.4
     },
     {
       "key": "group-groupcounted-label",
@@ -4945,7 +4951,7 @@
         "Group: the same text over a group in force is a change: covered, it records a decision; not covered, it records nothing",
         "Group: walk-back: Ana decides a group, Dana decides a group; Ana's undo is refused naming Dana's; Dana undoes hers, then Ana hers"
       ],
-      "seconds": 11.9
+      "seconds": 9.9
     },
     {
       "key": "group-groupcounted-by",
@@ -4965,7 +4971,7 @@
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
       ],
-      "seconds": 6.9
+      "seconds": 6.6
     },
     {
       "key": "group-groupcounted-top",
@@ -4985,7 +4991,7 @@
         "Group: a group of 6,000 rows is one act and one change, and a confirm has to have received it",
         "Review: a row's undo pressed before a group reached its sender's screen is refused, and taken once it has"
       ],
-      "seconds": 6.9
+      "seconds": 6.7
     },
     {
       "key": "gundo-groupundone-change",
@@ -5003,7 +5009,7 @@
         "Group: only its maker takes a group back, in one act, once; a row another person decided since is not touched",
         "Group: only the last group still in force is taken back, so undo walks back: Dana takes hers back, then Ana hers"
       ],
-      "seconds": 8.5
+      "seconds": 7.1
     },
     {
       "key": "gundo-groupcounted-change",
@@ -5025,7 +5031,7 @@
         "Group: only its maker takes a group back, in one act, once; a row another person decided since is not touched",
         "Group: only the last group still in force is taken back, so undo walks back: Dana takes hers back, then Ana hers"
       ],
-      "seconds": 8
+      "seconds": 8.3
     },
     {
       "key": "gundo-groupcounted-step",
@@ -5050,7 +5056,7 @@
         "Group: a row's undo under a group is refused with the import's last group in force, the one to take back first, whichever group covers the row: Dana types 8 on row 14, Ana's group covers it, and Carl's later group names other rows",
         "Group: walk-back: Ana decides a group, Dana decides a group; Ana's undo is refused naming Dana's; Dana undoes hers, then Ana hers"
       ],
-      "seconds": 12.5
+      "seconds": 13.6
     },
     {
       "key": "gundo-groupcounted-rows",
@@ -5068,7 +5074,7 @@
         "Group: only its maker takes a group back, in one act, once; a row another person decided since is not touched",
         "Group: only the last group still in force is taken back, so undo walks back: Dana takes hers back, then Ana hers"
       ],
-      "seconds": 8.4
+      "seconds": 6.7
     },
     {
       "key": "gundo-groupcounted-label",
@@ -5093,7 +5099,7 @@
         "Group: a row's undo under a group is refused with the import's last group in force, the one to take back first, whichever group covers the row: Dana types 8 on row 14, Ana's group covers it, and Carl's later group names other rows",
         "Group: walk-back: Ana decides a group, Dana decides a group; Ana's undo is refused naming Dana's; Dana undoes hers, then Ana hers"
       ],
-      "seconds": 12.2
+      "seconds": 13.1
     },
     {
       "key": "gundo-groupcounted-by",
@@ -5128,7 +5134,7 @@
       "trialStories": [
         "Group: only the last group still in force is taken back, so undo walks back: Dana takes hers back, then Ana hers"
       ],
-      "seconds": 9
+      "seconds": 7.1
     },
     {
       "key": "item-create-viewer",
@@ -5145,7 +5151,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Item: a viewer creates, replaces, restores and removes nothing"
       ],
-      "seconds": 21.2
+      "seconds": 19.9
     },
     {
       "key": "item-create-organization",
@@ -5162,7 +5168,7 @@
         "CatalogApi.api: a member of another organization is answered every command as for an import that does not exist, and nothing is committed",
         "Item: a member of another organization is answered as for an item that is not there, whatever they send"
       ],
-      "seconds": 20.9
+      "seconds": 18.6
     },
     {
       "key": "item-create-owner",
@@ -5176,7 +5182,7 @@
       "expect": "Rule",
       "trialRules": ["AnItemNeverChangesOrganization", "OnlyItsOwnOrganizationChangesIt"],
       "trialStories": [],
-      "seconds": 20.6
+      "seconds": 18.9
     },
     {
       "key": "item-create-stored",
@@ -5192,7 +5198,7 @@
       "trialStories": [
         "Item: a second create of a stored SKU records nothing and answers AlreadyThere, the same import's or another's"
       ],
-      "seconds": 22.7
+      "seconds": 19.7
     },
     {
       "key": "item-create-itemcreated-organizationid",
@@ -5220,7 +5226,7 @@
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it",
         "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
       ],
-      "seconds": 12.1
+      "seconds": 18.3
     },
     {
       "key": "item-create-itemcreated-createdby",
@@ -5256,7 +5262,7 @@
         "Item: the same SKU in another organization is another item",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 8.1
+      "seconds": 9.1
     },
     {
       "key": "item-create-itemcreated-createdon",
@@ -5271,7 +5277,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Item: a seeded create keeps the date its item was stored on, and the Items page shows it"],
-      "seconds": 6.9
+      "seconds": 8.5
     },
     {
       "key": "item-create-itemcreated-importid",
@@ -5307,7 +5313,7 @@
         "Item: the same SKU in another organization is another item",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 7.1
+      "seconds": 8.6
     },
     {
       "key": "item-create-itemcreated-confirm",
@@ -5343,7 +5349,7 @@
         "Item: the same SKU in another organization is another item",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 7.4
+      "seconds": 8.9
     },
     {
       "key": "item-create-itemcreated-row",
@@ -5379,7 +5385,7 @@
         "Item: the same SKU in another organization is another item",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 7
+      "seconds": 8.9
     },
     {
       "key": "item-create-itemcreated-part",
@@ -5415,7 +5421,7 @@
         "Item: the same SKU in another organization is another item",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 7.3
+      "seconds": 9.2
     },
     {
       "key": "item-create-itemcreated-fields",
@@ -5452,7 +5458,7 @@
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it",
         "CatalogApis.api: only a Prairie editor can change the stored bolt through the member API"
       ],
-      "seconds": 6.6
+      "seconds": 7
     },
     {
       "key": "item-create-itemcreated-version",
@@ -5490,7 +5496,7 @@
         "CatalogApi.api: an editor of Prairie is answered every case by the import's state, never as the sender",
         "CatalogApis.api: only a Prairie editor can change the stored bolt through the member API"
       ],
-      "seconds": 7.2
+      "seconds": 9.2
     },
     {
       "key": "item-create-nothing",
@@ -5527,7 +5533,7 @@
         "CatalogApi.api: an editor of Prairie is answered every case by the import's state, never as the sender",
         "CatalogApis.api: only a Prairie editor can change the stored bolt through the member API"
       ],
-      "seconds": 11.8
+      "seconds": 9.1
     },
     {
       "key": "item-replace-viewer",
@@ -5544,7 +5550,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Item: a viewer creates, replaces, restores and removes nothing"
       ],
-      "seconds": 20
+      "seconds": 22
     },
     {
       "key": "item-replace-organization",
@@ -5558,7 +5564,7 @@
       "expect": "Rule",
       "trialRules": ["AnItemIsOfTheOrganizationItsKeyNames"],
       "trialStories": [],
-      "seconds": 20.6
+      "seconds": 21.8
     },
     {
       "key": "item-replace-stored",
@@ -5575,7 +5581,7 @@
         "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one",
         "Item: an item that was never created, or that a take-back removed, is not edited"
       ],
-      "seconds": 9.9
+      "seconds": 10.3
     },
     {
       "key": "item-replace-owner",
@@ -5589,7 +5595,7 @@
       "expect": "Rule",
       "trialRules": ["AnItemIsOfTheOrganizationItsKeyNames", "OnlyItsOwnOrganizationChangesIt"],
       "trialStories": [],
-      "seconds": 20.5
+      "seconds": 22.6
     },
     {
       "key": "item-replace-version",
@@ -5605,7 +5611,7 @@
       "trialStories": [
         "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now"
       ],
-      "seconds": 21.3
+      "seconds": 22.6
     },
     {
       "key": "item-replace-changedsince-version",
@@ -5623,7 +5629,7 @@
         "Item: a replace whose plan saw another version is refused ChangedSince, naming the version there now",
         "Item: an edited item is kept by the take-back of the import that created it, and is not replaced on the old version"
       ],
-      "seconds": 10.2
+      "seconds": 10
     },
     {
       "key": "item-replace-itemreplaced-importid",
@@ -5645,7 +5651,7 @@
         "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 10
+      "seconds": 10.4
     },
     {
       "key": "item-replace-itemreplaced-confirm",
@@ -5667,7 +5673,7 @@
         "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 10
+      "seconds": 10.6
     },
     {
       "key": "item-replace-itemreplaced-fields",
@@ -5688,7 +5694,7 @@
         "Item: a restore of an item changed since its replace records nothing and answers Kept",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 20.6
+      "seconds": 21.8
     },
     {
       "key": "item-replace-itemreplaced-version",
@@ -5709,7 +5715,7 @@
         "Item: a restore of an item changed since its replace records nothing and answers Kept",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 20.1
+      "seconds": 21.7
     },
     {
       "key": "item-replace-itemreplaced-was",
@@ -5730,7 +5736,7 @@
         "Item: a restore of an item changed since its replace records nothing and answers Kept",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 21
+      "seconds": 21.3
     },
     {
       "key": "item-replace-itemreplaced-wasversion",
@@ -5751,7 +5757,7 @@
         "Item: a restore of an item changed since its replace records nothing and answers Kept",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 21.2
+      "seconds": 22.5
     },
     {
       "key": "item-replace-itemreplaced-by",
@@ -5773,7 +5779,7 @@
         "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 10.5
+      "seconds": 11
     },
     {
       "key": "item-replace-nothing",
@@ -5794,7 +5800,7 @@
         "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 10.2
+      "seconds": 9.7
     },
     {
       "key": "item-restore-viewer",
@@ -5811,7 +5817,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Item: a viewer creates, replaces, restores and removes nothing"
       ],
-      "seconds": 20.9
+      "seconds": 21.4
     },
     {
       "key": "item-restore-organization",
@@ -5825,7 +5831,7 @@
       "expect": "Rule",
       "trialRules": ["AnItemIsOfTheOrganizationItsKeyNames"],
       "trialStories": [],
-      "seconds": 19.6
+      "seconds": 22.6
     },
     {
       "key": "item-restore-stored",
@@ -5842,7 +5848,7 @@
         "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one",
         "Item: an item that was never created is not replaced, and its restore and its removal answer Kept"
       ],
-      "seconds": 19.8
+      "seconds": 21.9
     },
     {
       "key": "item-restore-owner",
@@ -5856,7 +5862,7 @@
       "expect": "Rule",
       "trialRules": ["AnItemIsOfTheOrganizationItsKeyNames", "OnlyItsOwnOrganizationChangesIt"],
       "trialStories": [],
-      "seconds": 21
+      "seconds": 22.3
     },
     {
       "key": "item-restore-version",
@@ -5870,7 +5876,7 @@
       "expect": "Rule",
       "trialRules": ["ARestoreIsOnlyOfAnUnchangedItemAndExact"],
       "trialStories": ["Item: a restore of an item changed since its replace records nothing and answers Kept"],
-      "seconds": 21.3
+      "seconds": 22.8
     },
     {
       "key": "item-restore-itemrestored-importid",
@@ -5889,7 +5895,7 @@
         "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 8.8
+      "seconds": 9.3
     },
     {
       "key": "item-restore-itemrestored-fields",
@@ -5907,7 +5913,7 @@
         "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 21.6
+      "seconds": 22.7
     },
     {
       "key": "item-restore-itemrestored-version",
@@ -5925,7 +5931,7 @@
         "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it"
       ],
-      "seconds": 19.9
+      "seconds": 21.5
     },
     {
       "key": "item-restore-nothing",
@@ -5944,7 +5950,7 @@
         "Item: two replaces are taken back in turn, the latest first, each putting back the record and version before it",
         "CatalogApi.api: an editor of Prairie is answered every case by the import's state, never as the sender"
       ],
-      "seconds": 7.4
+      "seconds": 8
     },
     {
       "key": "item-remove-viewer",
@@ -5961,7 +5967,7 @@
         "CatalogApi.api: a viewer is refused every command NotPermitted, naming the editor role, and nothing is committed",
         "Item: a viewer creates, replaces, restores and removes nothing"
       ],
-      "seconds": 20.9
+      "seconds": 21.7
     },
     {
       "key": "item-remove-organization",
@@ -5975,7 +5981,7 @@
       "expect": "Rule",
       "trialRules": ["AnItemIsOfTheOrganizationItsKeyNames"],
       "trialStories": [],
-      "seconds": 20.2
+      "seconds": 22.1
     },
     {
       "key": "item-remove-stored",
@@ -5992,7 +5998,7 @@
         "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one",
         "Item: an item that was never created is not replaced, and its restore and its removal answer Kept"
       ],
-      "seconds": 20.3
+      "seconds": 21.7
     },
     {
       "key": "item-remove-owner",
@@ -6006,7 +6012,7 @@
       "expect": "Rule",
       "trialRules": ["AnItemIsOfTheOrganizationItsKeyNames", "OnlyItsOwnOrganizationChangesIt"],
       "trialStories": [],
-      "seconds": 19.6
+      "seconds": 21.9
     },
     {
       "key": "item-remove-version",
@@ -6023,7 +6029,7 @@
         "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it",
         "Item: a removed item comes back only by a new create, and a late removal naming the old version keeps the new one"
       ],
-      "seconds": 21.3
+      "seconds": 22.2
     },
     {
       "key": "item-remove-itemremoved-importid",
@@ -6042,7 +6048,7 @@
         "Item: an item that was never created, or that a take-back removed, is not edited",
         "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it"
       ],
-      "seconds": 10.5
+      "seconds": 10.8
     },
     {
       "key": "item-edit-version",
@@ -6056,7 +6062,7 @@
       "expect": "Rule",
       "trialRules": [],
       "trialStories": [],
-      "seconds": 22.1
+      "seconds": 24.3
     },
     {
       "key": "item-edit-no-op",
@@ -6070,7 +6076,7 @@
       "expect": "Rule",
       "trialRules": [],
       "trialStories": [],
-      "seconds": 18.9
+      "seconds": 20.1
     },
     {
       "key": "item-edit-unwritable",
@@ -6084,7 +6090,7 @@
       "expect": "Rule",
       "trialRules": [],
       "trialStories": [],
-      "seconds": 17.9
+      "seconds": 19.3
     },
     {
       "key": "item-edit-itemedited-fields",
@@ -6105,7 +6111,7 @@
         "Item: an edit returns a fresh non-import version and a no-op keeps it",
         "Item: an edited item is kept by the take-back of the import that created it, and is not replaced on the old version"
       ],
-      "seconds": 9
+      "seconds": 10.4
     },
     {
       "key": "item-edit-itemedited-aisle",
@@ -6126,7 +6132,7 @@
         "Item: an edit returns a fresh non-import version and a no-op keeps it",
         "Item: an edited item is kept by the take-back of the import that created it, and is not replaced on the old version"
       ],
-      "seconds": 9
+      "seconds": 8.9
     },
     {
       "key": "item-edit-itemedited-by",
@@ -6143,7 +6149,7 @@
         "Item: an edit made on a version someone has changed since is refused ItemChanged, carrying the item as it is",
         "Item: an edit on the version the person saw changes the record, the aisle label and the version, and says who"
       ],
-      "seconds": 9
+      "seconds": 10.5
     },
     {
       "key": "item-edit-itemedited-audit",
@@ -6164,7 +6170,7 @@
         "Item: an edit returns a fresh non-import version and a no-op keeps it",
         "Item: an edited item is kept by the take-back of the import that created it, and is not replaced on the old version"
       ],
-      "seconds": 10
+      "seconds": 10.4
     },
     {
       "key": "item-edit-keeps-predecessor",
@@ -6185,7 +6191,7 @@
         "Item: an edit returns a fresh non-import version and a no-op keeps it",
         "Item: an edited item is kept by the take-back of the import that created it, and is not replaced on the old version"
       ],
-      "seconds": 9.6
+      "seconds": 10.1
     },
     {
       "key": "item-remove-nothing",
@@ -6203,7 +6209,7 @@
         "Item: an item that was never created, or that a take-back removed, is not edited",
         "Item: created, replaced by a second import, the second taken back: the item is the first import's again, and the first can still remove it"
       ],
-      "seconds": 9.8
+      "seconds": 10
     },
     {
       "key": "markback-superseded",
@@ -6217,7 +6223,7 @@
       "expect": "Rule",
       "trialRules": ["AWalkIsRecordedOnceForTheLastTakeBack"],
       "trialStories": [],
-      "seconds": 13.6
+      "seconds": 12.6
     },
     {
       "key": "markback-repeat",
@@ -6245,7 +6251,7 @@
       "expect": "Rule",
       "trialRules": ["NoMoreInForceThanRows"],
       "trialStories": [],
-      "seconds": 12.3
+      "seconds": 11.7
     },
     {
       "key": "markback-nothing",
@@ -6272,7 +6278,7 @@
         "Review: the walk of the last take-back is recorded once with what it did; a repeat and an unknown take-back record nothing",
         "CatalogApis.api: the walk of the last take-back is recorded once; a repeat, an unknown take-back and a superseded one record nothing"
       ],
-      "seconds": 9
+      "seconds": 9.6
     },
     {
       "key": "markback-f-takeback",
@@ -6286,7 +6292,7 @@
       "expect": "Rule",
       "trialRules": ["AWalkIsRecordedOnceForTheLastTakeBack"],
       "trialStories": [],
-      "seconds": 13.4
+      "seconds": 13
     },
     {
       "key": "markback-f-removed",
@@ -6300,7 +6306,7 @@
       "expect": "Rule",
       "trialRules": ["AWalkSaysWhatItDid"],
       "trialStories": [],
-      "seconds": 13.4
+      "seconds": 13.8
     },
     {
       "key": "markback-f-restored",
@@ -6314,7 +6320,7 @@
       "expect": "Rule",
       "trialRules": ["AWalkSaysWhatItDid"],
       "trialStories": [],
-      "seconds": 13
+      "seconds": 12.9
     },
     {
       "key": "markback-f-kept",
@@ -6328,7 +6334,7 @@
       "expect": "Rule",
       "trialRules": ["NoMoreInForceThanRows", "AWalkSaysWhatItDid"],
       "trialStories": [],
-      "seconds": 11.8
+      "seconds": 19.4
     },
     {
       "key": "markback-f-keptreplaced",
@@ -6342,7 +6348,7 @@
       "expect": "Rule",
       "trialRules": ["AWalkSaysWhatItDid"],
       "trialStories": [],
-      "seconds": 13.1
+      "seconds": 18.9
     },
     {
       "key": "markback-f-keptrows",
@@ -6358,7 +6364,7 @@
       "trialStories": [
         "Review: the walk of the last take-back is recorded once with what it did; a repeat and an unknown take-back record nothing"
       ],
-      "seconds": 8.8
+      "seconds": 8.5
     },
     {
       "key": "markback-f-by",
@@ -6372,7 +6378,7 @@
       "expect": "Rule",
       "trialRules": ["EveryEventSaysWhose"],
       "trialStories": [],
-      "seconds": 12.5
+      "seconds": 18.4
     },
     {
       "key": "itemstakenback-state-walked",
@@ -6392,7 +6398,7 @@
         "Review: the walk of the last take-back is recorded once with what it did; a repeat and an unknown take-back record nothing",
         "CatalogApis.api: the walk of the last take-back is recorded once; a repeat, an unknown take-back and a superseded one record nothing"
       ],
-      "seconds": 9
+      "seconds": 14.2
     },
     {
       "key": "itemstakenback-state-inforce",
@@ -6406,7 +6412,7 @@
       "expect": "Rule",
       "trialRules": ["WhatIsInForceThenIsWhatWasKept"],
       "trialStories": [],
-      "seconds": 12.6
+      "seconds": 18.9
     },
     {
       "key": "takeback-f-since",
@@ -6422,7 +6428,7 @@
       "trialStories": [
         "Review: a take-back, a reopen and a remove each name the last change, so a press on an old screen is refused"
       ],
-      "seconds": 8.8
+      "seconds": 10.6
     },
     {
       "key": "takentback-state-tookback",
@@ -6445,7 +6451,7 @@
         "Review: the walk of the last take-back is recorded once with what it did; a repeat and an unknown take-back record nothing",
         "CatalogApis.api: the walk of the last take-back is recorded once; a repeat, an unknown take-back and a superseded one record nothing"
       ],
-      "seconds": 9
+      "seconds": 11
     },
     {
       "key": "begin-viewer",
@@ -6463,7 +6469,7 @@
         "CatalogApis.api: an upload's begin and cancel are refused to nobody signed in, a viewer and anyone but its starter",
         "Upload: a viewer may not begin an upload; an editor begins it, once, in their own organization and name"
       ],
-      "seconds": 7
+      "seconds": 8.1
     },
     {
       "key": "begin-already",
@@ -6482,7 +6488,8 @@
         "Upload: a viewer may not begin an upload; an editor begins it, once, in their own organization and name",
         "Upload: an unfinished upload ends 60 minutes after it began, and not a millisecond earlier",
         "Upload: only its starter cancels an upload, once: a viewer, another member and another organization are refused"
-      ]
+      ],
+      "seconds": 3.8
     },
     {
       "key": "begin-nothing",
@@ -6521,7 +6528,7 @@
         "Upload: an upload finished at minute 59 is left as it ended when its deadline comes",
         "Upload: the deadline's policy run twice for one beginning arms one deadline, which one cancelling ends"
       ],
-      "seconds": 7.3
+      "seconds": 9.2
     },
     {
       "key": "begin-f-organizationId",
@@ -6560,7 +6567,7 @@
         "Upload: an upload finished at minute 59 is left as it ended when its deadline comes",
         "Upload: the deadline's policy run twice for one beginning arms one deadline, which one cancelling ends"
       ],
-      "seconds": 6.9
+      "seconds": 7.6
     },
     {
       "key": "begin-f-by",
@@ -6599,7 +6606,7 @@
         "Upload: an upload finished at minute 59 is left as it ended when its deadline comes",
         "Upload: the deadline's policy run twice for one beginning arms one deadline, which one cancelling ends"
       ],
-      "seconds": 6.9
+      "seconds": 7.5
     },
     {
       "key": "begin-f-rows",
@@ -6621,7 +6628,7 @@
         "Upload: an upload finished at minute 59 is left as it ended when its deadline comes",
         "Upload: the deadline's policy run twice for one beginning arms one deadline, which one cancelling ends"
       ],
-      "seconds": 6.5
+      "seconds": 5.9
     },
     {
       "key": "begin-f-pieces",
@@ -6643,7 +6650,7 @@
         "Upload: an upload finished at minute 59 is left as it ended when its deadline comes",
         "Upload: the deadline's policy run twice for one beginning arms one deadline, which one cancelling ends"
       ],
-      "seconds": 7.1
+      "seconds": 7.8
     },
     {
       "key": "discard-viewer",
@@ -6661,7 +6668,7 @@
         "CatalogApis.api: an upload's begin and cancel are refused to nobody signed in, a viewer and anyone but its starter",
         "Upload: only its starter cancels an upload, once: a viewer, another member and another organization are refused"
       ],
-      "seconds": 7.2
+      "seconds": 8.5
     },
     {
       "key": "discard-uploading",
@@ -6680,7 +6687,7 @@
         "Upload: an unfinished upload ends 60 minutes after it began, and not a millisecond earlier",
         "Upload: only its starter cancels an upload, once: a viewer, another member and another organization are refused"
       ],
-      "seconds": 6.9
+      "seconds": 8.3
     },
     {
       "key": "discard-by",
@@ -6695,7 +6702,8 @@
       "trialRules": ["OnlyItsStarterFinishesOrDiscardsIt"],
       "trialStories": [
         "Upload: only its starter cancels an upload, once: a viewer, another member and another organization are refused"
-      ]
+      ],
+      "seconds": 3.4
     },
     {
       "key": "discard-nothing",
@@ -6713,7 +6721,7 @@
         "Upload: an upload cancelled at minute 59 is left as it ended when its deadline comes",
         "Upload: only its starter cancels an upload, once: a viewer, another member and another organization are refused"
       ],
-      "seconds": 6.9
+      "seconds": 7.9
     },
     {
       "key": "discard-f-by",
@@ -6730,7 +6738,7 @@
         "Upload: an upload cancelled at minute 59 is left as it ended when its deadline comes",
         "Upload: only its starter cancels an upload, once: a viewer, another member and another organization are refused"
       ],
-      "seconds": 6.4
+      "seconds": 5
     },
     {
       "key": "expire-uploading",
@@ -6748,7 +6756,7 @@
         "Upload: an upload finished at minute 59 is left as it ended when its deadline comes",
         "Upload: the deadline's command records nothing on an upload nobody began, a finished one or a cancelled one"
       ],
-      "seconds": 7
+      "seconds": 6.9
     },
     {
       "key": "expire-nothing",
@@ -6766,7 +6774,7 @@
         "Upload: an unfinished upload ends 60 minutes after it began, and not a millisecond earlier",
         "Upload: the deadline's command asks for no one: sent with nobody acting, it ends an upload on its way"
       ],
-      "seconds": 7.2
+      "seconds": 8.4
     },
     {
       "key": "expire-f-organizationId",
@@ -6783,7 +6791,7 @@
         "Upload: an unfinished upload ends 60 minutes after it began, and not a millisecond earlier",
         "Upload: the deadline's command asks for no one: sent with nobody acting, it ends an upload on its way"
       ],
-      "seconds": 6.9
+      "seconds": 6.6
     },
     {
       "key": "stage-notuploading",
@@ -6803,7 +6811,8 @@
       "trialStories": [
         "Upload: an unfinished upload ends 60 minutes after it began, and not a millisecond earlier",
         "Upload: only its starter cancels an upload, once: a viewer, another member and another organization are refused"
-      ]
+      ],
+      "seconds": 6.7
     },
     {
       "key": "stage-upload-by",
@@ -6818,7 +6827,8 @@
       "trialRules": ["OnlyItsStarterStagesAnUpload", "Upload.OnlyItsStarterFinishesOrDiscardsIt"],
       "trialStories": [
         "Upload: a staging with no upload on its way for its sender records nothing on the upload or the import"
-      ]
+      ],
+      "seconds": 6.4
     },
     {
       "key": "stage-f-finished-by",
@@ -6841,7 +6851,8 @@
         "SuggestionDeadline: stops taking calls once the day is used up and keeps the remaining fixes",
         "SuggestionDeadline: stores a distinct probability for each model fix and keeps the guard's confidence",
         "SuggestionDeadline: takes no scoring calls and keeps every model fix when the scorer has no key"
-      ]
+      ],
+      "seconds": 8.5
     },
     {
       "key": "stage-only-finished",
@@ -6875,7 +6886,8 @@
         "SuggestionDeadline: stops taking calls once the day is used up and keeps the remaining fixes",
         "SuggestionDeadline: stores a distinct probability for each model fix and keeps the guard's confidence",
         "SuggestionDeadline: takes no scoring calls and keeps every model fix when the scorer has no key"
-      ]
+      ],
+      "seconds": 5.9
     },
     {
       "key": "stage-only-staged",
@@ -6900,7 +6912,8 @@
         "SuggestionDeadline: stops taking calls once the day is used up and keeps the remaining fixes",
         "SuggestionDeadline: stores a distinct probability for each model fix and keeps the guard's confidence",
         "SuggestionDeadline: takes no scoring calls and keeps every model fix when the scorer has no key"
-      ]
+      ],
+      "seconds": 6.3
     },
     {
       "key": "deadline-none",
@@ -6916,7 +6929,7 @@
         "Upload: an unfinished upload ends 60 minutes after it began, and not a millisecond earlier",
         "Upload: the deadline's policy run twice for one beginning arms one deadline, which one cancelling ends"
       ],
-      "seconds": 8.6
+      "seconds": 7.5
     },
     {
       "key": "deadline-unnamed",
@@ -6931,7 +6944,7 @@
       "trialStories": [
         "Upload: the deadline's policy run twice for one beginning arms one deadline, which one cancelling ends"
       ],
-      "seconds": 9.1
+      "seconds": 7.8
     },
     {
       "key": "actor-pass-ended",
@@ -6956,7 +6969,7 @@
         "SuggestionDeadline: stores a distinct probability for each model fix and keeps the guard's confidence",
         "SuggestionDeadline: takes no scoring calls and keeps every model fix when the scorer has no key"
       ],
-      "seconds": 12.5
+      "seconds": 11.1
     },
     {
       "key": "actor-deadline-armed",
@@ -6973,7 +6986,7 @@
         "SuggestionDeadline: a pass that never reports is ended ten minutes after its press, and not a millisecond earlier; the next press is taken, and a late report records nothing",
         "SuggestionDeadline: a pass that reports first is left as it ended when its deadline comes"
       ],
-      "seconds": 8.2
+      "seconds": 6.4
     },
     {
       "key": "suggest-asks-with-no-model",
@@ -6988,7 +7001,7 @@
       "trialStories": [
         "SuggestionDeadline: a pass that never reports is ended ten minutes after its press, and not a millisecond earlier; the next press is taken, and a late report records nothing"
       ],
-      "seconds": 7.5
+      "seconds": 5.2
     }
   ]
 }
