@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:30961fbf45e9a0df8a9d06a2d5e36f14c2f99299fcc3d4319377bf3ba7ebfc23",
+  "review_key": "similar-code:review:v1:f11bd5dc2bac619b7c193a3a3a08c7a42fc35b99ca89790c6aa2ce3dbf98eff6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "draftHeldByModelAlone judges an import by importedAt and by importBatch holding none of its confirms. notRefused judges one press by activity holding no failure line of it. Different subjects, tables and keys; pressHeldByModelAlone uses both together."
+}

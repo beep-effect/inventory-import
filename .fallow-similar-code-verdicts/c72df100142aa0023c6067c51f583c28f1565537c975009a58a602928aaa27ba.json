@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c72df100142aa0023c6067c51f583c28f1565537c975009a58a602928aaa27ba",
+  "review_key": "similar-code:review:v1:5e0e046497dce7e555032ee7e6809688649f11325b9d8c7ef7728dda8a4c0602",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are parts of the import store built once from its kit. readsOf (internal/importReads.ts) defines the shared reads from the kit alone: drafts, decisions, changed values, chunks, outcomes, items, batches and uploads. columnsOf (internal/importColumns.ts) takes two of those reads, findCreatedRows and findStored, makes the members createdRows and storedAmong of them with their spans and storage refusals, decodes a draft's chosen columns, and counts what rules fixed in the confirm in force. No statement is in both: one feeds the other."
+}

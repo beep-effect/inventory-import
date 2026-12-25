@@ -2,10 +2,10 @@
  * The organization's confirmed imports (`PastImports`) and the values its imports wrote (`ImportChanges`), asked of
  * the catalog's model as a member, on the real handlers and a fresh D1: each answers what today's tables hold for the
  * asker's organization and none of the other's (each organization confirms an import of its own), the values newest
- * first. After a take-back the import is still
- * listed, its items counted as stored now, and a value whose item went with the take-back reads taken back while one
- * whose item was kept, because someone changed it since, reads not. The one thing not to break: a member reads only
- * their own organization's lines.
+ * first. After a take-back the import is still listed, its items counted as stored now, and a value whose item went with
+ * the take-back reads taken back while one whose item was kept, because someone changed it since, reads not. Both lists
+ * read the same once today's tables hold nothing of the imports the model has, and an import the model has no record of
+ * keeps its lines. The one thing not to break: a member reads only their own organization's lines.
  *
  * @packageDocumentation
  */
@@ -21,11 +21,13 @@ import * as MutableRef from "effect/MutableRef"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
+import * as TestClock from "effect/testing/TestClock"
 
 import type * as Query from "@alchemy.run/domain/Query"
 
@@ -34,6 +36,7 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type { ImportView, PastImportList } from "@inventory/catalog-contract/Import/Import.read"
 import type { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
+import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
@@ -42,16 +45,19 @@ import type { ModelsShape } from "../../src/server/Models.service.ts"
 import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { ModelsInMemory, as, testAppOn } from "./support/app.ts"
+import { confirmedBeforeTheModel } from "./support/confirmedBefore.ts"
 import { stage } from "./support/files.ts"
+import { marcus as marcusMember } from "./support/members.ts"
 import { itemsTakenBack, resultWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { editAsMarcus, itemsAs } from "./support/stored.ts"
-import { upload } from "./support/upload.ts"
+import { stagedBeforeTheModel, upload } from "./support/upload.ts"
 
 /** What the test may fail with: the client's calls, the staging of the file and the SQL it reads. */
 type Failure =
   | Effect.Error<ReturnType<typeof stage>>
   | Effect.Error<ReturnType<typeof upload>>
+  | Effect.Error<ReturnType<typeof stagedBeforeTheModel>>
   | Effect.Error<ReturnType<TestClient["imports"]["commit"]>>
   | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
   | Effect.Error<ReturnType<TestClient["imports"]["takeBack"]>>
@@ -216,6 +222,93 @@ layer(ListsApp)("the confirmed imports and the values imports wrote, asked of th
       // Still listed, taken back, with its items counted as stored now: the one kept.
       const listedAfter = yield* Effect.fromOption(A.findFirst(after.past.imports, (line) => line.id === staged.id))
       expect([listedAfter.status, listedAfter.items]).toEqual(["TakenBack", view.takeBack.changedCount])
+    })
+  )
+})
+
+/** How many confirms the model's own tables have counted, and how many take-backs. */
+const modelCounted = Effect.fn("test.modelCounted")(function* (): Effect.fn.Return<
+  { readonly confirms: number; readonly takeBacks: number },
+  SqlError.SqlError | S.SchemaError | Cause.NoSuchElementError,
+  SqlClient.SqlClient
+> {
+  const sql = yield* SqlClient.SqlClient
+  return yield* SqlSchema.findOne({
+    Request: S.Void,
+    Result: S.Struct({ confirms: S.Int, takeBacks: S.Int }),
+    execute: () => sql`SELECT count(notImported) AS confirms, count(removed) AS takeBacks FROM importBatchRow`
+  })(undefined)
+})
+
+/** The messy sample under SKUs of its own, for an import confirmed before the model ran. */
+const messyBefore = Str.replaceAll(/\b([A-Z])([A-Z]{2})-(\d{4})\b/g, "$2$1-$3")(messy)
+
+/**
+ * Leaves in today's tables only the confirms the model has no record of. An item names its confirm's row, so the rows
+ * are left out of a copy of the table that takes its place, with every item as it is.
+ */
+const emptiedOfModelled = Effect.fn("test.emptiedOfModelled")(function* (): Effect.fn.Return<
+  void,
+  SqlError.SqlError,
+  SqlClient.SqlClient
+> {
+  const sql = yield* SqlClient.SqlClient
+  yield* sql`DELETE FROM importReplaced WHERE batchId IN (SELECT id FROM importBatchRow)`
+  yield* sql`DELETE FROM importChange WHERE batchId IN (SELECT id FROM importBatchRow)`
+  yield* sql`DELETE FROM importOutcome WHERE importId IN (SELECT importId FROM importBatchRow)`
+  yield* sql`ALTER TABLE importBatch RENAME TO importBatchBefore`
+  yield* sql`CREATE TABLE importBatch AS SELECT * FROM importBatchBefore
+    WHERE id NOT IN (SELECT id FROM importBatchRow)`
+})
+
+layer(ListsApp)("the same two lists once today's tables hold nothing of the imports the model has", (it) => {
+  it.effect(
+    "read as they did, for an import in force, for one taken back in part and for one the model never held",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Failure,
+      // literal-case: HttpApi group names.
+      TestApiNeeds<"imports"> | Models | SqlClient.SqlClient | ImportStore
+    > {
+      const client = yield* HttpApiTest.groups(Api, ["imports"])
+      const acting = as("mem_marcus")
+      // Marcus's organization holds an import D1 alone confirmed and one taken back but for an edited item.
+      const oldTable = yield* stage(new File([messyBefore], "before_the_model.csv"))
+      const old = yield* stagedBeforeTheModel({ client, table: oldTable, member: marcusMember }).pipe(acting)
+      yield* confirmedBeforeTheModel({ id: old, member: marcusMember })
+      // A moment of its own, so the two imports' values have one order.
+      yield* TestClock.adjust("1 second")
+      const { staged } = yield* confirmedAs({ client, memberId: "mem_marcus" })
+      const written = yield* listsAs({ memberId: "mem_marcus", atLeast: [] })
+      const changed = yield* Effect.fromOption(A.findFirst(written.changes, (record) => record.importId === staged.id))
+      const storedItems = yield* itemsAs("mem_marcus")
+      const item = yield* Effect.fromOption(A.findFirst(storedItems, (one) => one.sku === changed.sku))
+      yield* editAsMarcus(ItemEdit.make(Struct.assign(item, { name: `${item.name}, edited` })))
+      const view = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(acting)
+      yield* client.imports.takeBack({ params: { id: staged.id }, payload: takeBackOf(view) }).pipe(acting)
+      yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
+      // Tom's holds one in force.
+      yield* confirmedAs({ client, memberId: "mem_tom" })
+      const counted = yield* Effect.andThen(TestClock.adjust("25 millis"), modelCounted()).pipe(
+        Effect.repeat({ until: ({ confirms, takeBacks }) => confirms === 2 && takeBacks === 1, times: 2000 })
+      )
+      expect(counted).toEqual({ confirms: 2, takeBacks: 1 })
+
+      const marcusBefore = yield* listsAs({ memberId: "mem_marcus", atLeast: [] })
+      const tomBefore = yield* listsAs({ memberId: "mem_tom", atLeast: [] })
+      const oldBefore = A.filter(marcusBefore.changes, (record) => record.importId === old)
+      assertTrue(A.isReadonlyArrayNonEmpty(oldBefore), "the import D1 alone holds must have changed values")
+      const modelled = A.filter(marcusBefore.changes, (record) => record.importId === staged.id)
+      expect(A.dedupe(A.map(modelled, (record) => record.takenBack)).length).toBe(2)
+      expect([marcusBefore.past.imports.length, tomBefore.past.imports.length]).toEqual([2, 1])
+
+      yield* emptiedOfModelled()
+      const inToday = yield* changesStored("org_prairie")
+      expect(A.dedupe(A.map(inToday, (line) => line.importId))).toEqual([old])
+      const marcusAfter = yield* listsAs({ memberId: "mem_marcus", atLeast: [] })
+      const tomAfter = yield* listsAs({ memberId: "mem_tom", atLeast: [] })
+      expect(marcusAfter).toEqual(marcusBefore)
+      expect(tomAfter).toEqual(tomBefore)
     })
   )
 })

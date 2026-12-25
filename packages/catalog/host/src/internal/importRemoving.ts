@@ -36,6 +36,7 @@ import { item } from "../Item.table.ts"
 import { actingOperatorName, activityColumns } from "./auditLine.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import { Acting } from "./importRows.ts"
+import type { PreservedLines } from "./preserveConfirmLines.ts"
 import { preserveConfirmLines } from "./preserveConfirmLines.ts"
 import { storageRefused } from "./storage.ts"
 
@@ -125,7 +126,7 @@ export const removingOf = Effect.fnUntraced(function* (
           .delete(from)
           .where(and(eq(from.organizationId, r.org), eq(from.importId, r.id), removable({ db, org: r.org, id: r.id })))
     })
-  const preserveLines = (source: "Model" | "Batch" | "TakeBack") =>
+  const preserveLines = (source: PreservedLines) =>
     Drizzle.statement({
       Request: Scope,
       Result: NoRows,
@@ -135,6 +136,7 @@ export const removingOf = Effect.fnUntraced(function* (
   const preserveModelLines = yield* preserveLines("Model")
   const preserveTakeBacks = yield* preserveLines("TakeBack")
   const preserveBatchLines = yield* preserveLines("Batch")
+  const preserveModelAlone = yield* preserveLines("ModelAlone")
   const removeChildren = yield* Effect.forEach(children, removeFrom, { concurrency: 1 })
   const removeDraft = yield* Drizzle.statement({
     Request: Scope,
@@ -177,6 +179,7 @@ export const removingOf = Effect.fnUntraced(function* (
           preserveModelLines(scope),
           preserveBatchLines(scope),
           preserveTakeBacks(scope),
+          preserveModelAlone(scope),
           ...A.map(removeChildren, (removeChild) => removeChild(scope)),
           removeDraft(scope)
         ])

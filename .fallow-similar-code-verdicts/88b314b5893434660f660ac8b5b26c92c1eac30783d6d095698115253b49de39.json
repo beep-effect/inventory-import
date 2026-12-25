@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:88b314b5893434660f660ac8b5b26c92c1eac30783d6d095698115253b49de39",
+  "review_key": "similar-code:review:v1:589807e22a2314822b2f7149d91a21767085ce299d06156420e6c3b8ee37acd6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "draftHeldByModelAlone judges an import: its draft was confirmed and importBatch holds none of its confirms. pressHeldByModelAlone judges one confirm: it belongs to that draft, has its counts and was not refused, and it calls draftHeldByModelAlone for the rest. The shared rule is already in one place."
+}

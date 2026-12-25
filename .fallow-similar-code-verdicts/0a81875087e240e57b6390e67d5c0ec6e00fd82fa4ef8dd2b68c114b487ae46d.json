@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a81875087e240e57b6390e67d5c0ec6e00fd82fa4ef8dd2b68c114b487ae46d",
+  "review_key": "similar-code:review:v1:b39dc66a86db0bf1a48c98ef8a34c3b6b5495987863fe79301d42e69ea2fb3fc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "noExistingConfirmLine (internal/preserveConfirmLines.ts) asks whether the trail already keeps a press's success line: a row of activity named by pressId with an Imported action. notRefused (internal/modelAlone.ts) asks whether the person was told the press failed: a row whose own id is the press's, with a ConfirmFailed action. Opposite facts, found by different columns and actions; one helper would take both as arguments and hold no rule."
+}

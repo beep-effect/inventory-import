@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ac5720871e1f8d2dc18a7dc3ef0c66433d5210412c7bdb5c7867cc52d858a461",
+  "review_key": "similar-code:review:v1:d2734f6a8374c33b9855ed92d9e71126ed6bec7f0572207bd6023921cd480c8e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "preserveConfirmLines writes the kept lines of an import today's tables hold, one pass each from importBatch and the projected line, with made-up ids and summed counts where the line is still pending. preserveModelAlone is the pass it calls for an import those tables no longer hold: it copies importLineRow as written, confirms and take-backs together. Caller and branch, with different sources and columns."
+}

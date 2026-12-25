@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:139ff7d1a0b1577eb96f62784b88e48f328a5c541faa29850f3ccdbdd6bd5716",
+  "review_key": "similar-code:review:v1:4f531306d4bd94e04e1b5ed00d8c9ad22019fdb428c069607b212eb3d1ed6f8d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "notRefused (internal/modelAlone.ts) is true unless a failure line of the press is in activity. settledNeitherWay (CutOffConfirms.adapter.ts) is true while today's tables hold neither the press's importBatch row nor any activity row by its id, whatever its action. The first reads imports importBatch no longer holds, the second finds presses still to finish, so neither can stand for the other."
+}

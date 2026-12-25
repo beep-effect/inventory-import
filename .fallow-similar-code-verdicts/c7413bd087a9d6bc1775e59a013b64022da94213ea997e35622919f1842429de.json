@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c7413bd087a9d6bc1775e59a013b64022da94213ea997e35622919f1842429de",
+  "review_key": "similar-code:review:v1:ce49948e6291f05220ac55e2e80165c4db11a5a9ef72d010b2e15162f9941c6f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both ask whether activity already keeps a line of the press. noExistingConfirmLine looks for the confirm's: its pressId is the press's id and nothing else names it. noLineOfTakeBack looks for the take-back's: its pressId is the takeBackId, or for an older line with no pressId the member and the moment match. Confirms have no such fallback, so one predicate would need both rules inside it."
+}

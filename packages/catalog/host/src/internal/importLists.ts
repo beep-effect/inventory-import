@@ -17,7 +17,7 @@ import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import type { SQL } from "drizzle-orm"
-import { and, desc, eq, exists, inArray, not, sql } from "drizzle-orm"
+import { and, desc, eq, exists, inArray, isNotNull, not, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
 
 import type { Pending } from "@beep/d1/D1"
@@ -40,6 +40,7 @@ import type { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { importBatch } from "../ImportBatch.table.ts"
+import { importBatchRow } from "../ImportBatchRow.table.ts"
 import { importDraft } from "../ImportDraft.table.ts"
 import { importOutcome } from "../ImportOutcome.table.ts"
 import { importSuggestion } from "../ImportSuggestion.table.ts"
@@ -50,6 +51,8 @@ import type { ImportStoreKit } from "./importKit.ts"
 import { ItemsGuard, ListName, Scope, listCodecs } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
 import { Acting } from "./importRows.ts"
+import type { Selects } from "./modelAlone.ts"
+import { lastPressOfModel, pressHeldByModelAlone } from "./modelAlone.ts"
 import { storageRefused } from "./storage.ts"
 import { wholeSuggestionWhere } from "./suggestionRows.ts"
 
@@ -451,19 +454,35 @@ export const listsOf = Effect.fnUntraced(function* (
       S.Opaque<PastImport>()(PastImport.annotateKey({ description: "One confirmed import read from the database" }))
     )
   )
+  // The last confirm of each import: the one confirmed last, the later written of two at the same moment.
+  const last = alias(importBatch, "x")
+  const lastBatch = (db: Selects) =>
+    and(
+      eq(importBatch.organizationId, importDraft.organizationId),
+      eq(importBatch.importId, importDraft.id),
+      sql`${importBatch}.rowid = ${db
+        .select({ at: sql`${last}.rowid` })
+        .from(last)
+        .where(and(eq(last.organizationId, importDraft.organizationId), eq(last.importId, importDraft.id)))
+        .orderBy(desc(last.confirmedAt), sql`${last}.rowid DESC`)
+        .limit(1)}`
+    )
+  // A draft of the organization with a last confirm: today's, or the model's where today's tables hold none.
+  const confirmedIn = (org: string) =>
+    and(eq(importDraft.organizationId, org), or(isNotNull(importBatch.id), isNotNull(importBatchRow.id)))
   const countPast = SqlSchema.findOne({
     Request: OrganizationId,
     Result: S.Struct({ n: S.Int }),
     execute: (org) =>
       query((db) =>
         db
-          .select({ n: sql`COUNT(DISTINCT ${importBatch.importId})` })
-          .from(importBatch)
-          .where(eq(importBatch.organizationId, org))
+          .select({ n: sql`COUNT(*)` })
+          .from(importDraft)
+          .leftJoin(importBatch, lastBatch(db))
+          .leftJoin(importBatchRow, and(pressHeldByModelAlone(db), lastPressOfModel(db)))
+          .where(confirmedIn(org))
       )
   })
-  // The last confirm of each import: the one confirmed last, the later written of two at the same moment.
-  const last = alias(importBatch, "x")
   const listPast = Effect.fn("Imports.listPast")(
     function* ({
       organizationId,
@@ -480,9 +499,12 @@ export const listsOf = Effect.fnUntraced(function* (
             fileName: importDraft.fileName,
             rowCount: importDraft.rowCount,
             status: importDraft.status,
-            confirmedByName: importBatch.confirmedByName,
-            confirmedAt: importBatch.confirmedAt,
-            notImported: importBatch.notImported,
+            // The draft keeps the name and the moment of the confirm that was committed, written at the press.
+            confirmedByName: sql`coalesce(${importBatch.confirmedByName}, ${importDraft.importedBy})`.as(
+              "confirmedByName"
+            ),
+            confirmedAt: sql`coalesce(${importBatch.confirmedAt}, ${importDraft.importedAt})`.as("confirmedAt"),
+            notImported: sql`coalesce(${importBatch.notImported}, ${importBatchRow.notImported})`.as("notImported"),
             items: sql`${db
               .select({ n: sql`COUNT(*)` })
               .from(item)
@@ -491,22 +513,13 @@ export const listsOf = Effect.fnUntraced(function* (
             )
           })
           .from(importDraft)
-          .innerJoin(
-            importBatch,
-            and(eq(importBatch.organizationId, importDraft.organizationId), eq(importBatch.importId, importDraft.id))
+          .leftJoin(importBatch, lastBatch(db))
+          .leftJoin(importBatchRow, and(pressHeldByModelAlone(db), lastPressOfModel(db)))
+          .where(confirmedIn(organizationId))
+          .orderBy(
+            sql`coalesce(${importBatch.confirmedAt}, ${importDraft.importedAt}) DESC`,
+            sql`coalesce(${importBatch}.rowid, ${importBatchRow}.rowid) DESC`
           )
-          .where(
-            and(
-              eq(importDraft.organizationId, organizationId),
-              sql`${importBatch}.rowid = ${db
-                .select({ at: sql`${last}.rowid` })
-                .from(last)
-                .where(and(eq(last.organizationId, importDraft.organizationId), eq(last.importId, importDraft.id)))
-                .orderBy(desc(last.confirmedAt), sql`${last}.rowid DESC`)
-                .limit(1)}`
-            )
-          )
-          .orderBy(desc(importBatch.confirmedAt), sql`${importBatch}.rowid DESC`)
         return O.match(limit, { onNone: () => all, onSome: (most) => all.limit(most) })
       })
       const imports = yield* readPastImports(rows).pipe(

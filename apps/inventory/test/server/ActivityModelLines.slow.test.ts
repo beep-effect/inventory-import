@@ -3,7 +3,9 @@
  * a fresh D1: a confirm the model took is said once, by the model's line, and today's confirm writes none; an import
  * the model has no record of keeps today's line; a recorded take-back shows its model line unless D1 already wrote one;
  * a press whose D1 write was refused is said once, by the model's line, once the import is finished; a press once said to
- * have failed shows that line and no model line; and a page of both keeps the newest 500 in order. The one thing not to break: every confirm and take-back is said once, and only once D1 holds it.
+ * have failed shows that line and no model line; a removed import keeps each of its lines once, also when only the
+ * model's tables hold it; and a page of both keeps the newest 500 in order. The one thing not to break: every confirm
+ * and take-back is said once, and only once D1 holds it.
  *
  * @packageDocumentation
  */
@@ -778,11 +780,11 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
   )
 })
 
-const takeBackReopenAndRemove = Effect.fnUntraced(function* (input: {
+const takeBackAndReopen = Effect.fnUntraced(function* (input: {
   readonly client: Pick<TestClient, "imports">
   readonly id: ImportId
   readonly confirmed: ImportView
-}): Effect.fn.Return<void, Failure, Models> {
+}): Effect.fn.Return<ImportView, Failure, Models> {
   const marcus = as("mem_marcus")
   const back = yield* input.client.imports
     .takeBack({ params: { id: input.id }, payload: takeBackOf(input.confirmed) })
@@ -791,7 +793,14 @@ const takeBackReopenAndRemove = Effect.fnUntraced(function* (input: {
   yield* itemsTakenBack({ importId: input.id, memberId: "mem_marcus" })
   const reopened = yield* input.client.imports.reopen({ params: { id: input.id } }).pipe(marcus)
   expect(reopened.status).toBe("Open")
-  yield* input.client.imports.remove({ params: { id: input.id }, payload: removeOf(reopened) }).pipe(marcus)
+  return reopened
+})
+
+const takeBackReopenAndRemove = Effect.fnUntraced(function* (
+  input: Parameters<typeof takeBackAndReopen>[0]
+): Effect.fn.Return<void, Failure, Models> {
+  const reopened = yield* takeBackAndReopen(input)
+  yield* input.client.imports.remove({ params: { id: input.id }, payload: removeOf(reopened) }).pipe(as("mem_marcus"))
 })
 
 const waitRemovedTrail = (input: { readonly client: Pick<TestClient, "activity">; readonly fileName: string }) =>
@@ -845,6 +854,44 @@ layer(TypedApp)("an import confirmed through the model and later removed", (it) 
         1,
         false
       ])
+    })
+  )
+
+  it.effect(
+    "keeps its confirm line and its take-back line once each when only the model's tables hold it at the removal",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Failure,
+      // literal-case: HttpApi group names.
+      TestApiNeeds<"activity" | "imports"> | Models | SqlClient.SqlClient
+    > {
+      const fileName = "removed_model_alone.csv"
+      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
+      const sql = yield* SqlClient.SqlClient
+      const marcus = as("mem_marcus")
+      const file = yield* stage(new File([oneRowCsv({ sku: "RMA-1001", name: "Model alone" })], fileName))
+      const staged = yield* upload({ client, table: file }).pipe(marcus)
+      const confirmed = yield* client.imports
+        .commit({ params: { id: staged.id }, payload: confirmOf(staged) })
+        .pipe(marcus)
+      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      const reopened = yield* takeBackAndReopen({ client, id: staged.id, confirmed })
+      const ofFile = (line: Activity) => Str.includes(fileName)(line.detail)
+      const saidOf = (lines: ReadonlyArray<Activity>) =>
+        A.filter(lines, (line) => ofFile(line) && (line.action === "ImportedItems" || tookBack(line)))
+      const before = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) => saidOf(lines).length === 2
+      })
+
+      // The take-back removed the items, so nothing refers to the confirm's row any more.
+      yield* sql`DELETE FROM importReplaced WHERE importId = ${staged.id}`
+      yield* sql`DELETE FROM importChange WHERE importId = ${staged.id}`
+      yield* sql`DELETE FROM importOutcome WHERE importId = ${staged.id}`
+      yield* sql`DELETE FROM importBatch WHERE importId = ${staged.id}`
+      yield* client.imports.remove({ params: { id: staged.id }, payload: removeOf(reopened) }).pipe(marcus)
+      const after = yield* waitRemovedTrail({ client, fileName })
+      expect(saidOf(after)).toEqual(saidOf(before))
     })
   )
 
