@@ -433,7 +433,7 @@ step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will
   (`ReviewMovedOn`), or whose counts are not the ones the server works out now (`NotWhatWasShown`), and nothing is
   written. The batch's first statement writes the confirm's row only while the import is open at the revision the
   handler read, and everything after it checks for that row: overtaken there, nothing is written either and the answer
-  is `DraftMoved` (409) with the revision the draft is at. The screen then reads the import again, says what changed
+  is `DraftMoved` (409) with the change and the revision the import is at. The screen then reads the import again, says what changed
   above the review, and the person confirms again. An import loaded before the model kept imports cannot be confirmed:
   its page and the refusal both say to load the file again, and nothing is written.
 - **A change to a record moves its revision** (`Records.edit`, made on the revision the person saw; the same edit

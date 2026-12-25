@@ -32,7 +32,7 @@ export class MappingChoice extends S.Opaque<MappingChoice, { readonly brand: uni
     // The key's description sits before the decoding default, so the published document keeps it.
     at: S.Int.annotateKey({
       description:
-        "The first revision of the draft on which the field read this column by a person's choice: a decision made on an earlier revision was made before the field read this column, so a decision that rests on the field's column (an accept, an undone fix, and for the SKU a Replace, a Keep-stored or a keep-one-of-two) is not applied. Choosing the column the field already reads changes nothing: the choice keeps the revision it had, 0 when the field read the column by its heading"
+        "The first matching of the import (counted from 1) on which the field read this column by a person's choice: a decision made on an earlier matching was made before the field read this column, so a decision that rests on the field's column (an accept, an undone fix, and for the SKU a Replace, a Keep-stored or a keep-one-of-two) is not applied. Choosing the column the field already reads changes nothing: the choice keeps the matching it had, 0 when the field read the column by its heading"
     }).pipe(S.withDecodingDefaultKey(Effect.succeed(0)))
   }).pipe(
     $I.annotate("MappingChoice", {

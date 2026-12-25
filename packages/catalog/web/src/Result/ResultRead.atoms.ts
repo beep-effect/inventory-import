@@ -20,6 +20,7 @@ import * as Atom from "effect/reactivity/Atom"
 import { perKey } from "@beep/browser/PerKey"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportPlace } from "@inventory/catalog-contract/Import/values/ImportPlace.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
@@ -147,7 +148,7 @@ const modelAnswerOf = perKey((id: ImportId) =>
 
 /** One import as the page read it last, kept for the page: what tells a change it has not seen. */
 const lastReadOf = perKey((_id: ImportId) =>
-  Atom.make(O.none<Pick<ImportView, "revision" | "status">>()).pipe(Atom.keepAlive)
+  Atom.make(O.none<Pick<ImportView, "change" | "revision" | "status">>()).pipe(Atom.keepAlive)
 )
 
 /**
@@ -172,8 +173,7 @@ export const followAnswerOf = perKey((id: ImportId) =>
           registry.set(lastReadOf(id), now)
           if (O.isNone(last) || ImportStatus.is.Open(now.value.status)) return
           if (ImportStatus.is.Open(last.value.status)) answer.letGo(registry)
-          else if (last.value.revision !== now.value.revision && O.isSome(answer.peek(registry)))
-            registry.refresh(answer)
+          else if (!ImportPlace.same(last.value, now.value) && O.isSome(answer.peek(registry))) registry.refresh(answer)
         },
         { immediate: true }
       )

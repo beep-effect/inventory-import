@@ -57,6 +57,7 @@ export const readsOf = (kit: ImportStoreKit) => {
     createdAt: importDraft.createdAt,
     confirmed: sql<string | null>`CASE WHEN ${importDraft.importedAt} IS NULL THEN NULL
       ELSE json_object('by', ${importDraft.importedBy}, 'at', ${importDraft.importedAt}) END`,
+    change: importDraft.draftChange,
     revision: importDraft.revision,
     needsAtStart: importDraft.needsAtStart,
     modelStaged: sql<number>`(${importDraft.draftUploadJson} IS NOT NULL)`,

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3c4c49884e0288ab59b858247ebbaf14432dc73e798a9c89ccee8b0fb5042a41",
+  "review_key": "similar-code:review:v1:4e4b0a1c457f931775dbf18382096c688a1483420a8494286033954ef64c1897",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both look at the import's view and its review and may ask for the view again, at opposite ends of a confirm. commitReview runs before one is sent: it checks the review is ready with nothing waiting and that the two reads stand at the same change, and then presses. heldBackBy runs after the server refused one: it takes both reads anew, records on the confirm's hold why it was not made and which place it waits for, and starts what ends that wait."
+}

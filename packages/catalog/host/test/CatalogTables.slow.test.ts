@@ -71,10 +71,17 @@ const roundTripWith = (project: (row: Record<string, unknown>) => unknown) =>
 
 const roundTrip = roundTripWith(identity)
 
-/** The open draft has no confirmation stamp. Its store aliases three JSON columns on read. */
+/** The open draft has no confirmation stamp. Its store aliases three JSON columns and the change on read. */
 const roundTripOpenDraft = roundTripWith((row) => {
   expect(row.importedAt).toBeNull()
-  return { ...row, head: row.headJson, moves: row.movesJson, takenBack: row.takenBackJson, confirmed: null }
+  return {
+    ...row,
+    head: row.headJson,
+    moves: row.movesJson,
+    takenBack: row.takenBackJson,
+    confirmed: null,
+    change: row.draftChange
+  }
 })
 
 /** Whether a confirm was finished late is no column: the read of the history computes it from the Activity lines. */

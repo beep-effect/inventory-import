@@ -6,9 +6,11 @@
  */
 
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportPlace } from "@inventory/catalog-contract/Import/values/ImportPlace.value"
 import { invalidate } from "@inventory/client/Api.runtime"
 
 import { catalogKeys } from "../Catalog.data.ts"
@@ -17,15 +19,15 @@ import { importViewOf } from "./ImportView.atoms.ts"
 import { afterImportChange } from "./Imports.data.ts"
 
 /**
- * Puts a view the server answered with in place, unless the one held is of a later revision: two requests can answer
- * in the other order, and the earlier answer must not replace the later one.
+ * Puts a view the server answered with in place, unless the one held is of a later place: two requests can answer in
+ * the other order, and the earlier answer must not replace the later one.
  *
  * @category programs
  */
 export const putView = (input: { readonly registry: AtomRegistry.AtomRegistry; readonly view: ImportView }): void => {
   const read = importViewOf(input.view.id)
   // Looked at without asking: a card's Continue must not start a request for the view it is about to give.
-  if (O.exists(read.peek(input.registry), (now) => now.revision > input.view.revision)) return
+  if (O.exists(read.peek(input.registry), Order.isGreaterThan(ImportPlace.Order)(input.view))) return
   input.registry.set(read, input.view)
 }
 

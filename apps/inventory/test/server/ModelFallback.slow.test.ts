@@ -88,6 +88,7 @@ layer(TypedApp)("an import the catalog's model has no record of (host-18)", (it)
       expect(refused).toEqual(
         DraftMoved.make({
           detail: ReviewFailure.cases.StartedBeforeUpdate.make({ fileName: "items_clean.csv" }),
+          change: staged.change,
           revision: staged.revision
         })
       )

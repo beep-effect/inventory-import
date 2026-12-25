@@ -621,6 +621,7 @@ layer(TypedApp)("a removal sent to the catalog's model (host-18)", (it) => {
         Result.fail(
           DraftMoved.make({
             detail: ReviewFailure.cases.MovedRemove.make({ fileName: staged.fileName }),
+            change: current.change,
             revision: current.revision
           })
         )
