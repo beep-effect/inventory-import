@@ -14,6 +14,7 @@ answer: "Name Fallow similar code review as a second indivisible exception"
 decides: goals/ci-plan#4
 superseded_by:
   - "explorations/ci-sharding/decisions/2026-12-24-each-jobs-p95-is-at-most-five-minutes#the exception to the ceiling"
+  - "explorations/ci-sharding/decisions/2026-12-24-the-nights-similar-code-scan-is-split-across-eight-runners#not split across runners"
 ---
 
 Benjamin chose "Name Fallow similar code review as a second indivisible exception"; the agent recommended the same.
