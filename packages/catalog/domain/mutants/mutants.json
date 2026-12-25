@@ -1363,6 +1363,21 @@
       "trialStories": []
     },
     {
+      "key": "suggestion-f-role",
+      "target": "import",
+      "kind": "Field",
+      "file": "src/Import/commands/RecordSuggestion.command.ts",
+      "anchors": ["Effect.fn(\"Import.RecordSuggestion\")", "SuggestionRecorded.Event.make("],
+      "old": "role: O.some(actor.agent.value.personRole)",
+      "new": "role: O.some(actor.role)",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: a suggestion an admin's agent asks for, held at editor, is recorded with the admin's own role"
+      ]
+    },
+    {
       "key": "confirm-f-change",
       "target": "import",
       "kind": "Field",
@@ -5776,20 +5791,6 @@
       ]
     },
     {
-      "key": "suggest-asks-with-no-model",
-      "target": "SuggestionPass",
-      "kind": "Check",
-      "file": "src/Suggestion/Suggestions.handler.ts",
-      "anchors": ["Effect.fn(\"Suggestions.proposeWith\")"],
-      "old": "  const status = input.status\n  if (!ModelAvailability.is.On(status)) return byRules(fallback.ModelFailed.make({ kind: status }))\n",
-      "new": "",
-      "expect": "Story",
-      "trialRules": [],
-      "trialStories": [
-        "SuggestionDeadline: a pass that never reports is ended ten minutes after its press, and not a millisecond earlier; the next press is taken, and a late report records nothing"
-      ]
-    },
-    {
       "key": "actor-agent-cap",
       "target": "Actor",
       "kind": "Check",
@@ -5802,18 +5803,17 @@
       "trialStories": ["Review: an editor's agent held at viewer decides no row and matches no column"]
     },
     {
-      "key": "suggestion-f-role",
-      "target": "import",
-      "kind": "Field",
-      "file": "src/Import/commands/RecordSuggestion.command.ts",
-      "anchors": ["Effect.fn(\"Import.RecordSuggestion\")", "SuggestionRecorded.Event.make("],
-      "old": "role: O.some(actor.agent.value.personRole)",
-      "new": "role: O.some(actor.role)",
-      "proof": "test/Import.prove.test.ts",
+      "key": "suggest-asks-with-no-model",
+      "target": "SuggestionPass",
+      "kind": "Check",
+      "file": "src/Suggestion/Suggestions.handler.ts",
+      "anchors": ["Effect.fn(\"Suggestions.proposeWith\")"],
+      "old": "  const status = input.status\n  if (!ModelAvailability.is.On(status)) return byRules(fallback.ModelFailed.make({ kind: status }))\n",
+      "new": "",
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a suggestion an admin's agent asks for, held at editor, is recorded with the admin's own role"
+        "SuggestionDeadline: a pass that never reports is ended ten minutes after its press, and not a millisecond earlier; the next press is taken, and a late report records nothing"
       ]
     }
   ]
