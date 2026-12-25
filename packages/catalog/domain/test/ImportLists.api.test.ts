@@ -146,9 +146,9 @@ const storedPast = Effect.fnUntraced(function* (host: Hosted): Effect.fn.Return<
   return { imports, older: total - imports.length }
 })
 
-/** The one value the import `id` wrote that differs from its file, as `ImportChanges` answers it. */
-const trimmedName = (id: ImportId, takenBack: boolean) => ({
-  importId: id,
+/** The one value the import wrote that differs from its file, as `ImportChanges` answers it. */
+const trimmedName = ({ importId, takenBack }: { readonly importId: ImportId; readonly takenBack: boolean }) => ({
+  importId,
   fileName: "five.csv",
   rowNumber: 2,
   sku: "AAA-0001",
@@ -170,7 +170,7 @@ describe("PastImports and ImportChanges on the catalog's model, served by Catalo
       const held = yield* storedPast(host)
       expect(marcuss.past).toEqual(held)
       expect(marcuss.past).toMatchObject({ imports: [{ id, fileName: "five.csv", items: 3 }], older: 0 })
-      expect(marcuss.changes).toMatchObject([trimmedName(id, false)])
+      expect(marcuss.changes).toMatchObject([trimmedName({ importId: id, takenBack: false })])
       expect(elenas).toEqual({ past: { imports: [], older: 0 }, changes: [] })
     }, Effect.scoped)
   )
@@ -193,7 +193,7 @@ describe("PastImports and ImportChanges on the catalog's model, served by Catalo
       const held = yield* storedPast(host)
       expect(after.past).toEqual(held)
       expect(after.past).toMatchObject({ imports: [{ id, items: 0 }], older: 0 })
-      expect(after.changes).toMatchObject([trimmedName(id, true)])
+      expect(after.changes).toMatchObject([trimmedName({ importId: id, takenBack: true })])
     }, Effect.scoped)
   )
 

@@ -29,8 +29,8 @@ Items example, each step of it in `docs/building.md`, "Adding a feature: follow 
 3. Port: `packages/catalog/domain/src/Item/ItemRowStore.port.ts`. Adapter:
    `packages/catalog/host/src/ItemRowStore.adapter.ts`, a `Drizzle.statement` from `@beep/d1/Drizzle` for every write. SQL lives
    in the host package only.
-4. Handler: `packages/catalog/domain/src/Item/Items.handler.ts`; the group Layer is built in
-   `src/server/App.handlers.ts`.
+4. Handler: for a Save, `packages/catalog/domain/src/Item/commands/EditItem.command.ts`; for HTTP,
+   `packages/catalog/domain/src/Import/Imports.handler.ts`; the group Layer is built in `src/server/App.handlers.ts`.
 
 A field that is stored also needs its column: a new folder in `migrations/`, `<UTC time, 14 digits>_<snake_case
 name>/migration.sql`, sorting after the last one (`20261123060612_0008_item_checks` is the shape), never an edit to
