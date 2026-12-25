@@ -403,7 +403,7 @@ export const ciSimilarCodeVectorsCommand = Command.make(
     "fallow's vectors of the functions a scan of a change leaves out at fallow's limit of 10,000 functions a run"
   ),
   Command.withDescription(
-    "`fallow.yml`, job `similar-code-vectors`, after `ci similar-code-scan`: runs `fallow similar-code --file <each of 480 files>` over the later half of the tracked source files in git's order, one run after another, into <dir>/vectors-N.json, which nothing reviews. fallow reads at most 10,000 functions a run, those of the files it is asked about first and then the rest in path order, so a scan of a change gives the last functions in path order no vector. Each of these runs begins with its own files, few enough to be read whole, and main saves the vectors of all, so the night's scan of the whole repository makes none again. Run again while functions lack a vector, as `similar-code-scan` is."
+    "`fallow.yml`, job `similar-code-vectors`, after `ci similar-code-scan`: runs `fallow similar-code --file <each of 240 files>` over the last tracked source files in git's order, into <dir>/vectors-N.json, which nothing reviews. fallow reads at most 10,000 functions a run, those of the files it is asked about first and then the rest in path order, so a scan of a change gives the functions of the last files no vector. The first run begins with the last 240 files and says how many files it did not read. The others begin with that many before them and 240 more, few enough at once that each function is compared and gets its vector. Main saves the vectors of all, so the night's scan of the whole repository makes none again. Run again while functions lack a vector, as `similar-code-scan` is."
   ),
   example({
     words: '"$RUNNER_TEMP/similar-code-later"',

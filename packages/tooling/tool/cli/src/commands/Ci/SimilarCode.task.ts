@@ -328,6 +328,26 @@ export const unembedded = (discovery: SimilarCodeDiscovery): number =>
     skip.phase === "embedding" && isEmbeddingStop(skip.reason) ? sum + skip.count : sum
   )
 
+// literal-case: fallow writes its skip reasons in kebab case.
+const ReadingStop = LiteralKit(["input-limit"]).pipe(
+  $I.annotate("ReadingStop", {
+    description: "Why the extraction phase left a file unread: fallow's fixed limit of functions in one run"
+  })
+)
+
+const isReadingStop = S.is(ReadingStop)
+
+/**
+ * How many files a discovery did not read because it had fallow's limit of functions: the extraction phase's
+ * `input-limit` skips.
+ *
+ * @category getters
+ */
+export const unreadFiles = (discovery: SimilarCodeDiscovery): number =>
+  A.reduce(discovery.completion.skips, 0, (sum, skip) =>
+    skip.phase === "extraction" && isReadingStop(skip.reason) ? sum + skip.count : sum
+  )
+
 /**
  * How many times `ci similar-code-scan` runs the discovery at most: each run embeds what the last one left, from the
  * vectors it cached. A run embeds 2,300 to 2,500 functions in fallow's 15 minutes on a hosted runner, so four runs end
@@ -1022,16 +1042,17 @@ export const similarCodeScanStep = Effect.fn("Ci.similarCodeScan")(function* (in
 })
 
 /**
- * How many source files one discovery made for its vectors begins with. fallow reads at most 10,000 functions and 16 MB
- * of source a run; this many files hold about half that source at the densest, and so few functions that both fit.
+ * How many source files one discovery made for its vectors begins with. A discovery that reaches fallow's 1,000,000
+ * comparisons makes vectors for the functions it compared, no more than 1,414 of the ones it was asked about. The
+ * densest 480 files hold a few more than that, so half as many are asked about at once.
  *
  * @category constants
  */
-export const vectorFiles = 480
+export const vectorFiles = 240
 
 /**
- * `ci similar-code-vectors <dir>`: discoveries of the later half of the source files, some hundreds of files each, for
- * the vectors they leave in fallow's cache. Answers their files, which nothing reviews.
+ * `ci similar-code-vectors <dir>`: discoveries that begin with the source files fallow leaves out of a scan, for the
+ * vectors they leave in its cache. Answers their files, which nothing reviews.
  *
  * **When to use**
  *
@@ -1041,23 +1062,34 @@ export const vectorFiles = 480
  * **Details**
  *
  * fallow reads at most 10,000 functions a run: those of the files it is asked about first, then the rest in path
- * order. A scan of a change therefore leaves out the last functions in path order. Each discovery here begins with
- * its own files, few enough to be read whole. The comparisons stop at fallow's limit, which costs no vector.
+ * order. A scan of a change therefore leaves out the last files in path order. The first discovery here begins with
+ * the very last ones and says how many files it did not read, and the others begin with those before them, that many
+ * and one discovery's more, for a file fallow and git order differently.
  *
  * @category programs
  */
 export const similarCodeVectorsStep = Effect.fn("Ci.similarCodeVectors")(function* (
   dir: string
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-  const [, later] = halves(yield* gitListed(sourcePathspecs))
-  return yield* Effect.forEach(
-    A.chunksOf(later, vectorFiles),
-    (files, index) => {
-      const file = `${dir}/vectors-${index}.json`
-      return scanFrom({ args: sliceDiscovery({ files, file }), file, attempt: 1 }).pipe(Effect.as(file))
+  const repo = yield* Repo
+  const files = yield* gitListed(sourcePathspecs)
+  const first = `${dir}/vectors-0.json`
+  yield* scanFrom({
+    args: sliceDiscovery({ files: A.takeRight(files, vectorFiles), file: first }),
+    file: first,
+    attempt: 1
+  })
+  const unread = unreadFiles(yield* repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, first)))
+  const before = unread === 0 ? [] : A.takeRight(A.dropRight(files, vectorFiles), unread + vectorFiles)
+  const others = yield* Effect.forEach(
+    A.chunksOf(before, vectorFiles),
+    (asked, index) => {
+      const file = `${dir}/vectors-${index + 1}.json`
+      return scanFrom({ args: sliceDiscovery({ files: asked, file }), file, attempt: 1 }).pipe(Effect.as(file))
     },
     { concurrency: 1 }
   )
+  return [first, ...others]
 })
 
 /**

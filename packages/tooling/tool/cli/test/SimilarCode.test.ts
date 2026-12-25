@@ -39,6 +39,7 @@ import {
   sliceDiscovery,
   sliceFiles,
   unembedded,
+  unreadFiles,
   vectorFiles,
   verdictFileName,
   verdictsFolder,
@@ -69,13 +70,16 @@ const discoveryText = ({ candidates = [], paths = [], ...completion }: Discovere
 const discovery = (discovered: Discovered) => decodeDiscovery(discoveryText(discovered))
 
 // A fallow whose discovery reaches its comparison limit when it is asked about the files `isCapped` names, with every
-// argv it was run with. A run by `--changed-since` covers `changed`, and git lists the files `listed`.
+// argv it was run with. A run by `--changed-since` covers `changed`, git lists the files `listed`, and every run says it
+// left `unread` files out.
 const fallowOver = ({
   listed = [],
+  unread = 0,
   ...input
 }: {
   readonly changed: ReadonlyArray<string>
   readonly listed?: ReadonlyArray<string>
+  readonly unread?: number
   readonly isCapped: (files: ReadonlyArray<string>) => boolean
 }) => {
   const asked: Array<ReadonlyArray<string>> = []
@@ -91,7 +95,8 @@ const fallowOver = ({
       )
       const paths = A.contains("--changed-since")(args) ? input.changed : named
       const limit = { phase: "comparison", reason: "comparison-limit", count: 940800 }
-      const skips = input.isCapped(paths) ? [limit] : []
+      const left = { phase: "extraction", reason: "input-limit", count: unread }
+      const skips = [...(unread > 0 ? [left] : []), ...(input.isCapped(paths) ? [limit] : [])]
       yield* repo.write(
         repo.resolve(repo.root, A.lastNonEmpty(A.prepend(args, ""))),
         discoveryText({ status: "partial", phases: [], skips, paths })
@@ -560,19 +565,39 @@ describe("ci similar-code", () => {
   )
 
   it.effect(
-    "asks fallow for the later half of the files some at a time, and keeps each discovery though it reaches the limit",
+    "asks fallow for the last files, then for as many before them as it left out and one discovery's more",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const listed = A.makeBy((vectorFiles + 1) * 2, (index) => `src/${index}.ts`)
-      const later = A.takeRight(listed, vectorFiles + 1)
-      const { asked, fallow } = fallowOver({ changed: [], listed, isCapped: () => true })
+      const listed = A.makeBy(vectorFiles * 5, (index) => `src/${index}.ts`)
+      const { asked, fallow } = fallowOver({ changed: [], listed, unread: 1, isCapped: () => true })
       const kept = yield* inTree({}, similarCodeVectorsStep("out").pipe(Effect.provideServiceEffect(Repo, fallow())))
-      expect(kept).toEqual(["out/vectors-0.json", "out/vectors-1.json"])
+      expect(kept).toEqual(["out/vectors-0.json", "out/vectors-1.json", "out/vectors-2.json"])
+      const before = A.takeRight(A.dropRight(listed, vectorFiles), vectorFiles + 1)
       expect(asked).toEqual([
-        sliceDiscovery({ files: A.take(later, vectorFiles), file: "out/vectors-0.json" }),
-        sliceDiscovery({ files: A.takeRight(later, 1), file: "out/vectors-1.json" })
+        sliceDiscovery({ files: A.takeRight(listed, vectorFiles), file: "out/vectors-0.json" }),
+        sliceDiscovery({ files: A.take(before, vectorFiles), file: "out/vectors-1.json" }),
+        sliceDiscovery({ files: A.takeRight(before, 1), file: "out/vectors-2.json" })
       ])
     })
   )
+
+  it.effect(
+    "asks fallow once for vectors when it read every file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { asked, fallow } = fallowOver({ changed: [], listed: ["a.ts", "b.ts"], isCapped: () => false })
+      const kept = yield* inTree({}, similarCodeVectorsStep("out").pipe(Effect.provideServiceEffect(Repo, fallow())))
+      expect(kept).toEqual(["out/vectors-0.json"])
+      expect(asked).toEqual([sliceDiscovery({ files: ["a.ts", "b.ts"], file: "out/vectors-0.json" })])
+    })
+  )
+
+  it("counts the files left unread at the limit of functions, and no other skip", () => {
+    const skips = [
+      { phase: "extraction", reason: "input-limit", count: 821 },
+      { phase: "extraction", reason: "below-minimum-lines", count: 4701 },
+      { phase: "comparison", reason: "comparison-limit", count: 9 }
+    ]
+    expect(unreadFiles(discovery({ status: "partial", phases: [], skips }))).toBe(821)
+  })
 
   it("refuses a part no runner has", () => {
     expect(A.map([0, 1, scanParts, scanParts + 1], (part) => S.is(ScanPart)(part))).toEqual([false, true, true, false])
