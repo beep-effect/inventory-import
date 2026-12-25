@@ -120,6 +120,23 @@ const beginRun = Effect.fn("agents.beginRun")(function* (input: {
   return left
 })
 
+/**
+ * Note that no run is half sent, unless this one may have been before.
+ *
+ * **Details**
+ *
+ * The note is emptied and not removed, since with no note at all the oldest run counts as begun.
+ */
+const unbeginRun = Effect.fn("agents.unbeginRun")(function* (input: {
+  readonly data: string
+  readonly run: string
+  readonly begun: string
+}): Effect.fn.Return<void, PlatformError.PlatformError, Files> {
+  if (input.run === input.begun) return
+  const note = yield* noteFile(input.data)
+  yield* savePrivateFile({ file: note, text: "", durable: true })
+})
+
 /** The file that names the run whose sending began last. */
 const noteFile = (data: string) => Effect.map(Path.Path, (path) => path.join(data, "sending"))
 
@@ -175,27 +192,36 @@ const runFiles = Effect.fn("agents.runFiles")(function* (input: {
   return hasManifest ? A.append(files, "manifest.json") : files
 })
 
-/** Upload every file of one run, and give the counts with them added. */
+/**
+ * Upload every file of one run, and give the counts with them added.
+ *
+ * **Details**
+ *
+ * `unbegin` runs when the Worker refuses the credential on the first file. It asks for the credential before it stores
+ * anything, so nothing of the run is stored then. Any other failure can come after the file was stored.
+ */
 const uploadRun = Effect.fn("agents.uploadRun")(function* (input: {
   readonly client: Effect.Success<ReturnType<typeof remote>>
   readonly dir: string
   readonly run: RunName
   readonly files: ReadonlyArray<string>
   readonly total: Sent
+  readonly unbegin: Effect.Effect<void, PlatformError.PlatformError, Files>
 }): Effect.fn.Return<Sent, SendFailure, Files> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const { client, dir, run, files, total } = input
+  const { client, dir, run, files, total, unbegin } = input
   return yield* Effect.reduce(
     files,
     () => total,
-    Effect.fnUntraced(function* (counts, name): Effect.fn.Return<Sent, SendFailure> {
+    Effect.fnUntraced(function* (counts, name, index): Effect.fn.Return<Sent, SendFailure, Files> {
       const file = yield* EvidenceFile.decodeEffect(name).pipe(
         Effect.mapError(() => stop("Unexpected evidence file in the outbox."))
       )
       const payload = yield* fs.readFile(path.join(dir, file))
       yield* client.ingest.append({ params: { run }, query: { file }, payload }).pipe(
         Effect.catchTag("Conflict", () => Effect.void),
+        Effect.tapErrorTag("Unauthorized", () => (index === 0 ? unbegin : Effect.void)),
         Effect.mapError(() =>
           stop(`The Worker did not acknowledge ${run}/${file}, or an erase is running; the run stays in the outbox.`)
         )
@@ -245,7 +271,7 @@ export const send = Effect.fn("agents.send")(function* <E = never, R = never>(in
       const dir = path.join(outbox, run)
       const left = yield* beginRun({ data, dir, run, begun, refused })
       const files = yield* runFiles({ dir, run })
-      const counts = yield* uploadRun({ client, dir, run, files, total })
+      const counts = yield* uploadRun({ client, dir, run, files, total, unbegin: unbeginRun({ data, run, begun }) })
       yield* fs.makeDirectory(sent, { recursive: true })
       yield* fs.rename(dir, path.join(sent, run))
       if (left > 0)

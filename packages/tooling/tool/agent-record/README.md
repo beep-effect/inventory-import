@@ -209,7 +209,8 @@ yet: add the session to the field yourself, before you erase it. The field holds
 }
 ```
 
-Leave `holds` empty. It is for the erase to write.
+`sessionId` is the harness's own id, with no path and no file ending. A list with any other is not taken. Leave `holds`
+empty. It is for the erase to write.
 
 Run `agents refused --worker <origin> --reference op://<vault>/<item>/<field>` once on every machine that captures or
 rebuilds. It keeps a copy that only you can read, and prints how many sessions this machine now refuses, never which. A
@@ -220,9 +221,11 @@ that rebuilds before any that captures. From then on:
   Codex sub-agent is a thread of its own, so erase and list each one by its own id. Capture and `agents send` go by the
   harness and session id alone, whichever sender the entry names.
 - `agents send` reads the list again first. It takes the session out of each queued run whose sending has not begun.
-- A run that was half sent goes first, as it was, since a part of it may already be stored. So does the oldest queued
-  run at the first sending after this update, because nothing tells whether it was begun. If such a run holds a listed
-  session, `agents send` warns how many of its segments went with it. Erase that session again then.
+- A run whose sending was tried goes first, as it was, since a part of it may already be stored. That holds even if the
+  Worker answered with a failure on its first file, as it does while an erase runs. Only when the Worker refused the
+  machine's token there is nothing of the run stored, and the session is still taken out. The oldest queued run also goes
+  as it was at the first sending after this update, because nothing tells whether it was begun. If such a run holds a
+  listed session, `agents send` warns how many of its segments went with it. Erase that session again then.
 - A rebuild from the Worker leaves out what is still stored of the session from the sender its entry names, and says so.
   Erase it again to remove that. `agents rebuild --data` does not use the list, and still reads the session from `sent/`.
 
@@ -234,7 +237,10 @@ An entry in `holds` keeps each machine with the list from beginning another run 
 within about a minute, and finishes a run that is under way. On a machine where no list is set up, nothing is left out,
 and `agents send` says so.
 
-A session taken off the field stays refused on each machine that has read it.
+A session taken off the field stays refused on each machine that has read it. The same goes for a list read from a wrong
+`--reference`: its sessions stay in this store's copy. To undo that, delete the copy, which is the file with the store's
+host in its name under `~/.config/agent-record/refused/`, and run `agents refused` again with the right reference. Do so
+before the next capture, which leaves those sessions out for as long as the copy names them.
 
 ## Verify
 

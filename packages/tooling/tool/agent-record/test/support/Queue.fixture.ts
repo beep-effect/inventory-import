@@ -115,20 +115,34 @@ export const queueRun = Effect.fnUntraced(function* (input: {
   return A.map(segments, ({ sha256 }) => `${sha256}.seg`)
 })
 
+/** What the Worker answers when it refuses a file: its own failure, or a credential that it does not know. */
+const refusals = {
+  Failed: { status: 500, body: '{"_tag":"InternalServerError"}' },
+  Unauthorized: { status: 401, body: '{"_tag":"Unauthorized"}' }
+} as const
+
 /** A Worker that notes `<run>/<file>` for each file it takes, and fails on the one a test names. */
 export const workerTaking = ({
   taken,
-  failsOn
+  failsOn,
+  failsAs = "Failed"
 }: {
   readonly taken: Ref.Ref<ReadonlyArray<string>>
   readonly failsOn?: string
+  readonly failsAs?: keyof typeof refusals
 }) =>
   Effect.provideService(
     HttpClient.HttpClient,
     HttpClient.make((request, url) => {
       const name = `${Str.replace("/runs/", "")(url.pathname)}/${url.searchParams.get("file") ?? ""}`
+      const { status, body } = refusals[failsAs]
       return name === failsOn
-        ? Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 500 })))
+        ? Effect.succeed(
+            HttpClientResponse.fromWeb(
+              request,
+              new Response(body, { status, headers: { "content-type": "application/json" } })
+            )
+          )
         : Ref.update(taken, A.append(name)).pipe(
             Effect.as(HttpClientResponse.fromWeb(request, new Response(null, { status: 204 })))
           )

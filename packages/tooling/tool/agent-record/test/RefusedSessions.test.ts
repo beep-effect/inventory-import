@@ -111,7 +111,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
         ),
         [true, true, false, false]
       )
-      strictEqual(refuses({ harness: "Codex", file: "gone.jsonl" }), false)
+      strictEqual(refuses({ harness: "Codex", file: "gone.codex-rollout.jsonl" }), false)
     })
   )
 
@@ -200,6 +200,25 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
       yield* machine.refused(setUpArgs)
       const repaired = yield* machine.held(url)
       assertSome(repaired, ["again"])
+    })
+  )
+
+  it.effect(
+    "takes no list with an entry that names a file, since it would refuse nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Services> {
+      const machine = yield* setUp()
+      const text = yield* refusedText({ entries: [refusedSession({ sessionId: "first" })] })
+      for (const written of ["first.jsonl", "first.json", "projects/first", "first ", ".."]) {
+        yield* Ref.set(machine.field, O.some(Str.replace('"first"', `"${written}"`)(text)))
+        const taken = yield* Effect.result(machine.refused(setUpArgs))
+        assertFailure(saidFailure(taken), {
+          tag: "RefusalsStopped",
+          reason:
+            "The 1Password field does not hold a list of erased sessions, or an entry in it is wrong. A sessionId has no path and no file ending."
+        })
+      }
+      const held = yield* machine.held(url)
+      assertNone(held)
     })
   )
 

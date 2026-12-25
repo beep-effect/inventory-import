@@ -66,6 +66,7 @@ const setUp = Effect.fnUntraced(function* (): Effect.fn.Return<
     readonly sending: (input: {
       readonly list: O.Option<RefusedSessions>
       readonly failsOn?: string
+      readonly failsAs?: "Failed" | "Unauthorized"
     }) => Effect.Effect<Sent, Fails, FileSystem.FileSystem | Path.Path>
   },
   Fails,
@@ -161,6 +162,48 @@ layer(services)("sending with a list of erased sessions", (it) => {
       ])
       const said = yield* TestConsole.logLines
       assertTrue(A.contains(said, wentWith({ run: second, segments: 1 })))
+    })
+  )
+
+  it.effect(
+    "takes a run as not begun when the Worker refused the credential on its first file, and only then",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const list = yield* refusedList({ entries: [erased] })
+      const sentAfter = Effect.fnUntraced(function* (
+        failures: ReadonlyArray<"Failed" | "Unauthorized">
+      ): Effect.fn.Return<
+        { readonly names: ReadonlyArray<string>; readonly files: ReadonlyArray<string> },
+        Fails,
+        Needs
+      > {
+        const { home, taken, sending } = yield* setUp()
+        yield* queueRun({ data: home, run: first, found: [{ root: "/a", files: ["before.jsonl"] }] })
+        yield* sending({ list: O.none() })
+        const found = [{ root: "/a", files: ["stays.jsonl", "gone.jsonl"] }]
+        const names = yield* queueRun({ data: home, run: second, found })
+        const failsOn = `${second}/${A.join(A.take(segmentsOf(names), 1), "")}`
+        yield* Effect.forEach(
+          failures,
+          Effect.fnUntraced(function* (failsAs): Effect.fn.Return<void, Fails, Needs> {
+            const cut = yield* Effect.result(sending({ list: O.none(), failsOn, failsAs }))
+            assertFailure(
+              cut,
+              TransferStopped.make({
+                reason: `The Worker did not acknowledge ${failsOn}, or an erase is running; the run stays in the outbox.`
+              })
+            )
+          }),
+          { concurrency: 1, discard: true }
+        )
+        yield* sending({ list: O.some(list) })
+        const files = yield* takenOf({ taken, run: second })
+        return { names, files }
+      })
+      const refused = yield* sentAfter(["Unauthorized"])
+      deepStrictEqual(refused.files, [...segmentsOf(A.take(refused.names, 1)), "receipts.json", "manifest.json"])
+      // The first file may have been stored before the failure, and the refusal after it does not undo that.
+      const failed = yield* sentAfter(["Failed", "Unauthorized"])
+      deepStrictEqual(failed.files, [...segmentsOf(failed.names), "receipts.json", "manifest.json"])
     })
   )
 

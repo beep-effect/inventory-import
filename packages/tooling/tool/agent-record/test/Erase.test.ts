@@ -227,9 +227,22 @@ layer(services)("the erase command", (it) => {
           ["--session", "sample", "--checksum", "8c03", "--reason", "fixture cleanup"],
           "Use --checksum only with --fingerprint."
         ],
-        [["--session", "../escape", "--reason", "fixture cleanup"], "Give a session identifier without a path."],
-        [["--session", "..", "--reason", "fixture cleanup"], "Give a session identifier without a path."],
-        [["--session", "two words", "--reason", "fixture cleanup"], "Give a session identifier without a path."],
+        [
+          ["--session", "../escape", "--reason", "fixture cleanup"],
+          "Give a session identifier without a path or a file ending."
+        ],
+        [
+          ["--session", "..", "--reason", "fixture cleanup"],
+          "Give a session identifier without a path or a file ending."
+        ],
+        [
+          ["--session", "sample.jsonl", "--reason", "fixture cleanup"],
+          "Give a session identifier without a path or a file ending."
+        ],
+        [
+          ["--session", "two words", "--reason", "fixture cleanup"],
+          "Give a session identifier without a path or a file ending."
+        ],
         [secretReason({ hash: plainHash, length: "22", written: quotedSecret }), inReason],
         [secretReason({ hash: escapedHash, length: "24", written: quotedSecret }), inReason],
         [secretReason({ hash: plainHash, length: "22", written: escapedSecret }), inReason],

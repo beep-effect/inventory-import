@@ -14,6 +14,36 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A session's id as an erase and the list take it
+ *
+ * **Details**
+ *
+ * The harness's own id, and never the path or the name of the file that holds the session. A name such as
+ * `sample.jsonl` would match no session, and the list would refuse nothing by it.
+ *
+ * @see {@link BareSessionId.Encoded} for the id as text
+ * @category models
+ */
+export const BareSessionId = S.String.check(
+  S.isPattern(/^(?!\.{1,2}$)(?!.*\.jsonl?$)[^/\\\s]+$/, {
+    expected: "a session identifier without a path or a file ending"
+  })
+).pipe(
+  $I.annotate("BareSessionId", { description: "A session's id as an erase and the list take it" }),
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+export type BareSessionId = typeof BareSessionId.Type
+export declare namespace BareSessionId {
+  /**
+   * The id as text.
+   *
+   * @see {@link BareSessionId} for the schema that checks its form
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
  * One session that a store refuses
  *
  * **Details**
@@ -27,7 +57,7 @@ export class RefusedSession extends S.Opaque<RefusedSession, { readonly brand: u
   S.Struct({
     harness: StoredHarness.pipe(S.annotateKey({ description: "The harness of the session" })),
     sender: EvidenceSender.pipe(S.annotateKey({ description: "The person and machine the session was erased from" })),
-    sessionId: S.NonEmptyString.pipe(S.annotateKey({ description: "The harness's own id of the session" })),
+    sessionId: BareSessionId.pipe(S.annotateKey({ description: "The harness's own id of the session" })),
     refusedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the erase refused it" }))
   }).pipe($I.annotate("RefusedSession", { description: "One session that a store refuses" }))
 ) {}
@@ -42,7 +72,7 @@ export declare namespace RefusedSession {
   export interface Encoded {
     readonly harness: StoredHarness.Encoded
     readonly sender: EvidenceSender.Encoded
-    readonly sessionId: string
+    readonly sessionId: BareSessionId.Encoded
     readonly refusedAt: string
   }
 }

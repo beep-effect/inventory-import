@@ -78,7 +78,11 @@ const readList = Effect.fn("agents.readRefusedList")(function* (
     onNone: () => Effect.fail(unread),
     onSome: (json) =>
       RefusedSessions.FromJson.decodeEffect(json).pipe(
-        Effect.mapError(() => stop("The 1Password field does not hold a list of erased sessions."))
+        Effect.mapError(() =>
+          stop(
+            "The 1Password field does not hold a list of erased sessions, or an entry in it is wrong. A sessionId has no path and no file ending."
+          )
+        )
       )
   })
 })

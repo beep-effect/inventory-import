@@ -42,6 +42,7 @@ import { Fingerprint, RollingChecksum } from "./Fingerprint.schema.ts"
 import { scanChunks } from "./Fingerprint.task.ts"
 import { fingerprintEdits } from "./FingerprintErase.task.ts"
 import { keptEvidenceFolder, readerFolders } from "./KeptEvidence.task.ts"
+import { BareSessionId } from "./RefusedSessions.schema.ts"
 import { refusalsAtHand } from "./RefusedSessions.task.ts"
 import { publishSharedRebuild } from "./SharedRebuild.task.ts"
 import { urlOf } from "./Transfer.command.ts"
@@ -123,9 +124,6 @@ const checkFlags = (input: EraseInput): Effect.Effect<void, RebuildStopped> => {
   return O.isSome(broken) ? Effect.fail(stop(broken.value[1])) : Effect.void
 }
 
-/** Whether a session identifier is a bare name, no path. */
-const isBareSession = (session: string): boolean => session !== "." && session !== ".." && /^[^/\\\s]+$/.test(session)
-
 /** A session to erase, from the sender the flags name when they name one. */
 const sessionTarget = Effect.fnUntraced(function* ({
   input,
@@ -134,7 +132,7 @@ const sessionTarget = Effect.fnUntraced(function* ({
   readonly input: EraseInput
   readonly session: string
 }): Effect.fn.Return<Target, S.SchemaError | RebuildStopped> {
-  if (!isBareSession(session)) return yield* stop("Give a session identifier without a path.")
+  if (!BareSessionId.is(session)) return yield* stop("Give a session identifier without a path or a file ending.")
   const sender =
     O.isSome(input.person) && O.isSome(input.machine)
       ? yield* EvidenceSender.decodeEffect({ person: input.person.value, machine: input.machine.value })

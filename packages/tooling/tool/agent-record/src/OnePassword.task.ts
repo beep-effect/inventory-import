@@ -17,8 +17,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
  *
  * **Details**
  *
- * `latest` asks the service account itself. The local server that otherwise answers first can lag behind a value that
- * was just written.
+ * `latest` asks the service account itself, past the local server and the command's own cache. Either can lag behind a
+ * value that was just written.
  *
  * @category programs
  */
@@ -36,7 +36,7 @@ export const readReference = Effect.fn("agents.readReference")(
       ChildProcess.make("op", ["read", "--no-newline", input.reference], {
         stdin: "ignore",
         stderr: "ignore",
-        env: input.latest === true ? { OP_AGENT_BACKEND: "sa" } : {},
+        env: input.latest === true ? { OP_AGENT_BACKEND: "sa", OP_CACHE: "false" } : {},
         extendEnv: true,
         forceKillAfter: "5 seconds"
       })
