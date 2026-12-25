@@ -16,6 +16,7 @@
 
 import { describe, expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -36,6 +37,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
 import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
@@ -52,7 +54,7 @@ import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/Sugge
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { as, confirmPress, fiveLines, marcus, stage, tableOf, takeBackPress } from "./support.ts"
+import { as, confirmPress, fiveLines, marcus, stage, storedOfActor, tableOf, takeBackPress } from "./support.ts"
 
 /** The catalog's model while it still walks the take-back: every send goes through, a reopen is refused. */
 const press: ImportCommandsShape["press"] = () => Effect.succeedNone
@@ -220,7 +222,7 @@ describe("Reopen while the import is still being taken back", () => {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "again.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
-        yield* imports
+        const confirmed = yield* imports
           .commit({
             params,
             payload: ConfirmRequest.make(
@@ -230,8 +232,12 @@ describe("Reopen while the import is still being taken back", () => {
           })
           .pipe(as(marcus))
         const reopened = yield* imports.reopen({ params }).pipe(as(marcus))
-        // The first confirm's result stays with the open import, and is not the second's.
-        const first = yield* Effect.fromOption(reopened.result)
+        // The first confirm's items stay stored under the reopened import, whose own result says none of them.
+        const first = yield* Effect.fromOption(confirmed.result)
+        const created = A.map(A.filter(first.rows, RowOutcome.guards.Created), (row) => row.sku)
+        expect(created).toEqual(["AAA-0001", "AAA-0002", "AAA-0003"])
+        const storedBefore = yield* storedOfActor().pipe(as(marcus))
+        expect(A.filter(storedBefore, (item) => A.contains(created, item.sku))).toHaveLength(3)
         const writing = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, stillWriting))
         const read = yield* writing.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([read.status, O.isNone(read.result)]).toEqual(["Imported", true])
@@ -241,14 +247,9 @@ describe("Reopen while the import is still being taken back", () => {
           "The items of again.csv are still being written, so nothing was taken back. Take it back again in a moment."
         )
         const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-        const kept = yield* Effect.fromOption(after.result)
-        expect([after.status, after.revision, kept.created, kept.takenBack]).toEqual([
-          "Open",
-          reopened.revision,
-          first.created,
-          0
-        ])
-        expect(first.created).toBeGreaterThan(0)
+        expect([after.status, after.revision]).toEqual(["Open", reopened.revision])
+        const storedAfter = yield* storedOfActor().pipe(as(marcus))
+        expect(storedAfter).toEqual(storedBefore)
       })
     )
   })
