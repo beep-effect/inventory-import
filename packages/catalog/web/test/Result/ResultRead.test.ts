@@ -302,6 +302,10 @@ describe("the Result step's read", () => {
       registry.set(importViewOf(importId), viewAt({ revision: 5, status: "TakenBack" }))
       yield* settle
       expect(MutableRef.get(asked)).toBe(before + 1)
+      // Moved on by its change alone, the revision as it was.
+      registry.set(importViewOf(importId), viewAt({ change: 1, revision: 5, status: "TakenBack" }))
+      yield* settle
+      expect(MutableRef.get(asked)).toBe(before + 2)
     })
   )
 

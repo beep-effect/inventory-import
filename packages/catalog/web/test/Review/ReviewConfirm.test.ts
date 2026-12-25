@@ -357,7 +357,7 @@ describe("the review's confirm", () => {
       yield* settle
       expect([t.confirming(), t.heldBack(), page.said, page.went]).toEqual([
         true,
-        O.some({ read: false, apart: 0, said: O.none() }),
+        O.some({ read: false, apart: 0, said: O.none(), samePlace: false }),
         [],
         []
       ])
@@ -369,7 +369,10 @@ describe("the review's confirm", () => {
       const newer = yield* Effect.fromOption(A.last(t.gets))
       yield* Deferred.succeed(newer, t.atRevision({ change: 1, revision: 11 }))
       yield* settle
-      expect([t.confirming(), t.heldBack()]).toEqual([false, O.some({ read: true, apart: 0, said: O.none() })])
+      expect([t.confirming(), t.heldBack()]).toEqual([
+        false,
+        O.some({ read: true, apart: 0, said: O.none(), samePlace: false })
+      ])
       // Confirmed again on the newer revision: the words above the review go.
       t.press()
       yield* settle
@@ -462,7 +465,10 @@ describe("the review's confirm", () => {
         DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), change: 1, revision: 10 })
       )
       yield* settle
-      expect([t.confirming(), t.heldBack()]).toEqual([true, O.some({ read: false, apart: 0, said: O.none() })])
+      expect([t.confirming(), t.heldBack()]).toEqual([
+        true,
+        O.some({ read: false, apart: 0, said: O.none(), samePlace: false })
+      ])
       // The stored rows have not caught up: the read taken anew answers the picture that was refused.
       const behind = yield* Effect.fromOption(A.last(t.gets))
       yield* Deferred.succeed(behind, t.atRevision({ revision: 10 }))
@@ -477,7 +483,10 @@ describe("the review's confirm", () => {
       const newer = yield* Effect.fromOption(A.last(t.gets))
       yield* Deferred.succeed(newer, t.atRevision({ change: 1, revision: 10 }))
       yield* settle
-      expect([t.confirming(), t.heldBack()]).toEqual([false, O.some({ read: true, apart: 0, said: O.none() })])
+      expect([t.confirming(), t.heldBack()]).toEqual([
+        false,
+        O.some({ read: true, apart: 0, said: O.none(), samePlace: false })
+      ])
       t.press()
       yield* settle
       expect(t.confirms.length).toBe(2)
@@ -574,11 +583,14 @@ describe("the review's confirm", () => {
       // The read taken anew is never answered.
       const wait = TestClock.adjust("2 seconds").pipe(Effect.andThen(settle))
       yield* Effect.repeat(wait, { times: 3 })
-      expect([t.confirming(), t.heldBack()]).toEqual([true, O.some({ read: false, apart: 0, said: O.none() })])
+      expect([t.confirming(), t.heldBack()]).toEqual([
+        true,
+        O.some({ read: false, apart: 0, said: O.none(), samePlace: false })
+      ])
       yield* wait
       expect([t.confirming(), t.heldBack()]).toEqual([
         false,
-        O.some({ read: true, apart: 0, said: O.some(refusal.reason) })
+        O.some({ read: true, apart: 0, said: O.some(refusal.reason), samePlace: false })
       ])
       t.press()
       yield* settle
@@ -602,7 +614,7 @@ describe("the review's confirm", () => {
       yield* settle
       expect([t.confirming(), t.heldBack()]).toEqual([
         false,
-        O.some({ read: true, apart: 0, said: O.some(refusal.reason) })
+        O.some({ read: true, apart: 0, said: O.some(refusal.reason), samePlace: true })
       ])
     })
   )

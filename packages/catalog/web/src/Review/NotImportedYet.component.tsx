@@ -36,8 +36,9 @@ export function NotImportedYet(props: NotImportedYetProps) {
   const words = useAtomValue(readerWording)
   const say = words.say(reviewScreen)
   if (O.isNone(props.why)) return null
-  // Refused for a changed item: what the confirm would replace, as Items holds it now beside the file's value.
-  const replacing = O.isSome(props.why.value.said) ? props.replacing : []
+  // Refused for a changed item: what the confirm would replace, as Items holds it now beside the file's value. Not where
+  // the import changed: the list is not what changed.
+  const replacing = props.why.value.samePlace ? props.replacing : []
   return (
     <Alert role="alert" className={narrow ? "mx-4 mt-3 w-auto" : "mx-6 mt-4 w-auto"}>
       <TriangleAlertIcon aria-hidden />

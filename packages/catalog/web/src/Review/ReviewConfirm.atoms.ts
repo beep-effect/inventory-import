@@ -219,7 +219,8 @@ const release = (refused: Refused): void => {
 /**
  * What ends a held-back confirm where no newer picture comes: the reads failed, never answer, or answer from rows that
  * have not caught up. The picture is asked for again a few times, and then the button is the person's again, whatever
- * the reads did. The server still refuses a press on the picture it refused before.
+ * the reads did. The server still refuses a press on the picture it refused before. Where the import's view and the
+ * review then stand at different changes, a press sends nothing and asks for the view again (`commitReview`).
  */
 const followHeld = Effect.fnUntraced(function* (refused: Refused): Effect.fn.Return<void> {
   const { registry, id, since } = refused
@@ -256,7 +257,7 @@ const heldBackBy = (input: {
   const newer = error.change > pressedOn.change || error.revision > pressedOn.revision
   const heldBack = newer
     ? HeldBack.make({ read: false, said: O.none() })
-    : HeldBack.make({ read: true, said: O.some(error.reason) })
+    : HeldBack.make({ read: true, said: O.some(error.reason), samePlace: true })
   registry.update(holdOf(id), (now) =>
     ConfirmHold.make(Struct.assign(now, { out: false, heldUntil: until, heldBack: O.some(heldBack) }))
   )

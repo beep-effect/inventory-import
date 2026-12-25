@@ -106,12 +106,12 @@ export declare namespace AlreadyImported {
 }
 
 /**
- * The confirm named an older revision of the draft than the one stored: somebody changed the import since this screen read it. Nothing was written
+ * The import, or something the screen was shown, changed since this screen read it. Nothing was written
  *
  * **Details**
  *
- * A confirm, a download, a take-back or a remove named an older draft than the one stored, or a stored item, a
- * comparison or a replacement its screen had seen has changed: somebody else decided a row or matched a column since
+ * A confirm, a download, a take-back or a remove named an older change of the import than its last, or a stored item,
+ * a comparison or a replacement its screen had seen has changed: somebody else decided a row or matched a column since
  * the screen that confirmed last read the import (storing a suggestion does not move the draft). Nothing was written, not an item and not
  * a decision: a confirm writes only what its screen showed. `change` and `revision` are where the import is now, so the
  * screen reads it again until it is as far, shows what changed with its new totals, and the person confirms again. A
@@ -148,7 +148,7 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
   },
   {
     description:
-      "The confirm named an older revision of the draft than the one stored: somebody changed the import since this screen read it. Nothing was written",
+      "The import, or something the screen was shown, changed since this screen read it. Nothing was written",
     httpApiStatus: 409
   }
 ) {
