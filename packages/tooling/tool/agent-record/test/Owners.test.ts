@@ -107,8 +107,9 @@ const ran = (cwd: string) => ({ type: "user", cwd, message: { content: "go" } })
 const startedBy = (id: string | null) => ({ type: "derived-from", sessions: [{ id, via: "launch" }] })
 const sizeOf = (files: number) => Str.padStart(12)(ByteSize.format(ByteSize.bytes(files * size)))
 const noStarters =
-  "Starters that no transcript names: 0 sessions follow theirs. For 0 it was not found, and for 0 it is uncertain, because several threads or a person may have sent the first message. Those are to sort unless a client's sign settles them."
-const legend = "Active: a line was added in the last twelve hours. As starter: it follows the thread that started it."
+  "Starters looked for by a thread's first message: 0 sessions follow theirs. For 0 it was not found, and for 0 it is uncertain, because several threads or a person may have sent the first message. Those are to sort unless a client's sign settles them."
+const legend =
+  "Active: a line was added in the last twelve hours. As starter: the thread that started it changed where it is kept, or why."
 
 /** Stand in for the machine's file index, which knows these files and archives. Every other program fails. */
 const indexOf = ({
@@ -255,8 +256,8 @@ layer(NodeServices.layer)("agents owners", (it) => {
         { concurrency: 1 }
       )
       const printed = yield* run(["--projects", at("given")])
-      deepStrictEqual(A.filter(printed, Str.startsWith("Starters that no transcript names")), [
-        "Starters that no transcript names: 2 sessions follow theirs. For 1 it was not found, and for 1 it is uncertain, because several threads or a person may have sent the first message. Those are to sort unless a client's sign settles them."
+      deepStrictEqual(A.filter(printed, Str.startsWith("Starters looked for by a thread's first message")), [
+        "Starters looked for by a thread's first message: 2 sessions follow theirs. For 1 it was not found, and for 1 it is uncertain, because several threads or a person may have sent the first message. Those are to sort unless a client's sign settles them."
       ])
     })
   )

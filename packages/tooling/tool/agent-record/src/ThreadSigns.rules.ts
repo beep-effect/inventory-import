@@ -338,6 +338,22 @@ class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol }>()(
       ? O.some({ words, at: SignLine.writtenAt(self), isInT3: O.exists(self.entrypoint, isOfT3) })
       : O.none()
   }
+
+  /** The beginning of a transcript, where this line is one: the harness's summary, or a message that opens a thread. */
+  static readonly beginning = (self: SignLine): O.Option<Beginning> =>
+    SignLine.isCompaction(self)
+      ? O.some({
+          at: SignLine.writtenAt(self),
+          isLaterHalf: true,
+          compaction: SignLine.compaction(self),
+          opening: O.none()
+        })
+      : O.map(SignLine.opens(self), (opening) => ({
+          at: opening.at,
+          isLaterHalf: false,
+          compaction: O.none(),
+          opening: O.some(opening)
+        }))
 }
 
 /**
@@ -628,8 +644,9 @@ const spokenLine = (line: string): O.Option<SignLine> =>
  * @category models
  */
 export interface Beginning {
+  /** When its first message was written, or the summary that a later half begins with. */
   readonly at: O.Option<DateTime.Utc>
-  /** Whether the first thing said is the harness's summary, so that what came before is in another file. */
+  /** Whether the harness's summary stands before any message, so that what came before is in another file. */
   readonly isLaterHalf: boolean
   /** The mark of the compaction it begins at. */
   readonly compaction: O.Option<string>
@@ -638,26 +655,18 @@ export interface Beginning {
 }
 
 /**
- * Read how a transcript begins from its first lines.
+ * Read how a transcript begins, or nothing where these lines hold no message.
  *
  * **Details**
  *
- * One that begins with the harness's summary is a later half. Without the file that holds the first one, nobody knows
- * whose files the thread opened. Any other begins with the words that started the thread.
+ * One in which the harness's summary stands before any message is a later half. Without the file that holds the first
+ * one, nobody knows whose files the thread opened. Any other begins with the words that started the thread. What the
+ * harness or an agent wrote before them does not show how it began.
  *
  * @category getters
  */
-export const beginningOf = (lines: string): Beginning => {
-  const all = Str.split(lines, "\n")
-  const first = A.findFirst(all, spokenLine)
-  const isLaterHalf = O.exists(first, SignLine.isCompaction)
-  return {
-    at: O.flatMap(first, SignLine.writtenAt),
-    isLaterHalf,
-    compaction: O.flatMap(first, SignLine.compaction),
-    opening: isLaterHalf ? O.none() : A.findFirst(all, (line) => O.flatMap(spokenLine(line), SignLine.opens))
-  }
-}
+export const beginningOf = (lines: string): O.Option<Beginning> =>
+  A.findFirst(Str.split(lines, "\n"), (line) => O.flatMap(spokenLine(line), SignLine.beginning))
 
 /**
  * Whose a folder is, by the list and by the remotes of its repository, and the repositories that could not be read

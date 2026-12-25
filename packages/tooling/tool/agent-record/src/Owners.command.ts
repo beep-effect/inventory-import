@@ -168,10 +168,10 @@ export const ownersCommand = Command.make(
       `Could not be read: ${unread.unreadFiles} files, ${unread.unreadLines} lines and ${unread.unreadRepositories} repositories.`
     )
     yield* Console.log(
-      `Starters that no transcript names: ${starters.found} sessions follow theirs. For ${starters.unknown} it was not found, and for ${starters.uncertain} it is uncertain, because several threads or a person may have sent the first message. Those are to sort unless a client's sign settles them.`
+      `Starters looked for by a thread's first message: ${starters.found} sessions follow theirs. For ${starters.unknown} it was not found, and for ${starters.uncertain} it is uncertain, because several threads or a person may have sent the first message. Those are to sort unless a client's sign settles them.`
     )
     yield* Console.log(
-      "Active: a line was added in the last twelve hours. As starter: it follows the thread that started it."
+      "Active: a line was added in the last twelve hours. As starter: the thread that started it changed where it is kept, or why."
     )
     yield* sayAll(A.map(places, placeRead))
     yield* others.pipe(

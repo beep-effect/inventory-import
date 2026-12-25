@@ -189,7 +189,9 @@ describe("which thread started another", () => {
     // A copy is no other thread.
     const copy = session({ name: "d", says, at: 3, sameThreadAs: ["a"], hasSource: true })
     const more = session({ name: "e", says: `${says} Then tell me why.`, at: 3 })
-    const starts = [[alone], [alone, later], [alone, marked], [alone, copy], [more]]
+    // Only in a message that T3 Code marks does it set a person's words apart.
+    const apart = session({ name: "f", says: `${says} User message: and why?`, at: 3 })
+    const starts = [[alone], [alone, later], [alone, marked], [alone, copy], [more], [apart]]
     deepStrictEqual(
       A.map(starts, (others) => linkThreads([lead, ...others]).starters),
       [
@@ -197,6 +199,7 @@ describe("which thread started another", () => {
         { found: 0, unknown: 0, uncertain: 2 },
         { found: 1, unknown: 0, uncertain: 1 },
         { found: 1, unknown: 0, uncertain: 0 },
+        { found: 0, unknown: 1, uncertain: 0 },
         { found: 0, unknown: 1, uncertain: 0 }
       ]
     )
@@ -217,6 +220,36 @@ describe("which thread started another", () => {
         { found: 0, unknown: 0, uncertain: 2 },
         { found: 0, unknown: 0, uncertain: 2 },
         { found: 2, unknown: 0, uncertain: 0 }
+      ]
+    )
+  })
+
+  it("follows and learns no name from a message that began another thread, which does not carry that name", () => {
+    const byTool = "[T3 Code: this message came through T3 Code's tools, not from the user typing in this chat.]"
+    // The first waited so long that only the message of the second thread is near enough.
+    const first = session({ name: "first", says: "Go", tells: [{ words: task, at: 0 }] })
+    const second = session({ name: "second", says: "Go on", tells: [{ words: task, at: 500 }] })
+    const waited = session({ name: "waited", says: `${sentBy("t-1")} ${task}`, at: 700 })
+    const next = session({ name: "next", says: `${sentBy("t-1")} What did you find?`, at: 90_000 })
+    deepStrictEqual(
+      A.map([byTool, role, sentBy("t-2")], (mark) =>
+        A.drop(linked(first, second, waited, next, session({ name: "rival", says: `${mark} ${task}`, at: 503 })), 2)
+      ),
+      A.map([byTool, role, sentBy("t-2")], () => [
+        ["waited", [], [], ["StarterUnknown"]],
+        ["next", [], [], ["StarterUnknown"]],
+        ["rival", [], [], ["StarterUnknown"]]
+      ])
+    )
+    // Another message under the name still tells which thread it stands for.
+    const told = session({ name: "first", says: "Go", tells: [{ words: other, at: 0 }] })
+    const child = session({ name: "child", says: `${sentBy("t-1")} ${other}`, at: 1 })
+    deepStrictEqual(
+      A.drop(linked(told, second, child, waited, session({ name: "rival", says: `${byTool} ${task}`, at: 503 })), 2),
+      [
+        ["child", [], ["first"], []],
+        ["waited", [], ["first"], []],
+        ["rival", [], [], ["StarterUnknown"]]
       ]
     )
   })
@@ -441,6 +474,25 @@ describe("which thread another one goes on from", () => {
         ["last", [], ["later"], []]
       ]
     )
+  })
+
+  it("learns no name from a message that a later part of the thread may have sent", () => {
+    const tells = [{ words: other, at: 600 }]
+    const later = session({ name: "later", says: handedOver, at: 500, tells })
+    const stranger = session({ name: "stranger", says: "Go", tells })
+    const last = session({ name: "last", says: `${sentBy("t:1")} ${other}`, at: 601 })
+    const second = session({ name: "second", says: `${sentBy("t:1")} What did you find?`, at: 90_000 })
+    deepStrictEqual(linked(stranger, later, last, second), [
+      ["stranger", [], [], []],
+      ["later", [], [], ["HalfMissing"]],
+      ["last", [], [], ["StarterUnknown"]],
+      ["second", [], [], ["StarterUnknown"]]
+    ])
+    // A thread that went on in a new folder is known by two sessions, and the name is that of a part all the same.
+    const goneOn = session({ name: "moved", says: `${sentBy("t:1")} ${moved}`, at: 700, sameThreadAs: ["later"] })
+    deepStrictEqual(A.drop(linked(stranger, later, { ...goneOn, hasSource: true }, last), 3), [
+      ["last", [], [], ["StarterUnknown"]]
+    ])
   })
 
   it("still learns a name from a thread that a later part of it is already joined to", () => {

@@ -109,7 +109,7 @@ const beganAt = ({ got }: { readonly got: O.Option<FileRead> }): O.Option<DateTi
 
 /**
  * Whether all that a session's own transcripts hold comes after a compaction. One that begins with a message is the
- * beginning, unless it is known to have begun later than a half did.
+ * beginning, unless a half has a time and nobody can say that the message is as old.
  */
 const beginsHalfway = (mains: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>): boolean => {
   const halves = A.filter(mains, isLaterHalf)
@@ -117,7 +117,7 @@ const beginsHalfway = (mains: ReadonlyArray<SessionFile & { readonly got: O.Opti
   return (
     A.isReadonlyArrayNonEmpty(halves) &&
     A.every(A.filter(mains, canBegin), (one) =>
-      O.exists(first, (half) => O.exists(beganAt(one), DateTime.isGreaterThan(half)))
+      O.exists(first, (half) => !O.exists(beganAt(one), DateTime.isLessThanOrEqualTo(half)))
     )
   )
 }
@@ -142,17 +142,38 @@ const holdersOf = (
     )
   )
 
-const byStart = Order.mapInput(O.makeOrder(DateTime.Order), ({ at }: Beginning) => at)
+/** Those without a time come last. Where the times are the same, a message comes before a later half. */
+const byStart = Order.combineAll([
+  Order.mapInput(Order.Boolean, ({ at }: Beginning) => O.isNone(at)),
+  Order.mapInput(O.makeOrder(DateTime.Order), ({ at }: Beginning) => at),
+  Order.mapInput(Order.Boolean, ({ isLaterHalf: isHalf }: Beginning) => isHalf)
+])
 
-/** How the earliest of a session's transcripts begins. One without a time counts only where none has one. */
-const earliest = (files: ReadonlyArray<{ readonly got: O.Option<FileRead> }>): O.Option<Beginning> => {
-  const beginnings = A.filterMap(
-    files,
-    Filter.fromPredicateOption(({ got }) => O.flatMap(got, ({ beginning }) => beginning))
+/** How each of a session's transcripts begins, the earliest first. One that holds no message shows nothing of it. */
+const beginningsOf = (files: ReadonlyArray<{ readonly got: O.Option<FileRead> }>): ReadonlyArray<Beginning> =>
+  A.sort(
+    A.filterMap(
+      files,
+      Filter.fromPredicateOption(({ got }) => O.flatMap(got, ({ beginning }) => beginning))
+    ),
+    byStart
   )
-  const timed = A.filter(beginnings, ({ at }) => O.isSome(at))
-  return A.head(A.sort(A.isReadonlyArrayEmpty(timed) ? beginnings : timed, byStart))
+
+/** Whether nobody can say which message came first: the transcripts begin with several, and one has no time. */
+const areUnordered = (beginnings: ReadonlyArray<Beginning>): boolean => {
+  const openings = A.filterMap(
+    beginnings,
+    Filter.fromPredicateOption(({ opening }) => opening)
+  )
+  return (
+    A.some(openings, ({ at }) => O.isNone(at)) &&
+    HashSet.size(HashSet.fromIterable(A.map(openings, ({ words }) => words))) > 1
+  )
 }
+
+/** Whether only its sub-agents' files show anything of a session. Nobody knows what started those. */
+const isLeftToChildren = (own: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>): boolean =>
+  A.some(own, ({ isMain }) => !isMain) && !A.some(own, (one) => one.isMain && canBegin(one))
 
 /** A session's name as Claude Code gives it. */
 const sessionName = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jsonl$/
@@ -301,26 +322,25 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
     const piece = Effect.fnUntraced(function* (
       from: number
-    ): Effect.fn.Return<
-      readonly [ReadonlyArray<{ readonly from: number; readonly lines: string }>, O.Option<number>],
-      SourceUnreadable,
-      FileSystem.FileSystem
-    > {
+    ): Effect.fn.Return<readonly [ReadonlyArray<string>, O.Option<number>], SourceUnreadable, FileSystem.FileSystem> {
       const whole = yield* readLines({ file, from })
       if (O.isSome(whole)) {
         const { bytes, cursor } = whole.value
-        return [[{ from, lines: text(bytes) }], O.some(cursor).pipe(bytesCaptured, O.some)]
+        return [[text(bytes)], O.some(cursor).pipe(bytesCaptured, O.some)]
       }
       // What stands after the last newline is a line that was cut off, and it is judged as any other.
       const rest = yield* readRest({ file, from })
-      const last = O.map(rest, (bytes) => ({ from, lines: text(bytes) }))
-      return [O.toArray(last), O.none()]
+      return [rest.pipe(O.map(text), O.toArray), O.none()]
     })
+    // The first message can stand in a later piece, after a long line. Once it is found, no other piece is looked at.
     const pieces = Stream.paginate(0, piece).pipe(
-      Stream.map(({ from, lines }) => ({
-        shown: shownIn({ lines, isMain }),
-        beginning: from === 0 && isMain ? O.some(beginningOf(lines)) : O.none()
-      }))
+      Stream.mapAccum(
+        () => !isMain,
+        (isSettled, lines) => {
+          const beginning = isSettled ? O.none<Beginning>() : beginningOf(lines)
+          return [isSettled || O.isSome(beginning), [{ shown: shownIn({ lines, isMain }), beginning }]] as const
+        }
+      )
     )
     const read = yield* Stream.runCollect(pieces)
     return {
@@ -351,8 +371,8 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     // A session can have a transcript in two folders, and one of them may hold what the other leaves out.
     const mains = A.filter(own, ({ isMain }) => isMain)
     const isHalf = beginsHalfway(mains)
-    // What is left without the session's own transcript comes from sub-agents, and nobody knows what started them.
-    const needsSource = isHalf || A.isReadonlyArrayEmpty(mains)
+    const beginnings = beginningsOf(mains)
+    const needsSource = isHalf || isLeftToChildren(own)
     const marked = A.filter(
       A.map(A.flatMap(all.compactions, holding), (holder) => holder.session),
       (other) => other !== session
@@ -373,6 +393,8 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       sameThreadAs: A.dedupe([...sources, ...marked, ...goesOnIn]),
       goesOnIn,
       hasSource,
+      beginning: A.head(beginnings),
+      isUnordered: areUnordered(beginnings),
       // Where the thread went on says nothing about what came before.
       isSourceMissing: needsSource && !hasSource
     }
@@ -391,7 +413,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   /**
    * A session's own transcripts can hold the same lines, so they count as copies do. Its children's are added, each once.
    */
-  const signsOfSession = ({ own, mains, isSourceMissing }: (typeof sessions)[number]) =>
+  const signsOfSession = ({ own, mains, isSourceMissing, isUnordered }: (typeof sessions)[number]) =>
     OwnerSigns.sum([
       ...A.match(mains, {
         onEmpty: () => [],
@@ -401,13 +423,14 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         OwnerSigns.ofThread(A.map(copies, (one) => signs(shownOf(one))))
       ),
       ...(isSourceMissing ? [OwnerSigns.make({ doubts: [Doubt.Enum.HalfMissing] })] : []),
+      ...(isUnordered ? [OwnerSigns.make({ doubts: [Doubt.Enum.StarterUnknown] })] : []),
       ...(isPlaceUnread ? [OwnerSigns.make({ doubts: [Doubt.Enum.PartUnread] })] : [])
     ])
 
   const goneOnIn = HashSet.fromIterable(A.flatMap(sessions, ({ goesOnIn }) => goesOnIn))
   const { parts, starters } = linkThreads(
     A.map(sessions, (one) => {
-      const { session, own, mains, all, sameThreadAs, hasSource } = one
+      const { session, own, beginning, all, sameThreadAs, hasSource } = one
       const infos = A.filterMap(
         own,
         Filter.fromPredicateOption(({ info }) => info)
@@ -434,7 +457,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       })
       return {
         part,
-        opening: O.flatMap(earliest(mains), ({ opening }) => opening),
+        opening: O.flatMap(beginning, ({ opening }) => opening),
         told: all.told,
         hasSource: hasSource || HashSet.has(goneOnIn, session)
       }

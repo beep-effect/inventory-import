@@ -386,15 +386,19 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
     const boundary = `{"type":"system","subtype":"compact_boundary"}`
     const words = `{"type":"user","message":{"content":"go"}}`
     const other = `{"type":"file-history-snapshot","held":{"type":"user"}}`
+    const notice = `{"type":"system","subtype":"informational"}`
     const texts = [
       `${other}\n${boundary}\n${summary}\n`,
       `${summary}\n${words}\n`,
+      // What the harness itself wrote first is no message.
+      `${notice}\n${boundary}\n${words}\n`,
       `${words}\n${boundary}\n`,
-      `${other}\n`
+      `${other}\n`,
+      `${notice}\n`
     ]
     deepStrictEqual(
-      A.map(texts, (lines) => beginningOf(lines).isLaterHalf),
-      [true, true, false, false]
+      A.map(texts, (lines) => O.map(beginningOf(lines), ({ isLaterHalf }) => isLaterHalf)),
+      [O.some(true), O.some(true), O.some(true), O.some(false), O.none(), O.none()]
     )
   })
 
@@ -405,16 +409,20 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
       const boundary = { type: "system", subtype: "compact_boundary", uuid: "mark-1", timestamp: written }
       const words = typed({ says: "go", timestamp: written })
       const later = yield* linesOf([boundary, words])
-      const half = beginningOf(later)
-      deepStrictEqual(half, {
+      assertSome(beginningOf(later), {
         at: O.some(DateTime.makeUnsafe(written)),
         isLaterHalf: true,
         compaction: O.some("mark-1"),
         opening: O.none()
       })
-      const first = yield* linesOf([words, boundary])
-      const whole = beginningOf(first)
-      deepStrictEqual([whole.isLaterHalf, whole.compaction], [false, O.none()])
+      const notice = { type: "system", subtype: "informational", timestamp: "2030-01-01T00:00:00.000Z" }
+      const first = yield* linesOf([notice, words, boundary])
+      assertSome(beginningOf(first), {
+        at: O.some(DateTime.makeUnsafe(written)),
+        isLaterHalf: false,
+        compaction: O.none(),
+        opening: O.some({ words: "go", at: O.some(DateTime.makeUnsafe(written)), isInT3: false })
+      })
     })
   )
 
@@ -465,11 +473,14 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
         }),
         typed({ says: "later" })
       ])
-      assertSome(beginningOf(lines).opening, {
-        words: "Read the handbook and its index",
-        at: O.some(DateTime.makeUnsafe(written)),
-        isInT3: true
-      })
+      assertSome(
+        O.flatMap(beginningOf(lines), ({ opening }) => opening),
+        {
+          words: "Read the handbook and its index",
+          at: O.some(DateTime.makeUnsafe(written)),
+          isInT3: true
+        }
+      )
     })
   )
 
@@ -477,13 +488,20 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
     "leaves out what T3 Code brought from another service, and knows the name T3 Code had before",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const brought = `<external_issue updated_at="now">\nThe menu is broken\n</external_issue>`
-      const read = Effect.fnUntraced(function* (entrypoint: string): Effect.fn.Return<Beginning, S.SchemaError> {
+      const read = Effect.fnUntraced(function* (
+        entrypoint: string
+      ): Effect.fn.Return<O.Option<Beginning>, S.SchemaError> {
         const lines = yield* linesOf([typed({ says: `${brought}\n\nFix the menu`, entrypoint })])
         return beginningOf(lines)
       })
       const found = yield* Effect.forEach(["t3-code", "sdk-ts", "cli"], (one) => read(one), { concurrency: 1 })
       deepStrictEqual(
-        A.map(found, ({ opening }) => O.map(opening, ({ words, isInT3 }) => [words, isInT3])),
+        A.map(found, (one) =>
+          one.pipe(
+            O.flatMap(({ opening }) => opening),
+            O.map(({ words, isInT3 }) => [words, isInT3])
+          )
+        ),
         A.map([true, true, false], (isInT3) => O.some(["Fix the menu", isInT3]))
       )
     })
@@ -1396,13 +1414,17 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* plant({ file: "-a/lead.jsonl", records: [typed({ says: "go" }), opened] })
       yield* plant({ file: "-a/lead/subagents/agent-1.jsonl", records: [asked] })
       yield* plant({ file: "-b/child.jsonl", records: [typed({ says, timestamp: "2031-01-01T00:00:04Z" })] })
-      yield* plant({ file: "-b/lost.jsonl", records: [typed({ says, timestamp: "2031-01-02T00:00:00Z" })] })
+      // Nobody gave a tool its first message then, and T3 Code's name for the sender still finds the starter.
+      yield* plant({ file: "-b/late.jsonl", records: [typed({ says, timestamp: "2031-01-02T00:00:00Z" })] })
+      const unknown = `[T3 Code: the agent in T3 thread "t-2" sent this message, not the user.]\n\n${task}`
+      yield* plant({ file: "-b/lost.jsonl", records: [typed({ says: unknown, timestamp: "2031-01-02T00:00:00Z" })] })
       yield* plant({ file: "-b/own.jsonl", records: [typed({ says: task, timestamp: "2031-01-02T00:00:00Z" })] })
       const found = yield* placed(list)
       deepStrictEqual(found, [
         ["child", "client-acme", "ClientFiles"],
+        ["late", "client-acme", "ClientFiles"],
         ["lead", "client-acme", "ClientFiles"],
-        ["lost", "client-acme", "ClientFiles"],
+        ["lost", "private", "StarterUnknown"],
         ["own", "mine", "OwnFolder"]
       ])
     })
@@ -1424,6 +1446,82 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
         ["begins+next", "mine", "OwnFolder"],
         ["twice", "mine", "OwnFolder"]
       ])
+    })
+  )
+
+  it.effect(
+    "reads how a thread began in a transcript that holds a message, and is to sort when none shows it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { plant, placed } = yield* makePlaces()
+      const sent = `[T3 Code: the agent in T3 thread "t-1" sent this message, not the user.] Look at the index`
+      const at = (minute: string) => ({ timestamp: `2031-01-01T01:${minute}:00Z` })
+      const notice = (minute: string) => ({ type: "system", subtype: "informational", cwd: work, ...at(minute) })
+      const markOf = (uuid: string) => ({ type: "system", subtype: "compact_boundary", cwd: work, uuid, ...at("01") })
+      // Only the later transcript holds the message that began the session.
+      yield* plant({ file: "-a/noticed.jsonl", records: [notice("00")] })
+      yield* plant({ file: "-b/noticed.jsonl", records: [typed({ says: sent, ...at("05") })] })
+      // Its only message came after the half began, though a notice in the same file is older.
+      yield* plant({ file: "-a/half.jsonl", records: [markOf("gone"), typed({ says: "go", ...at("02") })] })
+      yield* plant({ file: "-b/half.jsonl", records: [notice("00"), typed({ says: "on", ...at("30") })] })
+      // One that holds a mark and no message before it does not hold the first half.
+      yield* plant({ file: "-a/cut.jsonl", records: [notice("00"), markOf("cut")] })
+      yield* plant({ file: "-b/cut.jsonl", records: [markOf("cut"), typed({ says: "go", ...at("02") })] })
+      // The session's own transcript holds no message, so only its sub-agent shows anything.
+      yield* plant({ file: "-a/empty.jsonl", records: [{ type: "file-history-snapshot" }] })
+      yield* plant({ file: "-a/empty/subagents/agent-1.jsonl", records: [typed({ says: "go" })] })
+      const found = yield* placed(list)
+      deepStrictEqual(found, [
+        ["cut", "private", "HalfMissing"],
+        ["empty", "private", "HalfMissing"],
+        ["half", "private", "HalfMissing"],
+        ["noticed", "private", "StarterUnknown"]
+      ])
+    })
+  )
+
+  it.effect(
+    "is to sort when a session begins with several messages and one of them has no time",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { plant, placed } = yield* makePlaces()
+      const sent = `[T3 Code: the agent in T3 thread "t-1" sent this message, not the user.] Look at the index`
+      const timed = { timestamp: "2031-01-01T01:00:00Z" }
+      const mark = { type: "system", subtype: "compact_boundary", cwd: work, uuid: "gone" }
+      yield* plant({ file: "-a/mixed.jsonl", records: [typed({ says: "go", ...timed })] })
+      yield* plant({ file: "-b/mixed.jsonl", records: [typed({ says: sent })] })
+      yield* plant({ file: "-a/bare.jsonl", records: [typed({ says: "go" })] })
+      yield* plant({ file: "-b/bare.jsonl", records: [typed({ says: sent })] })
+      // A copy begins with the same message.
+      yield* plant({ file: "-a/copied.jsonl", records: [typed({ says: "go", ...timed })] })
+      yield* plant({ file: "-b/copied.jsonl", records: [typed({ says: "go" })] })
+      // Nothing shows that the message is older than the half.
+      yield* plant({ file: "-a/half.jsonl", records: [{ ...mark, ...timed }, typed({ says: "go", ...timed })] })
+      yield* plant({ file: "-b/half.jsonl", records: [typed({ says: sent })] })
+      // Neither has a time, and then the message counts as the beginning.
+      yield* plant({ file: "-a/untimed.jsonl", records: [mark, typed({ says: "go" })] })
+      yield* plant({ file: "-b/untimed.jsonl", records: [typed({ says: sent })] })
+      const found = yield* placed(list)
+      deepStrictEqual(found, [
+        ["bare", "private", "StarterUnknown"],
+        ["copied", "mine", "OwnFolder"],
+        ["half", "private", "HalfMissing"],
+        ["mixed", "private", "StarterUnknown"],
+        ["untimed", "private", "StarterUnknown"]
+      ])
+    })
+  )
+
+  it.effect(
+    "finds the first message of a session behind a line too long to read with those before it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { plant, placed } = yield* makePlaces()
+      const sent = `[T3 Code: the agent in T3 thread "t-1" sent this message, not the user.] Look at the index`
+      const picture = Str.repeat(17 * 1024 * 1024)("x")
+      yield* plant({
+        file: "-a/long.jsonl",
+        records: [{ type: "file-history-snapshot" }, { ...typed({ says: sent }), picture }]
+      })
+      const found = yield* placed(list)
+      deepStrictEqual(found, [["long", "private", "StarterUnknown"]])
     })
   )
 

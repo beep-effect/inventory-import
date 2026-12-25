@@ -173,29 +173,46 @@ const heardFrom =
         O.exists(read.at, DateTime.between({ minimum, maximum })) && opensWith({ read, told })
     )
 
-/** The messages given to a tool that more than one thread may have begun with. Each of them started only one. */
-const contestedClaims = (sessions: ReadonlyArray<Candidate>): HashSet.HashSet<string> =>
+/** A thread that may have begun with a message given to a tool. */
+interface Claimant {
+  readonly claim: string
+  readonly thread: string
+  readonly name: O.Option<string>
+  readonly isMarked: boolean
+}
+
+/** The threads that may have begun with each message given to a tool, and what T3 Code says there of the sender. */
+const claimantsOf = (sessions: ReadonlyArray<Candidate>): Readonly<Record<string, ReadonlyArray<Claimant>>> =>
   pipe(
-    A.flatMap(sessions, ({ thread, claims }) => A.map(claims, (claim) => ({ claim, thread }))),
-    A.groupBy(({ claim }) => claim),
-    R.toEntries,
-    A.filter(([, made]) => HashSet.size(HashSet.fromIterable(A.map(made, ({ thread }) => thread))) > 1),
-    A.map(([claim]) => claim),
-    HashSet.fromIterable
+    A.flatMap(sessions, ({ thread, opening, claims }) =>
+      A.map(claims, (claim) => ({
+        claim,
+        thread,
+        name: O.flatMap(opening, (read) => read.thread),
+        isMarked: O.exists(opening, ({ isMarked }) => isMarked)
+      }))
+    ),
+    A.groupBy(({ claim }) => claim)
   )
 
 /**
- * Whether a match of words is enough to follow a starter. It is where T3 Code named the sender, because matches
- * that contradict each other then show in the name. Otherwise no other thread may have begun with the message. Where
- * T3 Code did not mark it either, a person may have sent the same one, so it must be long, and T3 Code must be known to
- * leave such a message without a mark.
+ * Whether a match of words is enough to follow a starter. Each message given to a tool started only one thread, so no
+ * other thread may have begun with it. Where T3 Code names the sender, one that carries the same name may, because it
+ * has the same starter, and so may one that T3 Code did not mark, because a person can have sent that. Where it did not
+ * mark the message itself, the words must be long, and T3 Code must be known to leave such a message without a mark.
  */
-const followsWords =
-  (contested: HashSet.HashSet<string>) =>
-  ({ read, claims }: { readonly read: OpeningRead; readonly claims: ReadonlyArray<string> }): boolean =>
-    O.isSome(read.thread) ||
-    (!A.some(claims, (claim) => HashSet.has(contested, claim)) &&
-      (read.isMarked || (OpeningKind.is.Started(read.kind) && read.words.length >= longEnough)))
+const followsWords = (sessions: ReadonlyArray<Candidate>): ((one: Candidate) => boolean) => {
+  const claimants = claimantsOf(sessions)
+  const isContested = ({ thread, opening, claims }: Candidate): boolean => {
+    const own = O.flatMap(opening, (read) => read.thread)
+    const isRival = (other: Claimant): boolean =>
+      other.thread !== thread && !O.exists(own, (name) => !other.isMarked || O.contains(other.name, name))
+    return A.some(claims, (claim) => O.exists(R.get(claimants, claim), A.some(isRival)))
+  }
+  const isPlainEnough = ({ kind, words, isMarked }: OpeningRead): boolean =>
+    isMarked || (OpeningKind.is.Started(kind) && words.length >= longEnough)
+  return (one) => O.exists(one.opening, isPlainEnough) && !isContested(one)
+}
 
 /** The one that there is, or nothing for none and for several. */
 const sole = (threads: HashSet.HashSet<string>): O.Option<string> =>
@@ -247,14 +264,20 @@ const meaningOf = (input: {
 
 /**
  * Which thread each name of T3 Code stands for. Every thread that it started tells who may have sent its first message,
- * and only the starter is among them each time. A session that goes on from it is another part of the same thread. A name
- * that contradicts itself, or two names for one thread, show that a match was wrong, so none of them is followed.
+ * and only the starter is among them each time. A session that goes on from it is another part of the same thread, so a
+ * message that such a part may have sent does not tell where the thread began. A name that contradicts itself, or two
+ * names for one thread, show that a match was wrong, so none of them is followed.
  */
-const namedThreads = (sessions: ReadonlyArray<Candidate>): HashMap.HashMap<string, O.Option<string>> => {
+const namedThreads = (input: {
+  readonly sessions: ReadonlyArray<Candidate>
+  /** Whether a match of words is enough to follow it, and so to learn from it. */
+  readonly isTrusted: (one: Candidate) => boolean
+}): HashMap.HashMap<string, O.Option<string>> => {
+  const { sessions, isTrusted } = input
   const begunIn = threadsWith(sessions)(({ opening }) => O.exists(opening, isFirst))
   const later = naming({ sessions, areFirst: false })
   const meanings = A.filterMap(
-    R.toEntries(naming({ sessions, areFirst: true })),
+    R.toEntries(naming({ sessions: A.filter(sessions, isTrusted), areFirst: true })),
     Filter.fromPredicateOption(([name, started]) => {
       const parts = pipe(
         O.getOrElse(R.get(later, name), () => []),
@@ -262,7 +285,11 @@ const namedThreads = (sessions: ReadonlyArray<Candidate>): HashMap.HashMap<strin
         A.filter((thread) => !HashSet.has(begunIn, thread)),
         HashSet.fromIterable
       )
-      return meaningOf({ name, senders: A.map(started, ({ candidates }) => HashSet.difference(candidates, parts)) })
+      const senders = A.filter(
+        A.map(started, ({ candidates }) => candidates),
+        (some) => some.pipe(HashSet.intersection(parts), HashSet.isEmpty)
+      )
+      return meaningOf({ name, senders })
     })
   )
   const isNamedOnce = (thread: string): boolean => A.countBy(meanings, (one) => O.contains(one.thread, thread)) === 1
@@ -344,14 +371,16 @@ const begun = (input: {
  *
  * A session is started by the one thread that gave a tool its first message, from ten minutes before to five seconds
  * after the session opened with it. Threads found in this way also teach which thread a name of T3 Code stands for, and
- * that name finds the starter of the others. A session that names its starter itself is left as it is, and so is a copy
- * or a later half, where a session of the same thread shows how it began.
+ * that name finds the starter of the others. Neither way is followed where the messages under one name contradict each
+ * other, or where two names would stand for one session. A session that names its starter itself is left as it is, and so
+ * is a copy or a later half, where a session of the same thread shows how it began. One that opens with a hand-over is
+ * always half of a thread, and one that opens with a move is joined by the name in it, or doubted.
  *
  * **Gotchas**
  *
  * T3 Code puts no mark on a command, whoever sent it, and its first versions marked no message at all. So a thread in it
  * that opens with a command, or that is as old as those, is to sort unless its starter is found. A person can send the
- * same words as an agent, so it is found only by a long message that no other thread began with.
+ * same words as an agent, so it is found only by a long message that no other thread began with in that time.
  *
  * @see {@link ThreadPart} for the parts it answers with
  * @category getters
@@ -396,13 +425,13 @@ export const linkThreads = (
       claims: A.map(tellings, claimOf)
     }
   })
-  const isTrusted = followsWords(contestedClaims(sessions))
-  const named = namedThreads(sessions)
+  const isTrusted = followsWords(sessions)
+  const named = namedThreads({ sessions, isTrusted })
   // Two that are each a copy of the other have no original among them, so then both are judged.
   const originals = threadsWith(sessions)(({ hasSource, opening }) => !hasSource && O.isSome(opening))
   const isShown = ({ hasSource, thread }: Candidate): boolean => hasSource && HashSet.has(originals, thread)
   const linked = A.map(sessions, (one): Linked => {
-    const { part, thread, opening, candidates, claims } = one
+    const { part, thread, opening, candidates } = one
     if (O.isNone(opening)) return { part, starter: O.none() }
     const { kind, thread: name } = opening.value
     const meant = O.flatMap(name, (said) => HashMap.get(named, said))
@@ -414,7 +443,7 @@ export const linkThreads = (
     if (isShown(one)) return { part, starter: O.none() }
     if (OpeningKind.is.Moved(kind)) return continued({ part, kind, from: byName })
     if (A.isReadonlyArrayNonEmpty(part.startedBy)) return { part, starter: O.none() }
-    return begun({ part, kind, candidates, isTrusted: isTrusted({ read: opening.value, claims }), meant, byName })
+    return begun({ part, kind, candidates, isTrusted: isTrusted(one), meant, byName })
   })
   const countOf = (outcome: keyof StarterCounts) => A.countBy(linked, ({ starter }) => O.contains(starter, outcome))
   return {

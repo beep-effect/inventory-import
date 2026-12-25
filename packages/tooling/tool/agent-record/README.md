@@ -49,10 +49,11 @@ transcripts name the other session. Two kinds do not:
 - One that begins at a compaction goes with the session that holds the same mark of it, in any folder.
 - One that T3 Code started goes with the session that gave a tool its first message, when only one did so from ten
   minutes before to five seconds after the thread opened with it. T3 Code's own name for that session, once found, also
-  finds the starters of the others that carry it, unless the messages under that name contradict each other. Where T3
-  Code did not name the sender, no other thread may have begun with the same words. Where it left the message without a
-  mark, a person may have sent the same one, so the words must also be 40 characters or more. The report says how many
-  follow their starter, for how many none was found and for how many it is uncertain.
+  finds the starters of the others that carry it. Neither way is followed where the messages under one name contradict
+  each other, or where two names would stand for one session. No other thread may have begun with the same words in that
+  time, unless T3 Code gives both the same sender, or names the sender of this one and left the other without a mark.
+  Where it left this one without a mark, a person may have sent the same one, so the words must also be 40 characters or
+  more. The report says how many follow their starter, for how many none was found and for how many it is uncertain.
 
 These are to sort, because the transcripts alone cannot settle them, unless they or a session they are joined to ran in a
 client's folder or opened a client's file:
@@ -64,7 +65,9 @@ client's folder or opened a client's file:
 - one that begins with what T3 Code handed over from another session, and a side chat. It is joined to that session
   where it is known, and runs of another harness may still stand between the two.
 
-A session that a script started with `claude -p` holds no sign of it, so it counts as begun by a person.
+A session that a script started with `claude -p` holds no sign of it, so it counts as begun by a person. One that a person
+began with `/clear` names the session before it and holds nothing of it, so it is judged alone: that session's client does
+not count for it.
 
 After the counts it prints each place it read, with how many sessions have a file there, and each it did not:
 
@@ -102,9 +105,10 @@ that repository's, and so does a folder inside one that may not be read; list it
 
 With no client's file, a thread is kept private until it is sorted for any of these:
 
-- The session that started it is not known.
+- The session that started it is not known. This is also so where its transcripts begin with different messages and one of
+  them has no time, because nobody can say which came first.
 - One half of it is missing: a copy or a continuation whose source was not found, a file that begins where a longer
-  conversation was compacted, or a sub-agent's file whose session is gone.
+  conversation was compacted, or a sub-agent's file whose session is gone or holds no message.
 - It asked a shared server, or a connector known by a number.
 - A tool was given what may be a client's folder, in a way that cannot be resolved: a wildcard or a variable
   beside some letters of its name, a bare name, or a name used after a change to a folder that is not known.
