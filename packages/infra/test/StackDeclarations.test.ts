@@ -757,7 +757,11 @@ layer(
   Layer.merge(
     declarationLayer({ stage: "dev_ada", env: {} }),
     Layer.succeed(Alchemy.AlchemyContext, { dev: true, dotAlchemy: ".alchemy", adopt: false })
-  )
+  ),
+  {
+    // A stack keeps the first declaration of a resource, so each test's settings need their own stack.
+    buildPerTest: true
+  }
 )("local inventory telemetry", (it) => {
   it.effect(
     "binds the collector, headers and disposable test operator to both local Workers",
