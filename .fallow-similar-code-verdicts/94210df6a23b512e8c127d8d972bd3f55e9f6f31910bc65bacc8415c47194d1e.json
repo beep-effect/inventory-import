@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:94210df6a23b512e8c127d8d972bd3f55e9f6f31910bc65bacc8415c47194d1e",
+  "review_key": "similar-code:review:v1:07e6cd70e3c9878bad3fcb5c3d629e055b7a50f76c609a795671861f74affa86",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "servicesWith wires the site's request handlers over a models layer it is given. modelsOn builds those models on a platform, with their receipt keys, the departure write guards and the assistant's tools behind the agent's session. On a local server the given layer is itself made from modelsOn, so one is a part of the other and neither can take its place."
+}
