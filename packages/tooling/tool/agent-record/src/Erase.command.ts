@@ -157,12 +157,19 @@ const secretTarget = Effect.fnUntraced(function* ({
     Effect.transposeOption
   )
   const target = Fingerprint.make({ fingerprint: value, byteLength, checksum: given })
-  // Hashed at every offset, so that a mistyped checksum cannot let the value through.
-  const matches = yield* scanChunks({
-    target: Fingerprint.make({ fingerprint: value, byteLength, checksum: O.none() }),
-    chunks: [{ key: "reason", bytes: new TextEncoder().encode(reason) }]
-  })
-  if (HashSet.size(matches) > 0)
+  // As typed, and as a transcript writes it: the fingerprint may be the one of the escaped form.
+  const quoted = yield* UnknownValue.FromJson.encodeEffect(reason)
+  const matches = yield* Effect.forEach(
+    [reason, quoted],
+    (text) =>
+      // Hashed at every offset, so that a mistyped checksum cannot let the value through.
+      scanChunks({
+        target: Fingerprint.make({ fingerprint: value, byteLength, checksum: O.none() }),
+        chunks: [{ key: "reason", bytes: new TextEncoder().encode(text) }]
+      }),
+    { concurrency: 1 }
+  )
+  if (A.some(matches, (found) => HashSet.size(found) > 0))
     return yield* stop("The reason contains the value selected for erasure. Give a reason without the secret.")
   return { erased: ErasedSecret.make({ fingerprint: value }), fingerprint: target }
 })
@@ -249,6 +256,11 @@ const notYetSent = (target: Target): string =>
     ? ""
     : " This covers only what is stored now. A run captured but not yet sent can still bring the value back: run " +
       "`bun run beep agents send` on each capturing machine, then run this erase again."
+
+/** What to say of the copies no erase reaches, which stay on the machines that captured what is gone. */
+const stillOnMachines =
+  " Each capturing machine still keeps what it sent under `sent/` in its data folder, and nothing removes that copy: " +
+  "a rebuild with `--data` over that folder reads it again."
 
 /** What to say when nothing matched. A wrong fingerprint looks the same as a value that is not stored. */
 const nothingFound = ({ target, gaps }: { readonly target: Target; readonly gaps: ReadonlyArray<string> }): string =>
@@ -357,7 +369,7 @@ const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect
   yield* client
     .finish({ params: { operation }, query: { generation: published.generation } })
     .pipe(Effect.mapError(() => stop("Could not confirm Witness cleanup. Rerun this erase to resume.")))
-  const notes = A.join([holesPassed(gaps), notYetSent(target), othersLeft({ kept, others })], "")
+  const notes = A.join([holesPassed(gaps), notYetSent(target), stillOnMachines, othersLeft({ kept, others })], "")
   return `Erase complete. Tombstone ${operation}. ${published.summary}${notes}`
 })
 

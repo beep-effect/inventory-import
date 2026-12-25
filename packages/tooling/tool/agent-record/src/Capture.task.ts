@@ -231,7 +231,8 @@ export const capture = Effect.fn("capture")(function* (input: {
           return [[], O.none<O.Option<Cursor>>()] as const
         const kept = yield* keep({ source, file, cursor, bytes: chunk.value.bytes })
         const entry = LedgerEntry.make({ root: source.root, file, cursor, read })
-        // Lines written meanwhile wait for the next run: a run that is cut short and tried again starts at the same places.
+        // Lines written after the last read wait for the next run. A longer file is read in windows, and its size is
+        // looked up again at each, so a run that is tried again may end elsewhere but starts at the same places.
         return [[{ ...kept, entry }], isLast ? O.none<O.Option<Cursor>>() : O.some(O.some(cursor))] as const
       })
     ).pipe(Stream.runCollect)

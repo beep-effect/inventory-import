@@ -60,6 +60,10 @@ const eraseLine = Effect.fnUntraced(function* (text: string): Effect.fn.Return<s
   return A.join([`${door} erase`, ...flags, ...proof, '--reason "<why>"'], " ")
 })
 
+/** What to do before the commands are used, since they say something of the secret themselves. */
+const careful =
+  "Change the secret first. These commands help to guess a short one, so do not run them in a session that is captured."
+
 /**
  * The erase commands for a secret: one for its plain text and, where it differs, one for the way a transcript writes it.
  *
@@ -67,6 +71,11 @@ const eraseLine = Effect.fnUntraced(function* (text: string): Effect.fn.Return<s
  *
  * One newline at the end is left out, since most commands that print a secret add it. Transcripts are lines of JSON, so
  * a quote, a backslash or a newline inside the secret is stored escaped.
+ *
+ * **Gotchas**
+ *
+ * The rolling checksum lets a guess be thrown away before it is hashed, so the printed line makes a short secret quicker
+ * to guess. The report says so first.
  */
 const fingerprintReport = Effect.fn("agents.fingerprint")(function* (
   secret: Redacted.Redacted
@@ -83,6 +92,7 @@ const fingerprintReport = Effect.fn("agents.fingerprint")(function* (
   const asStored = escaped === text ? A.empty<string>() : [yield* eraseLine(escaped)]
   return A.join(
     [
+      careful,
       ...(given === text ? [] : ["The newline at the end was left out."]),
       A.isReadonlyArrayEmpty(asStored)
         ? "Erase it with:"

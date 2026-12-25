@@ -52,6 +52,10 @@ const eraseLine = (secret: { readonly hash: string; readonly length: number; rea
   `bun run beep agents erase --fingerprint ${secret.hash} --byte-length ${secret.length} ` +
   `--checksum ${secret.checksum} --reason "<why>"`
 
+/** What the report says before any command. */
+const careful =
+  "Change the secret first. These commands help to guess a short one, so do not run them in a session that is captured."
+
 layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the fingerprint command", (it) => {
   it.effect(
     "prints the same erase command for a piped secret with and without a newline at its end",
@@ -64,10 +68,10 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the fingerprin
       const whole = yield* runPiped("invented-☃-secret")
       assertSuccess(whole, undefined)
       const printed = yield* lastPrinted
-      deepStrictEqual(printed, ["Erase it with:", line])
+      deepStrictEqual(printed, [careful, "Erase it with:", line])
       yield* runPiped("invented-☃-secret\n")
       const printedAgain = yield* lastPrinted
-      deepStrictEqual(printedAgain, ["The newline at the end was left out.", "Erase it with:", line])
+      deepStrictEqual(printedAgain, [careful, "The newline at the end was left out.", "Erase it with:", line])
     })
   )
 
@@ -78,6 +82,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the fingerprin
       yield* runPiped(secret)
       const printed = yield* lastPrinted
       deepStrictEqual(printed, [
+        careful,
         "Transcripts store this secret escaped. Run both. One of them may find nothing:",
         eraseLine({
           hash: "de501d3e5329a16b924c0590fb2438115769c6b6011f60e8e2215344790c3a1a",

@@ -156,11 +156,20 @@ tab. It takes no secret as an argument and none under 8 bytes. When it prints tw
 a quote, a backslash or a line break inside the secret with a backslash before it. A secret escaped twice, as when one
 tool's JSON holds another's, is not found.
 
+Change the secret before you erase it. Do not run these commands in an agent session that is itself captured: the
+checksum they carry makes a short secret quicker to guess, and the session would keep it.
+
 Run `agents send` on each capturing machine before you erase a secret. The erase covers only what is stored by then, and a
 run sent later can bring the secret back.
 
 The erase looks for the secret in every stored object, and across the ranges of one file as one text. It removes each
-range that holds a part of it. A secret written again later is captured again, unless the redactor knows it by then.
+range that holds a part of it. Where a run was cut short and tried again, one place in a file has two readings, and both
+are searched even if the redactor changed in between. A secret written again later is captured again, unless the redactor
+knows it by then.
+
+An erase, of a session or a secret, covers the shared store only. Each capturing machine keeps its own copy of what it
+sent in `sent/<run>` under its data folder. Nothing removes that copy, and `agents rebuild --data` over that folder reads
+it again.
 
 When it finishes, it names each file with a hole that it passed: a place where no earlier range is stored for that machine
 and file, often because an earlier erase removed it. A part of the secret at the edge of a hole cannot be found. If the
@@ -169,10 +178,9 @@ last range of a file was removed, nothing shows that it is gone.
 These stop it before anything changes:
 
 - A stored segment has no manifest. A run may still be on its way: run `agents send` on that machine, then try again.
-- Two captured ranges of one file overlap from different places, or two readings from the same place disagree. A run that
-  was cut short and then tried again is no such case, but two captures at once can be, and so can a run that an older
-  version cut short while the file was growing. A rebuild counts the lines they share twice. Erase the session that the
-  message points to instead.
+- Two captured ranges of one file overlap from different places. A run that was cut short and then tried again is no such
+  case, but two captures at once can be, and so can a run that an older version cut short while the file was growing. A
+  rebuild counts the lines they share twice. Erase the session that the message points to instead.
 - A range is missing or ambiguous, or an object cannot be opened. The message gives its key.
 
 If it stops after that, run the same command again to finish.
