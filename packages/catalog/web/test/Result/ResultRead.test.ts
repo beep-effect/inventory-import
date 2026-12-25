@@ -11,6 +11,7 @@ import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -256,7 +257,13 @@ describe("the Result step's read", () => {
         registry.subscribe(
           shownResultOf(importId),
           (shown) => {
-            MutableRef.update(seen, (counts) => [...counts, ...O.toArray(O.map(shown, (one) => one.created))])
+            MutableRef.update(seen, (counts) => [
+              ...counts,
+              ...shown.pipe(
+                O.map((one) => one.created),
+                O.toArray
+              )
+            ])
           },
           { immediate: true }
         )
@@ -282,7 +289,7 @@ describe("the Result step's read", () => {
       const asked = MutableRef.make(0)
       const model = yield* resultModelWith({
         counts: Effect.sync(() => {
-          MutableRef.update(asked, (count) => count + 1)
+          MutableRef.update(asked, Num.increment)
           return writing({ importedBy: "Dana Whitfield", importedAt })
         }),
         pages: []
