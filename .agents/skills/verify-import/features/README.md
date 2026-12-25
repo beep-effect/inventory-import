@@ -6,8 +6,9 @@ feature here.
 
 ## Baseline preconditions
 
-- A fresh Dev stack of this checkout (`bun run beep infra dev`), Doctor passing, its origin read from the ready line.
-- The browser is signed in as Dana Whitfield, Admin of Example Works (test), with no import yet.
+- For a journey that takes `--origin`: this checkout's `bun run dev`, Doctor passing, its origin read from the
+  `Local app:` line. It keeps the data of earlier runs.
+- The browser is signed in as Dana Whitfield, Admin of Example Works (test).
 - Never drive a stack this run did not start.
 
 ## Driving conventions
@@ -27,7 +28,7 @@ feature here.
 
 | Feature | Journey |
 | --- | --- |
-| [Import the sample file](import-sample.md) | `import-sample`, on the skill's stack |
+| [Import the sample file](import-sample.md) | `import-series`, which starts its own stack, or `import-sample` on the skill's stack |
 | [Settle a row in the Review](settle-in-review.md) | `two-reviewers`, which starts its own stack |
 | [Take back an import](take-back.md) | `take-back`, on the skill's stack (it imports the sample itself) |
 | [Edit an item](item-editor.md) | `item-editor`, on a stack with `items_clean.csv` imported |

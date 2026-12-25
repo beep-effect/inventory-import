@@ -757,7 +757,11 @@ layer(
   Layer.merge(
     declarationLayer({ stage: "dev_ada", env: {} }),
     Layer.succeed(Alchemy.AlchemyContext, { dev: true, dotAlchemy: ".alchemy", adopt: false })
-  )
+  ),
+  {
+    // A stack keeps the first declaration of a resource, so each test's settings need their own stack.
+    buildPerTest: true
+  }
 )("local inventory telemetry", (it) => {
   it.effect(
     "binds the collector, headers and disposable test operator to both local Workers",
@@ -803,6 +807,39 @@ layer(
       expect(result.telemetry).toBe(
         "the site and model Workers send traces, logs and metrics to the configured collector"
       )
+    })
+  )
+
+  it.effect(
+    "gives the model Worker the AI settings the site is given, and no other secret of the file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      RenderError,
+      Effect.Services<typeof localInventory> | Alchemy.Stack | State
+    > {
+      const given = {
+        OPENROUTER_API_KEY: modelKeyValue,
+        AI_ENABLED: "false",
+        AI_MODEL: "synthetic/model",
+        AI_FALLBACK_MODELS: "synthetic/fallback"
+      }
+      yield* localInventory.pipe(
+        Effect.provideService(
+          GivenLocalSettings,
+          R.map({ ...given, GOOGLE_CLIENT_SECRET: "synthetic-google-secret" }, (value) => Redacted.make(value))
+        )
+      )
+      const stack = yield* Alchemy.Stack
+      const model = stack.resources.ModelWorker
+      assertDefined(model)
+      const site = websiteEnv(stack)
+      const modelReads = yield* Effect.forEach(R.keys(given), (name) => readSecret(model.Props.env[name]), {
+        concurrency: 1
+      })
+      const siteReads = yield* Effect.forEach(R.keys(given), (name) => readSecret(site[name]), { concurrency: 1 })
+      expect(modelReads).toEqual(R.values(given))
+      expect(siteReads).toEqual(R.values(given))
+      expect(model.Props.env).not.toHaveProperty("GOOGLE_CLIENT_SECRET")
     })
   )
 

@@ -20,8 +20,8 @@ Preconditions:
 
 - The skill's Launch and Doctor passed, or the journey has signed in to a preview. Keep other writers idle
   while comparing counts. The journey reads the initial inventory and uploads a copy of the messy sample with a
-  unique filename and a fresh range of valid SKUs. The examples below start with zero items. Replace `<file>`
-  with the exact `take-back-<uuid>.csv` name from this run.
+  unique filename and a fresh range of valid SKUs. The examples below start with zero items; a stack that kept
+  earlier runs starts higher. Replace `<file>` with the exact `take-back-<uuid>.csv` name from this run.
 
 - **Whole feature.** Run `bun run beep app journey take-back --origin <origin>`. The last line reads
   `take-back PASS  took back 155 items: the Items page lists none of them, and the Result step and Activity record the take-back`.

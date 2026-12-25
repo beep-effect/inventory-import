@@ -349,6 +349,9 @@ const purchasingPreview = Effect.gen(function* () {
   return O.contains(branch, "feat/demo-invitations")
 })
 
+/** The settings of `aiSettings`: the model Worker asks the model too, so it takes each one the site is given. */
+const aiSettingNames = ["OPENROUTER_API_KEY", "AI_ENABLED", "AI_MODEL", "AI_FALLBACK_MODELS"]
+
 /** Only these site settings can also go to the local model Worker. */
 const sharedLocalSettings = ({
   local,
@@ -368,7 +371,8 @@ const sharedLocalSettings = ({
         ...O.getSomesStruct({ headers: R.get(localSettings, "OTEL_EXPORTER_OTLP_HEADERS") })
       }))
     : O.none()
-  return { localCollector, testOperators }
+  const localAi = local ? R.filter(localSettings, (_, name) => A.contains(aiSettingNames, name)) : {}
+  return { localCollector, testOperators, localAi }
 }
 
 /** How the two Workers run and which local settings and collector they share. */
@@ -383,7 +387,7 @@ const workerSettings = Effect.gen(function* () {
   const previewBuild = local && (yield* ServeProductionBuild)
   const kept = personal ? yield* KeptAcrossRestarts : false
   const localSettings = personal ? yield* GivenLocalSettings : {}
-  const { localCollector, testOperators } = sharedLocalSettings({ local, kept, localSettings })
+  const { localCollector, testOperators, localAi } = sharedLocalSettings({ local, kept, localSettings })
   const linkedWorktree = kept ? yield* LinkedWorktree : O.none()
   const named = (worker: string) =>
     kept
@@ -392,7 +396,7 @@ const workerSettings = Effect.gen(function* () {
         )
       : O.none()
   const site = yield* checkoutWebsite({ local, kept, dev })
-  return { previewBuild, localSettings, localCollector, testOperators, named, local, site }
+  return { previewBuild, localSettings, localCollector, testOperators, localAi, named, local, site }
 })
 
 /**
@@ -595,7 +599,8 @@ export const inventory = Effect.gen(function* () {
   // decision: 2026-11-26-model-worker-constructs-its-auth-service
   // decision: 2026-11-27-infrastructure-declares-the-shared-database
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
-  const { previewBuild, localSettings, localCollector, testOperators, named, local, site } = yield* workerSettings
+  const { previewBuild, localSettings, localCollector, testOperators, localAi, named, local, site } =
+    yield* workerSettings
   const discord = yield* discordOf(plan.discord)
   const discordEnv = O.match(discord, {
     onNone: () => ({}),
@@ -628,9 +633,8 @@ export const inventory = Effect.gen(function* () {
     // The Worker provider also uses this policy to refuse in-place deletion of a Durable Object class.
     Alchemy.RemovalPolicy.protect(keepsStorage),
     Effect.provideService(ModelWorkerName, named("model")),
-    Effect.provideService(
-      ModelWorkerEnv,
-      modelWorkerEnv({
+    Effect.provideService(ModelWorkerEnv, {
+      ...modelWorkerEnv({
         database,
         retainedCopy: standing.retainedCopy,
         secret: signInSecret,
@@ -654,8 +658,10 @@ export const inventory = Effect.gen(function* () {
           operators: O.orElse(operators, () => testOperators),
           knowledge
         })
-      })
-    ),
+      }),
+      // As on the site, a setting of `.dev.vars` wins over the stack's own.
+      ...localAi
+    }),
     Effect.provideService(
       ModelWorkerCollector,
       sendsTo.pipe(

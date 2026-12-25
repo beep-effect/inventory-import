@@ -12,7 +12,7 @@ browser, and claims a username to sign in with.
 
 ## How to get to it (user POV)
 
-- The account menu, the button named "<person>. Theme and sign out", at the foot of the sidebar.
+- The account menu, the button named "<person>. Settings, theme and sign out", at the foot of the sidebar.
 
 ## Driving it with the sign-in journeys
 
@@ -26,6 +26,6 @@ Preconditions:
 
 ## Gotchas
 
-- On the Dev stack a new browser is already signed in as Dana Whitfield; these journeys test the menus, not a cold
-  sign-in page.
+- On `bun run dev`, and on the stack a journey starts, a new browser is already signed in as Dana Whitfield;
+  these journeys test the menus, not a cold sign-in page.
 - Not run in the trial that wrote this map: each line above is the journey's own description, not verified here.
