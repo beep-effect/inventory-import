@@ -55,7 +55,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["UndoHistory: edit 201 still saves: history keeps the newest 200 steps and every decision"],
-      "seconds": 4
+      "seconds": 2.7
     },
     {
       "key": "act-redo-cleared",
@@ -69,7 +69,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["ReviewLayout: any new decision empties the redo stack"],
-      "seconds": 4
+      "seconds": 3.9
     },
     {
       "key": "act-accept-lift",
@@ -86,7 +86,7 @@
         "Review: a group taken back is one group act even of one row, and its accept again lifts the undone fix",
         "ReviewRegion.atoms: hands on one group act for the safe rows of a kind and leaves its guess undecided"
       ],
-      "seconds": 4
+      "seconds": 4.2
     },
     {
       "key": "act-acceptgroup-except",
@@ -100,11 +100,12 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a group typed to a new value has one edit patch and group accept respects exclusions",
         "Review: a group accept leaves out the rows the person unticked",
+        "Review: a group choice preserves an unticked row and records only the selected rows",
+        "Review: a group typed to a new value has one edit patch and group accept respects exclusions",
         "ReviewRegion.atoms: keeps a fix-group untick through saved progress and applies the fix only to the ticked rows"
       ],
-      "seconds": 4
+      "seconds": 4.4
     },
     {
       "key": "act-keep-count",
@@ -118,7 +119,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: a twin the person decided on purpose keeps its decision, and both rows wait"],
-      "seconds": 4
+      "seconds": 4.1
     },
     {
       "key": "act-leaveout-nothing",
@@ -132,20 +133,21 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: the button's number is the Ready count, and the held line is everything else",
-        "Review: keeps first-write order and undo focus when a bulk action touches a row twice",
         "Review: a group accept skips a row the person typed a value into, and a row they left out",
-        "Review: leaving one copy out settles the other without asking again",
         "Review: a kept row left out and put back is kept again, and its twin is left out for it again",
         "Review: a press on one row is one row act, and on several rows one group act",
+        "Review: keeping one copy leaves its twin out, but not a twin the person already gave a new SKU",
+        "Review: keeps first-write order and undo focus when a bulk action touches a row twice",
+        "Review: leaving one copy out settles the other without asking again",
+        "Review: the button's number is the Ready count, and the held line is everything else",
         "Review: the import result says who decided each change, with the basis and confidence of a fix",
-        "ReviewLayout: undo moves a step to redo, redo moves it back, and each says what it did",
         "ReviewLayout: lists each kind with rows left, keeps a finished one ticked, and its counts add up to Needs you",
+        "ReviewLayout: undo moves a step to redo, redo moves it back, and each says what it did",
         "ReviewRegion.atoms: goes to the next kind on the work list when the kind the table chose by itself is finished",
         "ReviewRegion.atoms: keeps the columns' parts while a decision changes no width, so the rows drawn are not drawn again",
         "ReviewRegion.atoms: says why under Left out as under All, and gives a row left out for a kept row room for its two answers"
       ],
-      "seconds": 4
+      "seconds": 4.4
     },
     {
       "key": "act-edit-stored",
@@ -162,7 +164,7 @@
         "Review: counts both blockers under Cannot import while only the fixable one takes an answer",
         "ReviewLayout: cannot be left out or edited: there is nothing to decide"
       ],
-      "seconds": 4
+      "seconds": 4.2
     },
     {
       "key": "act-edit-nothing",
@@ -177,30 +179,30 @@
       "trialRules": [],
       "trialStories": [
         "Review: a group accept skips a row the person typed a value into, and a row they left out",
-        "Review: keeping one copy leaves its twin out, but not a twin the person already gave a new SKU",
-        "Review: a twin the person decided on purpose keeps its decision, and both rows wait",
-        "Review: a row the caller's rule leaves out offers the kept row the caller names and a new value, and asks nothing",
         "Review: a kept row reads Kept only while a row is left out for it",
+        "Review: a row the caller's rule leaves out offers the kept row the caller names and a new value, and asks nothing",
+        "Review: a twin the person decided on purpose keeps its decision, and both rows wait",
         "Review: a typed value is checked again by the caller's rule",
-        "Review: marks why a ready row is ready: fixed by a rule, or decided by the person",
-        "Review: counts both blockers under Cannot import while only the fixable one takes an answer",
-        "Review: quotes the held reason in one CSV field and uses the original cell",
-        "Review: undoes an applied rule fix, rejects a proposal in apply mode, and protects a typed value",
-        "Review: the import result says who decided each change, with the basis and confidence of a fix",
         "Review: choices: nothing is proposed or picked for the person, and a pick is the person's own value",
-        "Review: undo survives the decisions being kept as a draft and started from again",
-        "TotalCells.property: completes proposal, typed, undone, redone and restored views without adding sparse output keys",
+        "Review: counts both blockers under Cannot import while only the fixable one takes an answer",
+        "Review: keeping one copy leaves its twin out, but not a twin the person already gave a new SKU",
+        "Review: marks why a ready row is ready: fixed by a rule, or decided by the person",
+        "Review: quotes the held reason in one CSV field and uses the original cell",
+        "Review: the import result says who decided each change, with the basis and confidence of a fix",
+        "Review: undo takes back the latest step, and decisions kept as plain data start a new history",
+        "Review: undoes an applied rule fix, rejects a proposal in apply mode, and protects a typed value",
         "UndoHistory: edit 201 still saves: history keeps the newest 200 steps and every decision",
+        "TotalCells.property: completes proposal, typed, undone, redone and restored views without adding sparse output keys",
         "ReviewLayout: a redo right after an undo brings back exactly the decisions that were undone",
         "ReviewLayout: an undo right after a redo takes the same decisions back again",
         "ReviewLayout: any new decision empties the redo stack",
         "ReservedKeys: a value typed in a column named `__proto__` is written and marked",
-        "ReviewRegion.atoms: ignores an older bulk toast while a newer decision is in force",
-        "ReviewRegion.atoms: opens on the first fixable blocker, retains the tab after fixing it, and opens ready files on All",
         "ReviewRegion.atoms: drops a facet selection when an edit removes its last source spelling",
-        "ReviewRegion.atoms: hands an edit on once, as one row act with the row's whole decision"
+        "ReviewRegion.atoms: hands an edit on once, as one row act with the row's whole decision",
+        "ReviewRegion.atoms: ignores an older bulk toast while a newer decision is in force",
+        "ReviewRegion.atoms: opens on the first fixable blocker, retains the tab after fixing it, and opens ready files on All"
       ],
-      "seconds": 4
+      "seconds": 4.1
     },
     {
       "key": "act-revert-typed",
@@ -216,7 +218,7 @@
       "trialStories": [
         "Review: undoes an applied rule fix, rejects a proposal in apply mode, and protects a typed value"
       ],
-      "seconds": 4
+      "seconds": 4.5
     },
     {
       "key": "act-groupact-accept",
@@ -232,7 +234,7 @@
       "trialStories": [
         "ReviewRegion.atoms: makes a new step for every press, and hands on no act for an undo, a redo or a press that changes nothing"
       ],
-      "seconds": 4
+      "seconds": 6.6
     },
     {
       "key": "act-undo-focus",
@@ -246,7 +248,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["ReviewLayout: undo moves a step to redo, redo moves it back, and each says what it did"],
-      "seconds": 4
+      "seconds": 4.4
     },
     {
       "key": "standing-stored",
@@ -261,10 +263,10 @@
       "trialRules": [],
       "trialStories": [
         "Review: gives the exact footer variant and label when no rows are ready",
-        "ReviewLayout: counts apart, shows under All only, and is held with its own reason",
-        "ReviewLayout: cannot be left out or edited: there is nothing to decide"
+        "ReviewLayout: cannot be left out or edited: there is nothing to decide",
+        "ReviewLayout: counts apart, shows under All only, and is held with its own reason"
       ],
-      "seconds": 4
+      "seconds": 4.1
     },
     {
       "key": "standing-own-decided",
@@ -278,10 +280,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: a twin the person decided on purpose keeps its decision, and both rows wait",
-        "Review: a kept row still waiting names only the rival that still contends"
+        "Review: a kept row still waiting names only the rival that still contends",
+        "Review: a twin the person decided on purpose keeps its decision, and both rows wait"
       ],
-      "seconds": 4
+      "seconds": 4.5
     },
     {
       "key": "standing-cannot",
@@ -312,7 +314,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: a kept row reads Kept only while a row is left out for it"],
-      "seconds": 4
+      "seconds": 4.6
     },
     {
       "key": "standing-recheck",
@@ -331,7 +333,7 @@
         "Review: routes a group's cross-column choice to the destination in the patch, decision and recheck",
         "TotalCells.property: completes proposal, typed, undone, redone and restored views without adding sparse output keys"
       ],
-      "seconds": 4
+      "seconds": 4.2
     },
     {
       "key": "standing-leaveout-remembers",
@@ -345,7 +347,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: a kept row left out and put back is kept again, and its twin is left out for it again"],
-      "seconds": 4
+      "seconds": 4.1
     },
     {
       "key": "lines-queue-split",
@@ -362,7 +364,7 @@
         "Review: the phone asks each thing once: a group is one decision until the person splits it",
         "ReviewRegion.atoms: counts two opening decisions and three live decisions after a proposal group is split"
       ],
-      "seconds": 4
+      "seconds": 4.5
     },
     {
       "key": "lines-next-wrap",
@@ -376,7 +378,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: moves to the next undecided row and wraps round"],
-      "seconds": 4
+      "seconds": 4.4
     },
     {
       "key": "lines-worklist-seen",
@@ -392,7 +394,7 @@
       "trialStories": [
         "ReviewLayout: lists each kind with rows left, keeps a finished one ticked, and its counts add up to Needs you"
       ],
-      "seconds": 4
+      "seconds": 3.8
     },
     {
       "key": "lines-progress-floor",
@@ -405,7 +407,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["ReviewLayout: counts phone progress through completion and when the queue grows"],
-      "seconds": 4
+      "seconds": 3.9
     },
     {
       "key": "groups-blocked",
@@ -419,7 +421,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: excludes a fixable blocker from a proposal group and its bulk accept"],
-      "seconds": 4
+      "seconds": 4.3
     },
     {
       "key": "groups-largest-first",
@@ -436,7 +438,7 @@
         "Review: a group holds one change only, with a count per spelling",
         "Review: puts each group's heading directly above its rows, and only its rows"
       ],
-      "seconds": 4
+      "seconds": 4.5
     },
     {
       "key": "groups-needs-kind",
@@ -454,7 +456,7 @@
         "Review: puts each group's heading directly above its rows, and only its rows",
         "ReviewRegion.atoms: goes to the next kind on the work list when the kind the table chose by itself is finished"
       ],
-      "seconds": 4
+      "seconds": 4.4
     },
     {
       "key": "confirm-unmatched",
@@ -468,7 +470,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: names the blocker when a column has no match"],
-      "seconds": 4
+      "seconds": 4.3
     },
     {
       "key": "confirm-idle",
@@ -482,7 +484,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: gives the exact footer variant and label when no rows are ready"],
-      "seconds": 4
+      "seconds": 4.9
     },
     {
       "key": "confirm-decided-by",
@@ -510,7 +512,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: the import result marks the row kept over its twin, and no other"],
-      "seconds": 4
+      "seconds": 5.1
     },
     {
       "key": "words-reason-own",
@@ -524,13 +526,13 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "HeldFile: ends every line with CRLF, the last one too, and quotes a cell with a comma, a quote, a line feed or a carriage return",
-        "HeldFile: reads back as the same cells, without the byte-order mark, as text and as the bytes saved",
-        "Review: names the explicit reason, fix evidence, kind help and kind label in that order",
         "Review: exports each held row with its own reason and leaves ready rows out",
-        "Review: quotes the held reason in one CSV field and uses the original cell"
+        "Review: names the explicit reason, fix evidence, kind help and kind label in that order",
+        "Review: quotes the held reason in one CSV field and uses the original cell",
+        "HeldFile: ends every line with CRLF, the last one too, and quotes a cell with a comma, a quote, a line feed or a carriage return",
+        "HeldFile: reads back as the same cells, without the byte-order mark, as text and as the bytes saved"
       ],
-      "seconds": 4
+      "seconds": 1.8
     },
     {
       "key": "words-out-blank",
@@ -544,7 +546,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["EmptyValues: a blank left-out reason is absent: the Reason cell says the status word"],
-      "seconds": 4
+      "seconds": 1.9
     },
     {
       "key": "words-no-confidence",
@@ -558,10 +560,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "LongValues: a group never offers an alternative longer than a cell as a button, and keeps the others in order",
-        "Review: is a question between its value and the alternatives, as a low one is"
+        "Review: is a question between its value and the alternatives, as a low one is",
+        "LongValues: a group never offers an alternative longer than a cell as a button, and keeps the others in order"
       ],
-      "seconds": 4
+      "seconds": 2.2
     },
     {
       "key": "words-long-alternative",
@@ -577,7 +579,7 @@
       "trialStories": [
         "LongValues: a group never offers an alternative longer than a cell as a button, and keeps the others in order"
       ],
-      "seconds": 4
+      "seconds": 2.5
     },
     {
       "key": "words-column-for",
@@ -591,10 +593,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: uses the first choice position and falls back when its label or target is absent",
-        "Review: routes a group's cross-column choice to the destination in the patch, decision and recheck"
+        "Review: routes a group's cross-column choice to the destination in the patch, decision and recheck",
+        "Review: uses the first choice position and falls back when its label or target is absent"
       ],
-      "seconds": 4
+      "seconds": 4.2
     },
     {
       "key": "grid-actions-readonly",
@@ -609,7 +611,7 @@
       "trialStories": [
         "GridWidths: a review open only to look gives its actions column the quiet width: it has no answers to press"
       ],
-      "seconds": 4
+      "seconds": 3.8
     },
     {
       "key": "grid-actions-rival",
@@ -624,7 +626,7 @@
       "trialStories": [
         "ReviewRegion.atoms: says why under Left out as under All, and gives a row left out for a kept row room for its two answers"
       ],
-      "seconds": 4
+      "seconds": 6.8
     },
     {
       "key": "grid-actions-least",
@@ -639,7 +641,7 @@
       "trialStories": [
         "ReviewRegion.atoms: says why under Left out as under All, and gives a row left out for a kept row room for its two answers"
       ],
-      "seconds": 4
+      "seconds": 7.6
     },
     {
       "key": "grid-status-most",
@@ -653,7 +655,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["GridWidths: a long problem label never makes the Status column wider than 200 px"],
-      "seconds": 4
+      "seconds": 2.7
     },
     {
       "key": "values-counts-total",
@@ -672,7 +674,7 @@
         "ReviewDecision.property: completes 50 Counts cases with seed 1",
         "ReviewLayout: counts apart, shows under All only, and is held with its own reason"
       ],
-      "seconds": 4
+      "seconds": 4.2
     },
     {
       "key": "values-protects-rival",
@@ -685,11 +687,11 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Review: keeping one copy leaves its twin out, but not a twin the person already gave a new SKU",
+        "Review: a kept row reads Kept only while a row is left out for it",
         "Review: a twin the person decided on purpose keeps its decision, and both rows wait",
-        "Review: a kept row reads Kept only while a row is left out for it"
+        "Review: keeping one copy leaves its twin out, but not a twin the person already gave a new SKU"
       ],
-      "seconds": 4
+      "seconds": 4.5
     },
     {
       "key": "values-weak-guess",
@@ -702,7 +704,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Review: is never a row's one-press answer: only a model's low guess is held back for typing"],
-      "seconds": 4
+      "seconds": 4.5
     }
   ]
 }

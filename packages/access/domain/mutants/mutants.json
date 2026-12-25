@@ -69,7 +69,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["People: everyone sees the list; only an admin adds, and an add is one audit line"],
-      "seconds": 5
+      "seconds": 4.2
     },
     {
       "key": "change-admin",
@@ -83,7 +83,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["People: refuses editors and viewers and preserves the target role and audit trail"],
-      "seconds": 5
+      "seconds": 4.3
     },
     {
       "key": "remove-admin",
@@ -97,7 +97,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["People: cannot be demoted or removed; with a second admin the first steps down"],
-      "seconds": 5
+      "seconds": 4.2
     },
     {
       "key": "add-noaccount",
@@ -110,8 +110,11 @@
       "new": "",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["People: everyone sees the list; only an admin adds, and an add is one audit line"],
-      "seconds": 5
+      "trialStories": [
+        "People: everyone sees the list; only an admin adds, and an add is one audit line",
+        "People: keeps the email out of JSON logs for a session, person and failed lookup"
+      ],
+      "seconds": 4.3
     },
     {
       "key": "add-same-role",
@@ -128,7 +131,7 @@
         "People: everyone sees the list; only an admin adds, and an add is one audit line",
         "People: names the existing viewer role and leaves one membership and one audit line"
       ],
-      "seconds": 5
+      "seconds": 4.4
     },
     {
       "key": "add-write-role",
@@ -143,10 +146,9 @@
       "trialRules": [],
       "trialStories": [
         "People: everyone sees the list; only an admin adds, and an add is one audit line",
-        "People: links the account to a distinct membership and opens each chosen organization",
-        "People: names the existing viewer role and leaves one membership and one audit line"
+        "People: links the account to a distinct membership and opens each chosen organization"
       ],
-      "seconds": 5
+      "seconds": 4.4
     },
     {
       "key": "audit-organization",
@@ -160,15 +162,15 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "People: everyone sees the list; only an admin adds, and an add is one audit line",
-        "People: links the account to a distinct membership and opens each chosen organization",
-        "People: names the existing viewer role and leaves one membership and one audit line",
-        "People: refuses the later change, naming the admin who is left, and records only the first",
         "People: cannot be demoted or removed; with a second admin the first steps down",
         "People: creates a new sign-in membership and preserves the retired one",
-        "People: lets one linked admin leave while another remains and records one removal"
+        "People: everyone sees the list; only an admin adds, and an add is one audit line",
+        "People: lets one linked admin leave while another remains and records one removal",
+        "People: links the account to a distinct membership and opens each chosen organization",
+        "People: names the existing viewer role and leaves one membership and one audit line",
+        "People: refuses the later change, naming the admin who is left, and records only the first"
       ],
-      "seconds": 5
+      "seconds": 4.5
     },
     {
       "key": "audit-actorid",
@@ -182,7 +184,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["People: everyone sees the list; only an admin adds, and an add is one audit line"],
-      "seconds": 5
+      "seconds": 4.2
     },
     {
       "key": "audit-actorname",
@@ -196,7 +198,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["People: everyone sees the list; only an admin adds, and an add is one audit line"],
-      "seconds": 5
+      "seconds": 4.2
     },
     {
       "key": "audit-detail",
@@ -210,13 +212,13 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "People: everyone sees the list; only an admin adds, and an add is one audit line",
-        "People: names the existing viewer role and leaves one membership and one audit line",
         "People: cannot be demoted or removed; with a second admin the first steps down",
         "People: creates a new sign-in membership and preserves the retired one",
-        "People: lets one linked admin leave while another remains and records one removal"
+        "People: everyone sees the list; only an admin adds, and an add is one audit line",
+        "People: lets one linked admin leave while another remains and records one removal",
+        "People: names the existing viewer role and leaves one membership and one audit line"
       ],
-      "seconds": 5
+      "seconds": 4.1
     },
     {
       "key": "person-notfound",
@@ -233,7 +235,7 @@
         "People: cannot be demoted or removed; with a second admin the first steps down",
         "People: refuses both writes and keeps the other organization's viewer and both audit trails intact"
       ],
-      "seconds": 5
+      "seconds": 4.2
     },
     {
       "key": "change-to",
@@ -247,10 +249,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "People: refuses the later change, naming the admin who is left, and records only the first",
-        "People: cannot be demoted or removed; with a second admin the first steps down"
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: refuses the later change, naming the admin who is left, and records only the first"
       ],
-      "seconds": 5
+      "seconds": 4.1
     },
     {
       "key": "change-member",
@@ -264,11 +266,11 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "People: refuses the later change, naming the admin who is left, and records only the first",
         "People: cannot be demoted or removed; with a second admin the first steps down",
-        "People: lets one linked admin leave while another remains and records one removal"
+        "People: lets one linked admin leave while another remains and records one removal",
+        "People: refuses the later change, naming the admin who is left, and records only the first"
       ],
-      "seconds": 5
+      "seconds": 4.3
     },
     {
       "key": "change-lastadmin-organization",
@@ -282,10 +284,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "People: refuses the later change, naming the admin who is left, and records only the first",
-        "People: cannot be demoted or removed; with a second admin the first steps down"
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: refuses the later change, naming the admin who is left, and records only the first"
       ],
-      "seconds": 5
+      "seconds": 4.3
     },
     {
       "key": "change-lastadmin-person",
@@ -299,7 +301,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["People: refuses the later change, naming the admin who is left, and records only the first"],
-      "seconds": 5
+      "seconds": 4.1
     },
     {
       "key": "change-missing",
@@ -313,7 +315,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["People: refuses a role change when the member disappears after the read"],
-      "seconds": 5
+      "seconds": 4
     },
     {
       "key": "change-nothing",
@@ -327,12 +329,12 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "People: refuses the later change, naming the admin who is left, and records only the first",
         "People: cannot be demoted or removed; with a second admin the first steps down",
         "People: lets one linked admin leave while another remains and records one removal",
-        "People: refuses a role change when the member disappears after the read"
+        "People: refuses a role change when the member disappears after the read",
+        "People: refuses the later change, naming the admin who is left, and records only the first"
       ],
-      "seconds": 5
+      "seconds": 4.2
     },
     {
       "key": "remove-member",
@@ -349,7 +351,7 @@
         "People: cannot be demoted or removed; with a second admin the first steps down",
         "People: creates a new sign-in membership and preserves the retired one"
       ],
-      "seconds": 5
+      "seconds": 4
     },
     {
       "key": "remove-missing",
@@ -363,7 +365,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["People: refuses removal when the member disappears after the read"],
-      "seconds": 5
+      "seconds": 4.1
     },
     {
       "key": "remove-nothing",
@@ -382,7 +384,7 @@
         "People: lets one linked admin leave while another remains and records one removal",
         "People: refuses removal when the member disappears after the read"
       ],
-      "seconds": 5
+      "seconds": 4.4
     },
     {
       "key": "lastadmin-notadmin",
@@ -396,7 +398,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Rules: a member who is not an admin can always change or go; the only admin cannot"],
-      "seconds": 5
+      "seconds": 2.1
     },
     {
       "key": "lastadmin-stays-admin",
@@ -414,7 +416,7 @@
         "Rules: a linked admin can change or leave exactly when a linked admin remains",
         "Rules: a member who is not an admin can always change or go; the only admin cannot"
       ],
-      "seconds": 5
+      "seconds": 4.3
     },
     {
       "key": "lastadmin-self",
@@ -428,12 +430,12 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "People: refuses the later change, naming the admin who is left, and records only the first",
         "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: refuses the later change, naming the admin who is left, and records only the first",
         "Rules: a linked admin can change or leave exactly when a linked admin remains",
         "Rules: a member who is not an admin can always change or go; the only admin cannot"
       ],
-      "seconds": 5
+      "seconds": 4
     },
     {
       "key": "lastadmin-role",
@@ -447,12 +449,12 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "People: refuses the later change, naming the admin who is left, and records only the first",
         "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: refuses the later change, naming the admin who is left, and records only the first",
         "Rules: a linked admin can change or leave exactly when a linked admin remains",
         "Rules: a member who is not an admin can always change or go; the only admin cannot"
       ],
-      "seconds": 5
+      "seconds": 4.3
     },
     {
       "key": "lastadmin-linked",
@@ -470,7 +472,7 @@
         "Rules: a linked admin can change or leave exactly when a linked admin remains",
         "Rules: a member who is not an admin can always change or go; the only admin cannot"
       ],
-      "seconds": 5
+      "seconds": 4
     },
     {
       "key": "store-find-org",
@@ -486,7 +488,7 @@
       "trialStories": [
         "People: refuses both writes and keeps the other organization's viewer and both audit trails intact"
       ],
-      "seconds": 5
+      "seconds": 4.1
     },
     {
       "key": "store-list-org",
@@ -500,11 +502,11 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
+        "People: cannot be demoted or removed; with a second admin the first steps down",
         "People: everyone sees the list; only an admin adds, and an add is one audit line",
-        "People: reads everyone by name whatever order they joined in, as D1 lists them",
-        "People: cannot be demoted or removed; with a second admin the first steps down"
+        "People: reads everyone by name whatever order they joined in, as D1 lists them"
       ],
-      "seconds": 5
+      "seconds": 4.1
     },
     {
       "key": "store-candidates-org",
@@ -518,10 +520,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "People: refuses the later change, naming the admin who is left, and records only the first",
-        "People: cannot be demoted or removed; with a second admin the first steps down"
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: refuses the later change, naming the admin who is left, and records only the first"
       ],
-      "seconds": 5
+      "seconds": 4.1
     },
     {
       "key": "store-add-existing",
@@ -538,7 +540,7 @@
         "People: everyone sees the list; only an admin adds, and an add is one audit line",
         "People: names the existing viewer role and leaves one membership and one audit line"
       ],
-      "seconds": 5
+      "seconds": 4.2
     },
     {
       "key": "store-add-existing-org",
@@ -552,7 +554,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["People: links the account to a distinct membership and opens each chosen organization"],
-      "seconds": 5
+      "seconds": 4.2
     },
     {
       "key": "store-setrole-missing",
@@ -568,7 +570,7 @@
       "trialStories": [
         "People: refuses a second removal and a change of role on the removed member, and records the one removal"
       ],
-      "seconds": 5
+      "seconds": 3
     },
     {
       "key": "store-setrole-lastadmin",
@@ -582,10 +584,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "People: refuses the later change, naming the admin who is left, and records only the first",
-        "People: cannot be demoted or removed; with a second admin the first steps down"
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: refuses the later change, naming the admin who is left, and records only the first"
       ],
-      "seconds": 5
+      "seconds": 3.4
     },
     {
       "key": "store-linefor-same",
@@ -599,10 +601,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "People: record one change for two identical requests, named by the role the member held when it landed",
-        "People: cannot be demoted or removed; with a second admin the first steps down"
+        "People: cannot be demoted or removed; with a second admin the first steps down",
+        "People: record one change for two identical requests, named by the role the member held when it landed"
       ],
-      "seconds": 5
+      "seconds": 4.1
     },
     {
       "key": "store-remove-missing",
@@ -618,7 +620,7 @@
       "trialStories": [
         "People: refuses a second removal and a change of role on the removed member, and records the one removal"
       ],
-      "seconds": 5
+      "seconds": 4.2
     },
     {
       "key": "store-remove-lastadmin",
@@ -632,7 +634,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["People: cannot be demoted or removed; with a second admin the first steps down"],
-      "seconds": 5
+      "seconds": 4
     },
     {
       "key": "store-remove-retire",
@@ -646,12 +648,12 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "People: refuses a second removal and a change of role on the removed member, and records the one removal",
         "People: cannot be demoted or removed; with a second admin the first steps down",
         "People: creates a new sign-in membership and preserves the retired one",
-        "People: lets one linked admin leave while another remains and records one removal"
+        "People: lets one linked admin leave while another remains and records one removal",
+        "People: refuses a second removal and a change of role on the removed member, and records the one removal"
       ],
-      "seconds": 5
+      "seconds": 3.5
     },
     {
       "key": "session-signedout",
@@ -665,7 +667,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Session: nobody signed in: sign in to continue, and an answer with nothing but the features"],
-      "seconds": 5
+      "seconds": 3.1
     },
     {
       "key": "session-noactor-reason",
@@ -682,7 +684,7 @@
         "People: cannot be demoted or removed; with a second admin the first steps down",
         "Session: signed up and in no organization: said so, and the answer has an email and no actor"
       ],
-      "seconds": 5
+      "seconds": 4.3
     },
     {
       "key": "directory-active-org",
@@ -696,12 +698,12 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "People: links the account to a distinct membership and opens each chosen organization",
         "People: cannot be demoted or removed; with a second admin the first steps down",
-        "Session: signed up and in no organization: said so, and the answer has an email and no actor",
-        "Session: defaults to the earliest membership, honors an explicit choice and preserves the account offer"
+        "People: links the account to a distinct membership and opens each chosen organization",
+        "Session: defaults to the earliest membership, honors an explicit choice and preserves the account offer",
+        "Session: signed up and in no organization: said so, and the answer has an email and no actor"
       ],
-      "seconds": 5
+      "seconds": 4.2
     },
     {
       "key": "directory-stillin",
@@ -715,7 +717,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["People: cannot be demoted or removed; with a second admin the first steps down"],
-      "seconds": 5
+      "seconds": 4.1
     },
     {
       "key": "signup-invited-contains",
@@ -729,10 +731,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "SignUp: opens only an exact open setting and closes empty or mistyped settings",
-        "SignUp: admits only named emails after the boundary trims and folds case"
+        "SignUp: admits only named emails after the boundary trims and folds case",
+        "SignUp: opens only an exact open setting and closes empty settings and refuses malformed entries"
       ],
-      "seconds": 5
+      "seconds": 2.3
     },
     {
       "key": "signup-open-alone",
@@ -746,10 +748,9 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "SignUp: opens only an exact open setting and closes empty or mistyped settings",
-        "SignUp: normalizes repeated separators, Unicode whitespace and duplicate email case without widening signup"
+        "SignUp: opens only an exact open setting and closes empty settings and refuses malformed entries"
       ],
-      "seconds": 5
+      "seconds": 2.7
     },
     {
       "key": "stage-repository-refused",
@@ -765,7 +766,7 @@
         "StagePassword: is nothing when the repository's password is typed on a stage with its own: refused without a look",
         "StagePassword: stage password selection agrees with exact text equality"
       ],
-      "seconds": 5
+      "seconds": 1.8
     },
     {
       "key": "audit-trail-org",
@@ -779,11 +780,11 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
+        "People: everyone sees the list; only an admin adds, and an add is one audit line",
         "Activity: counts all tenant lines and returns exactly the newest 500 for that tenant, by time whatever the append order",
-        "Activity: counts zero when only another organization has activity",
-        "People: everyone sees the list; only an admin adds, and an add is one audit line"
+        "Activity: counts zero when only another organization has activity"
       ],
-      "seconds": 5
+      "seconds": 3.6
     },
     {
       "key": "membership-operator",
@@ -800,7 +801,7 @@
         "Members: an operator acting as an admin is refused every act, and nothing is recorded",
         "Members: a named operator under their own membership is refused every act, and nothing is recorded"
       ],
-      "seconds": 13
+      "seconds": 10.4
     },
     {
       "key": "membership-role",
@@ -814,7 +815,7 @@
       "expect": "Rule",
       "trialRules": ["OnlyAnAdminInTheRecordChangesAMember"],
       "trialStories": [],
-      "seconds": 13
+      "seconds": 11
     },
     {
       "key": "membership-agent",
@@ -828,7 +829,7 @@
       "expect": "Rule",
       "trialRules": ["NoAgentChangesAMember"],
       "trialStories": ["Members: an agent acting for an admin is refused, holding admin"],
-      "seconds": 13
+      "seconds": 10.1
     },
     {
       "key": "membership-held-session",
@@ -842,10 +843,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Members: an editor is refused, holding editor",
-        "Members: an agent acting for an admin is refused, holding admin"
+        "Members: an agent acting for an admin is refused, holding admin",
+        "Members: an editor is refused, holding editor"
       ],
-      "seconds": 5
+      "seconds": 4
     },
     {
       "key": "membership-by",
@@ -859,7 +860,7 @@
       "expect": "Rule",
       "trialRules": ["OnlyAnAdminInTheRecordChangesAMember"],
       "trialStories": ["Members: a sender naming another member as themselves is refused"],
-      "seconds": 13
+      "seconds": 9.7
     },
     {
       "key": "membership-unfounded",
@@ -873,7 +874,7 @@
       "expect": "Rule",
       "trialRules": ["OnlyAMemberWhoIsInIsChanged"],
       "trialStories": ["Adding: an add to an organization no one founded is not found, and nothing is recorded"],
-      "seconds": 13
+      "seconds": 10.7
     },
     {
       "key": "membership-otherorg",
@@ -887,7 +888,7 @@
       "expect": "Rule",
       "trialRules": ["OnlyAnAdminInTheRecordChangesAMember"],
       "trialStories": ["Members: a member of another organization is not found, and no one is added to it"],
-      "seconds": 13
+      "seconds": 10.5
     },
     {
       "key": "membership-sender",
@@ -906,7 +907,7 @@
         "Members: an admin demoted a moment ago is refused a removal, holding the role the record holds now",
         "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
       ],
-      "seconds": 13
+      "seconds": 11.1
     },
     {
       "key": "membership-held-record",
@@ -925,7 +926,7 @@
         "Members: an admin demoted a moment ago is refused a removal, holding the role the record holds now",
         "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
       ],
-      "seconds": 5
+      "seconds": 4.1
     },
     {
       "key": "membership-member-in",
@@ -938,8 +939,11 @@
       "proof": "test/ChangingRole.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["Members: a member removed, or never joined, is not found"],
-      "seconds": 5
+      "trialStories": [
+        "Members: a member removed, or never joined, is not found",
+        "Members: a second removal is refused and leaves the released account claim alone"
+      ],
+      "seconds": 4.1
     },
     {
       "key": "changerole-same",
@@ -953,7 +957,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Members: the role a member holds already is asked again: nothing is recorded"],
-      "seconds": 5
+      "seconds": 4.3
     },
     {
       "key": "changerole-lastadmin",
@@ -967,7 +971,7 @@
       "expect": "Rule",
       "trialRules": ["Organization.AnOrganizationKeepsAnAdmin"],
       "trialStories": ["Members: the only admin may not demote themselves"],
-      "seconds": 13
+      "seconds": 10.5
     },
     {
       "key": "changerole-role",
@@ -986,7 +990,7 @@
         "Members: an admin demotes themselves while another admin is left",
         "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
       ],
-      "seconds": 13
+      "seconds": 10.7
     },
     {
       "key": "changerole-counted-from",
@@ -1005,7 +1009,7 @@
         "Members: an admin demotes themselves while another admin is left",
         "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
       ],
-      "seconds": 13
+      "seconds": 9.9
     },
     {
       "key": "changerole-counted-to",
@@ -1024,7 +1028,7 @@
         "Members: an admin demotes themselves while another admin is left",
         "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
       ],
-      "seconds": 13
+      "seconds": 9.2
     },
     {
       "key": "changerole-counted-member",
@@ -1038,11 +1042,12 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Members: an admin makes an editor an admin: the member holds it, and the organization counts three admins",
+        "Members: an admin demoted a moment ago is refused a removal, holding the role the record holds now",
         "Members: an admin demotes another admin while one is left: the organization counts one admin",
+        "Members: an admin makes an editor an admin: the member holds it, and the organization counts three admins",
         "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
       ],
-      "seconds": 5
+      "seconds": 4.1
     },
     {
       "key": "changerole-counted-by",
@@ -1056,11 +1061,12 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Members: an admin makes an editor an admin: the member holds it, and the organization counts three admins",
+        "Members: an admin demoted a moment ago is refused a removal, holding the role the record holds now",
         "Members: an admin demotes another admin while one is left: the organization counts one admin",
+        "Members: an admin makes an editor an admin: the member holds it, and the organization counts three admins",
         "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
       ],
-      "seconds": 5
+      "seconds": 4.2
     },
     {
       "key": "removemember-lastadmin",
@@ -1074,7 +1080,7 @@
       "expect": "Rule",
       "trialRules": ["Organization.AnOrganizationKeepsAnAdmin"],
       "trialStories": ["Members: the only admin may not remove themselves"],
-      "seconds": 20
+      "seconds": 16
     },
     {
       "key": "removemember-leave-role",
@@ -1088,7 +1094,7 @@
       "expect": "Rule",
       "trialRules": ["TheAdminCountMovesOnlyWithTheMembersRole"],
       "trialStories": ["Members: an admin removes themselves while another admin is left"],
-      "seconds": 20
+      "seconds": 15.8
     },
     {
       "key": "removemember-leave-member",
@@ -1102,9 +1108,12 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Members: an admin removes an editor: the member is marked removed, and the count of admins stays two"
+        "Members: a removal leaves a claim another member holds as it is, and records nothing on it",
+        "Members: a second removal is refused and leaves the released account claim alone",
+        "Members: an admin removes an editor: the member is marked removed, and the count of admins stays two",
+        "Adding: an admin told who holds an account sends again under that id after the holder was removed: refused the id, the add under a fresh id joins"
       ],
-      "seconds": 5
+      "seconds": 3.3
     },
     {
       "key": "removemember-leave-by",
@@ -1118,9 +1127,12 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Members: an admin removes an editor: the member is marked removed, and the count of admins stays two"
+        "Members: a removal leaves a claim another member holds as it is, and records nothing on it",
+        "Members: a second removal is refused and leaves the released account claim alone",
+        "Members: an admin removes an editor: the member is marked removed, and the count of admins stays two",
+        "Adding: an admin told who holds an account sends again under that id after the holder was removed: refused the id, the add under a fresh id joins"
       ],
-      "seconds": 5
+      "seconds": 4.1
     },
     {
       "key": "removemember-account",
@@ -1136,7 +1148,7 @@
       "trialStories": [
         "Members: a removal naming another account than the member's is not found, and nothing is recorded"
       ],
-      "seconds": 20
+      "seconds": 17.2
     },
     {
       "key": "removemember-release",
@@ -1153,7 +1165,7 @@
         "Members: an admin removes an editor: the member is marked removed, and the count of admins stays two",
         "Members: an admin removes themselves while another admin is left"
       ],
-      "seconds": 20
+      "seconds": 14.7
     },
     {
       "key": "removemember-release-any",
@@ -1167,7 +1179,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["Members: a removal leaves a claim another member holds as it is, and records nothing on it"],
-      "seconds": 5
+      "seconds": 2.9
     },
     {
       "key": "evolve-released",
@@ -1185,7 +1197,7 @@
         "Members: an admin removes themselves while another admin is left",
         "Adding: a person removed is added again under a new member id: they join, and their account is claimed again"
       ],
-      "seconds": 20
+      "seconds": 16.7
     },
     {
       "key": "found-founder",
@@ -1201,7 +1213,7 @@
       "trialStories": [
         "Founding: a founding whose first admin is a member already is refused, and nothing is recorded"
       ],
-      "seconds": 8
+      "seconds": 11.5
     },
     {
       "key": "found-founded",
@@ -1217,7 +1229,7 @@
       "trialStories": [
         "Founding: an organization founded already is refused a second founding, and nothing is recorded"
       ],
-      "seconds": 8
+      "seconds": 8.1
     },
     {
       "key": "found-operator",
@@ -1231,7 +1243,7 @@
       "expect": "Rule",
       "trialRules": ["TheFounderIsNotTheOperator"],
       "trialStories": ["Founding: the operator's own account as the first admin is refused, and nothing is recorded"],
-      "seconds": 8
+      "seconds": 5
     },
     {
       "key": "found-by",
@@ -1245,9 +1257,11 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Founding: an operator founds an organization: it counts one admin, the account named joins as that admin, and their account is claimed"
+        "Founding: an operator founds an organization: it counts one admin, the account named joins as that admin, and their account is claimed",
+        "Founding: the founder added again by themselves, as they stand, is answered with nothing recorded",
+        "Founding: the same founding pressed twice is answered as the first, and nothing more is recorded"
       ],
-      "seconds": 5
+      "seconds": 3.4
     },
     {
       "key": "found-name",
@@ -1261,9 +1275,11 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Founding: an operator founds an organization: it counts one admin, the account named joins as that admin, and their account is claimed"
+        "Founding: an operator founds an organization: it counts one admin, the account named joins as that admin, and their account is claimed",
+        "Founding: the founder added again by themselves, as they stand, is answered with nothing recorded",
+        "Founding: the same founding pressed twice is answered as the first, and nothing more is recorded"
       ],
-      "seconds": 5
+      "seconds": 3.7
     },
     {
       "key": "founded-founder",
@@ -1279,7 +1295,7 @@
       "trialStories": [
         "Founding: an operator founds an organization: it counts one admin, the account named joins as that admin, and their account is claimed"
       ],
-      "seconds": 8
+      "seconds": 7.4
     },
     {
       "key": "founded-account",
@@ -1295,7 +1311,7 @@
       "trialStories": [
         "Founding: an operator founds an organization: it counts one admin, the account named joins as that admin, and their account is claimed"
       ],
-      "seconds": 8
+      "seconds": 7.1
     },
     {
       "key": "found-role",
@@ -1311,7 +1327,7 @@
       "trialStories": [
         "Founding: an operator founds an organization: it counts one admin, the account named joins as that admin, and their account is claimed"
       ],
-      "seconds": 8
+      "seconds": 7.4
     },
     {
       "key": "found-user",
@@ -1327,7 +1343,7 @@
       "trialStories": [
         "Founding: an operator founds an organization: it counts one admin, the account named joins as that admin, and their account is claimed"
       ],
-      "seconds": 8
+      "seconds": 7.1
     },
     {
       "key": "found-claim",
@@ -1343,7 +1359,7 @@
       "trialStories": [
         "Founding: a founding whose first admin's account a member holds there already is refused, and nothing is recorded"
       ],
-      "seconds": 8
+      "seconds": 7.7
     },
     {
       "key": "found-claimed-member",
@@ -1361,7 +1377,7 @@
         "Founding: the same founding pressed twice is answered as the first, and nothing more is recorded",
         "Founding: the founder added again by themselves, as they stand, is answered with nothing recorded"
       ],
-      "seconds": 8
+      "seconds": 6.8
     },
     {
       "key": "evolve-founded-admins",
@@ -1377,7 +1393,7 @@
       "trialStories": [
         "Founding: an operator founds an organization: it counts one admin, the account named joins as that admin, and their account is claimed"
       ],
-      "seconds": 8
+      "seconds": 7.4
     },
     {
       "key": "evolve-rolecounted",
@@ -1395,7 +1411,7 @@
         "Members: an admin demotes themselves while another admin is left",
         "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
       ],
-      "seconds": 13
+      "seconds": 11
     },
     {
       "key": "evolve-leave",
@@ -1409,7 +1425,7 @@
       "expect": "Rule",
       "trialRules": ["TheAdminCountMovesOnlyWithTheMembersRole"],
       "trialStories": ["Members: an admin removes themselves while another admin is left"],
-      "seconds": 20
+      "seconds": 15.7
     },
     {
       "key": "evolve-joined-role",
@@ -1423,12 +1439,20 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Members: an editor is refused, holding editor",
-        "Members: the role a member holds already is asked again: nothing is recorded",
+        "Founding: a founding whose first admin is a member already is refused, and nothing is recorded",
+        "Members: a removal leaves a claim another member holds as it is, and records nothing on it",
+        "Members: a second removal is refused and leaves the released account claim alone",
+        "Members: a session that still says admin is refused when the record holds the sender as an editor",
+        "Members: an admin makes an editor an admin: the member holds it, and the organization counts three admins",
         "Members: an admin removes an editor: the member is marked removed, and the count of admins stays two",
-        "Members: an admin makes an editor an admin: the member holds it, and the organization counts three admins"
+        "Members: the role a member holds already is asked again: nothing is recorded",
+        "Adding: an add under the id of a member who is in with another role is refused, naming the role they hold",
+        "Adding: an admin adds a person with an account: they join with the role asked, the organization counts them, and their account is claimed",
+        "Adding: an admin told who holds an account sends again under that id after the holder was removed: refused the id, the add under a fresh id joins",
+        "Adding: the same add sent again, or an admin adding themselves as they are, records nothing",
+        "Adding: two admins add one account at once: the second is told who holds it, and sent again under that id is answered as the member stands, or told the role they hold"
       ],
-      "seconds": 5
+      "seconds": 4.1
     },
     {
       "key": "evolve-rolechanged",
@@ -1447,7 +1471,7 @@
         "Members: an admin demotes themselves while another admin is left",
         "Members: two admins demote each other: the second is refused as no longer an admin, and one admin is left"
       ],
-      "seconds": 13
+      "seconds": 10.5
     },
     {
       "key": "evolve-removed",
@@ -1464,7 +1488,7 @@
         "Members: an admin removes an editor: the member is marked removed, and the count of admins stays two",
         "Members: a member removed, or never joined, is not found"
       ],
-      "seconds": 20
+      "seconds": 14.5
     },
     {
       "key": "adding-open-session",
@@ -1484,7 +1508,7 @@
         "Members: a sender naming another member as themselves is refused",
         "Members: a member of another organization is not found, and no one is added to it"
       ],
-      "seconds": 12
+      "seconds": 15
     },
     {
       "key": "adding-open-sender",
@@ -1502,7 +1526,7 @@
         "Members: a session that still says admin is refused when the record holds the sender as an editor",
         "Members: a session that still says admin is refused when the record holds the sender as removed, holding none"
       ],
-      "seconds": 12
+      "seconds": 14.2
     },
     {
       "key": "adding-member-in",
@@ -1520,7 +1544,7 @@
         "Adding: an add under the id of a member who is in with another role is refused, naming the role they hold",
         "Adding: an add under the id of another account, or of a member removed, is refused, and nothing is recorded"
       ],
-      "seconds": 30
+      "seconds": 20.7
     },
     {
       "key": "adding-userid",
@@ -1536,7 +1560,7 @@
       "trialStories": [
         "Adding: an add under the id of another account, or of a member removed, is refused, and nothing is recorded"
       ],
-      "seconds": 5
+      "seconds": 3.9
     },
     {
       "key": "adding-same-role",
@@ -1549,8 +1573,12 @@
       "proof": "test/AddingMember.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
-      "trialStories": ["Adding: the same add sent again, or an admin adding themselves as they are, records nothing"],
-      "seconds": 5
+      "trialStories": [
+        "Founding: the founder added again by themselves, as they stand, is answered with nothing recorded",
+        "Adding: the same add sent again, or an admin adding themselves as they are, records nothing",
+        "Adding: two admins add one account at once: the second is told who holds it, and sent again under that id is answered as the member stands, or told the role they hold"
+      ],
+      "seconds": 4
     },
     {
       "key": "adding-already-role",
@@ -1564,9 +1592,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Adding: an add under the id of a member who is in with another role is refused, naming the role they hold"
+        "Adding: an add under the id of a member who is in with another role is refused, naming the role they hold",
+        "Adding: two admins add one account at once: the second is told who holds it, and sent again under that id is answered as the member stands, or told the role they hold"
       ],
-      "seconds": 5
+      "seconds": 4.7
     },
     {
       "key": "adding-already-member",
@@ -1580,9 +1609,10 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
-        "Adding: an add under the id of a member who is in with another role is refused, naming the role they hold"
+        "Adding: an add under the id of a member who is in with another role is refused, naming the role they hold",
+        "Adding: two admins add one account at once: the second is told who holds it, and sent again under that id is answered as the member stands, or told the role they hold"
       ],
-      "seconds": 5
+      "seconds": 4.5
     },
     {
       "key": "adding-removed",
@@ -1598,7 +1628,7 @@
       "trialStories": [
         "Adding: an add under the id of another account, or of a member removed, is refused, and nothing is recorded"
       ],
-      "seconds": 12
+      "seconds": 13.1
     },
     {
       "key": "adding-joined-org",
@@ -1615,7 +1645,7 @@
         "Adding: an admin adds a person with an account: they join with the role asked, the organization counts them, and their account is claimed",
         "Adding: an admin adds an admin: the organization counts one admin more"
       ],
-      "seconds": 12
+      "seconds": 16.7
     },
     {
       "key": "adding-joined-member",
@@ -1632,7 +1662,7 @@
         "Adding: an admin adds a person with an account: they join with the role asked, the organization counts them, and their account is claimed",
         "Adding: an admin adds an admin: the organization counts one admin more"
       ],
-      "seconds": 12
+      "seconds": 16.5
     },
     {
       "key": "adding-joined-user",
@@ -1649,7 +1679,7 @@
         "Adding: an admin adds a person with an account: they join with the role asked, the organization counts them, and their account is claimed",
         "Adding: an admin adds an admin: the organization counts one admin more"
       ],
-      "seconds": 12
+      "seconds": 13.5
     },
     {
       "key": "adding-joined-role",
@@ -1665,7 +1695,7 @@
       "trialStories": [
         "Adding: an admin adds a person with an account: they join with the role asked, the organization counts them, and their account is claimed"
       ],
-      "seconds": 12
+      "seconds": 16.6
     },
     {
       "key": "adding-counted-role",
@@ -1681,7 +1711,7 @@
       "trialStories": [
         "Adding: an admin adds a person with an account: they join with the role asked, the organization counts them, and their account is claimed"
       ],
-      "seconds": 12
+      "seconds": 15.9
     },
     {
       "key": "adding-counted-member",
@@ -1695,10 +1725,14 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
+        "Adding: a person removed is added again under a new member id: they join, and their account is claimed again",
         "Adding: an admin adds a person with an account: they join with the role asked, the organization counts them, and their account is claimed",
-        "Adding: an admin adds an admin: the organization counts one admin more"
+        "Adding: an admin adds an admin: the organization counts one admin more",
+        "Adding: an admin told who holds an account sends again under that id after the holder was removed: refused the id, the add under a fresh id joins",
+        "Adding: one account is added to two organizations, each apart",
+        "Adding: two admins add one account at once: the second is told who holds it, and sent again under that id is answered as the member stands, or told the role they hold"
       ],
-      "seconds": 5
+      "seconds": 4.8
     },
     {
       "key": "adding-counted-by",
@@ -1712,10 +1746,14 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": [
+        "Adding: a person removed is added again under a new member id: they join, and their account is claimed again",
         "Adding: an admin adds a person with an account: they join with the role asked, the organization counts them, and their account is claimed",
-        "Adding: an admin adds an admin: the organization counts one admin more"
+        "Adding: an admin adds an admin: the organization counts one admin more",
+        "Adding: an admin told who holds an account sends again under that id after the holder was removed: refused the id, the add under a fresh id joins",
+        "Adding: one account is added to two organizations, each apart",
+        "Adding: two admins add one account at once: the second is told who holds it, and sent again under that id is answered as the member stands, or told the role they hold"
       ],
-      "seconds": 5
+      "seconds": 4.4
     },
     {
       "key": "adding-counted-account",
@@ -1731,7 +1769,7 @@
       "trialStories": [
         "Adding: an admin adds a person with an account: they join with the role asked, the organization counts them, and their account is claimed"
       ],
-      "seconds": 12
+      "seconds": 15.7
     },
     {
       "key": "evolve-joincounted",
@@ -1745,7 +1783,7 @@
       "expect": "Rule",
       "trialRules": ["TheAdminCountMovesOnlyWithTheMembersRole"],
       "trialStories": ["Adding: an admin adds an admin: the organization counts one admin more"],
-      "seconds": 12
+      "seconds": 13
     },
     {
       "key": "adding-claim-held",
@@ -1762,7 +1800,7 @@
         "Adding: an add under a new id of an account a member holds is refused, naming that member",
         "Adding: two admins add one account at once: the second is told who holds it, and sent again under that id is answered as the member stands, or told the role they hold"
       ],
-      "seconds": 12
+      "seconds": 17.5
     },
     {
       "key": "adding-another-id-member",
@@ -1777,9 +1815,10 @@
       "trialRules": [],
       "trialStories": [
         "Adding: an add under a new id of an account a member holds is refused, naming that member",
+        "Adding: an admin told who holds an account sends again under that id after the holder was removed: refused the id, the add under a fresh id joins",
         "Adding: two admins add one account at once: the second is told who holds it, and sent again under that id is answered as the member stands, or told the role they hold"
       ],
-      "seconds": 5
+      "seconds": 4.9
     },
     {
       "key": "adding-claimed-member",
@@ -1799,7 +1838,7 @@
         "Adding: a person removed is added again under a new member id: they join, and their account is claimed again",
         "Adding: one account is added to two organizations, each apart"
       ],
-      "seconds": 12
+      "seconds": 16.8
     },
     {
       "key": "evolve-claimed",
@@ -1818,7 +1857,7 @@
         "Adding: one account is added to two organizations, each apart",
         "Adding: an add under a new id of an account a member holds is refused, naming that member"
       ],
-      "seconds": 12
+      "seconds": 12.1
     }
   ]
 }

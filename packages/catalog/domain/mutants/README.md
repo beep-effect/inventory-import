@@ -263,6 +263,10 @@ proof and in each story file (skipped ones beside it are fine), and vitest endin
 asked for: vitest also runs any file whose path holds that one, and such a file is read for nothing. (The Python runner this replaced, `run.py`, stopped with exit 2 on a baseline
 that failed; the command exits 1, as every rule of the CLI does.)
 
+On 25 December a run judged all 345 with every file and on their record. Thirteen kept until then by a story break a rule
+too, and are recorded as held by it: `begin-already`, `discard-by`, and of `StageImport` `stage-viewer`, `stage-staged`,
+`stage-notuploading`, `stage-upload-by`, `stage-only-finished`, `stage-only-staged` and the five fields `stage-f-*`.
+
 ## What it costs
 
 A night's parts are dealt by the `seconds` of each mutant in `mutants.json`: what a run of its recorded evidence alone

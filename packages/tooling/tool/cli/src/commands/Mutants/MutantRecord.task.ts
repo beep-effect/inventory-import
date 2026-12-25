@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -23,6 +24,10 @@ import type { Observation } from "./Mutants.schema.ts"
 import { Holder, Mutant, MutantsFile, ObservedFile, mutantsFile, observedFile } from "./Mutants.schema.ts"
 
 const encodeMutants = S.encodeEffect(S.fromJsonString(MutantsFile, { space: 2 }))
+
+/** A time to the tenth of a second: a finer one would change the file on every recording and move no mutant. */
+const toTenths = (time: Duration.Duration): Duration.Duration =>
+  Duration.millis(Math.round(Duration.toMillis(time) / 100) * 100)
 
 /**
  * A mutant with what a comparing run saw of it. The story files on record change only for a mutant a story holds, and
@@ -58,7 +63,10 @@ export const recordedMutant = (input: {
   readonly raise: boolean
 }): Mutant => {
   const { mutant, seen, raise } = input
-  const seconds = O.orElse(seen.seconds, () => mutant.seconds)
+  const seconds = seen.seconds.pipe(
+    O.map(toTenths),
+    O.orElse(() => mutant.seconds)
+  )
   if (!Holder.is.Story(mutant.expect)) return Mutant.make(Struct.assign(mutant, { seconds }))
   if (raise && O.isSome(mutant.proof) && A.isReadonlyArrayNonEmpty(seen.rules)) {
     return Mutant.make(

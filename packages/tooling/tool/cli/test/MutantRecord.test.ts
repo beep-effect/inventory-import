@@ -41,7 +41,7 @@ const tree = {
   "seen/part-1/deep/observed.json": json({
     folder: "packages/shop/domain",
     mutants: [
-      { key: "label", rules: [], stories: ["Shop: a sale is labelled"], seconds: 4.5 },
+      { key: "label", rules: [], stories: ["Shop: a sale is labelled"], seconds: 4.512345678 },
       { key: "better", rules: ["NeverNegative"], stories: ["Shop: a sale is counted"], seconds: 5 }
     ]
   }),

@@ -19,6 +19,18 @@ On 25 December, before the fixes of its review, job start to job end:
 - Part 1 of 13 of the catalog's took 165 seconds, where 164 was worked out
   ([51690410045](https://github.com/beep-effect/inventory-import/actions/runs/51690410045)).
 
+## The first run that judged every mutant both ways
+
+[51691895502](https://github.com/beep-effect/inventory-import/actions/runs/51691895502), on 25 December: all 617 mutants
+of the nine packages, on their record and with every file. 14 verdicts differed, and each in the one way expected, `same`
+on the record and `improvement` with every file: 13 of the catalog's (`begin-already`, `discard-by` and eleven of
+`StageImport`'s) and `evolve-newday-day` of the usage model's. None was weaker.
+
+`mutants record --raise` wrote what the run saw: those 14 are recorded as held by the rule they break, every mutant kept
+by a story names the test file it fails in, and every other mutant has its measured seconds. The catalog's come to 4,534,
+of which `group-groupdecided-patch` takes 125. The 14 have no time until the next such run, which should find no
+difference.
+
 ## What the review found
 
 Three readers, and three more who tried to refute them. Fixed:

@@ -30,7 +30,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AllowanceAnswer: keeps the exact sentence for a used-up allowance", "ModelCall: is forty"],
-      "seconds": 4
+      "seconds": 1.7
     },
     {
       "key": "purpose-view",
@@ -43,7 +43,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["ModelCall: is the three purposes a call is sent with, and nothing else"],
-      "seconds": 4
+      "seconds": 1.8
     },
     {
       "key": "purpose-suggest",
@@ -56,7 +56,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["ModelCall: is the three purposes a call is sent with, and nothing else"],
-      "seconds": 4
+      "seconds": 1.6
     },
     {
       "key": "purpose-score",
@@ -69,7 +69,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["ModelCall: is the three purposes a call is sent with, and nothing else"],
-      "seconds": 4
+      "seconds": 1.6
     },
     {
       "key": "usedup-sentence",
@@ -83,7 +83,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AllowanceAnswer: keeps the exact sentence for a used-up allowance"],
-      "seconds": 4
+      "seconds": 1.4
     },
     {
       "key": "uncounted-sentence",
@@ -99,7 +99,7 @@
       "trialStories": [
         "AllowanceAnswer: keeps the exact sentence for calls that could not be counted, which tells the person to try again"
       ],
-      "seconds": 4
+      "seconds": 1.7
     },
     {
       "key": "usedup-status",
@@ -112,7 +112,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AllowanceAnswer: answers a used-up allowance 429 and calls that could not be counted 503"],
-      "seconds": 4
+      "seconds": 1.3
     },
     {
       "key": "uncounted-status",
@@ -126,7 +126,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AllowanceAnswer: answers a used-up allowance 429 and calls that could not be counted 503"],
-      "seconds": 4
+      "seconds": 1.7
     },
     {
       "key": "usedup-reason",
@@ -141,11 +141,11 @@
       "trialRules": [],
       "trialStories": [
         "AllowanceAnswer: decodes and encodes a used-up allowance with its reason",
+        "AllowanceAnswer: refuses a 1,001-character reason on a used-up allowance",
         "AllowanceAnswer: refuses a missing reason on a used-up allowance",
-        "AllowanceAnswer: refuses a whitespace-only reason on a used-up allowance",
-        "AllowanceAnswer: refuses a 1,001-character reason on a used-up allowance"
+        "AllowanceAnswer: refuses a whitespace-only reason on a used-up allowance"
       ],
-      "seconds": 4
+      "seconds": 1.3
     },
     {
       "key": "uncounted-answer",
@@ -158,7 +158,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AllowanceAnswer: decodes and encodes calls that could not be counted, with their reason"],
-      "seconds": 4
+      "seconds": 1.8
     },
     {
       "key": "uncounted-kind",
@@ -171,7 +171,7 @@
       "expect": "Story",
       "trialRules": [],
       "trialStories": ["AllowanceAnswer: decodes and encodes calls that could not be counted, with their reason"],
-      "seconds": 4
+      "seconds": 1.8
     }
   ]
 }
