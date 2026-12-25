@@ -5,8 +5,6 @@
  * stored now, the second with `importChange` joined to its draft and its confirm. The one thing not to break: a list
  * holds one organization's lines only, the one the caller names.
  *
- * An import those tables hold no confirm of is read from the tables `ImportBatches` writes, so it stays listed as it was.
- *
  * @packageDocumentation
  */
 
@@ -20,6 +18,9 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
 import type { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
+
+// An import today's tables hold no confirm of is read from the tables `ImportBatches` writes, so both lists keep it as
+// it was.
 
 /**
  * What `ImportListStore` does.

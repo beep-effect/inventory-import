@@ -13,9 +13,6 @@
  * view or stream, so the query names nothing in `waitsFor` and a receipt passed as `atLeast` waits for nothing: the
  * endpoint answers after its batch.
  *
- * The values of an import with no `importBatch` left are read from the rows `ImportBatches` writes, which no press leaves
- * alone while those batches are written.
- *
  * @packageDocumentation
  */
 

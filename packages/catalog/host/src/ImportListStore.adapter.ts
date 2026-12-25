@@ -3,9 +3,6 @@
  * `listPast` runs, `importDraft` joined to its last `importBatch` with the items counted from `item`, and at most
  * 5,000 rows of `importChange` joined to its draft and its confirm, newest first.
  *
- * An import those tables hold no confirm of is read from the catalog model's `importBatchRow` and `importChangeRow` in
- * the same statements (`internal/modelAlone.ts`).
- *
  * @packageDocumentation
  */
 
@@ -37,6 +34,8 @@ export const ImportListStoreD1: Layer.Layer<ImportListStore, never, D1Client.D1C
   ImportListStore,
   Effect.gen(function* () {
     const kit = yield* importStoreKit
+    // Both statements read an import today's tables hold no confirm of from the catalog model's `importBatchRow` and
+    // `importChangeRow` (`internal/modelAlone.ts`).
     const reads = readsOf(kit)
     const lists = yield* listsOf({ ...kit, ...reads })
     const past: ImportListStoreShape["past"] = lists.listPast
