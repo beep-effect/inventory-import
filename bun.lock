@@ -2306,6 +2306,7 @@
         "cloudflare": "5.2.0",
         "effect": "catalog:",
         "miniflare": "5.20261217.1",
+        "z3-solver": "5.3.3",
       },
       "devDependencies": {
         "@beep/schema": "workspace:*",
@@ -2512,6 +2513,7 @@
   ],
   "patchedDependencies": {
     "cloudflare@5.2.0": "packages/patches/cloudflare.patch",
+    "z3-solver@5.3.3": "packages/patches/z3-solver.patch",
     "@alchemy.run/cloudflare@vendor/alchemy/alchemy.run-cloudflare-06c177d.tgz": "packages/patches/alchemy-cloudflare.patch",
     "@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-06c177d.tgz": "packages/patches/alchemy-domain.patch",
     "miniflare@5.20261217.1": "packages/patches/miniflare.patch",
