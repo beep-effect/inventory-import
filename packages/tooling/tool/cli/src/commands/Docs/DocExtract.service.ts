@@ -16,7 +16,8 @@
  *
  * Effect's model comes from one program over the whole repository; here each package is its own program, so a name
  * a package imports from another resolves to that package's source declaration only when its project maps the import
- * there. A module record holds the file, its hash, its kind, its block and its findings.
+ * there. The site's model reads the packages with the same compiler options in one program. A module record holds the
+ * file, its hash, its kind, its block and its findings.
  *
  * @packageDocumentation
  */
@@ -26,6 +27,7 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
+import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
@@ -535,23 +537,15 @@ const shareResolutions = (input: {
     )
 }
 
-const compileConfig = (input: {
+// The program of these roots, with every text it read recorded by its path.
+const programOfRoots = (input: {
   readonly session: CompilerSession
-  readonly config: string
-  readonly roots?: ReadonlyArray<string>
-}): CompiledConfig => {
-  const { session, config } = input
-  const inputs = MutableHashMap.empty<string, string>()
-  const configured = parseTsConfig({ session, config, inputs })
-  const parsed =
-    input.roots === undefined
-      ? configured
-      : {
-          ...configured,
-          options: { ...configured.options, allowJs: true, noEmit: true },
-          fileNames: input.roots,
-          projectReferences: undefined
-        }
+  readonly parsed: Pick<ts.ParsedCommandLine, "options" | "projectReferences">
+  readonly rootNames: ReadonlyArray<string>
+  readonly inputs: MutableHashMap.MutableHashMap<string, string>
+  readonly shareResolved: boolean
+}): ts.Program => {
+  const { session, parsed, rootNames, inputs } = input
   const bucketKey = session.registry.getKeyForCompilationSettings(parsed.options)
   const host = ts.createCompilerHost(parsed.options, true)
   host.getCurrentDirectory = () => session.root
@@ -569,15 +563,7 @@ const compileConfig = (input: {
       languageVersionOrOptions,
       fresh: shouldCreateNewSourceFile === true
     })
-  if (input.roots !== undefined) shareResolutions({ session, bucketKey, host, options: parsed.options })
-  // A project may include its test folder. Generated tests must not become roots merely because
-  // a previous check wrote them. An explicit import still reaches the compiler and the fingerprint.
-  const rootNames = A.filter(
-    parsed.fileNames,
-    (file) =>
-      (input.roots !== undefined || (!isWrittenExample(file) && !Str.endsWith(`/${encodedTestFile}`)(file))) &&
-      session.fs.fileExists(file)
-  )
+  if (input.shareResolved) shareResolutions({ session, bucketKey, host, options: parsed.options })
   const program = ts.createProgram(
     O.match(O.fromUndefinedOr(parsed.projectReferences), {
       onNone: () => ({ rootNames, options: parsed.options, host }),
@@ -592,7 +578,72 @@ const compileConfig = (input: {
       : source.fileName
     MutableHashMap.set(inputs, name, source.text)
   }
+  return program
+}
+
+const compileConfig = (input: {
+  readonly session: CompilerSession
+  readonly config: string
+  readonly roots?: ReadonlyArray<string>
+}): CompiledConfig => {
+  const { session, config, roots } = input
+  const inputs = MutableHashMap.empty<string, string>()
+  const configured = parseTsConfig({ session, config, inputs })
+  const parsed =
+    roots === undefined
+      ? configured
+      : {
+          options: { ...configured.options, allowJs: true, noEmit: true },
+          fileNames: roots,
+          projectReferences: undefined
+        }
+  // A project may include its test folder. Generated tests must not become roots merely because
+  // a previous check wrote them. An explicit import still reaches the compiler and the fingerprint.
+  const rootNames = A.filter(
+    parsed.fileNames,
+    (file) =>
+      (roots !== undefined || (!isWrittenExample(file) && !Str.endsWith(`/${encodedTestFile}`)(file))) &&
+      session.fs.fileExists(file)
+  )
+  const program = programOfRoots({ session, parsed, rootNames, inputs, shareResolved: roots !== undefined })
   return { config, program, inputs }
+}
+
+// The published modules of the packages whose one project has the same compiler options, in one program. A program for
+// each package would resolve Effect's types, and those of the packages they share, once for each. A package with
+// several projects is left out: which of them holds a file follows their order.
+const compileTogether = (input: {
+  readonly session: CompilerSession
+  readonly packages: ReadonlyArray<DocPackage>
+  readonly configs: ReadonlyArray<ReadonlyArray<string>>
+}): ReadonlyArray<CompiledConfig> => {
+  const { session, configs } = input
+  const published = HashSet.fromIterable(
+    A.flatMap(input.packages, (pkg) => A.map(pkg.files, (file) => `${session.root}/${file}`))
+  )
+  const uses = A.groupBy(A.flatten(configs), identity)
+  const alone = A.filter(
+    A.flatten(A.filter(configs, (paths) => paths.length === 1)),
+    (path) => uses[path]?.length === 1
+  )
+  const projects = A.map(alone, (config) => {
+    const inputs = MutableHashMap.empty<string, string>()
+    return { config, inputs, parsed: parseTsConfig({ session, config, inputs }) }
+  })
+  // The path of the config is the one option that always differs.
+  const groups = A.groupBy(projects, ({ parsed }) =>
+    Formatter.format({ ...parsed.options, configFilePath: undefined, references: parsed.projectReferences })
+  )
+  return A.flatMap(R.values(groups), (group) => {
+    const inputs = MutableHashMap.fromIterable(A.flatMap(group, (project) => A.fromIterable(project.inputs)))
+    // A package's ambient declarations are in no import, so they stay roots beside its published modules.
+    const rootNames = A.flatMap(group, ({ parsed }) =>
+      A.filter(parsed.fileNames, (file) => HashSet.has(published, file) || Str.endsWith(".d.ts")(file))
+    )
+    const { parsed } = A.headNonEmpty(group)
+    const program = programOfRoots({ session, parsed, rootNames, inputs, shareResolved: false })
+    return A.map(group, ({ config }) => ({ config, program, inputs }))
+  })
 }
 
 /**
@@ -1031,13 +1082,25 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       const session = makeCompilerSession(repo.root)
       const programs = MutableHashMap.empty<string, CompiledConfig>()
       const compile = compileOne(session)
+      if (unread !== undefined) {
+        const together = yield* Effect.try({
+          try: () => compileTogether({ session, packages: chosen, configs }),
+          catch: (cause) => RepoError.make({ path: "docs model --published", message: Formatter.format(cause) })
+        })
+        for (const entry of together) MutableHashMap.set(programs, entry.config, entry)
+      }
       yield* Effect.forEach(
-        MutableHashMap.keys(last),
         Effect.fnUntraced(function* (path): Effect.fn.Return<void, RepoError> {
           const entry = yield* compile(path)
           MutableHashMap.set(programs, path, entry)
         }),
         { concurrency: 1, discard: true }
+      )(
+        last.pipe(
+          MutableHashMap.keys,
+          A.fromIterable,
+          A.filter((path) => !MutableHashMap.has(programs, path))
+        )
       )
       const hash = yield* hashFromCompiled({
         session,
@@ -1045,7 +1108,11 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         signatures,
         published: unread !== undefined,
         workspaceHash,
-        compiled: MutableHashMap.values(programs)
+        // Projects compiled together have the same inputs, which are hashed once.
+        compiled: A.dedupeWith(
+          programs.pipe(MutableHashMap.values, A.fromIterable),
+          (self, that) => self.inputs === that.inputs
+        )
       })
       return { session, workspace: { programs, configs, last }, hash }
     })
