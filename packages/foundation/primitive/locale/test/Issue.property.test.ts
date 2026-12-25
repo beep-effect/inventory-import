@@ -39,9 +39,9 @@ it("answers a key the struct does not know with the check the struct names, and 
     id: "example/onlyPathAndIssue",
     payload: { message: "Send only `path` and `issue`." }
   })
-  const input = { path: ["payload"], issue: { _tag: "MissingKey" }, note: "private rejected value" }
-  const refusalOf = (schema: S.Codec<LocatedIssue, LocatedIssue.Encoded>) => {
-    const result = S.decodeUnknownResult(schema)(input, { errors: "all", onExcessProperty: "error" })
+  const input = { path: ["payload"], issue: Issue.cases.MissingKey.make({}), note: "private rejected value" }
+  const refusalOf = (schema: S.ConstraintDecoder<unknown>) => {
+    const result = S.decodeResult(schema)(input, { errors: "all", onExcessProperty: "error" })
     const { issue } = result.pipe(Result.flip, Result.getOrThrow)
     return locatedIssues({ root: issue, slot: "payload" })
   }

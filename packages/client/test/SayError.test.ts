@@ -69,21 +69,21 @@ class AiUnavailable extends S.TaggedError<AiUnavailable, { readonly brand: uniqu
 }) {}
 
 it.effect(
-  "names both rows, the failed check and any additional validation issues",
+  "names the place in the file's piece, the row, the failed check and any additional validation issues",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const original = RequestRejected.make({
       errors: [
         LocatedIssue.make({
-          path: ["payload", "set", "row-7", "edits", "quantity"],
-          issue: Issue.cases.Check.make({ id: "effect/schema/isBetween", payload: { minimum: 1, maximum: 1000 } })
+          path: ["payload", "rows", 6, "rowNumber"],
+          issue: Issue.cases.Check.make({ id: "effect/schema/isBetween", payload: { minimum: 1, maximum: 9999999 } })
         }),
         LocatedIssue.make({
-          path: ["payload", "set", "row-8.2", "edits", "quantity"],
+          path: ["payload", "rows", 7, "cells"],
           issue: Issue.cases.MissingKey.make({})
         }),
         LocatedIssue.make({
-          path: ["payload", "set", "row-9"],
-          issue: Issue.cases.Check.make({ id: "effect/schema/isPattern", payload: {} })
+          path: ["payload", "row-9"],
+          issue: Issue.cases.Check.make({ id: "inventory/import/onlyThePress", payload: {} })
         })
       ],
       more: true
@@ -91,9 +91,9 @@ it.effect(
     const encoded = yield* RequestRejected.encodeEffect(original)
     const rejected = yield* RequestRejected.decodeEffect(encoded)
     const problems = [
-      "Quantity on row 7 must be between 1 and 1000.",
-      "Quantity on row 8.2 is required.",
-      "This value on row 9 does not match the required format.",
+      "Row number at entry 7 must be between 1 and 9999999.",
+      "Cells at entry 8 is required.",
+      "This value on row 9 was not accepted. Check it and try again.",
       "There are more validation issues. Fix these first and try again."
     ]
     const said = sayError(rejected, { fields: {} })
@@ -103,7 +103,7 @@ it.effect(
       O.some(problems)
     )
     expect(O.map(formIssuesOfRequest(rejected), (issues) => A.map(issues, (issue) => issue.path))).toEqual(
-      O.some([["set", "row-7", "edits", "quantity"], ["set", "row-8.2", "edits", "quantity"], ["set", "row-9"], []])
+      O.some([["rows", 6, "rowNumber"], ["rows", 7, "cells"], ["row-9"], []])
     )
   })
 )

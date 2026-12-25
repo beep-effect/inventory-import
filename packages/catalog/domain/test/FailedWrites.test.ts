@@ -311,7 +311,16 @@ describe("a confirm or take-back that dies on our side", () => {
       "a refusal leaves no failure line: a second confirm, a viewer's confirm and take-back",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        FileProblem | Forbidden | UploadNotFound | ImportView | Cause.NoSuchElementError | StorageUnavailable,
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | AlreadyImported
+        | DraftBusy
+        | DraftMoved
+        | ImportNotFound
+        | ImportView
+        | Cause.NoSuchElementError
+        | StorageUnavailable,
         SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints

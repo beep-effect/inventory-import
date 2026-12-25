@@ -3,7 +3,7 @@
  * decision with the matching it was made on. One case for each kind of part (an accept, an undone fix, a Replace, a
  * Keep-stored, a keep of one of two, and a group's patch), then what a match takes back and what it leaves: a field
  * matched away and back, a field moved off its column by another's match, a stored item compared otherwise. The sentence
- * a person reads of it is the web package's (`Review/TakeBack.test.ts`).
+ * a person reads of it is the web package's.
  *
  * @packageDocumentation
  */

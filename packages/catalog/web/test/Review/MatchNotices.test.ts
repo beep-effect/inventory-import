@@ -7,8 +7,10 @@
 
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -28,7 +30,7 @@ const importId = ImportId.make("00000000-0000-4000-8000-000000000157")
 
 it.effect(
   "names the rows a match took back in the file's order, not in the order they were decided",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError | S.SchemaError, Scope.Scope> {
     yield* installTabStorage()
     const owner = yield* Effect.fromOption(memberOf({ ...memberStart, id: "mem_dana", account: "Dana" }))
     // Rows 2 to 10: as text, "row-10" sorts before "row-2".
@@ -39,12 +41,12 @@ it.effect(
     const skuFrom = Effect.fnUntraced(function* (match: {
       readonly index: number
       readonly saw: number
-    }): Effect.fn.Return<void, unknown> {
+    }): Effect.fn.Return<void, S.SchemaError> {
       const columns = yield* ColumnsText.encodeEffect({
         ...fieldColumnsOf([]),
         sku: ColumnAt.make({ index: match.index })
       })
-      yield* client.MatchColumn({ importId, columns, saw: match.saw, opening: 0 })
+      yield* client.MatchColumn({ importId, columns, saw: match.saw, opening: 0 }).pipe(Effect.orDie)
       yield* world.drain
     })
 
@@ -69,14 +71,14 @@ it.effect(
           notice: ""
         }),
       { concurrency: 1, discard: true }
-    )
+    ).pipe(Effect.orDie)
     yield* world.drain
     yield* skuFrom({ index: 1, saw: 1 })
 
     const registry = yield* world.registryAs(owner)
     const review = importReviewOf(importId)
     registry.mount(review)
-    yield* AtomRegistry.getResult(registry, review, { suspendOnWaiting: true })
+    yield* AtomRegistry.getResult(registry, review, { suspendOnWaiting: true }).pipe(Effect.orDie)
     expect(registry.get(modelMatchNoticesOf(importId))).toEqual([
       {
         key: "matching:2:sku:accept",
