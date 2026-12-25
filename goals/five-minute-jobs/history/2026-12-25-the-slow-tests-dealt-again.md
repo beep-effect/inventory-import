@@ -46,13 +46,21 @@ The jobs of a forced merge group stay 41.
 
 In run 51779417811 the ledgers with the code's laws took 400 seconds. Each of its laws took about twice as long or more
 than in three other runs, whatever it checks, and the job used 1,144 seconds of processor time against 403 to 599 in
-five others. The branch changed two files that no law of the job is about. That is the machine, and the 95th percentile
-is there to leave one such run out. The laws stay as they are.
+five others. The job was also red: `tags:check` refused four lines of the branch. That does not explain the time. The
+branch's next run read the same ledgers whole and took 227 seconds, 619 of processor time. So it was the machine, and
+the 95th percentile is there to leave one such run out. The laws stay as they are.
 
 ## The first night
 
 Run 51772080330, the first scheduled night on this layout: 54 jobs, all green, 273 seconds at most. The longest was the
 app's third set, so that one goes down too.
+
+## The new split's first run
+
+Run 51806253116, every job green. The first set took 267 seconds and the fourth 266, both on machines about 30% slower
+than the median by the files that did not change set. The second took 209 on an ordinary machine, and the third 159 on
+one about 30% faster. Taken together the four are close to even. By the slowest machines seen so far, a set can grow by
+about 13% before it reaches 300.
 
 ## The window starts again
 
