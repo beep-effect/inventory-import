@@ -30,7 +30,7 @@ import { findSystemChrome } from "@beep/system-chrome/SystemChrome"
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const dist = fileURLToPath(new URL("../dist", import.meta.url))
-const modelFile = fileURLToPath(new URL("../../../.data/docs/model.json", import.meta.url))
+const modelFile = fileURLToPath(new URL("../../../.data/docs/site.json", import.meta.url))
 
 const accountPath = "/reference/@inventory/access-domain/modules/AccessState.memory/"
 const seed = {

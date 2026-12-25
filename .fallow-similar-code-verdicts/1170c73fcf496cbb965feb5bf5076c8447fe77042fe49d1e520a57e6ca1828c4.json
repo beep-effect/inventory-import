@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1170c73fcf496cbb965feb5bf5076c8447fe77042fe49d1e520a57e6ca1828c4",
+  "review_key": "similar-code:review:v1:78094b17b5177137607e4c1e8af138637cdcfce7304bbb76f0fc09c1507d7766",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelOf makes the documentation model, with duplicate records left out, collisions counted and unresolved links named. reportOf makes the inventory of files, their blocks, headers and required directions. Both resolve links through linkResolver, and nothing else is shared."
+}

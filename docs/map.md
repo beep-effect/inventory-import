@@ -117,7 +117,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `doc-categories` | Each export has one category and agrees with its generated role | offered to beep-effect |
 | `doc-findings` | Extracts every documentation law's findings of the package it runs in, in one start | offered to beep-effect |
 | `doc-layout` | Each doc block orders its sections and gives each example one titled TypeScript fence | offered to beep-effect |
-| `doc-ledgers` | Checks the workspace documentation laws from cached package findings, none allowed | offered to beep-effect |
+| `doc-ledgers` | Checks the documentation laws over every package's model in one process, no place allowed | offered to beep-effect |
 | `doc-links` | Every documentation link resolves and each see tag says why to follow it | offered to beep-effect |
 | `doc-overloads` | A dual documents its shared behavior and each calling form | offered to beep-effect |
 | `doc-tags` | A declaration uses only the four allowed documentation tags | offered to beep-effect |
@@ -131,6 +131,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `fn-return` | Every Effect.fn and Effect.fnUntraced generator states Effect.fn.Return<A, E, R>, and no function returns Effect.gen | offered to beep-effect |
 | `format` | Every file is as oxfmt writes it (oxfmt --check); nothing is written | kit |
 | `format-hook` | Formats the file Claude Code's payload names with its checkout's oxfmt, for a checkout whose settings still call it; the edit hook is now hook edit, which formats the file and runs the laws | offered to the kit |
+| `generated` | Every package's generated tests are written, in one process | offered to beep-effect |
 | `hazards` | A hazard is a line // hazard: in a function's body and the Gotchas section of a declaration's doc block | offered to beep-effect |
 | `identity` | Checks that each declaration takes its name from its package composer | offered to beep-effect |
 | `imports` | Every Effect import comes from its module's own path under its one name | offered to beep-effect |

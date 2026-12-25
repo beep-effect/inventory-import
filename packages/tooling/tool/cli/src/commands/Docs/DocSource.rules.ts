@@ -957,6 +957,8 @@ interface ReadInput {
   readonly signatures: DocSignatures
   readonly captureFingerprints?: boolean
   readonly captureCompanions?: boolean
+  // A page shows no finding and no link written beside a signature: a reading for pages leaves out both walks.
+  readonly pagesOnly?: boolean
 }
 
 // One walk of a file for every reading. An untyped one prints no signature and reads no facet or overload.
@@ -1008,6 +1010,7 @@ const readFile = (input: ReadInput & Pick<LinkContext, "symbolAt"> & { readonly 
   const signatures = MutableHashSet.empty<number>()
   let signatureLinks = Chunk.empty<DocLink.Encoded>()
   const readSignature = (node: ts.Node): void => {
+    if (input.pagesOnly === true) return
     if (node.getSourceFile() !== sourceFile || MutableHashSet.has(signatures, node.pos)) return
     MutableHashSet.add(signatures, node.pos)
     const block = read(declarationDoc(node))
@@ -1326,16 +1329,17 @@ const readFile = (input: ReadInput & Pick<LinkContext, "symbolAt"> & { readonly 
   A.forEach(sourceFile.statements, (statement) =>
     ts.isExportDeclaration(statement) ? addExports(statement) : addStatement(statement)
   )
-  const memberDiagnostics = typed
-    ? memberOverloads({
-        file: context.file,
-        source: sourceFile,
-        moduleName: context.moduleName,
-        program: context.program,
-        checker: context.checker,
-        readSignature
-      })
-    : []
+  const memberDiagnostics =
+    typed && input.pagesOnly !== true
+      ? memberOverloads({
+          file: context.file,
+          source: sourceFile,
+          moduleName: context.moduleName,
+          program: context.program,
+          checker: context.checker,
+          readSignature
+        })
+      : []
   const merged = mergeTwins({
     apis: Chunk.toReadonlyArray(apis),
     holders,
@@ -1370,7 +1374,8 @@ const readFile = (input: ReadInput & Pick<LinkContext, "symbolAt"> & { readonly 
  * **Details**
  *
  * `signatures` says which texts the type-checker prints. Everything else is the same for both answers: a dual's
- * overloads keep their text, since the overload law counts the parameters written there.
+ * overloads keep their text, since the overload law counts the parameters written there. `pagesOnly` leaves out what
+ * only the laws read: the findings on members' overloads and the links written beside a signature.
  *
  * @category converting
  */

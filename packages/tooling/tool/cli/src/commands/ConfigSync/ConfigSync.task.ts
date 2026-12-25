@@ -19,9 +19,10 @@
  * - `references`: a solution file (`"files": []`) references every project beside it, and the root's also every
  *   project of a package that its own `tsconfig.json` leaves out; no reference names nothing; a project that has
  *   `references` lists the packages its `package.json` declares;
- * - `scripts`: a package has the scripts turbo runs for what it holds: `check` type-checks each of its projects and
- *   counts against its ceiling file, `encoded:write` writes its Encoded drift test before that check, `examples:write` writes its doc-block examples as tests before that check, `test` exists beside a
- *   `vitest.config.ts`, `lint` unless it is vendored;
+ * - `scripts`: a package has the scripts for what it holds: `check` type-checks each of its projects and counts
+ *   against its ceiling file, `encoded:write` writes its Encoded drift test and `examples:write` its doc-block
+ *   examples as tests, each for a person who wants one package's (turbo writes every package's in one task), `test`
+ *   exists beside a `vitest.config.ts`, `lint` unless it is vendored;
  * - `tasks`: every law has its script beside it: a root task of `turbo.json` (`//#name`) in the root's
  *   `package.json`, and a law of the tooling package's `turbo.json` in that package's; `check`,
  *   `check:full` and `check:ci` run each by reading the two (`check run --tier`), so no script names them;
@@ -72,11 +73,10 @@ import { syncSpan } from "../../Sync.rules.ts"
 import type { Mode } from "../../Sync.schema.ts"
 import { Drift, Plan, Problem, SyncFinding, mergePlans, settle } from "../../Sync.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
-import { docPackageScripts, isDocLedgerTask, lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
+import { docModelsTask, docPackageScripts, lawPackageDir, lawsOf, rootTaskOf } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { examplesWriteScript } from "../Docs/Examples.task.ts"
 import { encodedWriteTask } from "../Laws/Encoded.check.ts"
-import { installedTask } from "../Patches/PatchesCheck.check.ts"
 import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.ts"
 
 /**
@@ -978,7 +978,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
   const taskNames = O.isSome(turbo)
     ? R.keys((yield* decodeJsonc(TurboFile)(turbo.value.file, turbo.value.text)).tasks)
     : []
-  const modelsEnabled = A.contains(taskNames, "docs:model")
+  const modelsEnabled = A.contains(taskNames, docModelsTask)
   /** Project files requiring their own compiler invocation. */
   const independentlyChecked = ({
     hasMain,
@@ -1016,7 +1016,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
   const modelScripts = (hasMain: boolean): ReadonlyArray<readonly [string, string]> =>
     hasMain && modelsEnabled ? R.toEntries(docPackageScripts) : []
 
-  /** Scripts turbo expects for the projects and files a workspace holds. */
+  /** The scripts a workspace has for the projects and files it holds. */
   const packageScripts = Effect.fn("ConfigSync.packageScripts")(function* ({
     dir,
     hasMain,
@@ -1104,7 +1104,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     })
   }
 
-  // scripts: a package has the scripts turbo runs for what it holds.
+  // scripts: a package has the scripts for what it holds.
   const scripts = yield* Effect.forEach(
     workspaces,
     Effect.fnUntraced(function* (workspace): Effect.fn.Return<Plan, RepoError> {
@@ -1123,7 +1123,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
             : [
                 Problem.make({
                   file: at.file,
-                  message: `has no "scripts", and turbo runs ${listed(A.map(missing, ([name]) => name))} in a package like it: add "scripts": {} and run \`bun run config-sync\``
+                  message: `has no "scripts", and a package like it has ${listed(A.map(missing, ([name]) => name))}: add "scripts": {} and run \`bun run config-sync\``
                 })
               ]
         })
@@ -1153,49 +1153,6 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     }),
     { concurrency: 1 }
   )
-
-  const docDependencies = Effect.fn("ConfigSync.docDependencies")(function* (): Effect.fn.Return<Plan, RepoError> {
-    if (!modelsEnabled || O.isNone(turbo)) return nothing
-    const at = turbo.value
-    const producers = yield* Effect.filter(workspaces, (pkg) => repo.exists(repo.join(pkg.dir, "tsconfig.json")))
-    const names = A.sort(
-      A.filterMap(
-        producers,
-        Filter.fromPredicateOption((pkg) => pkg.manifest.name)
-      ),
-      Order.String
-    )
-    const dependencies = A.filter(taskNames, (task) => task === "doc-findings" || isDocLedgerTask(task))
-    return mergePlans(
-      A.map(dependencies, (task) => {
-        const links = task === "doc-findings"
-        const script = links ? "docs:model" : "doc-findings"
-        const expected = [links ? "docs:model" : installedTask, ...A.map(names, (name) => `${name}#${script}`)]
-        const location = O.flatMap(objectOf(task)(at.text), (outer) =>
-          O.map(arrayOf("dependsOn")(Str.slice(outer.start, outer.end)(at.text)), (inner) =>
-            placed({ start: outer.start + inner.start, end: outer.start + inner.end })(at.text)
-          )
-        )
-        if (O.isNone(location))
-          return one({
-            problems: [
-              Problem.make({
-                file: at.file,
-                message: `Add "dependsOn": [] to ${task} so config-sync can write its package dependencies`
-              })
-            ]
-          })
-        const found = A.map(stringsIn(location.value)(at.text), (entry) => entry.value)
-        if (A.join(found, "\n") === A.join(expected, "\n")) return agreed
-        return blockDrift(at, location.value, {
-          what: `the package tasks for ${task}`,
-          found: listed(found),
-          expected: listed(expected),
-          text: renderArray(location.value)(A.map(expected, quoted))
-        })
-      })
-    )
-  })
 
   // Each Turbo law needs a script in its owning package. The tier runner discovers laws from the task definitions.
   const tasksPlan = Effect.fn("ConfigSync.tasks")(function* (): Effect.fn.Return<Plan, RepoError> {
@@ -1304,7 +1261,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
       [sources, catalogued, pins, coverage, paths],
       solutions,
       scripts,
-      [tasks, vendored, yield* docDependencies()]
+      [tasks, vendored]
     ])
   )
 })

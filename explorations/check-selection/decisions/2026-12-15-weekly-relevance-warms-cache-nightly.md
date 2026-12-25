@@ -12,6 +12,8 @@ options:
   - "Monday 7-day read with a dedicated 5,000/hr token secret"
 recommended: "Warm census/relevance cache nightly and emit Monday 7-day report"
 answer: "Warm census/relevance cache nightly and emit Monday 7-day report"
+superseded_by:
+  - "explorations/ci-sharding/decisions/2026-12-24-the-relevance-report-is-read-in-short-steps#the budget of 800 calls"
 ---
 
 # The weekly relevance report warms its cache nightly before Monday's report

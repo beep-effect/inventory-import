@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ade52e5bc4981808de2c208efdf2e5021d60bcc97a1f68812988a05a0a476726",
+  "review_key": "similar-code:review:v1:e040d04e07301eacd41b1eefe696772ececcaf59a6204b45db570e8d937b4280",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readTags resolves every link of every see tag against the records. tieLeading ties only the first link of a see tag to its symbol, and only on the named endpoints, before any record exists to resolve against."
+}

@@ -4,11 +4,10 @@
  * `export declare namespace X { export type Encoded = … }` or `export interface Encoded { … }`, holds a generated
  * `Encoded.types.test.ts` in its test folder that compares each one with the schema's own encoded type, so one that drifts fails
  * the package's type-check. `laws encoded --write` writes a skipped test for a configured package with no comparisons; git
- * ignores them, and each package's turbo task `encoded:write` runs `laws encoded --write --package .` before its own
- * type-check, tests and build, so the type-check is the drift's one gate (a committed file
- * renumbered its imports on every new module, and conflicted). The task is each package's own, so a package's
- * hash changes only with its own files. Without `--write` it says which file is missing,
- * stale or not needed.
+ * ignores them, and one turbo task (`GeneratedTests.task.ts`) writes every package's before any package's type-check,
+ * tests or build, so the type-check is the drift's one gate (a committed file renumbered its imports on every new
+ * module, and conflicted). A package that cannot be read is named and the others are written. Without `--write` it says
+ * which file is missing, stale or not needed.
  *
  * **Details**
  *
@@ -35,9 +34,9 @@ import { Repo } from "../../Repo.service.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
-import { askedSources } from "./internal/generatedTestSources.ts"
+import { askedSources, eachPackage } from "./internal/generatedTestSources.ts"
 import { asOwner, exportName } from "./internal/importPathsCode.ts"
-import { unlistedCase } from "./internal/listed.ts"
+import { unlistedCase, unreadPackageCase } from "./internal/listed.ts"
 import { writtenEncodeds } from "./internal/shapesCode.ts"
 import { parsedAs } from "./internal/tryCode.ts"
 
@@ -49,8 +48,8 @@ import { parsedAs } from "./internal/tryCode.ts"
 export const encodedTestFile = "test/Encoded.types.test.ts"
 
 /**
- * Each package's `encoded:write` script: its turbo task, which its check, tests and build wait for.
- * `config-sync` writes it into a package that has none.
+ * Each package's `encoded:write` script, which writes its drift test alone for a person at a terminal, and says that
+ * the package is one the drift tests are written for. `config-sync` writes it into a package that has none.
  *
  * @category constants
  */
@@ -142,6 +141,7 @@ export const EncodedFinding = S.TaggedUnion({
     file: S.String.pipe(S.annotateKey({ description: "A drift test that is missing, stale or not needed" })),
     reason: StaleReason.pipe(S.annotateKey({ description: "What is wrong with it" }))
   },
+  Unread: unreadPackageCase(),
   Unlisted: unlistedCase(),
   NoPackage: {
     folder: S.String.pipe(S.annotateKey({ description: "The folder asked for, from the root, that holds no package" }))
@@ -162,6 +162,7 @@ export const EncodedFinding = S.TaggedUnion({
       Wrote: ({ file }) => out(`encoded:write wrote ${file}`),
       Stale: ({ file, reason }) =>
         err(`encoded FAIL  ${file}  ${StaleReason.staleWords(reason)}; run bun run beep laws encoded --write`),
+      Unread: ({ path, why }) => err(`encoded FAIL  ${path}  could not be read: ${why}`),
       Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
       NoPackage: ({ folder }) => err(`encoded FAIL  ${folder} holds no package, so no drift test was checked`)
     })
@@ -181,6 +182,7 @@ export declare namespace EncodedFinding {
     | { readonly _tag: "Clean"; readonly packages: number; readonly schemas: number }
     | { readonly _tag: "Wrote"; readonly file: string }
     | { readonly _tag: "Stale"; readonly file: string; readonly reason: StaleReason.Encoded }
+    | { readonly _tag: "Unread"; readonly path: string; readonly why: string }
     | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "NoPackage"; readonly folder: string }
 }
@@ -337,9 +339,12 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
     }
     return [EncodedFinding.cases.Stale.make({ file: target, reason: StaleReason.Enum.Unneeded })]
   })
-  const found = yield* Effect.forEach(
+  const problems = yield* eachPackage<EncodedFinding>({
     packages,
-    Effect.fnUntraced(function* (folder: string): Effect.fn.Return<ReadonlyArray<EncodedFinding>, RepoError> {
+    unread: (stopped) => EncodedFinding.cases.Unread.make(stopped),
+    findingsOf: Effect.fnUntraced(function* (
+      folder: string
+    ): Effect.fn.Return<ReadonlyArray<EncodedFinding>, RepoError> {
       const owner = A.findFirst(owners, (one) => one.dir === folder)
       const sources = sourcesFor(folder)
       const written = yield* Effect.forEach(
@@ -351,7 +356,10 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
               O.flatMap((one) => exportName({ owner: one, file })),
               O.getOrElse(() => `../${Str.slice(folder.length + 1)(file)}`)
             ),
-            names: O.match(parsedAs({ file, source }).program, { onNone: () => [], onSome: writtenEncodeds })
+            // A source that never says the name writes none out, and is not parsed.
+            names: Str.includes("Encoded")(source)
+              ? O.match(parsedAs({ file, source }).program, { onNone: () => [], onSome: writtenEncodeds })
+              : []
           })),
         { concurrency: 1 }
       )
@@ -375,11 +383,10 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
           reason: there ? StaleReason.Enum.Stale : StaleReason.Enum.Missing
         })
       ]
-    }),
-    { concurrency: 1 }
-  )
-  const problems = A.flatten(found)
-  if (A.some(problems, EncodedFinding.guards.Stale)) return problems
+    })
+  })
+  if (A.some(problems, (finding) => EncodedFinding.guards.Stale(finding) || EncodedFinding.guards.Unread(finding)))
+    return problems
   const tests = yield* Effect.filter(packages, (folder) => repo.exists(repo.join(repo.root, folder, encodedTestFile)), {
     concurrency: 1
   })

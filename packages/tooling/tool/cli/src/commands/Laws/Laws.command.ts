@@ -487,7 +487,7 @@ export const encodedCommand = Command.make(
     ),
     folder: Flag.String("package").pipe(
       Flag.withDescription(
-        "Only the package in this folder, from where the command is run: packages/kernel, or . (its turbo task)"
+        "Only the package in this folder, from where the command is run: packages/kernel, or . (its `encoded:write` script)"
       ),
       Flag.optional
     )
@@ -504,11 +504,44 @@ export const encodedCommand = Command.make(
 ).pipe(
   Command.withShortDescription("Each schema's written-out Encoded is compared with its own by a generated type test"),
   Command.withDescription(
-    "Each schema's written-out Encoded is compared with its own by a generated type test (`docs/standards/schema-first.md`, SF-9). `--write` writes every package's; each package's turbo task `encoded:write` runs `--write --package .` before its own type-check, tests and build"
+    "Each schema's written-out Encoded is compared with its own by a generated type test (`docs/standards/schema-first.md`, SF-9). `--write` writes every package's. CI writes them with the doc blocks' examples, in one task (`laws generated --write`)"
   ),
   examples([
     { does: "Says which drift test of a written-out Encoded is missing or stale" },
     { words: "--write --package packages/kernel", does: "Writes the kernel package's missing or stale drift tests" }
+  ])
+)
+
+/**
+ * `laws generated [--write]`: every package's drift test and doc-block examples, in one process.
+ *
+ * @category programs
+ */
+export const generatedCommand = Command.make(
+  "generated",
+  {
+    write: Flag.Boolean("write").pipe(
+      Flag.withDescription("Write each generated test that is missing or stale, and remove one not needed"),
+      Flag.withDefault(false)
+    )
+  },
+  (flags) =>
+    Effect.flatMap(
+      Effect.promise(() => import("./GeneratedTests.task.ts")),
+      ({ generatedTests }) =>
+        Effect.flatMap(
+          generatedTests({ write: flags.write }),
+          emit((line: Line) => line)
+        )
+    )
+).pipe(
+  Command.withShortDescription("Every package's generated tests are written, in one process"),
+  Command.withDescription(
+    "Every package's generated tests, in one process: the drift test of its written-out Encoded types (`laws encoded`) and the examples of its doc blocks (`docs examples`). `--write` writes them, which the turbo task `generated:write` runs before any package's type-check, tests or build. A package that cannot be read, or a fence that cannot be made a test, fails the run by its file and line, and every other package's files are still written"
+  ),
+  examples([
+    { does: "Says which package's generated test is missing or stale" },
+    { words: "--write", does: "Writes every package's drift test and doc-block examples" }
   ])
 )
 
@@ -1016,8 +1049,8 @@ export const docLayoutCommand = Command.make("doc-layout", docLawFlags, docLaw("
 )
 
 /**
- * Checks the workspace's documentation laws from the package findings restored by Turbo: no law has a ledger, so
- * any place found fails. The name stays, since the check and Turbo name the task by it.
+ * Checks the documentation laws over every package's model in one process: no law has a ledger, so any place found
+ * fails. The name stays, since the check and Turbo name the task by it.
  *
  * @category programs
  */
@@ -1036,9 +1069,11 @@ export const docLedgersCommand = Command.make(
       ({ documentationLedgers }) => documentationLedgers(flags)
     )
 ).pipe(
-  Command.withShortDescription("Checks the workspace documentation laws from cached package findings, none allowed"),
+  Command.withShortDescription(
+    "Checks the documentation laws over every package's model in one process, no place allowed"
+  ),
   Command.withDescription(
-    "Checks the cached package findings of the selected documentation laws: no documentation law has a ledger, so any place found fails the check"
+    "Reads the documentation model of every package, which `beep docs model --workspace-inputs-only` writes, and checks the selected documentation laws over them all in one process: no documentation law has a ledger, so any place found fails the check, and a package whose model cannot be read fails by name without hiding another's places"
   ),
   examples([
     { does: "Checks every documentation law over the workspace" },
@@ -1060,7 +1095,7 @@ const companionLinksCommand = Command.make("companion-links", {}, () =>
 )
 
 /**
- * Every documentation law's findings of one package, in one start: what each package's `doc-findings` task runs.
+ * Every documentation law's findings of one package, in one start: what each package's `doc-findings` script runs.
  *
  * @category programs
  */
@@ -1072,7 +1107,7 @@ export const docFindingsCommand = Command.make("doc-findings", { list: docList }
 ).pipe(
   Command.withShortDescription("Extracts every documentation law's findings of the package it runs in, in one start"),
   Command.withDescription(
-    "Reads the package's cached documentation model once and writes each documentation law's findings beside it (`.data/docs/<law>.json`), as `laws <law> --local` does for one law; each law prints under its own name, and the run fails when any of them could not extract. It is each package's `doc-findings` task, which `laws doc-ledgers` checks, with no place allowed"
+    "Reads the package's cached documentation model once and writes each documentation law's findings beside it (`.data/docs/<law>.json`), as `laws <law> --local` does for one law; each law prints under its own name, and the run fails when any of them could not extract. It is each package's `doc-findings` script, for one package at a terminal; the check runs `laws doc-ledgers`, which reads every package and allows no place"
   ),
   examples([
     { does: "Extracts the seven documentation laws' findings of the package it runs in" },
@@ -2010,6 +2045,7 @@ export const lawsCommand = Command.make("laws").pipe(
     fnReturnCommand.pipe(withReach("offered to beep-effect")),
     formatCommand.pipe(withReach("kit")),
     formatHookCommand.pipe(withReach("offered to the kit")),
+    generatedCommand.pipe(withReach("offered to beep-effect")),
     hazardsCommand.pipe(withReach("offered to beep-effect")),
     identityCommand.pipe(withReach("offered to beep-effect")),
     importsCommand.pipe(withReach("offered to beep-effect")),

@@ -853,16 +853,16 @@ describe("the jobs of the workflow", () => {
 
   it("packs within a job by weight, heaviest first: at the table's weights only short root laws, short package checks, the attack tests, the CLI's third set, the browser accounts and the shorter model checks share a runner", () => {
     expect(A.map(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions)).toEqual([
-      ["rest-docs"],
       ["journeys-second"],
       ["slow-cli-access"],
-      ["rest-others"],
       ["slow-grid"],
-      ["two-reviewers"],
       ["rest-longest"],
       ["cli-tests-second"],
       ["rest-app"],
+      ["two-reviewers"],
       ["rest-app-companions"],
+      ["rest-docs"],
+      ["rest-others"],
       ["slow-app-map-attack", "rest-short"],
       ["journeys-third", "cli-tests-third"],
       ["rest-catalog-domain", "web"],
@@ -923,12 +923,12 @@ describe("the jobs of the workflow", () => {
     expect(A.head(rowsOf({ plan: documents, job: "laws" }))).toEqual(
       O.some(expect.objectContaining({ name: "The root laws", timeoutMinutes: 15, times: "turbo-runs-laws" }))
     )
-    // A ceiling with room for the screens and the two reviewers, 73 s and 170 s, packs them.
+    // A ceiling with room for the screens and the two reviewers, 78 s and 170 s, packs them.
     const roomy = matrixFor({
       plan: all,
       table: A.filter(partitions, (p) => p.id === "web" || p.id === "two-reviewers"),
       job: "parts",
-      ceiling: 243
+      ceiling: 248
     })
     const packed = A.findFirst(roomy, (row) => row.partitions.length > 1)
     expect(packed).toEqual(
@@ -1438,9 +1438,9 @@ describe("packing by weight", () => {
 
   it("packs short work together up to the ceiling, and apart past it", () => {
     const short = A.filter(partitions, (partition) => A.contains(["web", "two-reviewers"], partition.id))
-    const together = packByWeight({ partitions: short, ceiling: 243 })
+    const together = packByWeight({ partitions: short, ceiling: 248 })
     expect(A.map(together, (bin) => bin.partitions)).toEqual([["two-reviewers", "web"]])
-    expect(A.map(together, (bin) => bin.weight)).toEqual([243])
+    expect(A.map(together, (bin) => bin.weight)).toEqual([248])
     const apart = packByWeight({ partitions: short, ceiling: 170 })
     expect(A.map(apart, (bin) => bin.partitions)).toEqual([["two-reviewers"], ["web"]])
   })

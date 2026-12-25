@@ -59,13 +59,13 @@ packages/patches/.mutants/
 # What Python writes when a script of ours is imported (the mutant runner, the Alchemy re-pin): never committed
 __pycache__/
 *.pyc
-# Each package's drift test of its written-out Encoded types: written by `@beep/repo-cli#encoded:write` before the type-check
+# Each package's drift test of its written-out Encoded types: written by `generated:write` before the type-check
 # (goals/merge-conflicts, step 3), never committed
 **/test/Encoded.types.test.ts
 
 # Generated models (bun run beep docs model)
 .data/
-# Each package's doc-block examples as tests: written by its `examples:write` task (`bun run beep docs examples --write`)
+# Each package's doc-block examples as tests: written by `generated:write` (`bun run beep laws generated --write`)
 # before its type-check and tests, never committed
 **/test/doc-examples/
 # The console logs and snapshots Playwright's test MCP server (`map test --mcp`) writes where it runs: never committed

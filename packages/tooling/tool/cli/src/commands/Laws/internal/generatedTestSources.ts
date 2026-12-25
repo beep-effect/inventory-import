@@ -1,5 +1,6 @@
 /**
- * Repository sources used to generate documentation examples and encoded-type comparisons.
+ * Repository sources used to generate documentation examples and encoded-type comparisons, and the one walk over the
+ * packages both writers make.
  *
  * @packageDocumentation
  */
@@ -90,4 +91,37 @@ export const askedSources = Effect.fnUntraced(function* <Refused>(asked: {
   const sources = inventory.success
   if (O.isSome(only) && !A.contains(sources.everyPackage, only.value)) return Result.fail(asked.noPackage(only.value))
   return Result.succeed({ sources, packages: O.match(only, { onNone: () => sources.everyPackage, onSome: A.of }) })
+})
+
+/** How many packages are read side by side: each may wait for a formatter of its own. */
+const packagesAtOnce = 4
+
+/**
+ * Each package's findings, in the packages' order. A package that cannot be read gives the finding `unread` makes of
+ * the file that stopped it, so it hides no other package's findings and stops no other package's files.
+ *
+ * @category programs
+ */
+export const eachPackage = Effect.fnUntraced(function* <Finding>(input: {
+  readonly packages: ReadonlyArray<string>
+  readonly findingsOf: (folder: string) => Effect.Effect<ReadonlyArray<Finding>, RepoError, Repo>
+  readonly unread: (stopped: { readonly path: string; readonly why: string }) => Finding
+}): Effect.fn.Return<ReadonlyArray<Finding>, never, Repo> {
+  const repo = yield* Repo
+  const found = yield* Effect.forEach(
+    input.packages,
+    (folder) =>
+      input.findingsOf(folder).pipe(
+        Effect.catchTag("RepoError", (failure) =>
+          Effect.succeed<ReadonlyArray<Finding>>([
+            input.unread({
+              path: repo.relative(repo.resolve(repo.root, failure.path), repo.root),
+              why: failure.message
+            })
+          ])
+        )
+      ),
+    { concurrency: packagesAtOnce }
+  )
+  return A.flatten(found)
 })

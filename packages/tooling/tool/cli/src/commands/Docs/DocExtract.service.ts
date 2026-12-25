@@ -16,7 +16,8 @@
  *
  * Effect's model comes from one program over the whole repository; here each package is its own program, so a name
  * a package imports from another resolves to that package's source declaration only when its project maps the import
- * there. A module record holds the file, its hash, its kind, its block and its findings.
+ * there. The site's model reads the packages with the same compiler options in one program. A module record holds the
+ * file, its hash, its kind, its block and its findings.
  *
  * @packageDocumentation
  */
@@ -26,6 +27,7 @@ import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
+import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
@@ -37,6 +39,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { Project, ts } from "ts-morph"
 
@@ -141,6 +144,12 @@ export interface DocExtractorShape {
     readonly inputHash?: string
   }) => Effect.Effect<DocModel, RepoError>
   /**
+   * The reading for the documentation site: the modules the packages export and no other, with every signature
+   * printed and without what only the laws read. A link to a file it leaves out is unresolved, never tied to a
+   * record that shares the name. `packages` are all the workspace's, so the reading knows which files it leaves out.
+   */
+  readonly published: Pick<DocExtractorShape, "prepareWorkspace">
+  /**
    * The same reading for the documentation laws. Its models print a dual's overloads and leave every other signature
    * out, and its hashes differ, so one is never taken for a model that prints them all.
    */
@@ -167,6 +176,8 @@ export class DocExtractor extends Context.Service<DocExtractor, DocExtractorShap
 // What the service was asked, with the signatures its answer prints. The whole reading and the laws' share one path.
 type Asked<Name extends "inputHash" | "prepareWorkspace" | "model"> = Parameters<DocExtractorShape[Name]>[0] & {
   readonly signatures: DocSignatures
+  /** The workspace's files a reading for the site leaves out; every other reading leaves none out. */
+  readonly unread?: HashSet.HashSet<string>
 }
 
 /** The model's version of the inputs' hash: raised with the model's version. */
@@ -220,6 +231,25 @@ export const historicalFingerprints = (input: {
     context: { root, file, moduleName: named.moduleName, exported: named.exported, checker: program.getTypeChecker() }
   }).fingerprintSources
 }
+
+/** The module a package's file is, by the package's name and exports. */
+const moduleIn =
+  (pkg: DocPackage) =>
+  (file: string): ReturnType<typeof moduleOf> =>
+    moduleOf({ packageName: pkg.name, exports: pkg.exports, underSrc: Str.slice(`${pkg.dir}/src/`.length)(file) })
+
+/**
+ * The packages that export a module, each with the files it exports and no other: what the documentation site shows.
+ *
+ * @category getters
+ */
+export const publishedOf = (packages: ReadonlyArray<DocPackage>): ReadonlyArray<DocPackage> =>
+  A.filter(
+    A.map(packages, (pkg) =>
+      DocPackage.make(Struct.assign(pkg, { files: A.filter(pkg.files, (file) => moduleIn(pkg)(file).exported) }))
+    ),
+    (pkg) => A.isReadonlyArrayNonEmpty(pkg.files)
+  )
 
 const byDir: Order.Order<DocPackage> = Order.mapInput(Order.String, (pkg: DocPackage) => pkg.dir)
 
@@ -507,23 +537,15 @@ const shareResolutions = (input: {
     )
 }
 
-const compileConfig = (input: {
+// The program of these roots, with every text it read recorded by its path.
+const programOfRoots = (input: {
   readonly session: CompilerSession
-  readonly config: string
-  readonly roots?: ReadonlyArray<string>
-}): CompiledConfig => {
-  const { session, config } = input
-  const inputs = MutableHashMap.empty<string, string>()
-  const configured = parseTsConfig({ session, config, inputs })
-  const parsed =
-    input.roots === undefined
-      ? configured
-      : {
-          ...configured,
-          options: { ...configured.options, allowJs: true, noEmit: true },
-          fileNames: input.roots,
-          projectReferences: undefined
-        }
+  readonly parsed: Pick<ts.ParsedCommandLine, "options" | "projectReferences">
+  readonly rootNames: ReadonlyArray<string>
+  readonly inputs: MutableHashMap.MutableHashMap<string, string>
+  readonly shareResolved: boolean
+}): ts.Program => {
+  const { session, parsed, rootNames, inputs } = input
   const bucketKey = session.registry.getKeyForCompilationSettings(parsed.options)
   const host = ts.createCompilerHost(parsed.options, true)
   host.getCurrentDirectory = () => session.root
@@ -541,15 +563,7 @@ const compileConfig = (input: {
       languageVersionOrOptions,
       fresh: shouldCreateNewSourceFile === true
     })
-  if (input.roots !== undefined) shareResolutions({ session, bucketKey, host, options: parsed.options })
-  // A project may include its test folder. Generated tests must not become roots merely because
-  // a previous check wrote them. An explicit import still reaches the compiler and the fingerprint.
-  const rootNames = A.filter(
-    parsed.fileNames,
-    (file) =>
-      (input.roots !== undefined || (!isWrittenExample(file) && !Str.endsWith(`/${encodedTestFile}`)(file))) &&
-      session.fs.fileExists(file)
-  )
+  if (input.shareResolved) shareResolutions({ session, bucketKey, host, options: parsed.options })
   const program = ts.createProgram(
     O.match(O.fromUndefinedOr(parsed.projectReferences), {
       onNone: () => ({ rootNames, options: parsed.options, host }),
@@ -564,7 +578,76 @@ const compileConfig = (input: {
       : source.fileName
     MutableHashMap.set(inputs, name, source.text)
   }
+  return program
+}
+
+const compileConfig = (input: {
+  readonly session: CompilerSession
+  readonly config: string
+  readonly roots?: ReadonlyArray<string>
+}): CompiledConfig => {
+  const { session, config, roots } = input
+  const inputs = MutableHashMap.empty<string, string>()
+  const configured = parseTsConfig({ session, config, inputs })
+  const parsed =
+    roots === undefined
+      ? configured
+      : {
+          options: { ...configured.options, allowJs: true, noEmit: true },
+          fileNames: roots
+        }
+  // A project may include its test folder. Generated tests must not become roots merely because
+  // a previous check wrote them. An explicit import still reaches the compiler and the fingerprint.
+  const rootNames = A.filter(
+    parsed.fileNames,
+    (file) =>
+      (roots !== undefined || (!isWrittenExample(file) && !Str.endsWith(`/${encodedTestFile}`)(file))) &&
+      session.fs.fileExists(file)
+  )
+  const program = programOfRoots({ session, parsed, rootNames, inputs, shareResolved: roots !== undefined })
   return { config, program, inputs }
+}
+
+// A checker keeps the types of every package it has read, and one for the whole workspace fills a hosted runner's
+// memory. A program is released after its last package.
+const packagesTogether = 26
+
+// The published modules of packages whose one project has the same compiler options, in one program for every few of
+// them. A program for each package would resolve Effect's types, and those of the packages they share, once for each.
+// A package with several projects is left out: which of them holds a file follows their order.
+const compileTogether = (input: {
+  readonly session: CompilerSession
+  readonly packages: ReadonlyArray<DocPackage>
+  readonly configs: ReadonlyArray<ReadonlyArray<string>>
+}): ReadonlyArray<CompiledConfig> => {
+  const { session, configs } = input
+  const published = HashSet.fromIterable(
+    A.flatMap(input.packages, (pkg) => A.map(pkg.files, (file) => `${session.root}/${file}`))
+  )
+  const uses = A.groupBy(A.flatten(configs), identity)
+  const alone = A.filter(
+    A.flatten(A.filter(configs, (paths) => paths.length === 1)),
+    (path) => uses[path]?.length === 1
+  )
+  const projects = A.map(alone, (config) => {
+    const inputs = MutableHashMap.empty<string, string>()
+    return { config, inputs, parsed: parseTsConfig({ session, config, inputs }) }
+  })
+  // The path of the config is the one option that always differs.
+  const groups = A.groupBy(projects, ({ parsed }) =>
+    Formatter.format({ ...parsed.options, configFilePath: undefined, references: parsed.projectReferences })
+  )
+  const parts = A.flatMap(R.values(groups), (same) => A.chunksOf(same, packagesTogether))
+  return A.flatMap(parts, (group) => {
+    const inputs = MutableHashMap.fromIterable(A.flatMap(group, (project) => A.fromIterable(project.inputs)))
+    // A package's ambient declarations are in no import, so they stay roots beside its published modules.
+    const rootNames = A.flatMap(group, ({ parsed }) =>
+      A.filter(parsed.fileNames, (file) => HashSet.has(published, file) || Str.endsWith(".d.ts")(file))
+    )
+    const { parsed } = A.headNonEmpty(group)
+    const program = programOfRoots({ session, parsed, rootNames, inputs, shareResolved: false })
+    return A.map(group, ({ config }) => ({ config, program, inputs }))
+  })
 }
 
 /**
@@ -619,13 +702,13 @@ const readPackageFile = (input: {
   readonly hash: string
   readonly signatures: DocSignatures
   readonly captureFingerprints: boolean
+  readonly pagesOnly: boolean
   readonly configs: ReadonlyArray<string>
   readonly programOf: (config: string) => ts.Program
 }): ReadModule => {
-  const { session, pkg, file, hash, signatures, captureFingerprints, configs, programOf } = input
+  const { session, pkg, file, hash, signatures, captureFingerprints, pagesOnly, configs, programOf } = input
   const absolute = `${session.root}/${file}`
-  const underSrc = Str.slice(`${pkg.dir}/src/`.length)(file)
-  const named = moduleOf({ packageName: pkg.name, exports: pkg.exports, underSrc })
+  const named = moduleIn(pkg)(file)
   const found = A.findFirst(configs, (config) => {
     const program = programOf(config)
     return O.map(O.fromNullishOr(program.getSourceFile(absolute)), (sourceFile) => ({ program, sourceFile }))
@@ -649,7 +732,7 @@ const readPackageFile = (input: {
         checker: program.getTypeChecker(),
         program
       }
-      const reading = readSource({ context, sourceFile, signatures, captureFingerprints })
+      const reading = readSource({ context, sourceFile, signatures, captureFingerprints, pagesOnly })
       return {
         file,
         moduleName: named.moduleName,
@@ -672,6 +755,7 @@ const readPackage = (input: {
   readonly signatures: DocSignatures
   readonly hashes?: ReadonlyArray<string>
   readonly captureFingerprints?: boolean
+  readonly pagesOnly?: boolean
   readonly compiled?: ReadonlyArray<CompiledConfig>
 }): ReadonlyArray<ReadModule> => {
   const { session, pkg } = input
@@ -694,6 +778,7 @@ const readPackage = (input: {
       hash: O.getOrElse(A.get(hashes, index), () => ""),
       signatures: input.signatures,
       captureFingerprints: input.captureFingerprints === true,
+      pagesOnly: input.pagesOnly === true,
       configs,
       programOf
     })
@@ -701,9 +786,11 @@ const readPackage = (input: {
 }
 
 // The records of every file joined into a model: a second record of an id left out, the collision flags counted, each
-// link resolved, and each `@see` link that resolves to no record named in its file's findings.
+// link resolved, and each `@see` link that resolves to no record named in its file's findings. A link to a declaration
+// in an unread file has no record here, and another record of its name is not what it means.
 const modelOf = (input: {
   readonly modules: ReadonlyArray<ReadModule>
+  readonly unread: HashSet.HashSet<string>
   readonly generatedAt: string
   readonly inputHash: string
   readonly signatures: DocSignatures
@@ -723,7 +810,14 @@ const modelOf = (input: {
     ...api,
     hasFqnCollision: (byFqn[api.apiFqn]?.length ?? 0) > 1
   }))
-  const resolve = linkResolver(counted)
+  const byRecords = linkResolver(counted)
+  const resolve = (place: Parameters<typeof byRecords>[0]) => {
+    const here = byRecords(place)
+    return (link: DocLink.Encoded): DocLinkResolution.Encoded =>
+      O.exists(O.fromNullishOr(link.symbol), (symbol) => HashSet.has(input.unread, symbol.file))
+        ? DocLinkResolution.cases.Unresolved.make({ reason: "NotFound", candidates: [] })
+        : here(link)
+  }
   const apis = A.map(counted, (api): DocApi.Encoded => {
     const here = resolve({ moduleName: api.moduleName, namespacePath: api.namespacePath })
     const resolved = (link: DocLink.Encoded): DocLink.Encoded => ({ ...link, resolution: here(link) })
@@ -955,6 +1049,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       readonly session: CompilerSession
       readonly chosen: ReadonlyArray<DocPackage>
       readonly signatures: DocSignatures
+      readonly published: boolean
       readonly workspaceHash: string
       readonly compiled: Iterable<CompiledConfig>
     }): Effect.fn.Return<string, RepoError> {
@@ -964,13 +1059,18 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         A.map(([path, hash]) => `${path}\u0000${hash}`),
         A.sort(Order.String)
       )
-      const asked = [`signatures\u0000${input.signatures}`, ...A.map(input.chosen, (pkg) => `package\u0000${pkg.dir}`)]
+      const asked = [
+        `signatures\u0000${input.signatures}`,
+        ...(input.published ? ["published"] : []),
+        ...A.map(input.chosen, (pkg) => `package\u0000${pkg.dir}`)
+      ]
       return yield* repo.sha256(encoder.encode(A.join([hashVersion, input.workspaceHash, ...asked, ...program], "\n")))
     })
 
     const compileWorkspace = Effect.fnUntraced(function* ({
       packages: chosen,
       signatures,
+      unread,
       workspaceHash
     }: Asked<"inputHash">): Effect.fn.Return<
       { readonly session: CompilerSession; readonly workspace: WorkspacePrograms; readonly hash: string },
@@ -986,20 +1086,37 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       const session = makeCompilerSession(repo.root)
       const programs = MutableHashMap.empty<string, CompiledConfig>()
       const compile = compileOne(session)
+      if (unread !== undefined) {
+        const together = yield* Effect.try({
+          try: () => compileTogether({ session, packages: chosen, configs }),
+          catch: (cause) => RepoError.make({ path: "docs model --published", message: Formatter.format(cause) })
+        })
+        for (const entry of together) MutableHashMap.set(programs, entry.config, entry)
+      }
       yield* Effect.forEach(
-        MutableHashMap.keys(last),
         Effect.fnUntraced(function* (path): Effect.fn.Return<void, RepoError> {
           const entry = yield* compile(path)
           MutableHashMap.set(programs, path, entry)
         }),
         { concurrency: 1, discard: true }
+      )(
+        last.pipe(
+          MutableHashMap.keys,
+          A.fromIterable,
+          A.filter((path) => !MutableHashMap.has(programs, path))
+        )
       )
       const hash = yield* hashFromCompiled({
         session,
         chosen,
         signatures,
+        published: unread !== undefined,
         workspaceHash,
-        compiled: MutableHashMap.values(programs)
+        // Projects compiled together have the same inputs, which are hashed once.
+        compiled: A.dedupeWith(
+          programs.pipe(MutableHashMap.values, A.fromIterable),
+          (self, that) => self.inputs === that.inputs
+        )
       })
       return { session, workspace: { programs, configs, last }, hash }
     })
@@ -1020,17 +1137,18 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       readonly packages: ReadonlyArray<DocPackage>
       readonly signatures: DocSignatures
       readonly session: CompilerSession
+      readonly pagesOnly?: boolean
       readonly workspace?: WorkspacePrograms
     }): Effect.fn.Return<ReadonlyArray<ReadModule>, RepoError> {
       const modules = yield* Effect.forEach(
         input.packages,
         Effect.fnUntraced(function* (pkg, index): Effect.fn.Return<ReadonlyArray<ReadModule>, RepoError> {
           const hashes = yield* Effect.forEach(pkg.files, hashOf, { concurrency: 16 })
-          const { session, signatures, workspace } = input
+          const { session, signatures, workspace, pagesOnly = false } = input
           if (workspace === undefined) return yield* read({ session, pkg, signatures, hashes })
           const paths = workspace.configs[index] ?? []
           const compiled = A.flatMap(paths, (path) => workspace.programs.pipe(MutableHashMap.get(path), O.toArray))
-          const result = yield* read({ session, pkg, signatures, hashes, compiled })
+          const result = yield* read({ session, pkg, signatures, hashes, compiled, pagesOnly })
           // Only this package's temporary array can now refer to the spent entries. It dies with this iteration.
           for (const path of paths) {
             if (workspace.last.pipe(MutableHashMap.get(path), O.contains(index)))
@@ -1048,10 +1166,12 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       readonly generatedAt: O.Option<DateTime.Utc>
       readonly inputHash: string
       readonly signatures: DocSignatures
+      readonly unread?: HashSet.HashSet<string>
     }): Effect.fn.Return<DocModel, RepoError> {
       const now = O.isSome(input.generatedAt) ? input.generatedAt.value : yield* DateTime.now
       const encoded = modelOf({
         modules: input.modules,
+        unread: input.unread ?? HashSet.empty<string>(),
         generatedAt: DateTime.formatIso(now),
         inputHash: input.inputHash,
         signatures: input.signatures
@@ -1079,6 +1199,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         session: input.session,
         chosen: [input.pkg],
         signatures,
+        published: false,
         workspaceHash: input.workspaceHash,
         compiled
       })
@@ -1140,13 +1261,20 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
     const workspaceFor = Effect.fn("DocExtractor.prepareWorkspace")(function* (
       input: Asked<"prepareWorkspace">
     ): Effect.fn.Return<PreparedWorkspace, RepoError> {
-      const { signatures } = input
+      const { signatures, unread } = input
       const { session, workspace, hash } = yield* compileWorkspace(input)
+      const pagesOnly = unread !== undefined
       const extract = Effect.fnUntraced(function* (
         generatedAt: O.Option<DateTime.Utc>
       ): Effect.fn.Return<DocModel, RepoError> {
-        const modules = yield* readWorkspace({ packages: input.packages, signatures, session, workspace })
-        return yield* decodeModel({ modules, generatedAt, inputHash: hash, signatures })
+        const modules = yield* readWorkspace({ packages: input.packages, signatures, session, workspace, pagesOnly })
+        return yield* decodeModel({
+          modules,
+          generatedAt,
+          inputHash: hash,
+          signatures,
+          unread: unread ?? HashSet.empty<string>()
+        })
       })
       return { inputHash: hash, extract }
     })
@@ -1169,6 +1297,19 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
     const prepareWorkspace: DocExtractorShape["prepareWorkspace"] = (input) =>
       workspaceFor({ ...input, signatures: "Every" })
     const model: DocExtractorShape["model"] = (input) => modelFor({ ...input, signatures: "Every" })
+    const published: DocExtractorShape["published"] = {
+      prepareWorkspace: ({ packages: all, workspaceHash: hash }) => {
+        const shown = publishedOf(all)
+        const read = HashSet.fromIterable(A.flatMap(shown, (pkg) => pkg.files))
+        const unread = HashSet.fromIterable(
+          A.filter(
+            A.flatMap(all, (pkg) => pkg.files),
+            (file) => !HashSet.has(read, file)
+          )
+        )
+        return workspaceFor({ packages: shown, workspaceHash: hash, signatures: "Every", unread })
+      }
+    }
     const laws: DocExtractorShape["laws"] = {
       inputHash: (input) => hashFor({ ...input, signatures: "Overloads" }),
       model: (input) => modelFor({ ...input, signatures: "Overloads" }),
@@ -1183,6 +1324,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       prepareWorkspace,
       preparePackage,
       model,
+      published,
       laws
     })
   })
