@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
@@ -29,12 +30,14 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { AlreadyImported, DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
+import { DecisionRow } from "@inventory/catalog-domain/Draft/values/DecisionRow.value"
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.command"
 import { tabQueueOf } from "@inventory/catalog-web/Draft/Draft.atoms"
@@ -58,6 +61,7 @@ import {
   confirmingOf,
   pressConfirmOf
 } from "@inventory/catalog-web/Review/ReviewConfirm.atoms"
+import { currentLiveReviewOf } from "@inventory/catalog-web/Review/ReviewStep.atoms"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
@@ -188,6 +192,7 @@ const worldOver = Effect.fnUntraced(function* (input: {
     watchedOn: O.some(quiet),
     endpoints: {
       imports: {
+        table: () => Effect.succeed(table),
         get: () => {
           const answer = Deferred.makeUnsafe<ImportView>()
           gets.push(answer)
@@ -379,30 +384,46 @@ describe("the review's confirm", () => {
       const member = yield* model.memberAs(owner)
       const answered = yield* Ref.make({
         press: PressPicture.make({ seen: 7, shown: "the digest at the press" }),
-        counts: { ready: 5, decision: 2 }
+        decisions: A.empty<DecisionRow>()
       })
       const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
-        Effect.zipWith(member.ImportReview(...args), Ref.get(answered), (read, { counts, press }) =>
-          Struct.assign(read, { press, progress: Struct.assign(read.progress, counts) })
-        )
+        Effect.zipWith(member.ImportReview(...args), Ref.get(answered), (read, parts) => Struct.assign(read, parts))
       const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
       t.registry.mount(importReviewOf(id))
       const readNow = AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
         Effect.orDie
       )
+      t.registry.mount(currentLiveReviewOf(id))
+      const counts = () => O.map(t.registry.get(currentLiveReviewOf(id)), ({ current }) => current.counts)
       const before = yield* readNow
-      expect([before.press.shown, before.progress.ready, before.progress.decision]).toEqual([
-        "the digest at the press",
-        5,
-        2
-      ])
+      yield* settle
+      expect(before.press.shown).toBe("the digest at the press")
+      // The file's one row has a SKU and no name, quantity or cost: it cannot be imported as written.
+      assertSome(counts(), {
+        rows: 1,
+        fileRows: 1,
+        ready: 0,
+        needs: 1,
+        decision: 0,
+        cannot: 1,
+        out: 0,
+        already: 0,
+        updates: 0
+      })
       t.press()
       yield* settle
       const first = yield* Effect.fromOption(A.head(t.confirms))
-      // A colleague's decision lands while the confirm is out: the server's digest is another one.
+      // A colleague leaves the row out while the confirm is out: the server's digest is another one.
       yield* Ref.set(answered, {
         press: PressPicture.make({ seen: 8, shown: "the digest after it" }),
-        counts: { ready: 6, decision: 1 }
+        decisions: [
+          DecisionRow.make({
+            row: RowId.make("row-2"),
+            decision: RowDecision.fromFlags({ out: true }),
+            holds: 8,
+            by: "mem_marcus"
+          })
+        ]
       })
       yield* Deferred.fail(
         first.answer,
@@ -410,7 +431,19 @@ describe("the review's confirm", () => {
       )
       yield* settle
       const after = yield* readNow
-      expect([after.press.shown, after.progress.ready, after.progress.decision]).toEqual(["the digest after it", 6, 1])
+      expect(after.press.shown).toBe("the digest after it")
+      // The same row, now left out: nothing is left that needs the person.
+      assertSome(counts(), {
+        rows: 1,
+        fileRows: 1,
+        ready: 0,
+        needs: 0,
+        decision: 0,
+        cannot: 0,
+        out: 1,
+        already: 0,
+        updates: 0
+      })
     })
   )
 

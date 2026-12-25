@@ -33,6 +33,8 @@ const north = OrganizationId.make("org_northline")
 const dana = "dana@example-works.test"
 const marcus = "marcus@example-works.test"
 const request = DepartureRequest.make({ organizationId: prairie, slug: prairie })
+/** The id of the activity line each organization holds. */
+const line = "00000000-0000-4000-8000-000000000111"
 const created = S.decodeUnknownEffect(S.Struct({ key: S.NonEmptyString }))
 const issue = Effect.fnUntraced(function* ({
   headers,
@@ -107,10 +109,10 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
       )
       const now = "2026-12-24T00:00:00.000Z"
       const expires = "2026-12-25T00:00:00.000Z"
+      // One line for each organization under the same id: only the organization tells them apart.
       yield* sql`INSERT INTO activity (id,organizationId,actorId,actorName,action,detail,createdAt)
-      VALUES ('00000000-0000-4000-8000-000000000111',${prairie},'mem_dana','Dana','Changed people','',${now})`.pipe(
-        Effect.orDie
-      )
+      VALUES (${line},${prairie},'mem_dana','Dana','Changed people','',${now}),
+        (${line},${north},'mem_dana_northline','Dana','Changed people','',${now})`.pipe(Effect.orDie)
       yield* sql`INSERT INTO oauthClient (id,clientId,redirectUris) VALUES ('shared','public','[]')`.pipe(Effect.orDie)
       for (const id of [prairie, north]) {
         yield* sql`INSERT INTO team (id,name,organizationId,createdAt) VALUES (${id},'Supply',${id},${now})`.pipe(
@@ -151,6 +153,9 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
       const audit = sql`SELECT * FROM operatorActivity ORDER BY id`.pipe(Effect.orDie)
       const before = yield* audit
       expect(before.length).toBeGreaterThan(0)
+      const lines = sql`SELECT * FROM activity WHERE id=${line} ORDER BY organizationId`.pipe(Effect.orDie)
+      const linesBefore = yield* lines
+      expect(A.map(linesBefore, ({ organizationId }) => organizationId)).toEqual([north, prairie])
       const premature = yield* sweep({ request, holder: "no-claim", children: [] }).pipe(Effect.flip, Effect.orDie)
       expect(premature.during).toBe("Write")
       const closed = yield* records.close(request)
@@ -181,6 +186,8 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
       expect(selections).toContainEqual({ activeOrganizationId: null, activeTeamId: null })
       const activity = yield* sql`SELECT id FROM activity WHERE organizationId=${prairie}`.pipe(Effect.orDie)
       expect(activity).toEqual([])
+      const linesAfter = yield* lines
+      expect(linesAfter).toEqual(A.filter(linesBefore, ({ organizationId }) => organizationId === north))
       for (const table of [
         "team",
         "teamMember",
