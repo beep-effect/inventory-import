@@ -81,6 +81,11 @@
       "isIgnored": true
     },
     {
+      "label": "The solver @alchemy.run/symbolic pins (it asks for exactly 5.3.3), named by @inventory/patches so its patch (packages/patches/z3-solver) is tested against the build the prover installs. A newer one here would test a build nothing else uses. To move: when a re-pin's @alchemy.run/symbolic asks for another version (`bun.lock` names it), write that one in packages/patches/package.json, re-make or drop the patch (docs/patches.md, \"When a patched dependency moves\"), `bun install`, then `bun run check:full`",
+      "dependencies": ["z3-solver"],
+      "isIgnored": true
+    },
+    {
       "label": "The Alchemy re-pin (`beep vendor alchemy repin`) deflates with pako so the archives it writes equal zlib 1.x's, byte for byte, and a re-pin to the same commit changes no hash (explorations/ideal-architecture/decisions/2026-11-29-commands-only-repin-deflates-with-pako.md). pako 3 deflates to other bytes: AlchemyRules.test.ts fails on it (10068 bytes for 10215). To move: write the new pako (and @types/pako, or drop it if pako ships its own types) in packages/tooling/tool/cli/package.json, `bun install`, and move only if `bun run --cwd packages/tooling/tool/cli test` passes; otherwise it stays",
       "dependencies": ["pako", "@types/pako"],
       "isIgnored": true
