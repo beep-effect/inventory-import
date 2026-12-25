@@ -82,6 +82,7 @@ const leftBehind: Tree = {
   "packages/patches/.turbo/turbo-test.log": "old\n",
   "packages/kernel/node_modules/.vitest-cache/module.js": "old\n",
   "packages/infra/.alchemy/log/run.json": "{}\n",
+  "packages/infra/.alchemy/bundles/worker/worker.js": "old\n",
   "apps/inventory/node_modules/.vite/deps/library.js": "old\n",
   "apps/inventory/node_modules/.vite/deps/package.json": "{}\n",
   "packages/kernel/node_modules/.vite/deps_ssr/package.json": "{}\n",
