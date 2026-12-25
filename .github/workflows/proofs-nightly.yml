@@ -1,13 +1,11 @@
 name: Proofs, every night
 
-# Every proof of the review's model, the search of the whole model, the property that holds it against the review
-# region, every mutant of it, and more walks over it on a new seed, and every mutant of the usage model and of the
-# packages with no proof, again with nothing replayed, once a night and on request. The jobs in ci.yml replay each
-# result until what it reads changes, and run only a sample of each model's mutants; these jobs do not, so what
-# changed under them (the runner's image, a solver that answers otherwise) shows here. Eight jobs, which
-# fleet-proofs-nightly.yml describes: the proofs, the search and the fold; the walks; the review's mutants but the slow
-# one; the slow one alone; the access model's mutants; the usage model's mutants; the mutants of the packages with no
-# proof; and a part of every package's mutants with every file run. A failure of any
+# What ci.yml's own night on main does not run: more walks over the review's whole model on a new seed, and every
+# mutant of it, of the access and usage models and of the packages with no proof, once a night and on request. ci.yml's
+# night runs the rest with nothing replayed: the proofs, Verify's search, the property that holds the model against the
+# review region, and a sample of each model's mutants. Seven jobs, which fleet-proofs-nightly.yml describes: the walks;
+# the review's mutants but the slow one; the slow one alone; the access model's mutants; the usage model's mutants; the
+# mutants of the packages with no proof; and a part of every package's mutants with every file run. A failure of any
 # of them opens one issue, or adds a comment to it while it is open (`bun run beep ci nightly-failed`, through
 # `gh api`; each job installs first, so the step can run). GitHub turns a schedule off, without a word, after 60 days
 # in which a public repository had no commit: turn it on again from the Actions tab, or with `gh workflow enable`.
@@ -20,9 +18,9 @@ on:
   workflow_dispatch:
     inputs:
       run:
-        description: "night: the whole night. part: one part of the review model's mutants. slow: its slow mutant alone. compare: every mutant judged both ways"
+        description: "night: the whole night. part: one part of the review model's mutants. slow: its slow mutant alone. walks: both halves of the walks. compare: every mutant judged both ways"
         type: choice
-        options: [night, part, slow, compare]
+        options: [night, part, slow, walks, compare]
         default: night
       part:
         description: "With part: which one, of how many"
@@ -35,7 +33,7 @@ permissions:
 # One night at a time, and a run that has started is never cancelled by the next. The other choices are each on their
 # own: they wait for no night, and no night waits for them.
 concurrency:
-  group: ${{ github.workflow }}${{ contains(fromJSON('["part", "slow", "compare"]'), inputs.run) && format('-{0}', github.run_id) || '' }}
+  group: ${{ github.workflow }}${{ contains(fromJSON('["part", "slow", "walks", "compare"]'), inputs.run) && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -92,6 +90,33 @@ jobs:
         run: >-
           bun run beep mutants packages/catalog/domain --only group-groupdecided-patch --judge evidence-first
           --jobs 1 --nice 0 --proof-limit 720 --timeout 780
+
+  # Both halves of the walks, run as the night runs them.
+  walks:
+    name: The walks over the whole model (${{ matrix.half }})
+    if: ${{ inputs.run == 'walks' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - half: every short sequence
+            file: test/Catalog.explore.test.ts
+          - half: the walks
+            file: test/CatalogWalks.explore.test.ts
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - name: Search one half
+        timeout-minutes: 15
+        run: bunx turbo run explore --filter=@inventory/catalog-domain --summarize -- ${{ matrix.file }}
 
   # Every mutant of every package judged both ways, on its recorded evidence first and with every file run. A verdict
   # that differs is printed and fails the job. Each job keeps what it saw, which `bun run beep mutants record` writes

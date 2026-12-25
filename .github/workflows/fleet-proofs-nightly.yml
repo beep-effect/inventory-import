@@ -1,13 +1,12 @@
 name: Proofs, every night
 
-# Every proof of the review's model, the search of the whole model, the property that holds it against the review
-# region, every mutant of it, and more walks over it on a new seed, and every mutant of the usage model and of the
-# packages with no proof, again with nothing replayed, once a night and on request. The jobs in ci.yml replay each
-# result until what it reads changes, and run only a sample of each model's mutants; these jobs do not, so what
-# changed under them (the runner's image, a solver that answers otherwise) shows here. Eight jobs: the proofs, the
-# search and the fold; the walks; the review's mutants but the slow one (in parts); the slow one alone; the access
-# model's mutants (in parts); the usage model's mutants; the mutants of the packages with no proof (the contracts,
-# Knowledge's domain and the review, in parts); and a part of every package's mutants with every file run.
+# What ci.yml's own night on main does not run: more walks over the review's whole model on a new seed, and every
+# mutant of it, of the access and usage models and of the packages with no proof, once a night and on request. ci.yml's
+# night runs the rest with nothing replayed: every proof, Verify's search, the property that holds the model against
+# the review region, and a sample of each model's mutants. Seven jobs: the walks (in two halves); the review's mutants
+# but the slow one (in parts); the slow one alone; the access model's mutants (in parts); the usage model's mutants;
+# the mutants of the packages with no proof (the contracts, Knowledge's domain and the review, in parts); and a part of
+# every package's mutants with every file run.
 #
 # Every mutant is judged on its recorded evidence first (`--judge evidence-first`): the proof that names the rule
 # holding it, or the story file on record as failing. One that evidence no longer holds, or with none on record, runs
@@ -26,54 +25,25 @@ permissions:
   contents: read
 
 jobs:
-  proofs:
-    name: The proofs, the search and the fold, nothing replayed
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 80
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
-      # The step has its own limit, shorter than the job's: a step that runs out of time fails, and the step below
-      # then opens the issue; a job that runs out of time is cancelled, and nothing after it runs.
-      - name: Prove, search and fold, nothing replayed
-        timeout-minutes: 60
-        run: bunx turbo run prove verify fold fold:second --force --concurrency=2 --summarize
-      # The model's tests with the longest properties at today's counts, nothing replayed: a pull request runs them
-      # fewer times (`PROPERTY_RUNS=short`, vitest.shared.ts); here the variable is unset, as on a push to main.
-      - name: The model's properties at today's counts, nothing replayed
-        timeout-minutes: 15
-        run: bunx turbo run test --filter=@inventory/catalog-domain --force --summarize
-      - name: Install GitHub CLI for failure reporting
-        if: failure() && github.ref == 'refs/heads/main'
-        uses: ./.github/actions/setup-fleet-tools
-        with:
-          gh: "true"
-      - name: Open the issue, or add to it
-        if: failure() && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bun run beep ci nightly-failed "The nightly run of the model's proofs and search failed"
-
-  # More walks over the whole model (packages/catalog/domain/test/Catalog.explore.test.ts): the rules over every import,
-  # row and group at once, searched again at three commands deep and then on 5,000 walks from a seed taken from the
-  # day, which the test prints: a failing night is run again with `EXPLORE_SEED=<that number>`. It is a search, never a
-  # proof. Measured on a busy workstation: 364 s. At half that speed here about twelve minutes; not measured on this
-  # runner. The test's own limit is 90 minutes, under the step's, so a run out of time fails and opens the issue.
+  # More walks over the whole model, in two halves with a runner each, as the search runs on one core. The first
+  # (packages/catalog/domain/test/Catalog.explore.test.ts) searches the rules over every import, row and group at once
+  # again at three commands deep and requires every command to be reached. The second (CatalogWalks.explore.test.ts)
+  # takes 5,000 walks from a seed taken from the day, which each half prints: a failing night is run again with
+  # `EXPLORE_SEED=<that number>`. It is a search, never a proof. The tests' own limit is ten minutes, under the step's,
+  # so a run out of time fails and opens the issue.
   explore:
-    name: More walks over the whole model, a new seed each night
+    name: More walks over the whole model, a new seed each night (${{ matrix.half }})
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - half: every short sequence
+            file: test/Catalog.explore.test.ts
+          - half: the walks
+            file: test/CatalogWalks.explore.test.ts
     permissions:
       contents: read
       issues: write
@@ -86,9 +56,9 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: Walk the model
-        timeout-minutes: 70
-        run: bunx turbo run explore --filter=@inventory/catalog-domain --summarize
+      - name: Search one half
+        timeout-minutes: 15
+        run: bunx turbo run explore --filter=@inventory/catalog-domain --summarize -- ${{ matrix.file }}
       - name: Install GitHub CLI for failure reporting
         if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-fleet-tools
@@ -99,7 +69,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          bun run beep ci nightly-failed "The nightly walks over the model (explore) failed: a rule was broken by a sequence its log gives as a story's steps, with the seed, or it ran out of time"
+          bun run beep ci nightly-failed "The nightly walks over the model (explore, ${{ matrix.half }}) failed: a rule was broken by a sequence its log gives as a story's steps, with the seed, or it ran out of time"
 
   # Every mutant of the model but the slow one, by the repository's own runner (`beep-cli mutants`, the package's
   # `mutants` script). The list of parts is the one place their number is written: the runner is told the total the
@@ -362,7 +332,7 @@ jobs:
 
   recovery:
     name: Record a passing night of proofs
-    needs: [proofs, explore, mutants, access-mutants, usage-mutants, story-mutants, slow-mutant, full-mutants]
+    needs: [explore, mutants, access-mutants, usage-mutants, story-mutants, slow-mutant, full-mutants]
     if: ${{ success() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

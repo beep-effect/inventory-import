@@ -978,13 +978,13 @@ layer(TestConsole.layer)("ci nightly-failed", (it) => {
   )
 })
 
-const proofResults = "success,success,success,success,success,success,success,success"
+const proofResults = "success,success,success,success,success,success,success"
 const proofNight = { ...run, GITHUB_WORKFLOW: "Proofs, every night", NIGHT_RESULTS: proofResults }
 const ciNight = {
   ...run,
   GITHUB_EVENT_NAME: "schedule",
   GITHUB_WORKFLOW: "CI",
-  NIGHT_RESULTS: `${proofResults},success`
+  NIGHT_RESULTS: `${proofResults},success,success`
 }
 const actionsAuthor = O.some(IssueAuthor.make({ login: "github-actions[bot]" }))
 const reportAt = (id: number) => `${sentence}: https://github.com/o/r/actions/runs/${id}`
