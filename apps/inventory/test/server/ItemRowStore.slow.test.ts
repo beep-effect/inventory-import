@@ -53,9 +53,16 @@ const asThird = '{"sku":"BLT-0042","name":"Steel Bolt M8 zinc","unitCost":"3.40"
 const asEdited =
   '{"sku":"BLT-0042","name":"Steel Bolt, zinc plated","unitCost":"3.10","description":null,"category":"Components","uom":"EA","quantityOnHand":4,"reorderPoint":null,"stocking":{"kind":"Active"},"lotTracked":false,"tags":[],"firstReceivedOn":null,"dimensions":null,"vendors":[]}'
 
-/** What one organization holds of the case's items: rows by item, copies in the order written, marks sorted. */
+/** An item whose record someone changed, and whose change stands: who and when. */
+type Change = { readonly item: string; readonly by: string; readonly at: string }
+
+/**
+ * What one organization holds of the case's items: rows by item, the change that stands on each row that has one, copies
+ * in the order written, marks sorted.
+ */
 type Held = {
   readonly rows: ReadonlyArray<ItemRow>
+  readonly changes: ReadonlyArray<Change>
   readonly copies: ReadonlyArray<ReplacedCopy>
   readonly marks: ReadonlyArray<string>
 }
@@ -92,6 +99,7 @@ const itemOf = (of: { readonly organizationId: string; readonly sku: string }) =
   }) =>
     ItemRowWrite.cases.Replaced.make({
       place: at(r.seq),
+      at: DateTime.makeUnsafe("2026-12-18T09:00:00Z"),
       fields: r.fields,
       version: r.version,
       copy: ReplacedCopy.make({
@@ -152,7 +160,7 @@ type Case = {
   readonly holds?: (held: { readonly prairie: Held; readonly northline: Held }) => void
 }
 
-const nothing: Held = { rows: [], copies: [], marks: [] }
+const nothing: Held = { rows: [], changes: [], copies: [], marks: [] }
 
 const cases: ReadonlyArray<Case> = [
   {
@@ -201,6 +209,37 @@ const cases: ReadonlyArray<Case> = [
       expect(A.map(held.prairie.copies, (copy) => copy.restored)).toEqual([true])
       expect(held.prairie.marks.length).toBe(3)
     }
+  },
+  {
+    name: "a replace names who confirmed it and when, and its restore brings back the edit that stood before it",
+    calls: (sku) => {
+      const bolt = itemOf({ organizationId: prairie, sku: sku("BLT") })
+      const nut = itemOf({ organizationId: prairie, sku: sku("NUT") })
+      const pin = itemOf({ organizationId: prairie, sku: sku("PIN") })
+      const overEdit = { importId: secondImport, was: asEdited, wasVersion: "e1", fields: asSecond, version: "v2" }
+      const edited = (of: typeof bolt) => [
+        of.created(1),
+        of.edited({ seq: 2, fields: asEdited, aisle: "", version: "e1" })
+      ]
+      return [
+        // Edited, replaced and put back; edited and replaced; and one replaced and put back that nobody had edited.
+        ofPrairie([...edited(bolt), ...edited(nut), pin.created(1)]),
+        ofPrairie([
+          bolt.replaced({ seq: 3, ...overEdit }),
+          nut.replaced({ seq: 3, ...overEdit }),
+          pin.replaced({ seq: 2, ...pin.secondOverFirst })
+        ]),
+        ofPrairie([
+          bolt.restored({ seq: 4, importId: secondImport, fields: asEdited, version: "e1" }),
+          pin.restored({ seq: 3, importId: secondImport, fields: asFirst, version: "v1" })
+        ])
+      ]
+    },
+    holds: (held) =>
+      expect(A.map(held.prairie.changes, (change) => [change.by, change.at])).toEqual([
+        ["mem_dana", "2026-12-19T13:00:00.000Z"],
+        ["mem_marcus", "2026-12-18T09:00:00.000Z"]
+      ])
   },
   {
     name: "a restore after a later replace leaves the earlier copy unrestored",
@@ -361,6 +400,12 @@ class StoredMark extends S.Opaque<StoredMark, { readonly brand: unique symbol }>
   S.Struct({ stream: S.String, seq: S.Int }).annotate({ description: "An ItemRows marker's place" })
 ) {}
 
+class StoredChange extends S.Opaque<StoredChange, { readonly brand: unique symbol }>()(
+  S.Struct({ item: S.String, by: S.String, at: S.String }).annotate({
+    description: "The change that stands on a stored item"
+  })
+) {}
+
 const rowDatabase = ItemRowStoreD1.pipe(Layer.provideMerge(TestDatabase))
 
 /** What the D1 store holds of `items` for one organization. */
@@ -378,6 +423,12 @@ const heldOnD1 = Effect.fn("ItemRowStoreTest.heldOnD1")(function* (of: {
         sourcePart AS part, fields, version, aisle
       FROM itemRow WHERE organizationId = ${organizationId} AND item IN ${sql.in(items)} ORDER BY item`
   })(undefined)
+  const changes = yield* SqlSchema.findAll({
+    Request: S.Void,
+    Result: StoredChange,
+    execute: () => sql`SELECT item, changedById AS "by", changedAt AS "at" FROM itemRow
+      WHERE organizationId = ${organizationId} AND item IN ${sql.in(items)} AND changedById IS NOT NULL ORDER BY item`
+  })(undefined)
   const copies = yield* SqlSchema.findAll({
     Request: S.Void,
     Result: StoredCopy,
@@ -392,6 +443,7 @@ const heldOnD1 = Effect.fn("ItemRowStoreTest.heldOnD1")(function* (of: {
   })(undefined)
   return {
     rows,
+    changes: A.map(changes, (change) => Struct.assign(change, {})),
     copies: A.map(copies, (copy) => ReplacedCopy.make(Struct.assign(copy, {}))),
     marks: A.sort(
       A.map(marks, (mark) => `${mark.stream}:${mark.seq}`),
@@ -415,6 +467,17 @@ const heldInMemory = Effect.fn("ItemRowStoreTest.heldInMemory")(function* (of: {
       A.fromIterable,
       A.filter((row) => has(row.item)),
       A.sort(byItem)
+    ),
+    changes: state.standing.pipe(
+      HashMap.toEntries,
+      A.filter(([item]) => has(item)),
+      A.flatMap(([item, { changed }]) =>
+        changed.pipe(
+          O.map(({ at, by }): Change => ({ item, by, at: DateTime.formatIso(at) })),
+          O.toArray
+        )
+      ),
+      A.sort(Order.mapInput(Order.String, (change: Change) => change.item))
     ),
     copies: A.filter(state.copies, (copy) => has(copy.item)),
     marks: state.marks.pipe(
@@ -488,6 +551,9 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
       expect(read7).toEqual([
         { name, aisleLabel: "A-12", revision: 2, updatedById: "mem_dana", updatedBy: "Dana Whitfield", updatedAt: at }
       ])
+      const changed = yield* sql`SELECT changedById, changedBy, changedAt FROM itemRow
+        WHERE organizationId = ${prairie} AND item = ${bolt.item}`
+      expect(changed).toEqual([{ changedById: "mem_dana", changedBy: "Dana Whitfield", changedAt: at }])
       // The search index holds the item once, under its new name, and a search for that name finds it.
       const indexed = yield* sql`SELECT name FROM itemRowSearch
         WHERE rowid IN (SELECT rowid FROM itemRow WHERE item = ${bolt.item})`

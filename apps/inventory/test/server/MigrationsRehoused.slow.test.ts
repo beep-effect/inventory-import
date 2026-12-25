@@ -14,30 +14,20 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import type { D1QueryResult } from "@alchemy.run/cloudflare/D1/ApplyMigrations"
-import { makeD1MigrationExecutor } from "@alchemy.run/cloudflare/D1/ApplyMigrations"
 import type { SqlExecutor } from "@alchemy.run/sql/Migrations"
-import { ALCHEMY_DEFAULT_TABLE, applyMigrations, readMigrationRecords } from "@alchemy.run/sql/Migrations"
-import type { D1Database } from "@cloudflare/workers-types"
-import { unstable_splitSqlQuery } from "wrangler"
+import { ALCHEMY_DEFAULT_TABLE, readMigrationRecords } from "@alchemy.run/sql/Migrations"
 
-import { D1Binding } from "@beep/d1/D1"
-import { D1Error } from "@beep/d1/D1Error"
-import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-/** The app's migrations folder. */
-const migrations = new URL("../../migrations/", import.meta.url)
+import { appliedFrom, foldersOnly, freshExecutor, migrations } from "./support/migrations.ts"
 
 /**
  * Each re-housed migration's folder, with the sha256 of its file as the flat folder had it (and as `v0.7.0` had
@@ -80,33 +70,6 @@ class LedgerRow extends S.Opaque<LedgerRow, { readonly brand: unique symbol }>()
   )
 }
 
-/** The D1 query surface Alchemy's executor takes, over the test database's binding: each statement in one batch. */
-const rawOn = (db: D1Database) =>
-  Effect.fnUntraced(function* (sql: string): Effect.fn.Return<D1QueryResult, D1Error> {
-    const statements = yield* Effect.try({ try: () => unstable_splitSqlQuery(sql), catch: D1Error.atExecution })
-    if (!A.isReadonlyArrayNonEmpty(statements)) return { result: [] }
-    const results = yield* Effect.tryPromise({
-      try: () => db.batch(A.map(statements, (statement) => db.prepare(statement))),
-      catch: D1Error.atExecution
-    })
-    return { result: A.map(results, (each) => ({ results: each.results, success: each.success, meta: each.meta })) }
-  })
-
-/** A fresh database with no migration, and Alchemy's D1 executor on it. */
-const freshExecutor = Effect.fnUntraced(function* (): Effect.fn.Return<
-  SqlExecutor,
-  never,
-  Scope.Scope | FileSystem.FileSystem
-> {
-  const fs = yield* FileSystem.FileSystem
-  const empty = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-rehoused-none-" }).pipe(Effect.orDie)
-  const context = yield* Layer.build(
-    D1Test.layer(D1TestOptions.make({ migrations: new URL(`file://${empty}/`) }))
-  ).pipe(Effect.orDie)
-  const raw = rawOn(Context.get(context, D1Binding))
-  return makeD1MigrationExecutor(raw)
-})
-
 /** A flat folder of the first `count` migrations, each folder's file under the name it had. */
 const flatFolder = Effect.fnUntraced(function* (
   count: number
@@ -123,12 +86,6 @@ const flatFolder = Effect.fnUntraced(function* (
   )
   return flat
 })
-
-/** Migrates the database from `dir` with Alchemy's code, on its own ledger. */
-const appliedFrom = (input: { readonly executor: SqlExecutor; readonly dir: string }) =>
-  applyMigrations({ resolved: { dir: input.dir, table: ALCHEMY_DEFAULT_TABLE }, executor: input.executor }).pipe(
-    Effect.orDie
-  )
 
 /** The ledger's rows, oldest first. */
 const ledger = (executor: SqlExecutor) =>
@@ -187,14 +144,7 @@ const populatedPascalCutover = Effect.fnUntraced(function* (): Effect.fn.Return<
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const source = yield* path.fromFileUrl(migrations).pipe(Effect.orDie)
-  const prior = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-before-pascal-" }).pipe(Effect.orDie)
-  for (const folder of beforePascal) {
-    const target = path.join(prior, folder)
-    yield* fs.makeDirectory(target).pipe(Effect.orDie)
-    yield* fs
-      .copyFile(path.join(source, folder, "migration.sql"), path.join(target, "migration.sql"))
-      .pipe(Effect.orDie)
-  }
+  const prior = yield* foldersOnly(beforePascal)
 
   const executor = yield* freshExecutor()
   yield* appliedFrom({ executor, dir: prior })

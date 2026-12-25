@@ -53,7 +53,7 @@ import { LegacyMemory } from "./LegacyMemory.port.ts"
 import type { ItemInstance } from "./values/ItemInstance.value.ts"
 import { ItemRow } from "./values/ItemRow.value.ts"
 import { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
-import { ItemRowsState, RowStanding } from "./values/ItemRowsState.value.ts"
+import { ItemRowsState, ReplaceKey, RowChange, RowStanding } from "./values/ItemRowsState.value.ts"
 import { ReplacedCopy } from "./values/ReplacedCopy.value.ts"
 
 const empty = ItemRowsState.make({})
@@ -100,15 +100,46 @@ const restoring: {
   )
 })
 
-/** One write made on the state, as its statements are on D1. */
-// One more change on a stored item: its revision goes up by one, as D1's `revision + 1` on the same row.
+/** One more change on a stored item: its revision goes up by one, and `changed` is whose change now stands. */
 const changedOnce: {
-  (item: ItemInstance): (standing: ItemRowsState["standing"]) => ItemRowsState["standing"]
-  (standing: ItemRowsState["standing"], item: ItemInstance): ItemRowsState["standing"]
-} = dual(2, (standing: ItemRowsState["standing"], item: ItemInstance): ItemRowsState["standing"] =>
-  HashMap.modify(standing, item, (was) => RowStanding.make(Struct.assign(was, { revision: was.revision + 1 })))
+  (
+    item: ItemInstance,
+    changed: RowStanding["changed"]
+  ): (standing: ItemRowsState["standing"]) => ItemRowsState["standing"]
+  (standing: ItemRowsState["standing"], item: ItemInstance, changed: RowStanding["changed"]): ItemRowsState["standing"]
+} = dual(
+  3,
+  (
+    standing: ItemRowsState["standing"],
+    item: ItemInstance,
+    changed: RowStanding["changed"]
+  ): ItemRowsState["standing"] =>
+    HashMap.modify(standing, item, (was) =>
+      RowStanding.make(Struct.assign(was, { revision: was.revision + 1, changed }))
+    )
 )
 
+/** The change a replace found on its item, kept under the version it made, as D1 keeps it on the copy. */
+const beforeReplace = (r: {
+  readonly state: ItemRowsState
+  readonly write: ItemRowWrite.Replaced
+}): ItemRowsState["before"] =>
+  HashMap.get(r.state.standing, r.write.copy.item).pipe(
+    O.flatMap(Struct.get("changed")),
+    O.match({
+      onNone: () => r.state.before,
+      onSome: (changed) =>
+        HashMap.set(r.state.before, ReplaceKey.make({ item: r.write.copy.item, version: r.write.version }), changed)
+    })
+  )
+
+/** The change a restore puts back: the one kept for the replace that made the version the row is on. */
+const changePutBack = (r: { readonly state: ItemRowsState; readonly item: ItemInstance }): RowStanding["changed"] =>
+  HashMap.get(r.state.rows, r.item).pipe(
+    O.flatMap(({ version }) => HashMap.get(r.state.before, ReplaceKey.make({ item: r.item, version })))
+  )
+
+/** One write made on the state, as its statements are on D1. */
 const applied: {
   (write: ItemRowWrite): (state: ItemRowsState) => ItemRowsState
   (state: ItemRowsState, write: ItemRowWrite): ItemRowsState
@@ -122,13 +153,14 @@ const applied: {
     Replaced: (w) =>
       Struct.assign(state, {
         rows: withRecord(state.rows, w.copy.item, w),
-        standing: changedOnce(state.standing, w.copy.item),
+        standing: changedOnce(state.standing, w.copy.item, O.some(RowChange.make({ by: w.copy.by, at: w.at }))),
+        before: beforeReplace({ state, write: w }),
         copies: A.append(state.copies, w.copy)
       }),
     Restored: (w) =>
       Struct.assign(state, {
         rows: withRecord(state.rows, w.item, w),
-        standing: changedOnce(state.standing, w.item),
+        standing: changedOnce(state.standing, w.item, changePutBack({ state, item: w.item })),
         copies: restoring(state, w)
       }),
     Removed: (w) =>
@@ -168,7 +200,7 @@ const applied: {
         rows: HashMap.modify(state.rows, w.item, (row) =>
           ItemRow.make(Struct.assign(row, { fields: w.fields, aisle: w.aisle, version: w.version }))
         ),
-        standing: changedOnce(state.standing, w.item)
+        standing: changedOnce(state.standing, w.item, O.some(RowChange.make({ by: w.by, at: w.at })))
       })
     }
   })

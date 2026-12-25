@@ -74,6 +74,7 @@ const itemOf = ({ organizationId, sku }: { readonly organizationId: string; read
     >(2, (seq, importId) =>
       ItemRowWrite.cases.Replaced.make({
         place: at(seq),
+        at: DateTime.makeUnsafe("2026-12-18T09:00:00Z"),
         fields: asSecond,
         version: `v${seq}`,
         copy: ReplacedCopy.make({

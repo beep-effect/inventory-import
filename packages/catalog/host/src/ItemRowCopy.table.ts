@@ -29,7 +29,10 @@ export const itemRowCopy = sqliteTable(
     fields: text("fields").notNull(),
     version: text("version").notNull(),
     replacedBy: text("replacedBy").notNull(),
-    restored: integer("restored").notNull().default(0)
+    restored: integer("restored").notNull().default(0),
+    changedById: text("changedById"),
+    changedBy: text("changedBy"),
+    changedAt: text("changedAt")
   },
   (t) => [
     ...catalogChecks({ table: "itemRowCopy", columns: t }),
