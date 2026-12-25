@@ -136,8 +136,10 @@ const onlyAsks = (args: ReadonlyArray<string>): boolean =>
  * Installs the scratchpad's locked libraries when a law given reads them. Turbo hashes them before any task starts,
  * so a checkout without them would keep its result under a hash no other checkout computes. CI's jobs install them in
  * a step before; there this finds nothing to do.
+ *
+ * @category programs
  */
-const scratchInstalled = Effect.fn("Check.scratchInstalled")(function* (input: {
+export const scratchInstalled = Effect.fn("Check.scratchInstalled")(function* (input: {
   readonly laws: ReadonlyArray<string>
   readonly args: ReadonlyArray<string>
 }): Effect.fn.Return<void, RepoError, Repo> {
@@ -221,8 +223,8 @@ export const checkTier = Effect.fn("Check.tier")(function* (input: {
   Repo | HostBudget | TurboCache | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const laws = yield* lawTasks()
-  // A deleted fence leaves its files until the writer runs. The laws that read the examples wait for it, but others
-  // walk the same folders and wait for no writer, so reconcile the generated tree before starting turbo.
+  // A deleted fence leaves its files until the writer runs. The laws that read the examples wait for it, but a task
+  // that only lists the same folders may wait for no writer, so reconcile the generated tree before starting turbo.
   if (!onlyAsks(input.args)) {
     const findings = yield* docsExamples(ExamplesRun.make({ write: true, only: O.none() }))
     yield* emit(examplesSentence)(A.filter(findings, (finding) => !ExamplesFinding.guards.Wrote(finding))).pipe(
