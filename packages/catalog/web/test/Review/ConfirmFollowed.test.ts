@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import type * as Cause from "effect/Cause"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
@@ -40,7 +41,11 @@ const confirmed = (state: ImportState.State | null): ImportState.State | null =>
 const review = Effect.fnUntraced(function* (input: {
   readonly n: number
   readonly status: (state: ImportState.State | null) => ImportState.State | null
-}): Effect.fn.Return<{ readonly reads: number; readonly shown: O.Option<string> }, unknown, Scope.Scope> {
+}): Effect.fn.Return<
+  { readonly reads: number; readonly shown: O.Option<string> },
+  Cause.NoSuchElementError,
+  Scope.Scope
+> {
   const id = importNo(input.n)
   const owner = yield* Effect.fromOption(memberOf({ ...memberStart, id: "mem_dana", account: "mem_dana" }))
   const world = yield* modelWorld({ importId: id, table: emptyTable, owner, members: [owner] })
@@ -81,7 +86,7 @@ const review = Effect.fnUntraced(function* (input: {
 describe("a confirm the Review step did not press", () => {
   it.effect(
     "takes the page to the import as confirmed, read again once",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const page = yield* review({ n: 71, status: confirmed })
       expect(page).toEqual({ reads: 2, shown: O.some("Imported") })
     })
@@ -89,7 +94,7 @@ describe("a confirm the Review step did not press", () => {
 
   it.effect(
     "is not made of an import that is still open: it stays in review and is not read again",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
       const page = yield* review({ n: 72, status: (state) => state })
       expect(page).toEqual({ reads: 1, shown: O.some("Open") })
     })

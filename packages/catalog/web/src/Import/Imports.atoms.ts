@@ -187,6 +187,26 @@ export const importMatching = catalogModel.predicted({
   })
 })
 
+/**
+ * Gives `seen` the import's state as its live status says it, now if it is known and at each change, for as long as
+ * the atom `get` belongs to is mounted. A status that could not be read says nothing.
+ *
+ * @category programs
+ */
+export const followStatus = (input: {
+  readonly get: Atom.AtomContext
+  readonly id: ImportId
+  readonly seen: (state: StatusState) => void
+}): void => {
+  input.get.subscribe(
+    importMatching.shown(input.id),
+    (status) => {
+      if (AsyncResult.isSuccess(status)) input.seen(status.value.state)
+    },
+    { immediate: true }
+  )
+}
+
 /** The command ids of the column matches this page pressed on one import: its other presses are not matches. */
 const columnMatchPresses = perKey((_id: ImportId) => Atom.make(HashSet.empty<string>()).pipe(Atom.keepAlive))
 

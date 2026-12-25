@@ -6,7 +6,6 @@
  */
 
 import * as O from "effect/Option"
-import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
@@ -15,7 +14,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { State } from "@inventory/catalog-domain/Import/Import.state"
 
 import { importViewOf } from "../Import/ImportView.atoms.ts"
-import { importMatching } from "../Import/Imports.atoms.ts"
+import { followStatus } from "../Import/Imports.atoms.ts"
 import { confirmingOf } from "./ReviewConfirm.atoms.ts"
 
 /**
@@ -28,15 +27,14 @@ export const followConfirmedOf = perKey((id: ImportId) =>
   Atom.setIdleTTL(
     Atom.readable((get) => {
       const registry = get.registry
-      get.subscribe(
-        importMatching.shown(id),
-        (status) => {
-          if (!AsyncResult.isSuccess(status) || !State.guards.Imported(status.value.state)) return
-          if (registry.get(confirmingOf(id))) return
+      followStatus({
+        get,
+        id,
+        seen: (state) => {
+          if (!State.guards.Imported(state) || registry.get(confirmingOf(id))) return
           importViewOf(id).askAgain(registry, O.none())
-        },
-        { immediate: true }
-      )
+        }
+      })
     }),
     0
   )

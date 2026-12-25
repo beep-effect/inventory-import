@@ -23,7 +23,7 @@ import { isTransient } from "@inventory/client/SayError.rules"
 
 import { removedHere } from "../Draft/Draft.runtime.ts"
 import { importPageViewOf, importTableOf, importViewOf, removalOf } from "./ImportView.atoms.ts"
-import { importMatching } from "./Imports.atoms.ts"
+import { followStatus } from "./Imports.atoms.ts"
 
 /**
  * What the page follows while the address names no import: nothing.
@@ -44,12 +44,13 @@ export const followRemovalOf = perKey((id: ImportId) =>
       const registry = get.registry
       // Only an actual removal may displace the HTTP view. A refused watch can also mean the person left
       // the organization, or the model has no record of an older import.
-      get.subscribe(
-        importMatching.shown(id),
-        (status) => {
-          if (!AsyncResult.isSuccess(status) || !State.guards.Removed(status.value.state)) return
+      followStatus({
+        get,
+        id,
+        seen: (state) => {
+          if (!State.guards.Removed(state)) return
           const actor = registry.get(member)
-          if (O.isNone(actor) || actor.value.organizationId !== status.value.state.organizationId) return
+          if (O.isNone(actor) || actor.value.organizationId !== state.organizationId) return
           registry.set(
             removalOf(id),
             O.some(
@@ -59,9 +60,8 @@ export const followRemovalOf = perKey((id: ImportId) =>
               })
             )
           )
-        },
-        { immediate: true }
-      )
+        }
+      })
       get.subscribe(
         importPageViewOf(id),
         (result) => {
