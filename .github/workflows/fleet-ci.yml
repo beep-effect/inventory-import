@@ -265,8 +265,8 @@ jobs:
       # A merge group runs every law again with `--force`, and the queue's push to main replays them. The runner runs
       # the laws the table gives each partition it holds (`--part`, one for each), of either half. The CLI caps this
       # width by the partition table and runs schema-operations alone after the other scans.
-      # The one law that starts vitest (`patches:prove`) runs one test file at a time, so one worker is what it
-      # always used.
+      # The one law that starts vitest (`patches:prove`) proves two patches at a time, each in a run of its own with
+      # one worker.
       - name: The laws the plan gives this runner
         if: ${{ !cancelled() && steps.verified.outcome == 'success' }}
         run: bun run beep check laws --part ${{ join(matrix.partitions, ' --part ') }} -- --concurrency=10 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
@@ -564,8 +564,8 @@ jobs:
           MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
       # The model's checks this runner holds, as the partition table gives them: two tasks at a time and no more, since
-      # the runner has four cores and each proof file starts its own solver. The mutants and the search start the
-      # catalog's domain, the longest, at once in a run of its own, beside the other domains one after another.
+      # the runner has four cores and each proof file starts its own solver. The mutants and the search each have a
+      # partition for the catalog's domain, the longest, and another for the other domains.
       # The search of the catalog's model walks everything on every event, a pull request included: its test reads
       # `PROPERTY_RUNS` (packages/catalog/domain/test/Catalog.verify.test.ts) and nothing in this job sets it, so a pull
       # request's search hashes as the merge group's and replays the result the group wrote when the model is unchanged.
