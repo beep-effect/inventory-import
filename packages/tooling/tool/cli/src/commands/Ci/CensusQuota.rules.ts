@@ -107,7 +107,7 @@ const quotaText = (quota: CoreQuota): string =>
  *
  * The listing costs a call for each hundred runs, at least one, after the call that counted them. It is refused when
  * those pass what the census may make: its budget, or half of what remains without one. A window of more runs than
- * one listing gives is listed again by halves, so its listing costs more than is counted here.
+ * one listing gives is counted again by halves, so its listing costs more than is counted here.
  *
  * **Example** (A window whose listing alone is too much)
  *

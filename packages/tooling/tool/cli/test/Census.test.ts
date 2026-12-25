@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import { pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -19,6 +20,7 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
@@ -33,17 +35,19 @@ import {
   percentile,
   runListingCap,
   spanFits,
+  spanOverCap,
   spanQuery,
   toMeasure
 } from "../src/commands/Ci/Census.rules.ts"
 import { Census, CensusSpan, RunRead, SpanListing, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
-import { census, censusIn, ghAtOnce, runsWithJobs } from "../src/commands/Ci/Census.task.ts"
+import { census, censusIn, ghAtOnce, jobsOfListed, listedWindow, runsWithJobs } from "../src/commands/Ci/Census.task.ts"
 import type { AttemptRef, CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
 import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
 import type { CensusTake } from "../src/commands/Ci/CensusQuota.schema.ts"
 import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
 import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub, RunsQuery } from "../src/commands/Ci/CiGitHub.service.ts"
+import { timeLimit } from "../src/commands/Ci/TimeLimit.task.ts"
 import { at, ciGitHubStandIn, jobOf, runOf } from "./support/ciGitHub.ts"
 
 const seconds = (values: ReadonlyArray<number>): ReadonlyArray<Duration.Duration> => A.map(values, Duration.seconds)
@@ -105,6 +109,13 @@ describe("a window's listing", () => {
   it("is taken as it is when the window is under two seconds", () => {
     const short = CensusSpan.make({ since: at("2026-12-01T00:00:00Z"), until: at("2026-12-01T00:00:00Z") })
     expect(spanFits(SpanListing.make({ span: short, total: 1500, runs: runs(runListingCap) }))).toBe(true)
+  })
+
+  it("is over the cap by GitHub's count alone, unless it is too short to cut", () => {
+    const short = CensusSpan.make({ since: at("2026-12-01T00:00:00Z"), until: at("2026-12-01T00:00:00Z") })
+    expect(spanOverCap({ span, total: runListingCap - 1 })).toBe(false)
+    expect(spanOverCap({ span, total: runListingCap })).toBe(true)
+    expect(spanOverCap({ span: short, total: runListingCap })).toBe(false)
   })
 
   it("is halved at its middle second, the second half starting a second later", () => {
@@ -552,6 +563,70 @@ describe("the census program, against a stand-in GitHub", () => {
       expect(O.map(found.census, (census) => census.runsRead)).toEqual(O.some(2))
       expect(O.map(found.census, (census) => census.otherEventsLeftOut)).toEqual(O.some(2))
       expect(found.read.made).toBe(13)
+    })
+  )
+
+  it.effect(
+    "cuts a window GitHub counts over the cap before it lists any page, and counts each call",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const asked = yield* Ref.make<ReadonlyArray<string>>(A.empty())
+      const early = "2026-12-01T00:00:00Z..2026-12-01T12:00:00Z"
+      const late = "2026-12-01T12:00:01Z..2026-12-02T00:00:00Z"
+      const runsCount: CiGitHubShape["runsCount"] = (query) =>
+        Effect.succeed(spanQuery(query.span) === spanQuery(span) ? 1400 : 700)
+      const runsIn: CiGitHubShape["runsIn"] = (query) =>
+        Ref.update(asked, A.append(spanQuery(query.span))).pipe(
+          Effect.as(
+            SpanListing.make({
+              span: query.span,
+              total: 1,
+              runs: [runOf({ id: spanQuery(query.span) === early ? 1 : 2, made: "2026-12-01T01:00:00Z" })]
+            })
+          )
+        )
+      const listing = yield* listedWindow({
+        query: RunsQuery.make({ repository: "owner/name", span }),
+        budget: O.none()
+      }).pipe(Effect.provideService(CiGitHub, ciGitHubStandIn({ given: { runsCount, runsIn }, kept: O.none() })))
+      const listedSpans = yield* Ref.get(asked)
+      expect(A.sort(listedSpans, Order.String)).toEqual([early, late])
+      expect(A.map(listing.runs, (run) => run.id)).toEqual([1, 2])
+      expect(listing.calls).toBe(5)
+    })
+  )
+
+  it.effect(
+    "starts no read once the time is nearly spent, stops the ones running at its end, and counts what is left",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const asked = yield* Ref.make<ReadonlyArray<number>>(A.empty())
+      const runs = A.makeBy(8, (index) => runOf({ id: index + 1, made: `2026-12-01T0${index}:00:00Z` }))
+      const attemptJobs: CiGitHubShape["attemptJobs"] = Effect.fnUntraced(function* (
+        attempt: AttemptRef
+      ): Effect.fn.Return<ReadonlyArray<WorkflowJob>> {
+        yield* Ref.update(asked, A.append(attempt.id))
+        // The fourth read never ends, and by then the clock has passed the last moment a read may start.
+        if (attempt.id < 4) return A.empty<WorkflowJob>()
+        yield* TestClock.adjust("9 seconds")
+        return yield* Effect.never
+      })
+      const limit = yield* timeLimit(Duration.seconds(10))
+      const github = ciGitHubStandIn({ given: { attemptJobs }, kept: O.none() })
+      const quota = yield* github.coreQuota
+      const reading = yield* jobsOfListed({
+        repository: "owner/name",
+        listing: { runs, calls: 0, quota },
+        chosen: runs,
+        budget: O.none(),
+        limit
+      }).pipe(Effect.provideService(CiGitHub, github), Effect.provideService(CensusCache, emptyCache), Effect.forkChild)
+      yield* TestClock.adjust("1 second")
+      const read = yield* Fiber.join(reading)
+      const askedIds = yield* Ref.get(asked)
+      expect(askedIds.length).toBeLessThan(runs.length)
+      expect(A.map(read.reads, (one) => one.run.id)).toEqual([1, 2, 3])
+      expect(read.plan.reads).toBe(3)
+      expect(read.plan.left).toBe(5)
+      expect(read.made).toBe(askedIds.length)
     })
   )
 
