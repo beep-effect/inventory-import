@@ -303,7 +303,67 @@ layer(database, { timeout: "120 seconds" })("demo invitation ledger", (it) => {
 })
 
 const departure = Layer.merge(OrganizationRecordsD1, Drizzle.layer).pipe(Layer.provideMerge(database))
+const retire = Effect.fnUntraced(function* (
+  grant: DemoGrant
+): Effect.fn.Return<void, StorageUnavailable, Layer.Success<typeof departure>> {
+  const sql = yield* SqlClient.SqlClient
+  const records = yield* OrganizationRecords
+  const { organizationId } = DemoGrant.workspace(grant)
+  const request = DepartureRequest.make({ organizationId, slug: organizationId })
+  yield* sql`INSERT INTO organization (id, name, slug, createdAt) VALUES (${organizationId}, 'Demo', ${organizationId}, '2026-01-01T00:00:00.000Z')`.pipe(
+    Effect.orDie
+  )
+  const closed = yield* records.close(request)
+  expect(closed).toBe(true)
+  const sweep = yield* accessDeparture
+  const claim = yield* departureRun
+  const swept = yield* claim({ request, execute: ({ holder }) => sweep({ request, holder, children: [] }) })
+  assertSome(swept, 0)
+})
+
+const reuseMailbox = Effect.gen(function* () {
+  const email = mailbox(SecureRandom.uuidV4Unsafe())
+  const { issue, ledger, latest } = yield* setup
+  const sql = yield* SqlClient.SqlClient
+  const first = yield* issue(email)
+  const owner = yield* ledger.redeem(first.ticket)
+  yield* retire(owner.grant)
+  yield* ledger.request(email)
+  const proof = yield* latest
+  yield* sql`UPDATE user SET email=${`moved-${Redacted.value(email)}`} WHERE id=${owner.grant.userId}`
+  const next = yield* issue(email)
+  const current = yield* ledger.redeem(next.ticket)
+  return { email, ledger, latest, owner, current, proof }
+})
+
 layer(departure, { timeout: "120 seconds" })("retired invitation", (it) => {
+  it.effect(
+    "replaces a departed reviewer's stale proof when another account holds the mailbox",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Layer.Success<typeof departure>> {
+      const { email, ledger, latest, current, proof } = yield* reuseMailbox
+      yield* retire(current.grant)
+      const rejected = yield* ledger.redeemAccount(proof.ticket)
+      assertNone(rejected)
+      yield* ledger.request(email)
+      const fresh = yield* latest
+      const account = yield* ledger.redeemAccount(fresh.ticket)
+      assertSome(account, current.grant.userId)
+    })
+  )
+
+  it.effect(
+    "leaves the current owner's proof alone when the departing account has moved",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Layer.Success<typeof departure>> {
+      const sql = yield* SqlClient.SqlClient
+      const { email, ledger, owner, current: moved, proof } = yield* reuseMailbox
+      yield* sql`UPDATE user SET email='elsewhere@example.test' WHERE id=${moved.grant.userId}`
+      yield* sql`UPDATE user SET email=${Redacted.value(email)} WHERE id=${owner.grant.userId}`
+      yield* retire(moved.grant)
+      const admitted = yield* ledger.redeemAccount(proof.ticket)
+      assertSome(admitted, owner.grant.userId)
+    })
+  )
+
   it.effect(
     "keeps an interrupted workspace admission until its session write can no longer race removal",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Layer.Success<typeof departure>> {
@@ -380,8 +440,11 @@ layer(departure, { timeout: "120 seconds" })("retired invitation", (it) => {
       assertNone(wrongSite)
       const noWorkspace = yield* Effect.flip(ledger.redeem(fresh.ticket))
       expect(noWorkspace).toEqual(DemoEntryRefused.make({}))
-      const account = yield* ledger.redeemAccount(fresh.ticket)
-      assertSome(account, grant.userId)
+      const racingProofs = yield* Effect.all([ledger.redeemAccount(fresh.ticket), ledger.redeemAccount(fresh.ticket)], {
+        concurrency: "unbounded"
+      })
+      expect(A.getSomes(racingProofs)).toEqual([grant.userId])
+      expect(A.filter(racingProofs, O.isNone)).toHaveLength(1)
       const replay = yield* ledger.redeemAccount(fresh.ticket)
       assertNone(replay)
     })

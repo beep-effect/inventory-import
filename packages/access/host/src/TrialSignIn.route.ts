@@ -505,6 +505,7 @@ export const trialSignIn = (input: {
       // stage grants agents their tokens, so every one verifies them.
       const handle: BetterAuthShape["handle"] = protectOrganizationWrites({
         database: input.d1,
+        adapter,
         handle: unguarded,
         session
       })

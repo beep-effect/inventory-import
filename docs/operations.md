@@ -281,7 +281,9 @@ An interrupted write can delay the start of removal for up to an hour. People ca
 If a decision is still settling, the reply can name the stream to investigate. Keep the ticket and retry
 after the model recovers.
 
-An OAuth token exchange already in progress when removal finishes can leave a token row that names the
+When sign-in resumes OAuth authorization during removal, it creates no consent but can leave a code
+in `verification` that a client can exchange for up to ten minutes with a valid session.
+That exchange or one already in progress when removal finishes can leave a token row that names the
 removed organization. The token grants no access because each use checks consent and membership again.
 The row goes away when the token expires or the account is deleted.
 

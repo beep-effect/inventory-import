@@ -63,7 +63,7 @@ export const openTrialApp = Effect.fn("TrialAppTest.openTrialApp")(function* (in
   readonly pluginRoutes: boolean
   readonly settings?: R.ReadonlyRecord<string, string>
 }): Effect.fn.Return<
-  TrialApp,
+  TrialApp & { readonly pool: Effect.Success<typeof temporaryPostgres> },
   PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,
   D1Binding | FileSystem.FileSystem | Scope.Scope
 > {
@@ -91,7 +91,7 @@ export const openTrialApp = Effect.fn("TrialAppTest.openTrialApp")(function* (in
   )
   yield* upgradeTrialAccounts(pool)
   const guarded = MemberDirectoryD1
-  return yield* Effect.acquireRelease(
+  const server = yield* Effect.acquireRelease(
     Effect.sync(() =>
       toServe(
         makeApp({
@@ -121,6 +121,7 @@ export const openTrialApp = Effect.fn("TrialAppTest.openTrialApp")(function* (in
     ),
     (server) => server.dispose
   )
+  return { serve: server.serve, pool }
 })
 
 /**

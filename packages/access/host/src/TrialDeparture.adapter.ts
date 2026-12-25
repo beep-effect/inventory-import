@@ -107,7 +107,9 @@ const cleanup = [
   'DELETE FROM "scimUser" WHERE "provisioningDomainId"=$1',
   'DELETE FROM "scimIdentityTombstone" WHERE "provisioningDomainId"=$1',
   'DELETE FROM "scimConnectionBinding" WHERE "provisioningDomainId"=$1',
-  'DELETE FROM "ssoProvider" WHERE "organizationId"=$1',
+  // Better Auth's domain challenge uses the provider id, even after its seven-day expiry.
+  `WITH removed AS (DELETE FROM "ssoProvider" WHERE "organizationId"=$1 RETURNING "providerId")
+    DELETE FROM verification WHERE identifier IN (SELECT '_better-auth-token-' || "providerId" FROM removed)`,
   'DELETE FROM member WHERE "organizationId"=$1',
   "DELETE FROM organization WHERE id=$1"
 ]

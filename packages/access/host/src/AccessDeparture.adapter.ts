@@ -10,7 +10,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { and, eq, gt, inArray, isNotNull, isNull, notExists, or, sql } from "drizzle-orm"
+import { and, eq, exists, gt, inArray, isNull, notExists, or, sql } from "drizzle-orm"
 
 import type { Pending } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
@@ -39,6 +39,7 @@ import { organizationWriter } from "./OrganizationWriter.table.ts"
 import { session } from "./Session.table.ts"
 import { subscription } from "./Subscription.table.ts"
 import { team } from "./Team.table.ts"
+import { user } from "./User.table.ts"
 import { verification } from "./Verification.table.ts"
 import { countUnresolved, heldDeparture } from "./internal/departureQueries.ts"
 import { writeRefused } from "./internal/storage.ts"
@@ -121,6 +122,32 @@ const clearKeys = Drizzle.statement({
 
 const forWorkspace = (id: string) => eq(sql<string>`'org_demo_' || ${demoInvitation.invitationId}`, id)
 
+// Only the present mailbox owner can replace either unique key. Both statements see the same
+// account in the departure batch. Replacing the row also retires any proof the old owner requested.
+const ownsMailbox = and(eq(user.id, demoInvitation.userId), eq(user.email, demoInvitation.email))
+const replaceReturn = Drizzle.statement({
+  Request: OrganizationId,
+  Result: NoRows,
+  build: ({ db, request }) =>
+    db.delete(demoReturn).where(
+      exists(
+        db
+          .select({ id: user.id })
+          .from(demoInvitation)
+          .innerJoin(user, ownsMailbox)
+          .where(
+            and(
+              forWorkspace(request),
+              or(
+                eq(demoReturn.userId, user.id),
+                and(eq(demoReturn.origin, demoInvitation.origin), eq(demoReturn.email, demoInvitation.email))
+              )
+            )
+          )
+      )
+    )
+})
+
 const retainSignIn = Drizzle.statement({
   Request: OrganizationId,
   Result: NoRows,
@@ -128,7 +155,7 @@ const retainSignIn = Drizzle.statement({
     db.insert(demoReturn).select(
       db
         .select({
-          userId: sql<string>`${demoInvitation.userId}`.as("userId"),
+          userId: user.id,
           origin: demoInvitation.origin,
           email: demoInvitation.email,
           digest: sql`NULL`.as("digest"),
@@ -136,7 +163,8 @@ const retainSignIn = Drizzle.statement({
           resendAt: demoInvitation.resendAt
         })
         .from(demoInvitation)
-        .where(and(forWorkspace(request), isNotNull(demoInvitation.userId)))
+        .innerJoin(user, ownsMailbox)
+        .where(forWorkspace(request))
     )
 })
 
@@ -245,6 +273,7 @@ export const accessDeparture = Effect.gen(function* () {
   const requireClosed = yield* guard
   const count = yield* missing
   const statements = [
+    yield* replaceReturn,
     yield* retainSignIn,
     yield* retireInvitation,
     yield* clearKeys,

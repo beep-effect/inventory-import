@@ -71,6 +71,7 @@ import { definedRoleLimits } from "./DefinedRole.config.ts"
 import type { SocialProviders } from "./SocialSignIn.config.ts"
 import { socialAuthOptions } from "./SocialSignIn.config.ts"
 import { ssoSession } from "./SsoSession.config.ts"
+import { admittedSessionGuard } from "./internal/admittedSession.ts"
 import { boundSessionCreation, freshAccountGuard } from "./internal/freshAccount.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
@@ -768,6 +769,7 @@ export const authRules = (input: AuthRulesInput) => {
       }
     },
     plugins: [
+      admittedSessionGuard,
       freshAccountGuard,
       // Have I Been Pwned: only the first five characters of the password's SHA-1 hash leave the Worker. It fails
       // closed: when the service cannot be reached, sign-up and a password change are refused (README, "Signing in").
