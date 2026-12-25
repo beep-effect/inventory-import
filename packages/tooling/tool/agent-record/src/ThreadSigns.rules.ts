@@ -28,6 +28,7 @@ import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { makeWrittenPaths } from "./WrittenPaths.rules.ts"
 import { $I } from "./internal/identity.ts"
 
 const flag = S.Boolean.pipe(S.withDecodingDefaultTypeKey(Effect.succeed(false)))
@@ -38,14 +39,19 @@ const LineKind = LiteralKit(["user", "assistant", "system", "progress", "attachm
 
 /** A session this one was made from, and how. */
 class SessionLink extends S.Opaque<SessionLink, { readonly brand: unique symbol }>()(
-  S.Struct({ id: S.NonEmptyString, via: S.String }).pipe(
-    $I.annotate("SessionLink", { description: "A session this one was made from, and how" })
-  )
+  S.Struct({
+    id: S.OptionFromNullOr(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The other session, or null where the harness did not know it" })
+    ),
+    via: S.String
+  }).pipe($I.annotate("SessionLink", { description: "A session this one was made from, and how" }))
 ) {}
 
 /** The ways in which a new session holds what the other one said. Every other way starts a thread of its own. */
 // literal-case: Claude Code writes these words for how a session was made from another.
 const SameThread = LiteralKit(["fork", "branch", "compact", "resume"])
+
+const asksServer = S.decodeUnknownOption(S.Struct({ server: S.NonEmptyString }))
 
 /** One block of a message: words, or the use of a tool. */
 class MessageBlock extends S.Opaque<MessageBlock, { readonly brand: unique symbol }>()(
@@ -64,6 +70,20 @@ class MessageBlock extends S.Opaque<MessageBlock, { readonly brand: unique symbo
         : []
 
   static readonly isToolUse = (self: MessageBlock): boolean => O.exists(self.type, Str.endsWith("tool_use"))
+
+  /**
+   * The server it asks, when it uses a tool of one. The tool's name holds it, as `mcp__<server>__<tool>`. The harness's
+   * own tools for the resources of a server are given it.
+   */
+  static readonly server = ({ name, input }: MessageBlock): O.Option<string> =>
+    O.flatMap(name, (tool) =>
+      Str.includes("McpResource")(tool)
+        ? input.pipe(
+            O.flatMap(asksServer),
+            O.map(({ server }) => server)
+          )
+        : O.fromNullishOr(/^mcp__(.+?)__/.exec(tool)?.[1])
+    )
 }
 
 /** The beginnings of what the harness or another agent wrote where a person's words would stand. */
@@ -72,15 +92,46 @@ const machineWords = [
   "<system-reminder>",
   "<task-notification>",
   "<local-command-",
+  "<bash-stdout>",
   "Delegated task node:",
   "Context handoff ("
 ]
+
+/** A command that a person ran from the prompt. It stands among their words. */
+const ranByPerson = /<bash-input>([\s\S]*?)<\/bash-input>/g
+
+/** What the harness put beside a message: a file named with `@`, words typed while it worked, or a note of its own. */
+class Attachment extends S.Opaque<Attachment, { readonly brand: unique symbol }>()(
+  S.Struct({
+    type: text,
+    commandMode: text,
+    isMeta: flag,
+    prompt: S.OptionFromOptionalKey(S.Unknown),
+    filename: S.OptionFromOptionalKey(S.Unknown),
+    path: S.OptionFromOptionalKey(S.Unknown),
+    paths: S.OptionFromOptionalKey(S.Unknown),
+    mentions: S.OptionFromOptionalKey(S.Unknown)
+  }).pipe($I.annotate("Attachment", { description: "What the harness put beside a message" }))
+) {
+  /** The words a person typed while the agent worked. */
+  static readonly typed = ({ type, commandMode, isMeta, prompt }: Attachment): ReadonlyArray<MessageBlock> =>
+    O.contains(type, "queued_command") && O.contains(commandMode, "prompt") && !isMeta
+      ? O.match(prompt, { onNone: () => [], onSome: MessageBlock.allIn })
+      : []
+
+  /** The files and folders it put into the thread, as a tool's input would name them. */
+  static readonly opened = ({ filename, path, paths, mentions }: Attachment): ReadonlyArray<unknown> =>
+    A.map(A.getSomes([filename, path, paths, mentions]), (named) => ({ path: named }))
+}
 
 /** The keys of one transcript line that show whose thread it is. */
 class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol }>()(
   S.Struct({
     type: LineKind,
+    subtype: text,
     cwd: text,
+    sessionId: text,
+    requestSessionId: text,
     isMeta: flag,
     isCompactSummary: flag,
     isSidechain: flag,
@@ -88,9 +139,7 @@ class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol }>()(
     sessions: SessionLink.pipe(S.Array, S.withDecodingDefaultTypeKey(Effect.succeed([]))),
     continuedInSessionId: S.OptionFromOptionalKey(S.NonEmptyString),
     message: S.OptionFromOptionalKey(S.Struct({ content: S.OptionFromOptionalKey(S.Unknown) })),
-    attachment: S.OptionFromOptionalKey(
-      S.Struct({ type: text, commandMode: text, isMeta: flag, prompt: S.OptionFromOptionalKey(S.Unknown) })
-    )
+    attachment: S.OptionFromOptionalKey(Attachment)
   }).pipe($I.annotate("SignLine", { description: "The keys of a transcript line that show whose thread it is" }))
 ) {
   static readonly decodeUnknownOption = S.decodeUnknownOption(SignLine)
@@ -105,21 +154,43 @@ class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol }>()(
   /** The words that a person typed, as far as the line itself tells. */
   static readonly typed = (self: SignLine): ReadonlyArray<string> => {
     if (self.isMeta || self.isCompactSummary || self.isSidechain) return []
-    const queued = pipe(
-      self.attachment,
-      O.filter(
-        ({ type, commandMode, isMeta }) =>
-          O.contains(type, "queued_command") && O.contains(commandMode, "prompt") && !isMeta
-      ),
-      O.flatMap(({ prompt }) => prompt),
-      O.match({ onNone: () => [], onSome: MessageBlock.allIn })
-    )
+    const queued = O.match(self.attachment, { onNone: () => [], onSome: Attachment.typed })
     return pipe(
       LineKind.is.user(self.type) ? SignLine.blocks(self) : queued,
       A.filterMap(Filter.fromPredicateOption(({ text }) => text)),
       A.filter((words) => !A.some(machineWords, (start) => Str.startsWith(start)(Str.trimStart(words))))
     )
   }
+
+  /** What opened files in it: each tool's input, a file the harness put in, and a command that a person ran. */
+  static readonly opening = (self: SignLine): ReadonlyArray<unknown> => {
+    const blocks = SignLine.blocks(self)
+    const commands = pipe(
+      LineKind.is.user(self.type) ? blocks : [],
+      A.filterMap(Filter.fromPredicateOption(({ text }) => text)),
+      A.flatMap((words) => A.fromIterable(Str.matchAll(ranByPerson)(words))),
+      A.map(([, command]) => ({ command }))
+    )
+    const inputs = A.filterMap(
+      A.filter(blocks, MessageBlock.isToolUse),
+      Filter.fromPredicateOption(({ input }) => input)
+    )
+    return [...inputs, ...O.match(self.attachment, { onNone: () => [], onSome: Attachment.opened }), ...commands]
+  }
+
+  /** The other sessions that it says it is a copy of, or that the thread goes on in. */
+  static readonly copyOf = (self: SignLine): ReadonlyArray<string> =>
+    A.getSomes([
+      O.map(self.forkedFrom, ({ sessionId }) => sessionId),
+      self.continuedInSessionId,
+      // A copied answer keeps the session that asked for it. A sub-agent's line holds its parent's.
+      self.requestSessionId,
+      self.isSidechain ? self.sessionId : O.none()
+    ])
+
+  /** Whether the harness put a summary here in the place of what was said before. */
+  static readonly isCompaction = ({ subtype, isCompactSummary }: SignLine): boolean =>
+    isCompactSummary || O.contains(subtype, "compact_boundary")
 }
 
 /** Whether a line is of a kind that can show anything. */
@@ -127,6 +198,9 @@ const isJudged = (value: unknown): boolean => P.hasProperty(value, "type") && Li
 
 /** How the harness's own request records begin. They repeat what other lines hold, and most of a file is them. */
 const repeats = [`{"type":"api-request`, `{"type":"data-flow`, `{"type":"call-started"`]
+
+/** Each text once. A session opens thousands of files, too many to compare each with every other. */
+const distinct = (texts: ReadonlyArray<string>): ReadonlyArray<string> => A.fromIterable(HashSet.fromIterable(texts))
 
 const Lines = S.Natural.pipe(S.annotateKey({ description: "How many lines" }))
 
@@ -148,6 +222,9 @@ export class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
     clients: S.Array(ClientName).pipe(
       S.annotateKey({ description: "The clients whose files or servers a tool was given" })
     ),
+    opened: S.Array(S.String).pipe(
+      S.annotateKey({ description: "The files and folders it was given that are not listed for a client" })
+    ),
     doubts: S.Array(Doubt).pipe(S.annotateKey({ description: "What makes its owner uncertain" })),
     sameThreadAs: S.Array(S.NonEmptyString).pipe(
       S.annotateKey({ description: "Sessions it is a copy or the continuation of" })
@@ -168,6 +245,7 @@ export class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
         A.map(([folder, ran]) => ({ folder, lines: Num.sumAll(A.map(ran, ({ lines }) => lines)) }))
       ),
       clients: A.dedupe(A.flatMap(several, ({ clients }) => clients)),
+      opened: distinct(A.flatMap(several, ({ opened }) => opened)),
       doubts: A.dedupe(A.flatMap(several, ({ doubts }) => doubts)),
       sameThreadAs: A.dedupe(A.flatMap(several, ({ sameThreadAs }) => sameThreadAs)),
       startedBy: A.dedupe(A.flatMap(several, ({ startedBy }) => startedBy)),
@@ -178,6 +256,7 @@ export class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
   static readonly unread: Shown = Shown.make({
     ran: [],
     clients: [],
+    opened: [],
     doubts: [Doubt.Enum.PartUnread],
     sameThreadAs: [],
     startedBy: [],
@@ -195,6 +274,7 @@ export declare namespace Shown {
   export interface Encoded {
     readonly ran: ReadonlyArray<{ readonly folder: string; readonly lines: number }>
     readonly clients: ReadonlyArray<ClientName.Encoded>
+    readonly opened: ReadonlyArray<string>
     readonly doubts: ReadonlyArray<Doubt.Encoded>
     readonly sameThreadAs: ReadonlyArray<string>
     readonly startedBy: ReadonlyArray<string>
@@ -202,59 +282,25 @@ export declare namespace Shown {
   }
 }
 
-/** The keys of a tool's input that hold what is written or asked, where a path is a word and not a file opened. */
-const prose = HashSet.make(
-  "body",
-  "content",
-  "description",
-  "goal",
-  "html",
-  "instructions",
-  "markdown",
-  "message",
-  "new_source",
-  "new_str",
-  "new_string",
-  "old_str",
-  "old_string",
-  "plan",
-  "prompt",
-  "script",
-  "summary",
-  "text",
-  "title"
-)
-
-/** The strings of a tool's input, wherever they stand in it, without its prose. */
-const given = (input: unknown): ReadonlyArray<string> => {
-  if (P.isString(input)) return [input]
-  if (A.isArray(input)) return A.flatMap(input, given)
-  return P.isObject(input)
-    ? A.flatMap(R.toEntries(input), ([key, value]) => (HashSet.has(prose, key) ? [] : given(value)))
-    : []
-}
-
-const pathInText = /(?<=^|[\s"'`=:([{,<>|;&@])(?:~|\$HOME|\$\{HOME\}|\.{1,2})?\/[^\s"'`<>|;&(){}[\],*?$\\:!#]+/g
-const wholePath = /^(?:~|\/)[^\n]*$/
-
-/** The paths a string holds. One that is a path from end to end is taken whole too, for a folder with a space. */
-const pathsIn = (words: string): ReadonlyArray<string> =>
-  Str.includes("/")(words)
-    ? A.appendAll(
-        A.map(A.fromIterable(Str.matchAll(pathInText)(words)), ([path]) => path),
-        wholePath.test(words) ? [words] : []
-      )
-    : []
-
 /** A text as its words alone, in lower case with one space around each, so a name is found whole or not at all. */
 const inWords = (words: string): string =>
   ` ${pipe(words, Str.toLowerCase, Str.replace(/[^\p{L}\p{N}]+/gu, " "), Str.trim)} `
 
-/** The server a tool's name begins with, as `mcp__<server>__<tool>` holds it. */
-const serverOf = (tool: string): O.Option<string> => O.fromNullishOr(/^mcp__(.+?)__/.exec(tool)?.[1])
-
 /** A connector known by a number alone. It changes when the connector is added again, so no list can keep up with it. */
 const numbered = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
+
+/** The kinds of line that hold what was said, and how the harness writes them. */
+const Spoken = LineKind.pick(["user", "assistant", "system"])
+const spoken = A.map(Spoken.literals, (kind) => `"type":"${kind}"`)
+
+/** The folder that the paths of a line start from. */
+const folderOf = ({ cwd }: SignLine): string => O.getOrElse(cwd, () => "/")
+
+const idsOf = (links: ReadonlyArray<SessionLink>): ReadonlyArray<string> =>
+  A.filterMap(
+    links,
+    Filter.fromPredicateOption(({ id }) => id)
+  )
 
 const clientOf: (owner: Owner) => O.Option<ClientName> = Owner.match({
   Mine: () => O.none(),
@@ -289,22 +335,24 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
     const text = inWords(words)
     return A.some(names, (name) => Str.includes(name)(text))
   }
-  const inHome = Str.replace(/^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/, home)
-
-  const clientsGiven =
-    (from: string) =>
-    (tool: MessageBlock): ReadonlyArray<ClientName> =>
-      pipe(
-        O.match(tool.input, { onNone: () => [], onSome: given }),
-        A.flatMap(pathsIn),
-        A.map((written) => ofPath(path.resolve(from, inHome(written)))),
-        A.append(tool.name.pipe(O.flatMap(serverOf), O.flatMap(ofServer))),
-        A.filterMap(Filter.fromPredicateOption(O.flatMap(clientOf)))
-      )
-  const isShared = (tool: MessageBlock): boolean =>
-    O.exists(
-      tool.name.pipe(O.flatMap(serverOf)),
-      (server) => A.contains(list.sharedServers, server) || (numbered.test(server) && O.isNone(ofServer(server)))
+  const isOfClient = (at: string): boolean => ofPath(at).pipe(O.flatMap(clientOf), O.isSome)
+  const isSharedTool = OwnerList.isSharedTool(list)
+  const written = makeWrittenPaths({
+    path,
+    home,
+    folders: pipe(
+      A.filter(list.listed, ({ owner }) => O.isSome(clientOf(owner))),
+      A.flatMap(({ folders }) => folders),
+      A.map(Str.replace(/\*$/, ""))
+    )
+  })
+  const isShared = (server: string): boolean =>
+    A.contains(list.sharedServers, server) || (numbered.test(server) && O.isNone(ofServer(server)))
+  /** Whether a person named a client in a line: by a listed name, or by a path to one of their files. */
+  const namesClient = (line: SignLine): boolean =>
+    A.some(
+      SignLine.typed(line),
+      (words) => isNamed(words) || A.some(written.inText({ text: words, from: folderOf(line) }), isOfClient)
     )
 
   return ({ lines, isMain }) => {
@@ -319,86 +367,120 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
       O.flatMap(SignLine.decodeUnknownOption)
     )
     const read = A.getSomes(judged)
-    const uses = A.map(read, (line) => ({ line, tools: A.filter(SignLine.blocks(line), MessageBlock.isToolUse) }))
     const folders = A.filterMap(
       read,
       Filter.fromPredicateOption(({ cwd }) => cwd)
     )
+    const paths = distinct(
+      A.flatMap(read, (line) =>
+        A.flatMap(SignLine.opening(line), (value) => written.inInput({ value, from: folderOf(line) }))
+      )
+    )
+    const servers = pipe(
+      A.flatMap(read, SignLine.blocks),
+      A.filter(MessageBlock.isToolUse),
+      A.filterMap(Filter.fromPredicateOption(MessageBlock.server)),
+      A.dedupe
+    )
     const links = A.flatMap(read, ({ sessions }) => sessions)
     const same = A.filter(links, ({ via }) => SameThread.is(via))
+    const started = A.filter(links, ({ via }) => !SameThread.is(via))
     return Shown.make({
       ran: A.map(R.toEntries(A.groupBy(folders, (folder) => folder)), ([folder, ran]) => ({
         folder,
         lines: ran.length
       })),
       clients: A.dedupe(
-        A.flatMap(uses, ({ line, tools }) => A.flatMap(tools, clientsGiven(O.getOrElse(line.cwd, () => "/"))))
+        A.filterMap(
+          A.appendAll(A.map(paths, ofPath), A.map(servers, ofServer)),
+          Filter.fromPredicateOption(O.flatMap(clientOf))
+        )
       ),
+      opened: A.filter(paths, (one) => !isOfClient(one) && !isSharedTool(one)),
       doubts: A.getSomes([
-        A.some(uses, ({ tools }) => A.some(tools, isShared)) ? O.some(Doubt.Enum.SharedServer) : O.none(),
-        isMain && A.some(read, (line) => A.some(SignLine.typed(line), isNamed))
-          ? O.some(Doubt.Enum.ClientNamed)
-          : O.none()
+        A.some(started, ({ id }) => O.isNone(id)) ? O.some(Doubt.Enum.StarterUnknown) : O.none(),
+        A.some(same, ({ id }) => O.isNone(id)) ? O.some(Doubt.Enum.HalfMissing) : O.none(),
+        A.some(servers, isShared) ? O.some(Doubt.Enum.SharedServer) : O.none(),
+        isMain && A.some(read, namesClient) ? O.some(Doubt.Enum.ClientNamed) : O.none()
       ]),
-      sameThreadAs: A.dedupe(
-        A.appendAll(
-          A.map(same, ({ id }) => id),
-          A.getSomes(
-            A.flatMap(read, ({ forkedFrom, continuedInSessionId }) => [
-              O.map(forkedFrom, ({ sessionId }) => sessionId),
-              continuedInSessionId
-            ])
-          )
-        )
-      ),
-      startedBy: A.dedupe(
-        A.map(
-          A.filter(links, ({ via }) => !SameThread.is(via)),
-          ({ id }) => id
-        )
-      ),
+      sameThreadAs: A.dedupe([...idsOf(same), ...A.flatMap(read, SignLine.copyOf)]),
+      startedBy: A.dedupe(idsOf(started)),
       unread: judged.length - read.length
     })
   }
 })
 
 /**
- * What a session shows about its owner, once each folder it ran in is looked up.
+ * Whether the first thing said in a transcript is the harness's summary of what was said before it.
+ *
+ * **Details**
+ *
+ * What came before is then in another file. Without that file nobody knows whose files the thread opened.
+ *
+ * @category predicates
+ */
+export const beginsAtCompaction = (lines: string): boolean =>
+  pipe(
+    Str.split(lines, "\n"),
+    A.findFirst((line) =>
+      A.some(spoken, (kind) => Str.includes(kind)(line))
+        ? pipe(
+            UnknownValue.FromJson.decodeUnknownOption(line),
+            O.flatMap(SignLine.decodeUnknownOption),
+            O.filter(({ type }) => Spoken.is(type))
+          )
+        : O.none()
+    ),
+    O.exists(SignLine.isCompaction)
+  )
+
+/**
+ * Whose a folder is, by the list and by the remotes of its repository, and whether that repository could be read
+ *
+ * @category models
+ */
+export interface FolderOwners {
+  readonly owners: ReadonlyArray<Owner>
+  readonly isRead: boolean
+}
+
+/** Lines that ran in a folder, by whose it is. A folder that is private by any sign is private. */
+const ranIn = ({ owners, lines }: { readonly owners: ReadonlyArray<Owner>; readonly lines: number }) => {
+  const none = { mine: 0, listedPrivate: 0, elsewhere: 0 }
+  if (A.some(owners, Owner.guards.Private)) return { ...none, listedPrivate: lines }
+  if (A.some(owners, Owner.guards.Mine)) return { ...none, mine: lines }
+  return A.isReadonlyArrayEmpty(owners) ? { ...none, elsewhere: lines } : none
+}
+
+/**
+ * What a session shows about its owner, once each folder it ran in and each file it was given is looked up.
  *
  * **Details**
  *
  * A folder can have several owners: the one it is listed for, and those of its repository's remotes. A client among them
- * is a sign of that client. Otherwise the first one says whose folder its lines ran in.
+ * is a sign of that client. A file it was given is a sign of a client only, never of the person or of what is private.
  *
  * @see {@link OwnerSigns} for what a thread is placed by
  * @category converting
  */
 export const signsOf =
-  (ownersOf: (folder: string) => ReadonlyArray<Owner>) =>
-  (shown: Shown): OwnerSigns =>
-    OwnerSigns.sum(
-      A.prepend(
-        A.map(shown.ran, ({ folder, lines }) => {
-          const owners = ownersOf(folder)
-          const ran = { mine: 0, listedPrivate: 0, elsewhere: 0 }
-          return OwnerSigns.make({
-            clients: A.getSomes(A.map(owners, clientOf)),
-            ran: O.match(A.head(owners), {
-              onNone: () => ({ ...ran, elsewhere: lines }),
-              onSome: Owner.match({
-                Mine: () => ({ ...ran, mine: lines }),
-                Client: () => ran,
-                Private: () => ({ ...ran, listedPrivate: lines })
-              })
-            })
-          })
-        }),
-        OwnerSigns.make({
-          clients: shown.clients,
-          doubts: shown.unread > 0 ? A.append(shown.doubts, Doubt.Enum.PartUnread) : shown.doubts
-        })
-      )
+  (look: (at: string) => FolderOwners) =>
+  (shown: Shown): OwnerSigns => {
+    const ran = A.map(shown.ran, ({ folder, lines }) => ({ ...look(folder), lines }))
+    const seen: ReadonlyArray<FolderOwners> = [...ran, ...A.map(shown.opened, look)]
+    const isWhole = shown.unread === 0 && A.every(seen, ({ isRead }) => isRead)
+    const clients = A.filterMap(
+      A.flatMap(seen, ({ owners }) => owners),
+      Filter.fromPredicateOption(clientOf)
     )
+    return OwnerSigns.sum([
+      OwnerSigns.make({
+        clients: A.dedupe([...shown.clients, ...clients]),
+        doubts: isWhole ? shown.doubts : A.append(shown.doubts, Doubt.Enum.PartUnread)
+      }),
+      ...A.map(ran, (one) => OwnerSigns.make({ ran: ranIn(one) }))
+    ])
+  }
 
 /**
  * A remote's address as the list of owners writes it, `host/owner/name` in lower case.
@@ -406,10 +488,12 @@ export const signsOf =
  * **Example** (Reading the two ways one repository is written)
  *
  * ```ts
+ * import * as O from "effect/Option"
+ *
  * import { remoteName } from "./ThreadSigns.rules.ts"
  *
- * remoteName("git@git.example:Owner/Name.git") // => Option.some("git.example/owner/name")
- * remoteName("https://git.example/owner/name") // => Option.some("git.example/owner/name")
+ * remoteName("git@git.example:Owner/Name.git") // => O.some("git.example/owner/name")
+ * remoteName("https://git.example/owner/name") // => O.some("git.example/owner/name")
  * ```
  *
  * @category converting

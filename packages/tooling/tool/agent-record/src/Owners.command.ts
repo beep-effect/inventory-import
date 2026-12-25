@@ -33,6 +33,7 @@ const why = PlacementRule.match({
   TwoClients: () => "to sort: it opened files of two clients",
   ClientFiles: () => "it ran in the client's folder or opened its files",
   StarterUnknown: () => "to sort: the thread that started it was not found",
+  HalfMissing: () => "to sort: the thread it is a copy or a later half of was not found",
   SharedServer: () => "to sort: it read mail or files of an unknown owner",
   ClientNamed: () => "to sort: a listed name was typed in it",
   PartUnread: () => "to sort: a part of it could not be read",

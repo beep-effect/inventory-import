@@ -5,7 +5,8 @@
  * **Details**
  *
  * The one thing not to break: a sign is never taken away by another. One line in a client's folder outweighs any number
- * of lines elsewhere, so a thread can move to a client's store or to the private one as it grows, and never out of one.
+ * of lines elsewhere, so a thread that showed a client or a doubt never becomes the person's own as it grows. It can
+ * still move between the private store and a client's.
  *
  * @see {@link OwnerSigns} for what the files show
  * @see {@link Placement} for the decision
@@ -17,6 +18,7 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -31,12 +33,13 @@ import { $I } from "./internal/identity.ts"
  * **Details**
  *
  * A shared server read mail or files whose owner no folder tells. A person typed a client's name. The thread was started
- * by another one that was not found. A file or a line of it could not be read, so what it showed is not known.
+ * by another one that was not found. It is a copy or the second half of one that was not found. A file or a line of it,
+ * or the repository it ran in, could not be read, so what it showed is not known.
  *
  * @see {@link Doubt.Encoded} for the accepted values
  * @category models
  */
-export const Doubt = LiteralKit(["StarterUnknown", "SharedServer", "ClientNamed", "PartUnread"]).pipe(
+export const Doubt = LiteralKit(["StarterUnknown", "HalfMissing", "SharedServer", "ClientNamed", "PartUnread"]).pipe(
   $I.annotate("Doubt", { description: "Why a thread's owner is not certain when no client's file was opened" })
 )
 export type Doubt = typeof Doubt.Type
@@ -63,7 +66,18 @@ class LinesRan extends S.Opaque<LinesRan, { readonly brand: unique symbol }>()(
     listedPrivate: Lines.pipe(S.annotateKey({ description: "Lines that ran in a folder listed private" })),
     elsewhere: Lines.pipe(S.annotateKey({ description: "Lines that ran in a folder nobody is listed for" }))
   }).pipe($I.annotate("LinesRan", { description: "How many lines of a thread ran in whose folders" }))
-) {}
+) {
+  /** All the lines, wherever they ran. */
+  static readonly total = (ran: Omit<LinesRan, "brand">): number => ran.mine + ran.listedPrivate + ran.elsewhere
+
+  /** Whose the folder is that most of them ran in. The person's own only when more ran there than in either other kind,
+   * so a tie is private. */
+  static readonly home = (ran: Omit<LinesRan, "brand">) => {
+    const most = Math.max(ran.listedPrivate, ran.elsewhere)
+    if (ran.mine > most) return Home.Enum.Mine
+    return ran.listedPrivate > 0 && ran.listedPrivate === most ? Home.Enum.ListedPrivate : Home.Enum.Nowhere
+  }
+}
 
 /**
  * What a thread's files show about its owner
@@ -99,6 +113,24 @@ export class OwnerSigns extends S.Opaque<OwnerSigns, { readonly brand: unique sy
         elsewhere: Num.sumAll(A.map(signs, ({ ran }) => ran.elsewhere))
       })
     })
+
+  /**
+   * The signs of a thread's sessions as the signs of the thread.
+   *
+   * A copy holds its source's lines again, so lines are not added up: the longest session says where the thread ran,
+   * unless one of them ran mostly in a folder listed private.
+   */
+  static readonly ofThread = (sessions: A.NonEmptyReadonlyArray<OwnerSigns>): OwnerSigns => {
+    const privateThenLongest = Order.combine(
+      Order.mapInput(Order.Boolean, (ran: Omit<LinesRan, "brand">) => LinesRan.home(ran) === Home.Enum.ListedPrivate),
+      Order.mapInput(Num.Order, LinesRan.total)
+    )
+    const ran = A.max(
+      A.map(sessions, (one) => one.ran),
+      privateThenLongest
+    )
+    return OwnerSigns.make({ ...OwnerSigns.sum(sessions), ran })
+  }
 }
 
 export declare namespace OwnerSigns {
@@ -113,14 +145,6 @@ export declare namespace OwnerSigns {
     readonly doubts: ReadonlyArray<Doubt.Encoded>
     readonly ran: { readonly mine: number; readonly listedPrivate: number; readonly elsewhere: number }
   }
-}
-
-/** Whose the folder is that most of a thread ran in. The person's own only when more lines ran there than in either
- * other kind, so a tie is private. */
-const homeOf = ({ ran }: OwnerSigns) => {
-  const most = Math.max(ran.listedPrivate, ran.elsewhere)
-  if (ran.mine > most) return Home.Enum.Mine
-  return ran.listedPrivate > 0 && ran.listedPrivate === most ? Home.Enum.ListedPrivate : Home.Enum.Nowhere
 }
 
 /**
@@ -169,7 +193,7 @@ export class Placement extends S.Opaque<Placement, { readonly brand: unique symb
    */
   static readonly decide = (line: A.NonEmptyReadonlyArray<OwnerSigns>): Placement => {
     const { clients, doubts } = OwnerSigns.sum(line)
-    const homes = A.map(line, homeOf)
+    const homes = A.map(line, ({ ran }) => LinesRan.home(ran))
     const toPrivate = (rule: PlacementRule) => Placement.make({ owner: PrivateOwner.make({}), rule })
     const withoutClient = () =>
       pipe(

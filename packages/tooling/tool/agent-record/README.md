@@ -47,6 +47,14 @@ is an owner with their `folders`, `remotes`, `servers` and `names`:
 A relative path is read from the folder its line ran in. A file seen only in what a tool answered is no sign, because a
 search names many files that nobody opened.
 
+A file that a tool was given is judged by the remote of the repository it lies in too, as the folder a line ran in is. A
+listed folder comes first. A folder deleted from inside a repository that is still there counts as that repository's; list
+it when it was another's.
+
+A thread is kept private until it is sorted when one half of it is missing: a copy or a continuation whose source was not
+found, or a file that begins where a longer conversation was compacted. So is one with a file or a line that could not be
+read, or that ran in a repository git could not read.
+
 ## Verify
 
 Run `bun run check` here to type-check the workspace. Run `bun run test` for the local test suite.

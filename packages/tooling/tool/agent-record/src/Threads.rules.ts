@@ -25,7 +25,7 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { storeName } from "@beep/agent-record-model/Owner"
+import { Owner } from "@beep/agent-record-model/Owner"
 import { Doubt, OwnerSigns, Placement, PlacementRule } from "@beep/agent-record-model/Placement"
 
 import { $I } from "./internal/identity.ts"
@@ -112,7 +112,7 @@ export declare namespace PlacedThread {
   }
 }
 
-const starterUnknown = OwnerSigns.make({ doubts: [Doubt.Enum.StarterUnknown] })
+const doubted = (doubt: Doubt) => OwnerSigns.make({ doubts: [doubt] })
 
 /** The sessions as threads: every session reached from another as a copy or a continuation is in one group. */
 const grouped = (parts: ReadonlyArray<ThreadPart>): ReadonlyArray<A.NonEmptyReadonlyArray<ThreadPart>> => {
@@ -144,7 +144,8 @@ const grouped = (parts: ReadonlyArray<ThreadPart>): ReadonlyArray<A.NonEmptyRead
  * **Details**
  *
  * A thread takes on the signs of the thread that started it, and of the one that started that, as far back as it goes. A
- * starter that is not among the sessions makes the owner uncertain.
+ * starter that is not among the sessions makes the owner uncertain, and so does a missing half: a session that this one
+ * is a copy of, or that it goes on from or in.
  *
  * @see {@link Placement.decide} for the rules, in their order
  * @category getters
@@ -159,10 +160,14 @@ export const placeThreads = (parts: ReadonlyArray<ThreadPart>): ReadonlyArray<Pl
       A.flatMap(thread, ({ startedBy }) => startedBy),
       (session) => HashMap.get(threadOf, session)
     )
-    const signs = OwnerSigns.sum(A.map(thread, (part) => part.signs))
+    const halves = A.flatMap(thread, ({ sameThreadAs }) => sameThreadAs)
     return {
       thread,
-      signs: A.some(starters, O.isNone) ? OwnerSigns.sum([signs, starterUnknown]) : signs,
+      signs: OwnerSigns.sum([
+        OwnerSigns.ofThread(A.map(thread, (part) => part.signs)),
+        ...(A.some(starters, O.isNone) ? [doubted(Doubt.Enum.StarterUnknown)] : []),
+        ...(A.every(halves, (half) => HashMap.has(threadOf, half)) ? [] : [doubted(Doubt.Enum.HalfMissing)])
+      ]),
       starters: A.filter(A.dedupe(A.getSomes(starters)), (starter) => starter !== at)
     }
   })
@@ -232,7 +237,7 @@ export declare namespace StoreCount {
 
 const byStoreThenRule = Order.mapInput(
   Str.Order,
-  ({ placement }: PlacedThread) => `${storeName(placement.owner)} ${placement.rule}`
+  ({ placement }: PlacedThread) => `${Owner.storeName(placement.owner)} ${placement.rule}`
 )
 
 /**
@@ -253,7 +258,7 @@ export const storeCounts = (input: {
     A.map((group) => {
       const { placement } = A.headNonEmpty(group)
       return StoreCount.make({
-        store: storeName(placement.owner),
+        store: Owner.storeName(placement.owner),
         rule: placement.rule,
         threads: group.length,
         size: total(A.map(group, PlacedThread.size)),

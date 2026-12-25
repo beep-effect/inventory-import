@@ -139,7 +139,15 @@ export declare namespace PrivateOwner {
  */
 export const Owner = OwnerKind.mapMembers(() => Tuple.make(MineOwner, ClientOwner, PrivateOwner)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annotate("Owner", { description: "The one owner of a thread" })
+  $I.annotate("Owner", { description: "The one owner of a thread" }),
+  withStatics((schema) => ({
+    /** The name of an owner's store. */
+    storeName: schema.match({
+      Mine: () => "mine",
+      Client: ({ name }) => `client-${name}`,
+      Private: () => "private"
+    })
+  }))
 )
 export type Owner = typeof Owner.Type
 export declare namespace Owner {
@@ -151,19 +159,6 @@ export declare namespace Owner {
    */
   export type Encoded = MineOwner.Encoded | ClientOwner.Encoded | PrivateOwner.Encoded
 }
-
-/**
- * The name of an owner's store.
- *
- * @see {@link Owner} for the owners that have one
- * @category converting
- */
-export const storeName = (owner: Owner): string =>
-  Owner.match(owner, {
-    Mine: () => "mine",
-    Client: ({ name }) => `client-${name}`,
-    Private: () => "private"
-  })
 
 const ListedFolder = S.String.check(
   S.isPattern(/^\/[^*]*[^/*]\*?$/, {
@@ -249,7 +244,13 @@ interface Sign {
   readonly sign: string
   readonly owner: Owner
 }
-const longestFirst = Order.flip(Order.mapInput(Num.Order, ({ sign }: Sign) => Str.length(sign)))
+/** By what a sign spells out. Its star spells out nothing, so a folder itself comes before a star at its end. */
+const longestFirst = Order.flip(
+  Order.combine(
+    Order.mapInput(Num.Order, ({ sign }: Sign) => Str.length(Str.replace(/\*$/, "")(sign))),
+    Order.mapInput(Order.Boolean, ({ sign }: Sign) => !Str.endsWith("*")(sign))
+  )
+)
 const signsBy = (of: (entry: ListedOwner) => ReadonlyArray<string>) => (listed: ReadonlyArray<ListedOwner>) =>
   A.sort(
     A.flatMap(listed, (entry) => A.map(of(entry), (sign): Sign => ({ sign, owner: entry.owner }))),
@@ -303,11 +304,18 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
     withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
   )
 
+  /** Whether a path is in a tool that any thread may run. */
+  static readonly isSharedTool =
+    (self: OwnerList) =>
+    (path: string): boolean =>
+      A.some(self.sharedTools, holds(path))
+
   /** Whose a folder or a file is, by the longest listed folder that holds it. */
   static readonly ofPath = (self: OwnerList): ((path: string) => O.Option<Owner>) => {
     const signs = signsBy((entry) => entry.folders)(self.listed)
+    const isShared = OwnerList.isSharedTool(self)
     return (path) =>
-      A.some(self.sharedTools, holds(path))
+      isShared(path)
         ? O.none()
         : pipe(
             A.findFirst(signs, ({ sign }) => holds(path)(sign)),

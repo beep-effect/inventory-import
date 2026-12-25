@@ -14,7 +14,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 
-import { ClientName, ClientOwner, MineOwner, OwnerList, PrivateOwner, storeName } from "@beep/agent-record-model/Owner"
+import { ClientName, ClientOwner, MineOwner, Owner, OwnerList, PrivateOwner } from "@beep/agent-record-model/Owner"
 import { OwnerSigns, Placement } from "@beep/agent-record-model/Placement"
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -46,7 +46,7 @@ const session = (
 const placed = (parts: ReadonlyArray<ThreadPart>) =>
   A.map(placeThreads(parts), ({ parts: own, placement, fromStarter }) => [
     A.map(own, (part) => part.session),
-    storeName(placement.owner),
+    Owner.storeName(placement.owner),
     placement.rule,
     fromStarter
   ])
@@ -61,7 +61,7 @@ describe("where a thread is kept", () => {
   it("goes to private, marked to sort, when it opened files of two clients", () => {
     const [thread] = placeThreads([session({ session: "both", signs: { clients: [zenith, acme] } })])
     deepStrictEqual(
-      O.map(O.fromUndefinedOr(thread), ({ placement }) => [storeName(placement.owner), placement.rule]),
+      O.map(O.fromUndefinedOr(thread), ({ placement }) => [Owner.storeName(placement.owner), placement.rule]),
       O.some(["private", "TwoClients"])
     )
     O.fromUndefinedOr(thread).pipe(
@@ -176,6 +176,83 @@ describe("where a thread is kept", () => {
     )
   })
 
+  it("is to sort when the thread it is a copy of, or goes on in, was not found, and not once a client's file settles it", () => {
+    deepStrictEqual(
+      placed([
+        session({ session: "copy", sameThreadAs: ["gone"] }),
+        session({ session: "first half" }),
+        session({ session: "second half", sameThreadAs: ["first half", "third half, gone"] }),
+        session({ session: "settled", sameThreadAs: ["gone"], signs: { clients: [acme] } })
+      ]),
+      [
+        [["copy"], "private", "HalfMissing", false],
+        [["first half", "second half"], "private", "HalfMissing", false],
+        [["settled"], "client-acme", "ClientFiles", false]
+      ]
+    )
+  })
+
+  it("asks the longest session where a thread ran, and a listed private folder before that", () => {
+    const copies = (signs: ReadonlyArray<typeof mine>) =>
+      placed(
+        A.map(signs, (ran, at) => session({ session: `${at}`, sameThreadAs: at === 0 ? [] : ["0"], signs: { ran } }))
+      )
+    deepStrictEqual(
+      copies([
+        { ...mine, elsewhere: 60 },
+        { ...mine, mine: 40 },
+        { ...mine, mine: 41 }
+      ]),
+      [[["0", "2", "1"], "private", "NoOwner", false]]
+    )
+    deepStrictEqual(
+      copies([
+        { ...mine, mine: 1, listedPrivate: 2 },
+        { ...mine, mine: 90 }
+      ]),
+      [[["0", "1"], "private", "ListedPrivate", false]]
+    )
+  })
+
+  it("hands to what a thread started its doubt, and that its folder is listed private", () => {
+    const personal = { mine: 0, listedPrivate: 10, elsewhere: 0 }
+    deepStrictEqual(
+      placed([
+        session({ session: "mail", signs: { doubts: ["SharedServer"] } }),
+        session({ session: "of mail", startedBy: ["mail"] }),
+        session({ session: "orphan", startedBy: ["gone"] }),
+        session({ session: "of the orphan", startedBy: ["orphan"] }),
+        session({ session: "personal", signs: { ran: personal } }),
+        session({ session: "of personal", startedBy: ["personal"] })
+      ]),
+      [
+        [["mail"], "private", "SharedServer", false],
+        [["of mail"], "private", "SharedServer", true],
+        [["orphan"], "private", "StarterUnknown", false],
+        [["of the orphan"], "private", "StarterUnknown", true],
+        [["personal"], "private", "ListedPrivate", false],
+        [["of personal"], "private", "ListedPrivate", true]
+      ]
+    )
+  })
+
+  it("finds a starter by any copy of it, and by what any copy of the started thread says", () => {
+    deepStrictEqual(
+      placed([
+        session({ session: "root", signs: { clients: [acme] } }),
+        session({ session: "copy of root", sameThreadAs: ["root"] }),
+        session({ session: "child", startedBy: ["copy of root"] }),
+        session({ session: "other child" }),
+        session({ session: "its copy", sameThreadAs: ["other child"], startedBy: ["root"] })
+      ]),
+      [
+        [["root", "copy of root"], "client-acme", "ClientFiles", false],
+        [["child"], "client-acme", "ClientFiles", true],
+        [["other child", "its copy"], "client-acme", "ClientFiles", true]
+      ]
+    )
+  })
+
   it("counts every thread once, with those that still wait for twelve quiet hours", () => {
     const threads = placeThreads([
       session({ session: "quiet" }),
@@ -201,10 +278,14 @@ describe("where a thread is kept", () => {
 
 const listed = {
   listed: [
-    { owner: { kind: "Mine" }, folders: ["/home/x/work", "/home/x/clients/acme/shared"], remotes: ["git.example/x/*"] },
+    {
+      owner: { kind: "Mine" },
+      folders: ["/home/x/work", "/home/x/clients/acme/shared", "/home/x/work/acme-own"],
+      remotes: ["git.example/x/*"]
+    },
     {
       owner: { kind: "Client", name: "acme" },
-      folders: ["/home/x/clients/acme", "/home/x/work/acme-*"],
+      folders: ["/home/x/clients/acme", "/home/x/work/acme-*", "/home/x/work/acme-own*"],
       remotes: ["git.example/x/acme-site"],
       servers: ["acme-files"],
       names: ["Acme"]
@@ -230,6 +311,8 @@ describe("the list of owners", () => {
       assertSome(ofPath("/home/x/clients/acme/notes/a.md"), client)
       assertSome(ofPath("/home/x/clients/acme/shared/a.md"), MineOwner.make({}))
       assertSome(ofPath("/home/x/work/acme-2/a.md"), client)
+      assertSome(ofPath("/home/x/work/acme-own/a.md"), MineOwner.make({}))
+      assertSome(ofPath("/home/x/work/acme-own-site/a.md"), client)
       assertSome(ofPath("/home/x/work/other"), MineOwner.make({}))
       assertSome(ofPath("/home/x/personal/a.md"), PrivateOwner.make({}))
       assertNone(ofPath("/home/x/clients/acme-two"))
