@@ -5,17 +5,24 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import type * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import type { Sha256 } from "@beep/agent-record-model/Common"
+import { EraseEdit } from "@beep/agent-record-model/EraseApi"
 import type { Segment } from "@beep/agent-record-model/Evidence"
 import { ErasedSession, EvidenceSender, Manifest, ObjectKey, Tombstone } from "@beep/agent-record-model/Evidence"
 import type { RunName } from "@beep/agent-record-model/Ingest"
 
+import { namesSession } from "./RefusedSessions.rules.ts"
+import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 import { sessionOf } from "./SessionFile.rules.ts"
 
 /**
@@ -86,6 +93,132 @@ export const selectSession = (input: {
     erased: ErasedSession.make(Struct.assign(input.target, { sender })),
     objects: A.reduce(updates, 0, (count, update) => count + update.blobs.length + (O.isNone(update.retained) ? 1 : 0))
   })
+}
+
+/** The person and machine as the flags and the messages write them. */
+const senderName = ({ person, machine }: EvidenceSender): string => `${person}/${machine}`
+
+/**
+ * The senders, as "person/machine", of the runs that have segments in the store and no manifest yet.
+ *
+ * **Details**
+ *
+ * A run's manifest arrives last. Until then nothing in the store says which session its segments belong to.
+ *
+ * @category filtering
+ */
+export const partlyStored = (keys: Iterable<string>): ReadonlyArray<string> => {
+  const parts = A.filter(A.map(A.fromIterable(keys), Str.split("/")), ([root]) => root === "evidence")
+  const runOf = (key: ReadonlyArray<string>) => A.join(A.take(key, 4), "/")
+  const whole = HashSet.fromIterable(
+    A.map(
+      A.filter(parts, (key) => key[4] === "manifest.json"),
+      runOf
+    )
+  )
+  const partly = A.filter(parts, (key) => key[4] === "segments" && !HashSet.has(whole, runOf(key)))
+  return A.dedupe(A.map(partly, ([, person, machine]) => `${person}/${machine}`))
+}
+
+/**
+ * What the store allows for one session that is to be erased.
+ *
+ * **Details**
+ *
+ * `Ready` has the edits, and the session with its sender. `Several` needs the sender chosen. `Partly` means that no
+ * manifest names the session while a run of one of the `senders` is only partly stored. `Gone` is on the list of
+ * erased sessions and not stored, and `Absent` is neither. `Unscanned` means that the evidence read is not complete.
+ *
+ * @category models
+ */
+export type SessionPlan = Data.TaggedEnum<{
+  readonly Ready: { readonly erased: ErasedSession; readonly edits: A.NonEmptyReadonlyArray<EraseEdit> }
+  readonly Several: { readonly senders: ReadonlyArray<string> }
+  readonly Partly: { readonly senders: ReadonlyArray<string> }
+  readonly Gone: {}
+  readonly Absent: {}
+  readonly Unscanned: {}
+}>
+
+/**
+ * The constructors and the matcher of a session's plan.
+ *
+ * @see {@link planSession} for what makes one
+ * @category constructors
+ */
+export const SessionPlan = Data.taggedEnum<SessionPlan>()
+
+type ScannedObjects = HashMap.HashMap<string, { readonly digest: Sha256 }>
+
+/** The edits of a chosen session, each with the object as it was last scanned. */
+const readyPlan = ({
+  selected,
+  objects
+}: {
+  readonly selected: Result.Result.Success<ReturnType<typeof selectSession>>
+  readonly objects: ScannedObjects
+}): SessionPlan => {
+  const edits = O.all(
+    A.flatMap(selected.updates, ({ manifestKey, retained, blobs }) => [
+      objects.pipe(
+        HashMap.get(manifestKey),
+        O.map(({ digest }) =>
+          EraseEdit.make({
+            key: manifestKey,
+            before: digest,
+            ...O.match(retained, { onNone: () => ({}), onSome: (manifest) => ({ retained: manifest }) })
+          })
+        )
+      ),
+      ...A.map(blobs, (key) =>
+        objects.pipe(
+          HashMap.get(key),
+          O.map(({ digest }) => EraseEdit.make({ key, before: digest }))
+        )
+      )
+    ])
+  )
+  return edits.pipe(
+    O.filter(A.isReadonlyArrayNonEmpty),
+    O.match({
+      onNone: () => SessionPlan.Unscanned(),
+      onSome: (found) => SessionPlan.Ready({ erased: selected.erased, edits: found })
+    })
+  )
+}
+
+/**
+ * Plan the erase of one session from the evidence as it was read.
+ *
+ * **Details**
+ *
+ * A half-stored run comes before `Gone` and `Absent`, since it can hold the session. With a sender in the target only
+ * that sender's runs count.
+ *
+ * @see {@link SessionPlan} for the answers
+ * @category constructors
+ */
+export const planSession = (input: {
+  readonly target: ErasedSession
+  readonly captures: ReadonlyArray<StoredCapture>
+  readonly objects: ScannedObjects
+  readonly listed: Pick<RefusedSessions, "entries">
+}): SessionPlan => {
+  const { target, objects } = input
+  const selected = selectSession(input)
+  if (Result.isSuccess(selected)) return readyPlan({ selected: selected.success, objects })
+  const senders = A.map(selected.failure, senderName)
+  const several = A.isReadonlyArrayNonEmpty(senders)
+  if (several && target.sender === undefined) return SessionPlan.Several({ senders })
+  const wanted = O.map(O.fromUndefinedOr(target.sender), senderName)
+  const partly = objects.pipe(
+    HashMap.keys,
+    partlyStored,
+    A.filter((name) => O.isNone(wanted) || wanted.value === name)
+  )
+  if (A.isReadonlyArrayNonEmpty(partly)) return SessionPlan.Partly({ senders: partly })
+  if (namesSession(input.listed)(target)) return SessionPlan.Gone()
+  return several ? SessionPlan.Several({ senders }) : SessionPlan.Absent()
 }
 
 const prepareSessionErase = (

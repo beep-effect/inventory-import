@@ -58,6 +58,23 @@ export const refusesFile = (list: Pick<RefusedSessions, "entries">): ((file: Har
 }
 
 /**
+ * Tell whether a list names a session, of the sender given or else of anybody.
+ *
+ * @category predicates
+ */
+export const namesSession = (
+  list: Pick<RefusedSessions, "entries">
+): ((session: {
+  readonly harness: Harness
+  readonly sessionId: string
+  readonly sender?: Sender | undefined
+}) => boolean) => {
+  const listed = HashSet.fromIterable(A.flatMap(list.entries, (entry) => [sessionKey(entry), senderKey(entry)]))
+  return ({ sender, ...session }) =>
+    HashSet.has(listed, sender === undefined ? sessionKey(session) : senderKey({ ...session, sender }))
+}
+
+/**
  * Tell whether stored evidence belongs to a refused session of the same sender.
  *
  * **Details**

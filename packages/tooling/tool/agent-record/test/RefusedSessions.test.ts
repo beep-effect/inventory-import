@@ -46,7 +46,7 @@ import { agentsCaptureCommand } from "../src/Agents.command.ts"
 import { readReference } from "../src/OnePassword.task.ts"
 import { refusedCommand } from "../src/Refused.command.ts"
 import type { RefusalChange } from "../src/RefusedSessions.rules.ts"
-import { heldUntil, refusesEvidence, refusesFile, withChange } from "../src/RefusedSessions.rules.ts"
+import { heldUntil, namesSession, refusesEvidence, refusesFile, withChange } from "../src/RefusedSessions.rules.ts"
 import { RefusedSession, RefusedSessions } from "../src/RefusedSessions.schema.ts"
 import { heldRefusals, pullRefusals, writeRefusals } from "../src/RefusedSessions.task.ts"
 import { unheldStore } from "../src/SharedRebuild.task.ts"
@@ -465,6 +465,29 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
           })
         )
       }
+    })
+  )
+
+  it.effect(
+    "names a session by its harness and id, and by its sender only when one is given",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const list = yield* refusedList({ entries: [refusedSession({ sessionId: "gone" })] })
+      const sender = yield* EvidenceSender.decodeEffect({ person: "example", machine: "one" })
+      const another = yield* EvidenceSender.decodeEffect({ person: "example", machine: "two" })
+      const gone = { harness: "ClaudeCode", sessionId: "gone" } as const
+      deepStrictEqual(
+        A.map(
+          [
+            gone,
+            { ...gone, sender },
+            { ...gone, sender: another },
+            { ...gone, harness: "Codex" } as const,
+            { ...gone, sessionId: "stays" }
+          ],
+          namesSession(list)
+        ),
+        [true, true, false, false, false]
+      )
     })
   )
 

@@ -1,0 +1,291 @@
+/**
+ * Plan an erase from the evidence as it is now and journal it on the Worker. Evidence that arrives meanwhile makes it
+ * plan again, and nothing is journaled unless every session of the command can be erased.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import type * as Config from "effect/Config"
+import * as Data from "effect/Data"
+import * as Effect from "effect/Effect"
+import type * as FileSystem from "effect/FileSystem"
+import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
+import type * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
+import * as Digest from "effect/crypto/Digest"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import type * as HttpClient from "effect/http/HttpClient"
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+
+import { Sha256 } from "@beep/agent-record-model/Common"
+import type { EraseEdit, EraseStatus } from "@beep/agent-record-model/EraseApi"
+import { EraseBatch } from "@beep/agent-record-model/EraseApi"
+
+import type { RefusalsStopped } from "./AgentRecordTool.errors.ts"
+import { RebuildStopped } from "./AgentRecordTool.errors.ts"
+import { SessionPlan, partlyStored, planSession } from "./Erase.rules.ts"
+import type { EraseHold } from "./EraseHold.task.ts"
+import { holdFor, liftAfterStop, pauseFor, sayStillHeld } from "./EraseHold.task.ts"
+import type { EraseSnapshot } from "./EraseSnapshot.task.ts"
+import { eraseSnapshot } from "./EraseSnapshot.task.ts"
+import type { EraseJob } from "./EraseWords.rules.ts"
+import { nothingFound, planRefusal, sessionOfJob } from "./EraseWords.rules.ts"
+import { fingerprintEdits } from "./FingerprintErase.task.ts"
+import { heldRefusals } from "./RefusedSessions.task.ts"
+import type { remote } from "./Transfer.task.ts"
+
+type Failure = Config.ConfigError | PlatformError.PlatformError | RebuildStopped | RefusalsStopped
+type Services =
+  | Digest.Digest
+  | SecureRandom.SecureRandom
+  | HttpClient.HttpClient
+  | FileSystem.FileSystem
+  | Path.Path
+  | ChildProcessSpawner.ChildProcessSpawner
+type Client = Effect.Success<ReturnType<typeof remote>>["erase"]
+
+const stop = (reason: string) => RebuildStopped.make({ reason })
+const unauthorized = "Could not authorize erase. Check the dedicated erase credential and its operator binding."
+
+/**
+ * One erase command at work on one store.
+ *
+ * @category models
+ */
+export interface EraseRun {
+  readonly client: Client
+  readonly kept: string
+  readonly reason: string
+  readonly hold: EraseHold
+}
+
+/**
+ * An erase that the Worker has journaled, with the files whose holes its plan passed.
+ *
+ * @category models
+ */
+export interface StartedErase {
+  readonly job: EraseJob
+  readonly operation: Sha256
+  readonly gaps: ReadonlyArray<string>
+}
+
+/**
+ * What one start leaves of a command's jobs.
+ *
+ * **Details**
+ *
+ * `left` are still to start, and `gone` were erased before. Nothing is `started` only when every job was `gone`.
+ *
+ * @category models
+ */
+export interface NextErase {
+  readonly started: O.Option<StartedErase>
+  readonly left: ReadonlyArray<EraseJob>
+  readonly gone: ReadonlyArray<EraseJob>
+}
+
+/** A job whose edits are known. */
+interface PlannedErase {
+  readonly job: EraseJob
+  readonly edits: A.NonEmptyReadonlyArray<EraseEdit>
+  readonly gaps: ReadonlyArray<string>
+}
+
+/** How one attempt to start ended. `Again` asks for a new plan, and `Unconfirmed` cannot say whether a journal exists. */
+type Attempt = Data.TaggedEnum<{
+  readonly Done: { readonly next: NextErase }
+  readonly Again: {}
+  readonly Unconfirmed: {}
+}>
+const Attempt = Data.taggedEnum<Attempt>()
+
+/** The Worker's state, unless it is at work on an erase that is none of these requests. */
+const ownState = ({
+  state,
+  requests
+}: {
+  readonly state: EraseStatus
+  readonly requests: ReadonlyArray<Sha256>
+}): Effect.Effect<EraseStatus, RebuildStopped> =>
+  state.operation === undefined || A.some(requests, (request) => request === state.request)
+    ? Effect.succeed(state)
+    : Effect.fail(stop("Another erase is unfinished. Resume its original command first."))
+
+/**
+ * What the Worker is erasing now. An erase that is none of these requests stops the command.
+ *
+ * @category programs
+ */
+export const eraseState = (input: {
+  readonly client: Client
+  readonly requests: ReadonlyArray<Sha256>
+}): Effect.Effect<EraseStatus, RebuildStopped> =>
+  input.client.status().pipe(
+    Effect.mapError(() => stop(unauthorized)),
+    Effect.flatMap((state) => ownState({ state, requests: input.requests }))
+  )
+
+/** Plan one job, or give nothing when its session was erased before. */
+const planJob = Effect.fnUntraced(function* ({
+  run,
+  snapshot,
+  job
+}: {
+  readonly run: EraseRun
+  readonly snapshot: EraseSnapshot
+  readonly job: EraseJob
+}): Effect.fn.Return<O.Option<PlannedErase>, Failure, Services> {
+  const { fingerprint } = job.target
+  if (fingerprint !== undefined) {
+    const { edits, gaps } = yield* fingerprintEdits({ snapshot, target: fingerprint })
+    if (!A.isReadonlyArrayNonEmpty(edits)) return yield* stop(nothingFound(gaps))
+    return O.some({ job, edits, gaps })
+  }
+  const target = yield* Effect.fromOption(sessionOfJob(job), () => stop("A session target is required."))
+  const copy = yield* heldRefusals(run.hold.url)
+  const listed = O.match(copy, { onNone: () => ({ entries: [] }), onSome: ({ list }) => list })
+  const plan = planSession({ target, captures: snapshot.captures, objects: snapshot.objects, listed })
+  const refusal = planRefusal({ plan, named: job.named })
+  if (O.isSome(refusal)) return yield* stop(refusal.value)
+  if (!SessionPlan.$is("Ready")(plan)) return O.none()
+  // The request stays the one of the flags as typed, so that the same command finds the journal again.
+  const chosen = Struct.assign(job, { target: { erased: plan.erased, fingerprint: undefined } })
+  return O.some({ job: chosen, edits: plan.edits, gaps: [] })
+})
+
+/** What the Worker says after a start that failed, or nothing when it gives no answer. */
+const askAfter = ({ run, batch }: { readonly run: EraseRun; readonly batch: EraseBatch }) =>
+  run.client.status().pipe(
+    Effect.option,
+    Effect.flatMap((answer) =>
+      answer.pipe(
+        O.map((state) => ownState({ state, requests: [batch.request] })),
+        Effect.transposeOption
+      )
+    )
+  )
+
+/** What a conflict means when no erase is journaled: evidence that arrived since the plan, or a plan refused. */
+const afterConflict = (input: {
+  readonly state: EraseStatus
+  readonly batch: EraseBatch
+}): Effect.Effect<Attempt, RebuildStopped> =>
+  input.state.revision === input.batch.revision
+    ? Effect.fail(stop("The Worker refused the plan, although the evidence had not changed. No erase started."))
+    : Effect.succeed(Attempt.Again())
+
+/** Find out whether a start that failed was stored all the same. */
+const afterFailedStart = Effect.fnUntraced(function* (input: {
+  readonly run: EraseRun
+  readonly batch: EraseBatch
+  readonly conflict: boolean
+  readonly next: NextErase
+}): Effect.fn.Return<Attempt, RebuildStopped> {
+  const { run, batch, conflict, next } = input
+  const stored = (state: O.Option<EraseStatus>) => O.exists(state, ({ operation }) => operation === batch.operation)
+  const state = yield* askAfter({ run, batch })
+  if (stored(state)) return Attempt.Done({ next })
+  if (conflict && O.isSome(state)) return yield* afterConflict({ state: state.value, batch })
+  // The Worker may still be at work on the request whose answer was lost.
+  yield* pauseFor(run.hold)
+  const later = yield* askAfter({ run, batch })
+  return stored(later) ? Attempt.Done({ next }) : Attempt.Unconfirmed()
+})
+
+/** Send one planned erase to the Worker's journal. */
+const journal = Effect.fnUntraced(function* (input: {
+  readonly run: EraseRun
+  readonly planned: PlannedErase
+  readonly revision: Sha256
+  readonly rest: Pick<NextErase, "left" | "gone">
+}): Effect.fn.Return<Attempt, Failure, Services> {
+  const { run, revision, rest } = input
+  const { job, edits, gaps } = input.planned
+  const digest = yield* Digest.Digest
+  const nonce = yield* SecureRandom.SecureRandom.use((r) => r.uuidV4())
+  const id = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(nonce))
+  const operation = Sha256.make(id)
+  const { erased } = job.target
+  const batch = EraseBatch.make({ operation, request: job.request, revision, erased, reason: run.reason, edits })
+  const next = { ...rest, started: O.some({ job, operation, gaps }) }
+  const answer = yield* run.client.start({ payload: batch }).pipe(Effect.result)
+  if (Result.isSuccess(answer)) return Attempt.Done({ next })
+  // The Worker checks the credential before anything else, so nothing was stored.
+  if (answer.failure._tag === "Unauthorized") return yield* stop(unauthorized)
+  return yield* afterFailedStart({ run, batch, conflict: answer.failure._tag === "Conflict", next })
+})
+
+interface AttemptInput {
+  readonly run: EraseRun
+  readonly jobs: ReadonlyArray<EraseJob>
+  /** Whether a run that is only partly stored is a reason to plan again. */
+  readonly patient: boolean
+}
+
+/** Read the evidence, plan every job, and journal the first. */
+const attemptStart = Effect.fnUntraced(function* ({
+  run,
+  jobs,
+  patient
+}: AttemptInput): Effect.fn.Return<Attempt, Failure, Services | Scope.Scope> {
+  const { revision } = yield* eraseState({ client: run.client, requests: [] })
+  if (revision === undefined) return yield* stop("The Worker did not supply an evidence revision. No erase started.")
+  const snapshot = yield* eraseSnapshot({ url: run.hold.url, kept: run.kept })
+  const partly = snapshot.objects.pipe(HashMap.keys, partlyStored)
+  if (patient && A.isReadonlyArrayNonEmpty(partly)) return Attempt.Again()
+  const plans = yield* Effect.forEach(
+    jobs,
+    (job) => planJob({ run, snapshot, job }).pipe(Effect.map(Result.fromOption(() => job))),
+    { concurrency: 1 }
+  )
+  const [ready, gone] = A.separate(plans)
+  const left = A.map(ready, ({ job }) => job)
+  if (!A.isReadonlyArrayNonEmpty(ready)) return Attempt.Done({ next: { started: O.none(), left, gone } })
+  // On the list before anything is removed, so that a command killed after this lets no line back in.
+  yield* holdFor({ hold: run.hold, jobs: left, starting: left })
+  return yield* journal({ run, planned: A.headNonEmpty(ready), revision, rest: { left: A.drop(left, 1), gone } })
+})
+
+/** Try to start until it is journaled or the attempts are used up. Nothing when the Worker's state is not known. */
+const tryStart = Effect.fnUntraced(function* (
+  input: AttemptInput & { readonly attempts: number }
+): Effect.fn.Return<O.Option<NextErase>, Failure, Services> {
+  const { run, attempts } = input
+  const last = attempts === 1
+  const attempt = yield* attemptStart({ ...input, patient: input.patient && !last }).pipe(Effect.scoped)
+  if (Attempt.$is("Done")(attempt)) return O.some(attempt.next)
+  if (Attempt.$is("Unconfirmed")(attempt)) return O.none()
+  if (last)
+    return yield* stop(
+      "New evidence arrived each time this erase was planned. Wait until no machine is sending, then run this again. No erase started."
+    )
+  yield* Effect.logWarning("Evidence is still arriving. Planning again shortly.")
+  yield* pauseFor(run.hold)
+  return yield* tryStart({ ...input, attempts: attempts - 1 })
+})
+
+/**
+ * Start the erase of the first job that is still stored.
+ *
+ * **Details**
+ *
+ * Every job is planned each time, and one that cannot be erased stops them all before anything is journaled. A stop
+ * lifts the hold. When the Worker's state is not known the hold stays, since the erase may have started.
+ *
+ * @category programs
+ */
+export const startNext = Effect.fn("agents.startNextErase")(function* (
+  input: AttemptInput
+): Effect.fn.Return<NextErase, Failure, Services> {
+  const { hold } = input.run
+  const next = yield* tryStart({ ...input, attempts: 3 }).pipe(Effect.tapError(() => liftAfterStop(hold)))
+  if (O.isSome(next)) return next.value
+  yield* sayStillHeld(hold)
+  return yield* stop("Could not confirm the erase journal. Rerun the same command to check its state.")
+})

@@ -27,6 +27,7 @@ import { GenerationTable } from "@beep/agent-record-model/RebuildApi"
 
 import type { RefusalsStopped } from "./AgentRecordTool.errors.ts"
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
+import { partlyStored } from "./Erase.rules.ts"
 import { fetchEvidence, keptEvidenceFolder } from "./KeptEvidence.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
 import { heldUntil } from "./RefusedSessions.rules.ts"
@@ -182,6 +183,10 @@ const stageEvidence = Effect.fn("agents.stageEvidence")(function* (input: {
 /**
  * Use the stamped object key for each sender and publish a compare-and-swap generation pointer.
  *
+ * **Details**
+ *
+ * `partly` names the senders of the runs that are only partly stored, which no table shows yet.
+ *
  * @category programs
  */
 export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* <E = never, R = never>(input: {
@@ -198,7 +203,11 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
     readonly unread: (repository: RepositoryName) => number
     readonly publish: (briefing: Briefing) => Effect.Effect<void, RebuildStopped>
   }) => Effect.Effect<void, E, R>
-}): Effect.fn.Return<{ readonly summary: string; readonly generation: string }, Failure | E, Services | R> {
+}): Effect.fn.Return<
+  { readonly summary: string; readonly generation: string; readonly partly: ReadonlyArray<string> },
+  Failure | E,
+  Services | R
+> {
   const { url, kept, build, unheld = Effect.void } = input
   yield* unheld
   const credential = yield* Config.Redacted("AGENT_RECORD_REBUILD")
@@ -262,7 +271,7 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
       Effect.mapError(stopped("Could not confirm publication of the Witness generation. Check the Worker and retry."))
     )
   yield* local.commit
-  return { summary, generation }
+  return { summary, generation, partly: partlyStored(A.map(objects, ({ key }) => key)) }
 })
 
 /** Stop when the store's list says that an erase is at work. */

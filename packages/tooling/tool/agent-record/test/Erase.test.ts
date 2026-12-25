@@ -6,8 +6,9 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertFailure, assertSuccess, assertTrue, strictEqual } from "@effect/vitest/utils"
+import { assertFailure, assertSuccess, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -15,30 +16,28 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
-import * as P from "effect/Predicate"
 import type * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import type * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
-import * as TestConsole from "effect/testing/TestConsole"
-
-import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
 import { ErasedSession, EvidenceSender, Manifest, Segment, Tombstone } from "@beep/agent-record-model/Evidence"
 import { RunName } from "@beep/agent-record-model/Ingest"
-import { UnknownValue } from "@beep/schema/Wire"
+import type { RefusalsStopped, TransferStopped } from "@beep/agent-record/AgentRecordTool"
 
 import { eraseCommand } from "../src/Erase.command.ts"
-import type { SessionEraseChanges } from "../src/Erase.rules.ts"
-import { eraseSession, sessionErasePlan } from "../src/Erase.rules.ts"
+import type { SessionEraseChanges, StoredCapture } from "../src/Erase.rules.ts"
+import { SessionPlan, eraseSession, partlyStored, planSession, sessionErasePlan } from "../src/Erase.rules.ts"
+import { eraseStore, onRoute, plantedRun, turnOf, unavailable } from "./support/EraseStore.fixture.ts"
 import { saidFailure } from "./support/Processes.fixture.ts"
-import { workerScript } from "./support/Worker.fixture.ts"
+import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
 
 const segment = (file: string) => (sha256: string) =>
   Segment.decodeEffect({
@@ -169,6 +168,84 @@ describe("sender-scoped erase transaction", () => {
   )
 })
 
+describe("what the store allows for one session", () => {
+  const north = "2031-01-01T00-00-00-000Z-000001"
+
+  it("names the senders of runs that have segments and no manifest, each once", () => {
+    const partly = partlyStored([
+      `evidence/example/one/${north}/manifest.json`,
+      `evidence/example/one/${north}/segments/a.seg`,
+      "evidence/example/two/later/segments/a.seg",
+      "evidence/example/two/later/segments/b.seg",
+      "evidence/example/two/last/segments/a.seg",
+      "evidence/example/three/receipts-only/receipts.json",
+      "witness/example/four/later/segments/a.seg"
+    ])
+    deepStrictEqual(partly, ["example/two"])
+  })
+
+  it.effect(
+    "tells a session that is stored from one with several senders, half stored, gone or never seen",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const hash = Str.repeat("a", 64)
+      const first = yield* segment("sample.jsonl")(hash)
+      const one = yield* EvidenceSender.decodeEffect({ person: "example", machine: "one" })
+      const two = yield* EvidenceSender.decodeEffect({ person: "example", machine: "two" })
+      const run = RunName.make(north)
+      const manifest = Manifest.make({
+        writer: first.writer,
+        createdAt: first.capturedAt,
+        segments: [first],
+        redactions: []
+      })
+      const listed = yield* refusedList({ entries: [refusedSession({ sessionId: "gone" })] })
+      const scanned = (keys: ReadonlyArray<string>) =>
+        HashMap.fromIterable(A.map(keys, (key) => [key, { digest: first.sha256 }] as const))
+      const stored = [
+        `evidence/example/one/${north}/manifest.json`,
+        `evidence/example/one/${north}/segments/${hash}.seg`
+      ]
+      const half = [...stored, "evidence/example/two/later/segments/b.seg"]
+      const from = { sender: one, run, manifest }
+      const both = [from, { sender: two, run, manifest }]
+      const planned = (input: {
+        readonly id: string
+        readonly sender?: EvidenceSender
+        readonly captures?: ReadonlyArray<StoredCapture>
+        readonly keys?: ReadonlyArray<string>
+      }) => {
+        const { id, sender, captures = [from], keys = stored } = input
+        const session = { harness: "ClaudeCode", sessionId: id } as const
+        const target = ErasedSession.make(sender === undefined ? session : { ...session, sender })
+        return planSession({ target, captures, objects: scanned(keys), listed })
+      }
+
+      const ready = planned({ id: "sample", keys: half })
+      assertTrue(SessionPlan.$is("Ready")(ready))
+      if (SessionPlan.$is("Ready")(ready)) {
+        deepStrictEqual(ready.erased.sender, one)
+        deepStrictEqual(
+          A.map(ready.edits, ({ key }) => key),
+          stored
+        )
+      }
+      deepStrictEqual(planned({ id: "sample", keys: [] }), SessionPlan.Unscanned())
+      const several = SessionPlan.Several({ senders: ["example/one", "example/two"] })
+      deepStrictEqual(planned({ id: "sample", captures: both }), several)
+      const three = yield* EvidenceSender.decodeEffect({ person: "example", machine: "three" })
+      deepStrictEqual(planned({ id: "sample", captures: both, sender: three }), several)
+
+      const partly = SessionPlan.Partly({ senders: ["example/two"] })
+      deepStrictEqual(planned({ id: "gone", keys: half }), partly)
+      deepStrictEqual(planned({ id: "never", keys: half, sender: two }), partly)
+      deepStrictEqual(planned({ id: "gone", keys: half, sender: one }), SessionPlan.Gone())
+      deepStrictEqual(planned({ id: "gone" }), SessionPlan.Gone())
+      deepStrictEqual(planned({ id: "never" }), SessionPlan.Absent())
+      deepStrictEqual(planned({ id: "gone", sender: two }), SessionPlan.Absent())
+    })
+  )
+})
+
 /** Run `bun run beep agents erase …` in process, with `config` as its environment. */
 const runErase = (input: { readonly args: ReadonlyArray<string>; readonly config: R.ReadonlyRecord<string, string> }) =>
   Command.runWith(eraseCommand, { version: "0.0.0" })(input.args).pipe(
@@ -177,6 +254,7 @@ const runErase = (input: { readonly args: ReadonlyArray<string>; readonly config
     Effect.map(saidFailure)
   )
 
+const needsOne = "Give a reason and either --session, once for each session, or --fingerprint."
 const stopped = (reason: string) => ({ tag: "RebuildStopped", reason })
 const fingerprint = Str.repeat("a", 64)
 /** An invented secret, and the hashes of its plain form and of the one a transcript stores, by another program. */
@@ -209,8 +287,12 @@ layer(services)("the erase command", (it) => {
     "refuses flags given wrongly and a session given as a path, and reads its Worker from --worker or the environment",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Needs> {
       const refusals = [
-        [["--reason", "fixture cleanup"], "Give a reason and exactly one of --session or --fingerprint."],
-        [["--session", "sample", "--reason", " "], "Give a reason and exactly one of --session or --fingerprint."],
+        [["--reason", "fixture cleanup"], needsOne],
+        [["--session", "sample", "--reason", " "], needsOne],
+        [
+          ["--session", "sample", "--fingerprint", fingerprint, "--byte-length", "3", "--reason", "fixture cleanup"],
+          needsOne
+        ],
         [
           ["--session", "sample", "--person", "example", "--reason", "fixture cleanup"],
           "Use --person and --machine together for a session erase."
@@ -267,175 +349,100 @@ layer(services)("the erase command", (it) => {
 
   it.effect(
     "journals a chosen sender's session erase, refuses another while it is unfinished, and resumes it to completion",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | PlatformError.PlatformError, Needs> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | CliError.CliError
+      | Config.ConfigError
+      | PlatformError.PlatformError
+      | RefusalsStopped
+      | S.SchemaError
+      | TransferStopped,
+      Needs
+    > {
       const fs = yield* FileSystem.FileSystem
-      const digest = yield* Digest.Digest
-      const home = yield* fs.makeTempDirectoryScoped()
-      const script = yield* workerScript
-      const eraseToken = "synthetic-erase-credential"
-      const rebuildToken = "synthetic-rebuild-credential"
-      const worker = yield* Effect.acquireRelease(
-        Effect.sync(
-          () =>
-            new Miniflare(
-              convertV4MiniflareOptions({
-                modules: [
-                  {
-                    type: "ESModule",
-                    path: "fixture.mjs",
-                    contents: `
-                    import ingest from "./ingest.mjs"
-                    export default {
-                      async fetch(request, env) {
-                        if (request.method === "PUT" && new URL(request.url).pathname === "/rebuild/current" && await env.EVIDENCE.head("fixture/fail-publish")) {
-                          await env.EVIDENCE.delete("fixture/fail-publish")
-                          return new Response(null, {status: 503})
-                        }
-                        return ingest.fetch(request, env)
-                      }
-                    }`
-                  },
-                  { type: "ESModule", path: "ingest.mjs", contents: script }
-                ],
-                compatibilityDate: "2026-11-01",
-                compatibilityFlags: ["nodejs_compat"],
-                r2Buckets: ["EVIDENCE"],
-                bindings: {
-                  AGENT_RECORD_ADMIN: "synthetic-admin",
-                  AGENT_RECORD_ERASE: eraseToken,
-                  AGENT_RECORD_REBUILD: rebuildToken,
-                  AGENT_LOOP: "synthetic-loop",
-                  ERASE_PERSON: "operator",
-                  ERASE_MACHINE: "control"
-                }
-              })
-            )
-        ),
-        (mf) => Effect.promise(() => mf.dispose())
-      )
-      const url = (yield* Effect.promise(() => worker.ready)).origin
-      const bucket = yield* Effect.promise(() => worker.getR2Bucket("EVIDENCE"))
-      const keys = (prefix: string) =>
-        Effect.promise(() => bucket.list({ prefix })).pipe(
-          Effect.map((page) => A.map(page.objects, (entry) => entry.key))
-        )
-      const run = "2031-01-01T00-00-00-000Z-000001"
-      const capturedAt = "2031-01-01T00:00:00Z"
-      const writer = { person: "invented", machine: "untrusted", account: { kind: "Unknown" } }
-      const source = {
-        harness: "ClaudeCode",
-        repository: "example/project",
-        root: "/invented",
-        capture: { kind: "AppendOnly" }
-      }
-      const line = (id: string) =>
-        `{"type":"user","sessionId":"${id}","timestamp":"${capturedAt}","message":{"content":"invented"}}\n`
-      const plant = Effect.fnUntraced(function* (input: {
-        readonly machine: string
-        readonly files: ReadonlyArray<{ readonly file: string; readonly text: string }>
-      }): Effect.fn.Return<void, S.SchemaError> {
-        const where = `evidence/example/${input.machine}/${run}`
-        const segments = yield* Effect.forEach(
-          input.files,
-          (entry) => {
-            const bytes = new TextEncoder().encode(entry.text)
-            return digest.digestHex(Digest.sha256, bytes).pipe(
-              Effect.tap((sha256) => Effect.promise(() => bucket.put(`${where}/segments/${sha256}.seg`, bytes))),
-              Effect.map((sha256) => ({
-                source,
-                writer,
-                capturedAt,
-                file: entry.file,
-                size: bytes.length,
-                sha256,
-                cursor: { kind: "Bytes", from: 0, to: bytes.length }
-              }))
-            )
-          },
-          { concurrency: 1 }
-        )
-        const text = yield* UnknownValue.FromJson.encodeEffect({
-          writer,
-          createdAt: capturedAt,
-          redactions: [],
-          segments
-        })
-        yield* Effect.promise(() => bucket.put(`${where}/manifest.json`, text))
-      })
-      yield* plant({
+      const store = yield* eraseStore()
+      yield* store.setUp
+      yield* store.plant({
         machine: "one",
         files: [
-          { file: "session.jsonl", text: line("session") },
-          { file: "keep.jsonl", text: line("keep") }
+          { file: "session.jsonl", text: turnOf("session") },
+          { file: "keep.jsonl", text: turnOf("keep") }
         ]
       })
-      yield* plant({ machine: "two", files: [{ file: "session.jsonl", text: line("session") }] })
-      const config = {
-        HOME: home,
-        AGENT_RECORD_WORKER: url,
-        AGENT_RECORD_ERASE: eraseToken,
-        AGENT_RECORD_REBUILD: rebuildToken
-      }
-      const chosen = ["--session", "session", "--person", "example", "--machine", "one", "--reason", "fixture cleanup"]
+      yield* store.plant({ machine: "two", files: [{ file: "session.jsonl", text: turnOf("session") }] })
+      const from = (session: string) =>
+        ["--session", session, "--person", "example", "--machine", "one", "--reason", "fixture cleanup"] as const
 
-      const unauthorized = yield* runErase({
-        args: chosen,
-        config: { ...config, AGENT_RECORD_ERASE: "not-the-erase-credential" }
+      const unauthorized = yield* store.erase({
+        args: from("session"),
+        config: { AGENT_RECORD_ERASE: "not-the-erase-credential" }
       })
       assertFailure(
-        unauthorized,
+        unauthorized.value,
         stopped("Could not authorize erase. Check the dedicated erase credential and its operator binding.")
       )
-      const unchecked = yield* runErase({
-        args: ["--fingerprint", fingerprint, "--byte-length", "3", "--reason", "fixture cleanup"],
-        config
+      const unchecked = yield* store.erase({
+        args: ["--fingerprint", fingerprint, "--byte-length", "3", "--reason", "fixture cleanup"]
       })
       assertFailure(
-        unchecked,
+        unchecked.value,
         stopped("Give --checksum. `bun run beep agents fingerprint` prints it with the hash and the length.")
       )
-      const unjournaled = yield* keys("erase/")
+      const unjournaled = yield* store.keys("erase/")
       strictEqual(unjournaled.length, 0)
+      const untouchedList = yield* store.list
+      deepStrictEqual(untouchedList, { ids: [], holds: 0 })
 
-      yield* Effect.promise(() => bucket.put("fixture/fail-publish", "once"))
-      const interrupted = yield* runErase({ args: chosen, config })
+      const interrupted = yield* store.erase({
+        args: from("session"),
+        onTheWay: onRoute({
+          method: "PUT",
+          path: "/rebuild/current",
+          change: ({ request }) => request.pipe(unavailable, Effect.succeed)
+        })
+      })
       assertFailure(
-        interrupted,
+        interrupted.value,
         stopped("Could not confirm publication of the Witness generation. Check the Worker and retry.")
       )
-      const pending = yield* keys("erase/tombstones/")
+      assertTrue(
+        A.some(interrupted.lines, Str.includes("Machines with the list of erased sessions send nothing until "))
+      )
+      const pending = yield* store.keys("erase/tombstones/")
       strictEqual(pending.length, 1)
+      const held = yield* store.list
+      deepStrictEqual(held, { ids: ["session"], holds: 1 })
 
-      const another = yield* runErase({
-        args: ["--session", "keep", "--person", "example", "--machine", "one", "--reason", "fixture cleanup"],
-        config
-      })
-      assertFailure(another, stopped("Another erase is unfinished. Resume its original command first."))
+      const another = yield* store.erase({ args: from("keep") })
+      assertFailure(another.value, stopped("Another erase is unfinished. Resume its original command first."))
 
       // A run that was killed leaves its folder in the kept evidence. The erase names it and leaves it alone.
-      const kept = `${home}/.cache/agent-record/evidence/${Str.replaceAll(":", "_")(new URL(url).host)}`
-      const abandoned = `${kept}/.run-abandoned`
+      const abandoned = `${store.kept}/.run-abandoned`
       yield* fs.makeDirectory(abandoned, { recursive: true })
-      const resumed = yield* runErase({ args: chosen, config })
-      assertSuccess(resumed, undefined)
-      const printed = yield* TestConsole.logLines
-      const said = A.findLast(printed, (line) => P.isString(line) && Str.startsWith("Erase complete. Tombstone ")(line))
-      const text = yield* said.pipe(O.filter(P.isString), Effect.fromOption, Effect.orDie)
+      const resumed = yield* store.erase({ args: from("session") })
+      assertSuccess(resumed.value, undefined)
+      const said = yield* A.last(resumed.lines).pipe(Effect.fromOption, Effect.orDie)
+      assertTrue(Str.startsWith("Erase complete. Tombstone ")(said))
       assertTrue(
         Str.endsWith(
-          " Each capturing machine still keeps what it sent under `sent/` in its data folder, and nothing removes that " +
-            "copy: a rebuild with `--data` over that folder reads it again." +
-            ` Other runs' folders are still in ${kept} and may hold copies of what was erased: .run-abandoned. ` +
+          " Their next lines are left out on each machine where `bun run beep agents refused` was run for this store." +
+            " Each capturing machine still keeps what it sent under `sent/` in its data folder, and nothing removes " +
+            "that copy: a rebuild with `--data` over that folder reads it again. The machine that builds the " +
+            "briefings keeps a copy of the evidence under `tables` in its data folder until `bun run beep agents " +
+            "build-briefings` runs again." +
+            ` Other runs' folders are still in ${store.kept} and may hold copies of what was erased: .run-abandoned. ` +
             "Delete each one by hand once no run is working in it."
-        )(text)
+        )(said)
       )
+      const lifted = yield* store.list
+      deepStrictEqual(lifted, { ids: ["session"], holds: 0 })
       const untouched = yield* fs.exists(abandoned)
       assertTrue(untouched)
-      const removed = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(line("session")))
-      const remaining = yield* keys("evidence/")
-      assertTrue(!A.contains(remaining, `evidence/example/one/${run}/segments/${removed}.seg`))
-      assertTrue(A.contains(remaining, `evidence/example/two/${run}/segments/${removed}.seg`))
-      const proof = yield* keys("erase/tombstones/")
+      const removed = yield* store.hashOf(turnOf("session"))
+      const remaining = yield* store.keys("evidence/")
+      assertTrue(!A.contains(remaining, `evidence/example/one/${plantedRun}/segments/${removed}.seg`))
+      assertTrue(A.contains(remaining, `evidence/example/two/${plantedRun}/segments/${removed}.seg`))
+      const proof = yield* store.keys("erase/tombstones/")
       strictEqual(proof.length, 1)
     }),
     120_000
