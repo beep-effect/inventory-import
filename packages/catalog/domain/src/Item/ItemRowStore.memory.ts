@@ -8,7 +8,8 @@
  * **Details**
  *
  * Its own rows feed the Items page. When the catalog twin is present, it also receives fresh edits so its
- * take-back sees the changed revisions. Two things `ItemPages` here does
+ * take-back sees the changed revisions, and the rows themselves so its confirm keeps an edit of an item it has not
+ * written yet. Two things `ItemPages` here does
  * not imitate, and a test of them belongs on D1: the search's forgiveness of one wrong letter and its ranking, and
  * the creator's name, which the D1 adapter reads from the member record (here the creator is named by their member
  * id).
@@ -476,7 +477,7 @@ export const ItemRowStoreMemory: Layer.Layer<ItemRowStore, never, ItemRowsMemory
       2,
       Effect.fnUntraced(function* (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.fn.Return<void> {
         yield* onlyOfOrganization(self, organizationId)
-        const edits = yield* Ref.modify(ref, (state) => {
+        const { edits, rows, wrote } = yield* Ref.modify(ref, (state) => {
           let fresh: ReadonlyArray<ItemRowWrite.Edited> = []
           const next = A.reduce(self, state, (before, change) => {
             const after = writeOnce(before, change)
@@ -489,9 +490,9 @@ export const ItemRowStoreMemory: Layer.Layer<ItemRowStore, never, ItemRowsMemory
               fresh = A.append(fresh, change)
             return after
           })
-          return Tuple.make(fresh, next)
+          return Tuple.make({ edits: fresh, rows: next, wrote: next !== state }, next)
         })
-        if (O.isSome(legacy) && A.isReadonlyArrayNonEmpty(edits)) yield* legacy.value.mirror(edits)
+        if (O.isSome(legacy) && wrote) yield* legacy.value.mirror({ rows, edits })
       }, Effect.uninterruptible)
     )
     const versions: ItemRowStoreShape["versions"] = dual(

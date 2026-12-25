@@ -6,9 +6,13 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
 import { changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
@@ -16,10 +20,12 @@ import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.v
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
 import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
+import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Activity } from "@inventory/kernel/Activity"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import type { ImportLine } from "@inventory/kernel/ImportLine"
 
 import type { CatalogState } from "../Catalog.memory.ts"
 import {
@@ -41,6 +47,8 @@ import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
 import { LineKept } from "../Import/values/LineKept.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import { TookBack } from "../Import/values/TookBack.value.ts"
+import type { ItemRowsState } from "../Item/ItemRowStore.memory.ts"
+import { itemKeyOf } from "../Item/ItemText.schema.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { inForce, mapDraft, readNow, sameDraft } from "./memoryState.ts"
 
@@ -60,6 +68,56 @@ const trailAfter = (press: {
   readonly line: LineKept
   readonly said: Activity
 }): ReadonlyArray<Activity> => (LineKept.is.WithTheWrite(press.line) ? A.append(press.trail, press.said) : press.trail)
+
+const byWhen = Order.mapInput(DateTime.Order, (line: ImportLine) => line.createdAt)
+
+// An item the model created can be edited before the confirm writes it: the edit then found no item here to change.
+// So an item just written whose row in the model is past its first revision takes that row's values and revision,
+// with who edited it last and when, as `keepEdits` does in D1's batch.
+const withEditKept: {
+  (model: ItemRowsState): (entry: MemItem) => MemItem
+  (entry: MemItem, model: ItemRowsState): MemItem
+} = dual(2, (entry: MemItem, model: ItemRowsState): MemItem => {
+  const sku = skuKey(entry.item)
+  const at = itemKeyOf({ organizationId: entry.organizationId, sku })
+  const lastEdit = (since: DateTime.Utc): O.Option<ImportLine> =>
+    model.editLines.pipe(
+      HashMap.values,
+      A.fromIterable,
+      A.filter(
+        (line) =>
+          line.organizationId === entry.organizationId &&
+          O.exists(line.fact, (fact) => ActivityFact.guards.ItemEdited(fact) && skuKey(fact) === sku) &&
+          DateTime.isGreaterThanOrEqualTo(line.createdAt, since)
+      ),
+      A.sort(byWhen),
+      A.last
+    )
+  return O.all({ row: HashMap.get(model.rows, at), standing: HashMap.get(model.standing, at) }).pipe(
+    O.filter(({ row, standing }) => row.importId === entry.importId && standing.revision > 1),
+    O.flatMap(({ row, standing }) =>
+      O.all({
+        fields: ItemFields.FromJson.decodeOption(row.fields),
+        line: lastEdit(standing.createdAt),
+        aisle: O.some(row.aisle),
+        revision: O.some(standing.revision)
+      })
+    ),
+    O.match({
+      onNone: () => entry,
+      onSome: ({ fields, line, aisle, revision }) =>
+        Struct.assign(entry, {
+          item: StoredItem.make(
+            Struct.assign(withFields(entry.item, fields), {
+              aisleLabel: O.liftPredicate(aisle, Str.isNonEmpty),
+              revision
+            })
+          ),
+          updated: O.some(MemUpdate.make({ by: line.actorName, at: line.createdAt }))
+        })
+    })
+  )
+})
 
 // -- The confirm, as one step -----------------------------------------------------------------------------------
 
@@ -208,7 +266,7 @@ export const commitStep: {
   const ownedKey = (entry: MemItem): string => skuKey(entry.item)
 
   // New items: a code the organization already has is left as it is.
-  const created = A.reduce(A.zip(ready, write.itemIds), state.items, (items, [row, id]) =>
+  const added = A.reduce(A.zip(ready, write.itemIds), state.items, (items, [row, id]) =>
     A.some(items, (entry) => entry.organizationId === org && ownedKey(entry) === skuKey(row.item))
       ? items
       : A.append(
@@ -229,6 +287,9 @@ export const commitStep: {
             updated: O.none()
           })
         )
+  )
+  const created = A.map(added, (entry) =>
+    entry.organizationId === org && entry.confirm === write.confirm ? withEditKept(entry, state.model) : entry
   )
   // The copies first, one per item, then the replaces.
   const copies = A.reduce(replacing, state.replaced, (replaced, row) =>
