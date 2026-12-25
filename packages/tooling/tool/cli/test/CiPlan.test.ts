@@ -644,6 +644,7 @@ describe("the plan of a run", () => {
       "journeys-third",
       "prove",
       "verify",
+      "verify-access",
       "verify-others",
       "fold",
       "fold-second",
@@ -885,7 +886,10 @@ describe("the jobs of the workflow", () => {
           "journeys-third"
         ]
       ],
-      ["model", ["prove", "verify", "verify-others", "fold", "fold-second", "mutants", "mutants-catalog"]],
+      [
+        "model",
+        ["prove", "verify", "verify-access", "verify-others", "fold", "fold-second", "mutants", "mutants-catalog"]
+      ],
       ["reason", ["reason"]]
     ])
   })
@@ -914,6 +918,7 @@ describe("the jobs of the workflow", () => {
       ["slow-app-fourth"]
     ])
     expect(A.map(rowsOf({ plan: all, job: "model" }), (row) => row.partitions)).toEqual([
+      ["verify-access"],
       ["verify-others", "prove"],
       ["verify"],
       ["fold"],
@@ -933,8 +938,8 @@ describe("the jobs of the workflow", () => {
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))
-    // Thirty-five runners for forty-one partitions.
-    expect(runners).toHaveLength(35)
+    // Thirty-six runners for forty-two partitions.
+    expect(runners).toHaveLength(36)
   })
 
   it("keeps a lone partition's name, timeout and artifact, and names, adds and joins a packed row's", () => {
@@ -983,6 +988,7 @@ describe("the jobs of the workflow", () => {
     // The search of the catalog's model runs alone, even under a ceiling with room for every check of the models.
     const model = matrixFor({ plan: all, table: partitions, job: "model", ceiling: 1034 })
     expect(A.map(model, (row) => row.partitions)).toEqual([
+      ["verify-access"],
       ["verify-others", "prove"],
       ["verify"],
       ["fold"],

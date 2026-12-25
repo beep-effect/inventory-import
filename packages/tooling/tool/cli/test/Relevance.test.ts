@@ -312,6 +312,7 @@ describe("what a job is to a change", () => {
       ["Check, test and build (drivers)", "rest-app-companions", O.some("turbo-runs-rest-drivers")],
       ["Check, test and build (heaviest modeling)", "rest-drivers", O.some("turbo-runs-rest-modeling-heavy")],
       ["The search of the model", "verify-others", O.some("turbo-runs-verify")],
+      ["The search of the model", "verify-access", O.some("turbo-runs-verify")],
       ["A sample of the models' mutants", "mutants-catalog", O.some("turbo-runs-mutants")]
     ]
     for (const [name, child, artifact] of cases) {
