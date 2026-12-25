@@ -1291,6 +1291,35 @@ describe("a press the model refuses as behind the import, while the stored rows 
   })
 })
 
+// The model takes the confirm, and the stored rows learn its change before today's tables hold the write: the draft is
+// one change on, and still open.
+describe("an import whose confirm the model is still writing", () => {
+  layer(App, { buildPerTest: true })("read while its stored change moves", (it) => {
+    it.effect(
+      "is answered as being written, never as open for review again",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof stage>>
+        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>,
+        Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
+      > {
+        const memory = yield* CatalogMemoryRef
+        // The change lands after the read took the draft, and before it looks at the draft again.
+        const heldConfirm: ImportCommandsShape["heldConfirm"] = ({ importId }) =>
+          Effect.as(
+            decidedInModel({ memory, id: importId, row: "row-2", decision: RowDecision.fromFlags({ out: true }) }),
+            ConfirmHeld.cases.Writing.make({})
+          )
+        const model = ImportCommands.of(Struct.assign(takingEveryPress, { heldConfirm }))
+        const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, model))
+        const staged = yield* stage(tableOf({ fileName: "being-written.csv", lines: fiveLines })).pipe(as(marcus))
+        const read = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
+        expect([read.change, read.status, O.isNone(read.result)]).toEqual([staged.change + 1, "Imported", true])
+      })
+    )
+  })
+})
+
 // The request that pressed Import can lose the model's answer, or its own write. Whether the press was taken is then
 // asked, so "nothing was written" is said only where it is true.
 // decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person

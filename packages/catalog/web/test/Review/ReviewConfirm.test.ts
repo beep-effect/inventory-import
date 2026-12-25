@@ -494,6 +494,8 @@ describe("the review's confirm", () => {
       const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
         Effect.zipWith(member.ImportReview(...args), Ref.get(named), (read, press) => Struct.assign(read, { press }))
       const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      // The page takes up the first view before it is replaced, or a read of the view is out already at the press.
+      yield* settle
       t.registry.set(importViewOf(id), t.atRevision({ change: 7, revision: 10 }))
       t.registry.mount(importReviewOf(id))
       const readNow = AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
@@ -501,6 +503,7 @@ describe("the review's confirm", () => {
       )
       yield* readNow
       yield* settle
+      expect(t.gets.length).toBe(0)
       t.press()
       yield* settle
       const first = yield* Effect.fromOption(A.head(t.confirms))
@@ -528,6 +531,29 @@ describe("the review's confirm", () => {
       yield* settle
       const second = yield* Effect.fromOption(A.last(t.confirms))
       expect([t.confirms.length, second.payload.seen]).toEqual([2, 8])
+    })
+  )
+
+  it.effect(
+    "refused because the import moved on, waits for a slow read taken anew and asks for no other behind it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const t = yield* world(importNo(86))
+      t.press()
+      yield* settle
+      const asked = t.gets.length
+      const first = yield* Effect.fromOption(A.head(t.confirms))
+      yield* Deferred.fail(
+        first.answer,
+        DraftMoved.make({ detail: ReviewFailure.cases.MovedConfirm.make({}), change: 1, revision: 10 })
+      )
+      yield* settle
+      yield* TestClock.adjust("2 seconds")
+      yield* settle
+      expect([t.gets.length, t.confirming()]).toEqual([asked + 1, true])
+      const slow = yield* Effect.fromOption(A.last(t.gets))
+      yield* Deferred.succeed(slow, t.atRevision({ change: 1, revision: 10 }))
+      yield* settle
+      expect([t.gets.length, t.confirming()]).toEqual([asked + 1, false])
     })
   )
 

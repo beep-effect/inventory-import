@@ -1082,15 +1082,23 @@ export const importsEndpoints = Effect.gen(function* () {
     params
   }: GetImport): Effect.fn.Return<ImportView, ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
-    const found = yield* find(actor, params.id)
     // A confirm or a take-back cut off between the model and D1 is finished first, so the Result step reads it finished.
-    const written = yield* confirmFinished(actor, found)
-    const draft = yield* finishedIfCutOff(actor, written)
+    // One the model is still writing is answered as imported, never as open for review again.
+    const finished = Effect.fnUntraced(function* (
+      stored: Draft
+    ): Effect.fn.Return<Draft, ImportNotFound | StorageUnavailable> {
+      const written = yield* confirmFinished(actor, stored)
+      return yield* finishedIfCutOff(actor, written)
+    })
+    const found = yield* find(actor, params.id)
+    const draft = yield* finished(found)
     const view = yield* viewOf(actor, draft)
     // The draft, its choices and its decisions are separate reads: a decision, a match or a reopen can land between
     // them. Read once more then, so the view does not mix the import before it with the import after it.
     const after = yield* find(actor, draft.id)
-    return ImportPlace.same(after, draft) ? view : yield* viewOf(actor, after)
+    if (ImportPlace.same(after, draft)) return view
+    const again = yield* finished(after)
+    return yield* viewOf(actor, again)
   })
 
   const readSparseView = Effect.fn("imports.get")(function* ({

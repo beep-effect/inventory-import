@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
@@ -180,6 +181,8 @@ export const confirmOnScreenOf = perKey((id: ImportId) =>
 interface Refused {
   readonly registry: AtomRegistry.AtomRegistry
   readonly id: ImportId
+  /** Just before the reads taken anew for it left: a read that left after this moment is one of them, or a later one. */
+  readonly since: DateTime.Utc
   readonly until: ImportPlace
   readonly reason: string
 }
@@ -219,12 +222,11 @@ const release = (refused: Refused): void => {
  * the reads did. The server still refuses a press on the picture it refused before.
  */
 const followHeld = Effect.fnUntraced(function* (refused: Refused): Effect.fn.Return<void> {
-  const { registry, id } = refused
-  const refusedAt = apiNow(registry)
+  const { registry, id, since } = refused
   const askedAgain = Effect.sync(() => {
     if (!stillHeld(refused) || newerHeld(refused)) return false
     // A read that left after the refusal is not asked behind: its answer is still to come.
-    importViewOf(id).askAgain(registry, O.some(refusedAt))
+    importViewOf(id).askAgain(registry, O.some(since))
     askReviewAgain(refused)
     return true
   })
@@ -247,6 +249,7 @@ const heldBackBy = (input: {
   readonly error: DraftMoved
 }): void => {
   const { registry, id, pressedOn, error } = input
+  const since = DateTime.subtract(apiNow(registry), { milliseconds: 1 })
   importViewOf(id).askAgain(registry, O.none())
   if (registry.getNodes().has(importReviewOf(id))) registry.refresh(importReviewOf(id))
   const until = ImportPlace.make({ change: error.change, revision: error.revision })
@@ -257,7 +260,7 @@ const heldBackBy = (input: {
   registry.update(holdOf(id), (now) =>
     ConfirmHold.make(Struct.assign(now, { out: false, heldUntil: until, heldBack: O.some(heldBack) }))
   )
-  if (newer) catalogRuntime().runFork(followHeld({ registry, id, until, reason: error.reason }))
+  if (newer) catalogRuntime().runFork(followHeld({ registry, id, since, until, reason: error.reason }))
 }
 
 /**
