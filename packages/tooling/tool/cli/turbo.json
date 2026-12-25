@@ -163,6 +163,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -239,6 +240,7 @@
         "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/.fallowrc.jsonc",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,vue,svelte,astro,mdx}",
         "$TURBO_ROOT$/**/package.json",
@@ -281,6 +283,7 @@
         "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -394,6 +397,7 @@
         "!$TURBO_ROOT$/**/{dist,dist-ssr,.cloudflare,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,.mutants,__pycache__,.idea}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/.claude/settings.local.json",
+        "!$TURBO_ROOT$/packages/infra/env/op.env.local.*",
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
@@ -412,6 +416,7 @@
         "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/.oxlintrc.cycles.jsonc",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,vue,svelte,astro}",
         "$TURBO_ROOT$/**/tsconfig*.{json,jsonc}",
@@ -441,6 +446,7 @@
         "!$TURBO_ROOT$/packages/{catalog/domain,patches}/.mutants/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/.claude/settings.local.json",
+        "!$TURBO_ROOT$/packages/infra/env/op.env.local.*",
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
@@ -542,6 +548,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -591,6 +598,7 @@
         },
         "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/turbo.json",
@@ -644,6 +652,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -669,6 +678,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -707,6 +717,7 @@
       "inputs": [
         "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "!$TURBO_ROOT$/scratchpad/**/node_modules/**",
         "$TURBO_ROOT$/.fallowrc.jsonc",
         "$TURBO_ROOT$/**/tsconfig.json",
@@ -751,6 +762,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -776,6 +788,7 @@
         "!$TURBO_ROOT$/**/{dist,dist-ssr,.cloudflare,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,.mutants,__pycache__,.idea}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/.claude/settings.local.json",
+        "!$TURBO_ROOT$/packages/infra/env/op.env.local.*",
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
@@ -798,6 +811,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -870,6 +884,7 @@
         "!$TURBO_ROOT$/**/{dist,dist-ssr,.cloudflare,.wrangler,.alchemy,.turbo,.scratch,.taste-skill,.session,.mutants,__pycache__,.idea}/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/.claude/settings.local.json",
+        "!$TURBO_ROOT$/packages/infra/env/op.env.local.*",
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
@@ -1000,6 +1015,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1056,6 +1072,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1159,6 +1176,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1184,6 +1202,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1216,6 +1235,7 @@
         "!$TURBO_ROOT$/packages/**/{dist,.alchemy,.turbo}/**",
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/.claude/settings.local.json",
         "!$TURBO_ROOT$/{.agents,.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
         "src/**",
         "$TURBO_ROOT$/package.json",
@@ -1234,6 +1254,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1440,6 +1461,7 @@
         "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "$TURBO_ROOT$/packages/foundation/**/vendor.json",
@@ -1482,6 +1504,7 @@
         "!$TURBO_ROOT$/.fallow/**",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts}",
         "$TURBO_ROOT$/**/package.json",
         "$TURBO_ROOT$/**/tsconfig*.json",
@@ -1529,6 +1552,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1554,6 +1578,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1599,7 +1624,8 @@
         // type can come from it: only what a test or a type check writes there is left out, and what a build, a local
         // stack or a person's own secrets leave beside an app. `.dev.vars.example` is in git, and stays.
         "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.vite,.vitest-cache,.tmp}/**",
-        "!$TURBO_ROOT$/apps/*/{dist,.scratch,.alchemy}/**",
+        "!$TURBO_ROOT$/apps/*/{dist,.scratch,.alchemy,.wrangler}/**",
+        "!$TURBO_ROOT$/packages/infra/env/op.env.local*",
         "!$TURBO_ROOT$/packages/infra/.alchemy/**",
         "!$TURBO_ROOT$/apps/*/.dev.vars",
         "!$TURBO_ROOT$/apps/*/.dev.vars.[!e]*",
@@ -1625,6 +1651,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1650,6 +1677,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1723,6 +1751,7 @@
         "!$TURBO_ROOT$/packages/{catalog/domain,patches}/.mutants/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "!$TURBO_ROOT$/.claude/settings.local.json",
+        "!$TURBO_ROOT$/packages/infra/env/op.env.local.*",
         "!$TURBO_ROOT$/scratchpad/**/.state/**",
         "!$TURBO_ROOT$/**/*.{log,local,pyc}",
         "!$TURBO_ROOT$/**/{.dev.vars,.dev.pid,.env,.DS_Store,worker-configuration.d.ts}",
@@ -1744,6 +1773,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1769,6 +1799,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1830,6 +1861,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1855,6 +1887,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1880,6 +1913,7 @@
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         // Every ignore file: the law reads the files git would commit.
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
         "!$TURBO_ROOT$/**/node_modules/**",
@@ -1917,6 +1951,7 @@
         "!$TURBO_ROOT$/.fallow/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/doc-examples/**/*.ts",
         "$TURBO_ROOT$/**/.gitignore",
+        "!$TURBO_ROOT$/**/{.idea,.scratch}/**",
         "!$TURBO_ROOT$/scratchpad/**/node_modules/**",
         "!$TURBO_ROOT$/.claude/worktrees/**",
         "$TURBO_ROOT$/scratchpad/**/*.{ts,tsx,mts,cts}",

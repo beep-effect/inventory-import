@@ -82,8 +82,20 @@ const leftBehind: Tree = {
   "apps/inventory/.alchemy/local/worker.js": "old\n",
   "apps/inventory/.alchemy/state.json": "{}\n",
   "apps/inventory/.scratch/bundle/client.json": "{}\n",
+  "apps/inventory/.wrangler/deploy/config.json": "{}\n",
+  "apps/inventory/.wrangler/state/rows.sqlite": "old\n",
   "apps/inventory/.dev.vars": "KEY=old\n",
   "apps/inventory/.dev.vars.backup": "KEY=old\n",
+  "packages/infra/env/op.env.local": "KEY=old\n",
+  "packages/infra/env/op.env.local.backup": "KEY=old\n",
+  ".scratch/copy/packages/kernel/src/Kernel.ts": "export const old = 1\n",
+  ".scratch/copy/packages/kernel/package.json": "{}\n",
+  ".scratch/copy/packages/kernel/tsconfig.json": "{}\n",
+  ".scratch/copy/packages/kernel/vendor.json": "{}\n",
+  ".scratch/copy/.gitignore": "dist\n",
+  ".idea/.gitignore": "workspace.xml\n",
+  ".idea/workspace.xml": "<project />\n",
+  ".claude/settings.local.json": "{}\n",
   "scratchpad/experiments/probe/.state/result.json": "{}\n",
   ".agents/traits/traits.sqlite": "old\n",
   ".agents/traits/traits.sqlite-wal": "old\n",
@@ -199,6 +211,10 @@ const checkout = Layer.effect(
           ".cloudflare/",
           ".scratch/",
           ".state/",
+          ".idea",
+          ".wrangler",
+          ".claude/settings.local.json",
+          "op.env.local*",
           ".fallow/",
           "traits.sqlite*",
           ".dev.vars*",
@@ -209,7 +225,10 @@ const checkout = Layer.effect(
         ],
         "\n"
       ),
+      "packages/kernel/.gitignore": "coverage\n",
       "packages/kernel/src/Kernel.ts": "export const kernel = 1\n",
+      "packages/infra/env/op.env": "KEY=\n",
+      ".claude/settings.json": "{}\n",
       ".scratch/written.txt": "export const written = 1\n",
       "packages/access/domain/src/Access.ts": "export const access = 1\n",
       "packages/kernel/node_modules/library/index.d.ts": "export declare const library: number\n",
@@ -321,6 +340,24 @@ layer(checkout, { timeout: "120 seconds" })("a law's hash in two checkouts of on
       written: { ".scratch/written.txt": "export const written = 2\n" },
       moves: [...typed, ...A.map(["boundaries", "discarded-nested-effect", "model-inputs"], law)],
       keeps: [law("utf8-byte-size"), law("imports"), "@inventory/docs#build", "@inventory/access-domain#mutants"]
+    },
+    {
+      change: "a package's own list of the files git ignores",
+      written: { "packages/kernel/.gitignore": "build\n" },
+      moves: A.map(["shared-laws", "clones", "cycles", "fallow-projects", "record-counts", "tags"], law),
+      keeps: [law("boundaries"), law("promises")]
+    },
+    {
+      change: "the shared settings of an agent, which git holds",
+      written: { ".claude/settings.json": json({ hooks: {} }) },
+      moves: A.map(["ontology-terms", "conflict-markers", "decision-pointers", "format", "keys", "scripts"], law),
+      keeps: [law("boundaries"), law("promises")]
+    },
+    {
+      change: "the names of the secrets, which git holds",
+      written: { "packages/infra/env/op.env": "OTHER=\n" },
+      moves: A.map(["conflict-markers", "decision-pointers", "format", "keys", "schema-operations", "scripts"], law),
+      keeps: [law("boundaries"), law("promises")]
     },
     {
       change: "the example of an app's variables, which git holds",
