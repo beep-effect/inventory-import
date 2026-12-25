@@ -338,7 +338,10 @@ export interface RepoShape {
   readonly json: <Sch extends S.Constraint>(
     schema: Sch
   ) => (path: string) => Effect.Effect<Sch["Type"], RepoError, Sch["DecodingServices"]>
-  /** A folder's entries, in the order the file system gives them. A folder that does not exist has none. */
+  /**
+   * A folder's entries, in the order the file system gives them. A folder that does not exist has none, and a file
+   * another process removes meanwhile is none of them.
+   */
   readonly entries: (dir: string) => Effect.Effect<ReadonlyArray<Entry>, RepoError>
   /** Every path under a folder, files and folders, each from that folder. A folder that does not exist has none. */
   readonly tree: (dir: string) => Effect.Effect<ReadonlyArray<string>, RepoError>
@@ -493,18 +496,33 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
           dir: string
         ): Effect.fn.Return<ReadonlyArray<Entry>, RepoError> {
           if (!(yield* exists(dir))) return A.empty<Entry>()
-          const names = yield* fs.readDirectory(dir).pipe(RepoError.mapReadError({ path: dir, root: displayRoot }))
-          return yield* Effect.forEach(
+          const names = yield* fs.readDirectory(dir).pipe(
+            // The folder went after it was asked for.
+            Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(A.empty<string>())),
+            RepoError.mapReadError({ path: dir, root: displayRoot })
+          )
+          const found = yield* Effect.forEach(
             names,
             (name) => {
               const full = path.join(dir, name)
               return fs.stat(full).pipe(
-                RepoError.mapReadError({ path: full, root: displayRoot }),
-                Effect.map((info) => Entry.make({ name, path: full, directory: FileType.is.Directory(info.type) }))
+                Effect.map((info) =>
+                  O.some(Entry.make({ name, path: full, directory: FileType.is.Directory(info.type) }))
+                ),
+                // Another process removed the file after its folder was listed, so it is no entry. A link whose target
+                // is missing is still there, and stays a failure.
+                Effect.catchReason("PlatformError", "NotFound", (_reason, error) =>
+                  fs.readLink(full).pipe(
+                    Effect.option,
+                    Effect.flatMap((target) => (O.isSome(target) ? Effect.fail(error) : Effect.succeedNone))
+                  )
+                ),
+                RepoError.mapReadError({ path: full, root: displayRoot })
               )
             },
             { concurrency: 1 }
           )
+          return A.getSomes(found)
         })
         const files: RepoShape["files"] = Effect.fn("Repo.files")(function* (
           dir: string

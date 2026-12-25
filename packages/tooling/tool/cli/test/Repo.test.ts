@@ -4,11 +4,15 @@
  * @packageDocumentation
  */
 
+import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
+import * as Layer from "effect/Layer"
 import * as R from "effect/Record"
+import * as Digest from "effect/crypto/Digest"
 
 import { Repo, toolDisplay } from "../src/Repo.service.ts"
 import { inTree } from "./support/tree.ts"
@@ -126,6 +130,51 @@ describe("whether a path exists", () => {
         expect(error.message).toContain("./locked/inner.txt could not be checked for:")
         expect(error.message).not.toContain(repo.root)
         expect(error.message).toContain("PermissionDenied")
+      })
+    )
+  )
+})
+
+describe("a folder's entries", () => {
+  // The folder is listed first and each name read after, so another process can remove a file or a folder in between.
+  it.effect("leaves out a file and a folder removed while they are read, and keeps the rest", () =>
+    inTree(
+      { "made/gone.txt": "old", "made/kept.txt": "kept", "made/old/gone.txt": "old" },
+      Effect.gen(function* () {
+        const real = yield* FileSystem.FileSystem
+        const { root, join } = yield* Repo
+        const gone = join(root, "made/gone.txt")
+        const old = join(root, "made/old")
+        const racing = FileSystem.make({
+          ...real,
+          // The file goes once its folder is listed, and the folder once it is known to be there.
+          readDirectory: (folder, options) =>
+            folder === old
+              ? Effect.andThen(real.remove(old, { recursive: true }), real.readDirectory(old, options))
+              : Effect.tap(real.readDirectory(folder, options), () => real.remove(gone, { force: true }))
+        })
+        const built = yield* Layer.build(
+          Repo.layer({ cwd: root }).pipe(
+            Layer.provide(Digest.layerWebCrypto),
+            Layer.provide(Layer.succeed(FileSystem.FileSystem, racing)),
+            Layer.provide(NodeServices.layer)
+          )
+        )
+        const found = yield* Context.get(built, Repo).files(join(root, "made"))
+        expect(found).toEqual([join(root, "made/kept.txt")])
+      })
+    )
+  )
+
+  it.effect("fails, naming the link, on one whose target is missing: it is there, and what it is cannot be said", () =>
+    inTree(
+      { "docs/note.txt": "here" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const fs = yield* FileSystem.FileSystem
+        yield* fs.symlink(repo.join(repo.root, "docs/none.txt"), repo.join(repo.root, "docs/link.txt"))
+        const error = yield* repo.entries(repo.join(repo.root, "docs")).pipe(Effect.flip)
+        expect(error.path).toBe("./docs/link.txt")
       })
     )
   )

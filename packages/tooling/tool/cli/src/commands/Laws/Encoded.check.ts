@@ -370,8 +370,9 @@ export const encodedTests = Effect.fn("Encoded.encodedTests")(function* (
         onSome: (text) => formattedAs({ file: target, text }).pipe(Effect.provideService(Repo, repo), Effect.asSome)
       })
       const there = yield* repo.exists(path)
-      const now = yield* there ? Effect.asSome(repo.text(path)) : Effect.succeed(O.none<string>())
+      // Before the text is read: another writer running now removes a file no source asks for, and no other.
       if (O.isNone(wanted)) return yield* unneeded({ there, path, target })
+      const now = yield* there ? Effect.asSome(repo.text(path)) : Effect.succeed(O.none<string>())
       if (O.contains(now, wanted.value)) return []
       if (write) {
         yield* repo.replace({ path, text: wanted.value })
