@@ -40,7 +40,9 @@ it("explains who can make a queued row decision or undo a group step", () => {
   })
   const undo = UndoGroup.Command.make({ importId, step: "earlier-group", undo: 1, opening: 0, seen: 2 })
   const denied = NotPermitted.make({ required: "editor" })
-  expect(sayError(denied, { fields: {} }).sentence).toBe("Ask an admin in your organization for the editor role.")
+  const said = sayError(denied, { fields: {} })
+  expect(said.title).toBe("The review decision was not saved")
+  expect(said.sentence).toBe("Ask an admin in your organization for the editor role.")
   expect(sayReviewActFailure({ command: row, rejection: denied }).sentence).toBe(
     "Row 7.2. Ask an admin in your organization for the editor role."
   )
