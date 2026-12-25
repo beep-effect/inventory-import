@@ -172,13 +172,7 @@ const appCompanions = [
 // Workspaces short enough to share the runner of another short partition.
 const shortPackages = ["@inventory/data-table", "@beep/config-file"]
 // Workspaces outside the modeling folder that run with the modeling packages, so `rest-others` keeps within a runner.
-const movedToModeling = [
-  "@beep/nlp-processing",
-  "@beep/app-map",
-  "@beep/file-processing",
-  "@beep/langextract",
-  "@beep/mcp-kit"
-]
+const movedToModeling = ["@beep/app-map", "@beep/file-processing", "@beep/langextract"]
 // A modeling package that runs with the drivers, whose runner has room for it.
 const movedToDrivers = ["@beep/epistemics"]
 const profiled = (job: PartitionReach.Profiled["job"]) => PartitionReach.cases.Profiled.make({ job })
@@ -675,7 +669,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: slowTests({ times: "turbo-runs-slow-2", workers: 3 }),
     reach: profiled("slow"),
-    weight: 156, // WriteLimits for most of it; the short files finish alongside it.
+    weight: 156, // From its files' median hosted times on three workers.
     alone: O.some("each set of the app's slow tests needs a dedicated runner with three workers")
   }),
   Partition.make({
