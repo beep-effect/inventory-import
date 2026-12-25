@@ -63,7 +63,8 @@ client's folder or opened a client's file:
 - a thread in T3 Code that opens with a command such as `/check`, or that is older than T3 Code's marks on the messages
   that agents send, when nobody is found who sent its first message;
 - one that a person seems to have begun, with the exact words that another thread gave a tool at the time;
-- one whose starter ran in another harness or on another machine, or that waited more than ten minutes to begin;
+- one whose starter ran in another harness or on another machine, or that waited more than ten minutes to begin. If another
+  session gave a tool the same words in those ten minutes, it goes with that session, which can be wrong;
 - one whose first message its starter gave to several threads within ten minutes;
 - one that begins with what T3 Code handed over from another session, and a side chat;
 - one that T3 Code moved to another folder, where no line names the session it goes on from.

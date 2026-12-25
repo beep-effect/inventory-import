@@ -1,6 +1,6 @@
 /**
- * The links between threads that no line of a session names: which thread asked T3 Code for another one, and which
- * thread a hand-over goes on from.
+ * What no line of a session names: which thread asked T3 Code for another one, and that a thread goes on from one that
+ * nothing here can find.
  *
  * **Details**
  *
@@ -293,7 +293,7 @@ const begun = (input: {
 }
 
 /**
- * Link the sessions that T3 Code started or handed over to the threads they come from.
+ * Link the sessions that T3 Code started to the threads that asked for them, and doubt those that go on from another one.
  *
  * **Details**
  *

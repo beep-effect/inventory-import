@@ -1,6 +1,6 @@
 /**
- * Which thread started another, or goes on in it, where no line of a session names it. Every session, message and T3
- * thread here is invented.
+ * Which thread started another, and which one goes on from another, where no line of a session names it. Every session,
+ * message and T3 thread here is invented.
  *
  * @packageDocumentation
  */
@@ -539,7 +539,7 @@ describe("which thread started another", () => {
   })
 })
 
-describe("which thread another one goes on from", () => {
+describe("a thread that goes on from another one", () => {
   const lead = session({ name: "lead", says: "Go", tells: [{ words: task, at: 0 }] })
   const child = session({ name: "child", says: `${sentBy("t:1")} ${task}`, at: 1 })
   const handedOver = "Context handoff (summary): Provider context handoff. Thread: t:1. Covered app runs: 1-4."
