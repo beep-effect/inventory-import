@@ -39,6 +39,10 @@ its scan of the last five merges, 27 seconds at the least, made way for one run 
 the comparison limit, so it makes a vector for each of the 10,000 functions it reads, and it says how many files it left.
 The others ask about 160 files at a time, since the densest 240 hold 1,311 functions.
 
+In that last shape no part made a vector again, and the eight jobs took 128 to 207 seconds (run 51737356128). Main's job
+took 76 to 93 seconds in five runs from full vectors (run 51740235189). The first run, which has to make about 1,540, took
+816. A push that changes many functions still waits for their vectors, as those of 263 to 301 seconds did.
+
 **One pair had no verdict** in the first night (part 3): a test's polling helper beside the limit on an organization write.
 A pair neither of whose functions a pull request changes is found only here. Its verdict came with pull request #2384.
 
