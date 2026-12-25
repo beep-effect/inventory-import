@@ -13,7 +13,7 @@ to 194 on another.
 | Runner | Seconds |
 | --- | --- |
 | EPYC 7763, the slowest seen | 195 |
-| Xeon 8573C | 195 to 200 |
+| Xeon 8573C | 191 to 200 |
 | EPYC 9V74 | 170 |
 | Xeon 6975P-C, EPYC 9V45 | 143 to 164 |
 
@@ -21,17 +21,17 @@ About 50 seconds of setup come on top, so the job should take about 250 on the s
 
 ## No single cause
 
-Four packages take a quarter to a third of it: `apps/inventory` (18 to 25 seconds), the CLI (8 to 14), `apps/model` (7 to
+Four packages take about 30% of it: `apps/inventory` (18 to 25 seconds), the CLI (8 to 14), `apps/model` (7 to
 12) and access's web package (7 to 12). The questions to the type checker add up to about 70 seconds over thousands of
 calls, and only one declaration takes more than 4: the stack in `packages/infra`.
 
 ## What did not help
 
-- **Two or three processes on one runner.** In two of three jobs the runner was shut down on the way. In the third, one
-  share of three took 179 seconds, as long as the whole pass.
+- **Two or three processes on one runner.** Two jobs got as far as two processes, and both lost their runner there. A third
+  was cancelled unread. With three processes, one share alone took 179 seconds, nearly the whole pass.
 - **Smaller groups, with memory released between them.** Groups of 5 and 13 took 215 and 196 seconds on the slowest
   runner, against 195 for groups of 26. The peak stayed at 14 GB.
-- **Asking what an object is written against only for a member that is read.** It halved those questions and changed the
+- **Asking what an object is written against only for a member that is read.** It took more than half off those questions and changed the
   whole by 2% at most, in either direction: the types were worked out later instead. It was taken back out.
 
 ## What to watch
