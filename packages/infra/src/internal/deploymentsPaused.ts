@@ -23,32 +23,27 @@ import { $I } from "./identity.ts"
  *
  * decision: 2026-12-24-no-deployments-until-further-notice
  *
- * @see {@link DeploymentsPaused.Encoded} for the `_tag` and `stack` fields
+ * @see {@link DeploymentsPaused.Encoded} for the `_tag` and `message` fields
  * @category errors
  */
 export class DeploymentsPaused extends S.TaggedError<DeploymentsPaused, { readonly brand: unique symbol }>(
   $I.id("DeploymentsPaused")
 )(
   "DeploymentsPaused",
-  { stack: S.String.pipe(S.annotateKey({ description: "The stack that was not deployed" })) },
+  { message: S.String.pipe(S.annotateKey({ description: "Which stack was not deployed, and what still runs" })) },
   { description: "A deploy started while this repository makes no deployments" }
-) {
-  /** What to do about it. */
-  override get message(): string {
-    return `"${this.stack}" was not deployed. This repository makes no deployments until Benjamin says otherwise (decisions/2026-12-24-no-deployments-until-further-notice.md, which also says how to resume). Run the app on this machine with \`bun run dev\`. \`alchemy plan\` and \`alchemy destroy\` still run.`
-  }
-}
+) {}
 
 export declare namespace DeploymentsPaused {
   /**
-   * The encoded form accepted by the `DeploymentsPaused` schema, with `stack`.
+   * The encoded form accepted by the `DeploymentsPaused` schema, with `message`.
    *
-   * @see {@link DeploymentsPaused} for the schema that checks the `_tag` and `stack` fields
+   * @see {@link DeploymentsPaused} for the schema that checks the `_tag` and `message` fields
    * @category models
    */
   export interface Encoded {
     readonly _tag: "DeploymentsPaused"
-    readonly stack: string
+    readonly message: string
   }
 }
 
@@ -68,7 +63,10 @@ export const whileDeploymentsArePaused = <A, Req>(stack: ConfiguredStack<A, Req>
     StateAccess.pipe(
       Effect.filterOrFail(
         (access) => access === "read-only",
-        () => DeploymentsPaused.make({ stack: stack.stackName })
+        () =>
+          DeploymentsPaused.make({
+            message: `"${stack.stackName}" was not deployed. This repository makes no deployments until Benjamin says otherwise (decisions/2026-12-24-no-deployments-until-further-notice.md, which also says how to resume). Run the app on this machine with \`bun run dev\`. \`alchemy plan\` and \`alchemy destroy\` still run.`
+          })
       ),
       refusalsAsConfig,
       Effect.andThen(stack)

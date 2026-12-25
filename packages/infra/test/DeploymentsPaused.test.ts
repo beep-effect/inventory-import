@@ -76,6 +76,12 @@ const on = (stack: unknown) => (words: ReadonlyArray<string>) =>
     Effect.scoped
   )
 
+/** What a deploy of this stack is refused with. */
+const refusalOf = (stack: string) =>
+  DeploymentsPaused.make({
+    message: `"${stack}" was not deployed. This repository makes no deployments until Benjamin says otherwise (decisions/2026-12-24-no-deployments-until-further-notice.md, which also says how to resume). Run the app on this machine with \`bun run dev\`. \`alchemy plan\` and \`alchemy destroy\` still run.`
+  })
+
 /** A paused stack that writes down when its state store opens and when its program runs. */
 const probe = (seen: Ref.Ref<ReadonlyArray<string>>) => {
   const saw = (what: string) => Ref.update(seen, A.append(what))
@@ -98,20 +104,15 @@ layer(services)("while deployments are paused", (it) => {
     { name: "inventory-auth-trial-workflow", stack: authTrialWorkflow },
     { name: "agent-record", stack: agentRecord }
   ])("a deploy of $name is refused before anything outside is reached", ({ name, stack }) =>
-    on(stack)(["deploy", "--yes"]).pipe(
-      Effect.exit,
-      Effect.map(assertRefusedAsConfig(DeploymentsPaused.make({ stack: name })))
-    )
+    on(stack)(["deploy", "--yes"]).pipe(Effect.exit, Effect.map(assertRefusedAsConfig(refusalOf(name))))
   )
 
   it.effect(
     "the refusal names the decision, and neither the state store nor the program starts",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, TestServices> {
       const seen = yield* Ref.make<ReadonlyArray<string>>([])
-      const refusal = DeploymentsPaused.make({ stack: "probe" })
       const exit = yield* Effect.exit(on(probe(seen))(["deploy", "--yes"]))
-      assertRefusedAsConfig(exit, refusal)
-      expect(refusal.message).toContain("decisions/2026-12-24-no-deployments-until-further-notice.md")
+      assertRefusedAsConfig(exit, refusalOf("probe"))
       const reached = yield* Ref.get(seen)
       expect(reached).toEqual([])
     })
