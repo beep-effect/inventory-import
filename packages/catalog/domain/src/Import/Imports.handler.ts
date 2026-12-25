@@ -103,6 +103,7 @@ import { importRows } from "./Import.metrics.ts"
 import { ImportCommands } from "./ImportCommands.port.ts"
 import { ImportStore, draftTries } from "./ImportStore.port.ts"
 import { StageUpload } from "./StageUpload.port.ts"
+import { ConfirmTaken } from "./values/ConfirmTaken.value.ts"
 import { ConfirmWrite } from "./values/ConfirmWrite.value.ts"
 import { Confirmed } from "./values/Confirmed.value.ts"
 import { Draft } from "./values/Draft.value.ts"
@@ -690,12 +691,12 @@ export const importsEndpoints = Effect.gen(function* () {
       /**
        * Sent once every check of today's write has passed, right before it: the confirm's command to the model. It is
        * given what a refusal says when a stored item the review compares with changed since the screen's
-       * (`itemsChanged`), and answers where the confirm's Activity line is kept: by the model where it took the press,
-       * else with the write.
+       * (`itemsChanged`), and answers where the confirm's Activity line is kept (by the model where it took the press,
+       * else with the write) and the stored items the press was staged to replace.
        */
       readonly beforeWrite: (
         itemsChanged: ReturnType<typeof itemsChangedFailure>
-      ) => Effect.Effect<LineKept, ConfirmSendRefused>
+      ) => Effect.Effect<ConfirmTaken, ConfirmSendRefused>
     }): Effect.fn.Return<Draft, ConfirmSendRefused> {
       const draft = yield* find(actor, id)
       yield* Span.note({ "import.revision": draft.revision })
@@ -715,19 +716,23 @@ export const importsEndpoints = Effect.gen(function* () {
       const audit = yield* auditLine(actor, "ImportedItems")
       // Recorded in the catalog's model first, once every check of today's write has passed: refused there, nothing is
       // written here.
-      const line = yield* beforeWrite(itemsChangedFailure({ rows: current.rows, storedItems }))
+      const taken = yield* beforeWrite(itemsChangedFailure({ rows: current.rows, storedItems }))
       // Kept before it is sent: a write that dies leaves its line only while no confirm this request sent is stored.
       yield* Ref.update(tried, A.append(confirmId))
-      const shown = HashMap.fromIterable(A.map(compared, (item) => [skuKey(item), item] as const))
-      const replacements = A.filterMap(
-        A.filter(plan.rows, PlannedRow.guards.Update),
-        Filter.fromPredicateOption((row) =>
-          shown.pipe(
-            HashMap.get(skuKey(row.item)),
-            O.map((item) => ({ row: skipKeyOf(row), itemId: item.id, revision: item.revision }))
+      // The items as the press was staged with them. One sent again after an edit read that edit just above, and would
+      // take it for what the person saw.
+      const replacements = O.getOrElse(taken.replacements, () => {
+        const read = HashMap.fromIterable(A.map(compared, (item) => [skuKey(item), item] as const))
+        return A.filterMap(
+          A.filter(plan.rows, PlannedRow.guards.Update),
+          Filter.fromPredicateOption((row) =>
+            read.pipe(
+              HashMap.get(skuKey(row.item)),
+              O.map((item) => ({ row: skipKeyOf(row), itemId: item.id, revision: item.revision }))
+            )
           )
         )
-      )
+      })
       const written = comparedNow({
         importId: draft.id,
         organizationId: actor.organizationId,
@@ -748,7 +753,7 @@ export const importsEndpoints = Effect.gen(function* () {
               audit,
               expected: draft.revision,
               read: now.read,
-              line,
+              line: taken.line,
               finishedLate: O.none()
             })
           )
@@ -1208,7 +1213,7 @@ export const importsEndpoints = Effect.gen(function* () {
           stamp,
           tried,
           // No model: the confirm's line is written with it, as before.
-          beforeWrite: () => Effect.succeed(LineKept.Enum.WithTheWrite)
+          beforeWrite: () => Effect.succeed(ConfirmTaken.make({ line: LineKept.Enum.WithTheWrite }))
         })
         const after = yield* find(actor, draft.id)
         return yield* viewOf(actor, after)

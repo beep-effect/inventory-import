@@ -268,7 +268,7 @@ const press = (host: Hosted) => ({
 
 type PrepareInput = Parameters<typeof prepareConfirm<never, never>>[0]
 type PrepareEffect = ReturnType<typeof prepareConfirm<never, never>>
-type Prepared = Effect.Effect<Effect.Success<PrepareEffect>, Effect.Error<PrepareEffect>>
+type Prepared = Effect.Effect<Effect.Success<PrepareEffect>["command"], Effect.Error<PrepareEffect>>
 
 const prepare: {
   (host: Hosted): (input: PrepareInput) => Prepared
@@ -277,7 +277,8 @@ const prepare: {
   prepareConfirm(input).pipe(
     Effect.provideService(DraftStore, host.drafts),
     Effect.provideService(ConfirmPlanStore, host.plans),
-    Effect.provideService(ItemRowStore, host.itemRows)
+    Effect.provideService(ItemRowStore, host.itemRows),
+    Effect.map(({ command }) => command)
   )
 )
 

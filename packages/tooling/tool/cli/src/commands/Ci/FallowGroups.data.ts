@@ -418,6 +418,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Import/commands/RecordSuggestion.command.ts",
       "src/Import/values/Columns.value.ts",
       "src/Import/values/ConfirmPlanHistory.value.ts",
+      "src/Import/values/ConfirmTaken.value.ts",
       "src/Import/values/Confirmed.value.ts",
       "src/Import/values/Draft.value.ts",
       "src/Import/values/DraftStatus.value.ts",

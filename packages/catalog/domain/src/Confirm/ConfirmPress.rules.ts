@@ -119,8 +119,9 @@ export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (input: 
  * change, stored items with their ids and revisions, and display names for the draft's decision makers.
  * Each replacement is staged with the `Item` aggregate's version of its item as `ItemRowStore` holds it then, read
  * once here and never again, so the batch replaces an item only on the version the person reviewed against.
- * Send the returned input using the same command id. Replays use the first staged input, including its place and
- * digest, even if the first send already advanced the import.
+ * Send the returned command using the same command id. Replays use the first staged input, including its place and
+ * digest, even if the first send already advanced the import. `replacements` are the stored items as they were staged:
+ * today's write compares with these, so an item edited since is not taken for the one the person saw.
  *
  * **Details**
  *
@@ -147,7 +148,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
   readonly readWriting: (items: A.NonEmptyReadonlyArray<ItemInstance>) => Effect.Effect<boolean, StorageUnavailable>
   readonly timeout?: Duration.Input
 }): Effect.fn.Return<
-  ConfirmImport.Command,
+  { readonly command: ConfirmImport.Command; readonly replacements: StagedConfirmPlan["replacements"] },
   E | ConfirmStillSaving | ImportNotFound | ItemsStillBeingWritten | StorageUnavailable,
   R | DraftStore | ConfirmPlanStore | ItemRowStore
 > {
@@ -211,7 +212,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
   })
   if (staged.plan.draft !== input.importId) return yield* notThere
   const items = plannedItems(staged.plan)
-  return ConfirmImport.Command.make({
+  const command = ConfirmImport.Command.make({
     importId: staged.plan.draft,
     seen: staged.seen,
     shown: staged.shown,
@@ -223,4 +224,5 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
     already: A.countBy(staged.plan.rows, PlannedRow.guards.Already),
     notImported: A.countBy(staged.plan.rows, PlannedRow.guards.NotImported)
   })
+  return { command, replacements: staged.replacements }
 })

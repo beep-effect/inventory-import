@@ -115,6 +115,7 @@ import {
   MoreKeptThanInForce,
   NotImported
 } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
+import { ConfirmTaken } from "@inventory/catalog-domain/Import/values/ConfirmTaken.value"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
@@ -1328,10 +1329,10 @@ export const ImportCommandsOverCatalog = Layer.effect(
       commandId,
       seen,
       shown
-    }): Effect.fn.Return<LineKept, ConfirmRefused | StorageUnavailable, Scope.Scope> {
+    }): Effect.fn.Return<ConfirmTaken, ConfirmRefused | StorageUnavailable, Scope.Scope> {
       const headers = yield* carriedNow
       const server = yield* models.catalogServer
-      const command = yield* prepareConfirm({
+      const { command, replacements } = yield* prepareConfirm({
         importId,
         organizationId: actor.organizationId,
         commandId,
@@ -1351,6 +1352,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         Effect.provideService(ItemRowStore, itemRows)
       )
       yield* namesFlow(commandId)
+      const taken = (line: LineKept): ConfirmTaken => ConfirmTaken.make({ line, replacements: O.some(replacements) })
       return yield* server.ConfirmImport(command, { commandId, headers }).pipe(
         Effect.catchIf(
           ConfirmRefusal.is,
@@ -1362,7 +1364,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         ),
         // Taken: the model recorded this press, and keeps its line once the items are written.
         Effect.flatMap((receipt) => settled({ importId, commits: receipt.commits, headers })),
-        Effect.as<LineKept>(LineKept.Enum.ByTheModel),
+        Effect.as(taken(LineKept.Enum.ByTheModel)),
         // Closed by this press's own confirm, whose D1 write has not landed, or by another press's whose write is known
         // to have failed (its "Import failed, nothing was written" line is stored): D1 writes this press now. Closed by
         // another press's still being written (two tabs at once): this one is refused, and D1 writes only the press the
@@ -1374,15 +1376,22 @@ export const ImportCommandsOverCatalog = Layer.effect(
               O.filter(ImportState.guards.Imported),
               O.flatMap((state) => state.confirmedPlan)
             )
-            if (O.contains(standing, commandId)) return Effect.succeed<LineKept>(LineKept.Enum.ByTheModel)
+            if (O.contains(standing, commandId)) return Effect.succeed(taken(LineKept.Enum.ByTheModel))
             if (O.isNone(standing)) return Effect.fail(refused)
             // Let through over a press whose write failed: the model still holds that press's confirm and keeps no
-            // line for this one, so D1's write keeps it.
+            // line for this one, so D1's write keeps it. The model answered before it compared the plan with what the
+            // person was shown, so that is asked here: an item edited since that press is shown again, not overwritten.
             // decision: 2026-12-10-an-activity-line-is-tied-to-its-press
+            // decision: 2026-12-01-confirm-asks-again-when-an-item-it-would-replace-changed-since-the-preview
             return Effect.flatMap(
               imports.confirmFailed({ confirm: standing.value, organizationId: actor.organizationId }),
-              (failedBefore) =>
-                failedBefore ? Effect.succeed<LineKept>(LineKept.Enum.WithTheWrite) : Effect.fail(refused)
+              Effect.fnUntraced(function* (
+                failedBefore: boolean
+              ): Effect.fn.Return<ConfirmTaken, NotOpen | NotWhatWasShown> {
+                if (!failedBefore) return yield* refused
+                if (command.plan !== command.shown) return yield* NotWhatWasShown.make({})
+                return taken(LineKept.Enum.WithTheWrite)
+              })
             )
           })
         )

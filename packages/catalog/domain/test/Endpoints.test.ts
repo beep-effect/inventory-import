@@ -73,6 +73,7 @@ import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import { ConfirmTaken } from "@inventory/catalog-domain/Import/values/ConfirmTaken.value"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
@@ -1223,7 +1224,8 @@ describe("a stored item edited after the press that replaces it", () => {
         | Effect.Services<ReturnType<typeof editsOverTwin>>
       > {
         const { id, edit } = yield* replacing()
-        const confirm: ImportCommandsShape["confirm"] = () => Effect.as(edit, LineKept.Enum.ByTheModel)
+        const confirm: ImportCommandsShape["confirm"] = () =>
+          Effect.as(edit, ConfirmTaken.make({ line: LineKept.Enum.ByTheModel }))
         const model = ImportCommands.of({
           press,
           confirm,
