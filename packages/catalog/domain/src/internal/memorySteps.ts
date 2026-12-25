@@ -95,7 +95,7 @@ const trailAfter = (press: {
  * })
  * const write = ConfirmWrite.make({
  *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
- *   stamp: stampFor("en"), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
+ *   stamp: O.some(stampFor("en")), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
  *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit,
  *   line: "WithTheWrite"
  * })
@@ -144,7 +144,7 @@ export const commitStep: {
    * })
    * const write = ConfirmWrite.make({
    *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
-   *   stamp: stampFor("en"), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
+   *   stamp: O.some(stampFor("en")), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
    *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit,
    *   line: "WithTheWrite"
    * })
@@ -184,7 +184,7 @@ export const commitStep: {
    * })
    * const write = ConfirmWrite.make({
    *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
-   *   stamp: stampFor("en"), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
+   *   stamp: O.some(stampFor("en")), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
    *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit,
    *   line: "WithTheWrite"
    * })

@@ -1014,7 +1014,7 @@ export const importsEndpoints = Effect.gen(function* () {
             draft: draft.id,
             fileName: draft.fileName,
             confirm: confirmId,
-            stamp,
+            stamp: O.some(stamp),
             plan,
             itemIds,
             audit,

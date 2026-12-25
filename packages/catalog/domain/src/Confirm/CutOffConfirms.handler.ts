@@ -17,9 +17,9 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
-import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { DecisionDelta } from "@inventory/catalog-contract/Import/values/DecisionDelta.value"
+import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -30,7 +30,7 @@ import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRec
 import { scheduledWrite } from "@inventory/kernel/OrganizationRecords"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { changedAfterConfirm, skipKeyOf } from "../Draft/ImportBatches.rules.ts"
+import { skipKeyOf } from "../Draft/ImportBatches.rules.ts"
 import { ImportStore } from "../Import/ImportStore.port.ts"
 import { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
 import { Confirmed } from "../Import/values/Confirmed.value.ts"
@@ -79,7 +79,7 @@ const planAgainst = ({
             part: row.part,
             sku: row.sku,
             name: row.name,
-            reason: changedAfterConfirm(row.sku),
+            reason: OutcomeReason.cases.ChangedAfterConfirm.make({ sku: row.sku }),
             decidedBy: DecidedBy.cases.Nobody.make({})
           })
     )
@@ -154,8 +154,8 @@ export const finishCutOffConfirm = Effect.fn("CutOffConfirms.finish")(function* 
       draft: cutOff.importId,
       fileName: cutOff.fileName,
       confirm: cutOff.confirm,
-      // The press's language is not kept with the plan, whose own sentences are the English ones.
-      stamp: stampFor("en"),
+      // The plan does not keep the language of the press, and a guess would be stored as a fact.
+      stamp: O.none(),
       expected: cutOff.revision,
       unsaved: DecisionDelta.make({ set: {}, clear: [] }),
       read,

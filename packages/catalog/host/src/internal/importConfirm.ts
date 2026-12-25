@@ -161,7 +161,7 @@ export const confirmOf = Effect.fnUntraced(function* (
   const insertBatch = yield* Drizzle.statement({
     Request: S.Struct({
       ...CommitScope.fields,
-      stamp: CatalogStamp,
+      stamp: S.OptionFromNullOr(CatalogStamp),
       operator: DisplayName.pipe(S.OptionFromNullOr),
       ...ItemsGuard.fields
     }),
@@ -179,8 +179,8 @@ export const confirmOf = Effect.fnUntraced(function* (
               confirmedByName: sql`${r.name}`.as("confirmedByName"),
               confirmedOperator: sql`${r.operator}`.as("confirmedOperator"),
               confirmedAt: sql`${r.at}`.as("confirmedAt"),
-              locale: sql`${r.stamp.locale}`.as("locale"),
-              catalogHash: sql`${r.stamp.catalogHash}`.as("catalogHash")
+              locale: sql`${r.stamp?.locale ?? null}`.as("locale"),
+              catalogHash: sql`${r.stamp?.catalogHash ?? null}`.as("catalogHash")
             })
             .from(sql`(SELECT 1)`)
             .where(

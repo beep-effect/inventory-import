@@ -767,4 +767,39 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 confirm written tw
       expect(late).toEqual(Confirmed.cases.Moved.make({ revision: reopened.revision }))
     })
   )
+
+  it.effect(
+    "an item edited between the press and its finish keeps the edit, and its row says so in no language of its own",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | SqlError.SqlError | StorageUnavailable,
+      ImportStore | SuggestionStore | SqlClient.SqlClient | SecureRandom.SecureRandom | Effect.Services<typeof edits>
+    > {
+      const imports = yield* ImportStore
+      const sql = yield* SqlClient.SqlClient
+      const { cutOff, staged, stored } = yield* replacing("TWC-0005")
+      const items = yield* edits
+      yield* items.current(stored.sku).pipe(Effect.orDie)
+      yield* items.save(ItemEdit.make(Struct.assign(stored, { name: "Edited bracket" }))).pipe(Effect.orDie)
+      const finished = yield* finishCutOffConfirm({ cutOff, staged })
+      expect(finished).toBe(true)
+      const kept = yield* storedAs(stored.sku)
+      expect([kept.name, kept.quantityOnHand, kept.revision]).toEqual(["Edited bracket", 4, stored.revision + 1])
+      const outcomes = yield* imports.outcomes(cutOff.importId, editor.organizationId)
+      expect(outcomes).toEqual([
+        RowOutcome.cases.NotImported.make({
+          rowNumber: 2,
+          part: O.none(),
+          sku: stored.sku,
+          name: "Replacement bracket",
+          reason: OutcomeReason.cases.ChangedAfterConfirm.make({ sku: stored.sku }),
+          decidedBy: DecidedBy.cases.Nobody.make({})
+        })
+      ])
+      // The language of the press is not known to who finishes it, and none is made up.
+      const stamps = yield* sql`SELECT locale, catalogHash FROM importBatch
+        WHERE organizationId = ${editor.organizationId} AND id = ${cutOff.confirm}`
+      expect(stamps).toEqual([{ locale: null, catalogHash: null }])
+    })
+  )
 })
