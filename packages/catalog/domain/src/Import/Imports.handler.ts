@@ -102,6 +102,7 @@ import { $I } from "../internal/identity.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
+import type { ImportCommandsShape } from "./ImportCommands.port.ts"
 import { ImportCommands } from "./ImportCommands.port.ts"
 import { ImportStore, draftTries } from "./ImportStore.port.ts"
 import { StageUpload } from "./StageUpload.port.ts"
@@ -1500,6 +1501,28 @@ export const importsEndpoints = Effect.gen(function* () {
     }
   })
 
+  // A press of Take back sent to the model, and once more when the first send failed on our side. Its answer may be all
+  // that was lost, and the model answers a press it accepted with the first receipt when the same input is sent again
+  // under the same id, however far behind its views are. A press that never arrived is taken now. Either way nothing is
+  // taken back twice.
+  const takeBackSent = ({
+    model,
+    press
+  }: {
+    readonly model: ImportCommandsShape
+    readonly press: Parameters<ImportCommandsShape["takeBack"]>[0]
+  }): ReturnType<ImportCommandsShape["takeBack"]> =>
+    model
+      .takeBack(press)
+      .pipe(
+        Effect.catchCauseIf(failedOnOurSide, () =>
+          Effect.logWarning("The catalog's model did not answer a take-back: it is sent again under the same id").pipe(
+            Effect.annotateLogs({ "import.id": press.importId, "domain.correlation_id": press.commandId }),
+            Effect.andThen(model.takeBack(press))
+          )
+        )
+      )
+
   // D1's write of a take-back, then the seed's copies of what it removed. It acts only on the confirms still in force.
   const takeBackWritten = Effect.fnUntraced(function* (
     attempt: TakeBackTried
@@ -1508,11 +1531,11 @@ export const importsEndpoints = Effect.gen(function* () {
     yield* seedsRemoved(attempt)
   })
 
-  // The import as the model's own record of a take-back leaves it, for a press whose answer was lost, or that the model
-  // did not record: finished late where the model holds a take-back walked, and none where it holds none. Another reader
-  // may finish it while the model is asked, so the import is read once more. One the model still walks, or that could
-  // not be written, fails as a read. So does a lost press on an import that is open again: it stays open in the model
-  // too, whose answer says nothing of the press.
+  // The import as the model's view of it leaves a press that was not written: finished late where the view holds a
+  // take-back walked. Another reader may finish it while the model is asked, so the import is read once more. None
+  // where the model took nothing: it has no record of the import, or it holds no take-back and the press was never sent
+  // or was answered. A press sent whose answers were `lost` fails as a read there, since the view may be behind what
+  // the model took. So does one the model still walks, or that could not be written.
   const heldAfterFailure = Effect.fnUntraced(function* ({
     actor,
     draft,
@@ -1523,43 +1546,47 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly lost: boolean
   }): Effect.fn.Return<O.Option<Draft>, ImportNotFound | StorageUnavailable> {
     const held = O.isNone(commands)
-      ? TakeBackHeld.Enum.NotHeld
+      ? TakeBackHeld.Enum.NoRecord
       : yield* commands.value.heldTakenBack({ importId: draft.id })
     const after = TakeBackHeld.is.Walked(held) ? yield* finishedIfCutOff(actor, draft) : yield* find(actor, draft.id)
     if (DraftStatus.is.TakenBack(after.status)) return O.some(after)
-    const untold = lost && DraftStatus.is.Open(after.status)
-    if (TakeBackHeld.is.NotHeld(held) && !untold) return O.none()
+    if (TakeBackHeld.is.NoRecord(held) || (TakeBackHeld.is.NotHeld(held) && !lost)) return O.none()
     return yield* StorageUnavailable.make({ during: "Read" })
   })
 
-  // The import as a take-back that failed in its own request leaves it. `tried` is the write the request came to. With
-  // nothing left in force it landed and only its answer was lost: D1 is not written again, and what follows the write is
-  // done. One the model recorded that did not land is written once more as it was, under the same press, so Activity says
-  // it once and as any take-back. Else the model is asked. None where nothing of the press was taken. Where that cannot
-  // be told, or the write fails again, the request fails as a read that did not go through, and never says that nothing
-  // was changed: a later read of the import finishes a take-back the model took, and one it did not take leaves the
-  // import as it stood, to be pressed again.
+  // The import as a take-back that failed in its own request leaves it. `sent` says the press went to the model, and
+  // `tried` is the write the request came to. With none of the confirms it names left in force, that write landed and
+  // only its answer was lost, whatever another tab confirmed since: D1 is not written again, and what follows the write
+  // is done. One the model recorded that did not land is written once more as it was, under the same press, so Activity
+  // says it once and as any take-back. Else the model is asked. None where nothing of the press was taken. Where that
+  // cannot be told, or the write fails again, the request fails as a read that did not go through, and never says that
+  // nothing was changed: a later read of the import finishes a take-back the model took, and one it did not take leaves
+  // the import as it stood, to be pressed again.
   // decision: 2026-12-10-a-cut-off-take-back-is-finished-and-said
   const takenBackAfterFailure = Effect.fnUntraced(
     function* ({
       actor,
       id,
+      sent,
       tried
     }: {
       readonly actor: Member
       readonly id: ImportId
+      readonly sent: boolean
       readonly tried: O.Option<Omit<TakeBackTried, "actor">>
     }): Effect.fn.Return<O.Option<Draft>, ImportNotFound | StorageUnavailable> {
       const standing = yield* imports.takeBackState(id, actor.organizationId)
-      const landed = A.isReadonlyArrayEmpty(standing.confirms)
-      if (O.isSome(tried) && (landed || LineKept.is.ByTheModel(tried.value.write.line))) {
+      if (O.isSome(tried)) {
         const attempt = { actor, ...tried.value }
-        yield* landed ? seedsRemoved(attempt) : takeBackWritten(attempt)
-        const written = yield* find(actor, id)
-        return O.some(written)
+        const landed = A.isReadonlyArrayEmpty(A.intersection(standing.confirms, attempt.write.confirms))
+        if (landed || LineKept.is.ByTheModel(attempt.write.line)) {
+          yield* landed ? seedsRemoved(attempt) : takeBackWritten(attempt)
+          const written = yield* find(actor, id)
+          return O.some(written)
+        }
       }
       const draft = yield* find(actor, id)
-      return yield* heldAfterFailure({ actor, draft, lost: O.isNone(tried) })
+      return yield* heldAfterFailure({ actor, draft, lost: sent && O.isNone(tried) })
     },
     (standing, { id }) =>
       standing.pipe(
@@ -1595,6 +1622,8 @@ export const importsEndpoints = Effect.gen(function* () {
     const request = { id: params.id, organizationId: actor.organizationId }
     // D1's write once the request comes to it, which a failure then finishes from.
     const tried = yield* Ref.make(O.none<Omit<TakeBackTried, "actor">>())
+    // Whether the press went to the model: before that, nothing of it can have been taken.
+    const sent = yield* Ref.make(false)
     const failedTakeBack = (line: Activity): Effect.Effect<FailedWrite> =>
       Effect.succeed(FailedWrite.cases.TakeBack.make({ draft: params.id, takeBack, line }))
     const write = Effect.gen(function* () {
@@ -1619,40 +1648,44 @@ export const importsEndpoints = Effect.gen(function* () {
             // decisions past it, so it can hold less in force than D1 does. Where it says nothing stands, or fewer
             // items than D1 keeps, while D1 has confirms in force, D1's take-back is written as today, with its line,
             // and the difference is logged.
-            commands.value
-              .takeBack({ importId: draft.id, commandId: payload.commandId, seen: payload.seen, counts })
-              .pipe(
-                Effect.as({ line: takeBackLineKept, unrecorded: false }),
-                Effect.catchTags({
-                  // Logged with both counts where it was sent; D1's take-back goes ahead.
-                  NotImported: () => Effect.succeed({ line: LineKept.Enum.WithTheWrite, unrecorded: false }),
-                  MoreKeptThanInForce: () => Effect.succeed({ line: LineKept.Enum.WithTheWrite, unrecorded: false }),
-                  // An import the model has no record of is taken back as before, and logged.
-                  ImportNotFound: () =>
-                    writtenAsBefore({
-                      warning: Effect.logWarning(
-                        "The catalog's model has no record of the import, so its take-back is written as before"
-                      ),
-                      importId: draft.id,
-                      commandId: payload.commandId
-                    }).pipe(Effect.map((kept) => ({ line: kept, unrecorded: true }))),
-                  // A refusal in words the Result step shows. Nothing was written.
-                  NotPermitted: () => Effect.fail(notPermitted(actor)),
-                  ItemsStillBeingWritten: () =>
-                    Effect.fail(
-                      DraftBusy.make({
-                        detail: failure.StillWriting.make({ fileName: draft.fileName })
-                      })
-                    ),
-                  ReviewMovedOn: () =>
-                    Effect.fail(
-                      DraftMoved.make({
-                        detail: failure.MovedTakeBack.make({ fileName: draft.fileName }),
-                        revision: draft.revision
-                      })
-                    )
+            Ref.set(sent, true).pipe(
+              Effect.andThen(
+                takeBackSent({
+                  model: commands.value,
+                  press: { importId: draft.id, commandId: payload.commandId, seen: payload.seen, counts }
                 })
-              )
+              ),
+              Effect.as({ line: takeBackLineKept, unrecorded: false }),
+              Effect.catchTags({
+                // Logged with both counts where it was sent; D1's take-back goes ahead.
+                NotImported: () => Effect.succeed({ line: LineKept.Enum.WithTheWrite, unrecorded: false }),
+                MoreKeptThanInForce: () => Effect.succeed({ line: LineKept.Enum.WithTheWrite, unrecorded: false }),
+                // An import the model has no record of is taken back as before, and logged.
+                ImportNotFound: () =>
+                  writtenAsBefore({
+                    warning: Effect.logWarning(
+                      "The catalog's model has no record of the import, so its take-back is written as before"
+                    ),
+                    importId: draft.id,
+                    commandId: payload.commandId
+                  }).pipe(Effect.map((kept) => ({ line: kept, unrecorded: true }))),
+                // A refusal in words the Result step shows. Nothing was written.
+                NotPermitted: () => Effect.fail(notPermitted(actor)),
+                ItemsStillBeingWritten: () =>
+                  Effect.fail(
+                    DraftBusy.make({
+                      detail: failure.StillWriting.make({ fileName: draft.fileName })
+                    })
+                  ),
+                ReviewMovedOn: () =>
+                  Effect.fail(
+                    DraftMoved.make({
+                      detail: failure.MovedTakeBack.make({ fileName: draft.fileName }),
+                      revision: draft.revision
+                    })
+                  )
+              })
+            )
           )
       const audit = yield* auditLine(actor, "TookBackAnImport")
       const attempt = {
@@ -1686,16 +1719,15 @@ export const importsEndpoints = Effect.gen(function* () {
     // Asked once the request has left `takingBack`, so its own press no longer holds back finishing it.
     return yield* pressed.pipe(
       Effect.catchCauseIf(failedOnOurSide, (cause) =>
-        tried.pipe(
-          Ref.get,
-          Effect.flatMap((attempt) =>
+        Effect.all({ tried: Ref.get(tried), sent: Ref.get(sent) }, { concurrency: 1 }).pipe(
+          Effect.flatMap((came) =>
             finishedForThem({
               actor,
               id: params.id,
               commandId: takeBack,
               kind: "TakeBack",
               cause,
-              standing: takenBackAfterFailure({ actor, id: params.id, tried: attempt }),
+              standing: takenBackAfterFailure({ actor, id: params.id, ...came }),
               write: failedTakeBack
             })
           ),
