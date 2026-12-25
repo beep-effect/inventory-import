@@ -583,6 +583,22 @@ it.effect("an agent held at viewer asks for no suggestion, though the person it 
     Story.rejected(NotPermitted.make({ required: "editor" }))
   )
 )
+it.effect("an agent held at viewer decides no row, though the person it acts for is an editor", () =>
+  story(
+    Story.given(life, staged),
+    Story.provide(
+      CurrentActor,
+      Struct.assign(dana, { agent: O.some(AgentRun.make({ agent: "Suggestions", maxRole: "viewer" })) })
+    ),
+    Story.when(act({ row: "row-12", step: "d1", saw: 0, flags: leftOut })),
+    Story.rejected(NotPermitted.make({ required: "editor" })),
+    // The same press from an agent that may do as much as its person is recorded as the person's.
+    Story.provide(CurrentActor, Struct.assign(dana, { agent: O.some(suggestions) })),
+    Story.when(act({ row: "row-12", step: "d1", saw: 0, flags: leftOut })),
+    Story.then(life, counted({ change: 1, step: "d1", row: "row-12", by: "dana", flags: leftOut })),
+    Story.then(row12, decided({ change: 1, by: "dana", step: "d1", flags: leftOut }))
+  )
+)
 it.effect(
   "a removed import takes nothing more: no suggestion, no match, no take-back, no reopen, no second staging",
   () =>

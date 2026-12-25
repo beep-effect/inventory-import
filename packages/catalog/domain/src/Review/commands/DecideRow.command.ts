@@ -357,7 +357,8 @@ const uncoveredAct = Effect.fnUntraced(function* (act: Act): Effect.fn.Return<bo
  *
  * It returns no events for an act it answers as no change, a copy of a press the row holds already among them,
  * whatever landed on the import between the two sendings. A recorded act is written on both with the import's next
- * change number.
+ * change number. An act that would be recorded is refused `NotPermitted` when an agent whose `maxRole` is viewer sends
+ * it, whatever the role of the person it acts for.
  *
  * @category combinators
  */
@@ -463,6 +464,12 @@ export const decide: {
     // taken back, too) names what the row holds and would be written again. It is refused and held.
     if (cmd.sawUndone !== row.state.undone.change) {
       return yield* UndoneSince.make({ by: row.state.undone.by, change: row.state.undone.change })
+    }
+    // An agent decides a row only as far as its own cap allows, whatever the role of the person it acts for. It is asked
+    // last, of an act that would be recorded: the prover takes every way an agent may be there, and asked first that
+    // would multiply every refusal above too.
+    if (O.isSome(actor.agent) && actor.agent.value.maxRole === "viewer") {
+      return yield* NotPermitted.make({ required: "editor" })
     }
     const change = life.state.changes + 1
     return [

@@ -1730,6 +1730,32 @@
       ]
     },
     {
+      "key": "row-agent-cap",
+      "target": "DecideRow",
+      "kind": "Check",
+      "file": "src/Review/commands/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")"],
+      "old": "    if (O.isSome(actor.agent) && actor.agent.value.maxRole === \"viewer\") {\n      return yield* NotPermitted.make({ required: \"editor\" })\n    }\n",
+      "new": "",
+      "proof": "test/Deciding.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Review: an agent held at viewer decides no row, though the person it acts for is an editor"]
+    },
+    {
+      "key": "row-agent-cap-required",
+      "target": "DecideRow",
+      "kind": "Field",
+      "file": "src/Review/commands/DecideRow.command.ts",
+      "anchors": ["Effect.fn(\"Deciding.decide\")"],
+      "old": "NotPermitted.make({ required: \"editor\" })",
+      "new": "NotPermitted.make({ required: \"admin\" })",
+      "proof": "test/Deciding.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Review: an agent held at viewer decides no row, though the person it acts for is an editor"]
+    },
+    {
       "key": "row-notfound",
       "target": "DecideRow",
       "kind": "Check",
