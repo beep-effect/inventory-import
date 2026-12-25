@@ -42,18 +42,27 @@ is an owner with their `folders`, `remotes`, `servers` and `names`:
   List a deleted worktree and a repository with no remote here, and the folder a harness keeps a client's transcripts in.
 - A remote is `host/owner/name` in lower case, or `host/owner/*`.
 - A server listed for an owner answers from their files alone. `sharedServers` read mail or files of anyone, and so may a
-  connector known by a number: a thread that asked one, with no client's file, is kept private until it is sorted.
+  connector known by a number.
 
-A relative path is read from the folder its line ran in. A file seen only in what a tool answered is no sign, because a
-search names many files that nobody opened.
+One client's file, or one line that ran in their folder, makes the thread theirs. Files of two clients keep it private.
+A tool's file is judged as a line's folder is: by the longest listed folder that holds it, by the remote of its
+repository, and by where a link leads. A remote that is a folder on this machine is followed. A listed folder that is the
+repository's own or lies inside it decides alone. A folder deleted from inside a repository that is still there counts as
+that repository's; list it when it was another's.
 
-A file that a tool was given is judged by the remote of the repository it lies in too, as the folder a line ran in is. A
-listed folder comes first. A folder deleted from inside a repository that is still there counts as that repository's; list
-it when it was another's.
+With no client's file, a thread is kept private until it is sorted for any of these:
 
-A thread is kept private until it is sorted when one half of it is missing: a copy or a continuation whose source was not
-found, or a file that begins where a longer conversation was compacted. So is one with a file or a line that could not be
-read, or that ran in a repository git could not read.
+- The session that started it is not known.
+- One half of it is missing: a copy or a continuation whose source was not found, or a file that begins where a longer
+  conversation was compacted.
+- It asked a shared server, or a connector known by a number.
+- A tool was given what may be a client's folder, in a way that cannot be resolved: a wildcard, a variable or a bare name.
+- A person typed a listed name or a path to a client's file.
+- A file, a line or a repository could not be read. The last line that is printed counts them.
+
+What this misses: a file seen only in what a tool answered is no sign, because a search names many files that nobody
+opened. So a search through a folder around a client's shows nothing, nor does `*` alone. A name that a person gave only as
+the answer to an agent's question is not read either.
 
 ## Verify
 

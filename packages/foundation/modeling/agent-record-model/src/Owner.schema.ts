@@ -310,17 +310,19 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
     (path: string): boolean =>
       A.some(self.sharedTools, holds(path))
 
-  /** Whose a folder or a file is, by the longest listed folder that holds it. */
-  static readonly ofPath = (self: OwnerList): ((path: string) => O.Option<Owner>) => {
+  /** The longest listed folder that holds a path, as the list writes it, and whose it is. */
+  static readonly folderOf = (
+    self: OwnerList
+  ): ((path: string) => O.Option<{ readonly sign: string; readonly owner: Owner }>) => {
     const signs = signsBy((entry) => entry.folders)(self.listed)
     const isShared = OwnerList.isSharedTool(self)
-    return (path) =>
-      isShared(path)
-        ? O.none()
-        : pipe(
-            A.findFirst(signs, ({ sign }) => holds(path)(sign)),
-            O.map(({ owner }) => owner)
-          )
+    return (path) => (isShared(path) ? O.none() : A.findFirst(signs, ({ sign }) => holds(path)(sign)))
+  }
+
+  /** Whose a folder or a file is, by the longest listed folder that holds it. */
+  static readonly ofPath = (self: OwnerList): ((path: string) => O.Option<Owner>) => {
+    const folderOf = OwnerList.folderOf(self)
+    return (path) => O.map(folderOf(path), ({ owner }) => owner)
   }
 
   /** Whose a repository is, by the longest listed remote that names it. */

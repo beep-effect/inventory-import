@@ -96,7 +96,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
         `client-acme                    2${sizeOf(2)}       1            1  it ran in the client's folder or opened its files`,
         `mine                           1${sizeOf(3)}       1            0  it ran mostly in your folders`,
         `private                        1${sizeOf(1)}       0            0  to sort: the thread that started it was not found`,
-        "Could not be read: 0 files and 0 lines.",
+        "Could not be read: 0 files, 0 lines and 0 repositories.",
         "Active: a line was added in the last twelve hours. As starter: it follows the thread that started it."
       ])
     })

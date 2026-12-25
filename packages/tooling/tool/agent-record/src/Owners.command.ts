@@ -35,7 +35,8 @@ const why = PlacementRule.match({
   StarterUnknown: () => "to sort: the thread that started it was not found",
   HalfMissing: () => "to sort: the thread it is a copy or a later half of was not found",
   SharedServer: () => "to sort: it read mail or files of an unknown owner",
-  ClientNamed: () => "to sort: a listed name was typed in it",
+  FolderUnclear: () => "to sort: a tool was given what may be a client's folder",
+  ClientNamed: () => "to sort: a listed name or folder was typed in it",
   PartUnread: () => "to sort: a part of it could not be read",
   ListedPrivate: () => "it ran in a folder listed private",
   OwnFolder: () => "it ran mostly in your folders",
@@ -126,7 +127,7 @@ export const ownersCommand = Command.make(
       )
     )
     const projects = A.isReadonlyArrayNonEmpty(args.projects) ? args.projects : [path.join(home, ".claude", "projects")]
-    const { parts, unreadFiles, unreadLines } = yield* readClaudeParts({ projects, list, home })
+    const { parts, unreadFiles, unreadLines, unreadRepositories } = yield* readClaudeParts({ projects, list, home })
     const threads = placeThreads(parts)
     const now = yield* DateTime.now
     yield* Console.log(`${parts.length} sessions are ${threads.length} threads. Nothing was written or sent.`)
@@ -134,7 +135,9 @@ export const ownersCommand = Command.make(
       discard: true,
       concurrency: 1
     })
-    yield* Console.log(`Could not be read: ${unreadFiles} files and ${unreadLines} lines.`)
+    yield* Console.log(
+      `Could not be read: ${unreadFiles} files, ${unreadLines} lines and ${unreadRepositories} repositories.`
+    )
     yield* Console.log(
       "Active: a line was added in the last twelve hours. As starter: it follows the thread that started it."
     )

@@ -326,6 +326,20 @@ describe("the list of owners", () => {
   )
 
   it.effect(
+    "names the listed folder that holds a path, as the list writes it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const list = yield* read(listed)
+      const folderOf = OwnerList.folderOf(list)
+      assertSome(folderOf("/home/x/work/acme-2/a.md"), {
+        sign: "/home/x/work/acme-*",
+        owner: ClientOwner.make({ name: acme })
+      })
+      assertSome(folderOf("/home/x/work/other"), { sign: "/home/x/work", owner: MineOwner.make({}) })
+      assertNone(folderOf("/home/x/clients/acme/bin/search/index.ts"))
+    })
+  )
+
+  it.effect(
     "is refused when two entries claim one folder, or a folder ends in a slash",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const twice = { listed: [...listed.listed, { owner: { kind: "Private" }, folders: ["/home/x/work"] }] }

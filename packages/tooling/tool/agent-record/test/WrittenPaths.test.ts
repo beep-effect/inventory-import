@@ -11,15 +11,31 @@ import { deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Path from "effect/Path"
+import * as Str from "effect/String"
 
 import { makeWrittenPaths } from "../src/WrittenPaths.rules.ts"
 
 const home = "/home/x"
 const work = `${home}/work/app`
 const file = `${home}/clients/acme/a.md`
+const clients = [
+  `${home}/clients/acme`,
+  `${home}/My Client`,
+  `${home}/clients/[zen] site`,
+  `${home}/clients/Bo's`,
+  `${home}/sites/acme-*`
+]
+const others = [`${home}/work`, `${home}/My Client/Own Notes`]
 
 const reader = Effect.map(Path.Path, (path) =>
-  makeWrittenPaths({ path, home, folders: [`${home}/clients/acme`, `${home}/My Client`] })
+  makeWrittenPaths({
+    path,
+    home,
+    clients,
+    folders: [...clients, ...others],
+    isListed: (at) =>
+      A.some([...clients, ...others], (folder) => at === folder || Str.startsWith(Str.replace(/\*$|$/, "")(folder))(at))
+  })
 )
 
 layer(NodeServices.layer)("the paths that a text names", (it) => {
@@ -36,39 +52,132 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
         "cat ../../clients/acme/a.md",
         "cat ~/clients/{zenith,acme}/a.md",
         "cat ~/{work,clients}/{zenith,acme}/a.md",
+        "cat ~/clients/{zenith,{other,acme}}/a.md",
         "cd ~/clients && cat acme/a.md",
         "cd ../../clients; cd acme; cat ./a.md",
         "git -C ~/clients/acme show HEAD:./a.md",
         "tool --out=~/clients/acme/a.md",
+        "tool -v/home/x/clients/acme/a.md",
+        "tool a:$HOME/clients/acme/a.md",
         `node -e 'read("${file}")'`,
+        "node -e 'read(`${process.env.HOME}/clients/acme/a.md`)'",
+        `node -e 'read(process.env.HOME + "/clients/acme/a.md")'`,
+        `python -c 'open(Path.home() / "clients" / "acme" / "a.md")'`,
+        `python -c 'open(os.environ["HOME"] + "/clients/acme/a.md")'`,
+        "cat file:///home/x/clients/acme/a.md",
+        "cat /home/$USER/clients/acme/a.md",
+        "cd ~/clients && cat $PWD/acme/a.md",
+        "cd ~/clients && cat $(pwd)/acme/a.md",
+        "cat $(git rev-parse --show-toplevel)/../../clients/acme/a.md",
+        "D=~/clients; cat $D/acme/a.md",
+        'D="$HOME/clients" E=$D/acme; cat "${E}/a.md"',
         `echo x >${file}`
       ]
       deepStrictEqual(
-        A.filter(commands, (command) => !A.contains(inInput({ value: { command }, from: work }), file)),
+        A.filter(commands, (command) => !A.contains(inInput({ value: { command }, from: work }).paths, file)),
         []
       )
     })
   )
 
   it.effect(
-    "finds a folder with a space, and a value that starts in the folder beside it",
+    "finds a folder whose name holds a space, a bracket or a quote, and a value that starts in the folder beside it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
       const { inInput } = yield* reader
       const spaced = `${home}/My Client`
       const inputs = [
-        { command: `cat "${spaced}/a b.md"` },
+        { command: `cat "${spaced}/a.md"` },
         { command: String.raw`cat ~/My\ Client/a.md` },
-        { command: `cd ~ && ls "My Client"` },
-        { pattern: "My Client/**/*.md", path: home }
+        { command: `cat "../../My Client/a.md"` },
+        { command: `cat ~/'My Client'/a.md` },
+        { command: "open file:///home/x/My%20Client/a.md" },
+        { path: spaced, glob: "./a.md" }
       ]
       deepStrictEqual(
-        A.filter(inputs, (value) => !A.contains(inInput({ value, from: work }), spaced)),
+        A.filter(inputs, (value) => !A.contains(inInput({ value, from: work }).paths, `${spaced}/a.md`)),
+        []
+      )
+      const marked = [
+        [`ls "${home}/clients/[zen] site/b"`, `${home}/clients/[zen] site/b`],
+        [`ls "${home}/clients/Bo's/b"`, `${home}/clients/Bo's/b`],
+        [String.raw`ls ~/clients/Bo\'s/b`, `${home}/clients/Bo's/b`]
+      ] as const
+      deepStrictEqual(
+        A.filter(marked, ([command, at]) => !A.contains(inInput({ value: { command }, from: work }).paths, at)),
         []
       )
       const whole = inInput({ value: { file_path: `${spaced}/a b.md` }, from: work })
-      deepStrictEqual(A.contains(whole, `${spaced}/a b.md`), true)
+      deepStrictEqual(A.contains(whole.paths, `${spaced}/a b.md`), true)
+      const searched = inInput({ value: { pattern: "My Client/**/*.md", path: home }, from: work })
+      deepStrictEqual(A.some(searched.paths, Str.startsWith(spaced)), true)
       const beside = inInput({ value: { path: `${home}/clients`, glob: "acme/a.md" }, from: work })
-      deepStrictEqual(A.contains(beside, file), true)
+      deepStrictEqual(A.contains(beside.paths, file), true)
+    })
+  )
+
+  it.effect(
+    "takes no neighbour for a folder with a space, and the longest one where two hold a path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
+      const { inInput } = yield* reader
+      const spaced = `${home}/My Client`
+      const neighbour = inInput({ value: { command: `ls "${spaced} Two/a.md" "${spaced}s"` }, from: work })
+      deepStrictEqual(A.filter(neighbour.paths, Str.startsWith(spaced)), [])
+      deepStrictEqual(neighbour.isUnclear, true)
+      const ended = [`ls "${spaced}" -l`, String.raw`cd ~/My\ Client && ls`, `ls ${spaced}`]
+      deepStrictEqual(
+        A.filter(ended, (command) => !A.contains(inInput({ value: { command }, from: work }).paths, spaced)),
+        []
+      )
+      const own = inInput({ value: { command: `ls "${spaced}/Own Notes/a.md"` }, from: work })
+      deepStrictEqual(A.filter(own.paths, Str.startsWith(spaced)), [`${spaced}/Own Notes/a.md`])
+    })
+  )
+
+  it.effect(
+    "starts a value in the folder beside it, and never in one of a list of files",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
+      const { inInput } = yield* reader
+      const { paths } = inInput({ value: { files: [`${home}/clients`, "acme/a.md"] }, from: work })
+      deepStrictEqual(A.contains(paths, file), false)
+      deepStrictEqual(A.contains(paths, `${work}/acme/a.md`), true)
+    })
+  )
+
+  it.effect(
+    "says that a text may name a client's folder where nothing here can resolve it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
+      const { inInput } = yield* reader
+      const isUnclear = (command: string) => inInput({ value: { command }, from: work }).isUnclear
+      const unclear = [
+        `cd ~ && ls "My Client"`,
+        "cd ~/clients && grep -r word acme",
+        "git -C ~/clients log -- acme",
+        "cat ~/clients/ac*/a.md",
+        "cat ~/clients/[ab]cme/a.md",
+        "cat ~/clients/?cme/a.md",
+        "cat ~/cl*/acme/a.md",
+        "cat ../../clients/ac*/a.md",
+        "for c in acme zenith; do cat ~/clients/$c/a.md; done",
+        "cat $ROOT/acme/a.md",
+        "cat $(find_root)/acme/a.md",
+        "cat ~/sites/ac*/a.md"
+      ]
+      deepStrictEqual(
+        A.filter(unclear, (command) => !isUnclear(command)),
+        []
+      )
+      const clear = [
+        `cat ${file}`,
+        "cd ~/clients/acme && ls *.md",
+        "ls ~/clients",
+        "ls ~/clients/*",
+        "cat ~/work/app/*.md",
+        "echo acme",
+        "cat $ROOT/other/a.md",
+        "curl https://git.example/clients/acme",
+        "rg 'a.*b' src"
+      ]
+      deepStrictEqual(A.filter(clear, isUnclear), [])
     })
   )
 
@@ -78,7 +187,7 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
       const { inText } = yield* reader
       const said = ["Read ~/clients/acme/a.md.", "Is it in (~/clients/acme/a.md)?", "see @~/clients/acme/a.md, please"]
       deepStrictEqual(
-        A.filter(said, (text) => !A.contains(inText({ text, from: work }), file)),
+        A.filter(said, (text) => !A.contains(inText({ text, from: work }).paths, file)),
         []
       )
     })
@@ -89,7 +198,8 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
       const { inInput } = yield* reader
       const value = { file_path: `${work}/a.md`, content: file, edits: [{ old_string: file, new_string: file }] }
-      deepStrictEqual(A.contains(inInput({ value, from: work }), file), false)
+      const { paths, isUnclear } = inInput({ value, from: work })
+      deepStrictEqual([A.contains(paths, file), isUnclear], [false, false])
     })
   )
 })

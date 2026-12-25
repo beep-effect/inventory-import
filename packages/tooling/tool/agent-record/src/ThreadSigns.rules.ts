@@ -23,9 +23,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { ListedOwner } from "@beep/agent-record-model/Owner"
 import { ClientName, Owner, OwnerList } from "@beep/agent-record-model/Owner"
 import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { makeWrittenPaths } from "./WrittenPaths.rules.ts"
@@ -55,19 +57,34 @@ const asksServer = S.decodeUnknownOption(S.Struct({ server: S.NonEmptyString }))
 
 /** One block of a message: words, or the use of a tool. */
 class MessageBlock extends S.Opaque<MessageBlock, { readonly brand: unique symbol }>()(
-  S.Struct({ type: text, text, name: text, input: S.OptionFromOptionalKey(S.Unknown) }).pipe(
-    $I.annotate("MessageBlock", { description: "One block of a message: words, or the use of a tool" })
-  )
+  S.Struct({
+    type: text,
+    text,
+    name: text,
+    input: S.OptionFromOptionalKey(S.Unknown),
+    content: S.OptionFromOptionalKey(S.Unknown),
+    is_error: S.OptionFromOptionalKey(S.Unknown)
+  }).pipe($I.annotate("MessageBlock", { description: "One block of a message: words, or the use of a tool" }))
 ) {
-  static readonly decodeUnknownOption = S.decodeUnknownOption(MessageBlock)
+  /** Plain words as the block that they are short for. */
+  static readonly ofWords = (words: string): MessageBlock =>
+    MessageBlock.make({
+      type: O.some("text"),
+      text: O.some(words),
+      name: O.none(),
+      input: O.none(),
+      content: O.none(),
+      is_error: O.none()
+    })
 
-  /** The blocks of a message, whose content may be one plain text. */
-  static readonly allIn = (content: unknown): ReadonlyArray<MessageBlock> =>
-    P.isString(content)
-      ? [MessageBlock.make({ type: O.some("text"), text: O.some(content), name: O.none(), input: O.none() })]
-      : A.isArray(content)
-        ? A.filterMap(content, Filter.fromPredicateOption(MessageBlock.decodeUnknownOption))
-        : []
+  /** What a person said when they refused a tool's use. The harness writes it as what the tool answered. */
+  static readonly refusal = ({ content, is_error }: MessageBlock): O.Option<string> =>
+    pipe(
+      content,
+      O.filter(P.isString),
+      O.filter((words) => O.contains(is_error, true) && Str.startsWith("The user doesn't want to")(words)),
+      O.flatMapNullishOr((words) => /the user said:([\s\S]+)$/.exec(words)?.[1])
+    )
 
   static readonly isToolUse = (self: MessageBlock): boolean => O.exists(self.type, Str.endsWith("tool_use"))
 
@@ -85,6 +102,15 @@ class MessageBlock extends S.Opaque<MessageBlock, { readonly brand: unique symbo
         : O.fromNullishOr(/^mcp__(.+?)__/.exec(tool)?.[1])
     )
 }
+
+/** What a message holds: one plain text, or blocks. A block that is neither makes its line unread. */
+const Content = S.Union([S.String, S.Array(MessageBlock)]).pipe(
+  $I.annotate("Content", { description: "What a message holds: one plain text, or blocks" }),
+  withStatics(() => ({
+    blocks: (content: string | ReadonlyArray<MessageBlock>): ReadonlyArray<MessageBlock> =>
+      P.isString(content) ? [MessageBlock.ofWords(content)] : content
+  }))
+)
 
 /** The beginnings of what the harness or another agent wrote where a person's words would stand. */
 const machineWords = [
@@ -106,7 +132,8 @@ class Attachment extends S.Opaque<Attachment, { readonly brand: unique symbol }>
     type: text,
     commandMode: text,
     isMeta: flag,
-    prompt: S.OptionFromOptionalKey(S.Unknown),
+    server: text,
+    prompt: S.OptionFromOptionalKey(Content),
     filename: S.OptionFromOptionalKey(S.Unknown),
     path: S.OptionFromOptionalKey(S.Unknown),
     paths: S.OptionFromOptionalKey(S.Unknown),
@@ -116,7 +143,7 @@ class Attachment extends S.Opaque<Attachment, { readonly brand: unique symbol }>
   /** The words a person typed while the agent worked. */
   static readonly typed = ({ type, commandMode, isMeta, prompt }: Attachment): ReadonlyArray<MessageBlock> =>
     O.contains(type, "queued_command") && O.contains(commandMode, "prompt") && !isMeta
-      ? O.match(prompt, { onNone: () => [], onSome: MessageBlock.allIn })
+      ? O.match(prompt, { onNone: () => [], onSome: Content.blocks })
       : []
 
   /** The files and folders it put into the thread, as a tool's input would name them. */
@@ -138,7 +165,7 @@ class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol }>()(
     forkedFrom: S.OptionFromOptionalKey(S.Struct({ sessionId: S.NonEmptyString })),
     sessions: SessionLink.pipe(S.Array, S.withDecodingDefaultTypeKey(Effect.succeed([]))),
     continuedInSessionId: S.OptionFromOptionalKey(S.NonEmptyString),
-    message: S.OptionFromOptionalKey(S.Struct({ content: S.OptionFromOptionalKey(S.Unknown) })),
+    message: S.OptionFromOptionalKey(S.Struct({ content: S.OptionFromOptionalKey(Content) })),
     attachment: S.OptionFromOptionalKey(Attachment)
   }).pipe($I.annotate("SignLine", { description: "The keys of a transcript line that show whose thread it is" }))
 ) {
@@ -148,7 +175,7 @@ class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol }>()(
   static readonly blocks = ({ message }: SignLine): ReadonlyArray<MessageBlock> =>
     O.match(
       O.flatMap(message, ({ content }) => content),
-      { onNone: () => [], onSome: MessageBlock.allIn }
+      { onNone: () => [], onSome: Content.blocks }
     )
 
   /** The words that a person typed, as far as the line itself tells. */
@@ -157,7 +184,7 @@ class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol }>()(
     const queued = O.match(self.attachment, { onNone: () => [], onSome: Attachment.typed })
     return pipe(
       LineKind.is.user(self.type) ? SignLine.blocks(self) : queued,
-      A.filterMap(Filter.fromPredicateOption(({ text }) => text)),
+      A.filterMap(Filter.fromPredicateOption((block) => O.orElse(block.text, () => MessageBlock.refusal(block)))),
       A.filter((words) => !A.some(machineWords, (start) => Str.startsWith(start)(Str.trimStart(words))))
     )
   }
@@ -175,14 +202,26 @@ class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol }>()(
       A.filter(blocks, MessageBlock.isToolUse),
       Filter.fromPredicateOption(({ input }) => input)
     )
-    return [...inputs, ...O.match(self.attachment, { onNone: () => [], onSome: Attachment.opened }), ...commands]
+    return [...inputs, ...pipe(self.attachment, O.match({ onNone: () => [], onSome: Attachment.opened })), ...commands]
   }
 
-  /** The other sessions that it says it is a copy of, or that the thread goes on in. */
+  /** The servers it asked, by a tool's use or for what the harness put in. */
+  static readonly servers = (self: SignLine): ReadonlyArray<string> => [
+    ...A.filterMap(
+      A.filter(SignLine.blocks(self), MessageBlock.isToolUse),
+      Filter.fromPredicateOption(MessageBlock.server)
+    ),
+    ...pipe(
+      self.attachment,
+      O.flatMap(({ server }) => server),
+      O.toArray
+    )
+  ]
+
+  /** The other sessions that it says it is a copy of. */
   static readonly copyOf = (self: SignLine): ReadonlyArray<string> =>
     A.getSomes([
       O.map(self.forkedFrom, ({ sessionId }) => sessionId),
-      self.continuedInSessionId,
       // A copied answer keeps the session that asked for it. A sub-agent's line holds its parent's.
       self.requestSessionId,
       self.isSidechain ? self.sessionId : O.none()
@@ -220,15 +259,16 @@ export class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "The folders its lines ran in" })
     ),
     clients: S.Array(ClientName).pipe(
-      S.annotateKey({ description: "The clients whose files or servers a tool was given" })
+      S.annotateKey({ description: "The clients whose listed files or servers a tool was given" })
     ),
     opened: S.Array(S.String).pipe(
-      S.annotateKey({ description: "The files and folders it was given that are not listed for a client" })
+      S.annotateKey({ description: "The files and folders it was given, without those of shared tools" })
     ),
     doubts: S.Array(Doubt).pipe(S.annotateKey({ description: "What makes its owner uncertain" })),
     sameThreadAs: S.Array(S.NonEmptyString).pipe(
       S.annotateKey({ description: "Sessions it is a copy or the continuation of" })
     ),
+    goesOnIn: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "Sessions that the thread goes on in" })),
     startedBy: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "Sessions that started it" })),
     unread: Lines.pipe(S.annotateKey({ description: "Lines that could not be read" }))
   }).pipe($I.annotate("Shown", { description: "What files of one session show about whose thread it is" }))
@@ -248,6 +288,7 @@ export class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
       opened: distinct(A.flatMap(several, ({ opened }) => opened)),
       doubts: A.dedupe(A.flatMap(several, ({ doubts }) => doubts)),
       sameThreadAs: A.dedupe(A.flatMap(several, ({ sameThreadAs }) => sameThreadAs)),
+      goesOnIn: A.dedupe(A.flatMap(several, ({ goesOnIn }) => goesOnIn)),
       startedBy: A.dedupe(A.flatMap(several, ({ startedBy }) => startedBy)),
       unread: Num.sumAll(A.map(several, ({ unread }) => unread))
     })
@@ -259,6 +300,7 @@ export class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
     opened: [],
     doubts: [Doubt.Enum.PartUnread],
     sameThreadAs: [],
+    goesOnIn: [],
     startedBy: [],
     unread: 0
   })
@@ -277,6 +319,7 @@ export declare namespace Shown {
     readonly opened: ReadonlyArray<string>
     readonly doubts: ReadonlyArray<Doubt.Encoded>
     readonly sameThreadAs: ReadonlyArray<string>
+    readonly goesOnIn: ReadonlyArray<string>
     readonly startedBy: ReadonlyArray<string>
     readonly unread: number
   }
@@ -337,23 +380,23 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
   }
   const isOfClient = (at: string): boolean => ofPath(at).pipe(O.flatMap(clientOf), O.isSome)
   const isSharedTool = OwnerList.isSharedTool(list)
+  const foldersOf = A.flatMap(({ folders }: ListedOwner) => folders)
   const written = makeWrittenPaths({
     path,
     home,
-    folders: pipe(
-      A.filter(list.listed, ({ owner }) => O.isSome(clientOf(owner))),
-      A.flatMap(({ folders }) => folders),
-      A.map(Str.replace(/\*$/, ""))
-    )
+    folders: [...foldersOf(list.listed), ...list.sharedTools],
+    clients: foldersOf(A.filter(list.listed, ({ owner }) => O.isSome(clientOf(owner)))),
+    isListed: (at) => O.isSome(ofPath(at)) || isSharedTool(at)
   })
   const isShared = (server: string): boolean =>
     A.contains(list.sharedServers, server) || (numbered.test(server) && O.isNone(ofServer(server)))
   /** Whether a person named a client in a line: by a listed name, or by a path to one of their files. */
   const namesClient = (line: SignLine): boolean =>
-    A.some(
-      SignLine.typed(line),
-      (words) => isNamed(words) || A.some(written.inText({ text: words, from: folderOf(line) }), isOfClient)
-    )
+    A.some(SignLine.typed(line), (words) => {
+      if (isNamed(words)) return true
+      const { paths, isUnclear } = written.inText({ text: words, from: folderOf(line) })
+      return isUnclear || A.some(paths, isOfClient)
+    })
 
   return ({ lines, isMain }) => {
     const values = pipe(
@@ -371,17 +414,11 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
       read,
       Filter.fromPredicateOption(({ cwd }) => cwd)
     )
-    const paths = distinct(
-      A.flatMap(read, (line) =>
-        A.flatMap(SignLine.opening(line), (value) => written.inInput({ value, from: folderOf(line) }))
-      )
+    const given = A.flatMap(read, (line) =>
+      A.map(SignLine.opening(line), (value) => written.inInput({ value, from: folderOf(line) }))
     )
-    const servers = pipe(
-      A.flatMap(read, SignLine.blocks),
-      A.filter(MessageBlock.isToolUse),
-      A.filterMap(Filter.fromPredicateOption(MessageBlock.server)),
-      A.dedupe
-    )
+    const paths = distinct(A.flatMap(given, (one) => one.paths))
+    const servers = A.dedupe(A.flatMap(read, SignLine.servers))
     const links = A.flatMap(read, ({ sessions }) => sessions)
     const same = A.filter(links, ({ via }) => SameThread.is(via))
     const started = A.filter(links, ({ via }) => !SameThread.is(via))
@@ -396,14 +433,21 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
           Filter.fromPredicateOption(O.flatMap(clientOf))
         )
       ),
-      opened: A.filter(paths, (one) => !isOfClient(one) && !isSharedTool(one)),
+      opened: A.filter(paths, (one) => !isSharedTool(one)),
       doubts: A.getSomes([
         A.some(started, ({ id }) => O.isNone(id)) ? O.some(Doubt.Enum.StarterUnknown) : O.none(),
         A.some(same, ({ id }) => O.isNone(id)) ? O.some(Doubt.Enum.HalfMissing) : O.none(),
         A.some(servers, isShared) ? O.some(Doubt.Enum.SharedServer) : O.none(),
+        A.some(given, ({ isUnclear }) => isUnclear) ? O.some(Doubt.Enum.FolderUnclear) : O.none(),
         isMain && A.some(read, namesClient) ? O.some(Doubt.Enum.ClientNamed) : O.none()
       ]),
       sameThreadAs: A.dedupe([...idsOf(same), ...A.flatMap(read, SignLine.copyOf)]),
+      goesOnIn: A.dedupe(
+        A.filterMap(
+          read,
+          Filter.fromPredicateOption(({ continuedInSessionId }) => continuedInSessionId)
+        )
+      ),
       startedBy: A.dedupe(idsOf(started)),
       unread: judged.length - read.length
     })
@@ -435,13 +479,13 @@ export const beginsAtCompaction = (lines: string): boolean =>
   )
 
 /**
- * Whose a folder is, by the list and by the remotes of its repository, and whether that repository could be read
+ * Whose a folder is, by the list and by the remotes of its repository, and the repositories that could not be read
  *
  * @category models
  */
 export interface FolderOwners {
   readonly owners: ReadonlyArray<Owner>
-  readonly isRead: boolean
+  readonly unread: ReadonlyArray<string>
 }
 
 /** Lines that ran in a folder, by whose it is. A folder that is private by any sign is private. */
@@ -468,7 +512,7 @@ export const signsOf =
   (shown: Shown): OwnerSigns => {
     const ran = A.map(shown.ran, ({ folder, lines }) => ({ ...look(folder), lines }))
     const seen: ReadonlyArray<FolderOwners> = [...ran, ...A.map(shown.opened, look)]
-    const isWhole = shown.unread === 0 && A.every(seen, ({ isRead }) => isRead)
+    const isWhole = shown.unread === 0 && A.every(seen, ({ unread }) => A.isReadonlyArrayEmpty(unread))
     const clients = A.filterMap(
       A.flatMap(seen, ({ owners }) => owners),
       Filter.fromPredicateOption(clientOf)
