@@ -311,11 +311,9 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@beep/lockfiles",
               "--filter=!@beep/toml",
               "--filter=!@beep/epistemics",
-              "--filter=@beep/nlp-processing",
               "--filter=@beep/app-map",
               "--filter=@beep/file-processing",
               "--filter=@beep/langextract",
-              "--filter=@beep/mcp-kit",
               ...packageOptions
             ),
             env: { VITEST_MAX_WORKERS: "1" }
@@ -351,11 +349,9 @@ const today = (documents: boolean): ReadonlyArray<PrePushStep> => {
               "--filter=!@beep/vocabulary",
               "--filter=!@inventory/catalog-contract",
               "--filter=!@beep/github-actions",
-              "--filter=!@beep/nlp-processing",
               "--filter=!@beep/app-map",
               "--filter=!@beep/file-processing",
               "--filter=!@beep/langextract",
-              "--filter=!@beep/mcp-kit",
               "--filter=!@inventory/data-table",
               "--filter=!@beep/config-file",
               "--filter=!./packages/drivers/**",

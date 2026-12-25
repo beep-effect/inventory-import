@@ -203,7 +203,9 @@ export const makeT3CodeReader = (input: {
     return O.some(
       Chunk.make({
         cursor,
-        bytes: new TextEncoder().encode(text)
+        bytes: new TextEncoder().encode(text),
+        // Changes come in pages, so a reader of them asks until there are none.
+        isLast: whole
       })
     )
   })

@@ -46,11 +46,11 @@ It is reached in two stages:
 - [ ] `bun run beep ci census --ceiling 300` passes over a window that starts after the last change of the first stage
       and holds at least 20 answered runs of each event. It fails and names each job and event whose p95 is over.
 - [ ] The same reading covers the pull request hold, the Fallow push and the reference point.
-- [ ] A forced merge group that runs every partition starts 41 jobs or fewer, read from its run.
-- [ ] For each law rewritten or split, a history file holds the comparison of its findings before and after, and a test
+- [x] A forced merge group that runs every partition starts 41 jobs or fewer, read from its run.
+- [x] For each law rewritten or split, a history file holds the comparison of its findings before and after, and a test
       refuses a planted defect.
 - [ ] Each nightly and weekly job passes the same ceiling.
-- [ ] `docs/standards/engineering.md` says the ceiling and where the longest jobs' time goes.
+- [x] `docs/standards/engineering.md` says the ceiling and where the longest jobs' time goes.
 
 ## Decisions
 

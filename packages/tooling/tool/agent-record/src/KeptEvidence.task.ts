@@ -86,6 +86,28 @@ export const keptEvidenceFolder = Effect.fn("agents.keptEvidenceFolder")(functio
   return path.join(home, ".cache", "agent-record", "evidence", worker)
 })
 
+/**
+ * The names of the folders that readers have in the kept evidence now, in order: those at work and those left by a
+ * reader that was killed.
+ *
+ * **Details**
+ *
+ * Nothing tells the two apart before a day has passed, so nothing here removes one. Each may hold evidence that the
+ * Worker no longer has.
+ *
+ * @see {@link fetchEvidence} for the reader that makes such a folder and removes it at its end
+ * @category getters
+ */
+export const readerFolders = Effect.fn("agents.readerFolders")(function* (
+  kept: string
+): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const names = yield* fs
+    .readDirectory(kept)
+    .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(A.empty<string>())))
+  return A.sort(A.filter(names, Str.startsWith(working)), Str.Order)
+})
+
 /** Every object the Worker lists, over all pages. A key that is not evidence stops the reader. */
 const listEvidence = Effect.fnUntraced(function* (input: {
   readonly client: Client

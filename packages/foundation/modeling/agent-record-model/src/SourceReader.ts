@@ -56,15 +56,19 @@ export declare namespace ReadRequest {
  *
  * **Details**
  *
- * New bytes of a file, as the harness wrote them, and the part of the file they are.
+ * New bytes of a file, as the harness wrote them, and the part of the file they are. A capture that asked again after
+ * the last one would find what was written meanwhile, and start a range where no retry of the same capture starts one.
  *
- * @see {@link Chunk.Encoded} for the `cursor` and `bytes` fields
+ * @see {@link Chunk.Encoded} for the `cursor`, `bytes` and `isLast` fields
  * @category models
  */
 export class Chunk extends S.Opaque<Chunk, { readonly brand: unique symbol }>()(
   S.Struct({
     cursor: Cursor.pipe(S.annotateKey({ description: "Which part of the file the bytes are" })),
-    bytes: S.Uint8Array.pipe(S.annotateKey({ description: "The bytes, before redaction" }))
+    bytes: S.Uint8Array.pipe(S.annotateKey({ description: "The bytes, before redaction" })),
+    isLast: S.Boolean.pipe(
+      S.annotateKey({ description: "Whether the file held nothing more to capture when it was looked at" })
+    )
   }).pipe($I.annotate("Chunk", { description: "New bytes of a file" }))
 ) {}
 
@@ -72,12 +76,13 @@ export declare namespace Chunk {
   /**
    * `Chunk` on the wire.
    *
-   * @see {@link Chunk} for the schema that checks the `cursor` and `bytes` fields
+   * @see {@link Chunk} for the schema that checks the `cursor`, `bytes` and `isLast` fields
    * @category models
    */
   export interface Encoded {
     readonly cursor: Cursor.Encoded
     readonly bytes: Uint8Array
+    readonly isLast: boolean
   }
 }
 

@@ -2,7 +2,8 @@
  * Taking a confirm back, the import's history and what a take-back would do now: a part of
  * `ImportStore.adapter.ts`, whose reads of what a take-back would do `TakeBackPreviewStore.adapter.ts` runs too, all in
  * one batch (`preview`). The one thing not to break: a take-back is the only statement that deletes from `item`
- * or puts a replaced item back, one atomic batch that acts only on the confirms it marked.
+ * or puts a replaced item back, one atomic batch that acts only on the confirms it names that are still in force, and
+ * marks them last.
  *
  * @packageDocumentation
  */
@@ -56,12 +57,23 @@ import type { ImportReads } from "./importReads.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
 
-// The confirms a take-back marked, as a subquery.
-const ofTakeBack = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly takeBack: string }) =>
-  input.db
-    .select({ id: importBatch.id })
-    .from(importBatch)
-    .where(and(eq(importBatch.organizationId, input.org), eq(importBatch.takeBackId, input.takeBack)))
+// What a take-back's batch acts on: the confirms it names, as the JSON list its statements bind.
+interface Named {
+  readonly db: DrizzleBuilders
+  readonly org: string
+  readonly id: string
+  readonly confirms: string
+}
+// The confirms a take-back names that are still in force, as the condition over `importBatch`.
+const standing = (input: Omit<Named, "db">): SQL | undefined =>
+  and(
+    eq(importBatch.organizationId, input.org),
+    eq(importBatch.importId, input.id),
+    isNull(importBatch.takeBackId),
+    sql`${importBatch.id} IN (SELECT value FROM json_each(${input.confirms}))`
+  )
+// Those confirms, as a subquery.
+const namedInForce = (input: Named) => input.db.select({ id: importBatch.id }).from(importBatch).where(standing(input))
 // The confirms of an import still in force, as a subquery.
 const inForce = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly id: string }) =>
   input.db
@@ -70,17 +82,12 @@ const inForce = (input: { readonly db: DrizzleBuilders; readonly org: string; re
     .where(
       and(eq(importBatch.organizationId, input.org), eq(importBatch.importId, input.id), isNull(importBatch.takeBackId))
     )
-// The sum of one count over the confirms a take-back marked.
-const takenBackSum = (input: {
-  readonly db: DrizzleBuilders
-  readonly org: string
-  readonly takeBack: string
-  readonly count: SQL
-}): SQL =>
+// The sum of one count over the confirms a take-back names that are still in force.
+const takenBackSum = (input: Named & { readonly count: SQL }): SQL =>
   sql`${input.db
     .select({ n: sql`COALESCE(SUM(${input.count}), 0)` })
     .from(importBatch)
-    .where(and(eq(importBatch.organizationId, input.org), eq(importBatch.takeBackId, input.takeBack)))}`
+    .where(standing(input))}`
 // How many rows of a table match, as a value inside a statement.
 const countOf = (input: {
   readonly db: DrizzleBuilders
@@ -166,31 +173,14 @@ export const takeBackOf = Effect.fnUntraced(function* (
 
   // -- Taking a confirm back -----------------------------------------------------------------------------
 
-  // First: mark the confirms in force that were asked for. Every later statement acts only on the confirms this
-  // take-back marked, so a second press, which marks none, writes nothing; so does a take-back finished late on two
-  // reads at once, whichever of the two batches D1 runs second.
-  const markConfirms = yield* Drizzle.statement({
+  // First: which of the confirms asked for are in force. Every later statement acts only on those, and the last one
+  // marks them. So a second press, and the same take-back written again after it landed, find none and write nothing:
+  // the counts and the line stay as they were first written, and an item edited since is not put back a second time.
+  // So does a take-back finished late on two reads at once, whichever of the two batches D1 runs second.
+  const confirmsNamed = yield* Drizzle.statement({
     Request: TakeBackScope,
     Result: Ids,
-    build: ({ request: r, db }) =>
-      db
-        .update(importBatch)
-        .set({
-          takeBackId: r.takeBack,
-          takenBackById: r.actor,
-          takenBackByName: r.name,
-          takenBackAt: r.at,
-          takenBackLate: r.late
-        })
-        .where(
-          and(
-            eq(importBatch.organizationId, r.org),
-            eq(importBatch.importId, r.id),
-            isNull(importBatch.takeBackId),
-            sql`${importBatch.id} IN (SELECT value FROM json_each(${r.confirms}))`
-          )
-        )
-        .returning({ id: importBatch.id })
+    build: ({ request: r, db }) => namedInForce({ db, ...r })
   })
   // Then the stored items those confirms replaced go back to their copies, each only while it is still at the
   // revision the replace gave it: one someone edited, or a later import replaced again, is kept as it is. A pass
@@ -207,7 +197,7 @@ export const takeBackOf = Effect.fnUntraced(function* (
           and(
             eq(importReplaced.organizationId, r.org),
             eq(importReplaced.restored, sql`0`),
-            inArray(importReplaced.batchId, ofTakeBack({ db, org: r.org, takeBack: r.takeBack })),
+            inArray(importReplaced.batchId, namedInForce({ db, ...r })),
             exists(
               db
                 .select({ one: sql`1` })
@@ -257,7 +247,7 @@ export const takeBackOf = Effect.fnUntraced(function* (
             eq(importReplaced.itemId, item.id),
             eq(importReplaced.restored, sql`1`),
             eq(item.revision, importReplaced.revisionAfter),
-            inArray(importReplaced.batchId, ofTakeBack({ db, org: r.org, takeBack: r.takeBack }))
+            inArray(importReplaced.batchId, namedInForce({ db, ...r }))
           )
         )
   })
@@ -290,7 +280,7 @@ export const takeBackOf = Effect.fnUntraced(function* (
           restored: copies(sql`1`),
           kept: sql`${items(sql`${item.revision} > 1`)} + ${copies(sql`0`)}`
         })
-        .where(and(eq(importBatch.organizationId, r.org), eq(importBatch.takeBackId, r.takeBack)))
+        .where(standing(r))
     }
   })
   const takenBackLine = yield* Drizzle.statement({
@@ -302,7 +292,7 @@ export const takeBackOf = Effect.fnUntraced(function* (
     }),
     Result: NoRows,
     build: ({ request: r, db }) => {
-      const sum = (count: SQL) => takenBackSum({ db, org: r.org, takeBack: r.takeBack, count })
+      const sum = (count: SQL) => takenBackSum({ db, ...r, count })
       // A take-back the server finished late is said as one: the fact's tag is the stored action.
       const tag = sql`CASE WHEN ${r.late} = 1 THEN 'FinishedTakeBack' ELSE 'TookBack' END`
       return db.insert(activity).select(
@@ -316,7 +306,7 @@ export const takeBackOf = Effect.fnUntraced(function* (
             })
           )
           .from(sql`(SELECT 1)`)
-          .where(exists(ofTakeBack({ db, org: r.org, takeBack: r.takeBack })))
+          .where(exists(namedInForce({ db, ...r })))
       )
     }
   })
@@ -340,7 +330,7 @@ export const takeBackOf = Effect.fnUntraced(function* (
               eq(item.sourceRow, importOutcome.rowNumber),
               eq(item.sourcePart, importOutcome.part),
               eq(item.revision, sql`1`),
-              inArray(item.batchId, ofTakeBack({ db, org: r.org, takeBack: r.takeBack }))
+              inArray(item.batchId, namedInForce({ db, ...r }))
             )
           )
       })
@@ -365,7 +355,7 @@ export const takeBackOf = Effect.fnUntraced(function* (
               eq(importReplaced.sourceRow, importOutcome.rowNumber),
               eq(importReplaced.sourcePart, importOutcome.part),
               eq(importReplaced.restored, sql`1`),
-              inArray(importReplaced.batchId, ofTakeBack({ db, org: r.org, takeBack: r.takeBack }))
+              inArray(importReplaced.batchId, namedInForce({ db, ...r }))
             )
           )
       })
@@ -380,11 +370,11 @@ export const takeBackOf = Effect.fnUntraced(function* (
           and(
             eq(item.organizationId, r.org),
             eq(item.revision, sql`1`),
-            inArray(item.batchId, ofTakeBack({ db, org: r.org, takeBack: r.takeBack }))
+            inArray(item.batchId, namedInForce({ db, ...r }))
           )
         )
   })
-  // Taken back once nothing of it is in force; a confirm made in between (another tab) keeps it imported.
+  // Taken back when no other confirm of it is in force; one made in between (another tab) keeps it imported.
   const settleDraft = yield* Drizzle.statement({
     Request: TakeBackScope,
     Result: NoRows,
@@ -394,16 +384,36 @@ export const takeBackOf = Effect.fnUntraced(function* (
         .set({
           revision: sql`${importDraft.revision} + 1`,
           status: sql`CASE WHEN ${importDraft.status} = 'Imported' AND ${notExists(
-            inForce({ db, org: r.org, id: r.id })
+            db
+              .select({ id: importBatch.id })
+              .from(importBatch)
+              .where(
+                and(
+                  eq(importBatch.organizationId, r.org),
+                  eq(importBatch.importId, r.id),
+                  isNull(importBatch.takeBackId),
+                  sql`${importBatch.id} NOT IN (SELECT value FROM json_each(${r.confirms}))`
+                )
+              )
           )} THEN 'TakenBack' ELSE ${importDraft.status} END`
         })
-        .where(
-          and(
-            eq(importDraft.organizationId, r.org),
-            eq(importDraft.id, r.id),
-            exists(ofTakeBack({ db, org: r.org, takeBack: r.takeBack }))
-          )
-        )
+        .where(and(eq(importDraft.organizationId, r.org), eq(importDraft.id, r.id), exists(namedInForce({ db, ...r }))))
+  })
+  // Last: mark the confirms, which takes them out of force for every take-back after this one.
+  const markConfirms = yield* Drizzle.statement({
+    Request: TakeBackScope,
+    Result: NoRows,
+    build: ({ request: r, db }) =>
+      db
+        .update(importBatch)
+        .set({
+          takeBackId: r.takeBack,
+          takenBackById: r.actor,
+          takenBackByName: r.name,
+          takenBackAt: r.at,
+          takenBackLate: r.late
+        })
+        .where(standing(r))
   })
 
   // What the span says: the import, how many confirms were asked for, how it ended, and `refused` when none of them
@@ -458,8 +468,8 @@ export const takeBackOf = Effect.fnUntraced(function* (
       // Each confirm can replace an item once. Walk the full chain in the same atomic batch.
       const passes = A.flatMap(confirms, () => [flagRestorable(scope), restoreItems(scope)])
       const operator = yield* actingOperatorName
-      const [marked] = yield* batch([
-        markConfirms(scope),
+      const [named] = yield* batch([
+        confirmsNamed(scope),
         ...passes,
         countTakeBack(scope),
         // The take-back's line, where it is kept with the write; where the model recorded the take-back, its
@@ -470,9 +480,10 @@ export const takeBackOf = Effect.fnUntraced(function* (
         markOutcomes(scope),
         markReplacedOutcomes(scope),
         removeItems(scope),
-        settleDraft(scope)
+        settleDraft(scope),
+        markConfirms(scope)
       ])
-      return A.isReadonlyArrayNonEmpty(marked)
+      return A.isReadonlyArrayNonEmpty(named)
         ? TookBack.cases.TookBack.make({})
         : TookBack.cases.NothingInForce.make({})
     },
