@@ -219,6 +219,7 @@ Layer 2 retirement follows the web-24 browser cutover and the model's matching A
 
 ### catalog-12: The decisions the Review step opens on, a query over the rows the projection writes
 
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). The answer at 50,000 rows is measured: 4,179,986 bytes, read in 13,842 ms ([CI run](https://github.com/beep-effect/inventory-import/actions/runs/51697777263)). No D1 test asserts the `DecideRow` half of the check: that row's decision, and a place at or past the act's change.
 - **Block**: Query, Reads and consistency, Middleware, Annotations
 - **Where**: `packages/catalog/contract/src/Import/Import.read.ts:436`, `packages/catalog/contract/src/Import/Import.read.ts:449`, `packages/catalog/contract/src/Import/Import.read.ts:466`, `packages/catalog/contract/src/Import/Import.read.ts:490`, `packages/catalog/contract/src/Import/Import.read.ts:530`, `packages/catalog/contract/src/Import/Decision.payload.ts:352`, `packages/catalog/contract/src/Import/Import.rejection.ts:12`, `packages/catalog/contract/src/Catalog.contract.ts:117`, `packages/catalog/model/src/Import/Imports.handler.ts:379`, `packages/catalog/model/src/Import/Imports.handler.ts:417`, `packages/catalog/model/src/Import/Imports.handler.ts:805`, `packages/catalog/model/src/Import/Imports.handler.ts:820`, `packages/catalog/model/src/Import/ImportStore.port.ts:279-299`, `packages/catalog/model/src/Import/ImportStore.port.ts:463`, `packages/catalog/host/src/ImportStore.adapter.ts:201-208`, `packages/catalog/host/src/ImportStore.adapter.ts:221-241`, `packages/catalog/host/src/ImportStore.adapter.ts:504-525`, `packages/catalog/host/src/ImportStore.adapter.ts:970-980`, `packages/catalog/host/src/ImportStore.adapter.ts:1757-1762`, `packages/catalog/host/src/SuggestionStore.adapter.ts:58`
 - **Today**: `imports.get` reads the draft, every `importDecision` row (up to 50,000, with `savedRevision`, `lastSavedById`, `lastSavedRevision`), the stored items among the file's SKUs and the suggestions, runs `review`, and answers them all as one `ImportView` with a `revision`; every write endpoint answers the same view again and the open-imports list builds it for each of its five. The count of saves is read before the rows so a save landing in between is seen.
@@ -324,6 +325,7 @@ Layer 2 retirement follows the web-24 browser cutover and the model's matching A
 
 ### catalog-19: The numbers and rows of the Result step, a query read after the confirm's writes have landed
 
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). No screen test shows that a read ending in `ConsistencyTimeout` still says "Writing your items".
 - **Block**: Query, Reads and consistency, Projection
 - **Where**: `packages/catalog/contract/src/Import/Import.read.ts:136`, `packages/catalog/contract/src/Import/Import.read.ts:200`, `packages/catalog/contract/src/Import/Import.read.ts:237-259`, `packages/catalog/contract/src/Import/Import.read.ts:289`, `packages/catalog/contract/src/Import/Import.read.ts:483`, `packages/catalog/model/src/Import/Imports.handler.ts:424-431`, `packages/catalog/model/src/Import/Imports.handler.ts:459-471`, `packages/catalog/model/src/Import/Imports.handler.ts:877-879`, `packages/catalog/model/src/Import/ImportStore.port.ts:575`, `packages/catalog/model/src/Import/ImportStore.port.ts:598`, `packages/catalog/model/src/Import/ImportStore.port.ts:608`, `packages/catalog/host/src/ImportStore.adapter.ts:267-273`, `packages/catalog/host/src/ImportStore.adapter.ts:293-300`, `packages/catalog/host/src/ImportStore.adapter.ts:1124-1133`, `packages/catalog/host/src/ImportStore.adapter.ts:1309-1320`, `packages/catalog/host/src/ImportStore.adapter.ts:1763-1769`, `packages/catalog/host/src/internal/importRows.ts:324-350`, `packages/catalog/web/src/Imports.atoms.ts:222`, `packages/catalog/web/src/Imports.atoms.ts:272-278`, `packages/catalog/web/src/ResultStep.screen.tsx:196`
 - **Today**: `ImportView.result` is `ImportResult`: five counts, the form-only fixes and every row of the file with its outcome and reason (`rows: RowOutcome[]`, a file may have 50,000), in the same answer as the import. The commit answers the new view, which `viewWith` tallies from the `importOutcome` rows read after the confirm's batch, and the screen puts it in place and invalidates six key sets. The schema refuses a result whose counts are not the rows of each outcome (`addsUp`). It is right at once because the confirm is one atomic write.
@@ -533,6 +535,7 @@ have no trial results yet.
 
 ### catalog-32: An edit reaches the item table, the search index and the audit trail through ItemRows
 
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). The D1 test never reads the `itemRowSearch` row after an edit.
 - **Block**: Projection
 - **Where**: `packages/catalog/model/src/Item/ItemStore.port.ts:47-54`, `packages/catalog/host/src/ItemStore.adapter.ts:504-542`, `packages/catalog/model/src/Catalog.memory.ts:1764-1796`, `apps/inventory/migrations/0001_init.sql:457-466`
 - **Today**: `ItemStore.edit` runs one batch of two statements, each conditional on the same guard: the `activity` line 'Edited an item' (the SKU and the new name), then the `UPDATE item ... revision = revision + 1, updatedById, updatedBy, updatedAt`. Triggers on `item` keep the full-text table; the memory twin does the same as one step.
@@ -735,7 +738,8 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### catalog-45: A mail when an import is in, and its correction when it is taken back
 
-- **[Checked December 22](history/2026-12-22-membership-and-notices.md#test-mailer)**. The original story checked the counts at each press. The [December 23 decision](../../decisions/2026-12-23-the-confirmer-receives-the-import-correction.md) gives both final results to the confirmer. The [revised story](../../packages/catalog/domain/test/MailOnConfirm.story.test.ts) awaits CI. The sender, wording and live delivery stay open.
+- **Done, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). The served model has the policy, and the sender reuses the first receipt for a repeated key. No mail has been sent, real delivery is untested, and an event handled while sending is off is never mailed later.
+- **[Checked December 22](history/2026-12-22-membership-and-notices.md#test-mailer)**. The original story checked the counts at each press. The [December 23 decision](../../decisions/2026-12-23-the-confirmer-receives-the-import-correction.md) gives both final results to the confirmer. The [revised story](../../packages/catalog/domain/test/MailOnConfirm.story.test.ts) has passed in CI since.
 - **Block**: Policy, ExternalSystem
 - **Where**: `packages/catalog/model/src/Import/Import.aggregate.ts:86`, `packages/catalog/model/src/Import/Import.aggregate.ts:97`, `packages/catalog/model/src/Import/Import.aggregate.ts:27`, `packages/catalog/model/src/Import/Import.aggregate.ts:287`, `packages/catalog/model/src/Import/Imports.handler.ts:869`, `packages/catalog/model/src/Import/Imports.handler.ts:883`
 - **Today**: A confirm and a take-back answer the request that made them and write one audit line each; nothing tells the person afterwards, and no mail client is installed. In the model, `ImportConfirmed` and `ImportTakenBack` carry the counts and `by`; neither an event nor the state of `Import` holds the file's name.
@@ -828,6 +832,7 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### access-03: The words "Your role does not allow this" survive the move from `Forbidden` to the model's refusal
 
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). No test asserts the title `sayError` gives, or status 403 on the HTTP API made by `toHttpApi`.
 - **Block**: Rejection, RequestContext, Annotations
 - **Where**: `packages/kernel/src/AccessError.errors.ts:32-44`, `packages/kernel/src/Actor.context.ts:33-49`, `packages/catalog/model/src/Import/Import.aggregate.ts:118-122`, `packages/catalog/model/src/Review/DecidingGroup.decision.ts:69-71`, `packages/catalog/model/src/Import/Imports.handler.ts:479-486`, `packages/client/src/SayError.rules.ts:138-154`, `node_modules/@alchemy.run/domain/src/Rejection.ts:64-81`, `node_modules/@alchemy.run/domain/src/Http.ts:93`
 - **Today**: A refused write on `/api/v1` fails with the kernel's `Forbidden { reason, required }` (403), and `sayError` shows its `reason` under the title "Your role does not allow this" ("You are a viewer in Example Works (test). This needs the editor role: ask an admin there."; for an agent's cap, "Suggestions acts for you with at most the editor role. This needs the admin role."). The model's `NotPermitted` has no fields and no status and is one refusal for three cases (a viewer, another organization, not the one who may), so the screen has nothing to make that sentence from; another organization's import reads "No import with that id in your organization." today.
@@ -910,7 +915,8 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### access-08: Founding an organization as one decision, once Better Auth's organization writes are closed and leave the browser's client
 
-- **Doing, December 24.** The [plugin test](../../packages/access/host/test/OrganizationEndpoints.slow.test.ts) enumerates the installed endpoints and asks the handler for each write outside the retained routes. The [site test](../../apps/inventory/test/server/Auth.slow.test.ts) exercises switching by ID. Hosted CI is pending.
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). On every stage Better Auth's routes that write a member or an invitation answer 404, and so does `/organization/delete` ([`disabledPaths`](../../packages/access/host/src/AuthOptions.config.ts)). `/organization/create` closes on a stage that names operators or runs sign-in on Postgres, and stays open elsewhere. Rename, teams and custom roles stay Better Auth's and stay open. What is left is `createOrganization` in the browser's client, which waits for the people model's [release](../../decisions/2026-12-16-create-organization-closes-per-stage-with-words-for-a-new-account.md).
+- **Merged in #2365.** The [plugin test](../../packages/access/host/test/OrganizationEndpoints.slow.test.ts) enumerates the installed endpoints and asks the handler for each write outside the retained routes. The [site test](../../apps/inventory/test/server/Auth.slow.test.ts) exercises switching by ID.
 - **Block**: Decision, Command, Event, Rejection, Aggregate, Api
 - **Where**: `packages/access/host/src/AuthOptions.config.ts:96`, `packages/access/host/src/AuthOptions.config.ts:164`, `packages/access/host/src/AuthOptions.config.ts:201`, `packages/access/host/src/AuthOptions.config.ts:205`, `packages/access/host/src/AuthOptions.config.ts:212`, `packages/access/web/src/SignIn/SignIn.form.ts`, `packages/access/web/src/SignIn/SignIn.atoms.ts`, `packages/access/domain/src/Session/SignUp.rules.ts:39`, `packages/access/domain/src/Session/SignUp.rules.ts:97`, `packages/drivers/better-auth/src/BetterAuthClient.service.ts:60`, `packages/drivers/better-auth/src/BetterAuthClient.service.ts:87`, `packages/drivers/better-auth/src/BetterAuthClient.schema.ts:48`, `packages/drivers/better-auth/test/BetterAuthClient.test.ts:61`, `apps/inventory/test/server/Auth.slow.test.ts:70`, `apps/inventory/test/server/Auth.slow.test.ts:211`, `apps/inventory/test/server/SignUp.slow.test.ts:68`, `apps/inventory/migrations/20261118191225_0001_init/migration.sql:62`
 - **Today**: Sign-up and "Create your organization" both call Better Auth's organization endpoint through the driver (`betterAuthClient.createOrganization`), with `allowUserToCreateOrganization: true` and `creatorRole: "admin"`; the plugin writes `organization` and the first `member` row itself, a hook fills `member.name`, and `organization_slug_uidx` keeps a slug unique. Only remove-member, leave and delete are in `disabledPaths`: Better Auth's own update, invite-member, the invitation answers and update-member-role are served, so a role can be changed there with no last-admin guard of the app's and no audit line, and no rule of the app holds that a new organization starts with an admin. Since better-auth-api, `/update-user` is in `disabledPaths` too (`packages/access/host/src/AuthOptions.config.ts`).
@@ -960,6 +966,7 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### access-11: The member and organization rows, and each people change's audit line, written from the record
 
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). The projection is hosted and its D1 test runs in CI. No test reads the session endpoint's new role after a change.
 - **Block**: Projection
 - **Where**: `packages/access/host/src/PeopleStore.adapter.ts:67`, `packages/access/host/src/PeopleStore.adapter.ts:71`, `packages/access/host/src/PeopleStore.adapter.ts:85`, `packages/access/host/src/PeopleStore.adapter.ts:90`, `packages/access/host/src/PeopleStore.adapter.ts:98`, `packages/access/host/src/PeopleStore.adapter.ts:112`, `packages/access/host/src/PeopleStore.adapter.ts:137`, `packages/access/host/src/PeopleStore.adapter.ts:162`, `packages/access/host/src/PeopleStore.adapter.ts:174`, `packages/access/host/src/internal/auditLine.ts:16`, `packages/access/domain/src/People/People.handler.ts:24`, `packages/access/domain/src/People/People.handler.ts:68`, `packages/access/domain/src/People/People.handler.ts:103`, `packages/access/domain/src/People/People.handler.ts:132`, `packages/access/host/src/MemberDirectory.adapter.ts:46`, `packages/access/host/src/MemberDirectory.adapter.ts:57`, `packages/access/domain/test/People.test.ts:102`, `apps/inventory/migrations/20261118191225_0001_init/migration.sql:45-82`, `apps/inventory/migrations/20261118191225_0001_init/migration.sql:86-97`, `apps/inventory/migrations/20261118191225_0001_init/migration.sql:422-428`
 - **Today**: `organization` and `member` are shared with Better Auth's organization plugin, and each of `PeopleStore`'s `add`, `setRole` and `remove` is one `D1.batch` of the guarded write (an `EXISTS` guard that another admin with an account remains) and an `activity` insert under the same guard (`auditLine`), so a refused change leaves no line. The handler builds each line's words ("Added a person" / "<name> as <role>", "Changed a role" / "<name>: <before> to <role>", "Removed a person" / "<name> (<role>)"); the session's actor (`MemberDirectory`), the organization switch and every customer table's foreign key to `member (organizationId, id)`, `activity`'s included, read these rows. Since better-auth-api, only `remove` is such a batch: `add` and `setRole` call `auth.api.addMember` and `auth.api.updateMemberRole`, and their lines are written by the organization after-hooks (`packages/access/host/src/internal/organizationHooks.ts`).
@@ -1060,6 +1067,7 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### access-17: The seeded organizations and people are written as the model's facts, not as SQL rows _(in progress)_
 
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). The stack test runs the seed once. Run it a second time there and compare.
 - **December 21**. The seed replay test sends the CLI requests to the local sign-in app. The memory host writes MemberRows to its D1 database. The test compares both runs, checks Dana’s admin session and reads Elena’s three people. This does not establish a hosted run. The original proposal follows.
 
 - **Block**: Decision, Api clients, Story
@@ -1172,8 +1180,9 @@ can list and peek at the history. The deployment over earlier records remains un
 - **Fails without it**: A story per refusal (`Story.rejected(LastAdmin.make({}))` for the only admin demoted and removed; `PersonNotFound` for a member removed twice and for another organization's member), and the existing test that every refusal has its sentence in `sayError`, asserting the two sentences read as they do today.
 - **For the person**: "Sam Okafor is already in Example Works (test) as an editor." and "Nobody has signed up with nobody@example.test yet." read the same, beside the email typed. No sentence changes without his decision.
 
-### access-24: The test accounts' seed keeps only Better Auth's rows: the membership lines of `accounts.sql` become the model's facts _(in progress)_
+### access-24: The test accounts' seed keeps only Better Auth's rows: the membership lines of `accounts.sql` become the model's facts
 
+- **Done, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). The replay test covers the seed. No preview or staging run was made, and local development still links members in SQL.
 - **December 23 engineering choice**. On preview and staging the two files reserve six unlinked ids and create five sign-in accounts. FoundOrganization links the two first admins. They add the other four memberships through the People page's route. The [seed test](../../apps/inventory/test/server/SeedPeople.slow.test.ts) interrupts both steps and checks replay. A real preview or staging run stays open while hosting is off.
 - **Local exception to the original proposal**. Plain Vite and the persistent local Alchemy stack have separate databases and no seed operator. Both still link members in SQL with a [local fixture](../../apps/inventory/seeds/local-memberships.sql). The proposed AddMember path for `bun run dev` has changed. The stack test and browser journeys give their disposable stacks a test operator and run the signed-in seed before opening the site.
 
@@ -1195,7 +1204,8 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### access-25: The first mails: a reset link and a notice to a person who was added
 
-- **[Checked December 22](history/2026-12-22-membership-and-notices.md#test-mailer)**. The added-person policy and restricted test sender pass. The serving model has no notice policy. Reset by code runs separately.
+- **Done, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). The served model tells a person who was added, once. A password is reset by an emailed code, so no reset link is owed. No mail has been sent, real delivery is untested, and an event handled while sending is off is never mailed later.
+- **[Checked December 22](history/2026-12-22-membership-and-notices.md#test-mailer)**. The added-person policy and restricted test sender pass. At that time the serving model had no notice policy.
 - **Block**: ExternalSystem, Policy
 - **Where**: `packages/access/host/src/internal/authOptions.ts:101`, `packages/access/host/src/internal/authOptions.ts:106`, `packages/access/model/src/People/People.handler.ts:60`
 - **Today**: No mail is sent: `requireEmailVerification` is off (:107) and the comment at :106 says there is no verification or reset link to click; Better Auth is given no `sendResetPassword`. A person added by an admin (`addPerson`) learns of it only by signing in.
@@ -1369,6 +1379,7 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### usage-09: Each organization's day of model calls is closed into a history
 
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). Nothing exercises the hosted cron that starts the closing of the day.
 - **Block**: Command, Event, View, Aggregate, Host on Effect Cluster
 - **Where**: `packages/access/model/src/Allowance/Allowance.rules.ts:16`, `packages/access/host/src/AllowanceStore.adapter.ts:52-56`, `packages/usage/contract/src/Allowance/ModelAllowance.port.ts:19`, `packages/usage/contract/src/Allowance/ModelAllowance.port.ts:120`, `apps/inventory/migrations/0001_init.sql:410`
 - **Today**: The allowance has no day: a take counts the `modelCall` rows of the 24 hours before it (`windowStart`), so nothing is ever closed and no past day can be read as a number.
@@ -1632,6 +1643,7 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### web-13: A call refused because the session is now in another organization asks who is signed in, once, and touches nothing kept
 
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). No web test makes `ImportReview` fail with `ImportNotFound`, or mounts the step more than once and counts a single ask.
 - **Block**: View, Stream, Query, Rejection, Middleware, RequestContext, Api clients
 - **Where**: `packages/catalog/web/src/ReviewDraft.atoms.ts:616-620`, `packages/catalog/web/src/ReviewDraft.atoms.ts:654-672`, `packages/catalog/web/src/Draft.atoms.ts:479-490`, `packages/catalog/web/src/Imports.atoms.ts:45-61`
 - **Today**: `followDraft` and `followRemoval` learn of a removed import and of a switched session from the same failure of `GET /imports/:id`: an `ImportNotFound` naming the organization it was looked for in. `removedHere` lets the kept rows go only when that is the organization the rows belong to; otherwise nothing kept is touched and who is signed in is asked once per organization (`askedWhere`), so a step drawn again over the same answer does not ask without end.
@@ -1662,6 +1674,7 @@ can list and peek at the history. The deployment over earlier records remains un
 
 ### web-15: A write answers a receipt, and the screen reads at least that far
 
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). The slow confirm is covered. The cases on a manual memory host are missing: `ImportStatus` after `MatchColumn` and `ImportReview` behind `DraftRows`, each old with no receipt and new with it.
 - **Block**: Command, DefaultConsistency, Api clients, Reads and consistency
 - **Where**: `packages/catalog/contract/src/Catalog.contract.ts:133-148`, `packages/catalog/contract/src/Catalog.contract.ts:196-199`, `packages/catalog/contract/src/Catalog.contract.ts:207-214`, `packages/catalog/contract/src/Catalog.contract.ts:222-224`, `packages/catalog/web/src/Imports.atoms.ts:209-251`, `packages/catalog/web/src/Imports.atoms.ts:272-278`, `apps/inventory/src/api/v1/Api.contract.ts:18-19`
 - **Today**: `match`, `commit`, `takeBack` and `reopen` each answer the whole `ImportView` (`success: ImportView`), which the screen puts in place at once (`putView`, `registry.set(importView(id), ...)`), so a write is also the next read. The browser's client is derived from the HttpApi contract.
@@ -1897,6 +1910,7 @@ The [fresh import](history/2026-12-21-move-3-readback.md) records the settled Re
 
 ### web-30: What the filters offer and how many items there are in all, asked as a query
 
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). No D1 test moves an item between categories and reads the facets one less and one more.
 - **Block**: Query, Annotations, Api clients
 - **Where**: `packages/catalog/web/src/ItemsPage.screen.tsx:572`, `packages/catalog/web/src/ItemsPage.screen.tsx:606`, `packages/catalog/web/src/ItemsPage.screen.tsx:638`, `packages/catalog/web/src/ItemsPage.screen.tsx:670`, `packages/catalog/web/src/ItemsPage.screen.tsx:732`, `packages/catalog/web/src/Imports.atoms.ts:251`, `packages/catalog/web/src/Imports.atoms.ts:277`, `packages/catalog/contract/src/Catalog.contract.ts:337`, `packages/catalog/contract/src/Item/ItemQuery.payload.ts:344`, `packages/catalog/model/src/Item/Items.handler.ts:37`, `packages/catalog/model/src/Item/ItemStore.port.ts:45`, `packages/catalog/host/src/ItemStore.adapter.ts:463`
 - **Today**: The atom `itemFacets` calls `GET /api/v1/items/facets` and gets each category, unit and flag with its count, the lowest and highest cost and quantity, and the organization's total, from five counted statements in one D1 batch. The Filter menu, the two toolbar filters, the assistant's column catalog and the "of M" in the page's line are built from it; an item edit, a confirm and a take-back ask it again by the key `item-facets`.
@@ -1927,6 +1941,7 @@ The [fresh import](history/2026-12-21-move-3-readback.md) records the settled Re
 
 ### web-32: The Items page while an import's items arrive, or leave, over minutes
 
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). The [December 24 decision](../../explorations/alchemy-domain/decisions/2026-12-24-every-open-items-page-reads-again-after-an-import.md) replaced `ItemsChanged` with `ItemsSettled`, a count that moves once for each finished import or take-back. The memory tests cover its order, tenancy and page. The D1 case is missing: once the count moves, `ItemsPage` lists the import's items.
 - **Block**: View, Key, Query, Middleware, Api clients
 - **Where**: `packages/catalog/web/src/Catalog.data.ts:22`, `packages/catalog/web/src/Catalog.data.ts:24`, `packages/catalog/web/src/ItemsPage.screen.tsx:567`, `packages/catalog/web/src/ItemsPage.screen.tsx:572-575`, `packages/catalog/web/src/Imports.atoms.ts:247`, `packages/catalog/web/src/Imports.atoms.ts:277`, `packages/catalog/web/src/ItemEditor.screen.tsx:256`, `packages/catalog/web/src/ItemEditor.screen.tsx:267`
 - **Today**: A confirm and a take-back made in this browser say the keys `items` and `item-facets` are stale (Imports.atoms.ts:247, :277) and the page asks once more; the confirm's items are all there by then, since one batch wrote them. An edit patches the row on the page, says `item-facets` stale when it settles and `items` only when it is refused; a change made by someone else, or in another tab, is seen only at the next visit.
@@ -2452,6 +2467,7 @@ organizations. The test on a stage with an earlier confirm remains open.
 
 ### host-23: Each policy's Layer states how it is tried again, and none that asks a model adds a second retry beside ModelPolicy _(not verified)_
 
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). `MailOnAdd` has no story whose step fails and is tried again.
 - **Block**: Policy, ExternalSystem
 - **Where**: `node_modules/@alchemy.run/domain/src/Policy.ts:39`, `node_modules/@alchemy.run/domain/src/Policy.ts:225`, `packages/drivers/openrouter/src/OpenRouter.config.ts:52`, `packages/drivers/openrouter/src/OpenRouter.config.ts:80`, `explorations/alchemy-domain/BRIEF.md:1424`
 - **Today**: No policy exists. The one retry in the app is `ModelPolicy` of `@beep/openrouter` ("never add another"), and decision 19 says a confirm's failing write keeps being retried with an alert on the retry log.
@@ -2520,6 +2536,7 @@ one press and one completion each for Confirm and Take back. This does not estab
 
 ### host-27: The access context composed and hosted as the `Access` model in the model's Worker, not as endpoint objects over four ports
 
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). No test sees an Access command's span and `domain.*` metric in the in-memory exporter.
 - **Block**: Model, Api, Query, Host on Durable Objects, Host in memory, Telemetry
 - **Where**: `packages/access/host/src/Access.host.ts:19`, `packages/access/host/src/Access.host.ts:29`, `packages/access/host/src/Access.host.ts:17`, `packages/access/host/src/Access.http.ts:27`, `packages/access/host/src/Access.http.ts:49`, `packages/access/host/src/Access.http.ts:77`, `packages/access/host/src/Access.http.ts:92`, `packages/access/host/src/PeopleStore.adapter.ts:41-46`, `packages/access/host/src/PeopleStore.adapter.ts:130-172`, `packages/access/domain/src/Access.handlers.ts:18`, `packages/access/domain/src/Access.ports.ts:18`, `packages/access/domain/src/Access.ports.ts:32`, `packages/access/domain/src/People/PeopleStore.port.ts:25`, `packages/usage/contract/src/Allowance/ModelAllowance.port.ts`, `packages/access/domain/test/Rules.test.ts:63-79`, `apps/inventory/src/server/App.layer.ts:104`
 - **Today**: `AccessLive` merges the gateway, `Sessions` and the four D1 adapters, and Better Auth's `member` and `organization` rows are the record; `Access.http.ts` hands the app one object of functions per HttpApi group (identity, people, activity) and `activityCount` for the status, each resolving its ports once; `handlersOf` type-checks that a handler stays on the four ports. Span names (`People.setRole`, `ModelCalls.take`, `Activities.recent`) are written by hand on each port method, in memory as on D1. Since move 2 the allowance's port is `Usage`'s (`packages/usage/contract/src/Allowance/ModelAllowance.port.ts`), so `AccessAdaptersD1` merges three adapters and `AllowanceStore.store.ts` is gone.
@@ -2596,8 +2613,9 @@ one press and one completion each for Confirm and Take back. This does not estab
 - **For the person**: The admin sees each day's calls as a history and the operator a live total. Whether an organization may make up to 80 calls on the day of the move is his open point (carried across, or starts again), not decided here.
 - **Checked**: Today holds (Allowance.handler.ts:26 takes through `AllowanceStore`; AllowanceStore.adapter.ts:43-63 is one INSERT guarded by a row count; the stack at Inventory.stack.ts:219 has no pool, cron or singleton, and no trigger in wrangler.jsonc). `layerEntities({ name, main, handler?, pool, retention? })` exists as stated (EffectCluster/index.ts:546-575, 643-649); the note on `messages` and `interval` is at 563-574. The brief's move 7, decisions 27 (answered) and 28 (answered, 'put to him as not run') and the three rows are real; the row "Platform contract" (2, 7) was missing. Corrected: the source range (540 is the workflow name, the options start at 546); `@effect/sql-pg` is also not installed and is imported at EffectCluster/index.ts:22, so the entry point does not resolve today; `ClusterCloudflare.DurableObjectPool`, the cron and the singleton live in `@alchemy.run/effect-cluster`, which is not installed, so their shape cannot be checked here and is named only in a comment (index.ts:568, 597); the 2 MiB is the cluster package's own guard (research/07:1184), not in the installed source; the gateway is a public workers.dev address behind one token (decision 27), hosting that is his; the harness (`@alchemy.run/test`) is not installed until move 2; retention is in no decision of the brief; and 'an organization must not get 80 calls' pre-decided his open point, so the sentence for the person now says it is his.
 
-### host-32: A stage is given Discord's two settings only when its plan names them, and its callback address is the stage's own _(in progress)_
+### host-32: A stage is given Discord's two settings only when its plan names them, and its callback address is the stage's own
 
+- **Done, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). The stage plan and stack tests cover it. No hosted callback has been tried. web-41 keeps the real sign-in page open.
 - **December 21**. D61 chose production and previews. The stage and stack tests cover the two names, the separate GitHub environments, missing or blank settings, and the site as the only Worker that receives the pair. The workflow test limits both settings to the plan and deploy steps. Preview and deployment remain off under the December 19 local-only decision. No provider was registered and no hosted callback was exercised. The original proposal follows.
 
 - **Block**: Better Auth with Alchemy
@@ -2628,11 +2646,12 @@ one press and one completion each for Confirm and Take back. This does not estab
 - **Fails without it**: A test that reads the stacks' declared resources and fails when `Repository` or the preview's `Comment` is absent; and, on a real pull request, the comment read back with the preview's address (his to run: it needs a deploy).
 - **For the person**: The reviewer of a pull request finds the preview's address on the pull request itself, kept current on every push, instead of in a job's log. Nothing is lost: the comment says who can open it, and no secret or password is in it.
 
-### host-34: A git host of the app's own in the stack: a Worker, its object classes and a bucket, holding a mirror of the repository _(not verified)_
+### host-34: A git host of the app's own in the stack: a Worker, its object classes and a bucket, holding a mirror of the repository
 
+- **Done, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). Checked on local providers. The hosted mirror has not been run.
 - **Block**: Alchemy Git (the brief's row; not a block of @alchemy.run/domain), ExternalSystem
 - **Where**: `packages/infra/src/Stage.schema.ts`, `packages/infra/src/Inventory.stack.ts`, `packages/infra/src/GitWorker.stack.ts`, `packages/tooling/tool/cli/src/commands/Ci/MirrorSource.task.ts`, `.github/workflows/fleet-deploy.yml`
-- **Today**: Doing. [The pin](https://github.com/beep-effect/inventory-import/pull/2331) includes Git. The staging plan names a protected Worker with the Git registry, one Durable Object per repository, an inline hasher and a protected R2 bucket. Only the public source repository's Git protocol routes accept the staging credential.
+- **Today**: Built, not hosted. [The pin](https://github.com/beep-effect/inventory-import/pull/2331) includes Git. The staging plan names a protected Worker with the Git registry, one Durable Object per repository, an inline hasher and a protected R2 bucket. Only the public source repository's Git protocol routes accept the staging credential.
 - **Becomes**: Once hosting resumes, the staging deployment copies the public branches and tags from GitHub. A fresh bare clone and incremental pushes bypass the Git importer’s 50 MiB buffer. A single commit or the remaining branches and tags can still exceed a push request’s size limit. The final atomic push removes `refs/beep/mirror-bootstrap`. GitHub Actions remains the CI. The separate organization history is ops-10.
 - **Kind**: a capability the app does not have
 - **The brief**: Move 10; decision 55; the row "Alchemy Git" of "Every single thing"
@@ -2641,7 +2660,7 @@ one press and one completion each for Confirm and Take back. This does not estab
 - **Size**: XL
 - **Fails without it**: A test that pushes one commit to the Git Worker under the library's local providers and reads it back by its hash, beside a test of the stage plan that fails when a stage whose plan names a git host gets a stack with no Git Worker.
 - **For the person**: Nothing on screen with the mirror alone: Benjamin gets a second remote he hosts. Must not lose: no customer's rows reach a git repository unless he answers 55 that way, and then only that organization's admins can read them; GitHub Actions stays the CI.
-- **Checks awaiting CI**: `packages/infra/test/StagePlan.test.ts`, `StackDeclarations.test.ts` and `AddedStorage.test.ts` cover the plan, Worker, object classes and storage. `packages/infra/test/GitWorker.test.ts` pushes two commits to a local Worker, clones and reads both by hash. It also checks denied requests. No hosted transfer or customer data is part of that test.
+- **Checks in CI**: `packages/infra/test/StagePlan.test.ts`, `StackDeclarations.test.ts` and `AddedStorage.test.ts` cover the plan, Worker, object classes and storage. `packages/infra/test/GitWorker.test.ts` pushes two commits to a local Worker, clones and reads both by hash. It also checks denied requests. No hosted transfer or customer data is part of that test.
 
 ### host-35: The model's Worker gets a Vault, its keys kept one object per subject on the model's own host
 
@@ -2662,7 +2681,8 @@ one press and one completion each for Confirm and Take back. This does not estab
 
 ### ops-01: When an organization leaves, an operator's command deletes its objects and its rows in every table
 
-- **Doing, December 24.** The [operator path and recovery cases](history/2026-12-24-departure-and-history.md#organization-removal) cover the [lasting list](../../explorations/alchemy-domain/decisions/2026-12-23-keep-a-list-per-organization.md), write exclusion, both erase passes and store cleanup. Hosted CI is pending.
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). No single D1 test fills every table for two organizations, removes one and reads every table.
+- **Merged in #2365.** The [operator path and recovery cases](history/2026-12-24-departure-and-history.md#organization-removal) cover the [lasting list](../../explorations/alchemy-domain/decisions/2026-12-23-keep-a-list-per-organization.md), write exclusion, both erase passes and store cleanup.
 - **[Checked December 22](history/2026-12-22-membership-and-notices.md#departure)**. Partial. The per-instance deletes have stories. The operator path, historical key discovery and store cleanup remain open.
 - **Block**: Rewrite, Saga, Projection, Command, Api, CLI
 - **Where**: `packages/access/host/src/AuthOptions.config.ts:93-96`, `packages/access/host/src/PeopleStore.adapter.ts:175-177`, `packages/catalog/host/src/ImportStore.adapter.ts:938-963`, `apps/inventory/migrations/20261118191225_0001_init/migration.sql:6-9`, `apps/inventory/migrations/20261118191225_0001_init/migration.sql:53`, `apps/inventory/migrations/20261118191225_0001_init/migration.sql:86`, `packages/catalog/domain/src/Catalog.model.ts:76`, `explorations/alchemy-domain/DECISIONS.md:304`, `explorations/alchemy-domain/BRIEF.md:2065`
@@ -2680,7 +2700,8 @@ one press and one completion each for Confirm and Take back. This does not estab
 
 ### ops-02: The operator records that an organization has left
 
-- **Doing, December 24.** The [coordinator](../../apps/model/src/Departure.host.ts) closes admission, records `OrganizationLeft` through `RemoveOrganization` and checkpoints the command before erasure. The [recovery cases](history/2026-12-24-departure-and-history.md#organization-removal) await hosted CI.
+- **Open, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). No story holds that `RemoveOrganization` records `OrganizationLeft` with who did it. The deletion half is the ops-01 test.
+- **Merged in #2365.** The [coordinator](../../apps/model/src/Departure.host.ts) closes admission, records `OrganizationLeft` through `RemoveOrganization` and checkpoints the command before erasure. The [recovery cases](history/2026-12-24-departure-and-history.md#organization-removal) passed in CI.
 - **[Checked December 22](history/2026-12-22-membership-and-notices.md#departure)**. Open after the no-sealing decision. The departure command, event and cleanup still need a coordinated run.
 - **Closed in part**: 2026-12-15. The shred is closed: nothing is sealed here ([decision](../../explorations/alchemy-domain/decisions/2026-12-03-a-group-s-rows-are-not-sealed.md); [SPEC](SPEC.md), Non-goals) and his answer to decision 39 deletes ([DECISIONS](../../explorations/alchemy-domain/DECISIONS.md)), so the `vault.shred` of `ShredOnClosing`, the keys and the sealed-field story go. What stays open: the operator's command on `AdminApi` that records an organization has left, its event, and the delete of its rows, built with ops-01.
 - **Block**: Sealed, Vault, Policy, Command, Projection, CLI
@@ -2825,7 +2846,8 @@ Original proposal before the operator-only decision:
 
 ### ops-10: Each confirmed import written to a history outside the app
 
-- **Doing, December 24.** The [history implementation](history/2026-12-24-departure-and-history.md#private-import-history) records new completions on staging. A new take-back has an entry even when its original import predates Git history. Hosted CI and a staging readback remain outstanding.
+- **Done, December 25** ([audit](PLAN.md#inventory-audit-on-december-25)). On staging only and for new completions only, by decision. No hosted write has been made.
+- **Merged in #2365.** The [history implementation](history/2026-12-24-departure-and-history.md#private-import-history) records new completions on staging. A new take-back has an entry even when its original import predates Git history. No staging readback has been made.
 - **Block**: ExternalSystem, Policy, Saga
 - **Where**: `packages/catalog/model/src/Import/Import.aggregate.ts:86`, `packages/catalog/host/src/ImportStore.adapter.ts:1146`, `packages/catalog/host/src/ImportStore.adapter.ts:1267`, `packages/catalog/host/src/ImportStore.adapter.ts:1293`, `packages/catalog/host/src/ImportStore.adapter.ts:1322`
 - **Today**: A confirm's trace is the `importBatch`, `importOutcome` and `importChange` rows and one audit line, all in D1. Nothing outside D1 holds what an import wrote, and the model's `ImportConfirmed` carries four counts and who, not the rows.
