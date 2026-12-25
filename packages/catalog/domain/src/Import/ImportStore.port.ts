@@ -1320,10 +1320,12 @@ export interface ImportStoreShape {
   /**
    * Writes a confirm: the close of the import (one revision on, with what its matches took back let go: there is
    * nothing left to name), its new items, the stored items it replaces (each with a kept copy), every row's outcome,
-   * the changed values and the audit line, in one atomic batch, and only while the draft is open at `expected`. The
-   * audit line is written only when the write's `line` says it is kept with the write; when the catalog's model took
-   * the confirm, Activity reads its line from the model's import lines instead. `Closed` when the import was no longer
-   * open, `Moved` when its draft is at another revision: in each nothing was written.
+   * the changed values and the audit line, in one atomic batch, and only while the draft is open at `expected` and the
+   * stored items, created rows and suggestions `read` names are as they were read. The audit line is written only when
+   * the write's `line` says it is kept with the write; when the catalog's model took the confirm, Activity reads its
+   * line from the model's import lines instead. `Closed` when the import was no longer open, `Moved` when its draft is
+   * at another revision, `ItemsChanged` when something `read` names changed: in each nothing was written. Only
+   * finishing a cut-off confirm names anything in `read`, and its next try reads them again.
    */
   readonly commit: (write: ConfirmWrite) => Effect.Effect<Confirmed, StorageUnavailable>
   /**

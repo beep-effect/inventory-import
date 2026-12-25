@@ -99,7 +99,7 @@ export type RemoveRefused =
 export interface ImportCommandsShape {
   /**
    * What a press of the import names now: the last change `DraftRows` wrote, and what a confirm would do. None when
-   * the catalog's model has no rows of the import to read it from.
+   * it could not be read. An import the model has no record of still answers one: `ImportView.legacyReview` tells it.
    */
   readonly press: (input: {
     readonly importId: ImportId

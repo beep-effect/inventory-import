@@ -465,7 +465,7 @@ describe("an import, over the twins", () => {
     )
 
     it.effect(
-      "offers the legacy save only to an unmodeled draft when both press pictures are absent",
+      "marks an import the model has no record of, and only that one, where neither has a press picture",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | FileProblem

@@ -78,7 +78,7 @@ import { Activity, activityActionWord } from "@inventory/kernel/Activity"
 import type { DownloadFact } from "@inventory/kernel/ActivityCatalog"
 import { ActivityFact, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
-import { ActivityId, TraceId } from "@inventory/kernel/Ids"
+import { ActivityId, currentReference } from "@inventory/kernel/Ids"
 import { ownValue } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -191,13 +191,6 @@ const contentionRetry = {
   schedule: Schedule.recurs(draftTries - 1),
   while: DraftContention.is
 }
-
-// The reference of a failure on our side: the request's trace id, read from the span this runs in (Effect makes one
-// for every request, exported or not). None where there is no span, or its id is not a trace id: none is made up.
-const currentReference: Effect.Effect<O.Option<TraceId>> = Effect.currentParentSpan.pipe(
-  Effect.map((span) => TraceId.decodeOption(span.traceId)),
-  Effect.orElseSucceed(O.none)
-)
 
 /**
  * What each endpoint of the imports group does: staging, reading, suggesting for, confirming, taking back, reopening and removing an import, and its downloads. The ports are resolved once,
@@ -513,7 +506,8 @@ export const importsEndpoints = Effect.gen(function* () {
       history,
       takeBack,
       takenBack,
-      legacyReview: !draft.modelStaged && O.isNone(press),
+      // Told by how the import was staged, never by `press`: that is read for an import the model has no record of too.
+      legacyReview: !draft.modelStaged,
       press
     })
   })
