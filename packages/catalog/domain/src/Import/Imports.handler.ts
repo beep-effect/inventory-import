@@ -12,6 +12,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -85,8 +86,9 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { confirmPlan, plannedItems } from "../Confirm/Confirm.rules.ts"
 import { itemsChangedFailure } from "../Confirm/ConfirmChanged.rules.ts"
-import { finishCutOffConfirm } from "../Confirm/CutOffConfirms.handler.ts"
+import { comparedNow, finishCutOffConfirm } from "../Confirm/CutOffConfirms.handler.ts"
 import { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
+import { skipKeyOf } from "../Draft/ImportBatches.rules.ts"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
 import { notImportedCsv } from "../Review/NotImported.rules.ts"
 import type { Review } from "../Review/Review.rules.ts"
@@ -109,7 +111,6 @@ import type { FailedKind } from "./values/FailedKind.value.ts"
 import { failedAction } from "./values/FailedKind.value.ts"
 import { FailedWrite } from "./values/FailedWrite.value.ts"
 import { ImportListQuery } from "./values/ImportListQuery.value.ts"
-import { noItemsRead } from "./values/ItemsAsRead.value.ts"
 import { LineKept, takeBackLineKept } from "./values/LineKept.value.ts"
 import { outcomeWord } from "./values/OutcomeWord.value.ts"
 import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
@@ -129,6 +130,8 @@ type ServerReview = {
   readonly suggestions: ReadonlyArray<Suggestion>
   readonly choices: ReadonlyArray<MappingChoice>
   readonly storedItems: ReadonlyArray<ItemFields>
+  /** The stored items behind `storedItems`, each with its id and the revision the review compared the file with. */
+  readonly compared: ReadonlyArray<StoredItem>
   readonly createdRows: ReadonlyArray<number>
   readonly createdIds: ReadonlyArray<RowId>
   readonly decisions: SavedDecisions
@@ -357,13 +360,13 @@ export const importsEndpoints = Effect.gen(function* () {
       table: StagedTable,
       choices: ReadonlyArray<MappingChoice>,
       decisions: SavedDecisions
-    ): (actor: Member) => Effect.Effect<ReadonlyArray<ItemFields>, StorageUnavailable>
+    ): (actor: Member) => Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
     (
       actor: Member,
       table: StagedTable,
       choices: ReadonlyArray<MappingChoice>,
       decisions: SavedDecisions
-    ): Effect.Effect<ReadonlyArray<ItemFields>, StorageUnavailable>
+    ): Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
   } = dual(
     4,
     Effect.fn("imports.storedFor")(function* (
@@ -371,9 +374,9 @@ export const importsEndpoints = Effect.gen(function* () {
       table: StagedTable,
       choices: ReadonlyArray<MappingChoice>,
       decisions: SavedDecisions
-    ): Effect.fn.Return<ReadonlyArray<ItemFields>, StorageUnavailable> {
+    ): Effect.fn.Return<ReadonlyArray<StoredItem>, StorageUnavailable> {
       const { found } = yield* storedAmongFile(actor, table, choices, R.values(decisions))
-      return A.map(found, fieldsOf)
+      return found
     })
   )
 
@@ -390,7 +393,8 @@ export const importsEndpoints = Effect.gen(function* () {
       function* (actor: Member, draft: Draft, table: StagedTable): Effect.fn.Return<ServerReview, StorageUnavailable> {
         const choices = yield* imports.choices(draft)
         const stored = yield* imports.decisions(draft.id, actor.organizationId)
-        const storedItems = yield* storedFor(actor, table, choices, stored.decisions)
+        const compared = yield* storedFor(actor, table, choices, stored.decisions)
+        const storedItems = A.map(compared, fieldsOf)
         const created = yield* imports.createdRows(draft.id, actor.organizationId)
         const createdIds = A.map(created, (row) => rowId({ rowNumber: row.rowNumber, part: O.some(row.part) }))
         // The rows behind them, as the view has always said them: one number per row, however many items it holds.
@@ -403,6 +407,7 @@ export const importsEndpoints = Effect.gen(function* () {
           suggestions,
           choices,
           storedItems,
+          compared,
           createdRows,
           createdIds,
           decisions,
@@ -664,8 +669,10 @@ export const importsEndpoints = Effect.gen(function* () {
   // One confirm: the import as stored, reviewed, planned and written while its draft is still at the revision that review
   // read (the store checks it in the confirm's own batch, and a draft moved on is the person's to look at:
   // `DraftMoved`). Whether the screen the person pressed on had read the import's last change is the catalog's model's
-  // to judge, from the press (`beforeWrite`), and so is what a stored item reads by now, so the write names nothing of
-  // that to check again (`noItemsRead`). Answers the draft the confirm closed.
+  // to judge, from the press (`beforeWrite`). A stored item can still be edited after the model took the press: the item
+  // keeps that edit and its row is left out and says so, as when a cut-off confirm is finished, and the store checks it
+  // once more in the batch. Answers the draft the confirm closed.
+  // decision: 2026-11-30-keep-the-edit-when-an-item-changed-after-confirm
   const confirmChecked = Effect.fn("imports.confirmChecked")(
     function* ({
       actor,
@@ -694,7 +701,7 @@ export const importsEndpoints = Effect.gen(function* () {
       yield* Span.note({ "import.revision": draft.revision })
       if (!DraftStatus.is.Open(draft.status)) return yield* closed(draft)
       const table = yield* imports.table(draft, actor.organizationId)
-      const { current, authors, storedItems } = yield* reviewOf(actor, draft, table)
+      const { current, authors, storedItems, compared } = yield* reviewOf(actor, draft, table)
       yield* Span.note(rowCounts(current.counts))
       const plan = confirmPlan({ draft: draft.id, review: current, authors })
       // The confirm's id is the press's own, so a press sent again finds it stored; the ids of each item it creates are
@@ -711,27 +718,50 @@ export const importsEndpoints = Effect.gen(function* () {
       const line = yield* beforeWrite(itemsChangedFailure({ rows: current.rows, storedItems }))
       // Kept before it is sent: a write that dies leaves its line only while no confirm this request sent is stored.
       yield* Ref.update(tried, A.append(confirmId))
-      const done = yield* imports.commit(
-        ConfirmWrite.make({
-          draft: draft.id,
-          fileName: draft.fileName,
-          confirm: confirmId,
-          stamp: O.some(stamp),
-          plan,
-          itemIds,
-          audit,
-          expected: draft.revision,
-          read: noItemsRead,
-          line,
-          finishedLate: O.none()
-        })
+      const shown = HashMap.fromIterable(A.map(compared, (item) => [skuKey(item), item] as const))
+      const replacements = A.filterMap(
+        A.filter(plan.rows, PlannedRow.guards.Update),
+        Filter.fromPredicateOption((row) =>
+          shown.pipe(
+            HashMap.get(skuKey(row.item)),
+            O.map((item) => ({ row: skipKeyOf(row), itemId: item.id, revision: item.revision }))
+          )
+        )
       )
+      const written = comparedNow({
+        importId: draft.id,
+        organizationId: actor.organizationId,
+        plan,
+        replacements
+      }).pipe(
+        Effect.provideService(ImportStore, imports),
+        Effect.provideService(SuggestionStore, suggestionStore),
+        Effect.flatMap((now) =>
+          imports.commit(
+            ConfirmWrite.make({
+              draft: draft.id,
+              fileName: draft.fileName,
+              confirm: confirmId,
+              stamp: O.some(stamp),
+              plan: now.plan,
+              itemIds,
+              audit,
+              expected: draft.revision,
+              read: now.read,
+              line,
+              finishedLate: O.none()
+            })
+          )
+        )
+      )
+      // Overtaken between the comparison and the write, nothing was written: compared again, and written then.
+      const done = yield* Effect.repeat(written, { while: Confirmed.guards.ItemsChanged, times: draftTries - 1 })
       return yield* Confirmed.match(done, {
         // Counted once the store has written, by the five words: a press that wrote nothing counts nothing.
         Confirmed: () => Effect.as(countRows(current.counts), draft),
         Closed: () => Effect.fail(closed(draft)),
         Moved: (now) => Effect.fail(moved(now.revision)),
-        // The store answers this only for a write that names what its judgement read, and this one names nothing.
+        // Overtaken on every try: the model holds the press, and the next read of the import finishes it.
         ItemsChanged: () => Effect.fail(keptChanging())
       })
     },
