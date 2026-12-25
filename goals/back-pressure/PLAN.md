@@ -36,16 +36,38 @@ on a loaded machine. The orchestrator took the [proposal](history/2026-12-24-hoo
 day instead of waiting for December 31. The changed hook landed in [#2361](https://github.com/beep-effect/inventory-import/pull/2361)
 at 2026-12-24T20:13Z, and the measured weeks were to start at the next UTC midnight. They have to start one day later:
 [#2372](https://github.com/beep-effect/inventory-import/pull/2372) landed at 2026-12-25T02:29Z with ten new lines in
-`Laws/internal/listed.ts`, one of the 13 files behind the hook's version. The edit record shows version `b4afb6a9ef` until
+`Laws/internal/listed.ts`, one of the files behind the hook's version. The edit record shows version `b4afb6a9ef` until
 02:37Z and `fcd63ba1d1` from 02:39Z.
+
+Version `fcd63ba1d1` was over both limits in its [first four hours](history/2026-12-25-the-schema-hint-left-to-ci.md):
+6,173 ms and 1,611 MiB at the 95th percentile over 461 calls. Every call over 1 GiB built a TypeScript program for the
+schema ownership hint. On December 25 Benjamin chose to
+[leave that hint to CI](../../explorations/check-selection/decisions/2026-12-25-leave-the-schema-ownership-hint-to-ci.md)
+before the weeks start. That landed in [#2394](https://github.com/beep-effect/inventory-import/pull/2394) at
+2026-12-25T07:58Z. The two weeks measure the version without the hint, `e0cba2a014`. Its calls are expected to read
+about 3,192 ms and 333 MiB, as the calls that built no program did. The weeks have to show it.
 
 - **Week A** runs from 2026-12-26T00:00Z to 2027-01-02T00:00Z.
 - **Week B** runs from 2027-01-02T00:00Z to 2027-01-09T00:00Z.
 
-Until week B ends no pull request may change the 13 files behind the hook's version (`hookDigestOf` in
-[EditOnce.task.ts](../../packages/tooling/tool/cli/src/commands/Hook/EditOnce.task.ts)). A change to any of them starts
-a new version, and the weeks would have to start again. No check refuses such a change, so whoever merges a pull request
-compares its files with that list first.
+Until week B ends no pull request may change the 11 files behind the hook's version (`hookDigestOf` in
+[EditOnce.task.ts](../../packages/tooling/tool/cli/src/commands/Hook/EditOnce.task.ts)). In
+`packages/tooling/tool/cli/src/commands/` they are:
+
+- `Hook/`: `EditOnce.task.ts`, `EditHook.task.ts`, `DocumentationEdit.task.ts` and `EditStage.data.ts`
+- `Check/`: `TypeSocket.task.ts` and `TypeServer.command.ts`
+- `Laws/`: `LoopLaws.check.ts`, `Shapes.check.ts`, `UnrunExamples.check.ts`, `internal/listed.ts` and
+  `internal/ledger.ts`
+
+There were 13. The two files of the `schema-operations` law left the list with the hint, because the hook no longer runs
+them. A change to any of the 11 starts a new version, and the weeks would have to start again. No check refuses such a
+change, so whoever merges a pull request compares its files with that list first.
+
+**The shared type checker is restarted every four hours through both weeks.** It was killed at its 2 GiB limit at
+2026-12-25T03:29:51Z and was down until 07:23:59Z. It fills that limit in 6 to 9 hours of use, so a user timer on
+DankStation (`inventory-type-check-restart.timer`) restarts it at 00, 04, 08, 12, 16 and 20 UTC. The limit and the
+server's code are unchanged. Each restart changes the server's id in the edit record and leaves edits a few seconds
+without type feedback.
 
 **Long shell commands in Claude Code are covered less since 2026-12-25T04:18Z.** Claude Code on DankStation now moves a
 command to the background after 60 seconds, where it used to wait for the command's own limit (two minutes unless set
