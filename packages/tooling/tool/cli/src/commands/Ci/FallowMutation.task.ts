@@ -51,7 +51,8 @@ import { Runner } from "./Runner.service.ts"
 export const mutationSeconds = 160
 
 /**
- * How long the command may take before it is stopped without a report, so its job still ends within five minutes.
+ * How long the command may take before it is stopped, so its job still ends within five minutes: an edit it is on when
+ * its time is up can take long to finish.
  *
  * @category constants
  */
@@ -376,9 +377,24 @@ const endedFindings = Effect.fn("Ci.mutationEnded")(function* (input: {
 })
 
 /**
+ * What a run that was stopped says. Fallow writes its report on being told to end, and keeps the answers it had, so
+ * those count and are saved; a run that had to be killed leaves no report.
+ */
+const stoppedFindings = Effect.fn("Ci.mutationStopped")(function* (input: {
+  readonly group: string
+  readonly file: string
+}): Effect.fn.Return<ReadonlyArray<MutationFinding>, RepoError, Repo> {
+  const repo = yield* Repo
+  const written = yield* repo.exists(input.file)
+  if (!written) return A.of(MutationFinding.cases.Stopped.make({ group: input.group }))
+  const report = yield* repo.json(MutationReport)(input.file)
+  return reportFindings({ group: input.group, report })
+})
+
+/**
  * `ci fallow-mutation <id> <report>`: mutates the group's files for as long as its time allows, writes Fallow's report
  * to a file and says, in the log and the run's summary, how many edits have an answer and how many wait. Fails when the
- * command was stopped, ended without a report, or did not find a file of the group.
+ * command left no report, ended with an error, or did not find a file of the group.
  *
  * @category programs
  */
@@ -410,7 +426,7 @@ export const fallowMutationStep = Effect.fn("Ci.fallowMutation")(function* (inpu
     ])
     .pipe(Effect.provideService(ToolCleanup, { forceKillAfter: stopGrace }), Effect.timeoutOption(mutationStop))
   const findings = yield* O.match(answer, {
-    onNone: () => Effect.succeed(A.of<MutationFinding>(MutationFinding.cases.Stopped.make({ group: id }))),
+    onNone: () => stoppedFindings({ group: id, file }),
     onSome: (ended) => endedFindings({ group: id, answer: ended, file })
   })
   yield* runner.summary(

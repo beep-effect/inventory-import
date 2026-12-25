@@ -287,7 +287,7 @@ export const ciFallowMutationCommand = Command.make(
     "Fallow's mutation testing of one group of source files, for as long as its time allows, and how many edits are left"
   ),
   Command.withDescription(
-    `\`fallow.yml\`, job \`mutation\`: runs \`fallow mutation\` on the group's files with the package's "fast" tests, for ${mutationSeconds} seconds from its start, and writes its report. Says in the log and the run's summary how many edits have an answer and how many wait for a later night; a group is called complete only when Fallow says so and none waits. A command still running after ${Duration.toSeconds(mutationStop)} seconds is stopped. Fails when it was stopped, when Fallow ended with an error or without a report, and when it did not find a file of the group.`
+    `\`fallow.yml\`, job \`mutation\`: runs \`fallow mutation\` on the group's files with the package's "fast" tests, for ${mutationSeconds} seconds from its start, and writes its report. Says in the log and the run's summary how many edits have an answer and how many wait for a later night; a group is called complete only when Fallow says so and none waits. A command still running after ${Duration.toSeconds(mutationStop)} seconds is stopped, and the answers it had count when it left a report. Fails when Fallow ended with an error or without a report, and when it did not find a file of the group.`
   ),
   example({
     words: 'catalog-07 "$RUNNER_TEMP/mutation.json"',

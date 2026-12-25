@@ -34,7 +34,22 @@ A part restores main's newest. It saves under a key of its own that begins as ma
 the newest part's vectors in and saves them on. The last scheduled night found all 10,000 vectors in each of its 214
 discoveries, because Fallow's copy handed its own on in the same way.
 
-## Predicted, not measured
+## The first hosted run
+
+[51694437502](https://github.com/beep-effect/inventory-import/actions/runs/51694437502), on 25 December, ran the eight
+parts and one undivided scan of the same commit.
+
+- **Nothing is lost.** Both listed the same 4,355 candidates, and the same nine without a verdict.
+- **Three parts took over 300 seconds**: 412, 340 and 301. The others took 240 to 288, and the undivided scan 1,609.
+- **The time went on vectors main did not have yet.** No full scan of main had run since Fallow 4 landed. In part 8 one
+  slice took 172 seconds, and each half of it, with the vectors made, about 4. Each part also spent about 25 seconds on
+  the functions its branch had changed.
+
+The scheduled night of 25 December still runs Fallow's own full scan on main and saves every vector where main's next
+push and the parts find them. The parts are to be timed again after it. A new major version of Fallow starts from
+nothing again, and its first nights will be slow in the same way.
+
+## What was predicted before it
 
 | Job | Seconds | From |
 | --- | --- | --- |

@@ -17,7 +17,8 @@ own, six at a time. `ci-partitions` refuses a source file in no group or in two.
   the mean of the measured edits that as many tests reach. Usage is measured throughout. Six catalog files fill a group
   alone; the other 21 groups hold 12 to 27 files each.
 - **The time.** Fallow gets 160 seconds from its start. That covers its plan, the suite's first run and the edits. A
-  command still running after 195 seconds is stopped. A stopped group fails its step, says it is unfinished and saves
+  command still running after 195 seconds is stopped. Told to end, Fallow writes its report and keeps the answers it
+  had: they are saved, and the group says it is unfinished. A command that leaves no report fails its step and saves
   nothing. The job stays green, as the nightly is advisory.
 
 ## What saved answers are kept under
@@ -45,7 +46,18 @@ and anything in the runner's image beside node and bun.
 Over the last fifteen nights the name would have matched the night before on 4 for the catalog, as many as the old name
 did, and on 5 for usage. On the others a group starts afresh.
 
-## Predicted, not measured
+## The first hosted run
+
+[51694437502](https://github.com/beep-effect/inventory-import/actions/runs/51694437502), on 25 December, from a branch
+of the same code and with no saved answers:
+
+- The 27 catalog groups took 172 to 239 seconds, 190 at the median. The three of usage took 112, 159 and 192.
+- The catalog's groups gave 2,721 answers that a test decided, where one job of about 49 minutes gave 2,180 to 2,751 on
+  nights without a usable cache. Usage left 3 of its 373 edits for the next night.
+- `catalog-12` ran past its 160 seconds on a second try of an edit and was stopped. Its 41 answers were thrown away then.
+  They are kept now, or a group that is stopped each night would never get further.
+
+## What was predicted before it
 
 | Job | Seconds | From |
 | --- | --- | --- |

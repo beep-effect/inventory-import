@@ -533,6 +533,21 @@ export const reviewFindings = (input: {
 
 const decodeReview = S.decodeUnknownResult(S.fromJsonString(SimilarCodeReview))
 
+/** A review that ended without an answer to read: what it said for itself, or else the given reason. */
+const reviewFailed = (input: {
+  readonly answer: { readonly code: number; readonly stdout: string; readonly stderr: string }
+  readonly file: string
+  readonly otherwise: string
+}): SimilarCodeFinding => {
+  const { answer, file, otherwise } = input
+  const said = A.findFirst([Str.trim(answer.stderr), Str.trim(answer.stdout)], Str.isNonEmpty)
+  return SimilarCodeFinding.cases.ReviewFailed.make({
+    file,
+    code: answer.code,
+    why: O.getOrElse(said, () => otherwise)
+  })
+}
+
 /**
  * What fallow's answer to `similar-code review --format json` says of one discovery, whatever its exit code: a
  * candidate with no verdict makes `--require-verdict-for-each-candidate` exit non-zero, and its JSON still says which.
@@ -545,15 +560,7 @@ export const answerFindings = (input: {
 }): ReadonlyArray<SimilarCodeFinding> =>
   Result.match(decodeReview(input.answer.stdout), {
     onSuccess: (review) => reviewFindings({ review, file: input.file }),
-    onFailure: (issue) => [
-      SimilarCodeFinding.cases.ReviewFailed.make({
-        file: input.file,
-        code: input.answer.code,
-        why: A.findFirst([Str.trim(input.answer.stderr), Str.trim(input.answer.stdout)], Str.isNonEmpty).pipe(
-          O.getOrElse(() => issue.message)
-        )
-      })
-    ]
+    onFailure: (issue) => [reviewFailed({ ...input, otherwise: issue.message })]
   })
 
 /**
@@ -750,19 +757,6 @@ const discoveriesAt = Effect.fn("Ci.similarCodeDiscoveries")(function* (
   return A.map(A.sort(discoveries, Order.String), (name) => repo.join(path, name))
 })
 
-/** What the strict review said when the plain one finds no open candidate and it still refuses. */
-const strictRefusal = (input: {
-  readonly answer: { readonly code: number; readonly stdout: string; readonly stderr: string }
-  readonly file: string
-}): SimilarCodeFinding =>
-  SimilarCodeFinding.cases.ReviewFailed.make({
-    file: input.file,
-    code: input.answer.code,
-    why: A.findFirst([Str.trim(input.answer.stderr), Str.trim(input.answer.stdout)], Str.isNonEmpty).pipe(
-      O.getOrElse(() => "it refused the verdicts and gave no reason")
-    )
-  })
-
 /**
  * One discovery file: its completion, then fallow's review of its candidates against the verdicts that belong to it,
  * written beside it. The review runs once with `--require-verdict-for-each-candidate`, whose answer lists every
@@ -789,7 +783,10 @@ const discoveryFindings = Effect.fn("Ci.similarCodeDiscovery")(function* (input:
     file
   })
   const named = !A.every(listed, SimilarCodeFinding.guards.Reviewed)
-  return [...partial, ...(named ? listed : [strictRefusal({ answer: strict, file })])]
+  if (named) return [...partial, ...listed]
+  // The strict review refused, and the plain one finds no open candidate.
+  const otherwise = "it refused the verdicts and gave no reason"
+  return [...partial, reviewFailed({ answer: strict, file, otherwise })]
 })
 
 /**

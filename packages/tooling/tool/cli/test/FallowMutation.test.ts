@@ -236,6 +236,48 @@ const mutated = (input: { readonly report: O.Option<string>; readonly code: numb
     })
   )
 
+/**
+ * Runs `ci fallow-mutation usage-1 out.json` over a fallow that does not end by itself, until the step stops it; told to
+ * end, it writes `report`, if any.
+ */
+const stopped = Effect.fnUntraced(function* (report: O.Option<string>) {
+  const started = yield* Deferred.make<void>()
+  const { runner, summaries } = keeping()
+  const step = inTree(
+    {},
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const leave = O.match(report, {
+        onNone: () => Effect.void,
+        onSome: (text) => Effect.ignore(repo.write(repo.resolve("out.json"), text))
+      })
+      const endless = Repo.of({
+        ...repo,
+        run: dual(
+          (args) => P.isString(args[0]),
+          (_: string, __: ReadonlyArray<string>) =>
+            Deferred.succeed(started, undefined).pipe(
+              Effect.andThen(Effect.never),
+              Effect.onInterrupt(() => leave)
+            )
+        )
+      })
+      return yield* Effect.exit(
+        fallowMutationStep({ id: "usage-1", report: "out.json" }).pipe(
+          Effect.provideService(Repo, endless),
+          Effect.provideService(Runner, runner)
+        )
+      )
+    })
+  )
+  const fiber = yield* Effect.forkChild(step)
+  yield* Deferred.await(started)
+  yield* Effect.yieldNow
+  yield* TestClock.adjust(mutationStop)
+  const ended = yield* Fiber.join(fiber)
+  return { passed: Exit.isSuccess(ended), said: A.join(summaries, "") }
+})
+
 describe("a mutation group's run", () => {
   it.effect(
     "asks fallow for the group's files alone, within its time, and calls a finished one complete",
@@ -290,37 +332,21 @@ describe("a mutation group's run", () => {
   )
 
   it.effect(
-    "stops a command that outlives its time and says the group is unfinished",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | number> {
-      const started = yield* Deferred.make<void>()
-      const { runner, summaries } = keeping()
-      const stopped = inTree(
-        {},
-        Effect.gen(function* () {
-          const repo = yield* Repo
-          const endless = Repo.of({
-            ...repo,
-            run: dual(
-              (args) => P.isString(args[0]),
-              (_: string, __: ReadonlyArray<string>) =>
-                Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never))
-            )
-          })
-          return yield* Effect.flip(
-            fallowMutationStep({ id: "usage-1", report: "out.json" }).pipe(
-              Effect.provideService(Repo, endless),
-              Effect.provideService(Runner, runner)
-            )
-          )
-        })
-      )
-      const fiber = yield* Effect.forkChild(stopped)
-      yield* Deferred.await(started)
-      yield* Effect.yieldNow
-      yield* TestClock.adjust(mutationStop)
-      const ended = yield* Fiber.join(fiber)
-      expect(ended._tag).toBe("CheckFailed")
-      expect(A.join(summaries, "")).toContain("usage-1: UNFINISHED. The command was stopped after 195 s")
+    "stops a command that outlives its time, and fails when it left no report",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { passed, said } = yield* stopped(O.none())
+      expect(passed).toBe(false)
+      expect(said).toContain("usage-1: UNFINISHED. The command was stopped after 195 s")
+    })
+  )
+
+  it.effect(
+    "keeps what a stopped command had answered, and says the group is unfinished",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = reportOf({ status: "partial", reasons: ["interrupted"], changed: { killed: 1, pending: 4 } })
+      const { passed, said } = yield* stopped(O.some(report))
+      expect(passed).toBe(true)
+      expect(said).toContain("usage-1: UNFINISHED (interrupted). 6 of its 10 edits have an answer")
     })
   )
 })
