@@ -17,6 +17,7 @@ import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import type { Mock } from "vitest"
 import { vi } from "vitest"
 
 import { readerTags } from "@beep/locale/LocaleTag"
@@ -37,6 +38,7 @@ import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/S
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import {
   Problem as ImportProblem,
@@ -46,6 +48,7 @@ import {
   review
 } from "@inventory/catalog-domain/Review/Review.rules"
 import { costText, countText, totalText } from "@inventory/catalog-domain/Review/ValueText.rules"
+import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { leftToDecide } from "@inventory/catalog-web/Import/ImportWords.rules"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { dimensionsCellText, vendorsCellText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
@@ -59,8 +62,10 @@ import {
   toRegionDecisions,
   toRegionRows
 } from "@inventory/catalog-web/Review/ImportReview.rules"
+import { liveReviewPressOf } from "@inventory/catalog-web/Review/LiveReview.atoms"
 import { saveReviewCsv } from "@inventory/catalog-web/Review/ReviewDownload.atoms"
 import { readerLanguage, readerWording } from "@inventory/client/Reader.atoms"
+import { settle } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { act, labelOf } from "@inventory/review/Draft/Act.rules"
@@ -72,6 +77,8 @@ import { visible } from "@inventory/review/Draft/Groups.rules"
 import { heldCsv } from "@inventory/review/Draft/HeldCsv.rules"
 import { decisionsLeft } from "@inventory/review/Draft/Lines.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
+import { Act } from "@inventory/review/Draft/values/Act.value"
+import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { RowView } from "@inventory/review/Draft/values/RowView.value"
 import { saveHeldRows } from "@inventory/review/Region/HeldDownload.browser"
@@ -95,6 +102,7 @@ import { importNo, registryOnTestClock, registryStart, viewAt } from "../support
 import { sample } from "../support/files.ts"
 import { modelWorld } from "../support/modelWorld.ts"
 import { stage } from "../support/stage.ts"
+import { installTabStorage } from "../support/tabStorage.ts"
 
 vi.mock("@inventory/ui/SaveFile.browser", () => ({ saveCsv: vi.fn() }))
 
@@ -447,6 +455,81 @@ describe("a button that could do nothing is never offered", () => {
   )
 })
 
+/**
+ * Dana's page with the review of a one-row import held at change 9, and at change 10 once a decision is saved. A
+ * decision runs `decide` before the model has it. `save` presses the download with a view of the import read at
+ * change 3, and `sent` is told the change and revision each download named.
+ */
+const reviewHeld = Effect.fnUntraced(function* (input: {
+  readonly id: ImportId
+  readonly decide: Effect.Effect<void>
+}): Effect.fn.Return<
+  {
+    readonly registry: AtomRegistry.AtomRegistry
+    readonly sent: Mock<(change: number, revision: number) => void>
+    readonly save: Effect.Effect<void>
+  },
+  never,
+  Scope.Scope
+> {
+  const { id, decide } = input
+  const owner = Member.make({
+    id: MemberId.make("mem_dana"),
+    name: "Dana Whitfield",
+    role: "editor",
+    organizationId: OrganizationId.make("org_prairie"),
+    organizationName: "Prairie"
+  })
+  const table = StagedTable.make({
+    fileName: "items.csv",
+    kind: "Csv",
+    sheet: O.none(),
+    headerRowNumber: 1,
+    columns: [{ index: 0, letter: "A", label: "SKU" }],
+    rows: [{ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] }],
+    notes: []
+  })
+  const model = yield* modelWorld({ importId: id, table, owner, members: [owner] })
+  const member = yield* model.memberAs(owner)
+  let seen = 9
+  const ImportReview: typeof member.ImportReview = (...args: Parameters<typeof member.ImportReview>) =>
+    Effect.map(member.ImportReview(...args), (read) =>
+      Struct.assign(read, { press: PressPicture.make({ seen, shown: "the review's digest" }) })
+    )
+  const DecideRow: typeof member.DecideRow = (...args: Parameters<typeof member.DecideRow>) =>
+    decide.pipe(
+      Effect.andThen(member.DecideRow(...args)),
+      Effect.tap(() => model.drain),
+      Effect.tap(() =>
+        Effect.sync(() => {
+          seen = 10
+        })
+      )
+    )
+  const sent = vi.fn<(change: number, revision: number) => void>()
+  const registry = yield* registryOnTestClock({
+    ...registryStart,
+    signedIn: O.some(Atom.make(O.some(owner)).pipe(Atom.keepAlive)),
+    model: O.some({ ...member, ImportReview, DecideRow }),
+    endpoints: {
+      imports: {
+        recordReviewDownload: ({ payload }) => Effect.sync(() => sent(payload.change, payload.revision))
+      }
+    }
+  })
+  registry.mount(importReviewOf(id))
+  yield* AtomRegistry.getResult(registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(Effect.orDie)
+  const save = Effect.suspend(() => {
+    registry.set(saveReviewCsv, {
+      view: viewAt({ id, change: 3, revision: 7 }),
+      file: { fileName: "not-imported.csv", csv: "Row,Reason\n2,Left out", rows: 1 },
+      stamp: stampFor(readerTags.english)
+    })
+    return AtomRegistry.getResult(registry, saveReviewCsv, { suspendOnWaiting: true })
+  })
+  return { registry, sent, save }
+})
+
 describe("status words", () => {
   it("are set once by the caller and said everywhere they show", () => {
     const words = ReviewWords.make({ out: "Skipped", stored: "In stock already", needs: "Waiting on you" })
@@ -597,48 +680,65 @@ describe("status words", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       vi.mocked(saveCsv).mockClear()
       const id = importNo(91)
-      const owner = Member.make({
-        id: MemberId.make("mem_dana"),
-        name: "Dana Whitfield",
-        role: "editor",
-        organizationId: OrganizationId.make("org_prairie"),
-        organizationName: "Prairie"
-      })
-      const table = StagedTable.make({
-        fileName: "items.csv",
-        kind: "Csv",
-        sheet: O.none(),
-        headerRowNumber: 1,
-        columns: [{ index: 0, letter: "A", label: "SKU" }],
-        rows: [{ rowNumber: 2, cells: [StagedCell.make({ text: "BOLT", shown: O.none() })] }],
-        notes: []
-      })
-      const model = yield* modelWorld({ importId: id, table, owner, members: [owner] })
-      const member = yield* model.memberAs(owner)
-      const press = PressPicture.make({ seen: 9, shown: "the review's digest" })
-      const ImportReview: typeof member.ImportReview = (...args: Parameters<typeof member.ImportReview>) =>
-        Effect.map(member.ImportReview(...args), (read) => Struct.assign(read, { press }))
-      const sent = vi.fn()
-      const registry = yield* registryOnTestClock({
-        ...registryStart,
-        signedIn: O.some(Atom.make(O.some(owner)).pipe(Atom.keepAlive)),
-        model: O.some({ ...member, ImportReview }),
-        endpoints: {
-          imports: {
-            recordReviewDownload: ({ payload }) => Effect.sync(() => sent(payload.change, payload.revision))
-          }
-        }
-      })
-      registry.mount(importReviewOf(id))
-      yield* AtomRegistry.getResult(registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(Effect.orDie)
-      registry.set(saveReviewCsv, {
-        view: viewAt({ id, change: 3, revision: 7 }),
-        file: { fileName: "not-imported.csv", csv: "Row,Reason\n2,Left out", rows: 1 },
-        stamp: stampFor(readerTags.english)
-      })
-      yield* AtomRegistry.getResult(registry, saveReviewCsv, { suspendOnWaiting: true })
+      const { sent, save } = yield* reviewHeld({ id, decide: Effect.void })
+      yield* save
       expect(sent).toHaveBeenCalledExactlyOnceWith(9, 7)
       expect(saveCsv).toHaveBeenCalledOnce()
+    })
+  )
+
+  it.effect(
+    "waits for a decision still on its way, and names the change that decision made",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      vi.mocked(saveCsv).mockClear()
+      yield* installTabStorage()
+      const id = importNo(92)
+      const asked = yield* Deferred.make<void>()
+      const answer = yield* Deferred.make<void>()
+      const { registry, sent, save } = yield* reviewHeld({
+        id,
+        decide: Deferred.succeed(asked, undefined).pipe(Effect.andThen(Deferred.await(answer)))
+      })
+      registry.set(
+        liveReviewPressOf(id),
+        Act.cases.Row.make({
+          type: "Row",
+          step: "leave-out-then-download",
+          row: "row-2",
+          label: "Leave out row 2",
+          decision: ReviewDecision.make({ place: { kind: "LeftOut", wasKept: false } })
+        })
+      )
+      yield* Deferred.await(asked)
+      const saving = yield* Effect.forkChild(save, { startImmediately: true })
+      yield* settle
+      expect(sent).not.toHaveBeenCalled()
+      yield* Deferred.succeed(answer, undefined)
+      yield* Fiber.join(saving)
+      expect(sent).toHaveBeenCalledExactlyOnceWith(10, 7)
+      expect(saveCsv).toHaveBeenCalledOnce()
+    })
+  )
+
+  it.effect(
+    "reads the import again when the result has moved since the screen read it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const notify = vi.spyOn(toast, "error").mockImplementation(() => "test-toast")
+      const view = viewAt({ revision: 7 })
+      const read = vi.fn(() => view)
+      const moved = DraftMoved.make({ detail: ReviewFailure.cases.MovedDownload.make({}), change: 1, revision: 7 })
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: { imports: { get: () => Effect.sync(read), download: () => Effect.fail(moved) } }
+      })
+      registry.mount(importViewOf(view.id))
+      yield* AtomRegistry.getResult(registry, importViewOf(view.id), { suspendOnWaiting: true }).pipe(Effect.orDie)
+      expect(read).toHaveBeenCalledOnce()
+      registry.set(saveNotImported, view)
+      yield* AtomRegistry.getResult(registry, saveNotImported, { suspendOnWaiting: true })
+      yield* settle
+      expect(read).toHaveBeenCalledTimes(2)
+      notify.mockRestore()
     })
   )
 

@@ -120,6 +120,8 @@ export const saveNotImported = apiRuntime.fn<ImportView>()((view, get) => {
     .send((api) => api.imports.download({ params: { id: view.id }, payload }))
     .pipe(
       saveCsvAfter({
+        id: view.id,
+        registry: get.registry,
         fileName: `not-imported-${Str.replace(/\.[^.]+$/, "")(view.fileName)}.csv`,
         reader: get(readerWording)
       })

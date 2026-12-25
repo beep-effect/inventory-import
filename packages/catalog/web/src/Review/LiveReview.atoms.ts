@@ -41,6 +41,7 @@ import { registryOf } from "@inventory/client/Api.atoms"
 import { apiRuntime, press as submit } from "@inventory/client/Api.runtime"
 import { heldLocks, holdLock } from "@inventory/client/Locks.browser"
 import { member } from "@inventory/client/Member.atoms"
+import { waitUntil } from "@inventory/client/Member.runtime"
 import { readerWording } from "@inventory/client/Reader.atoms"
 import { thisTab } from "@inventory/client/Tab.atoms"
 import { lockOf, takingOf } from "@inventory/client/Tab.rules"
@@ -148,6 +149,24 @@ export const liveReviewWaitingOf = perKey((id: ImportId) => Atom.map(keptQueue(i
 /** A decision the server refused for good. Its row or its notice says why, and sending it again cannot save it. */
 const isRefusedForGood = (entry: ReviewActEntry) => ReviewActEntry.guards.NotSaved(entry) && O.isSome(entry.refusal)
 
+const sendingOf = perKey((id: ImportId) =>
+  Atom.readable((get) => O.exists(get(queueKey(id)), (key) => get(activeRunsOf(key)) > 0))
+)
+
+/** Whether a decision the rows show is still on its way to the server, so the review this tab read is behind them. */
+const actOnItsWayOf = perKey((id: ImportId) =>
+  Atom.readable((get) => get(sendingOf(id)) && !A.every(get(keptQueue(id)), ReviewActEntry.isRefused))
+)
+
+/**
+ * Done once no decision of this tab is on its way to the server: at once when none is, and when the sending stops with
+ * some unsaved. The review the tab holds then includes every decision that was saved.
+ *
+ * @category programs
+ */
+export const onceActsAnswered = ({ registry, id }: { readonly registry: Registry; readonly id: ImportId }) =>
+  waitUntil({ registry, atom: actOnItsWayOf(id), ready: (onItsWay) => !onItsWay })
+
 /**
  * The decisions "Save again" can still save. Count held ones immediately, others once their sender has stopped.
  *
@@ -156,8 +175,7 @@ const isRefusedForGood = (entry: ReviewActEntry) => ReviewActEntry.guards.NotSav
 export const liveReviewNotSavedOf = perKey((id: ImportId) =>
   Atom.readable((get) => {
     const queue = A.filter(get(keptQueue(id)), (entry) => !isRefusedForGood(entry))
-    const sending = O.exists(get(queueKey(id)), (key) => get(activeRunsOf(key)) > 0)
-    return sending ? A.countBy(queue, ReviewActEntry.isRefused) : queue.length
+    return get(sendingOf(id)) ? A.countBy(queue, ReviewActEntry.isRefused) : queue.length
   })
 )
 
