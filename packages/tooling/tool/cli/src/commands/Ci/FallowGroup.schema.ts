@@ -36,6 +36,6 @@ export declare namespace FallowGroup {
   export interface Encoded {
     readonly id: string
     readonly root: string
-    readonly files: readonly [string, ...Array<string>]
+    readonly files: readonly [string, ...ReadonlyArray<string>]
   }
 }

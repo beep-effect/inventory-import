@@ -293,9 +293,9 @@ export const documentationLedgers = Effect.fn("DocLaw.workspace")(function* (fla
   const read = yield* Effect.forEach(workspaces, (pkg) => packageReadings({ dir: pkg.dir, laws, links }), {
     concurrency: 1
   })
-  const byLaw = A.groupBy(A.flatten(read), (reading) => reading.law)
+  const every = A.flatten(read)
   const lines = A.flatMap(laws, (law) => {
-    const readings = O.getOrElse(R.get(byLaw, law), () => A.empty<LawReading>())
+    const readings = A.filter(every, (reading) => reading.law === law)
     const places = A.flatMap(readings, (reading) => reading.places)
     return [
       ...(flags.list ? A.map(places, (place) => out(`${place.file}:${place.offset}  ${place.message}`)) : []),
