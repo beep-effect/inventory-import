@@ -12,6 +12,8 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
@@ -75,8 +77,13 @@ const otherKept = leftOut({ row: "row-7", fileName: "fasteners.csv" })
 /**
  * Dana's page, signed in to Prairie, with row 4 of the import and row 7 of another kept by this tab. It opens the first
  * import, and the server answers that `lookedIn` has no such import; the model's read of its review finds none either.
+ * The import's live status is refused too where `statusRefused`, which asks who is signed in by itself. Otherwise it
+ * stays open and says nothing, as one opened before the session was switched does.
  */
-const openedWhereGone = Effect.fnUntraced(function* (lookedIn: string): Effect.fn.Return<
+const openedWhereGone = Effect.fnUntraced(function* (input: {
+  readonly lookedIn: string
+  readonly statusRefused: boolean
+}): Effect.fn.Return<
   {
     /** The rows' text in this browser before the page asked, and now. */
     readonly before: string | null
@@ -101,7 +108,12 @@ const openedWhereGone = Effect.fnUntraced(function* (lookedIn: string): Effect.f
 > {
   const { storage } = yield* installTabStorage()
   storage.setItem("inventory:tab", tab)
-  const quiet = yield* itemsModelWith(itemsModelStart)
+  // Nobody staged a file on this model, so its live status is refused.
+  const unstaged = yield* itemsModelWith(itemsModelStart)
+  const saysNothing = () => Stream.never
+  const stillOpen = Struct.assign(unstaged, {
+    ImportStatus: Struct.assign(unstaged.ImportStatus, { watch: saysNothing, events: saysNothing })
+  })
   const session = sessionStandIn(dana)
   const registry = yield* registryOnTestClock({
     ...registryStart,
@@ -111,15 +123,15 @@ const openedWhereGone = Effect.fnUntraced(function* (lookedIn: string): Effect.f
           Effect.fail(
             ImportNotFound.make({
               detail: ReviewFailure.cases.MissingImport.make({}),
-              organizationId: OrganizationId.make(lookedIn)
+              organizationId: OrganizationId.make(input.lookedIn)
             })
           )
       }
     },
     signedIn: O.some(session.signedIn),
     asked: O.some(session.asked),
-    model: O.some({ ...quiet, ImportReview: () => Effect.fail(notThere) }),
-    watchedOn: O.some(quiet)
+    model: O.some({ ...unstaged, ImportReview: () => Effect.fail(notThere) }),
+    watchedOn: O.some(input.statusRefused ? unstaged : stillOpen)
   })
   registry.set(waitingAtOf(key), kept)
   registry.set(waitingAtOf(otherKey), otherKept)
@@ -161,7 +173,7 @@ describe("an import found gone while this tab keeps rows for it", () => {
   it.effect(
     "in the rows' own organization: the rows are let go and named with their file, and another import's stay",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const t = yield* openedWhereGone("org_prairie")
+      const t = yield* openedWhereGone({ lookedIn: "org_prairie", statusRefused: true })
       expect([t.before, t.refused()]).toEqual([expect.stringContaining("row-4"), true])
       expect(t.rows()).toEqual(O.none())
       expect(t.now()).not.toEqual(expect.stringContaining("row-4"))
@@ -176,7 +188,7 @@ describe("an import found gone while this tab keeps rows for it", () => {
   it.effect(
     "in another organization: the rows stay as they were kept, and nothing is said",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const t = yield* openedWhereGone("org_northline")
+      const t = yield* openedWhereGone({ lookedIn: "org_northline", statusRefused: true })
       expect([t.before, t.refused()]).toEqual([expect.stringContaining("row-4"), true])
       expect(t.rows()).toEqual(kept)
       expect(t.now()).toBe(t.before)
@@ -187,7 +199,7 @@ describe("an import found gone while this tab keeps rows for it", () => {
   it.effect(
     "in another organization, the Review step drawn again and again asks who is signed in once, and the rows stay",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const t = yield* openedWhereGone("org_northline")
+      const t = yield* openedWhereGone({ lookedIn: "org_northline", statusRefused: false })
       expect(t.asks()).toEqual({ times: 0, left: 0 })
       yield* t.stepDrawn
       expect([t.refused(), t.reviewRefused(), t.asks()]).toEqual([true, true, { times: 1, left: 0 }])
@@ -203,9 +215,26 @@ describe("an import found gone while this tab keeps rows for it", () => {
   )
 
   it.effect(
+    "in another organization, with the import's live status refused as well: the two ask who is signed in once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const t = yield* openedWhereGone({ lookedIn: "org_northline", statusRefused: true })
+      // The refused status has asked, and no answer has come when the step is drawn.
+      expect(t.asks()).toEqual({ times: 1, left: 0 })
+      yield* t.stepDrawn
+      expect([t.refused(), t.reviewRefused(), t.asks()]).toEqual([true, true, { times: 1, left: 0 }])
+      yield* t.stillDana
+      yield* t.stepDrawn
+      yield* t.stepDrawn
+      expect(t.asks()).toEqual({ times: 1, left: 0 })
+      expect(t.rows()).toEqual(kept)
+      expect(t.now()).toBe(t.before)
+    })
+  )
+
+  it.effect(
     "in the rows' own organization, the Review step drawn over it asks nobody, and the rows are let go and named",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const t = yield* openedWhereGone("org_prairie")
+      const t = yield* openedWhereGone({ lookedIn: "org_prairie", statusRefused: false })
       yield* t.stepDrawn
       yield* t.stepDrawn
       expect([t.refused(), t.reviewRefused(), t.asks()]).toEqual([true, true, { times: 0, left: 0 }])
