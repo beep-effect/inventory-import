@@ -60,7 +60,11 @@ The [acceptance list](SPEC.md#acceptance) also needs the paired check results fo
 
 By what each one waits for:
 
-- **Code or a test that can be built now** (2): host-16, tests-15.
+- **Code or a test that can be built now** (2): host-16, tests-15. Both close with
+  [ten settled steps](history/2026-12-25-how-the-old-import-tables-leave.md) that end the second write to D1 and drop the
+  old import tables. [#2430](https://github.com/beep-effect/inventory-import/pull/2430) (steps 1 and 1b: the unused list
+  names and `ItemStore`) and [#2431](https://github.com/beep-effect/inventory-import/pull/2431) (step 2: views ordered by
+  `change`) are open and not yet merged.
 - **Something seen in a local browser** (1): web-27.
 - **A release of `@alchemy.run/domain`** (2): catalog-18, catalog-40. Verify has to be able to search their policies.
 - **Hosting** (6): catalog-43, host-20, host-25, web-14, web-35, web-41. The [December 22 decision](../../explorations/alchemy-domain/decisions/2026-12-22-hosted-import-checks-wait-for-deployments.md)
@@ -290,7 +294,7 @@ See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker
   [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts), [CatalogHandlers.api.test.ts](../../packages/catalog/domain/test/CatalogHandlers.api.test.ts)
 - **host-15** `done` The complete handler layer stages an import and the missing validator breaks it.
   [CatalogHandlers.api.test.ts](../../packages/catalog/domain/test/CatalogHandlers.api.test.ts)
-- **host-16** `open` `savedRevision`, `lastSavedById`, `lastSavedRevision`, `saves` and `takenBackFrom` are dropped, and one row of every catalog table decodes on a freshly migrated database. Still there: `importDraft.revision` with its readers, and the list names `Sets` and `Clears`, which nothing else uses, in `ListName` and the CHECK of `importWriteList`.
+- **host-16** `open` `savedRevision`, `lastSavedById`, `lastSavedRevision`, `saves` and `takenBackFrom` are dropped, and one row of every catalog table decodes on a freshly migrated database. Still there: `importDraft.revision` with its readers, and the list names `Sets` and `Clears`, which nothing else uses, in `ListName` and the CHECK of `importWriteList`. The list names leave with step 1 of [the settled steps](history/2026-12-25-how-the-old-import-tables-leave.md) ([#2430](https://github.com/beep-effect/inventory-import/pull/2430), open). `importDraft.revision` leaves with the last migration of tests-15 (step 10).
   [CatalogTables.slow.test.ts](../../packages/catalog/host/test/CatalogTables.slow.test.ts), [Tenancy.slow.test.ts](../../apps/inventory/test/server/Tenancy.slow.test.ts), [DraftRowsTwice.slow.test.ts](../../apps/inventory/test/server/DraftRowsTwice.slow.test.ts)
 - **host-17** `done` The December 22 local Worker record shows a completed saga with 155 creations and the missing-binding failure.
   [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts), [CreateItems.test.ts](../../packages/catalog/domain/test/CreateItems.test.ts)
@@ -306,7 +310,7 @@ See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker
   [StagedTableHeld.slow.test.ts](../../apps/inventory/test/server/StagedTableHeld.slow.test.ts)
 - **host-23** `done` Every policy has a story whose step fails. The five that send a command or start a saga are tried again by their own retry and act once. `MailOnAdd` and `MailOnConfirm` send again under the same keys when the story delivers the event again. `TellTheChannelWhenWritten` and `TellTheChannel`, which posts the take-back, each ask the channel once and leave a failed post to redelivery. A story gives the first the same key when its trigger comes again. No story delivers a take-back twice.
   [MailOnAdd.story.test.ts](../../packages/access/domain/test/MailOnAdd.story.test.ts), [PolicyRetries.story.test.ts](../../packages/catalog/domain/test/PolicyRetries.story.test.ts), [TellTheChannel.story.test.ts](../../packages/catalog/domain/test/TellTheChannel.story.test.ts), [DeadlineRetries.story.test.ts](../../packages/catalog/domain/test/DeadlineRetries.story.test.ts), [MailOnConfirm.story.test.ts](../../packages/catalog/domain/test/MailOnConfirm.story.test.ts)
-- **tests-15** `open` The 96 old endpoint cases are accounted for ([map](history/2026-12-25-the-96-endpoint-cases.md)). `ImportStore` still has `remove`, `reopen`, `commit` and `takeBack`. `commit` and `takeBack` are the only writers of the tables the Result step reads, so that step moves to the model's tables first ([decision](../../explorations/alchemy-domain/decisions/2026-11-30-import-batches-writes-tables-of-its-own.md)).
+- **tests-15** `open` The 96 old endpoint cases are accounted for ([map](history/2026-12-25-the-96-endpoint-cases.md)). `ImportStore` still has `remove`, `reopen`, `commit` and `takeBack`. `commit` and `takeBack` are the only writers of the old tables the Result step reads. [The settled steps](history/2026-12-25-how-the-old-import-tables-leave.md) give the order: the screens read the model (2 to 6), imports it has no record of are retired (7), Confirm and Take back answer from the model alone (8a, 8), then both functions go (9) and the old tables are dropped (10).
   [Endpoints.test.ts](../../packages/catalog/domain/test/Endpoints.test.ts), [ImportsTwin.test.ts](../../apps/inventory/test/server/ImportsTwin.test.ts)
 - **tests-16** `done` `withoutStaleDecisions` is gone and `outOfForce` is the one reader. The [map of the 67 cases](history/2026-12-25-the-67-slow-cases.md) names the story, mutant or other test that holds each, or why none does. Four of the five slow files are gone; `ConfirmRevision.slow.test.ts` stays for the store's own write. That write, the reader's own cases and the map's rules 27 and 28 are held by tests and have no mutant.
   [Review.story.test.ts](../../packages/catalog/domain/test/Review.story.test.ts), [OutOfForce.test.ts](../../packages/catalog/domain/test/OutOfForce.test.ts), [StaleDecisions.test.ts](../../packages/catalog/domain/test/StaleDecisions.test.ts)
@@ -886,8 +890,8 @@ require. The [acceptance plan](../repository-acceptance/PLAN.md) owns the compar
 [Read again](history/2026-12-10-moves-3-and-4-read-again.md) at 72a1ddf3e5: about 40 of move 3's items already pass
 their check, the old save is gone, and what is left is the Result step and Activity on the model, Review's last reads of
 `GET /imports/:id`, and the hosted items. Benjamin answered the four questions that held them, each as recommended:
-the Result step keeps the old read for an import the model has no record of
-([decision](../../decisions/2026-12-10-an-import-the-model-has-no-record-of-keeps-its-old-result.md)); Activity reads
+the Result step keeps the old read for an import the model has no record of (since replaced: on 2026-12-25 he chose to
+[retire those imports](../../decisions/2026-12-25-imports-the-model-has-no-record-of-are-retired.md)); Activity reads
 both tables, each import line once ([decision](../../decisions/2026-12-10-activity-reads-both-tables-without-doubles.md));
 items stored before the model are seeded into it once with `CreateItem`
 ([decision](../../explorations/alchemy-domain/decisions/2026-12-10-items-stored-before-the-model-are-seeded-once.md));

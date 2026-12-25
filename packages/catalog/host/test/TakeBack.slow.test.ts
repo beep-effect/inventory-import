@@ -285,6 +285,38 @@ layer(stores)("D1 take-back", (it) => {
       expect(A.map(A.filter(rows, RowOutcome.guards.TakenBack), ({ rowNumber }) => rowNumber)).toEqual([2, 3])
     })
   )
+
+  it.effect(
+    "says in Activity that a take-back failed while no confirm is marked with its id",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | StorageUnavailable,
+      ImportStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+    > {
+      const store = yield* ImportStore
+      const random = yield* SecureRandom.SecureRandom
+      const sql = yield* SqlClient.SqlClient
+      const item = ItemFields.make(Struct.assign(original, { sku: "TBF-0001" }))
+      const draft = yield* startDraft
+      const itemId = yield* random.uuidV4()
+      // The confirm it would have taken back is stored and unmarked: only this take-back's own id may stop the line.
+      yield* confirm({
+        draft,
+        itemIds: [ItemId.make(itemId)],
+        rows: [
+          PlannedRow.cases.Ready.make({ rowNumber: 2, part: 0, sku: item.sku, name: item.name, item, changes: [] })
+        ]
+      })
+      const takeBack = yield* random.uuidV4()
+      const line = yield* audit(failedAction.TakeBack)
+      const wrote = yield* store.failed(FailedWrite.cases.TakeBack.make({ draft, takeBack, line }))
+      expect(wrote).toBe(true)
+      const stored = yield* sql`SELECT action, actorName, json_extract(fact, '$.fileName') AS fileName FROM activity
+        WHERE organizationId = ${editor.organizationId} AND id = ${line.id}`
+      expect(stored).toEqual([{ action: "TakeBackFailed", actorName: editor.name, fileName: head.fileName }])
+    })
+  )
+
   it.effect(
     "counts all changed and kept items while showing only the latest twenty in SKU tie order",
     Effect.fnUntraced(function* (): Effect.fn.Return<
