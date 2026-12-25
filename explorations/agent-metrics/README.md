@@ -79,6 +79,13 @@ Eight more the same day, once the threads had been counted:
 - [The client stores and the private store are encrypted on the machine](decisions/2026-12-24-client-and-private-stores-are-encrypted-on-the-machine.md),
   and each is [a bucket with no Worker in front](decisions/2026-12-24-a-bucket-for-each-client-with-no-worker.md).
 
+Three about erasing, 2026-12-25:
+
+- [The list of erased sessions](decisions/2026-12-25-the-list-of-erased-sessions-is-one-1password-item.md) is one
+  1Password item that each machine reads before it sends or rebuilds.
+- [An erase of a secret goes on past an unexplained gap](decisions/2026-12-25-an-erase-goes-on-past-a-gap-and-names-the-file.md)
+  and names the file, and [the secret has at least 8 bytes](decisions/2026-12-25-a-secret-erased-by-fingerprint-has-at-least-8-bytes.md).
+
 ## Open questions
 
 None blocks the first goal.

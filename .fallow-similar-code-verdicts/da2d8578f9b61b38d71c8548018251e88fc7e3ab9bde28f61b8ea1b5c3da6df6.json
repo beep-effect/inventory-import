@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da2d8578f9b61b38d71c8548018251e88fc7e3ab9bde28f61b8ea1b5c3da6df6",
+  "review_key": "similar-code:review:v1:8ac9b7c0a1d3347df971efe83e4d35e452a66c13a174bef902ed4429f737ae0f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both build a RebuildStopped around a key, with different words for different causes. crossing says that two ranges of a file overlap and to erase the session instead; incomplete says that a range is missing or cannot be read, for which erasing the session is no remedy. incomplete is also what the scan's test expects by name."
+}

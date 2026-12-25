@@ -1531,12 +1531,10 @@ export const ImportCommandsOverCatalog = Layer.effect(
 
     const heldTakenBack: ImportCommandsShape["heldTakenBack"] = Effect.fn("ImportCommands.heldTakenBack")(function* ({
       importId
-    }): Effect.fn.Return<TakeBackHeld, never, Scope.Scope> {
+    }): Effect.fn.Return<TakeBackHeld, StorageUnavailable, Scope.Scope> {
       const headers = yield* carriedNow
-      // A failed read is in the log: it finishes nothing here, and the request goes on.
-      const held = yield* readState({ importId, headers, step: "ImportCommands.heldTakenBack" }).pipe(
-        Effect.catch(() => Effect.succeedNone)
-      )
+      // A failed read is in the log, and fails here: it is never taken for a model that holds no take-back.
+      const held = yield* readState({ importId, headers, step: "ImportCommands.heldTakenBack" })
       return held.pipe(
         O.filter(ImportState.guards.TakenBack),
         O.match({

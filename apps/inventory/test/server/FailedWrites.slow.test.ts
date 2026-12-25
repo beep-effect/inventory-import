@@ -1,11 +1,10 @@
 /**
  * A confirm whose D1 batch fails part-way, or loses its answer, after the catalog's model took it is finished for the
- * person: answered as imported, written once, and never said to have failed. A take-back whose batch fails part-way
- * leaves its audit line, "TakeBackFailed", with the file's name, who tried and the reference, and the stored items are
- * as they were (decisions "failed-confirm-in-activity" and "failed-activity-words" of the observability packet). The one
- * thing not to break: no line says that nothing was written of a press the model took, and a refusal leaves none. On the
- * real handlers and SQL, a fresh D1, with a D1 that breaks the store's next batch when a test says: a statement that
- * fails when it runs, put in just before the last.
+ * person: answered as imported, written once, and never said to have failed. So is a take-back: answered as taken back
+ * with the counts it stored, its items gone, and said once, also for an import the model has no record of. The one
+ * thing not to break: no line says that nothing was written, or changed, of a press the model took, and a refusal
+ * leaves none. On the real handlers and SQL, a fresh D1, with a D1 that breaks the store's next batch when a test says:
+ * a statement that fails when it runs, put in just before the last, or an answer lost after the batch landed.
  *
  * @packageDocumentation
  */
@@ -14,7 +13,6 @@ import { afterEach, beforeEach, expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
@@ -40,6 +38,7 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DraftMoved } from "@inventory/catalog-contract/Import/Import.rejection"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -48,21 +47,22 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import type { CrossSiteRequest, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Forbidden } from "@inventory/kernel/AccessError"
-import { StorageUnavailable } from "@inventory/kernel/Storage"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
-import { as, testAppAround } from "./support/app.ts"
+import { ModelsSeeding, as, noAi, seedNow, testAppAround, testAppWithOn } from "./support/app.ts"
+import { confirmedBeforeTheModel } from "./support/confirmedBefore.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
-import { itemsTakenBack, itemsWritten } from "./support/model.ts"
+import { itemsWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
-import { storedItems } from "./support/stored.ts"
+import { itemsAs, storedItems } from "./support/stored.ts"
 import { trailHolding } from "./support/trail.ts"
-import { upload } from "./support/upload.ts"
+import { stagedBeforeTheModel, upload } from "./support/upload.ts"
 
 /** The defect a lost answer is, here: the batch landed, and what it answered never came back. */
 class AnswerLost extends S.TaggedError<AnswerLost, { readonly brand: unique symbol }>()("AnswerLost", {
@@ -241,9 +241,6 @@ const Around = Layer.effect(
 
 const App = testAppAround(Around)
 
-/** The refusal an exit fails with: what the caller receives when the batch itself failed in D1. */
-const refusalOf = <A, E>(exit: Exit.Exit<A, E>) => Exit.findErrorOption(exit).pipe(O.filter(StorageUnavailable.is))
-
 /** A new press of Confirm on what `view` shows. */
 const confirmOf = (view: ImportView): ConfirmRequest => ConfirmRequest.make(pressed(view))
 
@@ -261,6 +258,81 @@ type ConfirmFailure =
   | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
   | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>
   | Cause.NoSuchElementError
+
+/** The clean sample under SKUs no other import of it brings, so a take-back has items of its own to remove. */
+const underPrefix = (prefix: string) => {
+  const fileName = `${prefix}taken.csv`
+  return { fileName, file: new File([Str.replace(/^[A-Z]{3}-/gm, prefix)(clean)], fileName) }
+}
+
+/** The SKUs stored for the organization that begin with `prefix`. */
+const storedUnder = Effect.fn("test.failedWrites.storedUnder")(function* (
+  prefix: string
+): Effect.fn.Return<ReadonlyArray<string>, StorageUnavailable, ImportStore> {
+  const items = yield* storedItems("org_prairie")
+  const skus = A.map(items, (item) => item.sku)
+  return A.filter(skus, Str.startsWith(prefix))
+})
+
+type TakeBackFailure = ConfirmFailure | Effect.Error<ReturnType<TestClient["imports"]["takeBack"]>>
+
+/**
+ * Marcus takes back the import `confirmed` shows, its 25 items under `prefix`, and the batch breaks as `how` says. He
+ * is answered with the import taken back and the 25 it removed; the items are gone, and Activity says it once.
+ */
+const expectTakenBackOnce = Effect.fn("test.failedWrites.expectTakenBackOnce")(function* ({
+  client,
+  confirmed,
+  how,
+  prefix
+}: {
+  readonly client: Pick<TestClient, "activity" | "imports">
+  readonly confirmed: ImportView
+  readonly how: Break
+  readonly prefix: string
+}): Effect.fn.Return<void, TakeBackFailure, TestApiNeeds<"activity" | "imports"> | ImportStore> {
+  const marcus = as("mem_marcus")
+  const before = yield* storedUnder(prefix)
+  expect(before.length).toBe(25)
+  yield* arm({ at: "TakeBack", how })
+  const answered = yield* client.imports
+    .takeBack({ params: { id: confirmed.id }, payload: takeBackOf(confirmed) })
+    .pipe(marcus)
+  // The take-back began and its batch broke: both were taken up.
+  expect([MutableRef.get(armed), MutableRef.get(nextBatch)]).toEqual([O.none(), O.none()])
+  expect(answered.status).toBe("TakenBack")
+  const reversed = A.filter(answered.history, ImportEvent.guards.TakenBack)
+  expect(A.map(reversed, ({ removed, restored, kept }) => [removed, restored, kept])).toEqual([[25, 0, 0]])
+  const after = yield* storedUnder(prefix)
+  expect(after).toEqual([])
+  const takeBackSaid = (line: { readonly action: string; readonly detail: string }) =>
+    A.contains(["TookBackAnImport", "FinishedACutOffTakeBack", "TakeBackFailed"], line.action) &&
+    Str.includes(confirmed.fileName)(line.detail)
+  const trail = yield* trailHolding({ read: client.activity.recent().pipe(marcus), holds: A.some(takeBackSaid) })
+  const said = A.filter(trail, takeBackSaid)
+  expect(A.map(said, (line) => [line.action, line.actorName])).toEqual([["TookBackAnImport", "Marcus Oyelaran"]])
+})
+
+/** An import the catalog's model holds, confirmed with its items written, then taken back as `how` says. */
+const takenBackAfter = Effect.fn("test.failedWrites.takenBackAfter")(function* ({
+  how,
+  prefix
+}: {
+  readonly how: Break
+  readonly prefix: string
+}): Effect.fn.Return<
+  void,
+  TakeBackFailure,
+  // literal-case: HttpApi group names.
+  TestApiNeeds<"activity" | "imports"> | Models | ImportStore
+> {
+  const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
+  const marcus = as("mem_marcus")
+  const staged = yield* upload({ client, table: yield* stage(underPrefix(prefix).file) }).pipe(marcus)
+  const confirmed = yield* client.imports.commit({ params: { id: staged.id }, payload: confirmOf(staged) }).pipe(marcus)
+  yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+  yield* expectTakenBackOnce({ client, confirmed, how, prefix })
+})
 
 layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
   // decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
@@ -326,53 +398,16 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
     })
   )
 
+  // decision: 2026-12-10-a-cut-off-take-back-is-finished-and-said
   it.effect(
-    "a take-back that fails part-way leaves 'TakeBackFailed' and every item stays",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      | S.SchemaError
-      | FileProblem
-      | Forbidden
-      | NotSignedIn
-      | StorageUnavailable
-      | UploadNotFound
-      | ImportNotFound
-      | AlreadyImported
-      | DraftBusy
-      | DraftMoved
-      | BadRequestProblem
-      | RequestRejected
-      | InternalServerErrorProblem
-      | CrossSiteRequest
-      | HttpClientError
-      | StorageUnavailable,
-      // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports"> | Models | ImportStore
-    > {
-      const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
-      const marcus = as("mem_marcus")
-      const staged = yield* upload({ client, table: yield* stage(new File([clean], "taken.csv")) }).pipe(marcus)
-      const params = { id: staged.id }
-      const confirmed = yield* client.imports.commit({ params, payload: confirmOf(staged) }).pipe(marcus)
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      const itemsBefore = yield* storedItems("org_prairie")
-      yield* arm({ at: "TakeBack", how: "Midway" })
-      const exit = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(marcus, Effect.exit)
-      expect(refusalOf(exit)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
-      const trail = yield* client.activity.recent().pipe(marcus)
-      const failed = A.filter(trail, (line) => line.action === "TakeBackFailed")
-      expect(A.map(failed, (line) => [line.detail, line.actorName, O.isSome(line.reference)])).toEqual([
-        ["taken.csv", "Marcus Oyelaran", true]
-      ])
-      expect(A.filter(trail, (line) => line.action === "TookBackAnImport").length).toBe(0)
-      const itemsAfter = yield* storedItems("org_prairie")
-      expect(itemsAfter.length).toBe(itemsBefore.length)
-      // The model took the import back before D1's batch failed: once its walk is recorded, the next read finishes
-      // D1's take-back as a take-back cut off between the two (decision "a cut-off take-back is finished and said").
-      yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
-      const finished = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect(finished.status).toBe("TakenBack")
-    })
+    "a take-back that fails part-way is finished for the person, and Activity says it once and no failure",
+    () => takenBackAfter({ how: "Midway", prefix: "TKN-" })
+  )
+
+  // The second read of what is stored must not count anew: the items are gone by then, and it would say none.
+  it.effect(
+    "a take-back whose batch landed and then lost its answer keeps the counts it stored, and is said once",
+    () => takenBackAfter({ how: "Afterward", prefix: "LND-" })
   )
 
   it.effect(
@@ -419,3 +454,36 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
     })
   )
 })
+
+// The model has no record of the import, so D1's batch holds the take-back's own Activity line, and the copies the seed
+// made of its items leave the model only after that write.
+layer(testAppWithOn({ ai: noAi, around: O.some(Around), models: ModelsSeeding }))(
+  "a take-back of an import confirmed before the model, whose batch landed and then lost its answer",
+  (it) => {
+    // decision: 2026-12-15-a-take-back-removes-the-seeded-items-too
+    it.effect(
+      "keeps the counts it stored, is said once, and its seeded copies leave the Items page",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        TakeBackFailure | Effect.Error<ReturnType<typeof stagedBeforeTheModel>>,
+        // literal-case: HttpApi group names.
+        TestApiNeeds<"activity" | "imports"> | Models | ImportStore
+      > {
+        const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
+        const marcus = as("mem_marcus")
+        const prefix = "OLD-"
+        const table = yield* stage(underPrefix(prefix).file)
+        const id = yield* stagedBeforeTheModel({ client, table, member: Members.marcus }).pipe(marcus)
+        yield* confirmedBeforeTheModel({ id, member: Members.marcus })
+        const confirmed = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(marcus)
+        const seeded = yield* seedNow
+        expect(seeded.created).toBe(25)
+        const listed = yield* itemsAs("mem_marcus")
+        expect(listed.length).toBe(25)
+        yield* expectTakenBackOnce({ client, confirmed, how: "Afterward", prefix })
+        const left = yield* itemsAs("mem_marcus")
+        expect(left).toEqual([])
+      })
+    )
+  }
+)

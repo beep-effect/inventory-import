@@ -1,7 +1,9 @@
 /**
  * An erase by fingerprint finds a secret the redactor missed inside compressed segments, also where an earlier
- * redaction made the kept bytes shorter than the range they were read from, and where one range was stored twice under
- * two hashes. It plans nothing when a segment cannot be opened. Every byte here is invented.
+ * redaction made the kept bytes shorter than the range they were read from, where one range was stored twice under two
+ * hashes, and where a retry read a range again with more in it or with other redactions. It goes on past a hole and
+ * never joins its two sides. It plans nothing when a segment cannot be opened or two ranges cross. Every byte here is
+ * invented.
  *
  * @packageDocumentation
  */
@@ -22,12 +24,14 @@ import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import { Sha256 } from "@beep/agent-record-model/Common"
+import type { EraseEdit } from "@beep/agent-record-model/EraseApi"
 import type { Cursor } from "@beep/agent-record-model/Evidence"
 import { EvidenceSender, Manifest, Segment } from "@beep/agent-record-model/Evidence"
 import { RunName } from "@beep/agent-record-model/Ingest"
-import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
+import { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
 
 import type { EraseSnapshot, LocalEvidence } from "../src/EraseSnapshot.task.ts"
+import { fingerprintOf } from "../src/Fingerprint.task.ts"
 import { fingerprintEdits, incomplete } from "../src/FingerprintErase.task.ts"
 import { packSegment } from "../src/SegmentBytes.rules.ts"
 
@@ -41,13 +45,12 @@ const hashOf = Effect.fnUntraced(function* (bytes: Uint8Array): Effect.fn.Return
   const hex = yield* digest.digestHex(Digest.sha256, bytes)
   return Sha256.make(hex)
 })
-const target = hashOf(bytesOf(secret)).pipe(
-  Effect.map((fingerprint) => ({ fingerprint, byteLength: bytesOf(secret).length }))
-)
+const target = fingerprintOf(bytesOf(secret))
 
 /** A piece of one file: which part it is, what was kept of it, and what is stored for it. */
 interface Piece {
   readonly file: string
+  readonly repository?: string
   readonly cursor: Cursor.Encoded
   readonly kept: Uint8Array
   readonly stored: Uint8Array
@@ -56,6 +59,12 @@ const bytesFrom = (input: { readonly from: number; readonly to: number }) => ({ 
 const packed = (kept: Uint8Array) => ({ kept, stored: packSegment(kept) })
 const plain = (kept: Uint8Array) => ({ kept, stored: kept })
 const rootOf = (run: number) => `evidence/sample/fixture/2031-01-01T00-00-00-000Z-00000${run}`
+
+const editedKeys = (edits: ReadonlyArray<EraseEdit>) =>
+  A.sort(
+    A.map(edits, (edit) => edit.key),
+    Str.Order
+  )
 
 /** The runs of one sender, on disk and in the inventory an erase plans from, with the key of every segment. */
 const snapshotOf = Effect.fnUntraced(function* (
@@ -93,7 +102,7 @@ const snapshotOf = Effect.fnUntraced(function* (
           return yield* Segment.decodeEffect({
             source: {
               harness: "ClaudeCode",
-              repository: "sample/repo",
+              repository: piece.repository ?? "sample/repo",
               root: "/invented",
               capture: { kind: "AppendOnly" }
             },
@@ -156,12 +165,9 @@ layer(services)("an erase by fingerprint over compressed segments", (it) => {
         ]
       ])
       const fingerprint = yield* target
-      const edits = yield* fingerprintEdits({ snapshot, target: fingerprint })
+      const { edits } = yield* fingerprintEdits({ snapshot, target: fingerprint })
       deepStrictEqual(
-        A.sort(
-          A.map(edits, (edit) => edit.key),
-          Str.Order
-        ),
+        editedKeys(edits),
         A.sort([`${rootOf(1)}/manifest.json`, ...A.take(A.flatten(keys), 2)], Str.Order)
       )
       deepStrictEqual(
@@ -182,27 +188,87 @@ layer(services)("an erase by fingerprint over compressed segments", (it) => {
         ]
       ])
       const fingerprint = yield* target
-      const edits = yield* fingerprintEdits({ snapshot, target: fingerprint })
+      const { edits } = yield* fingerprintEdits({ snapshot, target: fingerprint })
       deepStrictEqual(
-        A.sort(
-          A.map(edits, (edit) => edit.key),
-          Str.Order
-        ),
+        editedKeys(edits),
         A.sort([`${rootOf(1)}/manifest.json`, `${rootOf(2)}/manifest.json`, ...A.flatten(keys)], Str.Order)
       )
     })
   )
 
   it.effect(
-    "refuses two different texts for one range, and names the second",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
-      const { snapshot, keys } = yield* snapshotOf([
-        [{ file: "one.jsonl", cursor: leftRange, ...packed(left) }],
-        [{ file: "one.jsonl", cursor: leftRange, ...packed(bytesOf("another text\n")) }]
-      ])
+    "searches both texts of one range, when the redactor hid the secret in only one of them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RebuildStopped, Needs> {
       const fingerprint = yield* target
-      const refused = yield* fingerprintEdits({ snapshot, target: fingerprint }).pipe(Effect.result)
-      assertFailure(refused, incomplete(keys[1]?.[0] ?? "missing"))
+      const clear = packed(bytesOf(`first ${secret}\n`))
+      const hidden = packed(bytesOf("first [redacted:Token]\n"))
+      const grown = packed(bytesOf("first [redacted:Token]\nsecond\n"))
+      const longer = bytesFrom({ from: 0, to: 500 })
+      const cases = [
+        {
+          readings: [
+            { cursor: leftRange, ...clear },
+            { cursor: leftRange, ...hidden }
+          ],
+          held: 0
+        },
+        {
+          readings: [
+            { cursor: leftRange, ...hidden },
+            { cursor: leftRange, ...clear }
+          ],
+          held: 1
+        },
+        {
+          readings: [
+            { cursor: leftRange, ...clear },
+            { cursor: longer, ...grown }
+          ],
+          held: 0
+        }
+      ]
+      for (const { readings, held } of cases) {
+        const { snapshot, keys } = yield* snapshotOf(
+          A.map(readings, (reading) => A.of({ file: "one.jsonl", ...reading }))
+        )
+        const { edits, gaps } = yield* fingerprintEdits({ snapshot, target: fingerprint })
+        deepStrictEqual(
+          editedKeys(edits),
+          A.sort([`${rootOf(held + 1)}/manifest.json`, ...(keys[held] ?? [])], Str.Order)
+        )
+        deepStrictEqual(gaps, [])
+      }
+    })
+  )
+
+  it.effect(
+    "finds a secret that goes on from either of two disagreeing readings into the next range, and spares the other",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RebuildStopped, Needs> {
+      const fingerprint = yield* target
+      const other = bytesOf("another text that ends here\n")
+      for (const [first, second, held] of [
+        [left, other, 1],
+        [other, left, 2]
+      ] as const) {
+        const { snapshot, keys } = yield* snapshotOf([
+          [{ file: "one.jsonl", cursor: leftRange, ...packed(first) }],
+          [{ file: "one.jsonl", cursor: leftRange, ...packed(second) }],
+          [{ file: "one.jsonl", cursor: rightRange, ...packed(right) }]
+        ])
+        const { edits } = yield* fingerprintEdits({ snapshot, target: fingerprint })
+        deepStrictEqual(
+          editedKeys(edits),
+          A.sort(
+            [
+              `${rootOf(held)}/manifest.json`,
+              `${rootOf(3)}/manifest.json`,
+              ...(keys[held - 1] ?? []),
+              ...(keys[2] ?? [])
+            ],
+            Str.Order
+          )
+        )
+      }
     })
   )
 
@@ -216,6 +282,149 @@ layer(services)("an erase by fingerprint over compressed segments", (it) => {
       const fingerprint = yield* target
       const refused = yield* fingerprintEdits({ snapshot, target: fingerprint }).pipe(Effect.result)
       assertFailure(refused, incomplete(keys[0]?.[0] ?? "missing"))
+    })
+  )
+
+  it.effect(
+    "goes on past a hole, names its file, and does not join the text on its two sides",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RebuildStopped, Needs> {
+      const whole = bytesOf(`later ${secret}\n`)
+      const { snapshot, keys } = yield* snapshotOf([
+        [{ file: "one.jsonl", cursor: leftRange, ...packed(left) }],
+        [{ file: "one.jsonl", cursor: bytesFrom({ from: 500, to: 500 + right.length }), ...packed(right) }],
+        [
+          {
+            file: "one.jsonl",
+            cursor: bytesFrom({ from: 500 + right.length, to: 500 + right.length + whole.length }),
+            ...packed(whole)
+          }
+        ]
+      ])
+      const fingerprint = yield* target
+      const { edits, gaps } = yield* fingerprintEdits({ snapshot, target: fingerprint })
+      deepStrictEqual(editedKeys(edits), A.sort([`${rootOf(3)}/manifest.json`, ...(keys[2] ?? [])], Str.Order))
+      deepStrictEqual(gaps, ["sample/fixture one.jsonl"])
+    })
+  )
+
+  it.effect(
+    "finds a secret in a file whose beginning is not stored, and names that hole",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RebuildStopped, Needs> {
+      const { snapshot, keys } = yield* snapshotOf([
+        [
+          { file: "one.jsonl", cursor: bytesFrom({ from: 100, to: 400 }), ...packed(left) },
+          { file: "one.jsonl", cursor: rightRange, ...packed(right) }
+        ]
+      ])
+      const fingerprint = yield* target
+      const { edits, gaps } = yield* fingerprintEdits({ snapshot, target: fingerprint })
+      deepStrictEqual(editedKeys(edits), A.sort([`${rootOf(1)}/manifest.json`, ...A.flatten(keys)], Str.Order))
+      deepStrictEqual(gaps, ["sample/fixture one.jsonl"])
+    })
+  )
+
+  it.effect(
+    "reads a file as one text when its enrollment was given another name between two runs",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RebuildStopped, Needs> {
+      const { snapshot, keys } = yield* snapshotOf([
+        [{ file: "one.jsonl", cursor: leftRange, ...packed(left) }],
+        [{ file: "one.jsonl", repository: "sample/renamed", cursor: rightRange, ...packed(right) }]
+      ])
+      const fingerprint = yield* target
+      const { edits, gaps } = yield* fingerprintEdits({ snapshot, target: fingerprint })
+      deepStrictEqual(
+        editedKeys(edits),
+        A.sort([`${rootOf(1)}/manifest.json`, `${rootOf(2)}/manifest.json`, ...A.flatten(keys)], Str.Order)
+      )
+      deepStrictEqual(gaps, [])
+    })
+  )
+
+  it.effect(
+    "erases both readings of a range read again with more in it, when the secret crosses the end of the shorter",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RebuildStopped, Needs> {
+      const grown = bytesOf("token [redacted:JWT] then invented-☃-secret and the rest\n")
+      const shorter = { file: "one.jsonl", cursor: leftRange, ...packed(left) }
+      const longer = { file: "one.jsonl", cursor: bytesFrom({ from: 0, to: 400 + right.length }), ...packed(grown) }
+      const fingerprint = yield* target
+      for (const [first, second] of [
+        [shorter, longer],
+        [longer, shorter]
+      ] as const) {
+        const { snapshot, keys } = yield* snapshotOf([[first], [second]])
+        const { edits, gaps } = yield* fingerprintEdits({ snapshot, target: fingerprint })
+        deepStrictEqual(
+          editedKeys(edits),
+          A.sort([`${rootOf(1)}/manifest.json`, `${rootOf(2)}/manifest.json`, ...A.flatten(keys)], Str.Order)
+        )
+        deepStrictEqual(gaps, [])
+      }
+    })
+  )
+
+  it.effect(
+    "reads three nested readings once and goes on with the next range, keeping the readings the secret is not in",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RebuildStopped, Needs> {
+      const readings = ["first\n", "first\nsecond\n", "first\nsecond\nthird invented-"]
+      const next = bytesOf("☃-secret\n")
+      const end = bytesOf("first\nsecond\nthird invented-").length
+      const piece = (text: string): Piece => {
+        const kept = bytesOf(text)
+        return { file: "one.jsonl", cursor: bytesFrom({ from: 0, to: kept.length }), ...packed(kept) }
+      }
+      const { snapshot, keys } = yield* snapshotOf([
+        ...A.map(readings, (text) => A.of(piece(text))),
+        [{ file: "one.jsonl", cursor: bytesFrom({ from: end, to: end + next.length }), ...packed(next) }]
+      ])
+      const fingerprint = yield* target
+      const { edits, gaps } = yield* fingerprintEdits({ snapshot, target: fingerprint })
+      deepStrictEqual(
+        editedKeys(edits),
+        A.sort([`${rootOf(3)}/manifest.json`, `${rootOf(4)}/manifest.json`, ...A.flatten(A.drop(keys, 2))], Str.Order)
+      )
+      deepStrictEqual(gaps, [])
+    })
+  )
+
+  it.effect(
+    "plans nothing when two ranges overlap from different places",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fingerprint = yield* target
+      const other = packed(bytesOf(Str.repeat("another text\n", 10)))
+      const cross = yield* snapshotOf([
+        [{ file: "one.jsonl", cursor: leftRange, ...packed(left) }],
+        [{ file: "one.jsonl", cursor: bytesFrom({ from: 200, to: 600 }), ...other }]
+      ])
+      const overlap = yield* fingerprintEdits({ snapshot: cross.snapshot, target: fingerprint }).pipe(Effect.result)
+      assertFailure(
+        overlap,
+        RebuildStopped.make({
+          reason:
+            "Two captured ranges of one file overlap in a way a retry does not explain, at " +
+            `${cross.keys[1]?.[0] ?? "missing"}. Erase that session instead. No erase started.`
+        })
+      )
+    })
+  )
+
+  it.effect(
+    "plans nothing while a stored segment has no manifest, and says how to go on",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { snapshot, keys } = yield* snapshotOf([[{ file: "one.jsonl", cursor: leftRange, ...packed(left) }]])
+      const described = `${rootOf(1)}/manifest.json`
+      const objects = snapshot.objects.pipe(HashMap.remove(described))
+      const fingerprint = yield* target
+      const refused = yield* fingerprintEdits({ snapshot: { objects, captures: [] }, target: fingerprint }).pipe(
+        Effect.result
+      )
+      assertFailure(
+        refused,
+        RebuildStopped.make({
+          reason:
+            `A stored segment has no manifest at ${keys[0]?.[0] ?? "missing"}. A run may still be on its way: run ` +
+            "`agents send` on that machine, then rerun this. No erase started."
+        })
+      )
     })
   )
 })

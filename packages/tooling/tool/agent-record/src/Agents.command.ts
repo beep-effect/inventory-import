@@ -53,6 +53,7 @@ import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import { makeCodexReader } from "./CodexReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
 import { eraseCommand } from "./Erase.command.ts"
+import { fingerprintCommand } from "./FingerprintOf.command.ts"
 import { makeGrokReader } from "./GrokReader.service.ts"
 import { keptEvidenceFolder } from "./KeptEvidence.task.ts"
 import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
@@ -633,6 +634,7 @@ export const agentsCommand = Command.make("agents").pipe(
       sendCommand,
       rebuildCommand,
       eraseCommand,
+      fingerprintCommand,
       viewCommand,
       briefingsCommand,
       briefingReadsCommand,

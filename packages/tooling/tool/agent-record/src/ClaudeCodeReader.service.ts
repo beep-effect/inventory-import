@@ -194,7 +194,7 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
       return yield* readLines({ file, from }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
     }
     const bytes = yield* fs.readFile(file).pipe(Effect.mapError(SourceUnreadable.fromError(file)))
-    return O.some(Chunk.make({ cursor: WholeFile.make({}), bytes }))
+    return O.some(Chunk.make({ cursor: WholeFile.make({}), bytes, isLast: true }))
   })
 
   return SourceReader.of({ sources, files, read })

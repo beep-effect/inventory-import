@@ -49,6 +49,7 @@ const part = Effect.fnUntraced(function* (input: {
   readonly file: string
   readonly text: string
   readonly from: number
+  readonly to?: number
 }): Effect.fn.Return<{ readonly segment: Segment; readonly bytes: Uint8Array }, S.SchemaError, Digest.Digest> {
   const digest = yield* Digest.Digest
   const bytes = new TextEncoder().encode(input.text)
@@ -62,12 +63,39 @@ const part = Effect.fnUntraced(function* (input: {
     },
     writer,
     file: input.file,
-    cursor: { kind: "Bytes", from: input.from, to: input.from + bytes.length },
+    cursor: { kind: "Bytes", from: input.from, to: input.to ?? input.from + bytes.length },
     sha256,
     size: bytes.length,
     capturedAt: "2031-01-03T00:00:00Z"
   })
   return { segment, bytes }
+})
+/** Leave one range in the outbox as a run of this machine would. */
+const store = Effect.fnUntraced(function* (input: {
+  readonly data: string
+  readonly run: string
+  readonly machine: string
+  readonly segment: Segment
+  readonly stored: Uint8Array
+}): Effect.fn.Return<void, Fails | PlatformError.PlatformError, Digest.Digest | FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const digest = yield* Digest.Digest
+  const { segment, stored } = input
+  const folder = path.join(input.data, "outbox", input.run)
+  const hex = yield* digest.digestHex(Digest.sha256, stored)
+  const owner = Writer.make(Struct.assign(segment.writer, { machine: MachineName.make(input.machine) }))
+  const manifest = yield* Manifest.FromJson.encodeEffect(
+    Manifest.make({
+      writer: owner,
+      createdAt: segment.capturedAt,
+      segments: [Segment.make(Struct.assign(segment, { writer: owner, sha256: Sha256.make(hex) }))],
+      redactions: []
+    })
+  )
+  yield* fs.makeDirectory(path.join(folder, "segments"), { recursive: true })
+  yield* fs.writeFile(path.join(folder, "segments", `${hex}.seg`), stored)
+  yield* fs.writeFileString(path.join(folder, "manifest.json"), manifest)
 })
 const services = Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)
 layer(services)("Witness rebuild", (it) => {
@@ -79,36 +107,83 @@ layer(services)("Witness rebuild", (it) => {
       Needs | FileSystem.FileSystem | Path.Path | Scope.Scope
     > {
       const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-      const digest = yield* Digest.Digest
       const data = yield* fs.makeTempDirectoryScoped()
       const { segment, bytes } = yield* part({ file: "sample.jsonl", text: `${lines[0]}\n`, from: 0 })
-      const store = Effect.fnUntraced(function* (input: {
-        readonly run: string
-        readonly machine: string
-        readonly stored: Uint8Array
-      }): Effect.fn.Return<void, Fails | PlatformError.PlatformError> {
-        const folder = path.join(data, "outbox", input.run)
-        const hex = yield* digest.digestHex(Digest.sha256, input.stored)
-        const owner = Writer.make(Struct.assign(segment.writer, { machine: MachineName.make(input.machine) }))
-        const manifest = yield* Manifest.FromJson.encodeEffect(
-          Manifest.make({
-            writer: owner,
-            createdAt: segment.capturedAt,
-            segments: [Segment.make(Struct.assign(segment, { writer: owner, sha256: Sha256.make(hex) }))],
-            redactions: []
-          })
-        )
-        yield* fs.makeDirectory(path.join(folder, "segments"), { recursive: true })
-        yield* fs.writeFile(path.join(folder, "segments", `${hex}.seg`), input.stored)
-        yield* fs.writeFileString(path.join(folder, "manifest.json"), manifest)
+      yield* store({ data, segment, run: "2031-01-01T00-00-00-000Z-000001", machine: "sample", stored: bytes })
+      yield* store({
+        data,
+        segment,
+        run: "2031-01-01T00-00-00-000Z-000002",
+        machine: "sample",
+        stored: packSegment(bytes)
       })
-      yield* store({ run: "2031-01-01T00-00-00-000Z-000001", machine: "sample", stored: bytes })
-      yield* store({ run: "2031-01-01T00-00-00-000Z-000002", machine: "sample", stored: packSegment(bytes) })
-      yield* store({ run: "2031-01-01T00-00-00-000Z-000003", machine: "other", stored: packSegment(bytes) })
+      yield* store({
+        data,
+        segment,
+        run: "2031-01-01T00-00-00-000Z-000003",
+        machine: "other",
+        stored: packSegment(bytes)
+      })
       const said = yield* rebuild({ data })
       assertTrue(Str.includes("Read 2 sessions (session 2, turn 2,")(said))
       assertTrue(Str.includes("with 0 unread rows. Wrote 1 claims;")(said))
+    })
+  )
+
+  it.effect(
+    "counts a turn once when a retry read its range again with a line added since",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Fails | PlatformError.PlatformError | RebuildStopped,
+      Needs | FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      const first = lines[0] ?? ""
+      const added = Str.replace("23:59:00", "23:59:30")(first)
+      const texts = [`${first}\n`, `${first}\n${added}\n`]
+      for (const [index, text] of texts.entries()) {
+        const { segment, bytes } = yield* part({ file: "sample.jsonl", text, from: 0 })
+        const run = `2031-01-01T00-00-00-000Z-00000${index + 1}`
+        yield* store({ data, segment, run, machine: "sample", stored: packSegment(bytes) })
+      }
+      const said = yield* rebuild({ data })
+      assertTrue(Str.includes("Read 1 session (session 1, turn 2,")(said))
+      assertTrue(Str.includes("with 0 unread rows.")(said))
+    })
+  )
+
+  it.effect(
+    "counts a turn once when the redactor changed between two readings of its range, grown since or not",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Fails | PlatformError.PlatformError | RebuildStopped,
+      Needs | FileSystem.FileSystem | Path.Path | Scope.Scope
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const first = lines[0] ?? ""
+      const added = Str.replace("23:59:00", "23:59:30")(first)
+      // Shorter than the first reading of the same line, as a redaction would leave it. The offsets are the file's.
+      const redacted = Str.replace('"content":"invented"', '"content":"[]"')(first)
+      assertTrue(redacted.length < first.length)
+      for (const { again, to, turns } of [
+        { again: `${redacted}\n`, to: 1000, turns: 1 },
+        { again: `${redacted}\n${added}\n`, to: 2000, turns: 2 }
+      ]) {
+        const data = yield* fs.makeTempDirectoryScoped()
+        const readings = [
+          { text: `${first}\n`, to: 1000 },
+          { text: again, to }
+        ]
+        for (const [index, reading] of readings.entries()) {
+          const { segment, bytes } = yield* part({ file: "sample.jsonl", from: 0, ...reading })
+          const run = `2031-01-01T00-00-00-000Z-00000${index + 1}`
+          yield* store({ data, segment, run, machine: "sample", stored: packSegment(bytes) })
+        }
+        const said = yield* rebuild({ data })
+        assertTrue(Str.includes(`Read 1 session (session 1, turn ${turns},`)(said))
+        assertTrue(Str.includes("with 0 unread rows.")(said))
+      }
     })
   )
 
