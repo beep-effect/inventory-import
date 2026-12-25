@@ -152,9 +152,10 @@ can do about it.
   the session in another tab, press a page, and read the sentence.
 - **A confirm or take-back that fails on our side leaves an Activity entry** (Benjamin, 2026-11-29): "Import failed,
   nothing was written" or "Take-back failed, nothing was changed", with the file's name, who tried and the reference
-  (the request's trace id, `Activity.reference`; none when no span is there), and no count. Only a defect writes it:
-  a typed failure is a refusal the person reads (not allowed, the import gone or no longer open, busy, a row the
-  review refused, a draft moved on) and leaves no entry, and an interrupt is not a failure. The entry is written
+  (the request's trace id, `Activity.reference`; none when no span is there), and no count. A failure on our side
+  writes it: a defect, or storage that could not be reached (`StorageUnavailable`). Every other typed failure is a
+  refusal the person reads (not allowed, the import gone or no longer open, busy, a row the review refused, a draft
+  moved on) and leaves no entry, and an interrupt is not a failure. The entry is written
   after the failed write and on its own (`ImportStore.failed`), so the write's rollback cannot take it along, and only
   while nothing the attempt sent is stored, checked in the same statement: a batch is all or nothing, but its answer
   is decoded after it ran, so a write can die after it landed, and then its own "Imported items" line says what it
@@ -163,8 +164,8 @@ can do about it.
   app had accepted is finished the same way. Where it cannot be told whether the app accepted the press, there is no
   entry either: the request fails as a read that did not go through. Any other failure still goes to the person and
   the log as it was; an entry that cannot be written is logged at Warn and never replaces it. Check:
-  `apps/inventory/test/server/FailedWrites.slow.test.ts` breaks a confirm's and a take-back's D1 batch part-way, and a
-  confirm's after it landed, and each is finished with no entry;
+  `apps/inventory/test/server/FailedWrites.slow.test.ts` breaks a confirm's and a take-back's D1 batch part-way, and
+  after it landed, and each is finished with no entry;
   `apps/inventory/test/server/TakeBackBatch.slow.test.ts` refuses a take-back's second write too;
   `apps/inventory/test/server/WorkerFaults.slow.test.ts` fails a confirm and a take-back before either was accepted;
   `packages/catalog/domain/test/FailedWrites.test.ts` leaves the entries over the twins, with a refusal and an entry

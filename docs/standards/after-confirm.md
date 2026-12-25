@@ -30,8 +30,10 @@ what was stored, not from what was meant to be.
   2026-12-25): the page says the items are being written, then shows the result, with no second press and no failure
   line. Check: `apps/inventory/test/server/ConfirmRefusedAfterModel.slow.test.ts`. So is a take-back: the page shows
   the import taken back, and Activity says it once. Where the app cannot tell yet whether it accepted the take-back, or
-  its own write fails again, the person reads that nothing could be loaded just now, never that nothing was changed, and
-  a later read of the import finishes it. Check: `packages/catalog/domain/test/Endpoints.test.ts`, "a take-back that
+  its own write fails again, the person reads that nothing could be loaded just now, never that nothing was changed. If
+  the app had accepted it, a later read of the import finishes it; if it had not, the import stands as it was and the
+  person presses again. A take-back that was stored and lost only its answer is not written again: the counts the person
+  reads are the ones first stored. Check: `packages/catalog/domain/test/Endpoints.test.ts`, "a take-back that
   failed on our side", and `apps/inventory/test/server/FailedWrites.slow.test.ts`.
 - **A Confirm that failed before the app accepted it is in Activity too**: "Import failed, nothing was written", with the
   file's name, who tried and the reference, and nothing of it is stored; so is a take-back, "Take-back failed,

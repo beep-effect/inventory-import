@@ -1505,16 +1505,14 @@ describe("a take-back that failed on our side", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, PressNeeds> {
         const { id } = yield* inForce
         const inner = yield* ImportStore
-        const lostOnce = yield* Ref.make(false)
-        const answerLostOnce: ImportStoreShape["takeBack"] = (write) =>
-          Effect.tap(inner.takeBack(write), () =>
-            lostOnce.pipe(
-              Ref.getAndSet(true),
-              Effect.flatMap((again) =>
-                again ? Effect.void : Effect.die(Invariant.make({ message: "The test's store loses its answer" }))
-              )
+        const writes = yield* Ref.make(0)
+        const landsUnanswered: ImportStoreShape["takeBack"] = (write) =>
+          inner
+            .takeBack(write)
+            .pipe(
+              Effect.andThen(Ref.update(writes, Num.increment)),
+              Effect.andThen(Effect.die(Invariant.make({ message: "The test's store loses its answer" })))
             )
-          )
         const seeded = yield* Ref.make<ReadonlyArray<ImportId>>([])
         const unrecorded: ImportCommandsShape["takeBack"] = () =>
           Effect.fail(UnknownToTheModel.make({ reason: NoImportThere }))
@@ -1524,9 +1522,12 @@ describe("a take-back that failed on our side", () => {
           Struct.assign(takingEveryPress, { takeBack: unrecorded, takeBackSeeded: removed })
         )
         const answered = yield* pressedOver({ id, commands }).pipe(
-          Effect.provideService(ImportStore, ImportStore.of({ ...inner, takeBack: answerLostOnce }))
+          Effect.provideService(ImportStore, ImportStore.of({ ...inner, takeBack: landsUnanswered }))
         )
         expect(answered.status).toBe("TakenBack")
+        // It landed the first time, so today's store is not written again.
+        const written = yield* Ref.get(writes)
+        expect(written).toBe(1)
         const copies = yield* Ref.get(seeded)
         expect(copies).toEqual([id])
         const back = yield* said("Took back an import")

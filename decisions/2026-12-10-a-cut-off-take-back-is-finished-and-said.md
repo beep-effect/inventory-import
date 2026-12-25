@@ -16,6 +16,7 @@ governs:
   - packages/catalog/domain/src/Import/Imports.handler.ts
   - packages/catalog/domain/test/Endpoints.test.ts
   - apps/inventory/test/server/FailedWrites.slow.test.ts
+  - apps/inventory/test/server/ConfirmRefusedAfterModel.slow.test.ts
 ---
 
 # A cut-off take-back is finished for the person, and said

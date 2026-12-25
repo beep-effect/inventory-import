@@ -1333,7 +1333,8 @@ export interface ImportStoreShape {
    * changed since, puts back the stored items they replaced that nobody has changed since, keeps the ones someone
    * changed, marks the rows of the removed and restored items, records who took them back with the counts, and
    * writes the audit line when the write's `line` says it is kept with the write (the catalog's model keeps it when it
-   * recorded the take-back). `nothingInForce`, having written nothing, when none of them is in force any more.
+   * recorded the take-back). `nothingInForce`, having written nothing, when none of them is in force any more: so the
+   * same write sent again after it landed changes nothing, neither its counts nor an item edited since.
    */
   readonly takeBack: (write: TakeBackWrite) => Effect.Effect<TookBack, StorageUnavailable>
   /**
