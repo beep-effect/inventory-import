@@ -154,6 +154,38 @@ export const itemsTakenBack = Effect.fn("test.itemsTakenBack")(function* (
 }, Effect.scoped)
 
 /**
+ * Wait until the count an open Items page follows (`ItemsSettled`) says `imports` imports and take-backs have finished
+ * with the organization's items, as `memberId` follows it live. It answers at that push, so what the test reads next
+ * is what the page would read. The test clock moves on meanwhile, for the writer's own waits. A count that does not
+ * come within a minute of real time dies saying so.
+ */
+export const itemsSettled = Effect.fn("test.itemsSettled")(function* (input: {
+  readonly organizationId: string
+  readonly memberId: string
+  readonly imports: number
+}): Effect.fn.Return<void, never, Models | Scope.Scope> {
+  const models = yield* Models
+  const member = yield* models.catalogMember
+  const pushed = member.ItemsSettled.watch(input.organizationId, {
+    headers: R.singleton(actingAsHeader, input.memberId)
+  }).pipe(
+    Stream.filter(({ state }) => P.isNotNull(state) && state.settled >= input.imports),
+    Stream.runHead,
+    Effect.orDie,
+    Effect.timeoutOrElse({
+      duration: "60 seconds",
+      orElse: () => Effect.die(Invariant.make({ message: "The count of finished imports did not move in 60 seconds" }))
+    }),
+    TestClock.withLive
+  )
+  const seen = yield* Effect.raceFirst(
+    pushed,
+    TestClock.adjust("25 millis").pipe(Effect.andThen(Effect.yieldNow), Effect.forever)
+  )
+  yield* Effect.fromOption(seen).pipe(Effect.orDie)
+}, Effect.scoped)
+
+/**
  * A model that is on and whose every call dies with `defect`: a bug inside a handler, as the handler meets it. On, so
  * that a handler which asks a model only when one can be asked (the table assistant) reaches the call.
  */
