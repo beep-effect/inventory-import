@@ -374,6 +374,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Suggestion/values/PassOutcome.value.ts",
       "src/Suggestion/values/StoreSuggestions.value.ts",
       "src/Suggestion/values/SuggestAnswer.value.ts",
+      "src/internal/channelNotice.ts",
       "src/internal/evolveBy.ts",
       "src/internal/identity.ts",
       "src/internal/itemSagaServices.ts",
@@ -540,6 +541,8 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Import/TeamChannel.external.ts",
       "src/Import/TeamChannelSetting.port.ts",
       "src/Import/TellTheChannel.policy.ts",
+      "src/Import/TellTheChannelWhenWritten.policy.ts",
+      "src/Import/WrittenNotice.rules.ts",
       "src/Import/values/OutcomeWord.value.ts",
       "src/values/LevelState.value.ts",
       "src/values/PlannedRow.value.ts"

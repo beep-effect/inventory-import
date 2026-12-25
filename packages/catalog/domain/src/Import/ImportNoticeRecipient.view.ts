@@ -53,11 +53,25 @@ export declare namespace StandingConfirmation {
  * It holds only what the notice reads. The event also names the operator, and every queued delivery carries this
  * state, so the whole event would put that name in the queue.
  *
- * @see {@link NoticedConfirmation.Encoded} for the `plan`, `by` and count fields
+ * **Gotchas**
+ *
+ * A confirmation without a `change` was recorded while the team channel was still told at the press, so its completion
+ * tells the channel nothing more. Raising the view's version would record those confirmations again, each with its
+ * change, and the channel would hear twice about one whose items were still being written.
+ *
+ * decision: 2026-12-25-the-team-channel-is-told-when-the-items-are-written
+ *
+ * @see {@link NoticedConfirmation.Encoded} for the `change`, `plan`, `by` and count fields
  * @category models
  */
 export class NoticedConfirmation extends S.Opaque<NoticedConfirmation, { readonly brand: unique symbol }>()(
   S.Struct({
+    change: Change.pipe(
+      S.annotateKey({
+        description: "The change that confirmed the plan; absent when the channel was told at the press"
+      }),
+      S.OptionFromOptionalKey
+    ),
     plan: ImportConfirmed.Event.fields.plan,
     by: ImportConfirmed.Event.fields.by,
     created: ImportConfirmed.Event.fields.created,
@@ -70,12 +84,13 @@ export class NoticedConfirmation extends S.Opaque<NoticedConfirmation, { readonl
 ) {}
 export declare namespace NoticedConfirmation {
   /**
-   * The plan, the confirming member's id and the four counts, as the view stores them.
+   * The change, the plan, the confirming member's id and the four counts, as the view stores them.
    *
-   * @see {@link NoticedConfirmation} for the schema that checks the `plan`, `by` and count fields
+   * @see {@link NoticedConfirmation} for the schema that checks the `change`, `plan`, `by` and count fields
    * @category models
    */
   export interface Encoded {
+    readonly change?: Change.Encoded
     readonly plan: string
     readonly by: string
     readonly created: number
@@ -174,6 +189,7 @@ export class ImportNoticeRecipient extends Domain.View(
           Struct.assign(state, {
             confirmation: O.some(
               NoticedConfirmation.make({
+                change: O.some(event.change),
                 plan: event.plan,
                 by: event.by,
                 created: event.created,

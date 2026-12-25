@@ -365,14 +365,13 @@ names each with the tests that run its route (Benjamin, 2026-11-30:
 policy out changes no proof: every locked rule is still required proved. What is lost is that no searched sequence
 runs the policy's own reaction, so its tests carry that route.
 
-Four are left out. The search stops a policy at the first thing it cannot read, and the report says which:
+Three are left out. The search stops a policy at the first thing it cannot read, and the report says which:
 
 | Policy | Where the search stops | The tests that run its route |
 | --- | --- | --- |
 | `WriteOnConfirm` | It decodes the confirm's id | `ImportsTwin.test.ts` on the memory host, `Stack.slow.test.ts` on two Workers, and `ConfirmResult.slow.test.ts` for a piece run again and a run started again |
 | `SuggestOnAsk` | It reads the import through its aggregate client | `SuggestionPass.api.test.ts`, with the steps that work, take a scoring call and write each run twice, and the model's `SuggestionPass.story.test.ts` |
 | `SuggestionDeadline` | It encodes the pass's outcome | `SuggestionDeadline.story.test.ts` |
-| `TellTheChannel` | It asks `SessionLookup`, a service the search has no value for | `TellTheChannel.story.test.ts` |
 
 An answer to the aggregate read alone brings neither writer into the search. It was tried at depth 3 on 2026-12-24, with
 an explorer patched to answer the state its sequence holds: `SuggestOnAsk` then stops where it starts its saga, `SuggestionPass` stops at
@@ -381,8 +380,10 @@ ports, as it answers an external system.
 
 #### The policies no sequence reaches
 
-`TakeBackItemsOnTakenBack` and `MailOnConfirm` are not left out, but Verify reports them idle: no sequence it runs
-records an event for them, so the report is no evidence for either. `MailOnConfirm.story.test.ts` runs both notices.
+`TakeBackItemsOnTakenBack`, `MailOnConfirm`, `TellTheChannel` and `TellTheChannelWhenWritten` are not left out, but
+Verify reports them idle: no sequence it runs records an event for them, so the report is no evidence for them.
+`MailOnConfirm.story.test.ts` runs both of the mail's notices, and `TellTheChannel.story.test.ts` both of the
+channel's: the final counts once the items are written, and the take-back.
 The take-back's route, from `TakeBackImport` through `ItemsTakenBack`, is run by `test/TakeBackHosted.test.ts` on the
 hosted `Catalog` (the walk, an item changed since kept and named by its row, the reopen after it), by
 `test/TakeBackItems.test.ts`, by the take-back stories, and on the app's harness by the catalog-22 case of

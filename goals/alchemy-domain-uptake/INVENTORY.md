@@ -756,15 +756,15 @@ can list and peek at the history. The deployment over earlier records remains un
 ### catalog-46: A notice to the team's channel when an import is in or taken back
 
 - **Block**: Policy, ExternalSystem
-- **Where**: [TellTheChannel](../../packages/catalog/domain/src/Import/TellTheChannel.policy.ts), [the Discord adapter](../../packages/catalog/host/src/TeamChannel.adapter.ts) and [the D1 setting](../../packages/catalog/host/src/TeamChannelSetting.adapter.ts).
-- **Today**: Confirm and take-back send the member’s display name and counts. The notice omits the filename. The event stream and sequence identify the delivery. The adapter derives a stable nonce and sends `enforce_nonce` with it.
+- **Where**: [TellTheChannelWhenWritten](../../packages/catalog/domain/src/Import/TellTheChannelWhenWritten.policy.ts), [TellTheChannel](../../packages/catalog/domain/src/Import/TellTheChannel.policy.ts), [the Discord adapter](../../packages/catalog/host/src/TeamChannel.adapter.ts) and [the D1 setting](../../packages/catalog/host/src/TeamChannelSetting.adapter.ts).
+- **Today**: An import whose items are written and a take-back send the member’s display name and counts. The import’s counts are the final ones the mail gives ([decision](../../decisions/2026-12-25-the-team-channel-is-told-when-the-items-are-written.md)). The notice omits the filename. The event stream and sequence identify the delivery. The adapter derives a stable nonce and sends `enforce_nonce` with it.
 - **Becomes**: The policy asks `TeamChannel.post` once per delivery. The Discord client handles transport retries. If the call still fails, the policy reports failure to the host. A later delivery uses the same key.
 - **Kind**: a capability the app does not have
 - **The brief**: Move 8; rows "Policy" (`TellTheChannel`), "External system" (`TeamChannel`), "Distilled clients" (decisions 52, 53)
 - **Move**: 8
 - **Blocked by**: [Decisions 52 and 53](../../explorations/alchemy-domain/decisions/2026-12-14-moves-8-to-10-brief-recommendations-adopted.md) settled the text and the organization setting. Live delivery requires a configured bot and channel.
 - **Size**: M
-- **Fails without it**: A story: a confirm records one asserted `Story.call(TeamChannel.post, ...)` and a take-back a second, each with its own event's key, and the text holding exactly what decision 52 allows once answered (an unasserted call fails the story). The adapter's own test on its test layer: the "off" adapter posts nothing, and a post carries the key.
+- **Fails without it**: A story: the written items record one asserted `Story.call(TeamChannel.post, ...)`, the press none, and a take-back a second, each with its own event's key, and the text holding exactly what decision 52 allows once answered (an unasserted call fails the story). The adapter's own test on its test layer: the "off" adapter posts nothing, and a post carries the key.
 - **For the person**: The team sees imports happen without opening the app. They must not lose: nothing of the file beyond what decision 52 allows leaves the app.
 - **Checked**: [The December 21 tests](history/2026-12-21-channel-delivery.md) cover the notice, a refused delivery, the nonce and the setting. Discord was not contacted.
 

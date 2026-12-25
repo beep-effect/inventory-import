@@ -457,7 +457,8 @@ const answeredTo = Effect.fnUntraced(function* ({
 })
 
 /**
- * Only the host indexes ownership through CatalogRecords. MailOnConfirm reads ImportNoticeRecipient.
+ * Only the host indexes ownership through CatalogRecords. MailOnConfirm and TellTheChannelWhenWritten read
+ * ImportNoticeRecipient.
  * Neither view has a session check, so neither may be exposed to a client.
  */
 const viewsNoClientReads = ["CatalogRecords", "ImportNoticeRecipient"]

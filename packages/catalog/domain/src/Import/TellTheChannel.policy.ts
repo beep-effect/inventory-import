@@ -1,46 +1,63 @@
 /**
- * Tell the team channel when an import is confirmed or taken back.
+ * Tell the team channel when an import is taken back.
  *
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 
 import * as Domain from "@alchemy.run/domain"
 import type { TriggerOf } from "@alchemy.run/domain/Policy"
 import type { RuntimeContext } from "alchemy/RuntimeContext"
 
-import { OrganizationId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
-import { SessionLookup } from "@inventory/kernel/SessionLookup"
-import { storageInBackground } from "@inventory/kernel/Storage"
-
 import { teamChannelWords } from "../Words.rules.ts"
+import { channelNotice } from "../internal/channelNotice.ts"
 import { $I } from "../internal/identity.ts"
-import { memberNow } from "../internal/memberNow.ts"
 import { Import } from "./Import.aggregate.ts"
 import * as ImportState from "./Import.state.ts"
-import { TeamChannel } from "./TeamChannel.external.ts"
-import { TeamChannelSetting } from "./TeamChannelSetting.port.ts"
 import * as ImportConfirmed from "./events/ImportConfirmed.event.ts"
 import * as ImportTakenBack from "./events/ImportTakenBack.event.ts"
 
 /**
- * Notify the team channel of a committed confirm or take-back
+ * Notify the team channel of a committed take-back
  *
  * **Details**
  *
  * The caller's session is unnecessary. The event identifies the member and gives the counts for the notice.
  *
- * @see {@link TeamChannel} for delivery to the organization's channel
+ * decision: 2026-12-25-the-team-channel-is-told-when-the-items-are-written
+ *
+ * @see {@link ImportTakenBack.Event} for the counts of a take-back
  * @category models
  */
 export class TellTheChannel extends Domain.Policy(
   "TellTheChannel",
-  { from: Import, on: [ImportConfirmed.Event, ImportTakenBack.Event] },
-  $I.named("TellTheChannel", { description: "Notify the team channel of a committed confirm or take-back" })
+  { from: Import, on: [ImportTakenBack.Event] },
+  $I.named("TellTheChannel", { description: "Notify the team channel of a committed take-back" })
 ) {}
+
+const textOf = ({
+  event,
+  name
+}: {
+  readonly event: TriggerOf<typeof TellTheChannel>["event"]
+  readonly name: string
+}): string => {
+  // This policy once subscribed to the press too, and a delivery queued then still arrives here. Its notice is the
+  // only one that import gets, so it goes out with the planned counts it was queued with.
+  const delivered: unknown = event
+  return ImportConfirmed.Event.is(delivered)
+    ? teamChannelWords.confirmed({
+        name,
+        created: delivered.created,
+        updated: delivered.updated,
+        notImported: delivered.notImported
+      })
+    : teamChannelWords.takenBack({
+        name,
+        items: event.removed + event.restored + event.kept + event.keptReplaced
+      })
+}
 
 /**
  * Send the notice using the committed event's stream and sequence as its delivery key.
@@ -51,15 +68,13 @@ export class TellTheChannel extends Domain.Policy(
  * The Discord client handles transport retries. If lookup or delivery still fails, the platform can redeliver
  * the event under the same key.
  *
- * @see {@link TellTheChannel} for the events that trigger a notice
+ * @see {@link TellTheChannel} for the event that triggers a notice
  * @category layers
  */
 export const TellTheChannelLive = TellTheChannel.toLayer(
   Effect.gen(function* () {
     const imports = yield* Import
-    const sessions = yield* SessionLookup
-    const channel = yield* TeamChannel
-    const settings = yield* TeamChannelSetting
+    const post = yield* channelNotice
     return Effect.fn("TellTheChannel.post")(function* ({
       source,
       event,
@@ -67,36 +82,12 @@ export const TellTheChannelLive = TellTheChannel.toLayer(
     }: TriggerOf<typeof TellTheChannel>): Effect.fn.Return<void, never, RuntimeContext> {
       const state = yield* imports.get(source)
       if (ImportState.guards.Unstaged(state)) return
-
-      const organizationId = OrganizationId.decodeOption(state.organizationId)
-      if (O.isNone(organizationId)) return
-      const destination = yield* settings.channelOf(organizationId.value).pipe(storageInBackground)
-      if (O.isNone(destination)) return
-      const member = yield* memberNow(sessions, { id: event.by, organizationId: organizationId.value }).pipe(
-        storageInBackground
-      )
-      if (O.isNone(member)) return
-
-      const { name } = member.value
-      const text = ImportConfirmed.Event.is(event)
-        ? teamChannelWords.confirmed({
-            name,
-            created: event.created,
-            updated: event.updated,
-            notImported: event.notImported
-          })
-        : teamChannelWords.takenBack({
-            name,
-            items: event.removed + event.restored + event.kept + event.keptReplaced
-          })
-      yield* channel
-        .post({ organizationId: organizationId.value, text, key: `${envelope.stream}/${envelope.seq}` })
-        .pipe(
-          // Surface a failed delivery to the host without repeating the external call in this policy.
-          Effect.catchTag("TeamChannelUnavailable", () =>
-            Effect.die(Invariant.make({ message: "the team channel did not take the notice" }))
-          )
-        )
+      yield* post({
+        organizationId: state.organizationId,
+        by: event.by,
+        key: `${envelope.stream}/${envelope.seq}`,
+        textFrom: (name) => textOf({ event, name })
+      })
     })
   })
 )

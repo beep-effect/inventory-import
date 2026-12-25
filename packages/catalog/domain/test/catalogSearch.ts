@@ -15,9 +15,4 @@
  *
  * @category constants
  */
-export const skippedCatalogPolicies = [
-  "SuggestOnAsk",
-  "SuggestionDeadline",
-  "TellTheChannel",
-  "WriteOnConfirm"
-] as const
+export const skippedCatalogPolicies = ["SuggestOnAsk", "SuggestionDeadline", "WriteOnConfirm"] as const

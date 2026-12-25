@@ -98,6 +98,7 @@ import type { TakeBackPreviewStore } from "./Import/TakeBackPreviewStore.port.ts
 import type { TeamChannel } from "./Import/TeamChannel.external.ts"
 import type { TeamChannelSetting } from "./Import/TeamChannelSetting.port.ts"
 import { TellTheChannel, TellTheChannelLive } from "./Import/TellTheChannel.policy.ts"
+import { TellTheChannelWhenWritten, TellTheChannelWhenWrittenLive } from "./Import/TellTheChannelWhenWritten.policy.ts"
 import { CreateItems, CreateItemsLive } from "./Item/CreateItems.saga.ts"
 import { ForgetItem } from "./Item/ForgetItem.rewrite.ts"
 import type { HeldItems } from "./Item/HeldItems.port.ts"
@@ -164,6 +165,7 @@ export class Catalog extends Domain.Model(
       SuggestionDeadline,
       UploadDeadline,
       TellTheChannel,
+      TellTheChannelWhenWritten,
       MailOnConfirm
     ],
     queries: [
@@ -331,6 +333,7 @@ export const CatalogHandlers: Layer.Layer<CatalogHandled, never, CatalogModelPor
     TakeBackItemsLive,
     TakeBackItemsOnTakenBackLive,
     TellTheChannelLive,
+    TellTheChannelWhenWrittenLive,
     MailOnConfirmLive,
     SuggestionPassLive,
     SuggestOnAskLive,
