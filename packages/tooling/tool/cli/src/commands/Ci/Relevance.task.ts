@@ -410,7 +410,6 @@ const readWindow = Effect.fn("Relevance.readWindow")(function* (
   const pullsGitHub = yield* CensusPullsGitHub
   const now = yield* DateTime.now
   const { repository, span } = input.query
-  const pulls = yield* pullsGitHub.pullRequestsSince(PullsQuery.make({ repository, since: span.since }))
   // The runs are listed from the lookback's start, so a pull request opened before the window keeps its first runs,
   // to an hour after it, so the push a merge made at its end is held.
   const query = RunsQuery.make({
@@ -420,7 +419,14 @@ const readWindow = Effect.fn("Relevance.readWindow")(function* (
       until: span.until.pipe(DateTime.add(afterWindow), DateTime.min(now))
     })
   })
-  const listing = yield* listedWindow({ query, budget: input.budget })
+  // The pull requests come from GraphQL and the runs from REST, which GitHub counts apart, so both are read at once.
+  const { pulls, listing } = yield* Effect.all(
+    {
+      pulls: pullsGitHub.pullRequestsSince(PullsQuery.make({ repository, since: span.since })),
+      listing: listedWindow({ query, budget: input.budget })
+    },
+    { concurrency: 2 }
+  )
   return { repository, span, pulls, listing }
 })
 
@@ -487,7 +493,7 @@ const readRelevance = Effect.fn("Relevance.readRelevance")(function* (
   const summary = summaryLine({ made: read.made, fromCache: read.fromCache, quota: read.quota })
   if (read.plan.left > 0) return { summary, answer: Result.fail(Unfinished.Jobs({ plan: read.plan })) }
   const allocated = yield* limit.run(allocatedFor(merged))
-  if (O.isNone(allocated)) return { summary, answer: Result.fail(Unfinished.Judging()) }
+  if (O.isNone(allocated)) return { summary, answer: Result.fail(Unfinished.Planning()) }
   const byRun = HashMap.fromIterable(A.map(read.reads, (one, position) => [one.run.id, { one, position }] as const))
   const readsOf = (pull: PullRequestRead): ReadonlyArray<RunRead> =>
     pipe(

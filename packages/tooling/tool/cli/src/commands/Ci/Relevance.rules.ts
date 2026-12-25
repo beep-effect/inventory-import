@@ -1214,14 +1214,15 @@ export const timesPlanText = (plan: CallPlan): string =>
 export type Unfinished = Data.TaggedEnum<{
   readonly Listing: {}
   readonly Jobs: { readonly plan: CallPlan }
+  readonly Planning: {}
   readonly Times: { readonly plan: CallPlan }
   readonly Judging: {}
 }>
 
 /**
  * Where a read of the window stopped before its report was made: `Listing` before the window was listed, `Jobs` with
- * runs whose jobs are not read, `Times` with runs whose kept turbo times are not read, and `Judging` with every run
- * read and the report not worked out.
+ * runs whose jobs are not read, `Planning` before the jobs each change reaches were worked out, `Times` with runs whose
+ * kept turbo times are not read, and `Judging` with every run read and the report not worked out.
  *
  * @category models
  */
@@ -1232,6 +1233,8 @@ const progressText = Unfinished.$match({
   Listing: () => "The window is not listed yet, so the number of runs left is not known.",
   Jobs: ({ plan }) =>
     `Runs left whose jobs are not read: ${groupedCount(plan.left)} (read now: ${groupedCount(plan.reads)}). The kept turbo times come after them.`,
+  Planning: () =>
+    "Runs left whose jobs are not read: 0. The jobs each change reaches were not worked out, so the number of kept turbo times left is not known.",
   Times: ({ plan }) =>
     `Runs left whose kept turbo times are not read: ${groupedCount(plan.left)} (read now: ${groupedCount(plan.reads)}).`,
   Judging: () => "Runs left to read: 0. The report itself was not worked out."
@@ -1265,6 +1268,7 @@ export const unfinishedText = (unfinished: Unfinished): string =>
 export const pausedText: (unfinished: Unfinished) => string = Unfinished.$match({
   Listing: () => unfinishedText(Unfinished.Listing()),
   Jobs: ({ plan }) => partialText(plan),
+  Planning: () => unfinishedText(Unfinished.Planning()),
   Times: ({ plan }) => timesPlanText(plan),
   Judging: () => unfinishedText(Unfinished.Judging())
 })
