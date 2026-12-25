@@ -23,7 +23,8 @@ import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth, McpBearerVerdict } from "@beep/better-auth/BetterAuth"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 
-import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { KnowledgeCredentialsLive } from "@inventory/access-host/KnowledgeCredentials"
 import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
 import { McpItemSource, McpRoute } from "@inventory/access-host/McpItems"
@@ -109,7 +110,9 @@ const nobodySignedIn = Layer.sync(SessionLookup, () => {
   return SessionLookup.of({ verdictOf, memberNow, operatorOf })
 })
 
-const directory = accessMemory({ accounts: [danaAccount], memberships: [danaMembership] })
+const directory = MemberDirectory.memory.pipe(
+  Layer.provide(AccessMemoryRef.seeded({ accounts: [danaAccount], memberships: [danaMembership] }))
+)
 
 const credentials = KnowledgeCredentialsLive.pipe(Layer.provide(Layer.mergeAll(issuing, directory, nobodySignedIn)))
 

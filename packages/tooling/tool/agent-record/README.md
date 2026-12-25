@@ -10,6 +10,10 @@ With the workspace binaries on PATH, run `agent-record --help` to inspect the av
 
 Keep raw evidence local and use enrollment settings to choose the destination.
 
+Each segment is redacted, compressed with zstd and then named by the hash of what is stored. A plain segment from
+before compression still opens as it is. Update the checkout that rebuilds, erases and runs the weekly loop before any
+checkout that captures: an older reader takes a compressed segment for damaged text.
+
 The briefing rebuild stages enrolled Witness partitions and digest-verified redacted segments under
 `~/.local/share/agent-record`. After the Worker confirms publication, a single rename switches the
 `tables` link to the complete generation. The weekly reader resolves that link once for a replay cut.

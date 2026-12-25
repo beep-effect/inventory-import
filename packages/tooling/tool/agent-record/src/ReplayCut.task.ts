@@ -45,6 +45,7 @@ import { loopSpanDays } from "./LoopProposal.task.ts"
 import { mergeLinkEvidence } from "./MergeLinks.task.ts"
 import { pinnedRewrites } from "./OutcomeRates.task.ts"
 import { runOutcomeReader } from "./Outcomes.task.ts"
+import { unpackChecked } from "./SegmentBytes.rules.ts"
 import { decodeEvidenceText } from "./WitnessText.task.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -158,7 +159,7 @@ const transcriptOf = Effect.fn("replay.transcriptOf")(function* (input: {
       if (O.isNone(bytes)) return yield* Effect.fail(UncutReason.Enum.SegmentsMissing)
       const actual = yield* digest.digestHex(Digest.sha256, bytes.value)
       if (actual !== sha256) return yield* Effect.fail(UncutReason.Enum.DigestMismatch)
-      const text = decodeEvidenceText(bytes)
+      const text = decodeEvidenceText(unpackChecked(bytes.value))
       if (O.isNone(text)) return yield* Effect.fail(UncutReason.Enum.NotText)
       return text.value
     }),

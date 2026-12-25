@@ -26,16 +26,15 @@ import {
   AccessMemoryState,
   AccessSeedInput,
   MemoryAccount,
-  MemoryMembership,
-  accessMemory
-} from "@inventory/access-domain/Access.memory"
+  MemoryMembership
+} from "@inventory/access-domain/AccessState.memory"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import { dana, samAccount, seed } from "./support.ts"
 
 const empty = { accounts: [], memberships: [], lines: [], memberRowsWritten: [] }
 
-layer(accessMemory())("the access twin without a seed", (it) => {
+layer(AccessMemoryRef.seeded())("the access twin without a seed", (it) => {
   it.effect(
     "builds with empty tables",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AccessMemoryRef> {
@@ -50,7 +49,7 @@ it.effect(
   "dies with a sanitized invariant defect when the seed email is invalid",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const marker = "private-seed-email-marker"
-    const invalidSeed = accessMemory({ accounts: [{ ...samAccount, email: marker }] })
+    const invalidSeed = AccessMemoryRef.seeded({ accounts: [{ ...samAccount, email: marker }] })
     const outcome = yield* Layer.build(invalidSeed).pipe(Effect.scoped, Effect.exit)
     assert(Exit.isFailure(outcome))
     expect(Cause.findDefect(outcome.cause)).toEqual(
@@ -151,18 +150,21 @@ it.effect(
   })
 )
 
-layer(accessMemory({ accounts: [{ ...samAccount, email: "Sam@Example.test" }] }))("a mixed-case seed account", (it) => {
-  it.effect(
-    "preserves the display email and stores the independently specified lookup key",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AccessMemoryRef> {
-      const ref = yield* AccessMemoryRef
-      const state = yield* Ref.get(ref)
-      const emailKey = samAccount.email
-      const expected = MemoryAccount.make({ ...samAccount, emailKey })
-      assertSome(A.head(state.accounts), expected)
-      expect(state.accounts).toHaveLength(1)
-      expect(state.memberships).toEqual([])
-      expect(state.lines).toEqual([])
-    })
-  )
-})
+layer(AccessMemoryRef.seeded({ accounts: [{ ...samAccount, email: "Sam@Example.test" }] }))(
+  "a mixed-case seed account",
+  (it) => {
+    it.effect(
+      "preserves the display email and stores the independently specified lookup key",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AccessMemoryRef> {
+        const ref = yield* AccessMemoryRef
+        const state = yield* Ref.get(ref)
+        const emailKey = samAccount.email
+        const expected = MemoryAccount.make({ ...samAccount, emailKey })
+        assertSome(A.head(state.accounts), expected)
+        expect(state.accounts).toHaveLength(1)
+        expect(state.memberships).toEqual([])
+        expect(state.lines).toEqual([])
+      })
+    )
+  }
+)

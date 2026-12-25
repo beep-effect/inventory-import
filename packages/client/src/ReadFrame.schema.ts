@@ -98,3 +98,20 @@ export type Frame =
  */
 export const readFrameOf = (frame: Frame): ReadFrame =>
   "envelope" in frame ? ReadFrame.cases.Entry.make(frame.envelope) : ReadFrame.cases.CaughtUp.make({})
+
+/**
+ * A frame of a followed log, as far as the kit reads it: an entry with its place, or the marker that the history has
+ * been sent, with the place of the history's last entry.
+ *
+ * @category models
+ */
+export type PlacedFrame =
+  | { readonly envelope: { readonly seq: number } }
+  | { readonly _tag: "CaughtUp"; readonly cursor: number }
+
+/**
+ * Reads the place a followed log is at once it has taken `frame`: a read opened after it is sent nothing twice.
+ *
+ * @category getters
+ */
+export const placeOf = (frame: PlacedFrame): number => ("envelope" in frame ? frame.envelope.seq : frame.cursor)

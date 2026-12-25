@@ -167,7 +167,7 @@ describe("scratch dependencies", () => {
   )
 
   it.effect(
-    "requires a lockfile, restores a clean install, and rejects a changed manifest without rewriting the lockfile",
+    "requires a lockfile, installs exactly what it names, and rejects a changed manifest without rewriting the lockfile",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | void> {
       yield* inTree(
         {
@@ -193,7 +193,12 @@ describe("scratch dependencies", () => {
           const lock = yield* read(lockfile)
           const clean = yield* there(installedPackage)
           expect(clean).toBe(false)
+          // A package an older lockfile named: an install alone leaves it in place.
+          const dropped = "scratchpad/node_modules/dropped/package.json"
+          yield* repo.write(repo.join(repo.root, dropped), json({ name: "dropped", version: "1.0.0" }))
           yield* restore
+          const kept = yield* there(dropped)
+          expect(kept).toBe(false)
           const restored = yield* there(installedPackage)
           const restoredLock = yield* read(lockfile)
           expect(restored).toBe(true)

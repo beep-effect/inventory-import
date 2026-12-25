@@ -42,16 +42,17 @@ import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { AuthEmail, AuthSession, AuthUserId } from "@beep/better-auth/BetterAuthSession"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { AccessAdminApi } from "@inventory/access-domain/AccessAdmin.api"
 import { AccessMemberApi } from "@inventory/access-domain/AccessMember.api"
 import { AccessModelStoresMemory } from "@inventory/access-domain/AccessModel.memory"
 import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
+import { AccessMemoryRef } from "@inventory/access-domain/AccessState.memory"
 import { NotAnOperator } from "@inventory/access-domain/Actor/Operator.rejection"
 import * as OrganizationState from "@inventory/access-domain/Organization/Organization.state"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
 import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { UsernameServerApi, usernameServerPath } from "@inventory/access-domain/Username/UsernameServer.api"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -555,7 +556,7 @@ const AdminAuth = Layer.effect(
 ).pipe(Layer.provide(adminAuthSessions))
 
 const OperatorNamed = SessionLookupLive.pipe(
-  Layer.provide(Layer.merge(AdminAuth, accessMemory())),
+  Layer.provide(Layer.merge(AdminAuth, MemberDirectory.memory.pipe(Layer.provide(AccessMemoryRef.seeded())))),
   Layer.provide(
     ConfigProvider.layer(
       ConfigProvider.fromUnknown({
