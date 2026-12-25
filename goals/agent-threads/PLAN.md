@@ -1,0 +1,49 @@
+---
+type: Plan
+title: "agent-threads, plan"
+description: The ten steps of the agent-threads goal, a pull request each, what each waits on, and their status.
+---
+
+# Plan
+
+[SPEC](SPEC.md) holds the objective and acceptance. Status is `todo`, `doing`, `done` or `dropped`, and nothing else is
+written in that cell but a link: a lane's notes go in `history/<date>-<lane>.md`.
+
+| # | Step | Waits on | Status |
+| --- | --- | --- | --- |
+| 1 | A segment is stored as a zstd frame, after redaction and named by the hash of what is stored; every reader opens a frame or an earlier plain segment; the erase by fingerprint compares with the kept size, not with the range read | nothing | doing |
+| 2 | Owners: the schemas (an owner, its store's name, the signs that show one, a thread as the group of its files, where it is placed and by which rule, the mark that says why one is to sort), then the placement as a pure function over the whole group, then `bun run beep agents owners`, which prints counts alone. The rules, first match wins: a copy or a started thread takes its source's owner; a client's folder in a working folder or a tool's input, the longest match deciding and a short list of shared tools ignored; two clients, or a mail or file connector with no client's folder, or a client's name that Benjamin typed, are to sort; a folder listed private; the folder most of the thread ran in, by its remote or by a listed path for a deleted worktree or a repository without one, is his; the rest is private | nothing | todo |
+| 3 | Every place that holds Claude Code threads: each configuration folder, T3 worktrees, a clone found by its remote, a session with no repository (`Source.repository` optional, old manifests still decoding), a session folder whose main file is gone, and the two older snapshots that hold sessions no live folder has; a place not read is on a receipt. T3's links between threads, which alone show who started a delegated one | 2 | todo |
+| 4 | The rebuild keeps what it downloaded and fetches only new evidence; the hourly briefing build uses it | 1 | todo |
+| 5 | Erase: an erased session's next lines are refused at capture and at rebuild. The erase by fingerprint takes a short rolling checksum of the secret beside its hash and length, and hashes only where that matches (it now hashes at every byte of the store). The hole that one leaves in a file no longer stops the next: at a tombstone or a sealed key it starts again with an empty suffix, tested by a second erase after one that removed a middle range. Ranges that overlap, from a file that grew between a crashed run and its retry, are read once | 1 | todo |
+| 6 | Messages: a `message` table with the author's kind (typed by a person, sent by an agent, added by the harness), the text, the segment and byte range it came from, and the line it was copied from; a handoff or a compaction summary is the harness's words, never a person's; copied lines leave the other tables too; `bun run beep agents search` | 3, 4 | todo |
+| 7 | His own store: the rebuild machine's checkout first, then the capturing machine's; the timer at least hourly, sending what has been quiet for twelve hours or waited for a day; every one of his repositories; `bun run beep agents restore` and one thread restored and compared | 1, 3, 4, 5 | todo |
+| 8 | T3 Code first, then Codex, one pull request each. T3 is the index and not a second session: its thread names the harness sessions under it, who sent each message and from where, read at least daily because T3 prunes its events after about a day. Codex's compressed files are read, and its threads that exist only in its database; a fork goes with the source it needs | 6, 7 | todo |
+| 9 | Corrections: the schemas of a correction (where the words are, never a copy of them; the agent's message before them; whose they are and how that is known; the pass and its version; how far it reaches) and of a proposal (a rule or a test in new words, the corrections behind it, whether a rule covered it before or since, its state), both following an erase; then the pass on his own store and its first batch shown to Benjamin | 6, 7, and T3 of 8 | todo |
+| 10 | Benjamin's first: he sees how many threads go to each store. Then a bucket for each client and for private, encrypted here with a key in 1Password and locked against overwriting, a restore proven for each, and every thread that sits in the wrong store moved | 2, 7 | todo |
+
+## What was measured before the first step
+
+On one machine, on 2026-12-24. Counts of the whole, with nothing that names a thread or a client.
+
+- Claude Code's main folder holds about 34,800 transcript files and 62 GB, in 3,302 sessions a person started. The rest
+  are sub-agents, workflow agents and copies.
+- T3's background compaction copies a whole transcript and gives every line a new identifier, so neither a file's hash nor
+  a line's identifier finds the copy. The line's time and content do.
+- Compressed, the whole folder is about 8 GB. In pieces of 16 MB a transcript shrinks about seven times.
+- The record in use holds this repository's sessions only when their folder lies under the one enrolled clone. Its T3
+  worktrees are left out and no receipt says so.
+- A thread that T3 moves to another account goes on in a new file in another configuration folder, with a new session
+  identifier. The new file opens with a machine's summary of the old one.
+- The T3, Codex and Grok readers have never run on real threads. As they are, the Codex reader would skip most of its
+  files without a word, and the T3 reader never opens the tables that hold whole messages.
+- The hourly briefing build downloads the whole store each time. That is why step 4 comes before the store grows.
+- Where a session started does not say whose it is, so the paths it touched decide. Mail and browser pages show no path.
+- A name or a path that appears only in a tool's result was almost never a true sign in a sample read by hand. It is
+  noted beside the thread and does not place it.
+- No mark in a T3 Code transcript says whether a person or an agent wrote a message; T3's own table does. An answer in a
+  dialog can be an agent's too. This is why step 9 waits for T3.
+- Benjamin types about 220 messages a week in the sessions that are his beyond doubt. That is few enough to read every
+  one, and his corrections read as polite new instructions, so a filter on words would miss most of them.
+- In eight weeks no pattern of his corrections reaches the bar the loop uses, five cases over fourteen days. The pass
+  needs a bar of its own. The most common useful finding is a rule that was there and did not hold.
