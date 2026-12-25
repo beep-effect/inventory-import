@@ -1184,8 +1184,20 @@ export const importsEndpoints = Effect.gen(function* () {
         limit: openImportsShown
       })
     )
-    const views = yield* Effect.forEach(drafts, (draft) => viewOf(actor, draft), { concurrency: 1 })
-    return OpenImports.make({ views, older: Math.max(0, total - views.length) })
+    // One whose confirm the model took is not the person's to review again, so it is finished, or left out until it is.
+    // decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
+    const asTheyStand = yield* Effect.forEach(
+      drafts,
+      (draft) =>
+        confirmFinished(actor, draft).pipe(
+          Effect.asSome,
+          Effect.catchTag("ImportNotFound", () => Effect.succeedNone)
+        ),
+      { concurrency: 1 }
+    )
+    const toReview = A.filter(A.getSomes(asTheyStand), (draft) => DraftStatus.is.Open(draft.status))
+    const views = yield* Effect.forEach(toReview, (draft) => viewOf(actor, draft), { concurrency: 1 })
+    return OpenImports.make({ views, older: Math.max(0, total - drafts.length) })
   })
 
   const confirmed = Effect.fn("imports.confirmed")(function* (): Effect.fn.Return<

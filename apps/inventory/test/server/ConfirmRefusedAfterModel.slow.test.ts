@@ -607,6 +607,7 @@ layer(testAppWithOn({ ai: noAi, around: O.some(CutOff), models: UnreadStates }),
         void,
         | Effect.Error<ReturnType<typeof cutOffConfirm>>
         | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+        | Effect.Error<ReturnType<TestClient["imports"]["open"]>>
         | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>
         | ImportView
         | Cause.NoSuchElementError,
@@ -619,6 +620,9 @@ layer(testAppWithOn({ ai: noAi, around: O.some(CutOff), models: UnreadStates }),
         // The page asks again: the import is imported and has no result yet, which reads as being written.
         const unwritten = yield* whileDelivering(readAgain(page))
         expect([unwritten.status, O.isNone(unwritten.result)]).toEqual(["Imported", true])
+        // The list of imports to review leaves it out, and counts it as nothing older.
+        const listed = yield* page.client.imports.open().pipe(as("mem_marcus"), whileDelivering)
+        expect([A.map(listed.views, (view) => view.id), listed.older]).toEqual([[], 0])
         // Pressed once more from a review left open, it is refused and starts no second confirm.
         const again = yield* press(page).pipe(Effect.flip, whileDelivering)
         assertTrue(AlreadyImported.is(again), "expected the second press refused as already imported")
