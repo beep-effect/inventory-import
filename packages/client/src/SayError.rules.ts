@@ -114,6 +114,25 @@ export const readerReferenceLine =
  */
 export const referenceLine = readerReferenceLine(English.words)
 
+/**
+ * The title of a refusal for a role that is too low, in the reader's language. A context that says such a refusal in
+ * its own sentence gives it this title, so every screen names it alike.
+ *
+ * **Example** (Titling a refusal of a role)
+ *
+ * ```ts
+ * import * as English from "@beep/locale/English"
+ * import { roleRefusedTitle } from "@inventory/client/SayError.rules"
+ *
+ * roleRefusedTitle(English.words)
+ * // => "Your role does not allow this"
+ * ```
+ *
+ * @category formatting
+ */
+export const roleRefusedTitle = (reader: WordsShape): string =>
+  reader.say(FailureText.cases.RoleTitle.make({}), failures)
+
 const troubleSentence =
   (reader: WordsShape) =>
   (kind: string): string => {
@@ -575,12 +594,8 @@ const worded =
               error.pipe(
                 reasonOf(reader),
                 O.match({
-                  onNone: () =>
-                    said(
-                      sayFailure(FailureText.cases.RoleTitle.make({})),
-                      sayFailure(FailureText.cases.AskEditor.make({}))
-                    ),
-                  onSome: (reason) => said(sayFailure(FailureText.cases.RoleTitle.make({})), reason)
+                  onNone: () => said(roleRefusedTitle(reader), sayFailure(FailureText.cases.AskEditor.make({}))),
+                  onSome: (reason) => said(roleRefusedTitle(reader), reason)
                 })
               ),
             // The records could not be reached: whether nothing was loaded or nothing was saved, by the step that failed.

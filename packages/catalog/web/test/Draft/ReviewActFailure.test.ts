@@ -9,6 +9,12 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
+import * as English from "@beep/locale/English"
+import * as Formatters from "@beep/locale/Formatters"
+import { readerTags } from "@beep/locale/LocaleTag"
+import { Reader } from "@beep/locale/Reader"
+import { wordsFor } from "@beep/locale/Words"
+
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { NotPermitted } from "@inventory/catalog-domain/Import/Import.rejection"
@@ -17,7 +23,11 @@ import * as DecideRow from "@inventory/catalog-domain/Review/commands/DecideRow.
 import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.command"
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { noLevel } from "@inventory/catalog-domain/values/Level.value"
-import { installReviewActFailures, sayReviewActFailure } from "@inventory/catalog-web/Draft/ReviewActFailure.rules"
+import {
+  installReviewActFailures,
+  readerActFailure,
+  sayReviewActFailure
+} from "@inventory/catalog-web/Draft/ReviewActFailure.rules"
 import { outcomeOf } from "@inventory/catalog-web/Draft/ReviewActOutcome.rules"
 import { sayError } from "@inventory/client/SayError.rules"
 
@@ -41,14 +51,22 @@ it("explains who can make a queued row decision or undo a group step", () => {
   const undo = UndoGroup.Command.make({ importId, step: "earlier-group", undo: 1, opening: 0, seen: 2 })
   const denied = NotPermitted.make({ required: "editor" })
   const said = sayError(denied, { fields: {} })
-  expect(said.title).toBe("The review decision was not saved")
+  expect(said.title).toBe("Your role does not allow this")
   expect(said.sentence).toBe("Ask an admin in your organization for the editor role.")
-  expect(sayReviewActFailure({ command: row, rejection: denied }).sentence).toBe(
-    "Row 7.2. Ask an admin in your organization for the editor role."
+  expect(sayReviewActFailure({ command: row, rejection: denied })).toMatchObject({
+    title: "Your role does not allow this",
+    sentence: "Row 7.2. Ask an admin in your organization for the editor role."
+  })
+  const spanish = wordsFor(
+    Formatters.make(Reader.make(Struct.assign(English.formatters.reader, { tag: readerTags.spanish })))
   )
-  expect(sayReviewActFailure({ command: undo, rejection: NotYourStep.make({}) }).sentence).toBe(
-    "Undo group decision. You can only undo your own steps that are still in effect. If someone else took this step, they need to undo it."
-  )
+  expect(readerActFailure(spanish)({ command: row, rejection: denied }).title).toBe("Tu rol no permite esta acción")
+  // Any other refusal keeps the title of a decision that was not saved.
+  expect(sayReviewActFailure({ command: undo, rejection: NotYourStep.make({}) })).toMatchObject({
+    title: "The review decision was not saved",
+    sentence:
+      "Undo group decision. You can only undo your own steps that are still in effect. If someone else took this step, they need to undo it."
+  })
 })
 
 it.effect(
