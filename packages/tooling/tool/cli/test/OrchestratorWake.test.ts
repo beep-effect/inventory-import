@@ -567,7 +567,6 @@ describe("successor provider and effort", () => {
       hoursUntilWeeklyReset: 12,
       dataAgeHours: 0,
       estimated: false,
-      reading: { _tag: "Read" },
       signedIn: true
     }
     return inTree(
@@ -654,8 +653,7 @@ describe("successor provider and effort", () => {
       availability: "ready",
       hoursUntilWeeklyReset: 12,
       dataAgeHours: 0,
-      estimated: false,
-      reading: { _tag: "Read" }
+      estimated: false
     }
     const usage = (label: string) => ({ account: { label }, outcome: { plan: "max" } })
     const gmail = { ...row, usage: usage("example@gmail.com"), weeklyRemainingPercent: 90, signedIn: false }
@@ -696,14 +694,13 @@ describe("successor provider and effort", () => {
     { why: "its session is full", gmail: { availability: "session-capped" } },
     {
       why: "it needs a login",
-      gmail: { availability: "unavailable", reading: { _tag: "Unreadable", reason: "needs-login" } }
+      gmail: { availability: "unavailable" }
     },
     {
       why: "its figures are only an estimate",
       gmail: {
         availability: "unknown",
-        estimated: true,
-        reading: { _tag: "Stale", reason: "too-old", asOf: "2026-12-10T05:00:00Z" }
+        estimated: true
       }
     }
   ])(
