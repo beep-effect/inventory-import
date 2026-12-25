@@ -1076,10 +1076,10 @@ layer(TestConsole.layer)("ci night-green", (it) => {
         for (const results of [
           "success",
           // One job short: the night's results as they were before a job joined it.
-          "success,success,success,success,success,success,success",
-          "success,success,success,success,success,success,success,failure",
-          "success,success,success,success,success,success,success,skipped",
-          "success,success,success,success,success,success,success,cancelled"
+          "success,success,success,success,success,success",
+          "success,success,success,success,success,success,failure",
+          "success,success,success,success,success,success,skipped",
+          "success,success,success,success,success,success,cancelled"
         ]) {
           const ran = yield* step({ args: ["night-green"], vars: { ...proofNight, NIGHT_RESULTS: results } })
           expect(ran).toMatchObject({ ended: "ok", writes: [] })

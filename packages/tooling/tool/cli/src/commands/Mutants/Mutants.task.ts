@@ -2132,20 +2132,38 @@ const holdsAny = (held: ReadonlyArray<OnEvidence>) => {
   return (m: Mutant): boolean => HashSet.has(keysHeld, m.key)
 }
 
-/** Judges each mutant on its recorded evidence, and with every file run only those that evidence does not hold. */
-const judgedOnEvidence = Effect.fnUntraced(function* (
-  judging: Judging
-): Effect.fn.Return<Result.Result<Judged, MutantsFinding>, RepoError> {
+/** What is judged after a run on recorded evidence, with the mutants that evidence held. */
+interface AfterEvidence {
+  readonly judging: Judging
+  readonly held: ReadonlyArray<OnEvidence>
+}
+
+/** Judges on recorded evidence, then as `next` says. An unchanged copy that failed ends both. */
+const evidenceThen = Effect.fnUntraced(function* (input: {
+  readonly judging: Judging
+  readonly next: (after: AfterEvidence) => Effect.Effect<Result.Result<Judged, MutantsFinding>, RepoError>
+}): Effect.fn.Return<Result.Result<Judged, MutantsFinding>, RepoError> {
+  const { judging, next } = input
   const first = yield* heldByEvidence(judging)
   if (Result.isFailure(first)) return Result.fail(first.failure)
-  const isHeld = holdsAny(first.success)
-  const rest = yield* judgedInFull({ ...judging, mutants: A.filter(judging.mutants, (m) => !isHeld(m)) })
-  return Result.map(rest, (trials) => ({
-    trials: [...A.map(first.success, ({ trial }) => trial), ...trials],
-    compared: [],
-    observed: O.none()
-  }))
+  return yield* next({ judging, held: first.success })
 })
+
+/** Runs every file against only those mutants their recorded evidence did not hold. */
+const restInFull = ({
+  held,
+  judging
+}: AfterEvidence): Effect.Effect<Result.Result<Judged, MutantsFinding>, RepoError> => {
+  const isHeld = holdsAny(held)
+  return Effect.map(
+    judgedInFull({ ...judging, mutants: A.filter(judging.mutants, (m) => !isHeld(m)) }),
+    Result.map((trials): Judged => ({
+      trials: [...A.map(held, ({ trial }) => trial), ...trials],
+      compared: [],
+      observed: O.none()
+    }))
+  )
+}
 
 /** What one comparing run saw of a mutant: what noticed it with every file run, and what its evidence alone took. */
 const observationOf = (input: {
@@ -2176,15 +2194,13 @@ const observationOf = (input: {
 }
 
 /**
- * Judges every mutant both ways. Judging on evidence first can only end apart from judging on every file where the
+ * Runs every file against every mutant, and compares. Judging on evidence first can only end apart from judging on every file where the
  * evidence held the mutant, since every other mutant is judged on every file there too: so those are the ones compared.
  */
-const judgedBothWays = Effect.fnUntraced(function* (
-  judging: Judging
-): Effect.fn.Return<Result.Result<Judged, MutantsFinding>, RepoError> {
-  const first = yield* heldByEvidence(judging)
-  if (Result.isFailure(first)) return Result.fail(first.failure)
-  const held = first.success
+const allInFull = Effect.fnUntraced(function* ({
+  held,
+  judging
+}: AfterEvidence): Effect.fn.Return<Result.Result<Judged, MutantsFinding>, RepoError> {
   const everyFile = yield* judgedInFull(judging)
   return Result.map(everyFile, (trials) => {
     const byKey = HashMap.fromIterable(A.map(trials, (trial) => [trial.key, trial] as const))
@@ -2216,8 +2232,8 @@ const judgedBy = (input: {
         judgedInFull(input.judging),
         Result.map((trials): Judged => ({ trials, compared: [], observed: O.none() }))
       ),
-    "evidence-first": () => judgedOnEvidence(input.judging),
-    compare: () => judgedBothWays(input.judging)
+    "evidence-first": () => evidenceThen({ judging: input.judging, next: restInFull }),
+    compare: () => evidenceThen({ judging: input.judging, next: allInFull })
   })
 
 /**
