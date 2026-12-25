@@ -345,7 +345,9 @@ export const partitions: ReadonlyArray<Partition> = [
       selection: PackageSelection.cases.Named.make({ packages: heavyModeling }),
       extras: []
     }),
-    runner: packageChecks({ times: "turbo-runs-rest-modeling-heavy" }),
+    // Few packages with long tests, and turbo may start the longest last. With one worker each, that one held the
+    // runner alone for 100 seconds and more, on one core of four.
+    runner: packageChecks({ times: "turbo-runs-rest-modeling-heavy", concurrency: 2, workers: 2 }),
     reach: profiled("rest"),
     weight: 165, // Estimate until the next census.
     alone: O.some("its slowest modeling checks need their own runner under the ceiling")
