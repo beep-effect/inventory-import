@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a5a490e32f05ed99ecd0eeb92c24fc8b742439da31223d6ce66c9e1c2903dc40",
+  "review_key": "similar-code:review:v1:3a39bfd01d161cea23731bda80e6566ab833b2a80250558e5f4201ad1829aa7c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "changedComparisons reviews the asked rows under the old and the new columns and names the rows whose comparison with the stored items changed. reviewDraft reviews one saved draft once, with its choices and decisions, and returns the review. Both call the same review function, which is where the shared rule already lives."
+}

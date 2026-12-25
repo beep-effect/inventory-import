@@ -311,7 +311,7 @@ not installed until move 2).
 | A list endpoint with paging, sort and filter in a `*.adapter.ts` | Query over a Projection's table | No total: where does "N of M" come from? Decision 42 |
 | A table written in the same batch as its source (`importChange`, a full-text table) | Projection | Idempotent by `stream:seq` |
 | A table that keeps the value before a write so it can be put back, or a batch's outcome (`importReplaced`, `importBatch`, `importOutcome`) | Events that carry the outcome; the take-back as a reversing command (`TakeBackImport`; an item's restore under decision 17) | The brief's "What each table becomes": still written, by the confirm's and take-back's batches with their markers |
-| A table that holds a file's pieces or a long list for one batch (`importUpload`, `importUploadChunk`, `importChunk`; `internal/pieces.ts`) | None: they stay | An aggregate's state is one value under 8 MiB, so rows are never state |
+| A table that holds a file's pieces or a long list for one batch (`importUpload`, `importUploadChunk`, `importChunk`, `importWriteList`; `internal/pieces.ts`) | None: they stay | An aggregate's state is one value under 8 MiB, so rows are never state |
 | `importDraft.revision`, `choicesJson`, `movesJson`, `takenBackJson` | The import's numbered changes and the columns at each match, on its events; `DraftRows` writes the columns | "What each table becomes", move 3 |
 | A `*.read.ts` schema in a contract package | A view's `state`, a query's `success`, a stream's `entries` | Its `description` goes with it (Annotations) |
 | Atoms that poll, `invalidate(keys)`, `reactivityKeys` | A view's `watch`; `atLeast: receipt`; strong consistency | The read is per key |

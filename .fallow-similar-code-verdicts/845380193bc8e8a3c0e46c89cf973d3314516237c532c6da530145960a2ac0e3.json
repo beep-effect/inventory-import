@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:845380193bc8e8a3c0e46c89cf973d3314516237c532c6da530145960a2ac0e3",
+  "review_key": "similar-code:review:v1:18b97dad9b8cfcf0369b417abc056e12f48d0fd348353b9ca6626523a60b3c3c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "judgeRow matches a stored row against the items again: it lists each part of the decision the match takes back, so the person is told, and what it does with a twin's place depends on the new match. withoutMoved strips a queued act the server refused so it can be sent again: it keeps the person's edits, resets a kept place and lists nothing. Both drop stale parts of a decision, from different causes and with different results."
+}

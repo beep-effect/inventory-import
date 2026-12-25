@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f5a6954a3e510af1ecef93d1d3dded5b977c1f5ab31ead8cf43b98858a83a5f",
+  "review_key": "similar-code:review:v1:489b9d627a627e0b14bfe5dd372a52b970403296f4d165560d0682e02591ce40",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readsOf and columnsOf are two constructors of the import store's parts over the same kit: readsOf builds the shared draft and batch reads, columnsOf the chosen-column and stored-item members on top of them. Same shape of constructor, different members."
+}
