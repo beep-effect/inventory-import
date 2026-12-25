@@ -13,11 +13,13 @@
 import * as A from "effect/Array"
 import * as Cache from "effect/Cache"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
 import { identity, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
@@ -27,6 +29,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { ListedOwner, Owner, OwnerList } from "@beep/agent-record-model/Owner"
 
+import { ViewStopped } from "./AgentRecordTool.errors.ts"
 import { runOutcomeReader } from "./Outcomes.task.ts"
 import type { FolderOwners } from "./ThreadSigns.rules.ts"
 import { remoteName } from "./ThreadSigns.rules.ts"
@@ -81,78 +84,129 @@ interface ListedPlace {
   readonly folder: string
 }
 
-/** Make the reader of where a path leads once its links are followed, as far as it exists. */
-const makeRealOf = Effect.fnUntraced(function* (): Effect.fn.Return<
-  (at: string) => Effect.Effect<string>,
+/** Where a path leads: every place on the way of its links, and the last of them. */
+interface Leads {
+  readonly places: ReadonlyArray<string>
+  readonly real: string
+}
+
+/** Make the reader of where a path leads as its links are followed, as far as it exists. */
+const makeLeadsOf = Effect.fnUntraced(function* (): Effect.fn.Return<
+  (at: string) => Effect.Effect<Leads>,
   never,
   FileSystem.FileSystem | Path.Path
 > {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const reals = MutableHashMap.empty<string, string>()
-  const realOf = ({ at, links }: { readonly at: string; readonly links: number }): Effect.Effect<string> => {
+  const known = MutableHashMap.empty<string, Leads>()
+  const leadsOf = ({ at, links }: { readonly at: string; readonly links: number }): Effect.Effect<Leads> => {
     const parent = path.dirname(at)
-    if (parent === at || links === 0) return Effect.succeed(at)
-    const follow = realOf({ at: parent, links }).pipe(
+    if (parent === at || links === 0) return Effect.succeed({ places: [at], real: at })
+    const follow = leadsOf({ at: parent, links }).pipe(
       Effect.flatMap((folder) => {
-        const here = path.join(folder, path.basename(at))
+        const name = path.basename(at)
+        const here = path.join(folder.real, name)
+        const places = A.map(folder.places, (place) => path.join(place, name))
         return fs.readLink(here).pipe(
           Effect.option,
           Effect.flatMap(
             O.match({
-              onNone: () => Effect.succeed(here),
-              onSome: (to) => realOf({ at: path.resolve(folder, to), links: links - 1 })
+              onNone: () => Effect.succeed({ places, real: here }),
+              onSome: (to) =>
+                Effect.map(leadsOf({ at: path.resolve(folder.real, to), links: links - 1 }), (further) => ({
+                  places: A.dedupe([...places, ...further.places]),
+                  real: further.real
+                }))
             })
           )
         )
       }),
-      Effect.tap((real) => Effect.sync(() => MutableHashMap.set(reals, at, real)))
+      Effect.tap((leads) => Effect.sync(() => MutableHashMap.set(known, at, leads)))
     )
-    return MutableHashMap.get(reals, at).pipe(O.match({ onSome: Effect.succeed, onNone: () => follow }))
+    return MutableHashMap.get(known, at).pipe(O.match({ onSome: Effect.succeed, onNone: () => follow }))
   }
-  return (at) => realOf({ at, links: 40 })
+  return (at) => leadsOf({ at, links: 40 })
 })
+
+/** Which owner's link counts first where those of two lead to one folder: what may not be shared is never missed. */
+const rankOf = Owner.match({ Client: () => 0, Private: () => 1, Mine: () => 2 })
+const byRank = Order.mapInput(Num.Order, ({ owner }: ListedPlace) => rankOf(owner))
 
 /**
  * The list with the folders that its own lead to by a link, so a path is known however it is written.
  *
  * **Details**
  *
- * A folder that is listed itself keeps its owner. Only a client's link takes a place out of another owner's folder, and
- * one that two owners' links lead to is the client's.
+ * A folder that is listed itself keeps its owner, and so does one inside a client's. Only a client's link takes a place
+ * out of another owner's folder. Where the links of two clients lead to one folder the list is refused, as one that
+ * lists a folder twice is.
  *
  * @category converting
  */
 export const withRealFolders = Effect.fn("withRealFolders")(function* (
   list: OwnerList
-): Effect.fn.Return<OwnerList, never, FileSystem.FileSystem | Path.Path> {
+): Effect.fn.Return<OwnerList, ViewStopped, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const realOf = yield* makeRealOf()
-  // A star stands for the end of a name, so only the folder around it can be followed.
-  const realFolder = (folder: string) =>
-    Str.endsWith("*")(folder)
-      ? Effect.map(realOf(path.dirname(folder)), (around) => path.join(around, path.basename(folder)))
-      : realOf(folder)
-  const listed = A.flatMap(list.listed, ({ owner, folders }) => A.map(folders, (folder) => ({ owner, folder })))
+  const leadsOf = yield* makeLeadsOf()
   const ofPath = OwnerList.ofPath(list)
+  const realOf = (folder: string) => Effect.map(leadsOf(folder), ({ real }) => real)
+  /** The folders that a star stands for and that are links. The name around it can be a link too. */
+  const starred = Effect.fnUntraced(function* (folder: string): Effect.fn.Return<ReadonlyArray<string>> {
+    const around = path.dirname(folder)
+    const beginning = Str.replace(/\*$/, "")(path.basename(folder))
+    const owner = O.map(ofPath(folder), Owner.storeName)
+    const names = yield* fs.readDirectory(around).pipe(Effect.orElseSucceed(() => A.empty<string>()))
+    const real = yield* realOf(around)
+    const members = yield* Effect.forEach(
+      A.filter(A.filter(names, Str.startsWith(beginning)), (name) =>
+        // One that is listed for another owner is theirs.
+        Eq.equals(ofPath(path.join(around, name)).pipe(O.map(Owner.storeName)), owner)
+      ),
+      (name) => Effect.map(realOf(path.join(around, name)), (to) => (to === path.join(real, name) ? [] : [to])),
+      { concurrency: 1 }
+    )
+    return [path.join(real, path.basename(folder)), ...A.flatten(members)]
+  })
+  const realFolders = (folder: string) =>
+    Str.endsWith("*")(folder) ? starred(folder) : Effect.map(realOf(folder), A.of)
+  const listed = A.flatMap(list.listed, ({ owner, folders }) => A.map(folders, (folder) => ({ owner, folder })))
   const isNew = ({ owner, folder }: ListedPlace): boolean =>
-    Owner.guards.Client(owner) ? !A.some(listed, (one) => one.folder === folder) : O.isNone(ofPath(folder))
+    Owner.guards.Client(owner)
+      ? !A.some(listed, (one) => one.folder === folder) && !O.exists(ofPath(folder), Owner.guards.Client)
+      : O.isNone(ofPath(folder))
   const reals = yield* Effect.forEach(
     listed,
-    ({ owner, folder }) => Effect.map(realFolder(folder), (real) => ({ owner, folder: real })),
+    ({ owner, folder }) =>
+      Effect.map(
+        realFolders(folder),
+        A.map((real): ListedPlace => ({ owner, folder: real }))
+      ),
     { concurrency: 1 }
   )
-  const tools = yield* Effect.forEach(list.sharedTools, realFolder, { concurrency: 1 })
-  const clientsFirst = Order.mapInput(Order.Boolean, ({ owner }: ListedPlace) => !Owner.guards.Client(owner))
-  const added = pipe(
-    A.filter(reals, isNew),
-    A.sort(clientsFirst),
-    A.dedupeWith((one, other) => one.folder === other.folder)
+  const tools = yield* Effect.forEach(list.sharedTools, realFolders, { concurrency: 1 })
+  const added = pipe(A.filter(A.flatten(reals), isNew), A.sort(byRank))
+  const clientsOf = A.filter(added, ({ owner }: ListedPlace) => Owner.guards.Client(owner))
+  const tied = A.findFirst(clientsOf, (one) =>
+    A.some(
+      clientsOf,
+      ({ owner, folder }) => folder === one.folder && Owner.storeName(owner) !== Owner.storeName(one.owner)
+    )
   )
+  if (O.isSome(tied))
+    return yield* ViewStopped.make({
+      reason: `The links of two clients lead to ${tied.value.folder}. Name it in the list of owners, for one of them.`
+    })
   return OwnerList.make({
-    ...list,
-    listed: [...list.listed, ...A.map(added, ({ owner, folder }) => ListedOwner.make({ owner, folders: [folder] }))],
-    sharedTools: A.dedupe(A.appendAll(list.sharedTools, tools))
+    listed: [
+      ...list.listed,
+      ...A.map(
+        A.dedupeWith(added, (one, other) => one.folder === other.folder),
+        ({ owner, folder }) => ListedOwner.make({ owner, folders: [folder] })
+      )
+    ],
+    sharedTools: A.dedupe(A.appendAll(list.sharedTools, A.flatten(tools))),
+    sharedServers: list.sharedServers
   })
 })
 
@@ -163,7 +217,9 @@ export const withRealFolders = Effect.fn("withRealFolders")(function* (
  *
  * It walks up from a path to its repository, so one that is gone, as a deleted worktree is, belongs to the repository
  * around it. A listed folder at or inside the repository decides alone, because it says more than the remotes do. One
- * around the repository counts beside them. Each folder is looked at once, and git is asked once for each repository.
+ * around the repository counts beside them, and so do the repository that a linked worktree or a submodule keeps its
+ * settings in, and a client's repository further out. Each folder is looked at once, and git is asked once for each
+ * repository.
  *
  * @see {@link FolderOwners} for its answer
  * @category constructors
@@ -183,7 +239,7 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
   const isShared = OwnerList.isSharedTool(input.list)
   const ofRemote = OwnerList.ofRemote(input.list)
   const isNamesake = OwnerList.isNamesake(input.list)
-  const realOf = yield* makeRealOf()
+  const leadsOf = yield* makeLeadsOf()
 
   /** The repository whose folder this is, if it is one. */
   const repositoryAt = Effect.fnUntraced(function* (
@@ -205,17 +261,15 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
     const further = parent === at ? Effect.succeed({ repository: O.none(), unread: [] }) : around(parent)
     return repositoryAt(at).pipe(
       Effect.flatMap((repository) => (O.isSome(repository) ? Effect.succeed({ repository, unread: [] }) : further)),
-      Effect.catch(({ reason }) =>
-        // Only a folder that is shut can hide a repository, and only the person's own ones are asked about: a path
-        // that a text seemed to name can lead anywhere on the machine. All that is in it is shut too, and named once.
+      // Only a folder that is shut can hide a repository, and only the person's own ones are asked about: a path that a
+      // text seemed to name can lead anywhere on the machine. All that is in it is shut too, and named once.
+      Effect.catchReason("PlatformError", "PermissionDenied", () =>
         Effect.map(further, ({ repository, unread }) => ({
           repository,
-          unread:
-            reason._tag === "PermissionDenied" && Str.startsWith(`${input.home}/`)(at) && A.isReadonlyArrayEmpty(unread)
-              ? [at]
-              : unread
+          unread: Str.startsWith(`${input.home}/`)(at) && A.isReadonlyArrayEmpty(unread) ? [at] : unread
         }))
       ),
+      Effect.catch(() => further),
       Effect.tap((found) => Effect.sync(() => MutableHashMap.set(arounds, at, found)))
     )
   }
@@ -280,9 +334,42 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
       )
     )
     if (O.isSome(repository)) return yield* ofPlace({ at: repository.value, met })
-    const real = yield* realOf(folder)
-    const owners = A.filterMap(A.dedupe([folder, real]), Filter.fromPredicateOption(listedOwner))
+    const { places } = yield* leadsOf(folder)
+    const owners = A.dedupe(A.filterMap(places, Filter.fromPredicateOption(listedOwner)))
     return { owners, unread: isShared(folder) || A.isReadonlyArrayNonEmpty(owners) ? [] : [folder] }
+  })
+
+  /**
+   * The folder of the repository that keeps this one's settings, when they stand elsewhere: a linked worktree and a
+   * submodule have a file with their address in the place of the settings, or a link.
+   */
+  const keeperOf = Effect.fnUntraced(function* ({ settings, folder }: Repository): Effect.fn.Return<O.Option<string>> {
+    const { real } = yield* leadsOf(settings)
+    const written = yield* fs.readFileString(real).pipe(Effect.option)
+    const kept = written.pipe(
+      O.flatMapNullishOr((text) => /^gitdir:\s*(.+?)\s*$/m.exec(text)?.[1]),
+      O.match({ onNone: () => real, onSome: (to) => path.resolve(path.dirname(real), to) })
+    )
+    const keeper = pipe(kept, Str.replace(/\/worktrees\/[^/]+$/, ""), Str.replace(/\/\.git$/, ""))
+    return O.liftPredicate((one: string) => one !== folder && one !== settings)(keeper)
+  })
+
+  /** Whose a repository is: by its remotes, by the one that keeps its settings, and a client's by the ones around it. */
+  const ofRepository = Effect.fnUntraced(function* ({
+    met,
+    ...repository
+  }: Repository & Pick<Asked, "met">): Effect.fn.Return<FolderOwners, never, ChildProcessSpawner.ChildProcessSpawner> {
+    if (HashSet.has(met, repository.settings)) return nobody
+    const further = HashSet.add(met, repository.settings)
+    const keeper = yield* keeperOf(repository)
+    const own = yield* byRemotes({ ...repository, met })
+    const kept = yield* O.match(keeper, {
+      onNone: () => Effect.succeed(nobody),
+      onSome: (at) => ofPlace({ at, met: further })
+    })
+    const outer = path.dirname(repository.folder)
+    const { owners, unread } = outer === repository.folder ? nobody : yield* ownersAt({ at: outer, met: further })
+    return together([own, kept, { owners: A.filter(owners, Owner.guards.Client), unread }])
   })
 
   /** Whose a path is as it is written, without following its links. */
@@ -299,7 +386,7 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
         onSome: (one) =>
           isWithin(one.folder)
             ? Effect.succeed({ owners, unread: [] })
-            : Effect.map(byRemotes({ ...one, met }), (found) => together([{ owners, unread }, found]))
+            : Effect.map(ofRepository({ ...one, met }), (found) => together([{ owners, unread }, found]))
       })
     )
   }
@@ -308,9 +395,9 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
   const ofPlace = ({ at, met }: Asked): Found =>
     !path.isAbsolute(at) || isShared(at)
       ? Effect.succeed(nobody)
-      : Effect.flatMap(realOf(at), (real) =>
+      : Effect.flatMap(leadsOf(at), ({ places }) =>
           Effect.map(
-            Effect.forEach(A.dedupe([at, real]), (one) => ownersAt({ at: one, met }), { concurrency: 1 }),
+            Effect.forEach(places, (one) => ownersAt({ at: one, met }), { concurrency: 1 }),
             together
           )
         )

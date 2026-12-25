@@ -78,7 +78,12 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
         "cat $(git rev-parse --show-toplevel)/../../clients/acme/a.md",
         "D=~/clients; cat $D/acme/a.md",
         'D="$HOME/clients" E=$D/acme; cat "${E}/a.md"',
-        `echo x >${file}`
+        `echo x >${file}`,
+        "cd ~; cat clients/acme/a.md",
+        "(cd ~) && cat ~/clients/acme/a.md",
+        "cd && cat clients/acme/a.md",
+        "cd; cat clients/acme/a.md",
+        "echo “~/clients/acme/a.md”"
       ]
       deepStrictEqual(
         A.filter(commands, (command) => !A.contains(inInput({ value: { command }, from: work }).paths, file)),
@@ -185,7 +190,18 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
         "cat /home/x/*/acme/a.md",
         "ls -d ~/**/acme/src",
         `cat "${home}/clients/acme two/a.md"`,
-        String.raw`cat ~/clients/acme\ two/a.md`
+        String.raw`cat ~/clients/acme\ two/a.md`,
+        'cd "$ROOT" && cat acme/a.md',
+        "cd $(find_root) && cat acme/a.md",
+        "cd ~/cl* && cat acme/a.md",
+        'cd "$ROOT" && ls acme',
+        "cat $ROOT/clients/ac*/a.md",
+        "cat ~/*/clients/ac*/a.md",
+        "rg word ~ -g '**/clients/ac*/**'",
+        "find ~/clients -name 'ac*'",
+        "find ~/clients -name '*acme*'",
+        "rg word -g 'ac*/**' ~/clients",
+        "grep -r word ~/.*/clients/ac*"
       ]
       deepStrictEqual(
         A.filter(unclear, (command) => !isUnclear(command)),
@@ -210,7 +226,13 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
         'cat "$OUT/$name.json"',
         'rm -f "$OUT"/*',
         "cd ~ && echo $url | sed 's#.*/page/##'",
-        "ls ~/clients/acme/*.md"
+        "ls ~/clients/acme/*.md",
+        'cd "$ROOT" && cat other/a.md',
+        "cd $(mktemp -d) && ls *.md",
+        "find ~/work -name 'ac*'",
+        "find ~/clients -name '*.md'",
+        "cat $ROOT/clients/other/a.md",
+        "cat $a/$b/$c"
       ]
       deepStrictEqual(A.filter(clear, isUnclear), [])
       const neighbour = inInput({ value: { command: `cat "${home}/clients/acme two/a.md"` }, from: work })
@@ -238,9 +260,37 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
     "finds a file in typed words, without the mark that ends the sentence",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
       const { inText } = yield* reader
-      const said = ["Read ~/clients/acme/a.md.", "Is it in (~/clients/acme/a.md)?", "see @~/clients/acme/a.md, please"]
+      const said = [
+        "Read ~/clients/acme/a.md.",
+        "Is it in (~/clients/acme/a.md)?",
+        "see @~/clients/acme/a.md, please",
+        "Read “~/clients/acme/a.md”",
+        "Read ‘~/clients/acme/a.md’.",
+        "Read «~/clients/acme/a.md»",
+        "that file—~/clients/acme/a.md—is old",
+        "Read ~/clients/acme/a.md…",
+        "It is ~/clients/acme/a.md's first line",
+        "It is ~/clients/acme/a.md’s first line"
+      ]
       deepStrictEqual(
         A.filter(said, (text) => !A.contains(inText({ text, from: work }).paths, file)),
+        []
+      )
+    })
+  )
+
+  it.effect(
+    "takes the 's behind a client's folder for no part of its name, where the name has none itself",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
+      const { inText } = yield* reader
+      const said = [
+        ["Open ~/clients/acme's README", `${home}/clients/acme`],
+        ["Open ~/clients/acme’s README", `${home}/clients/acme`],
+        [`Open "~/My Client"'s README`, `${home}/My Client`],
+        [`Open "${home}/clients/Bo's/b"`, `${home}/clients/Bo's/b`]
+      ] as const
+      deepStrictEqual(
+        A.filter(said, ([text, at]) => !A.contains(inText({ text, from: work }).paths, at)),
         []
       )
     })
@@ -258,6 +308,16 @@ layer(NodeServices.layer)("the paths that a text names", (it) => {
       deepStrictEqual(
         A.map(named, ({ paths, isUnclear }) => [A.contains(paths, file), isUnclear]),
         A.replicate([false, true], 4)
+      )
+      const hidden = [
+        `Read ${home}/clients/acme and call it 'acme site'`,
+        `Read "${home}/clients/acme two/a.md"`,
+        'Run `cd "$ROOT" && cat acme/a.md`',
+        "Look in ~/clients/ac*/a.md"
+      ]
+      deepStrictEqual(
+        A.filter(hidden, (words) => A.some(ask(words), ({ isUnclear }) => !isUnclear)),
+        []
       )
       const own = ask("Read ~/work/app/a.md, say what acme is and use $OUT/$name")
       deepStrictEqual(

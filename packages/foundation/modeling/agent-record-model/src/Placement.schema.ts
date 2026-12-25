@@ -123,6 +123,8 @@ export class OwnerSigns extends S.Opaque<OwnerSigns, { readonly brand: unique sy
   /**
    * The signs of a thread's sessions as the signs of the thread.
    *
+   * **Details**
+   *
    * A copy holds its source's lines again, so lines are not added up: the longest session says where the thread ran,
    * unless one of them ran mostly in a folder listed private.
    */
@@ -135,7 +137,8 @@ export class OwnerSigns extends S.Opaque<OwnerSigns, { readonly brand: unique sy
       A.map(sessions, (one) => one.ran),
       privateThenLongest
     )
-    return OwnerSigns.make({ ...OwnerSigns.sum(sessions), ran })
+    const { clients, doubts } = OwnerSigns.sum(sessions)
+    return OwnerSigns.make({ clients, doubts, ran })
   }
 }
 
@@ -192,6 +195,8 @@ export class Placement extends S.Opaque<Placement, { readonly brand: unique symb
 ) {
   /**
    * Decide from a thread's own signs first, then those of every thread it descends from.
+   *
+   * **Details**
    *
    * A thread's client and its doubts come from the whole line, because a started thread carries its starter's words. Its
    * home is its own when it has one: the starter's counts only when nobody is listed for the folder it ran in, or when

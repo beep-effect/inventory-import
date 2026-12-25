@@ -163,6 +163,7 @@ class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol }>()(
     isMeta: flag,
     isCompactSummary: flag,
     isSidechain: flag,
+    content: S.OptionFromOptionalKey(S.Unknown),
     forkedFrom: S.OptionFromOptionalKey(S.Struct({ sessionId: S.NonEmptyString })),
     sessions: SessionLink.pipe(S.Array, S.withDecodingDefaultTypeKey(Effect.succeed([]))),
     continuedInSessionId: S.OptionFromOptionalKey(S.NonEmptyString),
@@ -179,12 +180,18 @@ class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol }>()(
       { onNone: () => [], onSome: Content.blocks }
     )
 
+  /** A command that a person gave the harness, as `/name and more`, where it is no message to the model. */
+  static readonly commanded = ({ subtype, content }: SignLine): ReadonlyArray<MessageBlock> =>
+    O.contains(subtype, "local_command")
+      ? pipe(content, O.filter(P.isString), O.map(MessageBlock.ofWords), O.toArray)
+      : []
+
   /** The words that a person typed, as far as the line itself tells. */
   static readonly typed = (self: SignLine): ReadonlyArray<string> => {
     if (self.isMeta || self.isCompactSummary || self.isSidechain) return []
     const queued = O.match(self.attachment, { onNone: () => [], onSome: Attachment.typed })
     return pipe(
-      LineKind.is.user(self.type) ? SignLine.blocks(self) : queued,
+      LineKind.is.user(self.type) ? SignLine.blocks(self) : [...queued, ...SignLine.commanded(self)],
       A.filterMap(Filter.fromPredicateOption((block) => O.orElse(block.text, () => MessageBlock.refusal(block)))),
       A.filter((words) => !A.some(machineWords, (start) => Str.startsWith(start)(Str.trimStart(words))))
     )
@@ -219,13 +226,14 @@ class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol }>()(
     )
   ]
 
-  /** The other sessions that it says it is a copy of. */
+  /** The sessions that it says it was written in, its own among them. */
   static readonly copyOf = (self: SignLine): ReadonlyArray<string> =>
     A.getSomes([
       O.map(self.forkedFrom, ({ sessionId }) => sessionId),
-      // A copied answer keeps the session that asked for it. A sub-agent's line holds its parent's.
+      // A copied answer keeps the session that asked for it. A copied line can keep its own, and a sub-agent's line
+      // holds its parent's.
       self.requestSessionId,
-      self.isSidechain ? self.sessionId : O.none()
+      self.sessionId
     ])
 
   /** Whether the harness put a summary here in the place of what was said before. */
@@ -407,8 +415,9 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
     isListed: (at) => O.isSome(ofPath(at)) || isSharedTool(at),
     isClients: isOfClient
   })
+  const isSharedServer = OwnerList.isSharedServer(list)
   const isShared = (server: string): boolean =>
-    A.contains(list.sharedServers, server) || (numbered.test(server) && O.isNone(ofServer(server)))
+    isSharedServer(server) || (numbered.test(server) && O.isNone(ofServer(server)))
   /** What a person typed in a line: whether it names a client for certain or perhaps, and the paths in it. */
   const typedIn = (line: SignLine) =>
     A.map(SignLine.typed(line), (words) => {

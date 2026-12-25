@@ -42,22 +42,25 @@ is an owner with their `folders`, `remotes`, `servers` and `names`:
   List a deleted worktree and a repository with no remote here, and the folder a harness keeps a client's transcripts in.
 - A remote is `host/owner/name` in lower case, or `host/owner/*`. For a repository cloned with an SSH alias the host is the
   alias, so list that too. One that differs from a client's in its host alone keeps the thread private.
+- A server is written as it names itself or as its tools' names do: `claude.ai Mail` and `claude_ai_Mail` are one.
 - A server listed for an owner answers from their files alone. `sharedServers` read mail or files of anyone, and so may a
   connector known by a number.
 
 One client's file, or one line that ran in their folder, makes the thread theirs. Files of two clients keep it private.
 A tool's file is judged as a line's folder is: by the longest listed folder that holds it, by the remote of its
-repository, and by where a link leads. A remote that is a folder on this machine is followed. A listed folder that is the
+repository, and by every place a link leads through. A linked worktree or a submodule counts as the repository that keeps it, and a
+repository inside a client's as theirs. A remote that is a folder on this machine is followed. A listed folder that is the
 repository's own or lies inside it decides alone. A folder deleted from inside a repository that is still there counts as
 that repository's; list it when it was another's.
 
 With no client's file, a thread is kept private until it is sorted for any of these:
 
 - The session that started it is not known.
-- One half of it is missing: a copy or a continuation whose source was not found, or a file that begins where a longer
-  conversation was compacted.
+- One half of it is missing: a copy or a continuation whose source was not found, a file that begins where a longer
+  conversation was compacted, or a sub-agent's file whose session is gone.
 - It asked a shared server, or a connector known by a number.
-- A tool was given what may be a client's folder, in a way that cannot be resolved: a wildcard, a variable or a bare name.
+- A tool was given what may be a client's folder, in a way that cannot be resolved: a wildcard, a variable, a bare name, or a name used
+  after a change to a folder that is not known.
   A client's file named in a request to another agent counts here too, because nothing shows that it was opened.
 - A person typed a listed name or a path to a client's file, judged as a tool's file is.
 - A file, a line or a repository could not be read. The line below the table counts them.
@@ -65,8 +68,11 @@ With no client's file, a thread is kept private until it is sorted for any of th
 A folder of yours or a shared tool inside a client's folder is held back as well when a wildcard may lead to it.
 
 What this misses: a file seen only in what a tool answered is no sign, because a search names many files that nobody
-opened. So a search through a folder around a client's shows nothing, nor does `*` or `.*` alone. A name that a person gave only as
-the answer to an agent's question is not read either.
+opened. So a search through a folder around a client's shows nothing, nor does `*` or `.*` alone, nor
+a pattern such as `ac*` searched for from further out than the folder right around the client's. A name that a person gave only as
+the answer to an agent's question is not read either. A link inside a client's folder that leads out of it does not make the place it leads to theirs,
+because others may use that place too: list it if it is theirs. Where the links of two clients lead to one folder, the
+command stops and names it.
 
 ## Verify
 

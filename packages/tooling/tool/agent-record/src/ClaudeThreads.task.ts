@@ -31,6 +31,7 @@ import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { OwnerList } from "@beep/agent-record-model/Owner"
 import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 
+import type { ViewStopped } from "./AgentRecordTool.errors.ts"
 import { bytesCaptured, readLines, readRest } from "./CaptureFile.task.ts"
 import { makeFolderOwners, withRealFolders } from "./FolderOwners.task.ts"
 import { Shown, beginsAtCompaction, makeShownIn, signsOf } from "./ThreadSigns.rules.ts"
@@ -108,7 +109,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   readonly home: string
 }): Effect.fn.Return<
   ReadParts,
-  SourceUnreadable,
+  SourceUnreadable | ViewStopped,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > {
   const fs = yield* FileSystem.FileSystem
@@ -169,7 +170,8 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     const mains = A.filter(own, ({ isMain }) => isMain)
     const isHalf =
       A.isReadonlyArrayNonEmpty(mains) && A.every(mains, (one) => O.exists(one.got, ({ isLaterHalf }) => isLaterHalf))
-    const needsSource = isHalf || A.some(own, ({ isLoneChild }) => isLoneChild)
+    // What is left without the session's own transcript comes from sub-agents, and nobody knows what started them.
+    const needsSource = isHalf || A.isReadonlyArrayEmpty(mains)
     return {
       session,
       own,

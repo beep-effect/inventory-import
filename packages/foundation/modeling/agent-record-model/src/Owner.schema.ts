@@ -256,6 +256,8 @@ const signsBy = (of: (entry: ListedOwner) => ReadonlyArray<string>) => (listed: 
     A.flatMap(listed, (entry) => A.map(of(entry), (sign): Sign => ({ sign, owner: entry.owner }))),
     longestFirst
   )
+/** A server's name as its tools hold it, whichever way it is written: `claude.ai Mail` is `claude_ai_Mail` there. */
+const asInTools = Str.replace(/[^\w-]/g, "_")
 const eachOnce = (signs: ReadonlyArray<string>): boolean => A.dedupe(signs).length === signs.length
 
 /**
@@ -288,7 +290,7 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
         (list: { readonly listed: ReadonlyArray<ListedOwner>; readonly sharedServers: ReadonlyArray<string> }) =>
           eachOnce(A.flatMap(list.listed, (entry) => entry.folders)) &&
           eachOnce(A.flatMap(list.listed, (entry) => entry.remotes)) &&
-          eachOnce(A.appendAll(list.sharedServers)(A.flatMap(list.listed, (entry) => entry.servers))),
+          eachOnce(A.map(A.appendAll(list.sharedServers)(A.flatMap(list.listed, (entry) => entry.servers)), asInTools)),
         { expected: "each folder, remote and server listed once" }
       )
     )
@@ -347,9 +349,15 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
     const signs = signsBy((entry) => entry.servers)(self.listed)
     return (server) =>
       pipe(
-        A.findFirst(signs, ({ sign }) => sign === server),
+        A.findFirst(signs, ({ sign }) => asInTools(sign) === asInTools(server)),
         O.map(({ owner }) => owner)
       )
+  }
+
+  /** Whether an MCP server reads mail or files of any owner. */
+  static readonly isSharedServer = (self: OwnerList): ((server: string) => boolean) => {
+    const shared = A.map(self.sharedServers, asInTools)
+    return (server) => A.contains(shared, asInTools(server))
   }
 }
 

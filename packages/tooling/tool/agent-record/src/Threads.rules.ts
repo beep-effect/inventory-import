@@ -34,7 +34,7 @@ const total = (sizes: ReadonlyArray<ByteSize.ByteSize>): ByteSize.ByteSize =>
   A.reduce(sizes, ByteSize.zero, ByteSize.sum)
 
 /**
- * One session's part of a thread: its files, what they show, and the sessions it comes from
+ * One session's part of a thread
  *
  * @see {@link ThreadPart.Encoded} for fields such as `session` and `signs`
  * @category models
@@ -147,7 +147,7 @@ const grouped = (parts: ReadonlyArray<ThreadPart>): ReadonlyArray<A.NonEmptyRead
  * starter that is not among the sessions makes the owner uncertain, and so does a missing half: a session that this one
  * is a copy of, or that it goes on from or in.
  *
- * @see {@link Placement.decide} for the rules, in their order
+ * @see {@link Placement} for the rules, in their order
  * @category getters
  */
 export const placeThreads = (parts: ReadonlyArray<ThreadPart>): ReadonlyArray<PlacedThread> => {
