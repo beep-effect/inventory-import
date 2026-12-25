@@ -25,6 +25,8 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
 import type { CheckFailed } from "../../Cli.errors.ts"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo, ToolCleanup, readRepoTexts } from "../../Repo.service.ts"
@@ -136,7 +138,7 @@ interface SourceText {
 const rawImport = /["'](\.[^"'?*]+)\?raw["']/g
 
 /**
- * The files that code imports as text (`import text from "./name.md?raw"`), from the repository's root: Fallow follows
+ * The files that code imports as text (an import whose name ends in `?raw`), from the repository's root: Fallow follows
  * no such import, so an answer would outlive a change to one.
  */
 const filesReadAsText = (texts: ReadonlyArray<SourceText>): Effect.Effect<ReadonlyArray<string>, never, Repo> =>
@@ -178,11 +180,8 @@ const packageTexts = Effect.fn("Ci.packageTexts")(function* (
 
 const groupNamed = (id: string): Effect.Effect<FallowGroup, RepoError> =>
   A.findFirst(fallowGroups, (group) => group.id === id).pipe(
-    O.match({
-      onNone: () =>
-        Effect.fail(RepoError.make({ path: "FallowGroups.data.ts", message: `No mutation group is named ${id}` })),
-      onSome: Effect.succeed
-    })
+    Effect.fromOption,
+    Effect.mapError(() => RepoError.make({ path: "FallowGroups.data.ts", message: `No mutation group is named ${id}` }))
   )
 
 /** Git's id of each file the group's answers depend on that Fallow's own keys leave out, one file a line. */
@@ -245,9 +244,17 @@ class MutationCounts extends S.Opaque<MutationCounts, { readonly brand: unique s
     timeout: S.Int.pipe(S.annotateKey({ description: "Edits that made the tests run out of time" })),
     survived: S.Int.pipe(S.annotateKey({ description: "Edits every test passed on" })),
     no_coverage: S.Int.pipe(S.annotateKey({ description: "Edits no test runs" })),
-    pending: S.Int.pipe(S.annotateKey({ description: "Edits the run has no answer for" }))
+    pending: S.Int.pipe(S.annotateKey({ description: "Edits the run did not reach" })),
+    flaky: S.Int.pipe(S.annotateKey({ description: "Edits two runs disagreed on" })),
+    runtime_error: S.Int.pipe(S.annotateKey({ description: "Edits the test runner itself failed on" })),
+    pruned: S.Int.pipe(S.annotateKey({ description: "Edits a rule of Fallow left out" }))
   }).pipe($I.annotate("MutationCounts", { description: "A mutation run's edits, counted by their answer" }))
 ) {}
+
+// literal-case: fallow writes its completion status in lowercase.
+const MutationStatus = LiteralKit(["complete", "partial"]).pipe(
+  $I.annotate("MutationStatus", { description: "Whether a mutation run reached every edit" })
+)
 
 class MutationReport extends S.Opaque<MutationReport, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -289,18 +296,34 @@ const MutationFinding = S.TaggedUnion({
 )
 type MutationFinding = typeof MutationFinding.Type
 
-/** The edits that have an answer, in words. */
+/** How many edits have an answer. */
+const answered = (held: MutationCounts): number =>
+  held.total - held.pending - held.flaky - held.runtime_error - held.pruned
+
+/** The edits a run dealt with, in words: those with an answer, and those it reached and got none for. */
 const answersOf = (held: MutationCounts): string =>
-  `${held.killed + held.timeout} caught, ${held.survived} no test noticed, ${held.no_coverage} no test runs`
+  A.join(
+    [
+      `${held.killed + held.timeout} caught`,
+      `${held.survived} no test noticed`,
+      `${held.no_coverage} no test runs`,
+      ...(held.flaky > 0 ? [`${held.flaky} undecided, since two runs disagreed`] : []),
+      ...(held.runtime_error > 0 ? [`${held.runtime_error} the test runner failed on`] : []),
+      ...(held.pruned > 0 ? [`${held.pruned} left out by a rule`] : [])
+    ],
+    ", "
+  )
 
 const mutationSentence: (finding: MutationFinding) => Line = MutationFinding.match({
-  Complete: (finding) =>
+  Complete: ({ group, counts }) =>
     out(
-      `${finding.group}: complete. Each of its ${finding.counts.total} edits has an answer: ${answersOf(finding.counts)}`
+      answered(counts) === counts.total
+        ? `${group}: complete. Each of its ${counts.total} edits has an answer: ${answersOf(counts)}`
+        : `${group}: complete. ${answered(counts)} of its ${counts.total} edits have an answer: ${answersOf(counts)}`
     ),
   Unfinished: (finding) =>
     out(
-      `${finding.group}: UNFINISHED (${A.join(finding.reasons, ", ")}). ${finding.counts.total - finding.counts.pending} of its ${finding.counts.total} edits have an answer (${answersOf(finding.counts)}) and ${finding.counts.pending} wait for a later night`
+      `${finding.group}: UNFINISHED (${A.join(finding.reasons, ", ")}). ${answered(finding.counts)} of its ${finding.counts.total} edits have an answer (${answersOf(finding.counts)}) and ${finding.counts.pending} wait for a later night`
     ),
   Unmatched: (finding) =>
     err(
@@ -323,7 +346,7 @@ const reportFindings = (input: {
 }): ReadonlyArray<MutationFinding> => {
   const { completion, summary, unmatched_paths: files } = input.report
   const ended =
-    completion.status === "complete" && summary.counts.pending === 0
+    MutationStatus.is.complete(completion.status) && summary.counts.pending === 0
       ? MutationFinding.cases.Complete.make({ group: input.group, counts: summary.counts })
       : MutationFinding.cases.Unfinished.make({
           group: input.group,

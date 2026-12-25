@@ -1065,11 +1065,13 @@ jobs:
     needs: plan
     if: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
     runs-on: ubuntu-latest
-    # Twice what a part should take. A part that must embed many functions is slow once, and stopping it would leave
-    # its vectors unsaved and the night red.
-    timeout-minutes: 10
+    # The two long steps stop first. A step past its own limit fails the job, so the night is red and the part's vectors
+    # are still saved; a job past its limit is cancelled, and the merge gate passes a cancelled night over.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
+      # Half of them at a time, so a merge group that starts meanwhile finds runners.
+      max-parallel: 4
       matrix:
         part: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
@@ -1117,6 +1119,7 @@ jobs:
             fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
             fallow-similar-code-vectors-
       - name: Similar functions across the repository
+        timeout-minutes: 8
         run: bun run beep ci similar-code-full --part ${{ matrix.part }} "$RUNNER_TEMP/similar-code"
       # Under a key of the part's own, with the prefix main's next push restores its newest vectors by, so the functions
       # beyond the limit reach main's copy instead of being embedded every night.
@@ -1126,6 +1129,7 @@ jobs:
           path: ~/.cache/fallow/similar-code/vectors
           key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}-night-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Every candidate has a verdict
+        timeout-minutes: 4
         run: bun run beep ci similar-code "$RUNNER_TEMP/similar-code"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

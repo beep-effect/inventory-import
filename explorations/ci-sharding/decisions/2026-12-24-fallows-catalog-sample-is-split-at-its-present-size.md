@@ -12,6 +12,9 @@ options:
 recommended: "Same sample, split"
 answer: "Same sample, split"
 decides: goals/five-minute-jobs#3
+governs:
+  - packages/tooling/tool/cli/src/commands/Ci/FallowGroups.data.ts
+  - packages/tooling/tool/cli/src/commands/Ci/FallowMutation.task.ts
 ---
 
 # Fallow's catalog sample keeps its size and is split

@@ -158,31 +158,41 @@ describe("the name a mutation group's answers are saved under", () => {
 
   it.effect(
     "refuses a group that does not exist",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const refused = yield* Effect.exit(
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
+      const refused = yield* Effect.flip(
         inTree(base, fallowGroupStep("usage-9").pipe(Effect.provideService(Runner, keeping().runner)))
       )
-      assertTrue(Exit.isFailure(refused))
+      expect(refused.message).toContain("No mutation group is named usage-9")
     })
   )
 })
 
-const counts = { total: 10, killed: 5, timeout: 1, survived: 2, no_coverage: 2, pending: 0 }
+const counts = {
+  total: 10,
+  killed: 5,
+  timeout: 1,
+  survived: 2,
+  no_coverage: 2,
+  pending: 0,
+  flaky: 0,
+  runtime_error: 0,
+  pruned: 0
+}
 
 const reportOf = ({
   status,
   reasons = [],
-  pending = 0,
+  changed = {},
   unmatched = []
 }: {
   readonly status: string
   readonly reasons?: ReadonlyArray<string>
-  readonly pending?: number
+  readonly changed?: Partial<typeof counts>
   readonly unmatched?: ReadonlyArray<string>
 }) =>
   json({
     completion: { status, reasons },
-    summary: { counts: { ...counts, pending }, score: 0.7 },
+    summary: { counts: { ...counts, ...changed }, score: 0.7 },
     unmatched_paths: unmatched
   })
 
@@ -243,11 +253,22 @@ describe("a mutation group's run", () => {
   it.effect(
     "says a run whose time was up is unfinished, with how many edits wait",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const report = reportOf({ status: "partial", reasons: ["time-budget"], pending: 4 })
+      const report = reportOf({ status: "partial", reasons: ["time-budget"], changed: { killed: 1, pending: 4 } })
       const { passed, said } = yield* mutated({ report: O.some(report), code: 0 })
       assertTrue(passed)
       expect(said).toContain("usage-1: UNFINISHED (time-budget). 6 of its 10 edits have an answer")
       expect(said).toContain("4 wait for a later night")
+    })
+  )
+
+  it.effect(
+    "counts no answer for an edit two runs disagreed on, in a run Fallow finished",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const report = reportOf({ status: "complete", changed: { survived: 1, flaky: 1 } })
+      const { passed, said } = yield* mutated({ report: O.some(report), code: 0 })
+      assertTrue(passed)
+      expect(said).toContain("usage-1: complete. 9 of its 10 edits have an answer")
+      expect(said).toContain("1 undecided, since two runs disagreed")
     })
   )
 
@@ -270,7 +291,7 @@ describe("a mutation group's run", () => {
 
   it.effect(
     "stops a command that outlives its time and says the group is unfinished",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | number> {
       const started = yield* Deferred.make<void>()
       const { runner, summaries } = keeping()
       const stopped = inTree(
@@ -282,10 +303,10 @@ describe("a mutation group's run", () => {
             run: dual(
               (args) => P.isString(args[0]),
               (_: string, __: ReadonlyArray<string>) =>
-                started.pipe(Deferred.succeed(undefined), Effect.andThen(Effect.never))
+                Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never))
             )
           })
-          return yield* Effect.exit(
+          return yield* Effect.flip(
             fallowMutationStep({ id: "usage-1", report: "out.json" }).pipe(
               Effect.provideService(Repo, endless),
               Effect.provideService(Runner, runner)
@@ -298,7 +319,7 @@ describe("a mutation group's run", () => {
       yield* Effect.yieldNow
       yield* TestClock.adjust(mutationStop)
       const ended = yield* Fiber.join(fiber)
-      assertTrue(Exit.isFailure(ended))
+      expect(ended._tag).toBe("CheckFailed")
       expect(A.join(summaries, "")).toContain("usage-1: UNFINISHED. The command was stopped after 195 s")
     })
   )

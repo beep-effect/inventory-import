@@ -43,5 +43,6 @@ discoveries, because Fallow's copy handed its own on in the same way.
 | The slowest part of the slowest night | 270 | the same |
 
 A part that has to embed 100 functions takes about 36 seconds more, at the 60 minutes #2354 reports for 10,000. The first
-nights on Fallow 4 can meet that on every part, which puts the slowest part near or over 300. The job stops at ten
-minutes, so a slow part ends green and says how long it took.
+nights on Fallow 4 can meet that on every part, which puts the slowest part near or over 300. The scan
+stops at eight minutes and fails its part, with its vectors saved, so the night after it starts from them. A limit on the
+job alone would cancel the night instead, and the merge gate passes a cancelled night over.

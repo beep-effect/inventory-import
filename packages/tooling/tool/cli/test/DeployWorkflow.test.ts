@@ -15,7 +15,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
@@ -33,7 +33,7 @@ import { parse } from "yaml"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { recoveredLabel } from "../src/commands/Ci/Ci.rules.ts"
+import { nightRedLabel, recoveredLabel } from "../src/commands/Ci/Ci.rules.ts"
 import { fallowGroups } from "../src/commands/Ci/FallowGroups.data.ts"
 import { scanParts } from "../src/commands/Ci/SimilarCode.task.ts"
 import { TESTED_MAIN_STEP } from "../src/commands/Pr/PrMerge.rules.ts"
@@ -880,7 +880,8 @@ layer(here)("the deploy workflow", (it) => {
         S.Struct({
           name: S.optionalKey(S.String),
           run: S.optionalKey(S.String),
-          env: S.optionalKey(S.Record(S.String, S.String))
+          env: S.optionalKey(S.Record(S.String, S.String)),
+          "timeout-minutes": S.optionalKey(S.Int)
         })
       )
       const source = yield* text("fleet-ci.yml")
@@ -892,7 +893,12 @@ layer(here)("the deploy workflow", (it) => {
             "similar-code-night": S.Struct({
               name: S.String,
               if: S.String,
-              strategy: S.Struct({ "fail-fast": S.Boolean, matrix: S.Struct({ part: S.Array(S.Int) }) }),
+              "timeout-minutes": S.Int,
+              strategy: S.Struct({
+                "fail-fast": S.Boolean,
+                "max-parallel": S.Int,
+                matrix: S.Struct({ part: S.Array(S.Int) })
+              }),
               steps
             })
           })
@@ -900,7 +906,15 @@ layer(here)("the deploy workflow", (it) => {
       )(parse(source))
       const scan = jobs["similar-code-night"]
       const runs = A.flatMap(scan.steps, (step) => O.toArray(O.fromUndefinedOr(step.run)))
-      expect(scan.strategy).toEqual({ "fail-fast": false, matrix: { part: A.range(1, scanParts) } })
+      expect(scan.strategy).toEqual({
+        "fail-fast": false,
+        "max-parallel": 4,
+        matrix: { part: A.range(1, scanParts) }
+      })
+      // A step past its limit fails the job; a job past its own is cancelled, and the merge gate skips that night.
+      const limits = A.flatMap(scan.steps, (step) => O.toArray(O.fromUndefinedOr(step["timeout-minutes"])))
+      expect(limits).toHaveLength(2)
+      expect(Num.sumAll(limits)).toBeLessThan(scan["timeout-minutes"])
       expect(scan.name).toBe(`Fallow similar code, part \${{ matrix.part }} of ${scanParts}`)
       expect(runs).toContain('bun run beep ci similar-code-full --part ${{ matrix.part }} "$RUNNER_TEMP/similar-code"')
       expect(runs).toContain('bun run beep ci similar-code "$RUNNER_TEMP/similar-code"')
@@ -924,7 +938,7 @@ layer(here)("the deploy workflow", (it) => {
       )
       const said = (last: string) =>
         recoveredLabel({ workflow: "CI", results: A.join([...A.map(A.drop(waited, 1), () => "success"), last], ",") })
-      expect(O.isSome(said("success"))).toBe(true)
+      assertSome(said("success"), nightRedLabel)
       assertNone(said("failure"))
     })
   )

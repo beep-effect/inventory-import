@@ -524,7 +524,8 @@ describe("ci similar-code", () => {
   ])(
     "$name",
     Effect.fnUntraced(function* ({ strict, plain, required, passed }): Effect.fn.Return<void, RepoError | CheckFailed> {
-      expect(yield* reviewedOnce({ strict, plain })).toEqual({ required, passed })
+      const ended = yield* reviewedOnce({ strict, plain })
+      expect(ended).toEqual({ required, passed })
     })
   )
 
