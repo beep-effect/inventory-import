@@ -25,9 +25,10 @@ that you (orchestrator) in this project is continuously merging PRs".
 the rest:
 
 - An owner may still merge its own pull request first.
-- A pull request is ready when it is not a draft, has no `hold` label, no conflict and no unresolved review thread,
-  every check on its current head has ended with none red, and it changes no file that a decision or a goal's plan has
-  frozen.
+- A pull request is ready when its branch is in this repository and not in a fork, it is not a draft, it has no `hold`
+  label, no conflict and no unresolved review thread, every check on its current head has ended with none red, and it
+  changes no file that a decision or a goal's plan has frozen.
+- A pull request from a fork is never merged as standing work. The holder reads it whole and asks Benjamin.
 - A wait is written on the pull request, as a draft or as the `hold` label with a comment that says why and what ends
   it.
 

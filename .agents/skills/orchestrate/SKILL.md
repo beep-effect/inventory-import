@@ -97,11 +97,14 @@ wake: the sweep, a pull request's watch, a child's hand-back, an owner's message
    A check that ends or a conflict then wakes this thread at once, and nothing waits for the next sweep. T3 keeps the
    watch across pushes. Where T3's tools are missing, the sweep is the wake.
 2. A pull request is ready when all of these hold:
+   - Its branch is in this repository, not in a fork.
    - It is not a draft and has no `hold` label.
    - It has no conflict and no unresolved review thread.
    - Every check on its current head has ended and none is red. Read the whole rollup, since T3's notice of the
      required checks comes first. A cancelled run that a newer run of the same workflow replaced does not count.
    - It changes no file that a decision or a goal's plan has frozen.
+
+   A pull request from a fork is never merged as standing work. The holder reads it whole and asks Benjamin.
 3. Merge each ready one the same turn, in the background: `bun run beep pr merge <n> --wait --head <sha>`, with the
    head you read. Do not wait for the owner to ask. Do not wait for one merge before starting the next: `main`'s merge
    queue tests each head merged with the ones ahead of it. When order matters, start the later one after the earlier
