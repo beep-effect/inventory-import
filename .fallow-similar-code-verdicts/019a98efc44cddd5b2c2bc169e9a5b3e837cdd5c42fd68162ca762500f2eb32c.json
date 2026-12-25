@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:019a98efc44cddd5b2c2bc169e9a5b3e837cdd5c42fd68162ca762500f2eb32c",
+  "review_key": "similar-code:review:v1:1ea4f8f8b30c979547bec5fe7895ab518d66e55bf3142bffeddc7337b49bcdf0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "mutantOf makes a mutant from a randomly drawn weight, with its proof, story and seconds following from it, for the property of how parts are dealt. mutant makes one from the text it changes in the example aggregate, which the judged runs then edit."
+}

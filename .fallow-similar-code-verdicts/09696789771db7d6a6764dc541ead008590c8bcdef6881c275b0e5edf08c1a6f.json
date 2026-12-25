@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09696789771db7d6a6764dc541ead008590c8bcdef6881c275b0e5edf08c1a6f",
+  "review_key": "similar-code:review:v1:31d139167eedea2a48bd777acc47d5934a481fafcfee320590446b3d11110c38",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holding writes a mutants file with the mutants it is given beside the one story file, for any test. withTill adds a second story file to the tree and one sampled mutant recorded as held by the stories told, which is what the tests of a wrong record need."
+}
