@@ -558,14 +558,22 @@ describe("which thread another one goes on from", () => {
 
   it("follows no name where a message that a later part may have sent shows that it is wrong", () => {
     const one = session({ name: "one", says: "Go", tells: [{ words: task, at: 600 }] })
-    const two = session({ name: "two", says: "Go on", tells: [{ words: other, at: 2000 }] })
+    const page = "Read the page of the handbook on the menu"
+    const tells = [
+      { words: other, at: 2000 },
+      { words: page, at: 3000 }
+    ]
+    const two = session({ name: "two", says: "Go on", tells })
     const later = session({ name: "later", says: handedOver, at: 2050, tells: [{ words: other, at: 2100 }] })
     const taught = session({ name: "taught", says: `${sentBy("t:1")} ${task}`, at: 605 })
     const last = session({ name: "last", says: `${sentBy("t:1")} ${other}`, at: 2101 })
-    deepStrictEqual(A.drop(linked(one, two, later, taught, last), 2), [
+    // The later part can have sent the last one, so the name of the second thread is still its own.
+    const own = session({ name: "own", says: `${sentBy("t:2")} ${page}`, at: 3001 })
+    deepStrictEqual(A.drop(linked(one, two, later, taught, last, own), 2), [
       ["later", [], [], ["HalfMissing"]],
       ["taught", [], [], ["StarterUnknown"]],
-      ["last", [], [], ["StarterUnknown"]]
+      ["last", [], [], ["StarterUnknown"]],
+      ["own", [], ["two"], []]
     ])
   })
 

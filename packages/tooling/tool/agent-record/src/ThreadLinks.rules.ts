@@ -306,7 +306,9 @@ const namedThreads = (input: {
         name,
         thread,
         isTaught: O.isSome(learnt),
-        claimed: HashSet.fromIterable(A.getSomes([thread, learnt, ...A.map(senders, sole)]))
+        claimed: HashSet.fromIterable(
+          A.getSomes([thread, learnt, ...A.map(started, ({ one }) => sole(one.candidates))])
+        )
       }))
     })
   )
