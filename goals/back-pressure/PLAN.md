@@ -47,6 +47,13 @@ Until week B ends no pull request may change the 13 files behind the hook's vers
 a new version, and the weeks would have to start again. No check refuses such a change, so whoever merges a pull request
 compares its files with that list first.
 
+**Long shell commands in Claude Code are covered less since 2026-12-25T04:18Z.** Claude Code on DankStation now moves a
+command to the background after 60 seconds, where it used to wait for the command's own limit (two minutes unless set
+otherwise, ten at most). The workstation's shell hook compares the files at that moment and then drops its mark, so a
+file the command changes later is neither recorded nor judged. Both weeks run under this setting, so they compare with
+each other. Set against an earlier week, fewer edits recorded from shell commands may come from this alone. After week B,
+let the hook keep its mark when the tool's response names a background task, and compare again on a later event.
+
 For step 3, [two live sessions](history/2026-12-21-step-3-live-sessions.md) received type
 errors from one temporary server. Benjamin chose a permanent ceiling of 2 GiB on DankStation.
 Per [Benjamin's 2026-12-15 split-tracks ruling](../../explorations/check-selection/decisions/2026-12-15-split-dec-17-back-pressure-and-dec-22-ci-verdict.md),
