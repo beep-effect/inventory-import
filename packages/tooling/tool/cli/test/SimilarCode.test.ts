@@ -565,28 +565,37 @@ describe("ci similar-code", () => {
   )
 
   it.effect(
-    "asks fallow for the last files, then for as many before them as it left out and one discovery's more",
+    "asks fallow for the last files, then for as many before them as it left out and a slice's more",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const listed = A.makeBy(vectorFiles * 5, (index) => `src/${index}.ts`)
-      const { asked, fallow } = fallowOver({ changed: [], listed, unread: 1, isCapped: () => true })
+      const listed = A.makeBy(vectorFiles * 3, (index) => `src/${index}.ts`)
+      const { asked, fallow } = fallowOver({
+        changed: [],
+        listed,
+        unread: vectorFiles + 1,
+        isCapped: (files) => files.length > sliceFiles
+      })
       const kept = yield* inTree({}, similarCodeVectorsStep("out").pipe(Effect.provideServiceEffect(Repo, fallow())))
-      expect(kept).toEqual(["out/vectors-0.json", "out/vectors-1.json", "out/vectors-2.json"])
-      const before = A.takeRight(A.dropRight(listed, vectorFiles), vectorFiles + 1)
+      expect(kept).toEqual(["out/slice-000.json", "out/vectors-0.json", "out/vectors-1.json"])
+      const before = A.takeRight(A.dropRight(listed, sliceFiles), vectorFiles + 1 + sliceFiles)
       expect(asked).toEqual([
-        sliceDiscovery({ files: A.takeRight(listed, vectorFiles), file: "out/vectors-0.json" }),
-        sliceDiscovery({ files: A.take(before, vectorFiles), file: "out/vectors-1.json" }),
-        sliceDiscovery({ files: A.takeRight(before, 1), file: "out/vectors-2.json" })
+        sliceDiscovery({ files: A.takeRight(listed, sliceFiles), file: "out/slice-000.json" }),
+        sliceDiscovery({ files: A.take(before, vectorFiles), file: "out/vectors-0.json" }),
+        sliceDiscovery({ files: A.takeRight(before, 1 + sliceFiles), file: "out/vectors-1.json" })
       ])
     })
   )
 
   it.effect(
-    "asks fallow once for vectors when it read every file",
+    "halves the first discovery until it stays under the comparison limit, and asks no more when every file is read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
-      const { asked, fallow } = fallowOver({ changed: [], listed: ["a.ts", "b.ts"], isCapped: () => false })
+      const { asked, fallow } = fallowOver({
+        changed: [],
+        listed: ["a.ts", "b.ts"],
+        isCapped: (files) => files.length > 1
+      })
       const kept = yield* inTree({}, similarCodeVectorsStep("out").pipe(Effect.provideServiceEffect(Repo, fallow())))
-      expect(kept).toEqual(["out/vectors-0.json"])
-      expect(asked).toEqual([sliceDiscovery({ files: ["a.ts", "b.ts"], file: "out/vectors-0.json" })])
+      expect(kept).toEqual(["out/slice-000a.json", "out/slice-000b.json"])
+      expect(asked).toHaveLength(3)
     })
   )
 

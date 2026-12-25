@@ -21,8 +21,8 @@
  *   run again while its run limit left functions without a vector, and in halves when it reached the comparison limit.
  * - `ci similar-code-full [--part <n>] <dir>` (ci.yml, `similar-code-night`): fallow's similar-code discovery of the
  *   whole repository, or of one part of it, in slices of source files, so no run reaches fallow's comparison limit.
- * - `ci similar-code-vectors <dir>` (fallow.yml, `similar-code-vectors`): the vectors of the functions a scan of a change
- *   leaves out at fallow's limit of functions.
+ * - `ci similar-code-vectors <dir>` (fallow.yml, `similar-code-vectors`): the vectors of every function, for main to
+ *   save.
  * - `ci similar-code <candidates>...` (ci.yml, `similar-code-review` and `similar-code-night`): complete similar-code
  *   discoveries, each of their candidates with a verdict.
  * - `ci fallow-group <id>` (fallow.yml, `mutation`): a mutation group's folder and the name its saved answers go by.
@@ -400,14 +400,14 @@ export const ciSimilarCodeVectorsCommand = Command.make(
   ({ dir }) => similarCodeVectorsStep(dir)
 ).pipe(
   Command.withShortDescription(
-    "fallow's vectors of the functions a scan of a change leaves out at fallow's limit of 10,000 functions a run"
+    "fallow's vectors of every function of the repository, past its limit of 10,000 functions a run too"
   ),
   Command.withDescription(
-    "`fallow.yml`, job `similar-code-vectors`, after `ci similar-code-scan`: runs `fallow similar-code --file <each of 240 files>` over the last tracked source files in git's order, into <dir>/vectors-N.json, which nothing reviews. fallow reads at most 10,000 functions a run, those of the files it is asked about first and then the rest in path order, so a scan of a change gives the functions of the last files no vector. The first run begins with the last 240 files and says how many files it did not read. The others begin with that many before them and 240 more, few enough at once that each function is compared and gets its vector. Main saves the vectors of all, so the night's scan of the whole repository makes none again. Run again while functions lack a vector, as `similar-code-scan` is."
+    "`fallow.yml`, job `similar-code-vectors`, on every push to main: runs of `fallow similar-code --file` over tracked source files, into <dir>, which nothing reviews. fallow reads at most 10,000 functions a run, those of the files it is asked about first and then the rest in path order. The first run asks about the last 48 files, in halves when it reaches the comparison limit, so every function it reads gets a vector, and it says how many files it did not read. The others ask about that many files before them and 48 more, 160 at once, few enough that each function is compared and gets its vector. Main saves the vectors, so neither a pull request's scan nor the night's scan of the whole repository makes them again. A run is made again while functions lack a vector, as `similar-code-scan` is."
   ),
   example({
-    words: '"$RUNNER_TEMP/similar-code-later"',
-    does: "Leaves the vectors of the later half's functions in fallow's cache"
+    words: '"$RUNNER_TEMP/similar-code"',
+    does: "Leaves the vectors of every function in fallow's cache"
   })
 )
 

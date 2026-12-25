@@ -1048,29 +1048,34 @@ export const similarCodeScanStep = Effect.fn("Ci.similarCodeScan")(function* (in
 })
 
 /**
- * How many source files one discovery made for its vectors begins with. A discovery that reaches fallow's 1,000,000
- * comparisons makes vectors for the functions it compared, no more than 1,414 of the ones it was asked about. The
- * densest 480 files hold a few more than that, so half as many are asked about at once.
+ * How many source files one discovery made for its vectors begins with.
+ *
+ * **Details**
+ *
+ * A discovery that reaches fallow's 1,000,000 comparisons makes vectors only for the functions it compared, and so for
+ * no more than 1,414 of those it was asked about. The repository's densest 240 files hold 1,311. When any 160 files
+ * come near 1,414, ask about fewer at once.
  *
  * @category constants
  */
-export const vectorFiles = 240
+export const vectorFiles = 160
 
 /**
- * `ci similar-code-vectors <dir>`: discoveries that begin with the source files fallow leaves out of a scan, for the
- * vectors they leave in its cache. Answers their files, which nothing reviews.
+ * `ci similar-code-vectors <dir>`: discoveries made for the vectors they leave in fallow's cache, which between them
+ * hold every function of the repository. Answers their files, which nothing reviews.
  *
  * **When to use**
  *
- * Use after `ci similar-code-scan` where main saves its vectors, so a scan of the whole repository finds each
- * function's.
+ * Use where main saves its vectors, so neither a scan of a change nor the night's scan of the whole repository makes
+ * them again.
  *
  * **Details**
  *
  * fallow reads at most 10,000 functions a run: those of the files it is asked about first, then the rest in path
- * order. A scan of a change therefore leaves out the last files in path order. The first discovery here begins with
- * the very last ones and says how many files it did not read, and the others begin with those before them, that many
- * and one discovery's more, for a file fallow and git order differently.
+ * order. The first discovery asks about the last few files, few enough to stay under the comparison limit, or its
+ * halves do. It therefore makes a vector for every function it reads, and it says how many files it did not read.
+ * The others ask about those, the ones before the first discovery's in path order, and a slice's more, for a file
+ * fallow and git order differently.
  *
  * @category programs
  */
@@ -1079,23 +1084,23 @@ export const similarCodeVectorsStep = Effect.fn("Ci.similarCodeVectors")(functio
 ): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
   const files = yield* gitListed(sourcePathspecs)
-  const first = `${dir}/vectors-0.json`
-  yield* scanFrom({
-    args: sliceDiscovery({ files: A.takeRight(files, vectorFiles), file: first }),
-    file: first,
-    attempt: 1
-  })
-  const unread = unreadFiles(yield* repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, first)))
-  const before = unread === 0 ? [] : A.takeRight(A.dropRight(files, vectorFiles), unread + vectorFiles)
+  const first = yield* scanSlice({ dir, name: "slice-000", files: A.takeRight(files, sliceFiles) })
+  const read = yield* Effect.forEach(
+    first,
+    (file) => repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, file)).pipe(Effect.map(unreadFiles)),
+    { concurrency: 1 }
+  )
+  const unread = A.reduce(read, 0, (most, count) => Math.max(most, count))
+  const before = unread === 0 ? [] : A.takeRight(A.dropRight(files, sliceFiles), unread + sliceFiles)
   const others = yield* Effect.forEach(
     A.chunksOf(before, vectorFiles),
     (asked, index) => {
-      const file = `${dir}/vectors-${index + 1}.json`
+      const file = `${dir}/vectors-${index}.json`
       return scanFrom({ args: sliceDiscovery({ files: asked, file }), file, attempt: 1 }).pipe(Effect.as(file))
     },
     { concurrency: 1 }
   )
-  return [first, ...others]
+  return [...first, ...others]
 })
 
 /**
