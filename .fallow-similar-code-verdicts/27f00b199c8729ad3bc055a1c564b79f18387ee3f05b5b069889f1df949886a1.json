@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:27f00b199c8729ad3bc055a1c564b79f18387ee3f05b5b069889f1df949886a1",
+  "review_key": "similar-code:review:v1:c33da5178e00464b7b8e8b27c0e250722581e493c3d96171f074ce07c189158e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Each lays out the fixture package its own test needs. packageOf writes a package's scripts, a tsconfig its caller chooses and a source with an example's fence, since the pass it tests reads all three. written has neither a tsconfig nor an example, only the one schema the Encoded law reads."
+}

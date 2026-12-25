@@ -434,6 +434,24 @@ interface ModelTarget {
   readonly output: string
 }
 
+/** What `--published` reads: the published modules of every package, so no option may name one or ask for inputs. */
+const publishedTarget = ({
+  options,
+  all
+}: {
+  readonly options: ModelOptions
+  readonly all: ReadonlyArray<DocPackage>
+}): Effect.Effect<ModelTarget, RepoError> =>
+  O.isSome(options.package) || options.inputsOnly === true || options.usePreparedInputs === true
+    ? Effect.fail(
+        RepoError.make({
+          path: siteModel,
+          message:
+            "--published reads every package's published modules, so it is run without package or prepared-input options"
+        })
+      )
+    : Effect.succeed({ local: false, one: O.none(), chosen: publishedOf(all), output: siteModel })
+
 /** The package `--package` names, by folder or name, `.` for the one the command runs in; every package without it. */
 const targetOf = Effect.fnUntraced(function* ({
   options,
@@ -442,16 +460,7 @@ const targetOf = Effect.fnUntraced(function* ({
   readonly options: ModelOptions
   readonly all: ReadonlyArray<DocPackage>
 }): Effect.fn.Return<ModelTarget, RepoError, Repo> {
-  if (options.published === true) {
-    if (O.isSome(options.package) || options.inputsOnly === true || options.usePreparedInputs === true) {
-      return yield* RepoError.make({
-        path: siteModel,
-        message:
-          "--published reads every package's published modules, so it is run without package or prepared-input options"
-      })
-    }
-    return { local: false, one: O.none(), chosen: publishedOf(all), output: siteModel }
-  }
+  if (options.published === true) return yield* publishedTarget({ options, all })
   const repo = yield* Repo
   const asked = O.map(options.package, (written) => Str.replace(/\/+$/, "")(Str.replace(/^\.\//, "")(written)))
   const local = O.contains(asked, ".")
