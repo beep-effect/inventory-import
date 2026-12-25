@@ -78,7 +78,10 @@ import type { ImportResultStore } from "./Draft/ImportResultStore.port.ts"
 import { ImportReview, ImportReviewLive } from "./Draft/ImportReview.query.ts"
 import { MyStepUnder, MyStepUnderLive } from "./Draft/MyStepUnder.query.ts"
 import { MySteps, MyStepsLive } from "./Draft/MySteps.query.ts"
+import { ForgetGroup } from "./Group/ForgetGroup.rewrite.ts"
 import { Group } from "./Group/Group.aggregate.ts"
+import { CatalogRecords } from "./Import/CatalogRecords.view.ts"
+import { ForgetImport } from "./Import/ForgetImport.rewrite.ts"
 import { Import } from "./Import/Import.aggregate.ts"
 import { ImportChanges, ImportChangesLive } from "./Import/ImportChanges.query.ts"
 import { ImportHistory, ImportHistoryLive } from "./Import/ImportHistory.stream.ts"
@@ -96,6 +99,7 @@ import type { TeamChannel } from "./Import/TeamChannel.external.ts"
 import type { TeamChannelSetting } from "./Import/TeamChannelSetting.port.ts"
 import { TellTheChannel, TellTheChannelLive } from "./Import/TellTheChannel.policy.ts"
 import { CreateItems, CreateItemsLive } from "./Item/CreateItems.saga.ts"
+import { ForgetItem } from "./Item/ForgetItem.rewrite.ts"
 import type { HeldItems } from "./Item/HeldItems.port.ts"
 import { Item } from "./Item/Item.aggregate.ts"
 import { ItemFacets, ItemFacetsLive } from "./Item/ItemFacets.query.ts"
@@ -111,6 +115,7 @@ import { Deciding } from "./Review/Deciding.decision.ts"
 import { DecidingGroup } from "./Review/DecidingGroup.decision.ts"
 import { Undoing } from "./Review/Undoing.decision.ts"
 import { UndoingGroup } from "./Review/UndoingGroup.decision.ts"
+import { ForgetRow } from "./Row/ForgetRow.rewrite.ts"
 import { Row } from "./Row/Row.aggregate.ts"
 import { Staging } from "./Staging/Staging.decision.ts"
 import type { Decider } from "./Suggestion/Decider.external.ts"
@@ -121,6 +126,7 @@ import type { SuggesterStatus } from "./Suggestion/SuggesterStatus.external.ts"
 import { SuggestionDeadline, SuggestionDeadlineLive } from "./Suggestion/SuggestionDeadline.policy.ts"
 import { SuggestionPass, SuggestionPassLive } from "./Suggestion/SuggestionPass.saga.ts"
 import type { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
+import { ForgetUpload } from "./Upload/ForgetUpload.rewrite.ts"
 import { Upload } from "./Upload/Upload.aggregate.ts"
 import { UploadDeadline, UploadDeadlineLive } from "./Upload/UploadDeadline.policy.ts"
 import { UploadPieces, UploadPiecesLive } from "./Upload/UploadPieces.projection.ts"
@@ -146,7 +152,8 @@ export class Catalog extends Domain.Model(
   {
     aggregates: [Import, Row, Group, Item, Upload],
     decisions: [Staging, Deciding, Undoing, DecidingGroup, UndoingGroup],
-    views: [ImportStatus, ImportNoticeRecipient, ItemsSettled],
+    rewrites: [ForgetRow, ForgetGroup, ForgetItem, ForgetImport, ForgetUpload],
+    views: [CatalogRecords, ImportStatus, ImportNoticeRecipient, ItemsSettled],
     streams: [ImportActs, ImportHistory],
     projections: [ItemRows, DraftRows, ImportBatches, UploadPieces, ImportHistoryWriter],
     sagas: [CreateItems, TakeBackItems, SuggestionPass],

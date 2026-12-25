@@ -1,7 +1,6 @@
 /**
- * Tenancy held by SQL itself, under the application's checks: every table of customer data has organizationId, its
- * indexes start with it, and it names its parent by (organizationId, id), so a row of one organization that points at
- * another organization's member, import, confirm or item is refused by the database, whatever a handler forgot.
+ * Each customer table has organizationId and leads tenant lookups with it. Composite foreign keys
+ * prevent a row from pointing at another organization's member, import, confirm or item.
  * Checked against the real migration with statements written by hand, the way a bug in a service would write them.
  * A new table joins the first test by itself: it reads the schema, not a list.
  *
@@ -44,6 +43,7 @@ const notTenantData = [
   // Passkeys belong to accounts. An invitation predates the workspace it founds.
   "passkey",
   "demoInvitation",
+  "demoReturn", // The account can sign in after its workspace is gone.
   "verification",
   "invitation",
   "rateLimit",
@@ -61,8 +61,7 @@ const notTenantData = [
   "deviceCode",
   "subscription"
 ]
-// The one index of a tenant table that does not start with organizationId: Better Auth finds a person's memberships
-// before any organization is known.
+// Better Auth looks up memberships and role names across organizations.
 const crossTenantIndexes = ["member_userId_idx", "member_userId_createdAt_idx", "organizationRole_role_idx"]
 
 /** The tables whose own primary key on `id` alone is Better Auth's. */
@@ -72,9 +71,12 @@ const pluginKeyed = ["member", "team", "organizationRole"]
 const isPluginKey = ({ table, index }: { readonly table: string; readonly index: string }) =>
   A.contains(pluginKeyed, table) && Str.startsWith(`sqlite_autoindex_${table}_1`)(index)
 
+// The ownership constraint leads with the aggregate. Tenant lookups lead with the tenant.
+const leadingColumn = (name: string) => (name === "organizationRecord_instance_uidx" ? "aggregate" : "organizationId")
+
 layer(TestDatabase)("tenancy in the database", (it) => {
   it.effect(
-    "every table of customer data has organizationId, and every index on one starts with it",
+    "every table of customer data has organizationId, and tenant lookups lead with it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SqlError.SqlError, D1Client.D1Client> {
       const sql = yield* D1Client.D1Client
       const tables = yield* SqlSchema.findAll({
@@ -115,11 +117,19 @@ layer(TestDatabase)("tenancy in the database", (it) => {
         "knowledgeProposalRow",
         "knowledgeRow",
         "member",
+        "organizationDeparture", // The claim closes one organization.
+        "organizationRecord", // A model address belongs to one organization.
         "organizationRole",
+        "organizationWriter", // A writer holds admission for one organization.
         "projectionMarker",
         "team",
         "teamChannel"
       ])
+      // A second organization must never be able to claim an existing model address.
+      const ownership = yield* sql`SELECT name FROM pragma_index_info('organizationRecord_instance_uidx')
+        WHERE EXISTS (SELECT 1 FROM pragma_index_list('organizationRecord')
+          WHERE name = 'organizationRecord_instance_uidx' AND "unique" = 1 AND partial = 0) ORDER BY seqno`
+      expect(ownership).toEqual([{ name: "aggregate" }, { name: "instance" }])
       for (const table of tenant) {
         const columns = yield* SqlSchema.findAll({
           Request: S.String,
@@ -139,10 +149,9 @@ layer(TestDatabase)("tenancy in the database", (it) => {
             Result: S.Struct({ name: S.NullOr(S.String) }),
             execute: (name) => sql`SELECT name FROM pragma_index_info(${name}) WHERE seqno = 0`
           })(index.name)
-          // A table's own primary key on `id` alone (member) is the plugin's; every other key starts with the tenant.
           const leads = A.map(first, (column) => column.name)
           if (isPluginKey({ table: table.name, index: index.name })) continue
-          expect([table.name, index.name, leads]).toEqual([table.name, index.name, ["organizationId"]])
+          expect([table.name, index.name, leads]).toEqual([table.name, index.name, [leadingColumn(index.name)]])
         }
       }
     })

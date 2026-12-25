@@ -338,6 +338,8 @@ const demoSite = Effect.gen(function* () {
         Effect.sync(() => {
           requested.push(Redacted.value(email))
         }),
+      redeemAccount: () => Effect.succeedNone,
+      withWorkspace: ({ run }) => run,
       redeem: (ticket) =>
         Effect.suspend(() => {
           if (Redacted.value(ticket) !== proof || MutableRef.get(spent)) return Effect.fail(DemoEntryRefused.make({}))

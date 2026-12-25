@@ -16,13 +16,13 @@ import type { OrganizationId } from "@inventory/kernel/Ids"
 import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 import { Revision } from "@inventory/knowledge-contract/values/Revision.value"
+import { ForgetWorkItem } from "@inventory/knowledge-domain/WorkItem/ForgetWorkItem.rewrite"
 import { reviewOf } from "@inventory/knowledge-domain/WorkItem/Ruling.rules"
 import { WorkItem } from "@inventory/knowledge-domain/WorkItem/WorkItem.aggregate"
 import * as Submitted from "@inventory/knowledge-domain/WorkItem/events/ProposalSubmitted.event"
 import { Proposal } from "@inventory/knowledge-domain/WorkItem/values/Proposal.value"
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
 
-import { ForgetWorkItem } from "../src/WorkItem/ForgetWorkItem.rewrite.ts"
 import { currentDigest, evidence, identity, item, organizationId } from "./commandStory.ts"
 
 class KnowledgeDeparture extends Domain.Model("KnowledgeDeparture", {

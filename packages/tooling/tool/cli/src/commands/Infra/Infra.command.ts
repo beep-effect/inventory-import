@@ -5,7 +5,8 @@
  * **Details**
  *
  * `infra setup` prepares the first deploy from an interactive workstation terminal. Its 1Password calls use the
- * PATH shim. `--dry-run` prints the steps without invoking tools.
+ * PATH shim. `--dry-run` prints the steps without invoking tools. While deployments are paused it refuses any
+ * other run.
  *
  * `infra export --stage <name>`: a dump of a stage's database on the workstation. Production export requires
  * approval from the repository owner.
@@ -33,6 +34,7 @@ import { runTool } from "../../Tool.task.ts"
 import { tools } from "../../Tools.data.ts"
 import type { DumpStopped } from "./DatabaseDump.task.ts"
 import { databaseDump } from "./DatabaseDump.task.ts"
+import { stop } from "./InfraSetup.rules.ts"
 import type { SetupStopped } from "./InfraSetup.schema.ts"
 import { setupOptions } from "./InfraSetup.schema.ts"
 import type { SetupSize } from "./InfraSetup.task.ts"
@@ -96,6 +98,9 @@ const flags = {
 const saidAndFailed = (stopped: { readonly message: string }): Effect.Effect<never, CheckFailed> =>
   Console.error(stopped.message).pipe(Effect.andThen(Effect.fail(CheckFailed.make({}))))
 
+/** What a run of the setup is told while deployments are paused. */
+const setupPaused = `This repository makes no deployments until Benjamin says otherwise (decisions/2026-12-24-no-deployments-until-further-notice.md), so nothing was started. \`--dry-run\` prints the steps.`
+
 /**
  * `infra setup`.
  *
@@ -106,6 +111,7 @@ export const infraSetupCommand = Command.make(
   flags,
   Effect.fnUntraced(
     function* (args): Effect.fn.Return<void, RepoError | SetupStopped | Config.ConfigError, Workstation | Repo> {
+      if (!args.dryRun) return yield* stop(setupPaused)
       const user = yield* Config.String("USER").pipe(Config.withDefault(""))
       const sizes: ReadonlyArray<SetupSize> = [
         ...(args.testStage ? ["test-stage" as const] : []),
@@ -132,10 +138,10 @@ export const infraSetupCommand = Command.make(
   )
 ).pipe(
   Command.withShortDescription(
-    "Set up deployment from a workstation terminal using the 1Password op shim, Cloudflare accounts and Alchemy profiles."
+    "Paused with every deployment: only `--dry-run` runs. Set up deployment from a workstation terminal using the 1Password op shim, Cloudflare accounts and Alchemy profiles."
   ),
   Command.withDescription(
-    "Set up deployment from a workstation terminal outside CI. The PATH `op` shim finds or creates the 1Password item and setup writes its reference. Setup checks Cloudflare accounts and Alchemy profiles, bootstraps the state store, then shows the plan for confirmation. `--test-stage` deploys a test stage, `--staging` sets up the GitHub environments, and `--production` deploys production with Benjamin’s approval. `--dry-run` prints the steps without running them (`goals/infra/PLAN.md`)."
+    "Paused: this repository makes no deployments until further notice, so only `--dry-run` runs. Set up deployment from a workstation terminal outside CI. The PATH `op` shim finds or creates the 1Password item and setup writes its reference. Setup checks Cloudflare accounts and Alchemy profiles, bootstraps the state store, then shows the plan for confirmation. `--test-stage` deploys a test stage, `--staging` sets up the GitHub environments, and `--production` deploys production with Benjamin’s approval. `--dry-run` prints the steps without running them (`goals/infra/PLAN.md`)."
   ),
   example({ words: "--dry-run", does: "Prints the setup's steps and the commands it would start, and starts nothing" })
 )

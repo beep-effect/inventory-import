@@ -46,7 +46,7 @@ import { Import } from "../Import/Import.aggregate.ts"
 import * as EndSuggestionPass from "../Import/commands/EndSuggestionPass.command.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
-import { NotReady } from "../internal/stepRetry.ts"
+import { NotReady, retriedStep } from "../internal/stepRetry.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import { Decider } from "./Decider.external.ts"
@@ -311,8 +311,11 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
         Effect.flatMap(kept),
         Effect.orElseSucceed(() => PassOutcome.cases.Failed.make({}))
       )
-      yield* Activity.make({
+      yield* retriedStep({
         name: "SuggestionPass.ended",
+        success: S.Void,
+        schedule: passSchedule,
+        why: "the pass could not record its outcome on the import",
         execute: PassOutcomeText.encodeEffect(outcome).pipe(
           ownValue("SuggestionPass.ended: the pass's outcome did not encode"),
           Effect.flatMap((text) =>
@@ -321,7 +324,8 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
             })
           ),
           actingAs(actor),
-          stepDefect({ step: "SuggestionPass.ended", why: "the import refused the end of its own pass" })
+          stepDefect({ step: "SuggestionPass.ended", why: "the import refused the end of its own pass" }),
+          Effect.asVoid
         )
       })
       return { outcome }

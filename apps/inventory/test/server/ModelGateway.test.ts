@@ -216,6 +216,37 @@ const siteClient = (site: TestFetch["Service"]) =>
     )
   )
 
+it.effect(
+  "the history address carries the session and hash to the private model route and refuses a cross-site read",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const seen = MutableRef.make<ReadonlyArray<Seen>>([])
+    const calls = MutableRef.make<ReadonlyArray<string>>([])
+    const binding = answeredBy(
+      Effect.gen(function* () {
+        const { headers, url } = yield* HttpServerRequest.HttpServerRequest
+        MutableRef.update(calls, A.append(url))
+        expect(Headers.get(headers, "cookie")).toEqual(O.some(anasCookie))
+        expect(Headers.get(headers, "authorization")).toEqual(O.none())
+        expect(Headers.get(headers, "x-acting-as")).toEqual(O.none())
+        return HttpServerResponse.empty({ status: 204 })
+      })
+    )
+    const models = Models.overBinding(binding)
+    const context = yield* Layer.build(
+      TestFetch.layer(ModelRoute.pipe(Layer.provide(Layer.mergeAll(models, lookupSeeing(seen), noFounders))))
+    )
+    const site = Context.get(context, TestFetch)
+    const query = "?commit=0123456789012345678901234567890123456789"
+    const address = testOrigin + modelRoutePrefix + "/catalog/history" + query
+    const headers = { ...sameOrigin, cookie: anasCookie, authorization: "Bearer operator", "x-acting-as": "ignored" }
+    const own = yield* site.handle(new Request(address, { headers }))
+    expect(own.status).toBe(204)
+    const other = yield* site.handle(new Request(address, { headers: { ...headers, "sec-fetch-site": "cross-site" } }))
+    expect(other.status).toBe(403)
+    expect(MutableRef.get(calls)).toEqual(["/catalog/server/history" + query])
+  }, Effect.scoped)
+)
+
 describe("Access through the site's model gateway", () => {
   it.effect.each([{ mode: "Binding" }, { mode: "InProcess" }] as const)(
     "serves only the member API with the page's session over $mode",

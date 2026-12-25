@@ -228,11 +228,13 @@ export const ImportBatchesLive = ImportBatches.toLayer(
           )
       })
     }, storageInBackground)
-    return Effect.fn("ImportBatches.write")(function* (
+    const write = Effect.fn("ImportBatches.write")(function* (
       batch: ReadonlyArray<ImportBatchesInput>
     ): Effect.fn.Return<void> {
       yield* Effect.forEach(batch, writeOne, { concurrency: 1, discard: true })
     })
+    // Organization departure sweeps the rows and markers together after every model has settled.
+    return { write, rewrite: () => Effect.void }
   }),
   { batch: { size: 1 }, version: 1 }
 )

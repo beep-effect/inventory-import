@@ -127,6 +127,11 @@ receipt before offering the food sample. An existing upload, another workspace o
 offer. The reviewer still confirms the three items. Later visits use the passkey or **Email me a sign-in link**.
 The account and saved items survive the end of a Purchasing exercise.
 
+Deleting the review workspace is different. The invitation and every outstanding link expire with
+the workspace. **Email me a sign-in link** still sends a fresh link to the same approved address
+for the verified account. It signs the reviewer in with no organization selected. It cannot recreate
+the workspace or start a sample import. The operator cannot reissue the invitation to that account.
+
 ### Enabling a review site
 
 The D1 website needs its own HTTPS `BETTER_AUTH_URL`, a private model binding, a verified operator named in
@@ -166,13 +171,13 @@ the invitation to an existing catalog.
 | --- | --- | --- |
 | `issue` | `email` | Sends one seven-day invitation to an approved unused address. Reissuing replaces the previous unclaimed proof. |
 | `revoke` | `email` | Cancels an unclaimed invitation. A claimed account remains in place. |
-| `redeem` | `ticket` | Opens that grant's workspace once. A retry with a fresh email reuses the same founding decision. |
+| `redeem` | `ticket` | Spends a link once. A live workspace reuses its founding decision. A fresh link after deletion opens only the account. |
 | `request` | `email` | Gives the same response for every valid address. A claimed, eligible account can receive one ten-minute link per minute. |
 
 The emailed link itself proves access to the mailbox. Anyone given an unused link can use it as the named
 reviewer. Keep it private. For an unclaimed expired link ask the operator to reissue it. After a claim, including
 an interrupted workspace setup, request a sign-in link. Only the origin-bound digest of a pending proof is kept
-in the ledger. The response to successful redemption contains the signed-in member key and first-use flag.
+in the ledger. The response for a live workspace contains the signed-in member key and first-use flag. After deletion it returns only `accountOnly: true`.
 
 ## Security settings
 
@@ -277,7 +282,7 @@ sign-in page offers no account in one click: whoever deployed the stage has the 
 
 ## Turnstile on the integration stage
 
-Deploy the Resend inbox trial using the [hosted trial procedure](../goals/auth-provider-foundations/history/2026-12-04-hosted-trial.md).
+Paused: no deployments until further notice. When they resume, deploy the Resend inbox trial using the [hosted trial procedure](../goals/auth-provider-foundations/history/2026-12-04-hosted-trial.md).
 On the first apply, leave `AUTH_INTEGRATION_TURNSTILE_HOST` unset. Read the hostname from the deployed site's
 `url` output and set `AUTH_INTEGRATION_TURNSTILE_HOST` to that hostname without the scheme or path. Apply the
 same Alchemy stage again. It creates a managed widget for that hostname and binds its verification secret to the website.

@@ -12,11 +12,11 @@ import type * as Path from "effect/Path"
 
 import * as Prove from "@alchemy.run/domain/Prove"
 
-import { ForgetGroup } from "../src/Group/ForgetGroup.rewrite.ts"
-import { ForgetImport } from "../src/Import/ForgetImport.rewrite.ts"
-import { ForgetItem } from "../src/Item/ForgetItem.rewrite.ts"
-import { ForgetRow } from "../src/Row/ForgetRow.rewrite.ts"
-import { ForgetUpload } from "../src/Upload/ForgetUpload.rewrite.ts"
+import { ForgetGroup } from "@inventory/catalog-domain/Group/ForgetGroup.rewrite"
+import { ForgetImport } from "@inventory/catalog-domain/Import/ForgetImport.rewrite"
+import { ForgetItem } from "@inventory/catalog-domain/Item/ForgetItem.rewrite"
+import { ForgetRow } from "@inventory/catalog-domain/Row/ForgetRow.rewrite"
+import { ForgetUpload } from "@inventory/catalog-domain/Upload/ForgetUpload.rewrite"
 
 layer(NodeServices.layer)("Departure", (it) => {
   it.effect(

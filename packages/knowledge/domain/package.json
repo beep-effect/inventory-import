@@ -26,6 +26,7 @@
     "./*.port": "./src/*.port.ts",
     "./*.memory": "./src/*.memory.ts",
     "./*.view": "./src/*.view.ts",
+    "./*.rewrite": "./src/*.rewrite.ts",
     "./*.model": "./src/*.model.ts",
     "./*.rejection": "./src/*.rejection.ts"
   },

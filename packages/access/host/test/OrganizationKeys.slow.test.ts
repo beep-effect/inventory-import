@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import { assertDefined, assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
@@ -29,6 +29,7 @@ import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings, PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { D1Binding } from "@beep/d1/D1"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -37,10 +38,15 @@ import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authRules } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { organizationKeyConfigId, personalKeyConfigId } from "@inventory/access-host/OrganizationKeys"
+import { OrganizationRecordsD1 } from "@inventory/access-host/OrganizationRecordsD1"
+import { OrganizationId } from "@inventory/kernel/Ids"
+import { DepartureRequest, OrganizationRecords } from "@inventory/kernel/OrganizationRecords"
 
 import { $I } from "../src/internal/identity.ts"
+import { protectOrganizationWrites } from "../src/internal/protectOrganizationWrites.ts"
 import type { AuthCallFailed } from "./support/authOptions.ts"
 import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
+import { database } from "./support/seededD1.ts"
 
 const issuer = "http://127.0.0.1"
 const prairie = "org_prairie"
@@ -116,6 +122,7 @@ const store = Effect.fnUntraced(function* (): Effect.fn.Return<Store, AuthCallFa
     ],
     team: [],
     teamMember: [],
+    organizationRole: [],
     apikey: []
   }
 })
@@ -287,6 +294,106 @@ const refusalOf = (input: Parameters<typeof readWith>[0]) =>
     Effect.mapError((refused) => refused.reason),
     Effect.result
   )
+
+const gated = OrganizationRecordsD1.pipe(Layer.provideMerge(database))
+layer(gated, { timeout: "60 seconds" })("Better Auth organization admission", (test) => {
+  test.effect(
+    "keeps both team writes in Prairie if the session switches after admission",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, D1Binding | Scope.Scope> {
+      const { auth, rows } = yield* openAuth()
+      const jar = yield* signedJar({ auth, email: ana.email })
+      const select = (organizationId: string) =>
+        post({ auth, jar, path: "/organization/set-active", body: { organizationId } }).pipe(
+          Effect.tap((response) => Effect.sync(() => expect(response.status).toBe(200)))
+        )
+      const handle = protectOrganizationWrites({
+        database: yield* D1Binding,
+        session: auth.session,
+        handle: (request) =>
+          select(northline).pipe(
+            Effect.orDie,
+            Effect.andThen(() => auth.handle(request))
+          )
+      })
+      const switched = { ...auth, handle }
+      yield* select(prairie)
+      const created = yield* post({
+        auth: switched,
+        jar,
+        path: "/organization/create-team",
+        body: { name: "Receiving" }
+      })
+      expect(created.status).toBe(200)
+      const [team] = tableOf({ rows, table: "team" })
+      assertDefined(team)
+      expect(team["organizationId"]).toBe(prairie)
+      yield* select(prairie)
+      const updated = yield* post({
+        auth: switched,
+        jar,
+        path: "/organization/update-team",
+        body: { teamId: team["id"], data: { name: "Intake" } }
+      })
+      expect(updated.status).toBe(200)
+      expect(tableOf({ rows, table: "team" })).toMatchObject([{ name: "Intake", organizationId: prairie }])
+      for (const path of ["/organization/set-active-team", "/device/approve", "/oauth2/consent", "/oauth2/continue"]) {
+        yield* select(prairie)
+        const changed = yield* post({
+          auth: switched,
+          jar,
+          path,
+          body: { teamId: team["id"], userCode: "ABCD1234", accept: true }
+        })
+        expect(changed.status, path).toBe(409)
+      }
+      yield* select(prairie)
+      const authorize = yield* handle(
+        new Request(`${issuer}/api/auth/oauth2/authorize?client_id=closing&response_type=code`, {
+          headers: headersFor(jar)
+        })
+      ).pipe(Effect.mapError(rejectedAuthCall))
+      expect(authorize.status).toBe(409)
+    })
+  )
+
+  test.effect(
+    "lets a member clear a closing organization but guards an omitted selection",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Layer.Success<typeof gated> | Scope.Scope> {
+      const { auth } = yield* openAuth()
+      const jar = yield* signedJar({ auth, email: ana.email })
+      const records = yield* OrganizationRecords
+      const closed = yield* records.close(
+        DepartureRequest.make({ organizationId: OrganizationId.make(prairie), slug: prairie })
+      )
+      expect(closed).toBe(true)
+      const handle = protectOrganizationWrites({
+        database: yield* D1Binding,
+        session: auth.session,
+        handle: auth.handle
+      })
+      const select = (body: UnknownValue) =>
+        post({ auth: { ...auth, handle }, jar, path: "/organization/set-active", body })
+      const omitted = yield* select({})
+      expect(omitted.status).toBe(409)
+      const personal = protectOrganizationWrites({
+        database: yield* D1Binding,
+        session: auth.session,
+        handle: () => Effect.succeed(new Response(null, { status: 204 }))
+      })
+      const accountOnly = yield* post({
+        auth: { ...auth, handle: personal },
+        jar,
+        path: "/sso/register",
+        body: { providerId: "personal" }
+      })
+      expect(accountOnly.status).toBe(204)
+      const cleared = yield* select({ organizationId: null })
+      expect(cleared.status).toBe(200)
+      const current = yield* auth.session(headersFor(jar))
+      expect(O.exists(current, (who) => O.isNone(who.activeOrganizationId))).toBe(true)
+    })
+  )
+})
 
 describe("Organization API keys", () => {
   it.effect(

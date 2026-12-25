@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f9fc4ece9f3d2042afb540dec133115e9bddfa03f97ca245b7254ebdc00da0e6",
+  "review_key": "similar-code:review:v1:e37133898bdfd807e1f64036cd11f5fe49491d2e22f5dd732f99640e0c49e743",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lookup validates a Better Auth session against the directory, enforces the page identity and checks operator verification and impersonation. sessionsForMembers trusts a test header to pick a fixture actor and never grants operator rights. The test header must confer no authority in the host."
+}

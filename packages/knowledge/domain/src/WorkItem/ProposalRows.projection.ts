@@ -125,6 +125,7 @@ const change =
 export const ProposalRowsLive = ProposalRowsProjection.toLayer(
   Effect.gen(function* () {
     const store = yield* ProposalRows
-    return writeBatch(store)(change)
+    // Organization departure sweeps the rows and markers together after every model has settled.
+    return { write: writeBatch(store)(change), rewrite: () => Effect.void }
   })
 )

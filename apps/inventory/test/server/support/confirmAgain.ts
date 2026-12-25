@@ -16,6 +16,7 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
 import { pressed, takeBackOf } from "./press.ts"
@@ -34,10 +35,15 @@ export interface ConfirmedTwice {
 }
 
 /** Stages `table`, confirms it, takes it back, opens it again and confirms it again, every press as `acting` says. */
-export const confirmTwice = Effect.fn("confirmTwice")(function* (input: {
+export const confirmTwice = Effect.fn("confirmTwice")(function* <R = never>(input: {
   readonly client: Client
   readonly table: StagedTable
   readonly acting: Acting
+  /** The D1 tests wait for model completion between presses. The twin test passes neither callback. */
+  readonly wait?: {
+    readonly written: (importId: ImportId) => Effect.Effect<void, never, R>
+    readonly takenBack: (importId: ImportId) => Effect.Effect<unknown, never, R>
+  }
 }): Effect.fn.Return<
   ConfirmedTwice,
   | FileProblem
@@ -45,7 +51,7 @@ export const confirmTwice = Effect.fn("confirmTwice")(function* (input: {
   | Effect.Error<ReturnType<Imports["commit"]>>
   | Effect.Error<ReturnType<Imports["takeBack"]>>
   | Effect.Error<ReturnType<Imports["reopen"]>>,
-  Effect.Services<ReturnType<typeof upload>>
+  Effect.Services<ReturnType<typeof upload>> | R
 > {
   const { client, table, acting } = input
   const staged = yield* upload({ client, table }).pipe(acting)
@@ -56,8 +62,17 @@ export const confirmTwice = Effect.fn("confirmTwice")(function* (input: {
       payload: ConfirmRequest.make({ ...pressed(staged), revision: staged.revision, madeOn: {}, set: {}, clear: [] })
     })
     .pipe(acting)
+  const wait = O.fromUndefinedOr(input.wait)
+  yield* wait.pipe(
+    O.map(({ written }) => written(staged.id)),
+    Effect.transposeOption
+  )
   const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(acting)
   assertTrue(back.status === "TakenBack", "expected the first confirm taken back")
+  yield* wait.pipe(
+    O.map(({ takenBack }) => takenBack(staged.id)),
+    Effect.transposeOption
+  )
   const reopened = yield* client.imports.reopen({ params }).pipe(acting)
   const again = yield* client.imports
     .commit({

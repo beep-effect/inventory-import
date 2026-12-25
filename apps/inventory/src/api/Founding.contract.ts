@@ -16,6 +16,9 @@ import { modelRoutePrefix } from "./Model.contract.ts"
 /** The operator's founding endpoint. @category constants */
 export const adminRoute = `${modelRoutePrefix}/access/admin`
 
+/** Only an exact, typed confirmation at this address can start erasure. @category constants */
+export const departureRoute = `${adminRoute}/departure`
+
 /**
  * An operator's request to found an organization with an idempotency key
  *

@@ -20,6 +20,7 @@ import { Email } from "@beep/schema/Email"
 import { opEnvReferences } from "./OpReferences.stack.ts"
 import { previewAccountVariable, previewTokenVariable } from "./StagePlan.rules.ts"
 import { accountIdOf } from "./internal/deployment.ts"
+import { whileDeploymentsArePaused } from "./internal/deploymentsPaused.ts"
 
 const organization = "AUTH_INTEGRATION_NEON_ORG"
 const neonKey = "NEON_API_KEY"
@@ -106,15 +107,17 @@ export const authTrialWorkflow = Effect.gen(function* () {
  *
  * @category programs
  */
-export default Alchemy.Stack(
-  "inventory-auth-trial-workflow",
-  {
-    providers: Layer.mergeAll(GitHub.providers(), Cloudflare.providers()),
-    state: Cloudflare.state(),
-    secrets: [
-      Secrets.DotEnv(),
-      opEnvReferences(() => [previewAccountVariable, previewTokenVariable, organization, neonKey])
-    ]
-  },
-  authTrialWorkflow
+export default whileDeploymentsArePaused(
+  Alchemy.Stack(
+    "inventory-auth-trial-workflow",
+    {
+      providers: Layer.mergeAll(GitHub.providers(), Cloudflare.providers()),
+      state: Cloudflare.state(),
+      secrets: [
+        Secrets.DotEnv(),
+        opEnvReferences(() => [previewAccountVariable, previewTokenVariable, organization, neonKey])
+      ]
+    },
+    authTrialWorkflow
+  )
 )

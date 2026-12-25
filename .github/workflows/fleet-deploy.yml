@@ -26,9 +26,8 @@ permissions:
   contents: read
 
 jobs:
-  # The preview's removal and the staging deploy are off while the app is local-only, with no Cloudflare account to
-  # deploy to: each condition starts `false &&`, and deploying again removes it
-  # (explorations/check-selection/decisions/2026-12-19-preview-and-deploys-are-off-while-the-app-is-local-only.md).
+  # Every job here is off: this repository deploys nothing until Benjamin says it may
+  # (decisions/2026-12-24-no-deployments-until-further-notice.md). Each condition starts `false &&`, and deploying again removes it.
   cleanup:
     name: Remove the preview
     if: >-
@@ -194,6 +193,7 @@ jobs:
     # After CI passed on a push to a release branch, in this repository. The trigger's `branches` reads only the
     # branch's name, so a fork's own `release/1.0` starts this workflow too; this condition keeps it out.
     if: >-
+      false &&
       github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'release/') &&
       github.event.workflow_run.head_repository.full_name == github.repository
@@ -229,7 +229,7 @@ jobs:
     name: Production
     needs: release-tag
     # Only when the guard named a tag: a release branch's head with no tag deploys nothing and asks nobody.
-    if: needs.release-tag.outputs.tag != ''
+    if: false && needs.release-tag.outputs.tag != ''
     runs-on: ubuntu-latest
     # 45 minutes, as staging's, for the same wait.
     timeout-minutes: 45

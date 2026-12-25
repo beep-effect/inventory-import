@@ -1,7 +1,7 @@
 /**
- * The access model as the Worker hosts it (`modelsOn`), called through its two Apis in process, behind the Worker's
- * own session over the tests' lookup: a call with no session is refused, an editor may not change a role, and an
- * admin's change of role is read back by the `People` and `AuditTrail` queries once `MemberRows` wrote it, never
+ * The access model as the Worker hosts it (`modelsOn`), called through its three Apis in process. Walk each
+ * served entry with the Worker's middleware and check the event log after every call. A member can read
+ * their own people and activity. An admin's change of role is read back once `MemberRows` wrote it, never
  * before, and only within the reader's own organization. The platform is the memory host run by hand, so a read sent
  * with a receipt is seen waiting, on the test clock, until the projection's deliveries are drained.
  *
@@ -10,21 +10,24 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as Command from "effect/cli/Command"
 import * as Headers from "effect/http/Headers"
 import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import * as Domain from "@alchemy.run/domain"
-import type { ClientOf } from "@alchemy.run/domain/Api"
+import type { ClientOf, Servable } from "@alchemy.run/domain/Api"
 import { CallRejected, toCli } from "@alchemy.run/domain/Cli"
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
@@ -35,19 +38,24 @@ import { AccessServerApi } from "@inventory/access-domain/AccessServer.api"
 import { AdminSession } from "@inventory/access-domain/Actor/AdminSession.middleware"
 import { CurrentOperator, Operator } from "@inventory/access-domain/Actor/Operator.context"
 import { NotAnOperator } from "@inventory/access-domain/Actor/Operator.rejection"
-import { NotPermitted } from "@inventory/access-domain/People/Membership.rejection"
+import { Founded } from "@inventory/access-domain/Organization/Organization.state"
+import * as RemoveOrganization from "@inventory/access-domain/Organization/commands/RemoveOrganization.command"
+import { NotPermitted, PersonNotFound } from "@inventory/access-domain/People/Membership.rejection"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
 import * as ChangeRole from "@inventory/access-domain/People/commands/ChangeRole.command"
 import * as FoundOrganization from "@inventory/access-domain/People/commands/FoundOrganization.command"
-import { NotSignedIn } from "@inventory/kernel/AccessError"
+import * as RemoveMember from "@inventory/access-domain/People/commands/RemoveMember.command"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { MemberId, UserId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import type { HostedModelsShape } from "@inventory/model-app/Models"
 import { HostedModels, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
+import { Actor } from "@inventory/usage-domain/Actor/Actor.context"
 
-import { CatalogTwins, PeopleStillIn, ana, as, hal } from "./support/binding.ts"
+import { CatalogTwins, PeopleStillIn, ana, as, hal, sessionsForMembers } from "./support/binding.ts"
 
 /** The operator who founds both organizations. */
 const operator = Operator.make({ userId: UserId.make("u-op") })
@@ -55,7 +63,7 @@ const operator = Operator.make({ userId: UserId.make("u-op") })
 /** The operator's session, given outright: every founding sent through the admin Api is the operator's. */
 const asOperator = AdminSession.of((effect) => Effect.provideService(effect, CurrentOperator, operator))
 
-/** Harbor's editor, added by hal: a member of the access model the tests' lookup does not sign in. */
+/** Harbor's editor, added by Hal and made a viewer in the session cases. */
 const ivy = { memberId: MemberId.make("ivy"), userId: UserId.make("u-ivy") }
 
 /** The founding of `who`'s organization with `who` as its first admin, under `name`. */
@@ -75,9 +83,11 @@ const ivyMadeAdmin = ChangeRole.Command.make({
   role: "admin"
 })
 
-/** What a test of the hosted access model is given: the member Api's client, and the host's control. */
+/** All three clients use the Worker's middleware after setup. */
 interface Hosted {
   readonly member: ClientOf<typeof AccessMemberApi>
+  readonly server: ClientOf<typeof AccessServerApi>
+  readonly admin: ClientOf<typeof AccessAdminApi>
   readonly control: InMemory.Control
 }
 
@@ -107,9 +117,11 @@ const accessOn = Effect.fnUntraced(function* ({
  * The Worker's models on a memory host run by hand, Harbor founded with hal and Prairie with ana through the admin
  * Api, and ivy added to Harbor by hal through the server Api, every delivery drained.
  */
-const hosted = Effect.fnUntraced(function* (): Effect.fn.Return<Hosted, never, Scope.Scope> {
+const hosted = Effect.fnUntraced(function* (
+  sessions: Layer.Layer<SessionLookup>
+): Effect.fn.Return<Hosted, never, Scope.Scope> {
   const memory = InMemory.make({ manual: true })
-  const access = yield* accessOn({ memory, sessions: PeopleStillIn })
+  const access = yield* accessOn({ memory, sessions })
   const admin = yield* AccessAdminApi.clientInProcess.pipe(
     Effect.provideService(AdminSession, asOperator),
     Effect.provideContext(access)
@@ -131,7 +143,8 @@ const hosted = Effect.fnUntraced(function* (): Effect.fn.Return<Hosted, never, S
     )
     .pipe(Effect.orDie)
   yield* memory.control.drain
-  return { member, control: memory.control }
+  const adminClient = yield* AccessAdminApi.clientInProcess.pipe(Effect.provideContext(access))
+  return { member, server, admin: adminClient, control: memory.control }
 })
 
 describe("the access model on the model's Worker", () => {
@@ -199,20 +212,9 @@ describe("the access model on the model's Worker", () => {
   )
 
   it.live(
-    "refuses a change of role and an audit read sent with no session",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const { member } = yield* hosted()
-      const refused = yield* member.ChangeRole(ivyMadeAdmin).pipe(Effect.flip, Effect.orDie)
-      expect(refused).toBeInstanceOf(NotSignedIn)
-      const audit = yield* member.AuditTrail({ reader: O.none() }).pipe(Effect.flip, Effect.orDie)
-      expect(audit).toBeInstanceOf(NotSignedIn)
-    })
-  )
-
-  it.live(
     "refuses an editor's change of role, naming the role it needs",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const { member } = yield* hosted()
+      const { member } = yield* hosted(PeopleStillIn)
       const refused = yield* member
         .ChangeRole(
           ChangeRole.Command.make({
@@ -232,7 +234,7 @@ describe("the access model on the model's Worker", () => {
   it.effect(
     "reads an admin's change of role back once MemberRows wrote it, and not before",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const { member, control } = yield* hosted()
+      const { member, control } = yield* hosted(PeopleStillIn)
       const receipt = yield* member.ChangeRole(ivyMadeAdmin, as(hal)).pipe(Effect.orDie)
       // Nothing is delivered until the host is drained, so a read that waits for the change is still waiting when
       // the test clock passes its window.
@@ -255,18 +257,147 @@ describe("the access model on the model's Worker", () => {
       expect(A.head(trail).pipe(O.map((line) => line.action))).toEqual(O.some("ChangedRole"))
     })
   )
-
-  it.live(
-    "answers each reader with their own organization's people and lines only",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const { member, control } = yield* hosted()
-      yield* member.ChangeRole(ivyMadeAdmin, as(hal)).pipe(Effect.orDie)
-      yield* control.drain
-      const people = yield* member.People({}, as(ana)).pipe(Effect.orDie)
-      expect(A.map(people, (person) => person.memberId)).toEqual([ana.memberId])
-      const trail = yield* member.AuditTrail({ reader: O.none() }, as(ana)).pipe(Effect.orDie)
-      expect(A.every(trail, (line) => line.organizationId === ana.organizationId)).toBe(true)
-      expect(A.some(trail, (line) => line.action === "ChangedRole")).toBe(false)
-    })
-  )
 })
+
+const nameOf = Match.type<Servable>().pipe(
+  Match.discriminatorsExhaustive("kind")({
+    Command: (entry) => entry.tag,
+    View: (entry) => entry.viewName,
+    Stream: (entry) => entry.streamName,
+    Query: (entry) => entry.queryName
+  })
+)
+
+const viewer = Actor.make({ organizationId: hal.organizationId, memberId: ivy.memberId, role: "viewer" })
+const prairieAdmin = Actor.make(Struct.assign(ana, { role: "admin" as const }))
+const bo = MemberId.make("bo")
+const signedOut = NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
+const refusedWith =
+  (expected: unknown) =>
+  <A, E>(call: Effect.Effect<A, E>) =>
+    call.pipe(
+      Effect.result,
+      Effect.map((result) => assertFailure(result, expected))
+    )
+
+type Cases = R.ReadonlyRecord<string, A.NonEmptyReadonlyArray<Effect.Effect<void>>>
+
+// The second organization's admin names themselves as sender. A role check or a forged
+// sender check must not mask the check that Harbor is a different organization.
+const membershipCases = <A, E>(
+  send: (input: { readonly by: MemberId; readonly headers: Headers.Input }) => Effect.Effect<A, E>
+): A.NonEmptyReadonlyArray<Effect.Effect<void>> => [
+  refusedWith(signedOut)(send({ by: hal.memberId, headers: Headers.empty })),
+  refusedWith(NotPermitted.make({ required: "admin", held: "viewer" }))(send({ by: viewer.memberId, ...as(viewer) })),
+  refusedWith(PersonNotFound.make({}))(send({ by: prairieAdmin.memberId, ...as(prairieAdmin) }))
+]
+
+const casesOf = ({ member, admin, server }: Hosted): Cases => {
+  const organizationId = hal.organizationId
+  const people = (who: Actor) =>
+    member.People({}, as(who)).pipe(
+      Effect.orDie,
+      Effect.map((rows) => A.map(rows, (row) => row.memberId))
+    )
+  const trail = (who: Actor) =>
+    member.AuditTrail({ reader: O.none() }, as(who)).pipe(
+      Effect.orDie,
+      Effect.map((rows) => A.map(rows, (row) => [row.organizationId, row.action]))
+    )
+  return {
+    "Member.ChangeRole": membershipCases(({ by, headers }) =>
+      member.ChangeRole(ChangeRole.Command.make({ ...ivyMadeAdmin, by }), { headers })
+    ),
+    "Member.RemoveMember": membershipCases(({ by, headers }) =>
+      member.RemoveMember(RemoveMember.Command.make({ organizationId, ...ivy, by }), { headers })
+    ),
+    "Member.People": [
+      refusedWith(signedOut)(member.People({})),
+      people(viewer).pipe(Effect.map((ids) => expect(ids).toEqual([hal.memberId, ivy.memberId]))),
+      people(prairieAdmin).pipe(Effect.map((ids) => expect(ids).toEqual([ana.memberId, bo])))
+    ],
+    "Member.AuditTrail": [
+      refusedWith(signedOut)(member.AuditTrail({ reader: O.none() })),
+      trail(viewer).pipe(
+        Effect.map((lines) =>
+          expect(lines).toEqual([
+            [organizationId, "ChangedRole"],
+            [organizationId, "AddedPerson"]
+          ])
+        )
+      ),
+      trail(prairieAdmin).pipe(Effect.map((lines) => expect(lines).toEqual([[ana.organizationId, "AddedPerson"]])))
+    ],
+    "Server.AddMember": membershipCases(({ by, headers }) =>
+      server.AddMember(
+        AddMember.Command.make({
+          organizationId,
+          memberId: bo,
+          userId: UserId.make("u-bo"),
+          role: "editor",
+          by
+        }),
+        { headers }
+      )
+    ),
+    // Only the site has this binding. OrganizationRecord deliberately has no session middleware.
+    "Server.OrganizationRecord": [
+      server.OrganizationRecord.get(organizationId, { atLeast: [] }).pipe(
+        Effect.orDie,
+        Effect.map((record) => expect(record).toEqual(Founded.make({ admins: 1 })))
+      )
+    ],
+    // An organization's admin has no operator authority. The CLI test above covers missing credentials.
+    "Admin.FoundOrganization": [
+      refusedWith(NotAnOperator.make({}))(
+        admin.FoundOrganization(foundingOf({ who: hal, name: "Harbor Goods" }), as(hal))
+      )
+    ],
+    "Admin.RemoveOrganization": [
+      refusedWith(NotAnOperator.make({}))(
+        admin.RemoveOrganization(RemoveOrganization.Command.make({ organizationId }))
+      ),
+      refusedWith(NotAnOperator.make({}))(
+        admin.RemoveOrganization(RemoveOrganization.Command.make({ organizationId }), as(hal))
+      )
+    ]
+  }
+}
+
+const served = [
+  ...A.map(AccessMemberApi.serves, (entry) => `Member.${nameOf(entry)}`),
+  ...A.map(AccessServerApi.serves, (entry) => `Server.${nameOf(entry)}`),
+  ...A.map(AccessAdminApi.serves, (entry) => `Admin.${nameOf(entry)}`)
+]
+
+it.live.each(served)(
+  "%s respects the caller's authority and leaves the event log unchanged",
+  Effect.fnUntraced(function* (name: string): Effect.fn.Return<void, never, Scope.Scope> {
+    const clients = yield* hosted(sessionsForMembers([hal, viewer, prairieAdmin]))
+    const { member, server, control } = clients
+    yield* member.ChangeRole(ChangeRole.Command.make({ ...ivyMadeAdmin, role: "viewer" }), as(hal)).pipe(Effect.orDie)
+    yield* server
+      .AddMember(
+        AddMember.Command.make({
+          organizationId: ana.organizationId,
+          by: ana.memberId,
+          memberId: bo,
+          userId: UserId.make("u-bo"),
+          role: "editor"
+        }),
+        as(prairieAdmin)
+      )
+      .pipe(Effect.orDie)
+    yield* control.drain
+    const cases = yield* R.get(casesOf(clients), name).pipe(
+      Effect.fromOption,
+      Effect.mapError(() => Invariant.make({ message: `Access serves ${name} without a caller case` })),
+      Effect.orDie
+    )
+    const before = [...control.commits]
+    for (const run of cases) {
+      yield* run
+      expect(control.commits).toEqual(before)
+    }
+  })
+)

@@ -9,6 +9,7 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 
 import type { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
 import { seedItems } from "@inventory/catalog-domain/Item/SeedItems.handler"
@@ -53,8 +54,11 @@ export const seedItemsOnCron = Effect.fn("ItemSeed.cron")(function* (): Effect.f
   never,
   HostedModels | ItemsBeforeTheModel
 > {
-  const { catalog } = yield* HostedModels
-  const totals = yield* seedItems().pipe(
+  const { catalog, departure } = yield* HostedModels
+  const totals = yield* O.match(departure, {
+    onNone: () => seedItems(),
+    onSome: ({ records }) => seedItems(records)
+  }).pipe(
     Effect.provideContext(catalog),
     Effect.catchTag("StorageUnavailable", () =>
       Effect.logWarning("The item seed could not read the items stored before the model; the next run sends them").pipe(

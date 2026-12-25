@@ -72,6 +72,13 @@ export interface DemoInvitationsShape {
   readonly revoke: (email: AccountEmail) => Effect.Effect<void, DemoEntryRefused | StorageUnavailable>
   /** Send a short-lived sign-in link only for a claimed demo account. Unknown addresses receive the same answer. */
   readonly request: (email: AccountEmail) => Effect.Effect<void, SignInCodeUndelivered | StorageUnavailable>
+  /** A return link issued after the workspace left can only establish a session for its original account. */
+  readonly redeemAccount: (ticket: DemoTicket) => Effect.Effect<O.Option<UserId>, StorageUnavailable>
+  /** Keep a live claim and its session creation on the same side of the close. */
+  readonly withWorkspace: <A, E>(input: {
+    readonly grant: DemoGrant
+    readonly run: Effect.Effect<A, E>
+  }) => Effect.Effect<A, E | DemoEntryRefused | StorageUnavailable>
   /** Spend the proof once. An initial claim and creation of its new account are one database operation. */
   readonly redeem: (
     ticket: DemoTicket

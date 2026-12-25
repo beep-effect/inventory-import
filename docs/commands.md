@@ -432,7 +432,7 @@ What is deployed: the owner's setup before a first deploy, the guard on a plan, 
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep infra setup` | Set up deployment from a workstation terminal outside CI. The PATH `op` shim finds or creates the 1Password item and setup writes its reference. Setup checks Cloudflare accounts and Alchemy profiles, bootstraps the state store, then shows the plan for confirmation. `--test-stage` deploys a test stage, `--staging` sets up the GitHub environments, and `--production` deploys production with Benjamin’s approval. `--dry-run` prints the steps without running them (`goals/infra/PLAN.md`). |
+| `bun run beep infra setup` | Paused: this repository makes no deployments until further notice, so only `--dry-run` runs. Set up deployment from a workstation terminal outside CI. The PATH `op` shim finds or creates the 1Password item and setup writes its reference. Setup checks Cloudflare accounts and Alchemy profiles, bootstraps the state store, then shows the plan for confirmation. `--test-stage` deploys a test stage, `--staging` sets up the GitHub environments, and `--production` deploys production with Benjamin’s approval. `--dry-run` prints the steps without running them (`goals/infra/PLAN.md`). |
 | `bun run beep infra plan-check` | Check that a printed plan keeps the database and model Worker, and that a plan of GitHub's stacks (`packages/infra/src/GitHub.stack.ts`, `AuthTrialWorkflow.stack.ts`) keeps the repository and its environments: one that replaces, deletes or orphans any of them is refused. Only the app's deploys run it by themselves; run it by hand on GitHub's plans. Use `--require-existing-data` for staging to verify both resources remain managed by Alchemy. |
 | `bun run beep infra export` | Dump one stage's rows into a private file under `~/inventory-dumps`. Staging uses the named staging account and token. Use `--legacy-staging` to read the old stage using the preview account and token. The staging export profile names its local state authentication cache. Production export requires Benjamin's approval. Use `--dry-run` to print the steps without starting tools or writing files. |
 | `bun run beep infra dev` | The app's Dev stack on Alchemy's local providers (packages/infra/src/InventoryDev.stack.ts), the same stack as `bun run dev`, empty on every start: its state is in memory and it reads no `.dev.vars`; it reaches no account. `bun run two-reviewers -- --expect chosen` starts it. What its trial showed is in `goals/alchemy-uptake/PLAN.md` |
@@ -834,6 +834,7 @@ Manage organizations as a verified operator
 | Command | What it does |
 | --- | --- |
 | `bun run beep app admin found-organization` | Found a new or stored organization using INVENTORY_OPERATOR_TOKEN |
+| `bun run beep app admin remove-organization` | Permanently delete one organization after typing its exact slug using INVENTORY_OPERATOR_TOKEN |
 
 ### `bun run beep app analytics`
 
@@ -1051,11 +1052,11 @@ More on these lines:
 - **`lint`**: oxlint on `src` and `test`
 - **`test`, `test:slow`**: The fast tests (the Worker's `fetch` called in process, on the memory host), and the slow ones (the D1 client on a test database)
 
-Agents deploy staging, previews and the GitHub stack. Use Alchemy or the API first for deploys and account
-settings and record changes in the goal plan. `bunx alchemy deploy --stage <name>` runs the stack in
-`packages/infra`. `bun run beep infra setup --dry-run` prints the setup steps and starts no tool.
-Production releases (including `bun run beep release cut`) and production data exports require Benjamin's
-approval. See [Releasing and deploying](releasing.md) and [the standing rule](../CLAUDE.md#how-we-work).
+No deployment is made until further notice: no `bunx alchemy deploy`, no `bun run beep infra setup` without
+`--dry-run`, no release. `bun run beep infra setup --dry-run` prints the setup steps and starts no tool. Use the API
+first for account settings and record changes in the goal plan. Production releases (including
+`bun run beep release cut`) and production data exports require Benjamin's approval. See
+[Releasing and deploying](releasing.md) and [how we work](../CLAUDE.md#how-we-work).
 
 If you add or remove a dependency, do it with `bun add` or `bun remove` in the workspace that uses it
 (`bun add --cwd apps/inventory <name>`); `bun.lock` at the root is the only lockfile of the workspaces, and `bunfig.toml` keeps one

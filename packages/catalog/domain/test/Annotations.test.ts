@@ -89,10 +89,10 @@ const apis: ReadonlyArray<Serving> = [CatalogApi, CatalogMemberApi, CatalogServe
 
 describe("says what it is", () => {
   it("every Api and everything it serves: each command, its events and rejections, each view, stream and query", () => {
-    // The model's twenty-four commands (the upload's three among them), the ImportStatus, ItemsSettled and
+    // The model's twenty-four commands (the upload's three among them), the CatalogRecords, ImportStatus, ItemsSettled and
     // ImportNoticeRecipient views, the ImportActs and ImportHistory streams, the ImportReview query, both history
     // queries, the Result step's two, what a take-back would do now, the Items page's three and the two lists of imports.
-    expect(CatalogApi.serves.length).toBe(40)
+    expect(CatalogApi.serves.length).toBe(41)
     // A member's seven commands, two views, the two streams and eleven queries, and the server's ten commands, are
     // thirty-two of those, each once (`CatalogApis.api.test.ts`, `ImportStatus.api.test.ts`, `ItemsSettled.api.test.ts`,
     // `ImportReview.api.test.ts`, `ImportHistory.test.ts`, `MySteps.api.test.ts`, `ImportResultCounts.test.ts`, `TakeBackPreview.test.ts`,
@@ -100,7 +100,7 @@ describe("says what it is", () => {
     // the model's sagas send them, and `CatalogApi` holds what they say; its edit and its removal are the server's. Nor is `AuthorizeConfirmPlanExpiry`: the host's
     // sweep sends it to the model itself. Nor are `EndSuggestionPass` and `ExpireSuggestionPass`: a suggestion pass
     // and its deadline send them from inside the model. Nor is `ExpireUpload`: the upload's deadline sends it, and it
-    // asks for no one. Nor is the ImportNoticeRecipient view: only the policy that mails the confirmer reads it.
+    // asks for no one. Only the host reads CatalogRecords. Only the mail policy reads ImportNoticeRecipient.
     expect(CatalogMemberApi.serves.length + CatalogServerApi.serves.length).toBe(32)
     expect(silentServed(apis)).toEqual([])
   })

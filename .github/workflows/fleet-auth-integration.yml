@@ -13,9 +13,11 @@ permissions:
   contents: read
 
 jobs:
+  # Every job here is off: this repository deploys nothing until Benjamin says it may
+  # (decisions/2026-12-24-no-deployments-until-further-notice.md). Each condition starts `false &&`, and deploying again removes it.
   providers:
     name: Verify trial provider accounts
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: false && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     environment: auth-integration
     runs-on: beep-fleet-overflow
     timeout-minutes: 10
@@ -39,7 +41,7 @@ jobs:
 
   stage:
     name: Apply the integration stage and run its plugin checks
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.proof == 'plugin-checks' || inputs.proof == 'stripe')
+    if: false && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.proof == 'plugin-checks' || inputs.proof == 'stripe')
     needs: providers
     environment: auth-integration
     # Neon migrations need TCP 5432, which the AWS runner fleet does not allow.
@@ -220,7 +222,7 @@ jobs:
 
   remove-stage:
     name: Remove the dedicated stage and verify its resource IDs
-    if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.stage.outputs.started == format('{0}-{1}', github.run_id, github.run_attempt)
+    if: false && always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.stage.outputs.started == format('{0}-{1}', github.run_id, github.run_attempt)
     needs: stage
     environment: auth-integration
     runs-on: beep-fleet-overflow

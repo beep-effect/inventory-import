@@ -199,7 +199,7 @@ describe("release", () => {
             A.join(
               [
                 "out: release OK  v0.7.0 is tagged on release/0.7, a new branch from main. Nothing was pushed.",
-                "  Push the branch and the tag together. Production deploys once CI passes on the branch and the production environment's reviewer approves:",
+                "  Nothing deploys until further notice. To publish the release, push the branch and the tag together:",
                 "  BEEP_KEPT_PUSH=1 git push --atomic origin release/0.7 v0.7.0"
               ],
               "\n"
@@ -564,7 +564,7 @@ describe("release", () => {
                 "out: release OK  v0.7.1 is tagged on release/0.7. Nothing was pushed.",
                 "  Picked with changes: each differs from the commit on main its message names. Nothing compares the two, so read each commit before approving the deploy:",
                 "    fix: the count is right (<hash> here, <hash> on main)",
-                "  Push the branch and the tag together. Production deploys once CI passes on the branch and the production environment's reviewer approves:",
+                "  Nothing deploys until further notice. To publish the release, push the branch and the tag together:",
                 "  BEEP_KEPT_PUSH=1 git push --atomic origin release/0.7 v0.7.1"
               ],
               "\n"
