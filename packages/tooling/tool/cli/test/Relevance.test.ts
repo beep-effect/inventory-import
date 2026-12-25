@@ -8,16 +8,21 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
+import * as Deferred from "effect/Deferred"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import type * as FileSystem from "effect/FileSystem"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
@@ -26,7 +31,7 @@ import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
-import type { Repo } from "../src/Repo.service.ts"
+import { Repo } from "../src/Repo.service.ts"
 import {
   HistoryRun,
   RecordId,
@@ -39,12 +44,15 @@ import type { PartitionId } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 import type { WorkflowRun } from "../src/commands/Ci/Census.schema.ts"
 import { CensusSpan, RunRead, SpanListing, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
-import type { AttemptRef, CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
-import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
+import type { CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
+import { AttemptRef, CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
 import type { PullRequestRead } from "../src/commands/Ci/CensusPulls.schema.ts"
 import { CensusPullsGitHub } from "../src/commands/Ci/CensusPulls.service.ts"
-import { OpenIssue } from "../src/commands/Ci/Ci.schema.ts"
+import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
+import { IssueComment, OpenIssue, RunnerLine } from "../src/commands/Ci/Ci.schema.ts"
+import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
+import { NightListingsLive } from "../src/commands/Ci/NightListings.service.ts"
 import {
   allocatedForPull,
   billedShares,
@@ -89,7 +97,8 @@ import {
   TurboRunTimes,
   TurboTaskCache,
   TurboTaskSpan,
-  TurboTimedTask
+  TurboTimedTask,
+  runTimesVersion
 } from "../src/commands/Ci/Relevance.schema.ts"
 import { budgetedDownload, relevance, relevanceWeekly } from "../src/commands/Ci/Relevance.task.ts"
 import {
@@ -101,7 +110,7 @@ import {
   ownWork,
   summariesByRun
 } from "../src/commands/Ci/RelevanceLocal.rules.ts"
-import { RelevanceTimes } from "../src/commands/Ci/RelevanceTimes.service.ts"
+import { RelevanceTimes, RelevanceTimesLive } from "../src/commands/Ci/RelevanceTimes.service.ts"
 import { Runner } from "../src/commands/Ci/Runner.service.ts"
 import { endedLine, note, at as recordAt, startedLine } from "./support/checkRecord.ts"
 import { at, ciGitHubStandIn, jobOf, mergedPullOf, pullOf, runOf } from "./support/ciGitHub.ts"
@@ -1001,7 +1010,7 @@ const defaultWeeklyOptions = {
   since: O.none<DateTime.Utc>(),
   until: O.none<DateTime.Utc>(),
   repo: O.some("o/r"),
-  budget: 800,
+  within: O.none<Duration.Duration>(),
   lookback: 7,
   emit: false,
   rehearse: false,
@@ -1017,17 +1026,24 @@ const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input:
   readonly timesByRun: R.ReadonlyRecord<string, RunTimes>
   readonly openIssues: ReadonlyArray<OpenIssue>
   readonly options: Partial<typeof defaultWeeklyOptions>
+  /** What the stand-in GitHub answers in place of the case's own runs, jobs and issues. */
+  readonly github?: Partial<CiGitHubShape>
+  /** The jobs kept before the case; none kept, and none kept by it, when not given. */
+  readonly cache?: CensusCacheShape
 }): Effect.fn.Return<
   {
     readonly out: ReadonlyArray<unknown>
     readonly err: ReadonlyArray<unknown>
     readonly writes: ReadonlyArray<string>
     readonly summaries: ReadonlyArray<string>
+    readonly outputs: ReadonlyArray<RunnerLine>
   },
   RepoError,
-  Repo | Scope.Scope
+  Repo | Scope.Scope | FileSystem.FileSystem | Path.Path
 > {
   yield* at(input.now).pipe(DateTime.toEpochMillis, TestClock.setTime)
+  const provider = ConfigProvider.fromUnknown(input.vars)
+  const outputs = yield* Ref.make<ReadonlyArray<RunnerLine>>(A.empty())
   const writes = yield* Ref.make<ReadonlyArray<string>>(A.empty())
   const summaries = yield* Ref.make<ReadonlyArray<string>>(A.empty())
   const github = ciGitHubStandIn({
@@ -1037,7 +1053,8 @@ const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input:
         Effect.succeed(SpanListing.make({ span: query.span, total: input.runs.length, runs: input.runs })),
       attemptJobs: (attempt) =>
         Effect.succeed(R.get(input.jobsByRun, `${attempt.id}`).pipe(O.getOrElse(() => A.empty<WorkflowJob>()))),
-      openWithLabel: () => Effect.succeed(input.openIssues)
+      openWithLabel: () => Effect.succeed(input.openIssues),
+      ...input.github
     },
     kept: O.some((line) => Ref.update(writes, A.append(line)))
   })
@@ -1057,14 +1074,19 @@ const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input:
     local: Effect.fn("RelevanceTimes.local")(() => Effect.succeedNone)
   })
   const runner = Runner.of({
-    output: Effect.fn("Runner.output")(() => Effect.void),
+    output: Effect.fn("Runner.output")((lines: ReadonlyArray<RunnerLine>) => Ref.update(outputs, A.appendAll(lines))),
     env: Effect.fn("Runner.env")(() => Effect.void),
     summary: Effect.fn("Runner.summary")((text: string) => Ref.update(summaries, A.append(text)))
   })
-  const cache = CensusCache.of({
-    kept: Effect.fn("CensusCache.kept")(() => Effect.succeedNone),
-    through: Effect.fn("CensusCache.through")((read: Parameters<CensusCacheShape["through"]>[0]) => read.fresh)
-  })
+  const cache = O.getOrElse(O.fromUndefinedOr(input.cache), () =>
+    CensusCache.of({
+      kept: Effect.fn("CensusCache.kept")(() => Effect.succeedNone),
+      through: Effect.fn("CensusCache.through")((read: Parameters<CensusCacheShape["through"]>[0]) => read.fresh)
+    })
+  )
+  const nights = yield* Layer.build(NightListingsLive).pipe(
+    Effect.provideService(ConfigProvider.ConfigProvider, provider)
+  )
   const mark = yield* consoleMark
   yield* relevanceWeekly({ ...defaultWeeklyOptions, ...input.options }).pipe(
     Effect.provideService(CiGitHub, github),
@@ -1073,14 +1095,16 @@ const runWeeklyCase = Effect.fn("RelevanceTest.runWeeklyCase")(function* (input:
     Effect.provideService(RelevanceTimes, timesService),
     Effect.provideService(CheckRecorder, recorder),
     Effect.provideService(Runner, runner),
-    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(input.vars))
+    Effect.provideContext(nights),
+    Effect.provideService(ConfigProvider.ConfigProvider, provider)
   )
   const [out, err] = yield* linesSince(mark)
   return {
     out,
     err,
     writes: yield* Ref.get(writes),
-    summaries: yield* Ref.get(summaries)
+    summaries: yield* Ref.get(summaries),
+    outputs: yield* Ref.get(outputs)
   }
 })
 
@@ -1107,7 +1131,9 @@ describe("ci relevance-weekly", () => {
           options: {}
         })
         expect(result.writes).toEqual([])
-        expect(A.join(result.summaries, "\n")).toContain("Cache is warm; Monday's run evaluates the weekly issue line.")
+        expect(A.join(result.summaries, "\n")).toContain(
+          "Every run is read; Monday's run evaluates the weekly issue line."
+        )
       })
     )
   )
@@ -1183,24 +1209,190 @@ describe("ci relevance-weekly", () => {
       )
   )
 
-  it.effect("records incremental cache-warming progress and opens no issue when a read stops at the budget", () =>
+  const secondPull = mergedPullOf({ number: 8, paths: ["docs/b.md"], merged: "2026-12-04T13:00:00Z" })
+  const secondRun = runOf({ id: 11, made: "2026-12-04T10:00:00Z", event: "pull_request", branch: "topic-8" })
+  const printedLine = RunnerLine.cases.Plain.make({ name: "report", value: "printed" })
+
+  /** A Monday night's step over two merged pull requests, a run each, in the workflow run and cache home given. */
+  const nightStep = (fields: { readonly run: string; readonly home: string; readonly now: string }) => ({
+    now: fields.now,
+    vars: {
+      GITHUB_SERVER_URL: "https://github.com",
+      GITHUB_REPOSITORY: "o/r",
+      GITHUB_RUN_ID: fields.run,
+      XDG_CACHE_HOME: fields.home
+    },
+    runs: [sampleRun, secondRun],
+    pulls: [samplePull, secondPull],
+    jobsByRun: { "10": sampleJobs, "11": sampleJobs },
+    timesByRun: {},
+    openIssues: [],
+    options: { within: O.some(Duration.seconds(200)) }
+  })
+
+  /** A listing that counts how often it is asked for. */
+  const countedListing =
+    (asked: Ref.Ref<number>): CiGitHubShape["runsIn"] =>
+    (query) =>
+      Ref.update(asked, Num.increment).pipe(
+        Effect.as(SpanListing.make({ span: query.span, total: 2, runs: [sampleRun, secondRun] }))
+      )
+
+  it.effect("stops at half of the quota that remains, says how many runs are left and prints no report", () =>
     inTree(
       { "package.json": json({ name: "root", workspaces: [] }) },
       Effect.gen(function* () {
-        const secondPull = mergedPullOf({ number: 8, paths: ["docs/b.md"], merged: "2026-12-04T13:00:00Z" })
-        const secondRun = runOf({ id: 11, made: "2026-12-04T10:00:00Z", event: "pull_request", branch: "topic-8" })
-        const partial = yield* runWeeklyCase({
-          now: "2026-12-07T03:17:00Z",
-          vars: {},
-          runs: [sampleRun, secondRun],
-          pulls: [samplePull, secondPull],
-          jobsByRun: { "10": sampleJobs, "11": sampleJobs },
-          timesByRun: {},
-          openIssues: [],
-          options: { budget: 3 }
+        const quota = CoreQuota.make({ limit: 5000, remaining: 6, resetsAt: at("2026-12-07T04:00:00Z") })
+        const stopped = yield* runWeeklyCase({
+          ...nightStep({ run: "55", home: "", now: "2026-12-07T03:17:00Z" }),
+          github: { coreQuota: Effect.succeed(quota) }
         })
-        expect(partial.writes).toEqual([])
-        expect(A.join(partial.summaries, "\n")).toContain("Warming cache:")
+        expect(stopped.writes).toEqual([])
+        expect(stopped.outputs).toEqual([])
+        expect(A.join(stopped.summaries, "\n")).toContain("### Weekly CI relevance: unfinished after this step")
+        expect(A.join(stopped.summaries, "\n")).toContain("Runs left whose jobs are not read: 1 (read now: 1).")
+        expect(A.join(A.map(stopped.out, String), "\n")).not.toContain("irrelevant")
+      })
+    )
+  )
+
+  it.effect("goes on in the next step from what a stopped one kept, on one listing, and reports once", () =>
+    inTree(
+      { "package.json": json({ name: "root", workspaces: [] }) },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const home = repo.join(repo.root, "cache")
+        const listings = yield* Ref.make(0)
+        const read = yield* Ref.make<ReadonlyArray<number>>(A.empty())
+        const keptJobs = yield* Ref.make(HashMap.empty<number, ReadonlyArray<WorkflowJob>>())
+        const cache = CensusCache.of({
+          kept: Effect.fn("CensusCache.kept")((attempt: AttemptRef) =>
+            Effect.map(Ref.get(keptJobs), HashMap.get(attempt.id))
+          ),
+          through: Effect.fn("CensusCache.through")((asked: Parameters<CensusCacheShape["through"]>[0]) => asked.fresh)
+        })
+        /** Reads a run's jobs and keeps them, as the cache does when a read ends. */
+        const attemptJobs: CiGitHubShape["attemptJobs"] = Effect.fnUntraced(function* (
+          attempt: AttemptRef
+        ): Effect.fn.Return<ReadonlyArray<WorkflowJob>> {
+          yield* Ref.update(read, A.append(attempt.id))
+          yield* Ref.update(keptJobs, HashMap.set(attempt.id, sampleJobs))
+          return sampleJobs
+        })
+        const hanging = yield* Deferred.make<void>()
+        const runsIn = countedListing(listings)
+
+        const first = yield* Effect.forkChild(
+          runWeeklyCase({
+            ...nightStep({ run: "55", home, now: "2026-12-07T03:17:00Z" }),
+            cache,
+            github: {
+              runsIn,
+              attemptJobs: (attempt) =>
+                attempt.id === sampleRun.id
+                  ? attemptJobs(attempt)
+                  : Deferred.succeed(hanging, undefined).pipe(Effect.andThen(Effect.never))
+            }
+          })
+        )
+        yield* Deferred.await(hanging)
+        yield* TestClock.adjust("200 seconds")
+        const stopped = yield* Fiber.join(first)
+        expect(stopped.writes).toEqual([])
+        expect(stopped.outputs).toEqual([])
+        expect(A.join(stopped.summaries, "\n")).toContain("Runs left whose jobs are not read: 1 (read now: 1).")
+
+        const second = yield* runWeeklyCase({
+          ...nightStep({ run: "55", home, now: "2026-12-07T03:22:00Z" }),
+          cache,
+          github: { runsIn, attemptJobs }
+        })
+        const readIds = yield* Ref.get(read)
+        expect(readIds).toEqual([sampleRun.id, secondRun.id])
+        expect(second.writes).toHaveLength(1)
+        // The window is the first step's, not one that ends when this step started.
+        expect(second.writes[0]).toContain("to 2026-12-07T03:17:00Z")
+        expect(second.outputs).toEqual([printedLine])
+
+        const third = yield* runWeeklyCase({
+          ...nightStep({ run: "55", home, now: "2026-12-07T03:27:00Z" }),
+          cache,
+          github: { runsIn, attemptJobs }
+        })
+        expect(third.writes).toEqual([])
+        expect(third.summaries).toEqual([])
+        expect(third.outputs).toEqual([printedLine])
+        const listedOnce = yield* Ref.get(listings)
+        expect(listedOnce).toBe(1)
+      })
+    )
+  )
+
+  it.effect("lists again for another workflow run and for another window", () =>
+    inTree(
+      { "package.json": json({ name: "root", workspaces: [] }) },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const home = repo.join(repo.root, "cache")
+        const listings = yield* Ref.make(0)
+        const github = { runsIn: countedListing(listings) }
+        const night = nightStep({ run: "55", home, now: "2026-12-05T03:17:00Z" })
+        yield* runWeeklyCase({ ...night, github })
+        const otherRun = nightStep({ run: "56", home, now: "2026-12-05T03:17:00Z" })
+        yield* runWeeklyCase({ ...otherRun, github })
+        const afterRun = yield* Ref.get(listings)
+        expect(afterRun).toBe(2)
+        const since = O.some(at("2026-12-01T00:00:00Z"))
+        yield* runWeeklyCase({ ...otherRun, github, options: { since } })
+        const afterWindow = yield* Ref.get(listings)
+        expect(afterWindow).toBe(3)
+      })
+    )
+  )
+
+  it.effect("writes no second comment when the issue already names the run", () =>
+    inTree(
+      { "package.json": json({ name: "root", workspaces: [] }) },
+      Effect.gen(function* () {
+        const said = "Run: https://github.com/o/r/actions/runs/55"
+        const night = nightStep({ run: "55", home: "", now: "2026-12-07T03:17:00Z" })
+        const opened = yield* runWeeklyCase({
+          ...night,
+          openIssues: [OpenIssue.make({ number: 19, pullRequest: false, body: O.some(said) })]
+        })
+        expect(opened.writes).toEqual([])
+        expect(opened.outputs).toEqual([printedLine])
+        const commented = yield* runWeeklyCase({
+          ...night,
+          openIssues: [OpenIssue.make({ number: 19, pullRequest: false })],
+          github: { comments: () => Effect.succeed([IssueComment.make({ id: 1, body: said })]) }
+        })
+        expect(commented.writes).toEqual([])
+      })
+    )
+  )
+})
+
+describe("the facts kept of a run's turbo times", () => {
+  it.effect("are given while their version is the computation's, a file with none being the first version", () =>
+    inTree(
+      {
+        "cache/beep/ci-relevance/o/r/1-1.json": json({ jobs: [], missing: ["turbo-runs-laws"] }),
+        "cache/beep/ci-relevance/o/r/2-1.json": json({ version: runTimesVersion + 1, jobs: [], missing: [] })
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const built = yield* Layer.build(RelevanceTimesLive).pipe(
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown({ XDG_CACHE_HOME: repo.join(repo.root, "cache") })
+          )
+        )
+        const times = Context.get(built, RelevanceTimes)
+        const first = yield* times.kept(AttemptRef.make({ repository: "o/r", id: 1, attempt: 1 }))
+        assertSome(first, RunTimes.make({ version: 1, jobs: [], missing: ["turbo-runs-laws"] }))
+        const other = yield* times.kept(AttemptRef.make({ repository: "o/r", id: 2, attempt: 1 }))
+        assertNone(other)
       })
     )
   )

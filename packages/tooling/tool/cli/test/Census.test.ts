@@ -7,9 +7,10 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
+import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -516,6 +517,22 @@ layer(TestConsole.layer)("the ceiling through the command's program", (it) => {
   )
 })
 
+describe("a limit on a command's whole time", () => {
+  it.effect(
+    "lets a read start until the last 15% of the time, and none after",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const limit = yield* timeLimit(Duration.seconds(100))
+      const read = limit.run(Effect.succeed("read"))
+      yield* TestClock.adjust("84 seconds")
+      const before = yield* read
+      assertSome(before, "read")
+      yield* TestClock.adjust("1 second")
+      const after = yield* read
+      assertNone(after)
+    })
+  )
+})
+
 describe("the census program, against a stand-in GitHub", () => {
   it.effect(
     "halves a window whose listing reached the cap and reads each half",
@@ -599,14 +616,14 @@ describe("the census program, against a stand-in GitHub", () => {
     "starts no read once the time is nearly spent, stops the ones running at its end, and counts what is left",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const asked = yield* Ref.make<ReadonlyArray<number>>(A.empty())
+      const hanging = yield* Deferred.make<void>()
       const runs = A.makeBy(8, (index) => runOf({ id: index + 1, made: `2026-12-01T0${index}:00:00Z` }))
       const attemptJobs: CiGitHubShape["attemptJobs"] = Effect.fnUntraced(function* (
         attempt: AttemptRef
       ): Effect.fn.Return<ReadonlyArray<WorkflowJob>> {
         yield* Ref.update(asked, A.append(attempt.id))
-        // The fourth read never ends, and by then the clock has passed the last moment a read may start.
         if (attempt.id < 4) return A.empty<WorkflowJob>()
-        yield* TestClock.adjust("9 seconds")
+        yield* Deferred.succeed(hanging, undefined)
         return yield* Effect.never
       })
       const limit = yield* timeLimit(Duration.seconds(10))
@@ -619,7 +636,8 @@ describe("the census program, against a stand-in GitHub", () => {
         budget: O.none(),
         limit
       }).pipe(Effect.provideService(CiGitHub, github), Effect.provideService(CensusCache, emptyCache), Effect.forkChild)
-      yield* TestClock.adjust("1 second")
+      yield* Deferred.await(hanging)
+      yield* TestClock.adjust("10 seconds")
       const read = yield* Fiber.join(reading)
       const askedIds = yield* Ref.get(asked)
       expect(askedIds.length).toBeLessThan(runs.length)

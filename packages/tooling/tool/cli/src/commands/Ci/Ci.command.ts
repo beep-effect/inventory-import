@@ -42,8 +42,8 @@
  *   partition a runner holds, as the partition table gives it.
  * - `ci relevance [--since <instant>] [--until <instant>] [--json]`: for each merged pull request, the billed minutes
  *   spent on jobs and tasks its change could not fail, by event and cause.
- * - `ci relevance-weekly [--budget <calls>] [--emit] [--rehearse]`: nightly cache warming and Monday issue check
- *   for weekly CI relevance.
+ * - `ci relevance-weekly [--within <seconds>] [--emit] [--rehearse]` (ci.yml, `relevance`): one step of the nightly
+ *   relevance report, which reads what the steps before it left, and Monday's issue check.
  *
  * @packageDocumentation
  */
