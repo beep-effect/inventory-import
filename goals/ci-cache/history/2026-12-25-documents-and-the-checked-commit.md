@@ -49,7 +49,7 @@ nothing for attempt 2. Of the 163 tasks that missed in attempt 1, 138 were remot
 None of the 95 hashes is in the summaries of the merge groups for #2404, #2405 and #2406 or of the first two's pushes to
 main. The Worker's own record of who wrote each entry was not read, so a write from another workstation is not ruled out.
 
-**The proofs.** Three of the four were workstation writes.
+**The proofs.** Three of the four were computed on the workstation.
 
 | Domain | Turbo hash | Attempt 1 | First local run | Attempts 2 and 3 |
 | --- | --- | --- | --- | --- |
@@ -58,7 +58,7 @@ main. The Worker's own record of who wrote each entry was not read, so a write f
 | Usage | `eeabf88011f759a6` | miss | computed | remote hit |
 | Knowledge | `09c1673c28f05039` | remote hit | remote hit | remote hit |
 
-Knowledge was cached before the workstation ran, so it shows a replay and no workstation write.
+Knowledge was cached before the workstation ran, so it shows a replay. It was not computed there.
 
 ### What this reading does not show
 
@@ -106,7 +106,9 @@ same content. A pull request's own CI cannot supply that. A local check of the c
 ## The box
 
 - "one whose commit passed `bun run check` locally replays those tasks and the proofs: 'N cached' in its log" is met by
-  #2393, with the limits above.
+  #2393. The box asks for no order between the local check and publication. Here both local runs finished after the
+  commit was published, and attempt 3, which replayed the results, is a rerun of the same commit. Attempt 1 ran before
+  the workstation did and shows which results were missing then. The limits above hold too.
 - "A pull request that touches only documents replays every cacheable task of the check" is not met. What holds in all
   nine readings is narrower: it replays every cacheable task that reads none of the changed documents. Benjamin
   [chose that wording](../decisions/2026-12-25-a-documents-only-pull-request-replays-what-reads-no-changed-document.md) the same day.

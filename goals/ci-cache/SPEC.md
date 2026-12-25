@@ -42,8 +42,8 @@ Moved from ci-speed's acceptance as written there, except the documents-only hal
       changed documents, and one whose commit passed `bun run check` locally replays all of the check's cacheable tasks
       and the proofs: "N cached" in its log.
       [#826](history/2026-12-03-step-7-readings.md) replayed 24 of 28 cacheable laws.
-      [#2349](history/2026-12-22-team-and-replay.md#what-pull-request-2349-replayed) replayed six workstation
-      writes. [December 25](history/2026-12-25-documents-and-the-checked-commit.md): #2393 replayed all 415 cacheable
+      [#2349](history/2026-12-22-team-and-replay.md#what-pull-request-2349-replayed) replayed six results
+      computed on the workstation. [December 25](history/2026-12-25-documents-and-the-checked-commit.md): #2393 replayed all 415 cacheable
       tasks of a local check and the proofs. Nine documents-only pull requests replayed 221 tasks. The 57 that ran again
       each read a changed file.
 - [x] A push to main shows "0 cached" for the check job's tasks, and its results are what the next pull request
