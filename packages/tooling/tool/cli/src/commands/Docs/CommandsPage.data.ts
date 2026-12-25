@@ -60,11 +60,11 @@ export const pageStart: string = A.join(
  */
 export const pageEnd: string = A.join(
   [
-    "Agents deploy staging, previews and the GitHub stack. Use Alchemy or the API first for deploys and account",
-    "settings and record changes in the goal plan. `bunx alchemy deploy --stage <name>` runs the stack in",
-    "`packages/infra`. `bun run beep infra setup --dry-run` prints the setup steps and starts no tool.",
-    "Production releases (including `bun run beep release cut`) and production data exports require Benjamin's",
-    "approval. See [Releasing and deploying](releasing.md) and [the standing rule](../CLAUDE.md#how-we-work).",
+    "No deployment is made until further notice ([standing rules](../AGENTS.md#standing-rules)): no `bunx alchemy deploy`,",
+    "no `bun run beep infra setup` without `--dry-run`, no release. `bun run beep infra setup --dry-run` prints the setup",
+    "steps and starts no tool. Use the API first for account settings and record changes in the goal plan. Production",
+    "releases (including `bun run beep release cut`) and production data exports require Benjamin's approval. See",
+    "[Releasing and deploying](releasing.md) and [how we work](../CLAUDE.md#how-we-work).",
     "",
     "If you add or remove a dependency, do it with `bun add` or `bun remove` in the workspace that uses it",
     "(`bun add --cwd apps/inventory <name>`); `bun.lock` at the root is the only lockfile of the workspaces, and `bunfig.toml` keeps one",
