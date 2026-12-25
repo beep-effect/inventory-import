@@ -34,7 +34,21 @@ The weekly command budgets eight minutes from the start of link discovery for re
 most thirty seconds per merge. It counts skipped or timed-out reads as unjudged. Explicit
 `replay-candidates` runs retain the full evaluation.
 
-`agents owners` counts whose each Claude Code thread is, and prints no thread's name. The list it reads,
+`agents owners` counts whose each Claude Code thread is, and prints no thread's name. It reads the projects folder of
+every configuration folder in the home (`~/.claude`, `~/.claude-*` and the one `CLAUDE_CONFIG_DIR` names) and of every
+account that T3 Code runs under (`~/.t3/userdata/claude-usage/*`). List any other, such as an older copy, by its absolute
+path under `otherProjects`. With `--projects` it reads the folders given and no others.
+
+Copies of one session in several places count once: its size is the longest copy's, and a sign of a client in any of them
+counts. After the counts it prints each place it read, with how many sessions have a file there, and each it did not:
+
+- a folder that could not be listed, a listed one that is gone among them;
+- where Codex, T3 Code and other harnesses keep threads, because it reads Claude Code's alone;
+- any other folder in which the machine's file index (`plocate`) knows a session's transcript, with how many of its
+  sessions are in no place that was read. The index is as old as its last update and leaves out caches and temporary
+  folders, so a place there is missed. The report says when the index gave no answer.
+
+These lines name folders, and a folder can name a client, so the report stays on the machine as the list does. The list,
 `~/.config/agent-record/owners.json`, names clients, so it stays on the machine and out of every repository. Each entry
 is an owner with their `folders`, `remotes`, `servers` and `names`:
 

@@ -166,6 +166,10 @@ const ListedFolder = S.String.check(
   })
 ).pipe($I.annotate("ListedFolder", { description: "A folder of an owner's, or the beginning of its name and a star" }))
 
+const ProjectsFolder = S.String.check(
+  S.isPattern(/^\/[^*]*[^/*]$/, { expected: "an absolute folder with no slash or star at its end" })
+).pipe($I.annotate("ProjectsFolder", { description: "A folder that holds a folder of transcripts for each project" }))
+
 const ListedRemote = S.String.check(
   S.isPattern(/^[a-z0-9.-]+(?:\/[a-z0-9._-]+)+(?:\/\*)?$/, {
     expected: "a remote as host/owner/name in lower case, or host/owner/* for all of an owner's"
@@ -268,7 +272,7 @@ const eachOnce = (signs: ReadonlyArray<string>): boolean => A.dedupe(signs).leng
  * The longest folder that holds a path decides, so a folder inside a client's can be listed for another owner. A shared
  * tool that happens to sit in an owner's folder shows nothing about who a thread belongs to.
  *
- * @see {@link OwnerList.Encoded} for the `listed`, `sharedTools` and `sharedServers` fields
+ * @see {@link OwnerList.Encoded} for the `listed`, `sharedTools`, `sharedServers` and `otherProjects` fields
  * @category models
  */
 export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symbol }>()(
@@ -281,6 +285,13 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
     ),
     sharedServers: S.Array(S.NonEmptyString).pipe(
       S.annotateKey({ description: "The MCP servers that read mail or files of any owner" }),
+      S.withConstructorDefault(Effect.succeed([])),
+      S.withDecodingDefaultTypeKey(Effect.succeed([]))
+    ),
+    otherProjects: S.Array(ProjectsFolder).pipe(
+      S.annotateKey({
+        description: "Folders of Claude Code projects outside a configuration folder, as an older copy of one is"
+      }),
       S.withConstructorDefault(Effect.succeed([])),
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
@@ -365,12 +376,13 @@ export declare namespace OwnerList {
   /**
    * The list on the machine as its file holds it.
    *
-   * @see {@link OwnerList} for the schema that checks the `listed`, `sharedTools` and `sharedServers` fields
+   * @see {@link OwnerList} for the schema that checks the `listed`, `sharedTools`, `sharedServers` and `otherProjects` fields
    * @category models
    */
   export interface Encoded {
     readonly listed: A.NonEmptyReadonlyArray<ListedOwner.Encoded>
     readonly sharedTools?: ReadonlyArray<string>
     readonly sharedServers?: ReadonlyArray<string>
+    readonly otherProjects?: ReadonlyArray<string>
   }
 }

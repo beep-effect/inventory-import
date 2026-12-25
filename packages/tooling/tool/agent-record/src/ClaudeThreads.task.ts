@@ -22,12 +22,13 @@ import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
+import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { OwnerList } from "@beep/agent-record-model/Owner"
 import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 
@@ -46,21 +47,32 @@ interface SessionFile {
   readonly session: string
   readonly isMain: boolean
   readonly isLoneChild: boolean
+  /**
+   * What the copies of one file of a session have in common: an older copy of a projects folder has its path under it,
+   * and a child keeps its own under the session wherever that went on.
+   */
+  readonly copyOf: string
 }
 
 /** What a file showed, or the doubt alone where it could not be read. */
 const shownOf = ({ got }: { readonly got: O.Option<{ readonly shown: Shown }> }): Shown =>
   O.match(got, { onNone: () => Shown.unread, onSome: ({ shown }) => shown })
 
+/** How large a file is, or nothing where the machine does not say. */
+const sizeOf = ({ info }: { readonly info: O.Option<FileSystem.File.Info> }): ByteSize.ByteSize =>
+  O.match(info, { onNone: () => ByteSize.zero, onSome: ({ size }) => size })
+
+/** The files of a session by what they are copies of. */
+const byCopy = <File extends SessionFile>(files: ReadonlyArray<File>): ReadonlyArray<A.NonEmptyReadonlyArray<File>> =>
+  R.values(A.groupBy(files, ({ copyOf }) => copyOf))
+
 /** The transcripts under a folder of projects: `<project>/<session>.jsonl` and all under `<project>/<session>/`. */
 const transcriptsIn = Effect.fn("ClaudeThreads.transcriptsIn")(function* (
   projects: string
-): Effect.fn.Return<ReadonlyArray<SessionFile>, SourceUnreadable, FileSystem.FileSystem | Path.Path> {
+): Effect.fn.Return<ReadonlyArray<SessionFile>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const entries = yield* fs
-    .readDirectory(projects, { recursive: true })
-    .pipe(Effect.mapError(SourceUnreadable.fromError(projects)))
+  const entries = yield* fs.readDirectory(projects, { recursive: true })
   return pipe(
     A.filter(entries, Str.endsWith(".jsonl")),
     A.filterMap(
@@ -68,11 +80,13 @@ const transcriptsIn = Effect.fn("ClaudeThreads.transcriptsIn")(function* (
         const [, name, ...inner] = Str.split(entry, path.sep)
         return O.map(O.fromUndefinedOr(name), (first): SessionFile => {
           const isLoneChild = A.isReadonlyArrayEmpty(inner) && Str.startsWith("agent-")(first)
+          const isMain = A.isReadonlyArrayEmpty(inner) && !isLoneChild
           return {
             file: path.join(projects, entry),
             session: Str.replace(/\.jsonl$/, "")(first),
-            isMain: A.isReadonlyArrayEmpty(inner) && !isLoneChild,
-            isLoneChild
+            isMain,
+            isLoneChild,
+            copyOf: isMain ? entry : A.join(inner, path.sep)
           }
         })
       })
@@ -81,12 +95,23 @@ const transcriptsIn = Effect.fn("ClaudeThreads.transcriptsIn")(function* (
 })
 
 /**
+ * A folder of projects, and how many sessions have a file in it, or none where it could not be listed
+ *
+ * @category models
+ */
+export interface PlaceRead {
+  readonly folder: string
+  readonly sessions: O.Option<number>
+}
+
+/**
  * The sessions of Claude Code as parts of threads, and how much of them could not be read
  *
  * @category models
  */
 export interface ReadParts {
   readonly parts: ReadonlyArray<ThreadPart>
+  readonly places: ReadonlyArray<PlaceRead>
   readonly unreadFiles: number
   readonly unreadLines: number
   readonly unreadRepositories: number
@@ -97,8 +122,10 @@ export interface ReadParts {
  *
  * **Details**
  *
- * A session that went on in another folder, or under another account, has files in both, and they are one part. Git is
- * asked once for each repository that a line ran in or that holds a file it was given.
+ * A session that went on in another folder, or under another account, has files in both, and they are one part. Copies
+ * of one file in several places count once, and what one of them alone shows counts. A folder that cannot be listed is
+ * named among the places and the others are read. Git is asked once for each repository that a line ran in or that holds
+ * a file it was given.
  *
  * @see {@link ThreadPart} for what is made of each session
  * @category programs
@@ -109,14 +136,23 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   readonly home: string
 }): Effect.fn.Return<
   ReadParts,
-  SourceUnreadable | ViewStopped,
+  ViewStopped,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > {
   const fs = yield* FileSystem.FileSystem
   const { home } = input
   const list = yield* withRealFolders(input.list)
   const shownIn = yield* makeShownIn({ list, home })
-  const files = yield* Effect.forEach(input.projects, transcriptsIn, { concurrency: 1 }).pipe(Effect.map(A.flatten))
+  const listings = yield* Effect.forEach(
+    input.projects,
+    (folder) =>
+      transcriptsIn(folder).pipe(
+        Effect.option,
+        Effect.map((listed) => ({ folder, listed }))
+      ),
+    { concurrency: 1 }
+  )
+  const files = A.flatMap(listings, ({ listed }) => O.getOrElse(listed, A.empty<SessionFile>))
 
   const showFile = Effect.fn("ClaudeThreads.showFile")(function* ({
     file,
@@ -193,16 +229,17 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   )
   const found = HashMap.fromIterable(looked)
   const signs = signsOf((at) => HashMap.get(found, at).pipe(O.getOrElse(() => ({ owners: [], unread: [] }))))
-  /** A session's own transcripts can hold the same lines, so they count as copies do. Its children's are added. */
+  /**
+   * A session's own transcripts can hold the same lines, so they count as copies do. Its children's are added, each once.
+   */
   const signsOfSession = ({ own, mains, isSourceMissing }: (typeof sessions)[number]) =>
     OwnerSigns.sum([
       ...A.match(mains, {
         onEmpty: () => [],
         onNonEmpty: (some) => [OwnerSigns.ofThread(A.map(some, (one) => signs(shownOf(one))))]
       }),
-      ...A.map(
-        A.filter(own, ({ isMain }) => !isMain),
-        (one) => signs(shownOf(one))
+      ...A.map(byCopy(A.filter(own, ({ isMain }) => !isMain)), (copies) =>
+        OwnerSigns.ofThread(A.map(copies, (one) => signs(shownOf(one))))
       ),
       ...(isSourceMissing ? [OwnerSigns.make({ doubts: [Doubt.Enum.HalfMissing] })] : [])
     ])
@@ -223,8 +260,9 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         sameThreadAs,
         startedBy: A.filter(all.startedBy, (starter) => starter !== session),
         signs: signsOfSession(one),
+        // An older copy is shorter, so the longest is the file.
         size: A.reduce(
-          A.map(infos, ({ size }) => size),
+          A.map(byCopy(own), (copies) => A.max(A.map(copies, sizeOf), ByteSize.Order)),
           ByteSize.zero,
           ByteSize.sum
         ),
@@ -234,6 +272,10 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         }).pipe(DateTime.toUtc)
       })
     }),
+    places: A.map(listings, ({ folder, listed }) => ({
+      folder,
+      sessions: O.map(listed, (some) => HashSet.size(HashSet.fromIterable(A.map(some, ({ session }) => session))))
+    })),
     unreadFiles: A.countBy(read, ({ got }) => O.isNone(got)),
     unreadLines: Num.sumAll(A.map(sessions, ({ all }) => all.unread)),
     unreadRepositories: A.dedupe(A.flatMap(looked, ([, { unread }]) => unread)).length

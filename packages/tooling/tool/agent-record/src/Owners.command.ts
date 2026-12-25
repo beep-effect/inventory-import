@@ -1,6 +1,7 @@
 /**
- * `agents owners`: how many threads would go to each owner's store, and why. It prints counts and names no thread. The
- * one thing not to break: it only reads, and nothing it does leaves the machine.
+ * `agents owners`: how many threads would go to each owner's store, and why, then which places were read and which hold
+ * threads and were not. It prints counts and folders and names no thread. The one thing not to break: it only reads, and
+ * nothing it does leaves the machine.
  *
  * @packageDocumentation
  */
@@ -12,6 +13,7 @@ import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as Str from "effect/String"
@@ -24,8 +26,10 @@ import { OwnerList } from "@beep/agent-record-model/Owner"
 import { PlacementRule } from "@beep/agent-record-model/Placement"
 
 import { ViewStopped } from "./AgentRecordTool.errors.ts"
+import type { PlaceRead } from "./ClaudeThreads.task.ts"
 import { readClaudeParts } from "./ClaudeThreads.task.ts"
 import { examples } from "./Door.data.ts"
+import { claudePlaces, unreadPlaces } from "./ThreadPlaces.task.ts"
 import type { StoreCount } from "./Threads.rules.ts"
 import { placeThreads, storeCounts } from "./Threads.rules.ts"
 
@@ -90,6 +94,27 @@ export const countLines = (counts: ReadonlyArray<StoreCount>): ReadonlyArray<str
     })
   )
 
+const sayAll = (lines: ReadonlyArray<string>) =>
+  Effect.forEach(lines, (line) => Console.log(line), { discard: true, concurrency: 1 })
+
+const placeRead = ({ folder, sessions }: PlaceRead): string =>
+  O.match(sessions, {
+    onNone: () => `Not read: ${folder}: it could not be listed`,
+    onSome: (count) => `Read: ${folder}: ${count} sessions`
+  })
+
+/**
+ * What the search for more places says, a line for each that holds threads and was not read.
+ *
+ * @category converting
+ */
+export const unreadLines = (found: Effect.Success<ReturnType<typeof unreadPlaces>>): ReadonlyArray<string> => [
+  ...A.map(found.places, ({ place, what }) => `Not read: ${place}: ${what}`),
+  found.isIndexRead
+    ? "The file index was asked for more places. It is as old as its last update and leaves out caches and temporary folders."
+    : "The file index gave no answer, so there may be places that nobody named."
+]
+
 /**
  * `agents owners`.
  *
@@ -106,7 +131,7 @@ export const ownersCommand = Command.make(
     ),
     projects: Flag.String("projects").pipe(
       Flag.withDescription(
-        "A Claude Code projects folder, an absolute path; give it once for each (default ~/.claude/projects)"
+        "A Claude Code projects folder, an absolute path, to read in the place of every one on this machine; give it once for each"
       ),
       Flag.atLeast(0)
     )
@@ -126,31 +151,34 @@ export const ownersCommand = Command.make(
         ViewStopped.make({ reason: `The list of owners at ${file} could not be read: ${error.message}` })
       )
     )
-    const projects = A.isReadonlyArrayNonEmpty(args.projects) ? args.projects : [path.join(home, ".claude", "projects")]
-    const { parts, unreadFiles, unreadLines, unreadRepositories } = yield* readClaudeParts({ projects, list, home })
+    const isChosen = A.isReadonlyArrayNonEmpty(args.projects)
+    const projects = isChosen ? args.projects : yield* claudePlaces({ home, listed: list.otherProjects })
+    const { parts, places, ...unread } = yield* readClaudeParts({ projects, list, home })
     const threads = placeThreads(parts)
     const now = yield* DateTime.now
     yield* Console.log(`${parts.length} sessions are ${threads.length} threads. Nothing was written or sent.`)
-    yield* Effect.forEach(countLines(storeCounts({ threads, now })), (line) => Console.log(line), {
-      discard: true,
-      concurrency: 1
-    })
+    yield* sayAll(countLines(storeCounts({ threads, now })))
     yield* Console.log(
-      `Could not be read: ${unreadFiles} files, ${unreadLines} lines and ${unreadRepositories} repositories.`
+      `Could not be read: ${unread.unreadFiles} files, ${unread.unreadLines} lines and ${unread.unreadRepositories} repositories.`
     )
     yield* Console.log(
       "Active: a line was added in the last twelve hours. As starter: it follows the thread that started it."
     )
+    yield* sayAll(A.map(places, placeRead))
+    if (isChosen) return yield* Console.log("Only the folders given were read, and no others were looked for.")
+    const sessions = HashSet.fromIterable(A.map(parts, ({ session }) => session))
+    const others = yield* unreadPlaces({ home, projects, sessions })
+    yield* sayAll(unreadLines(others))
   })
 ).pipe(
   Command.withDescription(
     "Read every Claude Code session on this machine and print how many threads would go to each owner's store, and why. Counts only: it names no thread, writes nothing and sends nothing"
   ),
   examples([
-    { does: "Counts the threads under ~/.claude/projects by the list in ~/.config/agent-record/owners.json" },
+    { does: "Counts the threads of every place by the list in ~/.config/agent-record/owners.json" },
     {
       words: "--owners /home/me/owners.json --projects /home/me/first --projects /home/me/second",
-      does: "Counts the threads of two places together, by a list of your own"
+      does: "Counts the threads of two places alone, by a list of your own"
     }
   ])
 )
