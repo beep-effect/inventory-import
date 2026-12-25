@@ -24,9 +24,9 @@ The edit record (`beep/edit-hook.ndjson` in the git common dir) holds 461 calls 
 | Limit | | 5,000 ms | 1,024 MiB | |
 
 This is four hours on a loaded machine, not a week. Removing the hint is expected to bring all calls to about the third
-row. It is not proven: files that got the hint may also be slower for other reasons. The shared type checker was
-down from 03:29:51Z, and 366 of the 461 calls came after that. Their times hold no answer from it, so the measured weeks
-can read slower for that reason alone.
+row, 3,192 ms and 333 MiB. That is not proven, and the measured weeks have to show it. Files that got the hint may also
+be slower for other reasons. The shared type checker was down from 03:29:51Z, and 366 of the 461 calls came after that.
+Their times hold no answer from it, so the measured weeks can read slower for that reason alone.
 
 ## What changed
 
@@ -40,5 +40,17 @@ Benjamin chose to [leave the hint to CI](../../../explorations/check-selection/d
   `bun run beep check pressure` still reports them.
 - The hook's version is now the digest of 11 files. The law's two files left the list, because the hook no longer runs
   them. The version of this change is `e0cba2a014`.
+
+## The measured weeks
+
+Both weeks measure version `e0cba2a014`. Week A runs from 2026-12-26T00:00Z to 2027-01-02T00:00Z and week B to
+2027-01-09T00:00Z. Until week B ends no pull request may change the 11 files behind that version (`hookDigestOf` in
+[EditOnce.task.ts](../../../packages/tooling/tool/cli/src/commands/Hook/EditOnce.task.ts)).
+
+**The shared type checker is restarted every four hours through both weeks.** It was killed at its 2 GiB limit at
+2026-12-25T03:29:51Z and was down until 07:23:59Z. It fills that limit in 6 to 9 hours of use, so a user timer on
+DankStation (`inventory-type-check-restart.timer`) restarts it at 00, 04, 08, 12, 16 and 20 UTC. The limit and the
+server's code are unchanged. Each restart changes the server's id in the edit record and leaves edits a few seconds
+without type feedback.
 
 The hint can come back with a faster edit check once the measured weeks are over.
