@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:45d98396c62ec2a21c715db745cc6b170d127ae70f0f21501f4a8705f90e84ff",
+  "review_key": "similar-code:review:v1:dd51814d85ddb299b492ef32a61b8ceb9381e4c457c1bf79c5b7caa0efa903d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holds takes what lies under a listed folder as the folder's, and a star may end any beginning of a name. names takes a listed remote for that repository alone, and only a whole account by a star behind its slash. One rule for both would give a client a repository whose address goes on behind a listed one."
+}
