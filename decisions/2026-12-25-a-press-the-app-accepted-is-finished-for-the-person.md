@@ -16,6 +16,7 @@ supersedes:
   - "decisions/2026-11-30-of-two-confirms-at-once-only-the-model-s-press-is-written#a new press is written after the first press's write is known to have failed"
 governs:
   - packages/catalog/domain/src/Import/Imports.handler.ts
+  - packages/catalog/domain/test/Endpoints.test.ts
   - apps/inventory/test/server/ConfirmRefusedAfterModel.slow.test.ts
   - apps/inventory/test/server/FailedWrites.slow.test.ts
 ---

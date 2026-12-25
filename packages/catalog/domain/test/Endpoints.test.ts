@@ -10,6 +10,7 @@ import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import type * as Cause from "effect/Cause"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -71,6 +72,8 @@ import {
 } from "@inventory/catalog-domain/Catalog.memory"
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
 import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/ConfirmReplacement.value"
+import { CutOffConfirm } from "@inventory/catalog-domain/Confirm/values/CutOffConfirm.value"
+import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { importRows } from "@inventory/catalog-domain/Import/Import.metrics"
 import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
@@ -89,11 +92,13 @@ import { ItemStore } from "@inventory/catalog-domain/Item/ItemStore.port"
 import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
 import { nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId } from "@inventory/kernel/Ids"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { Invariant } from "@inventory/kernel/Invariant"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
 import { editsOverTwin } from "./itemEdit.ts"
@@ -1136,19 +1141,154 @@ describe("a confirm another write overtakes after the handler read the import", 
   })
 })
 
+// The catalog's model, which takes every press and holds none of them; a test gives its own answer where it matters.
+const press: ImportCommandsShape["press"] = () => Effect.succeedNone
+const taken: ImportCommandsShape["confirm"] = () =>
+  Effect.succeed(ConfirmTaken.make({ line: LineKept.Enum.ByTheModel, replacements: [] }))
+const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
+const takeBackSeeded: ImportCommandsShape["takeBackSeeded"] = () => Effect.succeed(nothingTakenBack)
+const heldTakenBack: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.NotHeld)
+const noneHeld: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
+const reopen: ImportCommandsShape["reopen"] = () => Effect.void
+const remove: ImportCommandsShape["remove"] = () => Effect.void
+const takingEveryPress = ImportCommands.of({
+  press,
+  confirm: taken,
+  takeBack,
+  takeBackSeeded,
+  heldTakenBack,
+  heldConfirm: noneHeld,
+  reopen,
+  remove
+})
+
+// The request that pressed Import can lose the model's answer, or its own write. Whether the press was taken is then
+// asked, so "nothing was written" is said only where it is true.
+// decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
+describe("a confirm that failed on our side", () => {
+  /** Marcus's press on a new import whose answer from the model is lost, the model then answering `heldConfirm` so. */
+  const pressedAndLost = Effect.fnUntraced(function* (
+    heldConfirm: ImportCommandsShape["heldConfirm"]
+  ): Effect.fn.Return<
+    ImportView,
+    Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>,
+    Effect.Services<typeof importsEndpoints>
+  > {
+    const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus), Effect.orDie)
+    const confirm: ImportCommandsShape["confirm"] = () => Effect.fail(StorageUnavailable.make({ during: "Write" }))
+    const model = ImportCommands.of(Struct.assign(takingEveryPress, { confirm, heldConfirm }))
+    const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, model))
+    return yield* imports
+      .commit({ params: { id: view.id }, payload: ConfirmRequest.make(confirmPress()) })
+      .pipe(as(marcus))
+  })
+
+  layer(App, { buildPerTest: true })("the model's answer to the press lost", (it) => {
+    it.effect(
+      "is answered as being written, and never said to have failed, when the model holds the press",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Effect.Error<ReturnType<typeof pressedAndLost>>,
+        Effect.Services<ReturnType<typeof pressedAndLost>> | CatalogMemoryRef
+      > {
+        const answered = yield* pressedAndLost(() => Effect.succeed(ConfirmHeld.cases.Writing.make({})))
+        expect([answered.status, O.isNone(answered.result)]).toEqual(["Imported", true])
+        const failed = yield* said("failed")
+        expect(failed).toEqual([])
+      })
+    )
+
+    it.effect(
+      "fails as nothing saved, with its line in Activity, when the model holds none",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        ImportView,
+        Effect.Services<ReturnType<typeof pressedAndLost>> | CatalogMemoryRef
+      > {
+        const refused = yield* pressedAndLost(() => Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))).pipe(
+          Effect.flip
+        )
+        expect(refused).toEqual(StorageUnavailable.make({ during: "Write" }))
+        const failed = yield* said("failed")
+        expect(failed).toEqual(["Marcus Oyelaran: Import failed, nothing was written: five.csv"])
+      })
+    )
+
+    it.effect(
+      "fails as a read, and says nothing in Activity, when the model cannot be asked",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        ImportView,
+        Effect.Services<ReturnType<typeof pressedAndLost>> | CatalogMemoryRef
+      > {
+        const refused = yield* pressedAndLost(() => Effect.fail(StorageUnavailable.make({ during: "Read" }))).pipe(
+          Effect.flip
+        )
+        expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
+        const failed = yield* said("failed")
+        expect(failed).toEqual([])
+      })
+    )
+  })
+
+  layer(App)("a read that finds one it cannot finish", (it) => {
+    it.effect(
+      "still opens the import, as being written, when today's write dies",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Effect.Error<ReturnType<typeof stage>> | ImportNotFound,
+        Effect.Services<typeof importsEndpoints>
+      > {
+        const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
+        const { commandId } = confirmPress()
+        const confirmedAt = yield* DateTime.now
+        const held = ConfirmHeld.cases.CutOff.make({
+          cutOff: CutOffConfirm.make({
+            organizationId: marcus.organizationId,
+            importId: view.id,
+            confirm: commandId,
+            confirmedById: marcus.id,
+            confirmedByName: marcus.name,
+            confirmedOperator: O.none(),
+            confirmedAt,
+            fileName: "five.csv",
+            revision: view.revision
+          }),
+          staged: StagedConfirmPlan.make({
+            commandId,
+            seen: 0,
+            shown: "",
+            planAt: 0,
+            digest: "",
+            plan: ConfirmPlan.make({ draft: view.id, rows: [] }),
+            replacements: []
+          })
+        })
+        const heldConfirm: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(held)
+        const inner = yield* ImportStore
+        const tried = yield* Ref.make<ReadonlyArray<string>>([])
+        const commit: ImportStoreShape["commit"] = (write) =>
+          Effect.andThen(
+            Ref.update(tried, A.append(write.confirm)),
+            Effect.die(Invariant.make({ message: "The test's store dies" }))
+          )
+        const imports = yield* importsEndpoints.pipe(
+          Effect.provideService(ImportCommands, ImportCommands.of(Struct.assign(takingEveryPress, { heldConfirm }))),
+          Effect.provideService(ImportStore, ImportStore.of({ ...inner, commit }))
+        )
+        const read = yield* imports.get({ query: { row: [] }, params: { id: view.id } }).pipe(as(marcus))
+        expect([read.status, O.isNone(read.result)]).toEqual(["Imported", true])
+        const writes = yield* Ref.get(tried)
+        expect(writes).toEqual([commandId])
+      })
+    )
+  })
+})
+
 // A stored item the confirm replaces can be edited on the Items page after the model took the press: the edit stands,
 // its row is left out and says so, and the rest of the confirm is written.
 // decision: 2026-11-30-keep-the-edit-when-an-item-changed-after-confirm
 describe("a stored item edited after the press that replaces it", () => {
-  // The catalog's model, which takes every press; what it does while it takes a confirm is each test's own.
-  const press: ImportCommandsShape["press"] = () => Effect.succeedNone
-  const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
-  const takeBackSeeded: ImportCommandsShape["takeBackSeeded"] = () => Effect.succeed(nothingTakenBack)
-  const heldTakenBack: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.NotHeld)
-  const heldConfirm: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
-  const reopen: ImportCommandsShape["reopen"] = () => Effect.void
-  const remove: ImportCommandsShape["remove"] = () => Effect.void
-
   /**
    * An import that replaces the stored AAA-0001 and brings AAA-0002, open, Dana's edit of AAA-0001, and what a press
    * made before that edit is staged to replace.
@@ -1255,16 +1395,7 @@ describe("a stored item edited after the press that replaces it", () => {
         const { id, edit, replacements } = yield* replacing()
         const confirm: ImportCommandsShape["confirm"] = () =>
           Effect.as(edit, ConfirmTaken.make({ line: LineKept.Enum.ByTheModel, replacements }))
-        const model = ImportCommands.of({
-          press,
-          confirm,
-          takeBack,
-          takeBackSeeded,
-          heldTakenBack,
-          heldConfirm,
-          reopen,
-          remove
-        })
+        const model = ImportCommands.of(Struct.assign(takingEveryPress, { confirm }))
         const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, model))
         const before = yield* rowsCounted
         const confirmed = yield* imports
