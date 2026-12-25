@@ -37,6 +37,9 @@ const declaring: R.ReadonlyRecord<string, ReadonlyArray<string>> = {
   "packages/review": ["mutants", "mutants:sample"]
 }
 
+/** The CLI's own fast tests, which read the manifests of every workspace as its laws do. */
+const testSets: ReadonlyArray<string> = ["test", "test:second", "test:third"]
+
 /** The root's manifest, as far as turbo reads it. */
 class RootManifest extends S.Opaque<RootManifest, { readonly brand: unique symbol }>()(
   S.Struct({ packageManager: S.String, workspaces: S.Array(S.String) })
@@ -75,6 +78,8 @@ const leftBehind: Tree = {
   "packages/kernel/node_modules/.vitest-cache/module.js": "old\n",
   "packages/infra/.alchemy/log/run.json": "{}\n",
   "apps/inventory/node_modules/.vite/deps/library.js": "old\n",
+  "apps/inventory/node_modules/.vite/deps/package.json": "{}\n",
+  "packages/kernel/node_modules/.vite/deps_ssr/package.json": "{}\n",
   "apps/inventory/node_modules/.vite-temp/vite.config.mjs": "old\n",
   "apps/inventory/node_modules/.mf/cf.json": "{}\n",
   "apps/inventory/node_modules/.tmp/tsconfig.app.tsbuildinfo": "old\n",
@@ -174,10 +179,10 @@ const checkout = Layer.effect(
     const own = `${lawPackageDir}/turbo.json`
     const ownText = yield* read(own)
     const { tasks: ownTasks } = yield* decodeJsonc(Stored)(own, ownText)
-    // Every law of the CLI's own file that turbo stores: a law added later is held to the same rule.
+    // Every law of the CLI's own file that turbo stores, so a law added later is held to the same rule, and its tests.
     const laws = A.filter(
       R.keys(R.filter(ownTasks, ({ cache }) => O.getOrElse(cache, () => true))),
-      (task) => Str.endsWith(":check")(task) || Str.endsWith(":prove")(task)
+      (task) => Str.endsWith(":check")(task) || Str.endsWith(":prove")(task) || A.contains(testSets, task)
     )
     const scriptsOf: R.ReadonlyRecord<string, R.ReadonlyRecord<string, string>> = {
       ...R.map(declaring, (names) => R.fromIterableWith(names, (name) => [name, "true"])),
@@ -335,6 +340,15 @@ layer(checkout, { timeout: "120 seconds" })("a law's hash in two checkouts of on
       change: "a type declaration an install wrote beside a package",
       written: { "packages/kernel/node_modules/library/index.d.ts": "export declare const library: string\n" },
       moves: [law("imports"), law("schema-operations")],
+      keeps: [law("boundaries"), "@inventory/docs#build"]
+    },
+    {
+      change: "a manifest an install wrote beside a package",
+      written: { "packages/kernel/node_modules/library/package.json": json({ name: "library", version: "1.0.1" }) },
+      moves: [
+        ...A.map(["clients", "identity", "imports", "screens", "vendor"], law),
+        ...A.map(testSets, (name) => `${lawPackage}#${name}`)
+      ],
       keeps: [law("boundaries"), "@inventory/docs#build"]
     },
     {

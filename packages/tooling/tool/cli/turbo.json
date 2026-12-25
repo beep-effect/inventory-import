@@ -210,6 +210,7 @@
     },
     "clients:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/{apps,packages}/**/package.json",
         "$TURBO_ROOT$/packages/drivers/cloudflare-analytics/src/CloudflareAnalytics.service.ts",
@@ -828,6 +829,7 @@
     },
     "identity:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "src/**",
         "$TURBO_ROOT$/apps/**/src/**/*.{ts,tsx,mts,cts}",
         "$TURBO_ROOT$/packages/**/src/**/*.{ts,tsx,mts,cts}",
@@ -841,7 +843,7 @@
     "imports:check": {
       "inputs": [
         "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
-        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/.vite-temp/**",
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "$TURBO_ROOT$/scratchpad/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/apps/**/*.{ts,tsx,mts,mjs}",
         "$TURBO_ROOT$/packages/**/*.{ts,tsx,mts,mjs}",
@@ -1722,6 +1724,7 @@
     "screens:check": {
       "dependsOn": ["transit"],
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "$TURBO_ROOT$/apps/inventory/package.json",
         "$TURBO_ROOT$/apps/inventory/src/web/index.css",
         "$TURBO_ROOT$/apps/inventory/vite.config.ts",
@@ -1975,6 +1978,7 @@
     "test": {
       "inputs": [
         "$TURBO_EXTENDS$",
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/.oxlintrc.fast-refresh.jsonc",
         "$TURBO_ROOT$/.oxlintrc.promises.jsonc",
@@ -2051,6 +2055,7 @@
     "test:second": {
       "inputs": [
         "$TURBO_EXTENDS$",
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "$TURBO_ROOT$/.github/workflows/**",
         "$TURBO_ROOT$/packages/infra/src/Inventory.stack.ts",
         "$TURBO_ROOT$/packages/infra/src/GitHub.stack.ts",
@@ -2115,6 +2120,7 @@
     "test:third": {
       "inputs": [
         "$TURBO_EXTENDS$",
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "$TURBO_ROOT$/.github/workflows/**",
         "$TURBO_ROOT$/packages/infra/src/Inventory.stack.ts",
         "$TURBO_ROOT$/packages/infra/src/GitHub.stack.ts",
@@ -2366,6 +2372,7 @@
     // Vendored kit packages still match the beep-effect files they were copied from (`beep vendor check`).
     "vendor:check": {
       "inputs": [
+        "!$TURBO_ROOT$/{apps,packages}/**/node_modules/{.mf,.vite,.vite-temp,.vitest-cache,.tmp}/**",
         "!$TURBO_ROOT$/{apps,packages}/**/test/{Encoded.types.test.ts,doc-examples/**}",
         "$TURBO_ROOT$/packages/**/vendor.json",
         "$TURBO_ROOT$/packages/**/package.json",
