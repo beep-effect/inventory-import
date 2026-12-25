@@ -289,7 +289,7 @@ export declare namespace Cursor {
  *
  * **Details**
  *
- * A captured segment: the harness's own bytes of one file, after redaction, named by their hash.
+ * A captured segment: the harness's own bytes of one file, after redaction, named by the hash of what is stored.
  *
  * @see {@link Segment.Encoded} for fields such as `source` and `writer`
  * @category models
@@ -300,8 +300,12 @@ export class Segment extends S.Opaque<Segment, { readonly brand: unique symbol }
     writer: Writer.pipe(S.annotateKey({ description: "Who captured them" })),
     file: S.NonEmptyString.pipe(S.annotateKey({ description: "The file, relative to the source's root" })),
     cursor: Cursor.pipe(S.annotateKey({ description: "Which part of the file" })),
-    sha256: Sha256.pipe(S.annotateKey({ description: "The hash of the bytes kept, after redaction" })),
-    size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "How many bytes were kept" })),
+    sha256: Sha256.pipe(
+      S.annotateKey({ description: "The hash of the bytes as stored: after redaction, and compressed" })
+    ),
+    size: S.ByteSizeFromNumber.pipe(
+      S.annotateKey({ description: "How many bytes were kept after redaction, before compression" })
+    ),
     capturedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When they were captured" }))
   }).pipe($I.annotate("Segment", { description: "A captured segment of a harness's own bytes" }))
 ) {

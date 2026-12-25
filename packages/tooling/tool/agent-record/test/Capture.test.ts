@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -33,6 +34,8 @@ import { capture } from "@beep/agent-record/Capture"
 import { makeClaudeCodeReader, projectFolder } from "@beep/agent-record/ClaudeCodeReader"
 import { EnrolledRepository, LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 import { makeRedactor } from "@beep/agent-record/Redaction"
+
+import { unpackSegment } from "../src/SegmentBytes.rules.ts"
 
 /** What a test may fail with, and what it runs with. */
 type Fails = PlatformError.PlatformError | S.SchemaError | LedgerUnreadable | OutboxUnwritable | SourceUnreadable
@@ -238,7 +241,10 @@ layer(services)("agents capture", (it) => {
       const manifest = yield* manifestOf(summary)
       const kept = yield* Effect.forEach(
         manifest.segments,
-        (segment) => fs.readFileString(path.join(summary.run, "segments", `${segment.sha256}.seg`)),
+        (segment) =>
+          fs
+            .readFile(path.join(summary.run, "segments", `${segment.sha256}.seg`))
+            .pipe(Effect.map((stored) => new TextDecoder().decode(O.getOrThrow(unpackSegment(stored))))),
         { concurrency: 1 }
       )
       assertTrue(A.every(kept, (text) => !Str.includes(key)(text) && !Str.includes(machine)(text)))

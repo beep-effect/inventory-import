@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
@@ -29,12 +30,15 @@ import { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import type { EraseSnapshot, LocalEvidence } from "./EraseSnapshot.task.ts"
 import type { Fingerprint } from "./Fingerprint.task.ts"
 import { scanChunks } from "./Fingerprint.task.ts"
+import { unpackSegment } from "./SegmentBytes.rules.ts"
 
 interface Range {
   readonly key: string
   readonly source: string
   readonly from: number
   readonly to: number
+  /** How many bytes the range holds after redaction; a placeholder is rarely as long as the secret it replaced. */
+  readonly size: number
   readonly object: LocalEvidence
 }
 const byOffset = Order.mapInput(Num.Order, (range: Range) => range.from)
@@ -42,6 +46,16 @@ const incomplete = (key: string) =>
   RebuildStopped.make({
     reason: `A capture range is missing or ambiguous at ${key}. Its boundary could not be scanned. No erase started.`
   })
+
+/** An object's bytes as they were captured: a segment out of its frame, any other object as it is stored. */
+const captured = Effect.fn("erase.captured")(function* (
+  object: LocalEvidence
+): Effect.fn.Return<Uint8Array, PlatformError.PlatformError | RebuildStopped, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const stored = yield* fs.readFile(object.path)
+  if (!Str.endsWith(object.key, ".seg")) return stored
+  return yield* Effect.fromOption(unpackSegment(stored), () => incomplete(object.key))
+})
 
 /**
  * Include every physical replica of a matching range without joining different snapshots, people or files.
@@ -57,16 +71,15 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
   FileSystem.FileSystem | Digest.Digest
 > {
   const { snapshot, target } = input
-  const fs = yield* FileSystem.FileSystem
   const standalone = yield* Stream.runFoldEffect(
     Stream.fromIterable(HashMap.values(snapshot.objects), { chunkSize: 1 }),
     HashSet.empty<string>,
     Effect.fnUntraced(function* (matched, object): Effect.fn.Return<
       HashSet.HashSet<string>,
-      PlatformError.PlatformError,
-      Digest.Digest
+      PlatformError.PlatformError | RebuildStopped,
+      Digest.Digest | FileSystem.FileSystem
     > {
-      const bytes = yield* fs.readFile(object.path)
+      const bytes = yield* captured(object)
       const matches = yield* scanChunks({ target, chunks: [{ bytes, key: object.key }] })
       return HashSet.union(matched, matches)
     })
@@ -116,6 +129,7 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
           source,
           from: segment.cursor.from,
           to: segment.cursor.to,
+          size: Number(ByteSize.toBigInt(segment.size)),
           object: object.value
         })
       })
@@ -132,7 +146,7 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
     Effect.fnUntraced(function* (joined, group): Effect.fn.Return<
       HashSet.HashSet<string>,
       PlatformError.PlatformError | RebuildStopped,
-      Digest.Digest
+      Digest.Digest | FileSystem.FileSystem
     > {
       const aliases = A.groupBy(group, (range): string => `${range.from}:${range.to}:${range.object.digest}`)
       const ordered = A.sort(
@@ -153,11 +167,11 @@ export const fingerprintEdits = Effect.fn("erase.fingerprintEdits")(function* (i
             readonly joined: HashSet.HashSet<string>
           },
           PlatformError.PlatformError | RebuildStopped,
-          Digest.Digest
+          Digest.Digest | FileSystem.FileSystem
         > {
           if (range.from !== to || range.to < range.from) return yield* incomplete(range.object.key)
-          const bytes = yield* fs.readFile(range.object.path)
-          if (bytes.length !== range.to - range.from) return yield* incomplete(range.object.key)
+          const bytes = yield* captured(range.object)
+          if (bytes.length !== range.size) return yield* incomplete(range.object.key)
           const key = `${range.from}:${range.to}:${range.object.digest}`
           // A crossing window needs at most length-1 new bytes and length-1 earlier bytes.
           const boundary = yield* scanChunks({

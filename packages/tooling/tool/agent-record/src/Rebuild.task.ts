@@ -41,6 +41,7 @@ import { codexThreadOf } from "./CodexCapture.schema.ts"
 import { codexParserVersion, parseCodex } from "./CodexWitness.task.ts"
 import { grokParserVersion, grokSessionOf, parseGrok } from "./GrokWitness.task.ts"
 import { openParquet, writePartition } from "./Parquet.task.ts"
+import { unpackSegment } from "./SegmentBytes.rules.ts"
 import { t3ThreadFile, t3ThreadOf } from "./T3Capture.schema.ts"
 import { parseT3, t3ParserVersion } from "./T3Witness.task.ts"
 
@@ -464,7 +465,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
       const bytes = yield* fs.readFile(path.join(directory, file)).pipe(Effect.option)
       if (O.isNone(bytes) || (yield* hash(bytes.value)) !== segment.sha256) continue
       if (input.keepSegment !== undefined) yield* input.keepSegment({ segment, bytes: bytes.value })
-      return { segment, bytes }
+      return { segment, bytes: unpackSegment(bytes.value) }
     }
     return { segment, bytes: O.none() }
   })

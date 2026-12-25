@@ -37,6 +37,7 @@ import { makeGrokReader } from "../src/GrokReader.service.ts"
 import { parseGrok } from "../src/GrokWitness.task.ts"
 import { rebuild } from "../src/Rebuild.task.ts"
 import { repositorySessions } from "../src/RepositorySessions.task.ts"
+import { unpackSegment } from "../src/SegmentBytes.rules.ts"
 
 const repository = RepositoryName.make("example/widgets")
 const clone = "/synthetic/widgets"
@@ -102,7 +103,7 @@ layer(services)("Grok Build capture", (it) => {
         (segment) =>
           fs
             .readFile(path.join(first.run, "segments", `${segment.sha256}.seg`))
-            .pipe(Effect.map((bytes) => ({ segment, bytes: O.some(bytes) }))),
+            .pipe(Effect.map((stored) => ({ segment, bytes: unpackSegment(stored) }))),
         { concurrency: 1 }
       )
       const contents = A.map(loaded, (part) => new TextDecoder().decode(O.getOrThrow(part.bytes)))
