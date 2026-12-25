@@ -67,6 +67,10 @@ the current labels on every label change and again when GitHub checks the PR in 
 a queued pull request if its queue check fails. If the check cannot identify the queued pull request or read its
 labels, it fails. Remove `hold` to release the pull request, wait for **Not held** to pass, then queue it again if needed.
 
+The orchestrator merges every ready pull request without being asked
+([decision](../goals/orchestrate/decisions/2026-12-25-the-holder-keeps-merging-ready-pull-requests.md)).
+If yours must wait, keep it a draft, or add `hold` with a comment that says why and what ends the wait.
+
 ## A draft with no checks
 
 Use `gh pr view <number> --json mergeable,mergeStateStatus` to see whether GitHub can build the merge tree. If it
@@ -90,6 +94,8 @@ Read the failed job's exact command, diagnostic and tested main. Reproduce the s
 
 For a documentation failure, run the documentation shard on the combined tree. Inspect package doc-task registration and every ledger that the job compares, including shared changes from main. #988, #989, #994 and #995 passed worktree checks while integration exposed documentation regressions addressed by #996. Repair the shared defect in its own PR when it reproduces on main. Keep each feature PR scoped to the work it owns.
 
-When your pull request is green, merge only through `bun run beep pr merge <n> --wait --head <sha>`.
+The orchestrator merges every ready pull request without being asked, unless it is a draft or
+[on hold](#holding-a-pull-request). You may still merge your own green one first, only through
+`bun run beep pr merge <n> --wait --head <sha>`.
 Never use a systemd timer or a direct `gh pr merge`. Tell Benjamin after it lands. Remove your own clean,
 merged worktree and local branch. List worktrees with changes or unmerged branches for Benjamin. See [releasing](releasing.md) for the rest of the path.
