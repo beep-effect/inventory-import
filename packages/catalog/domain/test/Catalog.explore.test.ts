@@ -2,8 +2,8 @@
  * The first half of the nightly search: the model's rules over every import, row and group at once, on every sequence
  * of up to three commands, then on as many walks as `verify` takes, on a seed taken from the day. It also requires
  * every command to be reached. The night's 5,000 walks are the other half (`CatalogWalks.explore.test.ts`), so each
- * has a runner to itself; `bun run --cwd packages/catalog/domain explore` runs both. Only the nightly runs them (the
- * nightly proofs workflow).
+ * has a runner to itself; `bun run --filter @inventory/catalog-domain explore` runs both. Only the nightly proofs
+ * workflow runs them.
  *
  * The one thing not to break: the depth stays three, or the undos are never reached and the search is not complete.
  *
@@ -49,7 +49,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("Catalog, explored", (i
         walks: { count: WALKS, seed }
       })
       const said = `seed ${seed}\n${Explore.render(report)}`
-      expect(brokenRules(report, seed), said).toEqual([])
+      expect(brokenRules({ report, seed }), said).toEqual([])
       expect(report.walks.count, said).toBe(WALKS)
       // Require every command and a readable search. The edit stories cover the opaque JSON predicates.
       // As in Verify, the policies that read an aggregate client are left out. The memory-host

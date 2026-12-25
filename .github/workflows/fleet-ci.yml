@@ -516,7 +516,7 @@ jobs:
   # leaves those files alone, or whose commit passed them locally, replays them in seconds. The search is the
   # exception: its hash holds `CI` (under CI it writes no lock), so it replays what a merge group wrote and never a
   # workstation's run without `CI=true`. Of this workflow's runs only the nightly run of everything on main forces
-  # them, the group does not; every night they also run with nothing replayed and every mutant (proofs-nightly.yml).
+  # them, the group does not, and no other workflow runs them. Every mutant runs each night in proofs-nightly.yml.
   model:
     needs: plan
     if: ${{ contains(fromJSON(needs.plan.outputs.jobs), 'model') }}

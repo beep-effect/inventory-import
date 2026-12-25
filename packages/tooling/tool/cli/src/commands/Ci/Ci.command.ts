@@ -391,7 +391,7 @@ export const ciNightlyFailedCommand = Command.make(
     '`proofs-nightly.yml`, each job after a failure on main: comments `<sentence>: <the run\'s address>` on the open issue labelled `proofs-nightly`, or opens "The nightly proofs failed" with it, through `gh api` (`GH_TOKEN`). The address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`, which the runner sets; one unset is a failure that names it. With `--rotation`, the issue is the one labelled `proofs-rotation`: the next night runs other mutants, so `ci night-green` never closes it, and a person does once the turn its log names passes (`--turn <index>/<total>`).'
   ),
   example({
-    words: '"The nightly run of the model\'s proofs and search failed"',
+    words: '"The nightly run of the usage model\'s mutants failed"',
     does: "Comments on the open proofs-nightly issue with this sentence, or opens the issue"
   })
 )

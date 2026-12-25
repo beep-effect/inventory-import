@@ -2,7 +2,7 @@
  * The second half of the nightly search: 5,000 walks of commands picked at random, on a seed taken from the day, so
  * each night walks a different way. A rule a walk breaks fails here, with the sequence written as the steps of a
  * `Story`, to paste into `Group.story.test.ts` as its regression (with each `new X(...)` written `X.make(...)`), and
- * the seed, to run the same walks again: `EXPLORE_SEED=<seed> bun run --cwd packages/catalog/domain explore`. The
+ * the seed, to run the same walks again: `EXPLORE_SEED=<seed> bun run --filter @inventory/catalog-domain explore`. The
  * first half (`Catalog.explore.test.ts`) runs every sequence of up to three commands.
  *
  * What it is, and what it is not: still a search, never a proof. A walk stops after four refused tries at a command, so
@@ -51,7 +51,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("Catalog, walked", (it)
         walks: { count: WALKS, seed }
       })
       const said = `seed ${seed}\n${Explore.render(report)}`
-      expect(brokenRules(report, seed), said).toEqual([])
+      expect(brokenRules({ report, seed }), said).toEqual([])
       // The library takes no walk after a search that ran out of budget or had nothing left to run.
       expect(report.walks.count, said).toBe(WALKS)
       // A policy left out that is not on the list, a line it could not read, a rule no walk looked at. Which commands

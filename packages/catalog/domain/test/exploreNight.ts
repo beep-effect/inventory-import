@@ -54,7 +54,13 @@ export const seedOfTheDay = Effect.fnUntraced(function* (): Effect.fn.Return<num
  *
  * @category getters
  */
-export const brokenRules = (report: Explore.ModelReport, seed: number): ReadonlyArray<string> =>
+export const brokenRules = ({
+  report,
+  seed
+}: {
+  readonly report: Explore.ModelReport
+  readonly seed: number
+}): ReadonlyArray<string> =>
   A.flatMap([...report.invariants, ...report.rules, ...report.eventually], (rule) =>
     O.fromUndefinedOr(rule.broken).pipe(
       O.map((story) => `${rule.name}, seed ${seed}:\n${Explore.script(story)}`),
