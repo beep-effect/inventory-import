@@ -6,11 +6,9 @@
  */
 
 import * as O from "effect/Option"
-import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
 
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { State } from "@inventory/catalog-domain/Import/Import.state"
 
 import { importViewOf } from "../Import/ImportView.atoms.ts"
@@ -23,19 +21,11 @@ import { confirmingOf } from "./ReviewConfirm.atoms.ts"
  *
  * @category constructors
  */
-export const followConfirmedOf = perKey((id: ImportId) =>
-  Atom.setIdleTTL(
-    Atom.readable((get) => {
-      const registry = get.registry
-      followStatus({
-        get,
-        id,
-        seen: (state) => {
-          if (!State.guards.Imported(state) || registry.get(confirmingOf(id))) return
-          importViewOf(id).askAgain(registry, O.none())
-        }
-      })
-    }),
-    0
-  )
+export const followConfirmedOf = perKey(
+  followStatus({
+    seen: ({ registry, id, state }) => {
+      if (!State.guards.Imported(state) || registry.get(confirmingOf(id))) return
+      importViewOf(id).askAgain(registry, O.none())
+    }
+  })
 )

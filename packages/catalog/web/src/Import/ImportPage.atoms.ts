@@ -38,30 +38,26 @@ export const nothingToFollow = Atom.readable((): void => undefined)
  *
  * @category constructors
  */
-export const followRemovalOf = perKey((id: ImportId) =>
-  Atom.setIdleTTL(
-    Atom.readable((get) => {
+export const followRemovalOf = perKey(
+  followStatus({
+    // Only an actual removal may displace the HTTP view. A refused watch can also mean the person left
+    // the organization, or the model has no record of an older import.
+    seen: ({ registry, id, state }) => {
+      if (!State.guards.Removed(state)) return
+      const actor = registry.get(member)
+      if (O.isNone(actor) || actor.value.organizationId !== state.organizationId) return
+      registry.set(
+        removalOf(id),
+        O.some(
+          ImportNotFound.make({
+            detail: ReviewFailure.cases.MissingImport.make({}),
+            organizationId: actor.value.organizationId
+          })
+        )
+      )
+    },
+    alongside: ({ get, id }) => {
       const registry = get.registry
-      // Only an actual removal may displace the HTTP view. A refused watch can also mean the person left
-      // the organization, or the model has no record of an older import.
-      followStatus({
-        get,
-        id,
-        seen: (state) => {
-          if (!State.guards.Removed(state)) return
-          const actor = registry.get(member)
-          if (O.isNone(actor) || actor.value.organizationId !== state.organizationId) return
-          registry.set(
-            removalOf(id),
-            O.some(
-              ImportNotFound.make({
-                detail: ReviewFailure.cases.MissingImport.make({}),
-                organizationId: actor.value.organizationId
-              })
-            )
-          )
-        }
-      })
       get.subscribe(
         importPageViewOf(id),
         (result) => {
@@ -71,9 +67,8 @@ export const followRemovalOf = perKey((id: ImportId) =>
         },
         { immediate: true }
       )
-    }),
-    0
-  )
+    }
+  })
 )
 
 /**
