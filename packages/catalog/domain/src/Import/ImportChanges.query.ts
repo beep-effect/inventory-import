@@ -11,7 +11,9 @@
  * Where it reads: today's `importChange`, through `ImportListStore`, the statement `ImportStore.changes` runs, with
  * whether a value was taken back worked out from its confirm and its item. `importChange` is written by the Confirm
  * endpoint's own batch, which is no projection, view or stream, so the query names nothing in `waitsFor` and a receipt
- * passed as `atLeast` waits for nothing: the endpoint answers after its batch.
+ * passed as `atLeast` waits for nothing: the endpoint answers after its batch. The values of an import with no
+ * `importBatch` left are read from the rows `ImportBatches` writes, which no press leaves alone while those batches are
+ * written.
  *
  * @packageDocumentation
  */

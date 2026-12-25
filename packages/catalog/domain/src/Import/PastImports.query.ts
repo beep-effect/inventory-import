@@ -13,7 +13,9 @@
  * Where it reads: today's tables, through `ImportListStore`, the statements `ImportStore.listPast` runs. An import's
  * line and its status are in `importDraft`, which `DraftRows` writes, so `waitsFor` names it. The confirm's own row
  * (`importBatch`) and the items it counts (`item`) are written by the Confirm and Take back endpoints' own batches,
- * which are no projection, view or stream, so no receipt waits for them: those endpoints answer after their batch.
+ * which are no projection, view or stream, so no receipt waits for them: those endpoints answer after their batch. An
+ * import with no `importBatch` left is read from the row `ImportBatches` writes. No press leaves one that way while
+ * those batches are written, so `waitsFor` does not name it.
  *
  * @packageDocumentation
  */
