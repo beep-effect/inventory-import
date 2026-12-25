@@ -123,8 +123,16 @@ export declare namespace PlacedThread {
 
 const doubted = (doubt: Doubt) => OwnerSigns.make({ doubts: [doubt] })
 
-/** The sessions as threads: every session reached from another as a copy or a continuation is in one group. */
-const grouped = (parts: ReadonlyArray<ThreadPart>): ReadonlyArray<A.NonEmptyReadonlyArray<ThreadPart>> => {
+/**
+ * The sessions as threads: every session reached from another as a copy or a continuation is in one group.
+ *
+ * **Details**
+ *
+ * A session that is named and is not among them joins nothing.
+ *
+ * @category getters
+ */
+export const grouped = (parts: ReadonlyArray<ThreadPart>): ReadonlyArray<A.NonEmptyReadonlyArray<ThreadPart>> => {
   const graph = Graph.undirected<ThreadPart, null>((mutable) => {
     const nodes = HashMap.fromIterable(A.map(parts, (part) => [part.session, Graph.addNode(mutable, part)] as const))
     const copies = A.flatMap(parts, (part) => A.map(part.sameThreadAs, (source) => [part.session, source] as const))

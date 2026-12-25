@@ -16,10 +16,12 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
+import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -34,7 +36,10 @@ import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 import type { ViewStopped } from "./AgentRecordTool.errors.ts"
 import { bytesCaptured, readLines, readRest } from "./CaptureFile.task.ts"
 import { makeFolderOwners, withRealFolders } from "./FolderOwners.task.ts"
-import { Shown, beginsAtCompaction, makeShownIn, signsOf } from "./ThreadSigns.rules.ts"
+import type { StarterCounts } from "./ThreadLinks.rules.ts"
+import { linkThreads } from "./ThreadLinks.rules.ts"
+import type { Beginning } from "./ThreadSigns.rules.ts"
+import { Shown, beginningOf, makeShownIn, signsOf } from "./ThreadSigns.rules.ts"
 import { ThreadPart } from "./Threads.rules.ts"
 
 /**
@@ -53,6 +58,12 @@ interface SessionFile {
   readonly copyOf: string
 }
 
+/** What the reading of a file gave. Only a session's own transcript has a beginning that counts. */
+interface FileRead {
+  readonly shown: Shown
+  readonly beginning: O.Option<Beginning>
+}
+
 /** What a file showed, or the doubt alone where it could not be read. */
 const shownOf = ({ got }: { readonly got: O.Option<{ readonly shown: Shown }> }): Shown =>
   O.match(got, { onNone: () => Shown.unread, onSome: ({ shown }) => shown })
@@ -64,6 +75,84 @@ const sizeOf = ({ info }: { readonly info: O.Option<FileSystem.File.Info> }): By
 /** The files of a session by what they are copies of. */
 const byCopy = <File extends SessionFile>(files: ReadonlyArray<File>): ReadonlyArray<A.NonEmptyReadonlyArray<File>> =>
   R.values(A.groupBy(files, ({ copyOf }) => copyOf))
+
+/** A session that holds the mark of a compaction, and whether it holds what was said before it too. */
+interface Holder {
+  readonly session: string
+  readonly isOriginal: boolean
+}
+
+const compactionOf = ({ got }: { readonly got: O.Option<FileRead> }): O.Option<string> =>
+  got.pipe(
+    O.flatMap(({ beginning }) => beginning),
+    O.flatMap(({ compaction }) => compaction)
+  )
+
+const isLaterHalf = ({ got }: { readonly got: O.Option<FileRead> }): boolean =>
+  got.pipe(
+    O.flatMap(({ beginning }) => beginning),
+    O.exists((beginning) => beginning.isLaterHalf)
+  )
+
+/** Whether a transcript can hold how its session began. One that was read and has no first message does not. */
+const canBegin = ({ got }: { readonly got: O.Option<FileRead> }): boolean =>
+  O.match(got, {
+    onNone: () => true,
+    onSome: ({ beginning }) => O.exists(beginning, ({ opening }) => O.isSome(opening))
+  })
+
+const beganAt = ({ got }: { readonly got: O.Option<FileRead> }): O.Option<DateTime.Utc> =>
+  got.pipe(
+    O.flatMap(({ beginning }) => beginning),
+    O.flatMap(({ at }) => at)
+  )
+
+/**
+ * Whether all that a session's own transcripts hold comes after a compaction. One that begins with a message is the
+ * beginning, unless it is known to have begun later than a half did.
+ */
+const beginsHalfway = (mains: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>): boolean => {
+  const halves = A.filter(mains, isLaterHalf)
+  const first = pipe(A.filterMap(halves, Filter.fromPredicateOption(beganAt)), A.sort(DateTime.Order), A.head)
+  return (
+    A.isReadonlyArrayNonEmpty(halves) &&
+    A.every(A.filter(mains, canBegin), (one) =>
+      O.exists(first, (half) => O.exists(beganAt(one), DateTime.isGreaterThan(half)))
+    )
+  )
+}
+
+/** The sessions that hold each mark. Claude Code copies a mark as it is into the file that goes on from it. */
+const holdersOf = (
+  files: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
+): HashMap.HashMap<string, ReadonlyArray<Holder>> =>
+  HashMap.fromIterable(
+    R.toEntries(
+      A.groupBy(
+        A.flatMap(files, (one) => {
+          const first = compactionOf(one)
+          return A.map(shownOf(one).compactions, (mark) => ({
+            mark,
+            session: one.session,
+            isOriginal: !O.contains(first, mark)
+          }))
+        }),
+        ({ mark }) => mark
+      )
+    )
+  )
+
+const byStart = Order.mapInput(O.makeOrder(DateTime.Order), ({ at }: Beginning) => at)
+
+/** How the earliest of a session's transcripts begins. One without a time counts only where none has one. */
+const earliest = (files: ReadonlyArray<{ readonly got: O.Option<FileRead> }>): O.Option<Beginning> => {
+  const beginnings = A.filterMap(
+    files,
+    Filter.fromPredicateOption(({ got }) => O.flatMap(got, ({ beginning }) => beginning))
+  )
+  const timed = A.filter(beginnings, ({ at }) => O.isSome(at))
+  return A.head(A.sort(A.isReadonlyArrayEmpty(timed) ? beginnings : timed, byStart))
+}
 
 /** A session's name as Claude Code gives it. */
 const sessionName = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jsonl$/
@@ -166,6 +255,8 @@ export interface ReadParts {
   readonly unreadFiles: number
   readonly unreadLines: number
   readonly unreadRepositories: number
+  /** What was found of the starters that no line names. */
+  readonly starters: StarterCounts
 }
 
 /**
@@ -179,6 +270,10 @@ export interface ReadParts {
  * without a client's file is to sort. Git is asked once for each repository that a line ran in or that holds a file it
  * was given.
  *
+ * A transcript that begins at a compaction belongs with the session that holds the mark of it, whichever folder that is
+ * in. The starter of a thread that T3 Code started is found by its words.
+ *
+ * @see {@link linkThreads} for how a starter is found
  * @see {@link ThreadPart} for what is made of each session
  * @category programs
  */
@@ -202,11 +297,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   const showFile = Effect.fn("ClaudeThreads.showFile")(function* ({
     file,
     isMain
-  }: SessionFile): Effect.fn.Return<
-    { readonly shown: Shown; readonly isLaterHalf: boolean },
-    SourceUnreadable,
-    FileSystem.FileSystem
-  > {
+  }: SessionFile): Effect.fn.Return<FileRead, SourceUnreadable, FileSystem.FileSystem> {
     const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
     const piece = Effect.fnUntraced(function* (
       from: number
@@ -228,11 +319,14 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     const pieces = Stream.paginate(0, piece).pipe(
       Stream.map(({ from, lines }) => ({
         shown: shownIn({ lines, isMain }),
-        isLaterHalf: from === 0 && isMain && beginsAtCompaction(lines)
+        beginning: from === 0 && isMain ? O.some(beginningOf(lines)) : O.none()
       }))
     )
     const read = yield* Stream.runCollect(pieces)
-    return { shown: Shown.sum(A.map(read, ({ shown }) => shown)), isLaterHalf: A.some(read, (one) => one.isLaterHalf) }
+    return {
+      shown: Shown.sum(A.map(read, ({ shown }) => shown)),
+      beginning: A.findFirst(read, ({ beginning }) => beginning)
+    }
   })
 
   const read = yield* Effect.forEach(
@@ -244,23 +338,43 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       ).pipe(Effect.map(({ info, got }) => ({ ...one, info, got }))),
     { concurrency: 1 }
   )
+  const holders = holdersOf(read)
+  const holding = (mark: string) =>
+    holders.pipe(
+      HashMap.get(mark),
+      O.getOrElse(() => A.empty<Holder>())
+    )
   const sessions = A.map(R.toEntries(A.groupBy(read, ({ session }) => session)), ([session, own]) => {
     const all = Shown.sum(A.map(own, shownOf))
     const sources = A.filter(all.sameThreadAs, (source) => source !== session)
+    const goesOnIn = A.filter(all.goesOnIn, (later) => later !== session)
     // A session can have a transcript in two folders, and one of them may hold what the other leaves out.
     const mains = A.filter(own, ({ isMain }) => isMain)
-    const isHalf =
-      A.isReadonlyArrayNonEmpty(mains) && A.every(mains, (one) => O.exists(one.got, ({ isLaterHalf }) => isLaterHalf))
+    const isHalf = beginsHalfway(mains)
     // What is left without the session's own transcript comes from sub-agents, and nobody knows what started them.
     const needsSource = isHalf || A.isReadonlyArrayEmpty(mains)
+    const marked = A.filter(
+      A.map(A.flatMap(all.compactions, holding), (holder) => holder.session),
+      (other) => other !== session
+    )
+    // Another later half of the same thread holds the mark too, and says as little about what came before. Two of its own
+    // transcripts can begin at two marks, and then each of them needs its first half.
+    const hasFirstHalf =
+      isHalf &&
+      A.every(A.filter(mains, isLaterHalf), (one) =>
+        O.exists(compactionOf(one), (mark) => A.some(holding(mark), ({ isOriginal }) => isOriginal))
+      )
+    const hasSource = A.isReadonlyArrayNonEmpty(sources) || hasFirstHalf
     return {
       session,
       own,
       mains,
       all,
-      sameThreadAs: A.dedupe([...sources, ...A.filter(all.goesOnIn, (later) => later !== session)]),
+      sameThreadAs: A.dedupe([...sources, ...marked, ...goesOnIn]),
+      goesOnIn,
+      hasSource,
       // Where the thread went on says nothing about what came before.
-      isSourceMissing: needsSource && A.isReadonlyArrayEmpty(sources)
+      isSourceMissing: needsSource && !hasSource
     }
   })
 
@@ -290,9 +404,10 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       ...(isPlaceUnread ? [OwnerSigns.make({ doubts: [Doubt.Enum.PartUnread] })] : [])
     ])
 
-  return {
-    parts: A.map(sessions, (one) => {
-      const { session, own, all, sameThreadAs } = one
+  const goneOnIn = HashSet.fromIterable(A.flatMap(sessions, ({ goesOnIn }) => goesOnIn))
+  const { parts, starters } = linkThreads(
+    A.map(sessions, (one) => {
+      const { session, own, mains, all, sameThreadAs, hasSource } = one
       const infos = A.filterMap(
         own,
         Filter.fromPredicateOption(({ info }) => info)
@@ -301,7 +416,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         infos,
         Filter.fromPredicateOption(({ mtime }) => O.flatMap(mtime, DateTime.make))
       )
-      return ThreadPart.make({
+      const part = ThreadPart.make({
         session,
         sameThreadAs,
         startedBy: A.filter(all.startedBy, (starter) => starter !== session),
@@ -317,7 +432,18 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
           onNonEmpty: A.max(DateTime.Order)
         }).pipe(DateTime.toUtc)
       })
-    }),
+      return {
+        part,
+        opening: O.flatMap(earliest(mains), ({ opening }) => opening),
+        told: all.told,
+        hasSource: hasSource || HashSet.has(goneOnIn, session)
+      }
+    })
+  )
+
+  return {
+    parts,
+    starters,
     places: A.map(listings, ({ folder, listed }) => ({
       folder,
       sessions: Result.map(listed, (some) => HashSet.size(HashSet.fromIterable(A.map(some, ({ session }) => session))))

@@ -41,8 +41,32 @@ path under `otherProjects`. With `--projects` it reads the folders given and no 
 
 A session in several places counts once, and a sign of a client in any of its copies counts. Its size is the longest
 copy's where they have one path under their projects folders. Transcripts in the folders of two projects are added,
-because a session can go on in another one. After the counts it prints each place it read, with how many sessions have a
-file there, and each it did not:
+because a session can go on in another one.
+
+A thread that another one started is kept where its starter is, and the parts of one thread are kept together. Most
+transcripts name the other session. Two kinds do not:
+
+- One that begins at a compaction goes with the session that holds the same mark of it, in any folder.
+- One that T3 Code started goes with the session that gave a tool its first message, when only one did so from ten
+  minutes before to five seconds after the thread opened with it. T3 Code's own name for that session, once found, also
+  finds the starters of the others that carry it, unless the messages under that name contradict each other. Where T3
+  Code did not name the sender, no other thread may have begun with the same words. Where it left the message without a
+  mark, a person may have sent the same one, so the words must also be 40 characters or more. The report says how many
+  follow their starter, for how many none was found and for how many it is uncertain.
+
+These are to sort, because the transcripts alone cannot settle them, unless they or a session they are joined to ran in a
+client's folder or opened a client's file:
+
+- a thread in T3 Code that opens with a command such as `/check`, or that is older than T3 Code's marks on the messages
+  that agents send, when nobody is found who sent its first message;
+- one that a person seems to have begun, with the exact words that another thread gave a tool at the time;
+- one whose starter ran in another harness or on another machine;
+- one that begins with what T3 Code handed over from another session, and a side chat. It is joined to that session
+  where it is known, and runs of another harness may still stand between the two.
+
+A session that a script started with `claude -p` holds no sign of it, so it counts as begun by a person.
+
+After the counts it prints each place it read, with how many sessions have a file there, and each it did not:
 
 - a folder that could not be listed, a listed one that is gone, a link in one that leads nowhere, and one that is not the
   folder right around the projects' own. What it holds may show a client in any session, so until it is read, repaired
