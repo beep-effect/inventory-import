@@ -17,7 +17,8 @@ import type { Selects } from "./modelAlone.ts"
 import { lastPressOfModel, pressHeldByModelAlone } from "./modelAlone.ts"
 
 // The confirm was taken back, and the item the value went into is gone with it or was put back as it was: a copy not
-// put back is a replace still in force, for as long as its item is stored.
+// put back is a replace still in force, for as long as its item is stored. A row of `importReplaced` goes with its item
+// by its foreign key; a copy of the model's stays, so the item is asked for here.
 const valueTakenBack = (db: Selects) =>
   and(
     isNotNull(importBatchRow.takeBackId),
@@ -55,9 +56,15 @@ const valueTakenBack = (db: Selects) =>
  *
  * **Details**
  *
- * A value is dated when its confirm was committed, as `importChange` dates it: the draft's stamp for the last confirm,
- * the press's own moment for an earlier one. `importChangeRow.at` is when the items were written, which is later. An
- * older change holds its basis as plain wording, which reads as a row with no `basisFormat` does.
+ * A value of the last confirm is dated by the draft's stamp, as `importChange` dates it. An earlier confirm's is dated
+ * by the moment the model holds for that confirm, the nearest one kept. `importChangeRow.at` is when the items were
+ * written, which is later. An older change holds its basis as plain wording, which reads as a row with no
+ * `basisFormat` does.
+ *
+ * **Gotchas**
+ *
+ * Every expression is named with `.as` under its own key: Drizzle refuses to build a `UNION ALL` whose second half
+ * holds an unnamed one.
  *
  * @category constructors
  */
@@ -69,18 +76,20 @@ export const changesOfModel = ({ db, org }: { readonly db: Selects; readonly org
       rowNumber: sql<number>`${importChangeRow.rowNumber}`.as("rowNumber"),
       sku: importChangeRow.sku,
       field: sql<string>`${importChangeRow.field}`.as("field"),
-      from: sql<string>`json_extract(${importChangeRow.change}, '$.from')`,
-      to: sql<string>`json_extract(${importChangeRow.change}, '$.to')`,
+      from: sql<string>`json_extract(${importChangeRow.change}, '$.from')`.as("from"),
+      to: sql<string>`json_extract(${importChangeRow.change}, '$.to')`.as("to"),
       source: sql<string>`CASE ${importChangeRow.how} WHEN 'AppliedByRule' THEN 'Rule' WHEN 'Typed' THEN 'Person'
-        ELSE json_extract(${importChangeRow.change}, '$.source') END`,
-      decidedBy: sql<string>`CASE ${importChangeRow.how} WHEN 'AppliedByRule' THEN 'Rule' ELSE 'Person' END`,
+        ELSE json_extract(${importChangeRow.change}, '$.source') END`.as("source"),
+      decidedBy: sql<string>`CASE ${importChangeRow.how} WHEN 'AppliedByRule' THEN 'Rule' ELSE 'Person' END`.as(
+        "decidedBy"
+      ),
       decidedByName: importChangeRow.decidedByName,
       how: importChangeRow.how,
-      basis: sql<string | null>`json_extract(${importChangeRow.change}, '$.basis')`,
+      basis: sql<string | null>`json_extract(${importChangeRow.change}, '$.basis')`.as("basis"),
       basisFormat: sql<
         string | null
-      >`CASE json_type(${importChangeRow.change}, '$.basis') WHEN 'text' THEN NULL ELSE 'Case' END`,
-      confidence: sql<string | null>`json_extract(${importChangeRow.change}, '$.confidence')`,
+      >`CASE json_type(${importChangeRow.change}, '$.basis') WHEN 'text' THEN NULL ELSE 'Case' END`.as("basisFormat"),
+      confidence: sql<string | null>`json_extract(${importChangeRow.change}, '$.confidence')`.as("confidence"),
       createdAt: sql<string>`CASE WHEN ${lastPressOfModel(db)} THEN ${importDraft.importedAt}
         ELSE ${importBatchRow.confirmedAt} END`.as("createdAt"),
       part: sql<number>`${importChangeRow.part}`.as("part"),
