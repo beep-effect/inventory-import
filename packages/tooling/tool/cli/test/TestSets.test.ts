@@ -33,8 +33,15 @@ const setsOf = (file: string): ReadonlyArray<string> => {
 }
 
 layer(here)("the CLI's three sets of fast tests", (it) => {
-  it("reads a file by how its name starts: Doc in the second set, the doc blocks' examples in the first, RunGuard in the third, the start-up alone", () => {
-    for (const file of ["CiPlan", "DecisionsFrozen", "OxlintReport", "doc-examples/commands/Check/CiPlan.rules"])
+  it("reads a file by how its name starts: Doc in the second set, Pr, Re and the doc blocks' examples in the first, RunGuard in the third, the start-up alone", () => {
+    for (const file of [
+      "CiPlan",
+      "DecisionsFrozen",
+      "OxlintReport",
+      "PrMerge",
+      "Release",
+      "doc-examples/commands/Check/CiPlan.rules"
+    ])
       expect(setsOf(`test/${file}.test.ts`), file).toEqual(["first"])
     for (const file of ["DocStale", "DocsReadme", "DocumentationEdit", "PacketGoals", "Runner", "Words"])
       expect(setsOf(`test/${file}.test.ts`), file).toEqual(["second"])
