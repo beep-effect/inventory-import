@@ -78,7 +78,7 @@ Acceptance 11 fails. The access and catalog adapters use Drizzle queries and the
 bridge. TB-18 lists the FTS table and triggers, but it has no entries for the hand-written SELECT statements
 embedded in the store builders. For example, compare **What stays hand-written SQL** with these sites:
 
-- [ItemStore](../../../packages/catalog/host/src/ItemStore.adapter.ts#L408) embeds `SELECT 1 FROM itemSearch …`
+- [ItemStore](https://github.com/beep-effect/inventory-import/blob/b63e0427b1a73a45e096516f950f24c4b9aa86ea/packages/catalog/host/src/ItemStore.adapter.ts#L408) embeds `SELECT 1 FROM itemSearch …`
   in a select expression.
 - [ImportBatchStore](../../../packages/catalog/host/src/ImportBatchStore.adapter.ts#L538) uses a hand-written
   `(SELECT 1)` source in a write.

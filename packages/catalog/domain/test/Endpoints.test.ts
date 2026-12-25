@@ -845,6 +845,9 @@ layer(Layer.fresh(App))("item facets, as the store counts them", (it) => {
       ])
       expect(facets.quantityOnHand).toEqual({ min: O.some(10), max: O.some(200) })
       expect(facets.unitCost).toEqual({ min: O.some(3), max: O.some(12.5) })
+      // Elena's one item is in the same rows, so the counts above left it out.
+      const theirs = yield* items.facets(elena.organizationId)
+      expect([theirs.total, theirs.category]).toEqual([1, [{ value: "RawMaterials", count: 1 }]])
       const emptyFacets = yield* items.facets(OrganizationId.make("org_empty"))
       expect(emptyFacets).toEqual({
         total: 0,
