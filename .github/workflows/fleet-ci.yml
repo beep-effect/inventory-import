@@ -35,6 +35,10 @@ env:
   GROUP_BASE: ${{ github.event.merge_group.base_sha }}
   QUEUE_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name == 'github-merge-queue[bot]' && 'true' || '' }}
   PUSH_BASE: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
+  # git gives up on a connection that sends nothing for 30 seconds, and actions/checkout then tries again, twice at most.
+  # Two checkouts of 25 December stood still for five and six minutes.
+  GIT_HTTP_LOW_SPEED_LIMIT: "1"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
 
 jobs:
   # The plan of the run: which partitions of the check it gives a runner, read from the partition table in the

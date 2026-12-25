@@ -317,6 +317,16 @@ const EmbeddingStop = LiteralKit(["provider-failure", "timeout"]).pipe(
 
 const isEmbeddingStop = S.is(EmbeddingStop)
 
+/** How many a phase of a discovery skipped for the reasons `isReason` names. */
+const skippedCount = (input: {
+  readonly discovery: SimilarCodeDiscovery
+  readonly phase: string
+  readonly isReason: (reason: string) => boolean
+}): number =>
+  A.reduce(input.discovery.completion.skips, 0, (sum, skip) =>
+    skip.phase === input.phase && input.isReason(skip.reason) ? sum + skip.count : sum
+  )
+
 /**
  * How many functions a discovery left without a vector because its run stopped, not because of the function: the
  * embedding phase's `provider-failure` and `timeout` skips. A run that resumes from the vectors cache embeds them.
@@ -324,9 +334,7 @@ const isEmbeddingStop = S.is(EmbeddingStop)
  * @category getters
  */
 export const unembedded = (discovery: SimilarCodeDiscovery): number =>
-  A.reduce(discovery.completion.skips, 0, (sum, skip) =>
-    skip.phase === "embedding" && isEmbeddingStop(skip.reason) ? sum + skip.count : sum
-  )
+  skippedCount({ discovery, phase: "embedding", isReason: isEmbeddingStop })
 
 // literal-case: fallow writes its skip reasons in kebab case.
 const ReadingStop = LiteralKit(["input-limit"]).pipe(
@@ -344,9 +352,7 @@ const isReadingStop = S.is(ReadingStop)
  * @category getters
  */
 export const unreadFiles = (discovery: SimilarCodeDiscovery): number =>
-  A.reduce(discovery.completion.skips, 0, (sum, skip) =>
-    skip.phase === "extraction" && isReadingStop(skip.reason) ? sum + skip.count : sum
-  )
+  skippedCount({ discovery, phase: "extraction", isReason: isReadingStop })
 
 /**
  * How many times `ci similar-code-scan` runs the discovery at most: each run embeds what the last one left, from the

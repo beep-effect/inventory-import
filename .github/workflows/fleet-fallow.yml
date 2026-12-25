@@ -18,6 +18,10 @@ permissions:
 env:
   FALLOW_TELEMETRY_DISABLED: "1"
   FALLOW_UPDATE_CHECK: "off"
+  # git gives up on a connection that sends nothing for 30 seconds, and actions/checkout then tries again, twice at most.
+  # Two checkouts of 25 December stood still for five and six minutes.
+  GIT_HTTP_LOW_SPEED_LIMIT: "1"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
 
 jobs:
   badge:

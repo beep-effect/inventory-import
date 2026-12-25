@@ -24,6 +24,12 @@ on:
 permissions:
   contents: read
 
+# git gives up on a connection that sends nothing for 30 seconds, and actions/checkout then tries again, twice at most.
+# Two checkouts of 25 December stood still for five and six minutes.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: "1"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
+
 jobs:
   # More walks over the whole model, in two halves with a runner each, as the search runs on one core. The first
   # (packages/catalog/domain/test/Catalog.explore.test.ts) searches the rules over every import, row and group at once
