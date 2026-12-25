@@ -16,7 +16,8 @@
  * Never made: the request ends between the model's write and D1's, as a reload ends it, while the list of the
  * organization's records is slow to write. Every read of the import then says it is imported, and one of them, or the
  * schedule when no page is open, writes D1's half, once, also where the request itself comes to write it after all. A
- * read that cannot ask the model whether the press stands fails, to be tried again, and never opens the review.
+ * read that cannot ask the model whether the press stands fails, to be tried again, and never opens the review. One
+ * still unfinished a day later, its plan kept for good by the sweep, is answered the same way.
  *
  * On the real handlers, the catalog's model and SQL, a fresh D1, with a stand-in around the store's confirm.
  *
@@ -53,14 +54,17 @@ import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecisi
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import type { FinishingNeeds } from "@inventory/catalog-domain/Confirm/CutOffConfirms.handler"
 import { finishCutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.handler"
 import { CutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.port"
+import { ConfirmPlanExpiryPage } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import { ImportNotFound, NoImportThere } from "@inventory/catalog-domain/Import/Import.rejection"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { CutOffConfirmsD1 } from "@inventory/catalog-host/CutOffConfirmsD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
+import { Invariant } from "@inventory/kernel/Invariant"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
 
@@ -768,8 +772,22 @@ const Scheduled = Layer.mergeAll(CutOffConfirmsD1, ImportStoreD1, CatalogStoresD
   Layer.provideMerge(testAppWithOn({ ai: noAi, around: O.some(CutOff), models: closed.models }))
 )
 
+/** Waits until the model's own record of a cut-off confirm has landed, the model's deliveries running meanwhile. */
+const recordLanded = Effect.fn("test.confirmCutOff.recordLanded")(function* (): Effect.fn.Return<
+  void,
+  StorageUnavailable,
+  CutOffConfirms | SqlClient.SqlClient
+> {
+  const cutOffs = yield* CutOffConfirms
+  yield* DateTime.now.pipe(
+    Effect.flatMap(cutOffs.countBefore),
+    Effect.repeat({ until: Num.isGreaterThan(0), times: 200 }),
+    whileDelivering
+  )
+})
+
 layer(Scheduled, { timeout: "60 seconds" })(
-  "a confirm the model took, whose request ends before D1's write, with no page open",
+  "a confirm the model took, whose request ends before D1's write, over the schedule's stores",
   (it) => {
     it.effect(
       "is left to its request for a minute, then written once by the schedule",
@@ -784,12 +802,7 @@ layer(Scheduled, { timeout: "60 seconds" })(
       > {
         const page = yield* cutOffConfirm(closed.batchesConfirmed)
         yield* closed.batchesConfirmed.open
-        const cutOffs = yield* CutOffConfirms
-        yield* DateTime.now.pipe(
-          Effect.flatMap(cutOffs.countBefore),
-          Effect.repeat({ until: Num.isGreaterThan(0), times: 200 }),
-          whileDelivering
-        )
+        yield* recordLanded()
         const early = yield* finishCutOffConfirms()
         expect(early).toBe(0)
         yield* TestClock.adjust("1 minute")
@@ -803,6 +816,49 @@ layer(Scheduled, { timeout: "60 seconds" })(
         const opened = yield* whileDelivering(readAgain(page))
         const result = yield* Effect.fromOption(opened.result)
         expect([result.created, result.importedBy]).toEqual([25, "Marcus Oyelaran"])
+      })
+    )
+
+    it.effect(
+      "is still answered as being written once the sweep has kept its plan for good, and never opens for review",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof pressedUpToD1>>
+        | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+        | StorageUnavailable
+        | Cause.NoSuchElementError,
+        // literal-case: HttpApi group names.
+        TestApiNeeds<"imports" | "activity"> | SqlClient.SqlClient | CutOffConfirms | ConfirmPlanStore
+      > {
+        const { page, waiting } = yield* pressedUpToD1({ fileName: "items_kept.csv", wait: Effect.never })
+        yield* Fiber.interrupt(waiting)
+        yield* recordLanded()
+        // The sweep a day later: it keeps the plan of every press the model accepted.
+        const plans = yield* ConfirmPlanStore
+        const old = yield* plans.expired(
+          ConfirmPlanExpiryPage.make({
+            before: DateTime.makeUnsafe("2100-01-01T00:00:00.000Z"),
+            after: O.none(),
+            take: 100
+          })
+        )
+        const plan = yield* Effect.fromOption(A.findFirst(old, (one) => one.importId === page.view.id))
+        yield* plans.keepAccepted(plan)
+        const cutOffs = yield* CutOffConfirms
+        const presses = yield* cutOffs.waiting({
+          organizationId: Members.marcus.organizationId,
+          importId: page.view.id
+        })
+        expect(presses).toEqual([])
+        // D1 refuses the write each time it is tried.
+        const refused = Invariant.make({ message: "The test's D1 refuses the write" })
+        MutableRef.set(waitsBeforeD1, refused.pipe(Effect.die, O.some))
+        const unwritten = yield* whileDelivering(readAgain(page))
+        expect([unwritten.status, O.isNone(unwritten.result)]).toEqual(["Imported", true])
+        MutableRef.set(waitsBeforeD1, O.none())
+        const finished = yield* finishedByReads(page)
+        const result = yield* Effect.fromOption(finished.result)
+        expect([finished.status, result.created + result.already]).toEqual(["Imported", 25])
       })
     )
   }

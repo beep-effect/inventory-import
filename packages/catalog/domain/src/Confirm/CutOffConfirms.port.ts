@@ -27,7 +27,8 @@ import type { CutOffConfirm } from "./values/CutOffConfirm.value.ts"
 export interface CutOffConfirmsShape {
   /**
    * The presses of one import staged for the model and settled neither way in today's tables: no confirm stored and no
-   * failure said. The model may have refused such a press, so this alone does not say a confirm stands.
+   * failure said. The model may have refused such a press, so this alone does not say a confirm stands. Nor does none
+   * say that none stands: a press is no longer among these once its plan was kept for good.
    */
   readonly waiting: (asked: {
     readonly organizationId: OrganizationId

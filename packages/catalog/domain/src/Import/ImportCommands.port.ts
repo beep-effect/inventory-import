@@ -149,10 +149,10 @@ export interface ImportCommandsShape {
   readonly heldTakenBack: (input: { readonly importId: ImportId }) => Effect.Effect<TakeBackHeld>
   /**
    * Where the model holds the confirm of an import today's tables still show open (`ConfirmHeld`): `CutOff`, with the
-   * plan it took, once it wrote its own record of the confirm; `Writing` before that. The model is asked only while a
-   * press of the import is settled neither way. If it cannot be read then, nobody knows whether that press stands: the
-   * read fails `StorageUnavailable`, to be tried again, and never answers `NotHeld`. An import the model has no record
-   * of answers `NotHeld`.
+   * plan it took, once it wrote its own record of the confirm, however old the press is; `Writing` before that. The
+   * model is asked only while there is no such record and a press of the import is settled neither way. If it cannot be
+   * read then, nobody knows whether that press stands: the read fails `StorageUnavailable`, to be tried again, and never
+   * answers `NotHeld`. An import the model has no record of answers `NotHeld`.
    */
   readonly heldConfirm: (input: {
     readonly importId: ImportId
