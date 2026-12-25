@@ -1,10 +1,12 @@
 /**
- * A shared sign-in, a last membership, and organization-specific keys after a D1 departure.
+ * A shared sign-in, a last membership, organization-specific keys, and the departure's own records after a D1
+ * departure.
  *
  * @packageDocumentation
  */
 
 import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
@@ -216,6 +218,53 @@ layer(adapters, { timeout: "60 seconds" })("Organization departure", (it) => {
         list: (id) => Effect.succeed([id])
       }).pipe(Effect.orDie)
       expect(visible).toEqual([north])
+    })
+  )
+})
+
+/** The tables only a departure and the projections write, each row under its organization. */
+const ownRecords = ["accessProjectionMarker", "organizationWriter", "organizationDeparture"] as const
+
+const departures = Layer.mergeAll(OrganizationRecordsD1, Drizzle.layer).pipe(Layer.provideMerge(database))
+layer(departures, { timeout: "60 seconds" })("The departure's own records", (it) => {
+  it.effect(
+    "clears the projection markers, writer tickets and confirmation of the organization that leaves, and keeps the other's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      OrganizationRecords | D1 | Drizzle | SqlClient.SqlClient
+    > {
+      const sql = yield* SqlClient.SqlClient
+      const records = yield* OrganizationRecords
+      const sweep = yield* accessDeparture
+      const runner = yield* departureRun
+      const stored = Effect.forEach(
+        ownRecords,
+        (table) => sql`SELECT * FROM ${sql(table)} ORDER BY organizationId`.pipe(Effect.orDie),
+        { concurrency: 1 }
+      )
+      for (const id of [prairie, north]) {
+        yield* sql`INSERT INTO accessProjectionMarker (organizationId,projection,stream,seq)
+          VALUES (${id},'MemberRows','Organization/shared',1)`.pipe(Effect.orDie)
+        // A write admitted over an hour ago and never finished: it no longer holds the departure back.
+        yield* sql`INSERT INTO organizationWriter (organizationId,ticket,admittedAt)
+          VALUES (${id},'interrupted',unixepoch() - 3601)`.pipe(Effect.orDie)
+        // Both are confirmed, so the other's confirmation is there to be kept.
+        const closed = yield* records.close(DepartureRequest.make({ organizationId: id, slug: id }))
+        expect(closed).toBe(true)
+      }
+      const before = yield* stored
+      expect(A.map(before, (rows) => A.map(rows, ({ organizationId }) => organizationId))).toEqual(
+        A.map(ownRecords, () => [north, prairie])
+      )
+
+      const unresolved = yield* runner({
+        request,
+        execute: ({ holder }) => sweep({ request, holder, children: [] })
+      }).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+      expect(unresolved).toBe(0)
+      const after = yield* stored
+      expect(after).toEqual(A.map(before, (rows) => A.filter(rows, ({ organizationId }) => organizationId === north)))
     })
   )
 })
