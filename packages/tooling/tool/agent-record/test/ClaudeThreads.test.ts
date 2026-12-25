@@ -9,12 +9,14 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
 import { assertNone, assertSome, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -1180,6 +1182,135 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
         ["agent-1+parent", "client-acme", "ClientFiles"],
         ["agent-2", "private", "HalfMissing"]
       ])
+    })
+  )
+
+  it.effect(
+    "counts the copies of a session in several places once, and what one of them alone shows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { root, projects, write } = yield* makePlaces()
+      const older = path.join(root, "older")
+      const place = Effect.fnUntraced(function* (made: {
+        readonly file: string
+        readonly records: ReadonlyArray<unknown>
+      }): Effect.fn.Return<void, Fails> {
+        const target = path.join(older, made.file)
+        yield* fs.makeDirectory(path.dirname(target), { recursive: true })
+        yield* Effect.flatMap(linesOf(made.records), (lines) => fs.writeFileString(target, lines))
+      })
+      const opened = used({ name: "Read", input: { file_path: `${home}/clients/acme/a.md` } })
+      const child = yield* linesOf([typed({ says: "go" }), typed({ says: "on" })])
+      const main = yield* linesOf([typed({ says: "go" })])
+      yield* write({ file: "-a/both.jsonl", lines: main })
+      yield* write({ file: "-a/both/subagents/agent-1.jsonl", lines: child })
+      yield* place({ file: "-a/both.jsonl", records: [typed({ says: "go" })] })
+      // The older copy of the child stands in another project's folder, and is shorter.
+      yield* place({ file: "-b/both/subagents/agent-1.jsonl", records: [typed({ says: "go" })] })
+      // Only the older place still holds the child that opened a client's file, and one whole session.
+      yield* write({ file: "-a/cleaned.jsonl", lines: main })
+      yield* place({ file: "-a/cleaned/subagents/agent-1.jsonl", records: [opened] })
+      yield* place({ file: "-a/kept.jsonl", records: [typed({ says: "go" })] })
+
+      const { parts, places } = yield* readClaudeParts({ projects: [projects, older], list, home })
+      const both = A.filter(parts, ({ session }) => session === "both")
+      deepStrictEqual(
+        A.map(both, ({ signs, size }) => [signs.ran.mine, size]),
+        [[3, ByteSize.bytes(Str.length(main) + Str.length(child))]]
+      )
+      const placed = A.map(placeThreads(parts), (thread) => [
+        A.join(
+          A.map(thread.parts, ({ session }) => session),
+          "+"
+        ),
+        Owner.storeName(thread.placement.owner)
+      ])
+      deepStrictEqual(A.sort(placed, A.makeOrder(Str.Order)), [
+        ["both", "mine"],
+        ["cleaned", "client-acme"],
+        ["kept", "mine"]
+      ])
+      deepStrictEqual(places, [
+        { folder: projects, sessions: Result.succeed(2) },
+        { folder: older, sessions: Result.succeed(3) }
+      ])
+    })
+  )
+
+  it.effect(
+    "names a folder that cannot be listed and reads the others",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { root, projects, plant } = yield* makePlaces()
+      yield* plant({ file: "-a/one.jsonl", records: [typed({ says: "go" })] })
+      const { parts, places } = yield* readClaudeParts({ projects: [`${root}/gone`, projects], list, home })
+      deepStrictEqual(places, [
+        { folder: `${root}/gone`, sessions: Result.fail("it could not be listed") },
+        { folder: projects, sessions: Result.succeed(1) }
+      ])
+      // The folder that is gone may have shown a client in it.
+      deepStrictEqual(
+        A.map(parts, ({ signs }) => signs.doubts),
+        [["PartUnread"]]
+      )
+    })
+  )
+
+  it.effect(
+    "reads no folder that stands further out or further in than the projects do",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { root, projects, plant } = yield* makePlaces()
+      yield* plant({ file: "-a/00000001-0000-4000-8000-000000000000.jsonl", records: [typed({ says: "go" })] })
+      yield* plant({ file: "-b/one/subagents/agent-1.jsonl", records: [typed({ says: "go" })] })
+      const inSession = path.join(projects, "-b", "one")
+      const backup = path.join(root, "backup")
+      yield* fs.makeDirectory(path.join(backup, "claude"), { recursive: true })
+      yield* fs.copy(projects, path.join(backup, "claude", "projects"))
+      const further = [backup, root, path.join(projects, "-a"), path.join(projects, "-b"), inSession]
+      const { parts, places } = yield* readClaudeParts({ projects: further, list, home })
+      deepStrictEqual(parts, [])
+      deepStrictEqual(
+        places,
+        A.map(further, (folder) => ({
+          folder,
+          sessions: Result.fail("it is not the folder right around the projects' own, so name that one")
+        }))
+      )
+    })
+  )
+
+  it.effect(
+    "names a link among the projects that leads nowhere, and keeps what may have gone on there to sort",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { projects, plant } = yield* makePlaces()
+      yield* plant({ file: "-a/one.jsonl", records: [typed({ says: "go" })] })
+      yield* fs.symlink("/nowhere/-b", path.join(projects, "-b"))
+      const { parts, places } = yield* readClaudeParts({ projects: [projects], list, home })
+      deepStrictEqual(places, [
+        { folder: projects, sessions: Result.succeed(1) },
+        { folder: path.join(projects, "-b"), sessions: Result.fail("it leads nowhere") }
+      ])
+      deepStrictEqual(
+        A.map(parts, ({ signs }) => signs.doubts),
+        [["PartUnread"]]
+      )
+    })
+  )
+
+  it.effect(
+    "counts a line that could not be read once for all the copies of its file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { root, projects, write } = yield* makePlaces()
+      yield* write({ file: "-a/one.jsonl", lines: "{ cut off\n" })
+      yield* fs.copy(projects, path.join(root, "older"))
+      const { unreadLines } = yield* readClaudeParts({ projects: [projects, path.join(root, "older")], list, home })
+      deepStrictEqual(unreadLines, 1)
     })
   )
 })
