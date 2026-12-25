@@ -14,6 +14,7 @@ supersedes:
   - "explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production#agents deploy staging, previews and the GitHub stack"
   - "explorations/check-selection/decisions/2026-12-19-preview-and-deploys-are-off-while-the-app-is-local-only#production stays as it was, and how to deploy again"
 governs:
+  - packages/infra/src/internal/deploymentsPaused.ts#DeploymentsPaused
   - packages/infra/src/internal/deploymentsPaused.ts#whileDeploymentsArePaused
   - packages/tooling/tool/cli/src/commands/Infra/Infra.command.ts#infraSetupCommand
 ---

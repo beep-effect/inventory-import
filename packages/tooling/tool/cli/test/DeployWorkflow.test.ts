@@ -205,8 +205,8 @@ const flat = (value: string) => Str.trim(Str.replace(/\s+/g, " ")(value))
 const greenRelease =
   "github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'release/') && github.event.workflow_run.head_repository.full_name == github.repository"
 const ownPullRequest = "github.event.pull_request.head.repo.full_name == github.repository"
-// This repository deploys nothing until Benjamin says otherwise: no job that deploys, removes a stage or clears a
-// release starts on any event until this is taken out of its condition.
+// Deployments are paused: no job that deploys, removes a stage or clears a release starts on any event until this is
+// taken out of its condition.
 const paused = "false && "
 const greenMain =
   "github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository"
