@@ -9,7 +9,7 @@
 
 import type * as Context from "effect/Context"
 import * as Data from "effect/Data"
-import type * as DateTime from "effect/DateTime"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -234,6 +234,52 @@ const unwrittenAskedAgainOf = perKey((id: ImportId) =>
   })
 )
 
+/** The confirm the import's view was last read again for, by its moment, kept for the page: one confirm asks once. */
+const readAgainForOf = perKey((_id: ImportId) => Atom.make(O.none<DateTime.Utc>()).pipe(Atom.keepAlive))
+
+/** What the model's last answer, with nothing asked now, says a confirm wrote: when it was confirmed, and how many items. */
+const wroteItems = <E>(
+  read: AsyncResult.AsyncResult<O.Option<ResultAnswer>, E>
+): O.Option<{ readonly at: DateTime.Utc; readonly items: number }> =>
+  read.waiting
+    ? O.none()
+    : read.pipe(
+        AsyncResult.value,
+        O.flatten,
+        O.filter(ResultAnswer.$is("Counted")),
+        O.map(({ result }) => ({ at: result.importedAt, items: result.created + result.updated }))
+      )
+
+/** How many items the page's last read of a confirmed import says a take-back would reach, changed ones included. */
+const itemsReached = (view: Atom.Type<ReturnType<typeof importViewOf>>): O.Option<number> =>
+  view.waiting
+    ? O.none()
+    : view.pipe(
+        AsyncResult.value,
+        O.filter(({ status }) => ImportStatus.is.Imported(status)),
+        O.map(({ takeBack }) => takeBack.removable + takeBack.restorable + takeBack.changedCount)
+      )
+
+/**
+ * Reads the import's view again once the model says the items are written and the page's view names fewer of them, as
+ * one read before they were does, so Take back appears, with the whole count, without a reload. Once for each confirm: a
+ * view that still names fewer is not asked again, and an import the model has nothing of, or refused, is never asked for.
+ */
+const viewAfterWrittenOf = perKey((id: ImportId) =>
+  apiRuntime.atom((get) => {
+    const wrote = wroteItems(get(modelAnswerOf(id)))
+    const reached = itemsReached(get(importViewOf(id)))
+    return Effect.sync(() => {
+      const { registry } = get
+      if (O.isNone(wrote) || O.isNone(reached) || reached.value >= wrote.value.items) return
+      const { at } = wrote.value
+      if (O.exists(registry.get(readAgainForOf(id)), (asked) => DateTime.Equivalence(asked, at))) return
+      registry.set(readAgainForOf(id), O.some(at))
+      registry.refresh(importViewOf(id))
+    })
+  })
+)
+
 /**
  * One import's Result as the step shows it: the model's answer when the model has the import, today's stored result
  * when it has none, and "Writing your items" while the model's wait ran out or neither holds the result of a confirmed
@@ -250,6 +296,7 @@ export const resultAnswerOf = perKey((id: ImportId) =>
     get.mount(read.back)
     get.mount(writingAskedAgainOf(id))
     get.mount(unwrittenAskedAgainOf(id))
+    get.mount(viewAfterWrittenOf(id))
     const model = get(read)
     // The model holds its first answer back while it writes, so the person is told of the write and not shown a skeleton.
     if (timedOut(model) || (AsyncResult.isInitial(model) && readUnwritten(get(importViewOf(id))))) {
