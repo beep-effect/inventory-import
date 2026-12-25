@@ -27,7 +27,27 @@ so its copy holds every function, and the night saves none.
 **One pair had no verdict** (part 3): a test's polling helper beside the limit on an organization write. A pair neither of
 whose functions a pull request changes is found only here. Its verdict is in pull request #2384.
 
+## The whole night
+
+54 jobs ran, and parts 1 and 2 of the scan were the only ones over 300 seconds. Part 3 was the only red one.
+
+## The relevance report
+
+The four steps took under 200 seconds each and ended by themselves, and the night said `UNFINISHED`, as it should:
+
+| Step | Runs read | Runs left | Calls |
+| --- | --- | --- | --- |
+| 1 (it also lists the window) | 4 | 562 | 275 |
+| 2 | 31 | 531 | 465 |
+| 3 | 32 | 499 | 580 |
+| 4 | 25 | 474 | 422 |
+
+That is about 120 runs in a night whose listing is kept. The week before had 893 runs of `ci.yml`, 128 a day and 282 on
+the busiest, so the rest would hardly have shrunk. Downloads now run eight at once instead of four.
+
 ## Not measured yet
 
 The times with main's full vectors: from the first night after this lands. The first push to main with it makes the
 missing vectors once, about ten minutes going by what the eight parts spent.
+
+How many runs a step reads with eight downloads at once: from the same night.
