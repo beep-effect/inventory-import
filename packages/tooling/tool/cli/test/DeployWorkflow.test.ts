@@ -34,6 +34,7 @@ import { parse } from "yaml"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { recoveredLabel } from "../src/commands/Ci/Ci.rules.ts"
+import { fallowGroups } from "../src/commands/Ci/FallowGroups.data.ts"
 import { scanParts } from "../src/commands/Ci/SimilarCode.task.ts"
 import { TESTED_MAIN_STEP } from "../src/commands/Pr/PrMerge.rules.ts"
 import { backfillWaitSource, modelRuntimeSource, workflowsFolder } from "./support/rootSources.ts"
@@ -925,6 +926,53 @@ layer(here)("the deploy workflow", (it) => {
         recoveredLabel({ workflow: "CI", results: A.join([...A.map(A.drop(waited, 1), () => "success"), last], ",") })
       expect(O.isSome(said("success"))).toBe(true)
       assertNone(said("failure"))
+    })
+  )
+
+  it.effect(
+    "fallow's nightly mutates every group the CLI deals, a few at a time, and saves only a finished run's answers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
+      const source = yield* text("fleet-fallow.yml")
+      const { jobs } = yield* S.decodeUnknownEffect(
+        S.Struct({
+          jobs: S.Struct({
+            mutation: S.Struct({
+              strategy: S.Struct({
+                "fail-fast": S.Boolean,
+                "max-parallel": S.Int,
+                matrix: S.Struct({ group: S.Array(S.String) })
+              }),
+              steps: S.Array(
+                S.Struct({
+                  id: S.optionalKey(S.String),
+                  if: S.optionalKey(S.String),
+                  uses: S.optionalKey(S.String),
+                  run: S.optionalKey(S.String),
+                  "continue-on-error": S.optionalKey(S.Boolean),
+                  with: S.optionalKey(S.Record(S.String, S.Unknown))
+                })
+              )
+            })
+          })
+        })
+      )(parse(source))
+      const { steps, strategy } = jobs.mutation
+      expect(strategy.matrix.group).toEqual(A.map(fallowGroups, (group) => group.id))
+      expect(A.dedupe(strategy.matrix.group)).toHaveLength(fallowGroups.length)
+      expect(strategy["fail-fast"]).toBe(false)
+      expect(strategy["max-parallel"]).toBeLessThan(fallowGroups.length)
+      const run = A.findFirst(steps, (step) => step.id === "mutants")
+      expect(O.map(run, (step) => [step.run, step["continue-on-error"]])).toEqual(
+        O.some(['bun run beep ci fallow-mutation ${{ matrix.group }} "$RUNNER_TEMP/mutation.json"', true])
+      )
+      const using = (action: string) => A.findFirst(steps, (step) => step.uses === action)
+      const saved = using("actions/cache/save@v6")
+      expect(O.flatMap(saved, (step) => O.fromUndefinedOr(step.if))).toEqual(
+        O.some("steps.mutants.outcome == 'success'")
+      )
+      expect(
+        O.flatMap(using("actions/cache/restore@v6"), (step) => O.fromUndefinedOr(step.with?.["restore-keys"]))
+      ).toEqual(O.some("${{ steps.group.outputs.restore }}"))
     })
   )
 

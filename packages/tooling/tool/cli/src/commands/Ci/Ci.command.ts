@@ -24,6 +24,9 @@
  *   comparison limit.
  * - `ci similar-code <candidates>...` (ci.yml, `similar-code-review` and `similar-code-night`): complete similar-code
  *   discoveries, each of their candidates with a verdict.
+ * - `ci fallow-group <id>` (fallow.yml, `mutation`): a mutation group's folder and the name its saved answers go by.
+ * - `ci fallow-mutation <id> <report>` (fallow.yml, `mutation`): the group's edits, as many as its time answers, and how
+ *   many are left.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, on main): the issue a failed night opens or comments on.
  * - `ci night-red` (ci.yml, `night`): the issue a red nightly run of everything on main opens or comments on, naming
  *   its red jobs and the merges since the last green night.
@@ -46,6 +49,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -77,6 +81,7 @@ import {
 import { CiGitHubLive } from "./CiGitHub.service.ts"
 import { ciPlanCommand } from "./CiPlan.command.ts"
 import { ciWorkCommand } from "./CiWork.command.ts"
+import { fallowGroupStep, fallowMutationStep, mutationSeconds, mutationStop } from "./FallowMutation.task.ts"
 import { fallowTestsStep } from "./FallowTests.task.ts"
 import { ciNotHeldCommand } from "./Hold.command.ts"
 import { mirrorSource } from "./MirrorSource.task.ts"
@@ -242,6 +247,52 @@ const ciFallowTestsCommand = Command.make(
     "Fails when an introduced test function exceeds a cyclomatic or cognitive limit in the native Fallow audit report. Lists each blocking function with its measured scores and limits."
   ),
   example({ words: "fallow-results.json", does: "Checks introduced test functions against the PR complexity limits" })
+)
+
+const mutationGroup = Argument.String("group").pipe(
+  Argument.withDescription("The mutation group, as FallowGroups.data.ts names it")
+)
+
+/**
+ * `ci fallow-group <group>`.
+ *
+ * @category programs
+ */
+export const ciFallowGroupCommand = Command.make("fallow-group", { group: mutationGroup }, ({ group }) =>
+  fallowGroupStep(group)
+).pipe(
+  Command.withShortDescription(
+    "A mutation group's folder and the name its saved answers go by: root, key and restore, as the step's outputs"
+  ),
+  Command.withDescription(
+    "`fallow.yml`, job `mutation`: writes the group's package folder as `root`, the name its answers are saved under as `key` and the start of the name earlier ones are restored by as `restore`. The name holds what Fallow's own keys leave out: the lockfile's resolved versions, the patches and packed libraries, the shared configuration, every file of the workspaces the package depends on, the package's own files outside its code, and each file a test imports as text. While a file of the package may read another in a way the name cannot hold (the file system, `import.meta`, an import of a computed name), it says so and `restore` is empty, so no answer is reused."
+  ),
+  example({ words: "catalog-07", does: "Writes the folder and the saved answers' name of the group catalog-07" })
+)
+
+/**
+ * `ci fallow-mutation <group> <report>`.
+ *
+ * @category programs
+ */
+export const ciFallowMutationCommand = Command.make(
+  "fallow-mutation",
+  {
+    group: mutationGroup,
+    report: Argument.String("report").pipe(Argument.withDescription("The JSON file Fallow's report is written to"))
+  },
+  ({ group, report }) => fallowMutationStep({ id: group, report })
+).pipe(
+  Command.withShortDescription(
+    "Fallow's mutation testing of one group of source files, for as long as its time allows, and how many edits are left"
+  ),
+  Command.withDescription(
+    `\`fallow.yml\`, job \`mutation\`: runs \`fallow mutation\` on the group's files with the package's "fast" tests, for ${mutationSeconds} seconds from its start, and writes its report. Says in the log and the run's summary how many edits have an answer and how many wait for a later night; a group is called complete only when Fallow says so and none waits. A command still running after ${Duration.toSeconds(mutationStop)} seconds is stopped. Fails when it was stopped, when Fallow ended with an error or without a report, and when it did not find a file of the group.`
+  ),
+  example({
+    words: 'catalog-07 "$RUNNER_TEMP/mutation.json"',
+    does: "Mutates the files of catalog-07 and says how many edits have an answer"
+  })
 )
 
 /**
@@ -535,6 +586,8 @@ export const ciSteps = A.make(
   ciSimilarCodeFullCommand,
   ciSimilarCodeSplitCommand,
   ciSimilarCodeCommand,
+  ciFallowGroupCommand,
+  ciFallowMutationCommand,
   ciNightlyFailedCommand,
   ciNightRedCommand,
   ciNightGreenCommand,

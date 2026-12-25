@@ -100,15 +100,51 @@ jobs:
           path: ~/.cache/fallow/similar-code/vectors
           key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}
 
+  # The two domain packages' sources in fixed groups (FallowGroups.data.ts, `beep laws ci-partitions`), one runner each and
+  # a few at a time, so the night's other jobs find runners. Each answers as many edits as its time allows and keeps the
+  # answers for the next night. Advisory: a group that is stopped or unfinished says so in the run's summary.
   mutation:
-    name: Fallow mutation sample, ${{ matrix.package }}
+    name: Fallow mutation sample, ${{ matrix.group }}
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.complexity-only)
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 6
     strategy:
       fail-fast: false
+      max-parallel: 6
       matrix:
-        package: [packages/catalog/domain, packages/usage/domain]
+        group:
+          [
+            catalog-01,
+            catalog-02,
+            catalog-03,
+            catalog-04,
+            catalog-05,
+            catalog-06,
+            catalog-07,
+            catalog-08,
+            catalog-09,
+            catalog-10,
+            catalog-11,
+            catalog-12,
+            catalog-13,
+            catalog-14,
+            catalog-15,
+            catalog-16,
+            catalog-17,
+            catalog-18,
+            catalog-19,
+            catalog-20,
+            catalog-21,
+            catalog-22,
+            catalog-23,
+            catalog-24,
+            catalog-25,
+            catalog-26,
+            catalog-27,
+            usage-1,
+            usage-2,
+            usage-3
+          ]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -118,34 +154,33 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      # fallow keeps each mutant's result and the suite's dry run under the package's .fallow/mutation; kept between
-      # nights, a run skips the mutants already answered for unchanged code and goes on to the next ones.
+      - name: The group's folder and the name of its saved answers
+        id: group
+        run: bun run beep ci fallow-group ${{ matrix.group }}
+      # Only answers given over the same versions, dependencies and configuration come back; where the name matches none,
+      # the group starts afresh rather than trust an older answer.
       - uses: actions/cache/restore@v6
         with:
           path: |
-            ${{ matrix.package }}/.fallow/mutation/results.json
-            ${{ matrix.package }}/.fallow/mutation/dry-runs.json
-          key: fallow-mutation-${{ matrix.package }}-${{ hashFiles('bun.lock') }}-${{ github.run_id }}
-          restore-keys: fallow-mutation-${{ matrix.package }}-${{ hashFiles('bun.lock') }}-
-      # A slice a night, bounded by time: on the workstation 20 mutants of the catalog's model took 406 s, most of it
-      # the suite's first run (goals/fallow, PLAN, "Measured"). Only the "fast" project, never the proofs.
-      - name: Mutants of ${{ matrix.package }}
+            ${{ steps.group.outputs.root }}/.fallow/mutation/results.json
+            ${{ steps.group.outputs.root }}/.fallow/mutation/dry-runs.json
+          key: ${{ steps.group.outputs.key }}-${{ github.run_id }}
+          restore-keys: ${{ steps.group.outputs.restore }}
+      - name: Mutants of ${{ matrix.group }}
+        id: mutants
         continue-on-error: true
-        run: >
-          bunx fallow mutation --root ${{ matrix.package }} --all --runner-project fast --reach-selection on
-          --setup-timeout 15m --time-budget 55m --format json --quiet
-          > "$RUNNER_TEMP/mutation.json"
+        run: bun run beep ci fallow-mutation ${{ matrix.group }} "$RUNNER_TEMP/mutation.json"
       - uses: actions/cache/save@v6
-        if: always()
+        if: steps.mutants.outcome == 'success'
         with:
           path: |
-            ${{ matrix.package }}/.fallow/mutation/results.json
-            ${{ matrix.package }}/.fallow/mutation/dry-runs.json
-          key: fallow-mutation-${{ matrix.package }}-${{ hashFiles('bun.lock') }}-${{ github.run_id }}
+            ${{ steps.group.outputs.root }}/.fallow/mutation/results.json
+            ${{ steps.group.outputs.root }}/.fallow/mutation/dry-runs.json
+          key: ${{ steps.group.outputs.key }}-${{ github.run_id }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: fallow-mutation-${{ strategy.job-index }}
+          name: fallow-mutation-${{ matrix.group }}
           path: ${{ runner.temp }}/mutation.json
           if-no-files-found: warn
 

@@ -28,7 +28,7 @@ export const plannedWorkflows: ReadonlyArray<WorkflowFingerprint> = [
   }),
   WorkflowFingerprint.make({
     file: "fallow.yml",
-    sha256: "30cefa3e4caf8524ef8023aed54bfb7d1ae03fcd0c91b5975953d88772d89f2c"
+    sha256: "5e93927e0c78e1420ef71c241ea9edf5cb11f75f6a120c50ae752b9f88f43217"
   }),
   WorkflowFingerprint.make({
     file: "fleet-auth-integration.yml",
@@ -44,7 +44,7 @@ export const plannedWorkflows: ReadonlyArray<WorkflowFingerprint> = [
   }),
   WorkflowFingerprint.make({
     file: "fleet-fallow.yml",
-    sha256: "df274e2c65ac2175e0200c3b3e8176a553799958fd0d9266a52dd1553f6100e2"
+    sha256: "aeda03a135766bf1ee8af4739c86e92adc8582d64ec620a7ff1e01a681bcac25"
   }),
   WorkflowFingerprint.make({
     file: "fleet-hold.yml",
