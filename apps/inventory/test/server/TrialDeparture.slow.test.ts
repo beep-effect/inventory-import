@@ -84,9 +84,8 @@ layer(registration, { timeout: "120 seconds" })("trial provider registration", (
           const discover = vi.fn<typeof globalThis.fetch>().mockResolvedValue(reply)
           return vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
             const url = P.hasProperty(input, "url") ? input.url : String(input)
-            return url === `${testOrigin}/.well-known/openid-configuration`
-              ? discover(input, init)
-              : original(input, init)
+            if (url === `${testOrigin}/.well-known/openid-configuration`) return discover(input, init)
+            return original(input, init)
           })
         }),
         Effect.fnUntraced(function* (): Effect.fn.Return<Response, StorageUnavailable> {
