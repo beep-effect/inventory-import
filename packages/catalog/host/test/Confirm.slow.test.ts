@@ -8,6 +8,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -548,7 +549,7 @@ const replacing = Effect.fnUntraced(function* (sku: string): Effect.fn.Return<
     readonly staged: StagedConfirmPlan
     readonly request: ConfirmWrite
   },
-  StorageUnavailable,
+  Cause.NoSuchElementError | StorageUnavailable,
   ImportStore | SecureRandom.SecureRandom
 > {
   const imports = yield* ImportStore
@@ -563,8 +564,8 @@ const replacing = Effect.fnUntraced(function* (sku: string): Effect.fn.Return<
   })
   const stored = yield* storedAs(sku)
   const draft = yield* startDraft
-  const open = yield* imports.find(draft, editor.organizationId)
-  assertTrue(O.isSome(open), "the replacing import must be open")
+  const found = yield* imports.find(draft, editor.organizationId)
+  const open = yield* Effect.fromOption(found)
   const uuid = yield* random.uuidV4()
   const press = ConfirmId.make(uuid)
   const replacement = ItemFields.make(Struct.assign(item, { name: "Replacement bracket", quantityOnHand: 9 }))
@@ -581,7 +582,7 @@ const replacing = Effect.fnUntraced(function* (sku: string): Effect.fn.Return<
     rows: [row],
     itemIds: [],
     confirm: press,
-    expected: open.value.revision,
+    expected: open.revision,
     read: ItemsAsRead.cases.Performed.make({
       keys: [skuKey(item)],
       items: [{ id: stored.id, revision: stored.revision }],
@@ -602,7 +603,7 @@ const replacing = Effect.fnUntraced(function* (sku: string): Effect.fn.Return<
       confirmedOperator: O.none(),
       confirmedAt: at,
       fileName: head.fileName,
-      revision: open.value.revision
+      revision: open.revision
     }),
     staged: StagedConfirmPlan.make({
       commandId: press,
@@ -625,12 +626,10 @@ const replacing = Effect.fnUntraced(function* (sku: string): Effect.fn.Return<
 
 const storedAs = Effect.fnUntraced(function* (
   sku: string
-): Effect.fn.Return<StoredItem, StorageUnavailable, ImportStore> {
+): Effect.fn.Return<StoredItem, Cause.NoSuchElementError | StorageUnavailable, ImportStore> {
   const imports = yield* ImportStore
   const items = yield* imports.items(editor.organizationId)
-  const found = A.findFirst(items, (row) => row.sku === sku)
-  assertTrue(O.isSome(found), "the item must be stored")
-  return found.value
+  return yield* Effect.fromOption(A.findFirst(items, (row) => row.sku === sku))
 })
 
 /** What one press wrote, whoever wrote it and however many tried: one replacement, which a take-back undoes. */
@@ -639,7 +638,7 @@ const expectWrittenOnce = Effect.fnUntraced(function* ({
   stored
 }: Pick<Effect.Success<ReturnType<typeof replacing>>, "cutOff" | "stored">): Effect.fn.Return<
   void,
-  SqlError.SqlError | StorageUnavailable,
+  Cause.NoSuchElementError | SqlError.SqlError | StorageUnavailable,
   ImportStore | SqlClient.SqlClient | SecureRandom.SecureRandom
 > {
   const imports = yield* ImportStore
@@ -689,7 +688,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 confirm written tw
     "the press's own request writes nothing when it arrives after a read finished it",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | StorageUnavailable,
+      Cause.NoSuchElementError | SqlError.SqlError | StorageUnavailable,
       ImportStore | SuggestionStore | SqlClient.SqlClient | SecureRandom.SecureRandom
     > {
       const imports = yield* ImportStore
@@ -705,7 +704,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 confirm written tw
     "a second finisher that compared the stored items before the first one wrote writes nothing",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | StorageUnavailable,
+      Cause.NoSuchElementError | SqlError.SqlError | StorageUnavailable,
       ImportStore | SuggestionStore | SqlClient.SqlClient | SecureRandom.SecureRandom
     > {
       const imports = yield* ImportStore
@@ -735,7 +734,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 confirm written tw
     "a second finisher that compared the stored items after the first one wrote changes no outcome and no count",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | StorageUnavailable,
+      Cause.NoSuchElementError | SqlError.SqlError | StorageUnavailable,
       ImportStore | SuggestionStore | SqlClient.SqlClient | SecureRandom.SecureRandom
     > {
       const { cutOff, staged, stored } = yield* replacing("TWC-0003")
@@ -750,22 +749,22 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 confirm written tw
     "an import reopened in between stays open, and the press writes nothing more",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | StorageUnavailable,
+      Cause.NoSuchElementError | SqlError.SqlError | StorageUnavailable,
       ImportStore | SuggestionStore | SqlClient.SqlClient | SecureRandom.SecureRandom
     > {
       const imports = yield* ImportStore
       const { cutOff, request, staged, stored } = yield* replacing("TWC-0004")
       yield* finishCutOffConfirm({ cutOff, staged })
       const imported = yield* imports.find(cutOff.importId, editor.organizationId)
-      assertTrue(O.isSome(imported), "the finished import must be stored")
-      yield* imports.reopen(imported.value, editor, { audit: true })
-      const reopened = yield* imports.find(cutOff.importId, editor.organizationId)
-      assertTrue(O.isSome(reopened), "the reopened import must be stored")
+      const closed = yield* Effect.fromOption(imported)
+      yield* imports.reopen(closed, editor, { audit: true })
+      const open = yield* imports.find(cutOff.importId, editor.organizationId)
+      const reopened = yield* Effect.fromOption(open)
       const late = yield* imports.commit(request)
       const after = yield* imports.find(cutOff.importId, editor.organizationId)
-      expect(O.map(after, (one) => [one.status, one.revision])).toEqual(O.some(["Open", reopened.value.revision]))
+      expect(O.map(after, (one) => [one.status, one.revision])).toEqual(O.some(["Open", reopened.revision]))
       yield* expectWrittenOnce({ cutOff, stored })
-      expect(late).toEqual(Confirmed.cases.Moved.make({ revision: reopened.value.revision }))
+      expect(late).toEqual(Confirmed.cases.Moved.make({ revision: reopened.revision }))
     })
   )
 })
