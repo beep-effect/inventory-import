@@ -151,6 +151,9 @@ To erase a session, give `agents erase` its identifier with `--session`. To eras
 it to `agents fingerprint`, which prints the erase command and never the secret. For one kept in 1Password, pipe from
 `op read --no-newline "op://<vault>/<item>/<field>"`.
 
+`--session` may be repeated, and `--harness`, `--person`, `--machine` and `--reason` then apply to each. If one of the
+sessions cannot be found or has several senders, none is erased. Each one takes a rebuild of its own.
+
 With no pipe it asks for the secret without showing it, and takes one line: pipe in a secret that holds a line break or a
 tab. It takes no secret as an argument and none under 8 bytes. When it prints two commands, run both: a transcript writes
 a quote, a backslash or a line break inside the secret with a backslash before it. A secret escaped twice, as when one
@@ -168,12 +171,14 @@ are searched even if the redactor changed in between. If the two disagree, only 
 removed, and the other can keep a part of it. A secret written again later is captured again, unless the redactor knows it
 by then.
 
-An erased session's transcript stays on its own machine and can still grow. To keep its next lines out, set up the
-[list of erased sessions](#keep-an-erased-session-out).
+An erased session's transcript stays on its own machine and can still grow. The erase puts the session on the
+[list of erased sessions](#keep-an-erased-session-out), which keeps its next lines out. On a machine where no list is set
+up, no session erase starts. A secret can be erased there.
 
 An erase, of a session or a secret, covers the shared store only. Each capturing machine keeps its own copy of what it
 sent in `sent/<run>` under its data folder. Nothing removes that copy, and `agents rebuild --data` over that folder reads
-it again.
+it again. The machine that builds the briefings keeps a copy of the evidence under `tables` in its data folder until
+`agents build-briefings` runs again.
 
 When it finishes, it names each file with a hole that it passed: a place where no earlier range is stored for that machine
 and file, often because an earlier erase removed it. A part of the secret at the edge of a hole cannot be found. If the
@@ -181,7 +186,9 @@ last range of a file was removed, nothing shows that it is gone.
 
 These stop it before anything changes:
 
-- A stored segment has no manifest. A run may still be on its way: run `agents send` on that machine, then try again.
+- For a secret, a stored segment has no manifest. A run may still be on its way: run `agents send` on that machine, then
+  try again. A session erase goes on without that run and names the machine.
+- New evidence arrived each of the three times that the erase was planned. Wait until no machine is sending.
 - Two captured ranges of one file overlap from different places. A run that was cut short and then tried again is no such
   case, but two captures at once can be, and so can a run that an older version cut short while the file was growing. A
   rebuild counts the lines they share twice. Erase the session that the message points to instead.
@@ -189,10 +196,14 @@ These stop it before anything changes:
 
 If it stops after that, run the same command again to finish.
 
+Before it starts, the erase waits 75 seconds, so that each machine that is sending sees that it has to wait. It waits as
+long again when evidence is still arriving. `AGENT_RECORD_ERASE_PAUSE` sets another time, such as `2 minutes`.
+
 ### Keep an erased session out
 
-Each store has one private list of its erased sessions, in a field of one 1Password item. The erase does not write it
-yet: add the session to the field yourself, before you erase it. The field holds JSON:
+Each store has one private list of its erased sessions, in one field of a 1Password item that holds nothing else. Start
+the field with `"entries": []`. The erase adds each session before it removes anything, and does not start when it cannot
+read back what it wrote. The field holds JSON:
 
 ```json
 {
@@ -209,8 +220,9 @@ yet: add the session to the field yourself, before you erase it. The field holds
 }
 ```
 
-`sessionId` is the harness's own id, with no path and no file ending. A list with any other is not taken. Leave `holds`
-empty. It is for the erase to write.
+To add a session by hand, write an entry of that form. `sessionId` is the harness's own id, with no path and no file
+ending. A list with any other is not taken. Leave `holds` to the erase, and do not edit the field while one runs:
+1Password keeps only the last of two changes.
 
 Run `agents refused --worker <origin> --reference op://<vault>/<item>/<field>` once on every machine that captures or
 rebuilds. It keeps a copy that only you can read, and prints how many sessions this machine now refuses, never which. A
@@ -233,12 +245,15 @@ If `agents send` cannot read the list, it sends nothing and the runs stay in the
 within a minute counts as one that cannot be read. A rebuild then uses the machine's copy and warns. The daily timer
 finds `op` only if the PATH of your systemd user manager has its folder.
 
-An entry in `holds` keeps each machine with the list from beginning another run until its time. A machine sees the hold
-within about a minute, and finishes a run that is under way. On a machine where no list is set up, nothing is left out,
-and `agents send` says so.
+An entry in `holds` keeps each machine with the list from beginning another run, and a rebuild from publishing. A machine
+sees the hold within about a minute, and finishes a run that is under way. The hold ends when the erase finishes, or after
+two hours if it was cut short. On a machine where no list is set up, nothing is left out, and `agents send` says so.
+
+When an erase says that a run is only partly stored, run `agents send` on the machine it names, then erase again.
 
 A session taken off the field stays refused on each machine that has read it. The same goes for a list read from a wrong
-`--reference`: its sessions stay in this store's copy. To undo that, delete the copy, which is the file with the store's
+`--reference`: its sessions stay in this store's copy, and the next erase on that machine writes them to the field. To
+undo that, delete the copy, which is the file with the store's
 host in its name under `~/.config/agent-record/refused/`, and run `agents refused` again with the right reference. Do so
 before the next capture, which leaves those sessions out for as long as the copy names them.
 
