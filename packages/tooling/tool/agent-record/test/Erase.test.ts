@@ -215,6 +215,10 @@ layer(services)("the erase command", (it) => {
           ["--fingerprint", fingerprint, "--byte-length", "3", "--harness", "codex", "--reason", "fixture cleanup"],
           "Use --harness only with --session."
         ],
+        [
+          ["--session", "sample", "--checksum", "8c03", "--reason", "fixture cleanup"],
+          "Use --checksum only with --fingerprint."
+        ],
         [["--session", "../escape", "--reason", "fixture cleanup"], "Give a session identifier without a path."],
         [["--session", "..", "--reason", "fixture cleanup"], "Give a session identifier without a path."],
         [["--session", "two words", "--reason", "fixture cleanup"], "Give a session identifier without a path."]
@@ -357,6 +361,14 @@ layer(services)("the erase command", (it) => {
         unauthorized,
         stopped("Could not authorize erase. Check the dedicated erase credential and its operator binding.")
       )
+      const unchecked = yield* runErase({
+        args: ["--fingerprint", fingerprint, "--byte-length", "3", "--reason", "fixture cleanup"],
+        config
+      })
+      assertFailure(
+        unchecked,
+        stopped("Give --checksum. `bun run beep agents fingerprint` prints it with the hash and the length.")
+      )
       const unjournaled = yield* keys("erase/")
       strictEqual(unjournaled.length, 0)
 
@@ -375,10 +387,23 @@ layer(services)("the erase command", (it) => {
       })
       assertFailure(another, stopped("Another erase is unfinished. Resume its original command first."))
 
+      // A run that was killed leaves its folder in the kept evidence. The erase names it and leaves it alone.
+      const kept = `${home}/.cache/agent-record/evidence/${Str.replaceAll(":", "_")(new URL(url).host)}`
+      const abandoned = `${kept}/.run-abandoned`
+      yield* fs.makeDirectory(abandoned, { recursive: true })
       const resumed = yield* runErase({ args: chosen, config })
       assertSuccess(resumed, undefined)
       const printed = yield* TestConsole.logLines
-      assertTrue(A.some(printed, (said) => P.isString(said) && Str.startsWith("Erase complete. Tombstone ")(said)))
+      const said = A.findLast(printed, (line) => P.isString(line) && Str.startsWith("Erase complete. Tombstone ")(line))
+      const text = yield* said.pipe(O.filter(P.isString), Effect.fromOption, Effect.orDie)
+      assertTrue(
+        Str.endsWith(
+          ` Other runs' folders are still in ${kept} and may hold copies of what was erased: .run-abandoned. ` +
+            "Delete each one by hand once no run is working in it."
+        )(text)
+      )
+      const untouched = yield* fs.exists(abandoned)
+      assertTrue(untouched)
       const removed = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(line("session")))
       const remaining = yield* keys("evidence/")
       assertTrue(!A.contains(remaining, `evidence/example/one/${run}/segments/${removed}.seg`))

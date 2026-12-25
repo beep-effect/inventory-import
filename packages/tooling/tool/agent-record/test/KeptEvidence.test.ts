@@ -35,7 +35,7 @@ import { Manifest, Segment } from "@beep/agent-record-model/Evidence"
 import { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
 
 import { eraseSnapshot } from "../src/EraseSnapshot.task.ts"
-import { fetchEvidence, keptEvidenceFolder } from "../src/KeptEvidence.task.ts"
+import { fetchEvidence, keptEvidenceFolder, readerFolders } from "../src/KeptEvidence.task.ts"
 import { remote } from "../src/Transfer.task.ts"
 
 const url = "https://record.example.test"
@@ -161,6 +161,23 @@ const prepare = Effect.fnUntraced(function* (
 })
 
 layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the evidence kept on this disk", (it) => {
+  it.effect(
+    "names the folders of readers in order, and none when nothing was ever kept",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Needs> {
+      const { kept } = yield* prepare([])
+      const never = yield* readerFolders(kept)
+      deepStrictEqual(never, [])
+      const fs = yield* FileSystem.FileSystem
+      yield* Effect.forEach(
+        [".run-second", folderOf(earlier), ".run-first"],
+        (name) => fs.makeDirectory(`${kept}/${name}`, { recursive: true }),
+        { concurrency: 1, discard: true }
+      )
+      const names = yield* readerFolders(kept)
+      deepStrictEqual(names, [".run-first", ".run-second"])
+    })
+  )
+
   it.effect(
     "asks a second time only for the manifests, and sees one that an erase wrote anew",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Needs> {

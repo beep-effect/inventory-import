@@ -586,7 +586,8 @@ Each tool call checks the enrollment and generation again. To rebuild a local ca
 `bun run beep agents erase` uses `AGENT_RECORD_ERASE` to edit evidence and the rebuild credential to publish the
 result. The Worker records the erasing operator from its `ERASE_PERSON` and `ERASE_MACHINE` bindings. If a session
 belongs to several senders, pass both `--person` and `--machine` to select one. For fingerprint erasure pass the
-SHA-256 digest and the original UTF-8 byte length. Supply a reason suitable for the permanent tombstone.
+SHA-256 digest, the original UTF-8 byte length and the rolling checksum that `bun run beep agents fingerprint`
+prints. The erase hashes only where the checksum agrees, and the hash alone decides a match. Supply a reason suitable for the permanent tombstone.
 After an interrupted operation, rerun the identical command to resume its journal and finish rebuilding Witness.
 The same erase, with the same credential, deletes the agent loop's replay candidates under `loop/candidates/`: for a
 session erase, every candidate of that harness and session id in any repository; for a fingerprint erase, every

@@ -37,10 +37,10 @@ import { example } from "./Door.data.ts"
 import { selectSession } from "./Erase.rules.ts"
 import type { EraseSnapshot } from "./EraseSnapshot.task.ts"
 import { eraseSnapshot } from "./EraseSnapshot.task.ts"
-import type { Fingerprint } from "./Fingerprint.task.ts"
+import { Fingerprint, RollingChecksum } from "./Fingerprint.schema.ts"
 import { scanChunks } from "./Fingerprint.task.ts"
 import { fingerprintEdits } from "./FingerprintErase.task.ts"
-import { keptEvidenceFolder } from "./KeptEvidence.task.ts"
+import { keptEvidenceFolder, readerFolders } from "./KeptEvidence.task.ts"
 import { publishSharedRebuild } from "./SharedRebuild.task.ts"
 import { urlOf } from "./Transfer.command.ts"
 import { remote } from "./Transfer.task.ts"
@@ -62,6 +62,7 @@ interface EraseInput {
   readonly harness: O.Option<"ClaudeCode" | "T3Code" | "Codex" | "Grok">
   readonly fingerprint: O.Option<string>
   readonly byteLength: O.Option<number>
+  readonly checksum: O.Option<string>
   readonly person: O.Option<string>
   readonly machine: O.Option<string>
   readonly reason: string
@@ -71,6 +72,19 @@ interface EraseInput {
 interface Target {
   readonly erased: Erased
   readonly fingerprint: Fingerprint | undefined
+}
+
+/** An erase as it is planned: what it removes and the files whose holes it passed. */
+interface Planned {
+  readonly erased: Erased
+  readonly edits: ReadonlyArray<EraseEdit>
+  readonly gaps: ReadonlyArray<string>
+}
+
+/** An erase that the Worker has journaled, with the files whose holes its plan passed. */
+interface Started {
+  readonly operation: Sha256
+  readonly gaps: ReadonlyArray<string>
 }
 
 type Client = Effect.Success<ReturnType<typeof remote>>["erase"]
@@ -90,6 +104,7 @@ const flagRules: ReadonlyArray<readonly [(input: EraseInput) => boolean, string]
     (input) => O.isSome(input.fingerprint) !== O.isSome(input.byteLength),
     "A fingerprint erase requires its original UTF-8 --byte-length."
   ],
+  [(input) => O.isSome(input.checksum) && O.isNone(input.fingerprint), "Use --checksum only with --fingerprint."],
   [(input) => O.isSome(input.harness) && O.isNone(input.session), "Use --harness only with --session."]
 ]
 
@@ -127,16 +142,26 @@ const sessionTarget = Effect.fnUntraced(function* ({
 const secretTarget = Effect.fnUntraced(function* ({
   reason,
   fingerprint,
-  byteLength
+  byteLength,
+  checksum
 }: {
   readonly reason: string
   readonly fingerprint: string
   readonly byteLength: number
+  readonly checksum: O.Option<string>
 }): Effect.fn.Return<Target, S.SchemaError | RebuildStopped, Digest.Digest> {
   if (!Number.isSafeInteger(byteLength) || byteLength <= 0) return yield* stop("Give a positive UTF-8 byte length.")
   const value = yield* Sha256.decodeEffect(fingerprint)
-  const target: Fingerprint = { fingerprint: value, byteLength }
-  const matches = yield* scanChunks({ target, chunks: [{ key: "reason", bytes: new TextEncoder().encode(reason) }] })
+  const given = yield* checksum.pipe(
+    O.map((hex) => RollingChecksum.decodeEffect(hex)),
+    Effect.transposeOption
+  )
+  const target = Fingerprint.make({ fingerprint: value, byteLength, checksum: given })
+  // Hashed at every offset, so that a mistyped checksum cannot let the value through.
+  const matches = yield* scanChunks({
+    target: Fingerprint.make({ fingerprint: value, byteLength, checksum: O.none() }),
+    chunks: [{ key: "reason", bytes: new TextEncoder().encode(reason) }]
+  })
   if (HashSet.size(matches) > 0)
     return yield* stop("The reason contains the value selected for erasure. Give a reason without the secret.")
   return { erased: ErasedSecret.make({ fingerprint: value }), fingerprint: target }
@@ -149,7 +174,8 @@ const targetOf = (input: EraseInput): Effect.Effect<Target, S.SchemaError | Rebu
     return secretTarget({
       reason: input.reason,
       fingerprint: input.fingerprint.value,
-      byteLength: input.byteLength.value
+      byteLength: input.byteLength.value,
+      checksum: input.checksum
     })
   return Effect.fail(stop("Give a positive UTF-8 byte length."))
 }
@@ -193,6 +219,43 @@ const sessionEdits = Effect.fnUntraced(function* ({
   return { erased: selected.erased, edits: yield* Effect.fromResult(changes) }
 })
 
+/** The edits that erase what was asked for, with the files whose holes the search for a secret passed. */
+const editsOf = ({
+  snapshot,
+  target
+}: {
+  readonly snapshot: EraseSnapshot
+  readonly target: Target
+}): Effect.Effect<Planned, RebuildStopped | PlatformError.PlatformError, Digest.Digest | FileSystem.FileSystem> =>
+  target.fingerprint === undefined
+    ? sessionEdits({ snapshot, erased: target.erased }).pipe(Effect.map((plan) => ({ ...plan, gaps: A.empty() })))
+    : fingerprintEdits({ snapshot, target: target.fingerprint }).pipe(
+        Effect.map((plan) => ({ ...plan, erased: target.erased }))
+      )
+
+/** What to say of the holes a search passed, or nothing when there were none. */
+const holesPassed = (gaps: ReadonlyArray<string>): string =>
+  A.match(gaps, {
+    onEmpty: () => "",
+    onNonEmpty: (files) =>
+      ` Passed ${files.length} ${files.length === 1 ? "hole" : "holes"} in captured files, where no earlier range is ` +
+      "stored for that machine and file. A part of the value at the edge of a hole cannot be found. The files: " +
+      `${A.join(A.dedupe(files), ", ")}.`
+  })
+
+/** What to say of evidence that a search for a secret could not see, or nothing for a session. */
+const notYetSent = (target: Target): string =>
+  target.fingerprint === undefined
+    ? ""
+    : " This covers only what is stored now. A run captured but not yet sent can still bring the value back: run " +
+      "`bun run beep agents send` on each capturing machine, then run this erase again."
+
+/** What to say when nothing matched. A wrong fingerprint looks the same as a value that is not stored. */
+const nothingFound = ({ target, gaps }: { readonly target: Target; readonly gaps: ReadonlyArray<string> }): string =>
+  target.fingerprint === undefined
+    ? "No matching evidence objects. No erase started."
+    : `No matching evidence objects. No erase started. A mistyped hash, length or checksum also finds nothing.${holesPassed(gaps)}${notYetSent(target)}`
+
 /** Journal a new erase on the Worker, from the evidence as it is now, and give its operation. */
 const startErase = Effect.fnUntraced(function* ({
   client,
@@ -210,16 +273,13 @@ const startErase = Effect.fnUntraced(function* ({
   readonly request: Sha256
   readonly target: Target
   readonly reason: string
-}): Effect.fn.Return<Sha256, Failure, Needs> {
+}): Effect.fn.Return<Started, Failure, Needs> {
   if (revision === undefined) return yield* stop("The Worker did not supply an evidence revision. No erase started.")
+  if (target.fingerprint !== undefined && O.isNone(target.fingerprint.checksum))
+    return yield* stop("Give --checksum. `bun run beep agents fingerprint` prints it with the hash and the length.")
   const snapshot = yield* eraseSnapshot({ url, kept })
-  const { erased, edits } =
-    target.fingerprint === undefined
-      ? yield* sessionEdits({ snapshot, erased: target.erased })
-      : yield* fingerprintEdits({ snapshot, target: target.fingerprint }).pipe(
-          Effect.map((found) => ({ erased: target.erased, edits: found }))
-        )
-  if (!A.isReadonlyArrayNonEmpty(edits)) return yield* stop("No matching evidence objects. No erase started.")
+  const { erased, edits, gaps } = yield* editsOf({ snapshot, target })
+  if (!A.isReadonlyArrayNonEmpty(edits)) return yield* stop(nothingFound({ target, gaps }))
   const digest = yield* Digest.Digest
   const nonce = yield* SecureRandom.SecureRandom.use((r) => r.uuidV4())
   const id = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(nonce))
@@ -230,7 +290,7 @@ const startErase = Effect.fnUntraced(function* ({
     .pipe(
       Effect.mapError(() => stop("Could not confirm the erase journal. Rerun the same command to check its state."))
     )
-  return operation
+  return { operation, gaps }
 })
 
 /** Apply a journaled erase's edits until the Worker says they all hold. */
@@ -248,6 +308,15 @@ const applyAll = Effect.fnUntraced(function* ({
       .pipe(Effect.mapError(() => stop("Could not confirm the evidence edits. Rerun this erase to resume.")))
   }
 })
+
+/** What to say of the folders that other runs left, or nothing when there are none. */
+const othersLeft = ({ kept, others }: { readonly kept: string; readonly others: ReadonlyArray<string> }): string =>
+  A.match(others, {
+    onEmpty: () => "",
+    onNonEmpty: (names) =>
+      ` Other runs' folders are still in ${kept} and may hold copies of what was erased: ${A.join(names, ", ")}. ` +
+      "Delete each one by hand once no run is working in it."
+  })
 
 const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect.fn.Return<string, Failure, Needs> {
   yield* checkFlags(input)
@@ -275,18 +344,21 @@ const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect
     return yield* stop("Another erase is unfinished. Resume its original command first.")
   const kept = yield* keptEvidenceFolder(url)
   // The plan's copies of the evidence go with this scope, before the rebuild takes its own.
-  const operation =
+  const { operation, gaps } =
     state.operation === undefined
       ? yield* startErase({ client, url, kept, revision: state.revision, request, target, reason: input.reason }).pipe(
           Effect.scoped
         )
-      : state.operation
+      : { operation: state.operation, gaps: A.empty<string>() }
   yield* applyAll({ client, operation })
-  const published = yield* publishSharedRebuild({ url, kept, erase: true })
+  const published = yield* publishSharedRebuild({ url, kept, erase: true }).pipe(Effect.scoped)
+  // This erase's own folders are gone by now, so any that is left belongs to another run.
+  const others = yield* readerFolders(kept)
   yield* client
     .finish({ params: { operation }, query: { generation: published.generation } })
     .pipe(Effect.mapError(() => stop("Could not confirm Witness cleanup. Rerun this erase to resume.")))
-  return `Erase complete. Tombstone ${operation}. ${published.summary}`
+  const notes = A.join([holesPassed(gaps), notYetSent(target), othersLeft({ kept, others })], "")
+  return `Erase complete. Tombstone ${operation}. ${published.summary}${notes}`
 })
 
 const optionalText = (input: { readonly name: string; readonly description: string }) =>
@@ -315,6 +387,10 @@ export const eraseCommand = Command.make(
       Flag.withDescription("Original secret length in UTF-8 bytes"),
       Flag.optional
     ),
+    checksum: optionalText({
+      name: "checksum",
+      description: "Rolling checksum of the secret, printed by `agents fingerprint` (needed to start, not to resume)"
+    }),
     reason: Flag.String("reason").pipe(
       Flag.withDescription("Reason to record on the tombstone, without sensitive values")
     )
