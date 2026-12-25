@@ -26,6 +26,555 @@ A step is one move of [the brief](../../explorations/alchemy-domain/BRIEF.md). A
 | 12 | Apply the [standing deploy decision](https://github.com/beep-effect/inventory-import/blob/09580b61bf5a0ae521cc4c04bceb5c838d0411cc/explorations/agent-autonomy/decisions/2026-12-04-agents-deploy-and-configure-all-but-production.md) to moves 3 and 5 and later hosted work. The move owner handles Access and test-stage deploys, and obtains any required preview timing and staged import evidence under the existing test rules. | — | — | moves 3 and 5. See the original moves for timing and staged data prerequisites. Product and architecture decisions and production approval stay with Benjamin. | done [hosting note](../../explorations/alchemy-domain/decisions/2026-12-22-hosted-import-checks-wait-for-deployments.md) |
 | 11 | none: against an answered decision, or no move (`tests-40`–`42` done; nine non-move items dropped) | 12: catalog-48, host-35, ops-11, ops-12, ops-13, tests-39, tests-40, tests-41, tests-42, usage-12, usage-13, web-43 | 3 S, 8 M, 1 L | dropped by Benjamin (`tests-40`, `tests-41`, and `tests-42` are `done`) | dropped [decision](../../explorations/alchemy-domain/decisions/2026-12-14-drop-row-11-items-from-alchemy-domain-uptake.md) |
 
+## Inventory audit on December 25
+
+At [718aa281cf](https://github.com/beep-effect/inventory-import/commit/718aa281cf39af8340e910634f9940c45ffd683e)
+the [inventory](INVENTORY.md) has **221 items**: **157 done, 27 closed, 37 open**.
+The audit of December 24, read at [643fe156f7](https://github.com/beep-effect/inventory-import/commit/643fe156f7510da9b02aeb275a71b791d086d24a),
+counted 164 done, 27 closed and 30 open. Six items were finished since. Thirteen it had counted as done are open again,
+because the evidence it named leaves out a part of the item's check. Most need one small test.
+
+This list supersedes the [December 22 reading](history/2026-12-22-open-moves.md) and the older item notes below.
+The move table records delivery milestones, so an item can still be open after its move landed.
+
+- `done` names the check on main that would fail without the behaviour, or the recorded observation.
+- `closed` gives the decision that removed the requirement. A decision that changed only part
+  of an item leaves the rest of its check in force.
+- `open` says what is missing. A test linked on an open item covers only part of it.
+
+This was a reading of source and evidence, and no check was run for it. It read again every item that was open on
+December 24, those touched by the pull requests merged since, and those whose evidence was in doubt. The other `done`
+and `closed` entries are carried over from December 24 as they were. A second reader tried to refute each item newly
+marked `done` and others in doubt; catalog-12, web-13, web-15 and web-32 are open because of it.
+The [acceptance list](SPEC.md#acceptance) also needs the paired check results for each move. A merge alone supplies neither.
+
+### Open inventory items
+
+- **Move 2** (3) access-03, usage-04, web-04.
+- **Move 3** (14) catalog-12, catalog-18, catalog-19, catalog-28, web-13, web-14, web-15, web-26, web-27, host-16, host-20, host-23, tests-15, tests-16.
+- **Move 4** (3) catalog-32, web-30, web-32.
+- **Move 5** (5) catalog-37, catalog-40, catalog-43, web-35, host-25.
+- **Move 6** (9) access-08, access-10, access-11, access-17, access-22, web-36, host-27, ops-01, ops-02.
+- **Move 7** (2) usage-08, usage-09.
+- **Move 8** (1) web-41.
+
+By what each one waits for:
+
+- **Code or a test that can be built now** (24): access-03, access-11, access-17, access-22, catalog-12, catalog-18, catalog-19, catalog-28, catalog-32, catalog-40, host-16, host-23, host-27, ops-01, ops-02, tests-15, tests-16, usage-09, web-04, web-13, web-15, web-26, web-30, web-32.
+- **Something seen in a local browser** (4): usage-04, usage-08, web-27, web-36.
+- **A recorded run in CI** (2): access-10, catalog-37. Each needs Verify run over a deliberately broken model.
+- **Hosting** (6): catalog-43, host-20, host-25, web-14, web-35, web-41. The [December 22 decision](../../explorations/alchemy-domain/decisions/2026-12-22-hosted-import-checks-wait-for-deployments.md)
+  keeps web-14, catalog-43, host-25 and web-35 open until deployments resume. host-20 and web-41 also need a stage.
+- **The people model's release** (1): access-08.
+
+### Limits of what is done
+
+- **Mail**: no mail has been sent, and real delivery is untested. An event handled while sending is off is never
+  mailed later.
+- **Organization removal**: a notice already queued for delivery cannot be erased on the pinned Alchemy. Its copy holds
+  IDs, roles and counts, with no name or email address. How the Git purge behaves when Cloudflare really
+  hibernates the object is unverified.
+- **The 50,000-row review** (catalog-12): [CI run 51697777263](https://github.com/beep-effect/inventory-import/actions/runs/51697777263)
+  measured an answer of 4,179,986 bytes, read in 13,842 ms. The group act over those rows took 104 statements in its
+  largest batch and was written in 7,521 ms.
+
+### Move 1: Review model
+
+8 done, 0 closed, 0 open.
+
+- **catalog-01** `done` The lock records ARowsChangeIsOneItsImportGave as a searched invariant.
+  [Catalog.verify.test.ts](../../packages/catalog/domain/test/Catalog.verify.test.ts)
+- **tests-01** `done` A missing command or rejection names the uncovered case.
+  [StoryCoverage.test.ts](../../packages/catalog/domain/test/StoryCoverage.test.ts)
+- **tests-02** `done` The trial API exposes a missing description.
+  [Annotations.test.ts](../../packages/catalog/domain/test/Annotations.test.ts)
+- **tests-03** `done` The reports cover the folds, with row writes proved under their decisions.
+  [Import.prove.test.ts](../../packages/catalog/domain/test/Import.prove.test.ts), [Row.prove.test.ts](../../packages/catalog/domain/test/Row.prove.test.ts), [Group.prove.test.ts](../../packages/catalog/domain/test/Group.prove.test.ts)
+- **tests-04** `done` The nightly walks check cross-instance rules with a replayable seed.
+  [Catalog.explore.test.ts](../../packages/catalog/domain/test/Catalog.explore.test.ts)
+- **tests-05** `done` The tutorial exercises the review story, view and policy.
+  [Tutorial.test.ts](../../packages/catalog/domain/test/Tutorial.test.ts)
+- **tests-06** `done` A policy in a view file fails with the required filename.
+  [BlockFiles.test.ts](../../packages/tooling/tool/cli/test/BlockFiles.test.ts)
+- **tests-07** `done` Missing task inputs fail the law. The December 21 changes invalidated the expected task hashes.
+  [ModelInputs.test.ts](../../packages/tooling/tool/cli/test/ModelInputs.test.ts)
+
+### Move 2: Worker, session and allowance
+
+34 done, 0 closed, 3 open.
+
+See the [restart trial](../alchemy-uptake/PLAN.md), [two independent restarts](../worktree-local-dev/history/2026-12-05-two-worktrees.md) and [daily count renders](history/2026-12-21-usage-count.md).
+
+- **access-01** `done` The cookie supplies the actor. Anonymous commands fail.
+  [Session.test.ts](../../apps/model/test/Session.test.ts), [CatalogApis.api.test.ts](../../packages/catalog/domain/test/CatalogApis.api.test.ts)
+- **access-02** `done` The driver reads expiry and the Worker ends a signed-out watch and refuses reconnection.
+  [SessionLookup.test.ts](../../packages/access/host/test/SessionLookup.test.ts), [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts)
+- **access-03** `open` The refusal and its words are covered apart. Assert the title `sayError` gives, and that `NotPermitted` answers 403 on the HTTP API made by `toHttpApi`.
+  [ReviewActFailure.test.ts](../../packages/catalog/web/test/Draft/ReviewActFailure.test.ts), [CatalogApis.api.test.ts](../../packages/catalog/domain/test/CatalogApis.api.test.ts), [ModelRefusals.test.ts](../../packages/catalog/web/test/Draft/ModelRefusals.test.ts)
+- **access-04** `done` Guarded reads reject outsiders and a missing validator fails assembly.
+  [Models.test.ts](../../apps/model/test/Models.test.ts), [UsageApi.test.ts](../../packages/usage/domain/test/UsageApi.test.ts), [ImportStatus.api.test.ts](../../packages/catalog/domain/test/ImportStatus.api.test.ts)
+- **usage-01** `done` The lock protects the daily ceiling and reset.
+  [Usage.verify.test.ts](../../packages/usage/domain/test/Usage.verify.test.ts), [Allowance.prove.test.ts](../../packages/usage/domain/test/Allowance.prove.test.ts)
+- **usage-02** `done` Only the server takes a call. A viewer cannot ask for suggestions.
+  [UsageApi.test.ts](../../packages/usage/domain/test/UsageApi.test.ts)
+- **usage-03** `done` Forty takes succeed, the next is refused and the new day restores the allowance.
+  [ModelGateway.test.ts](../../apps/inventory/test/server/ModelGateway.test.ts), [InProcess.test.ts](../../packages/usage/domain/test/InProcess.test.ts)
+- **usage-04** `open` The API checks the count and tenant. With two local sessions, watch a colleague's call lower the count on the open page.
+  [UsageApi.test.ts](../../packages/usage/domain/test/UsageApi.test.ts), [Allowance.story.test.ts](../../packages/usage/domain/test/Allowance.story.test.ts)
+- **usage-05** `done` The page and refusal use the same limit and the count rolls over at UTC midnight.
+  [AllowanceLeft.test.ts](../../packages/usage/domain/test/AllowanceLeft.test.ts), [modelCalls.test.ts](../../apps/inventory/test/web/Usage/modelCalls.test.ts)
+- **web-01** `done` The fixture sends a command and reads its answer in process.
+  [Model.atoms.test.ts](../../packages/client/test/Model.atoms.test.ts)
+- **web-02** `done` The site forwards a session watch and refuses a foreign origin.
+  [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts), [ModelRoute.test.ts](../../apps/inventory/test/server/ModelRoute.test.ts)
+- **web-03** `done` A saved press stays with its original member across a switch.
+  [session.test.ts](../../apps/inventory/test/web/Shell/session.test.ts)
+- **web-04** `open` The two readers and the refusal are covered. No `followed` atom exists. Add it with a test that mounts a stream again at its cursor and receives each later entry once.
+  [Model.atoms.test.ts](../../packages/client/test/Model.atoms.test.ts), [Predicted.atoms.test.ts](../../packages/client/test/Predicted.atoms.test.ts)
+- **web-05** `done` A lost read reconnects and clears the connection warning.
+  [Connection.atoms.test.ts](../../packages/client/test/Connection.atoms.test.ts), [Model.atoms.test.ts](../../packages/client/test/Model.atoms.test.ts)
+- **web-06** `done` One identity refresh follows a refusal. The old member receives no new values.
+  [session.test.ts](../../apps/inventory/test/web/Shell/session.test.ts), [ReaderRefused.test.ts](../../packages/catalog/web/test/Import/ReaderRefused.test.ts)
+- **web-07** `done` The browser maps each served refusal to nonempty words.
+  [SayError.test.ts](../../packages/client/test/SayError.test.ts), [ModelRefusals.test.ts](../../packages/catalog/web/test/Draft/ModelRefusals.test.ts)
+- **web-08** `done` The model client withholds trace context until the page enables it.
+  [modelTrace.test.ts](../../apps/inventory/test/web/Telemetry/modelTrace.test.ts), [traceContext.test.ts](../../apps/inventory/test/web/Telemetry/traceContext.test.ts)
+- **host-01** `done` The bound model Worker hosts the allowance on Durable Objects.
+  [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts), [Retention.test.ts](../../apps/model/test/Retention.test.ts)
+- **host-02** `done` The bound client runs a batch against the test database.
+  [D1.slow.test.ts](../../packages/drivers/d1/test/D1.slow.test.ts)
+- **host-03** `done` The Worker reads the site session and rejects unauthenticated requests.
+  [ModelWorker.slow.test.ts](../../apps/model/test/ModelWorker.slow.test.ts), [Session.test.ts](../../apps/model/test/Session.test.ts)
+- **host-04** `done` Cross-site calls and upgrades stop before forwarding.
+  [ModelRoute.test.ts](../../apps/inventory/test/server/ModelRoute.test.ts)
+- **host-05** `done` The model records command and decision spans and selects the stage exporter.
+  [Spans.test.ts](../../apps/model/test/Spans.test.ts), [Telemetry.test.ts](../../apps/model/test/Telemetry.test.ts)
+- **host-06** `done` The encrypted-state trial retained 25 items and the session after restart. The December 5 two-worktree run confirmed storage isolation.
+  [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts)
+- **host-07** `done` Shared platform settings retain receipts indefinitely. The finite-window queue case does not apply.
+  [Retention.test.ts](../../apps/model/test/Retention.test.ts)
+- **host-08** `done` The guard refuses a plan that loses the model Worker.
+  [PlanCheck.test.ts](../../packages/tooling/tool/cli/test/PlanCheck.test.ts)
+- **host-09** `done` The law rejects a foreign model import. The December 22 Catalog control failed on Access.
+  [Boundaries.test.ts](../../packages/tooling/tool/cli/test/Boundaries.test.ts)
+- **host-10** `done` The relay limits origin and size and forwards the accepted payload.
+  [Telemetry.test.ts](../../apps/inventory/test/server/Telemetry.test.ts), [Telemetry.slow.test.ts](../../apps/inventory/test/server/Telemetry.slow.test.ts)
+- **host-11** `done` The assembled layers check lazy views against the platform.
+  [Models.test.ts](../../apps/model/test/Models.test.ts)
+- **host-12** `done` The staging plan has no former Durable Object class names.
+  [StackDeclarations.test.ts](../../packages/infra/test/StackDeclarations.test.ts)
+- **host-13** `done` Session attributes carry IDs and omit personal names. Catalog staging omits the per-event view span.
+  [Spans.slow.test.ts](../../apps/model/test/Spans.slow.test.ts), [SessionSpans.test.ts](../../packages/access/host/test/SessionSpans.test.ts)
+- **tests-08** `done` The trial writer key mismatch and missing validator fail assembly.
+  [Models.test.ts](../../apps/model/test/Models.test.ts)
+- **tests-09** `done` Calls with no session and calls from another organization fail across the served surface, and a view served without its check fails the type check. The other-organization cases are written by hand for each query, so a new query needs its own.
+  [CatalogApi.api.test.ts](../../packages/catalog/domain/test/CatalogApi.api.test.ts), [CatalogApis.api.test.ts](../../packages/catalog/domain/test/CatalogApis.api.test.ts), [CatalogHandlers.api.test.ts](../../packages/catalog/domain/test/CatalogHandlers.api.test.ts), [UsageApi.test.ts](../../packages/usage/domain/test/UsageApi.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts), [Models.test.ts](../../apps/model/test/Models.test.ts)
+- **tests-10** `done` The shared memory fixture checks the allowance limit and the second organization.
+  [InProcess.test.ts](../../packages/usage/domain/test/InProcess.test.ts)
+- **tests-11** `done` A resend under the same command ID leaves one commit.
+  [Model.atoms.test.ts](../../packages/client/test/Model.atoms.test.ts)
+- **tests-12** `done` The runner lists and samples catalog and allowance mutations.
+  [Mutants.test.ts](../../packages/tooling/tool/cli/test/Mutants.test.ts)
+- **tests-13** `done` One list of calls produces matching answers in memory and on the Worker.
+  [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts)
+- **tests-14** `done` Every member call without a session is refused, and the production check refuses a site bundle that holds the test session. This is met for the site Worker's bundle only: the model Worker's own bundle is not scanned.
+  [ProductionIdentity.test.ts](../../apps/inventory/test/server/ProductionIdentity.test.ts), [Identity.test.ts](../../apps/inventory/cli/test/Identity.test.ts), [CatalogApi.api.test.ts](../../packages/catalog/domain/test/CatalogApi.api.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts)
+
+### Move 3: Import writes
+
+56 done, 2 closed, 14 open.
+
+See the [staging times](history/2026-12-03-access-and-deploys.md), [local Worker controls](history/2026-12-22-local-controls.md) and [Result readback](history/2026-12-21-move-3-readback.md). The [search exclusions](../../packages/catalog/domain/test/catalogSearch.ts) explain why the replay questions for catalog-18 and catalog-40 remain. The [browser decision](../../explorations/alchemy-domain/decisions/2026-11-29-move-3-q2-the-browser-calls-for-confirm-take-back-and-remove.md) retains the HTTP entry points.
+
+- **catalog-02** `done` Equivalent inputs encode identically and the decoded values and size bounds hold.
+  [Texts.property.test.ts](../../packages/catalog/domain/test/Texts.property.test.ts)
+- **catalog-03** `done` Every member rejection has words. The founding document names 403 and explicitly excludes 422.
+  [ModelRefusals.test.ts](../../packages/catalog/web/test/Draft/ModelRefusals.test.ts), [Security.test.ts](../../apps/inventory/test/server/Security.test.ts)
+- **catalog-04** `done` The member API excludes server commands and enforces sessions.
+  [CatalogApis.api.test.ts](../../packages/catalog/domain/test/CatalogApis.api.test.ts), [Catalog.verify.test.ts](../../packages/catalog/domain/test/Catalog.verify.test.ts)
+- **catalog-05** `done` A lost finish retried under the same key leaves one staging.
+  [ImportReview.api.test.ts](../../packages/catalog/domain/test/ImportReview.api.test.ts), [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts)
+- **catalog-06** `done` Row and group retries settle once and the delta route is absent.
+  [ActReplies.api.test.ts](../../packages/catalog/domain/test/ActReplies.api.test.ts), [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts), [ApiSurface.test.ts](../../apps/inventory/test/server/ApiSurface.test.ts)
+- **catalog-07** `done` A stale match fails and redelivery keeps one matching.
+  [MatchColumn.api.test.ts](../../packages/catalog/domain/test/MatchColumn.api.test.ts), [DraftRowsTwice.slow.test.ts](../../apps/inventory/test/server/DraftRowsTwice.slow.test.ts), [Texts.property.test.ts](../../packages/catalog/domain/test/Texts.property.test.ts)
+- **catalog-08** `done` The reader agrees with the reference calculation across changed matches.
+  [OutOfForce.test.ts](../../packages/catalog/domain/test/OutOfForce.test.ts), [MatchTakeBacks.test.ts](../../packages/catalog/domain/test/MatchTakeBacks.test.ts)
+- **catalog-09** `done` Replaying a batch leaves one act and activity line.
+  [DraftRowsTwice.slow.test.ts](../../apps/inventory/test/server/DraftRowsTwice.slow.test.ts), [DraftStore.slow.test.ts](../../apps/inventory/test/server/DraftStore.slow.test.ts)
+- **catalog-10** `done` The cursor catches up and a removed reader receives no next act.
+  [ImportStatus.api.test.ts](../../packages/catalog/domain/test/ImportStatus.api.test.ts)
+- **catalog-11** `done` Reads and watches agree on status, place and active groups.
+  [ImportStatus.api.test.ts](../../packages/catalog/domain/test/ImportStatus.api.test.ts)
+- **catalog-12** `open` The memory tests cover the receipt, the group and the refusals, and the 50,000-row answer is measured below. On D1 the group's rows are asserted, but every read after a `DecideRow` drops its answer. Assert that row's decision and a place at or past the act's change.
+  [ConfirmBehind.slow.test.ts](../../apps/inventory/test/server/ConfirmBehind.slow.test.ts), [ImportReview.api.test.ts](../../packages/catalog/domain/test/ImportReview.api.test.ts), [WriteLimits.slow.test.ts](../../apps/inventory/test/server/WriteLimits.slow.test.ts)
+- **catalog-13** `done` The server restores undo history after reload and invalidates redo.
+  [MySteps.api.test.ts](../../packages/catalog/domain/test/MySteps.api.test.ts), [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts)
+- **catalog-14** `done` Create, replace, restore and removal respect versions and ownership.
+  [Item.prove.test.ts](../../packages/catalog/domain/test/Item.prove.test.ts), [Item.story.test.ts](../../packages/catalog/domain/test/Item.story.test.ts)
+- **catalog-15** `done` Retry preserves replacement copies and the tenant search index.
+  [ItemRows.test.ts](../../packages/catalog/domain/test/ItemRows.test.ts), [ItemRowStore.slow.test.ts](../../apps/inventory/test/server/ItemRowStore.slow.test.ts), [ItemSearch.slow.test.ts](../../apps/inventory/test/server/ItemSearch.slow.test.ts)
+- **catalog-16** `done` A stale press, missing group rows and a wrong digest each prevent confirmation.
+  [ConfirmPress.api.test.ts](../../packages/catalog/domain/test/ConfirmPress.api.test.ts), [ConfirmBehind.slow.test.ts](../../apps/inventory/test/server/ConfirmBehind.slow.test.ts), [ConfirmDigest.property.test.ts](../../packages/catalog/domain/test/ConfirmDigest.property.test.ts)
+- **catalog-17** `done` Redelivery leaves one batch and one activity line.
+  [ImportBatchStore.slow.test.ts](../../apps/inventory/test/server/ImportBatchStore.slow.test.ts), [ImportBatchesHosted.slow.test.ts](../../apps/inventory/test/server/ImportBatchesHosted.slow.test.ts), [ActivityModelLines.slow.test.ts](../../apps/inventory/test/server/ActivityModelLines.slow.test.ts)
+- **catalog-18** `open` The saga writes 155 items and retries a held piece in memory. The D1 replay of a failed piece is missing, and Verify skips `WriteOnConfirm`, so its search never runs each step twice.
+  [CreateItems.test.ts](../../packages/catalog/domain/test/CreateItems.test.ts), [Catalog.verify.test.ts](../../packages/catalog/domain/test/Catalog.verify.test.ts), [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts)
+- **catalog-19** `open` The query and the D1 result are covered. Add the screen's case: a read that ends in `ConsistencyTimeout` still says "Writing your items".
+  [ResultRead.test.ts](../../packages/catalog/web/test/Result/ResultRead.test.ts), [ImportResultCounts.test.ts](../../packages/catalog/domain/test/ImportResultCounts.test.ts), [ConfirmResult.slow.test.ts](../../apps/inventory/test/server/ConfirmResult.slow.test.ts)
+- **catalog-20** `done` A take-back respects the last change, retries and intervening edits.
+  [CatalogApis.api.test.ts](../../packages/catalog/domain/test/CatalogApis.api.test.ts), [TakeBack.slow.test.ts](../../apps/inventory/test/server/TakeBack.slow.test.ts)
+- **catalog-21** `done` Editing one of 155 creations leaves 154 removable and one changed. A second tenant cannot preview them.
+  [TakeBackPreviewHosted.slow.test.ts](../../apps/inventory/test/server/TakeBackPreviewHosted.slow.test.ts), [TakeBackPreview.test.ts](../../packages/catalog/domain/test/TakeBackPreview.test.ts)
+- **catalog-22** `done` The walk restores replacements and retains changes made since confirmation.
+  [TakeBackItems.test.ts](../../packages/catalog/domain/test/TakeBackItems.test.ts), [TakeBackHosted.test.ts](../../packages/catalog/domain/test/TakeBackHosted.test.ts)
+- **catalog-23** `done` The Result step holds take-back until the writer finishes.
+  [CatalogApis.api.test.ts](../../packages/catalog/domain/test/CatalogApis.api.test.ts), [TakeBackAvailability.test.ts](../../packages/catalog/web/test/Result/TakeBackAvailability.test.ts)
+- **catalog-24** `done` Removal during take-back is refused (#2322). Reopen, its projection and the overlapping read agree on one revision (#2325).
+  [ReopenRemove.api.test.ts](../../packages/catalog/domain/test/ReopenRemove.api.test.ts), [ReopenOverlap.slow.test.ts](../../apps/inventory/test/server/ReopenOverlap.slow.test.ts)
+- **catalog-25** `done` Expiry fences abandoned plans and preserves accepted ones.
+  [ConfirmPlanExpiry.story.test.ts](../../packages/catalog/domain/test/ConfirmPlanExpiry.story.test.ts), [ConfirmPlanSweep.slow.test.ts](../../apps/model/test/ConfirmPlanSweep.slow.test.ts)
+- **catalog-26** `closed` December 3 name decision. Each line keeps the name recorded at the act.
+- **catalog-27** `closed` December 3 readable rows decision. Group rows and patches stay unsealed.
+- **catalog-28** `open` The viewer cap holds for `RecordSuggestion` only. Add the story where an editor's `DecideRow`, sent with an agent capped at viewer, is refused `NotPermitted`, and the mutants for the check and the field.
+  [Review.story.test.ts](../../packages/catalog/domain/test/Review.story.test.ts)
+- **catalog-29** `done` Status readers distinguish confirmed, removed and unstaged imports.
+  [ImportStatus.api.test.ts](../../packages/catalog/domain/test/ImportStatus.api.test.ts)
+- **catalog-30** `done` The story header maps all three WaitedRows suites to replacements or reasons for retirement.
+  [Review.story.test.ts](../../packages/catalog/domain/test/Review.story.test.ts), [StoryCoverage.test.ts](../../packages/catalog/domain/test/StoryCoverage.test.ts)
+- **access-05** `done` The agent cap and name have separate mutants. D1 preserves both the actor and Suggestions on replay.
+  [Review.story.test.ts](../../packages/catalog/domain/test/Review.story.test.ts), [Suggestions.slow.test.ts](../../packages/catalog/host/test/Suggestions.slow.test.ts)
+- **web-09** `done` The member client sends a match and recovers the session.
+  [session.test.ts](../../apps/inventory/test/web/Shell/session.test.ts), [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts)
+- **web-10** `done` A stalled projection times out before a stale read can settle a write.
+  [Model.atoms.test.ts](../../packages/client/test/Model.atoms.test.ts), [Receipts.atoms.test.ts](../../packages/client/test/Receipts.atoms.test.ts), [ImportReview.api.test.ts](../../packages/catalog/domain/test/ImportReview.api.test.ts)
+- **web-11** `done` The browser saves before sending and reuses the ID on reload.
+  [Optimistic.atoms.test.ts](../../packages/client/test/Optimistic.atoms.test.ts), [Predicted.atoms.test.ts](../../packages/client/test/Predicted.atoms.test.ts), [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts)
+- **web-12** `done` A resumed stream catches up from its saved cursor.
+  [ImportStatus.api.test.ts](../../packages/catalog/domain/test/ImportStatus.api.test.ts), [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts)
+- **web-13** `open` The kept rows and the HTTP refusal are covered. No web test makes `ImportReview` fail with `ImportNotFound`, or mounts the Review step more than once and counts a single ask.
+  [RemovedImportRows.test.ts](../../packages/catalog/web/test/Import/RemovedImportRows.test.ts), [ReaderRefused.test.ts](../../packages/catalog/web/test/Import/ReaderRefused.test.ts), [ImportReview.api.test.ts](../../packages/catalog/domain/test/ImportReview.api.test.ts)
+- **web-14** `open` The table is taken once and the old import read is absent. Compare preview refresh time to the first Review row before and after the change.
+  [workspace.test.ts](../../apps/inventory/test/web/Shell/workspace.test.ts), [Early.browser.test.ts](../../packages/client/test/Early.browser.test.ts)
+- **web-15** `open` The slow confirm behind `DraftRows` is covered. Add the manual memory-host cases: `ImportStatus` after `MatchColumn` and `ImportReview` after an act, each still old with no receipt and new with it.
+  [ImportStatus.api.test.ts](../../packages/catalog/domain/test/ImportStatus.api.test.ts), [ImportReview.api.test.ts](../../packages/catalog/domain/test/ImportReview.api.test.ts), [ConfirmBehind.slow.test.ts](../../apps/inventory/test/server/ConfirmBehind.slow.test.ts)
+- **web-16** `done` Decisions round trip within the command limits.
+  [Decision.property.test.ts](../../packages/catalog/contract/test/Decision.property.test.ts), [Texts.property.test.ts](../../packages/catalog/domain/test/Texts.property.test.ts)
+- **web-17** `done` The press translates into the right row or group act.
+  [ReviewPressAct.test.ts](../../packages/catalog/web/test/Draft/ReviewPressAct.test.ts), [ReviewRegion.atoms.test.ts](../../packages/review/test/Region/ReviewRegion.atoms.test.ts)
+- **web-18** `done` Competing keeps and accepted fixes resolve in either order.
+  [Rivals.test.ts](../../packages/catalog/domain/test/Rivals.test.ts), [KeepOrReplaceChoices.test.ts](../../packages/catalog/web/test/Review/KeepOrReplaceChoices.test.ts)
+- **web-19** `done` The queue handles concurrent authors, reloads and retries, and a confirm waits for what is still queued.
+  [ReviewActQueue.property.test.ts](../../packages/catalog/web/test/Draft/ReviewActQueue.property.test.ts), [ReviewConfirm.test.ts](../../packages/catalog/web/test/Review/ReviewConfirm.test.ts), [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts)
+- **web-20** `done` The saved format refuses pre-cutover drafts.
+  [SavedProgress.test.ts](../../packages/review/test/SavedProgress/SavedProgress.test.ts), [DraftFormat.test.ts](../../packages/review/test/Draft/DraftFormat.test.ts)
+- **web-21** `done` Every declared response has a disposition and a sentence.
+  [ReviewActOutcome.test.ts](../../packages/catalog/web/test/Draft/ReviewActOutcome.test.ts), [ModelRefusals.test.ts](../../packages/catalog/web/test/Draft/ModelRefusals.test.ts)
+- **web-22** `done` The browser and model fold row and group changes in the same order.
+  [ReviewModelFold.fold.test.ts](../../packages/catalog/web/test/Review/ReviewModelFold.fold.test.ts), [ReviewFold.property.test.ts](../../packages/catalog/domain/test/ReviewFold.property.test.ts)
+- **web-23** `done` A second tab sees the same history and an invalidated redo.
+  [MySteps.api.test.ts](../../packages/catalog/domain/test/MySteps.api.test.ts), [DraftModel.test.ts](../../packages/catalog/web/test/Draft/DraftModel.test.ts)
+- **web-24** `done` A stale column prediction rolls back when refused.
+  [ModelColumnMatch.test.ts](../../packages/catalog/web/test/Match/ModelColumnMatch.test.ts), [ImportPredict.property.test.ts](../../packages/catalog/domain/test/ImportPredict.property.test.ts)
+- **web-25** `done` A stale removal restores the card. A second page learns of removal without a GET.
+  [RemoveImport.test.ts](../../packages/catalog/web/test/Import/RemoveImport.test.ts), [ImportPage.test.ts](../../packages/catalog/web/test/Import/ImportPage.test.ts), [ImportPredict.property.test.ts](../../packages/catalog/domain/test/ImportPredict.property.test.ts)
+- **web-26** `open` The press, the held act and the gap are tested. `ConfirmRequest` still carries `revision`, `madeOn`, `set` and `clear`; remove them and their readers.
+  [ReviewConfirm.test.ts](../../packages/catalog/web/test/Review/ReviewConfirm.test.ts), [ConfirmPress.api.test.ts](../../packages/catalog/domain/test/ConfirmPress.api.test.ts), [ConfirmDigest.property.test.ts](../../packages/catalog/domain/test/ConfirmDigest.property.test.ts)
+- **web-27** `open` In a local browser, reload while the messy sample still says "Writing your items" and follow it to 155. The December 21 readback opened a result that had already settled.
+  [ResultRead.test.ts](../../packages/catalog/web/test/Result/ResultRead.test.ts), [CreateItems.test.ts](../../packages/catalog/domain/test/CreateItems.test.ts)
+- **web-28** `done` An ordinary read sees the old state. A receipt read waits or times out. Result accounts for all 200 rows.
+  [ImportResultCounts.test.ts](../../packages/catalog/domain/test/ImportResultCounts.test.ts), [ConfirmResult.slow.test.ts](../../apps/inventory/test/server/ConfirmResult.slow.test.ts), [ResultRead.test.ts](../../packages/catalog/web/test/Result/ResultRead.test.ts)
+- **host-14** `done` The missing binding broke readback. The December 3 staging record times the group act and cold confirmation before and after #723.
+  [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts), [CatalogHandlers.api.test.ts](../../packages/catalog/domain/test/CatalogHandlers.api.test.ts)
+- **host-15** `done` The complete handler layer stages an import and the missing validator breaks it.
+  [CatalogHandlers.api.test.ts](../../packages/catalog/domain/test/CatalogHandlers.api.test.ts)
+- **host-16** `open` The schema and the import reader still hold the retired draft columns (`savedRevision`, `revision`, `saves`, `takenBackFrom`, `lastSaved`). Remove their readers, drop the columns and decode a freshly migrated database.
+  [Tenancy.slow.test.ts](../../apps/inventory/test/server/Tenancy.slow.test.ts), [DraftRowsTwice.slow.test.ts](../../apps/inventory/test/server/DraftRowsTwice.slow.test.ts)
+- **host-17** `done` The December 22 local Worker record shows a completed saga with 155 creations and the missing-binding failure.
+  [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts), [CreateItems.test.ts](../../packages/catalog/domain/test/CreateItems.test.ts)
+- **host-18** `done` Confirm waits for a held group and refuses an older revision.
+  [ConfirmBehind.slow.test.ts](../../apps/inventory/test/server/ConfirmBehind.slow.test.ts), [ConfirmRevision.slow.test.ts](../../apps/inventory/test/server/ConfirmRevision.slow.test.ts)
+- **host-19** `done` The HTTP method and path list matches OpenAPI and excludes the retired delta and match routes.
+  [ApiSurface.test.ts](../../apps/inventory/test/server/ApiSurface.test.ts)
+- **host-20** `open` The D1 half is done: a replay at the next version matches a fresh build. The stage half is missing: the same table compared before and after a deploy that raises a projection's version.
+  [ItemRowsRebuilt.slow.test.ts](../../apps/inventory/test/server/ItemRowsRebuilt.slow.test.ts)
+- **host-21** `done` Finish and confirm retain their flow IDs through the projection and saga.
+  [Correlation.slow.test.ts](../../apps/inventory/test/server/Correlation.slow.test.ts)
+- **host-22** `done` Finish waits for DraftRows before the uploader can read the table, per November 30.
+  [StagedTableHeld.slow.test.ts](../../apps/inventory/test/server/StagedTableHeld.slow.test.ts)
+- **host-23** `open` The other policies have a story whose step fails and is tried again. `MailOnAdd` has none.
+  [MailOnAdd.story.test.ts](../../packages/access/domain/test/MailOnAdd.story.test.ts), [PolicyRetries.story.test.ts](../../packages/catalog/domain/test/PolicyRetries.story.test.ts), [TellTheChannel.story.test.ts](../../packages/catalog/domain/test/TellTheChannel.story.test.ts)
+- **tests-15** `open` `ImportStore` still has `remove`, `reopen`, `commit` and `takeBack`. Retire them, and account for each of the 96 old endpoint cases.
+  [Endpoints.test.ts](../../packages/catalog/domain/test/Endpoints.test.ts), [ImportsTwin.test.ts](../../apps/inventory/test/server/ImportsTwin.test.ts)
+- **tests-16** `open` The confirm handler and `Rematch.rules.ts` still call `withoutStaleDecisions`. Remove it or record why it stays, and finish the map from the 67 original cases to story mutants.
+  [Review.story.test.ts](../../packages/catalog/domain/test/Review.story.test.ts), [OutOfForce.test.ts](../../packages/catalog/domain/test/OutOfForce.test.ts), [StaleDecisions.test.ts](../../packages/catalog/domain/test/StaleDecisions.test.ts)
+- **tests-17** `done` Delivery agrees across one tab, two tabs and competing authors.
+  [ReviewActQueue.property.test.ts](../../packages/catalog/web/test/Draft/ReviewActQueue.property.test.ts)
+- **tests-18** `done` Two readers converge after snapshot and cursor replay.
+  [ReviewModelFold.fold.test.ts](../../packages/catalog/web/test/Review/ReviewModelFold.fold.test.ts), [ImportStatus.api.test.ts](../../packages/catalog/domain/test/ImportStatus.api.test.ts)
+- **tests-19** `done` Each D1 store runs its batches twice and keeps the original rows and markers, and a confirm behind its projection waits.
+  [WriteLimits.slow.test.ts](../../apps/inventory/test/server/WriteLimits.slow.test.ts), [DraftRowsTwice.slow.test.ts](../../apps/inventory/test/server/DraftRowsTwice.slow.test.ts), [ItemRowStore.slow.test.ts](../../apps/inventory/test/server/ItemRowStore.slow.test.ts), [ImportBatchStore.slow.test.ts](../../apps/inventory/test/server/ImportBatchStore.slow.test.ts), [ConfirmBehind.slow.test.ts](../../apps/inventory/test/server/ConfirmBehind.slow.test.ts), [ConfirmResult.slow.test.ts](../../apps/inventory/test/server/ConfirmResult.slow.test.ts)
+- **tests-20** `done` The site reads the Worker's staged import and fails without MODEL.
+  [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts), [ModelWorker.slow.test.ts](../../apps/model/test/ModelWorker.slow.test.ts)
+- **tests-21** `done` The December 3 decision selects local Workers. Result, ItemsWritten and stored pages agree on 155 of 200.
+  [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts)
+- **tests-22** `done` Two simultaneous confirmations store one set of items.
+  [ConfirmRevision.slow.test.ts](../../apps/inventory/test/server/ConfirmRevision.slow.test.ts), [ConfirmBehind.slow.test.ts](../../apps/inventory/test/server/ConfirmBehind.slow.test.ts)
+- **tests-23** `done` A rematch invalidates affected accepts once.
+  [OutOfForce.test.ts](../../packages/catalog/domain/test/OutOfForce.test.ts), [DraftRowsTwice.slow.test.ts](../../apps/inventory/test/server/DraftRowsTwice.slow.test.ts)
+- **tests-24** `done` The full reason survives D1 storage and decoding.
+  [LongReasons.slow.test.ts](../../apps/inventory/test/server/LongReasons.slow.test.ts)
+- **tests-25** `done` Event counts and stored outcomes agree across repeated imports.
+  [ImportsTwin.test.ts](../../apps/inventory/test/server/ImportsTwin.test.ts), [ConfirmResult.slow.test.ts](../../apps/inventory/test/server/ConfirmResult.slow.test.ts)
+- **tests-26** `done` A switch leaves the command with its presser and sign-out ends the watch.
+  [session.test.ts](../../apps/inventory/test/web/Shell/session.test.ts), [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts)
+
+### Move 4: Items
+
+9 done, 0 closed, 3 open.
+
+See the [two successive edits](history/2026-12-20-move-4-live.md) and [eight mutation controls](history/2026-12-22-items-controls.md).
+
+- **catalog-31** `done` Predicted writes, stale versions and no-ops agree with the host. The December 22 controls cover eight mutations.
+  [Item.prove.test.ts](../../packages/catalog/domain/test/Item.prove.test.ts), [Item.story.test.ts](../../packages/catalog/domain/test/Item.story.test.ts), [EditItem.property.test.ts](../../packages/catalog/domain/test/EditItem.property.test.ts), [ItemQueries.api.test.ts](../../packages/catalog/domain/test/ItemQueries.api.test.ts)
+- **catalog-32** `open` The D1 test reads the item, its marker and its activity after an edit. It never reads the `itemRowSearch` row.
+  [ItemRowStore.slow.test.ts](../../apps/inventory/test/server/ItemRowStore.slow.test.ts), [ItemRows.test.ts](../../packages/catalog/domain/test/ItemRows.test.ts)
+- **catalog-33** `done` Filtering, paging and tenant scoping retain the expected query plans.
+  [ItemPages.slow.test.ts](../../apps/inventory/test/server/ItemPages.slow.test.ts), [ItemQueries.slow.test.ts](../../apps/inventory/test/server/ItemQueries.slow.test.ts), [QueryPlans.slow.test.ts](../../apps/inventory/test/server/QueryPlans.slow.test.ts)
+- **catalog-34** `done` Facet totals agree with the 155 stored rows and respect the session.
+  [ItemQueries.api.test.ts](../../packages/catalog/domain/test/ItemQueries.api.test.ts), [ItemFacets.property.test.ts](../../packages/catalog/contract/test/ItemFacets.property.test.ts), [ItemQueries.slow.test.ts](../../apps/inventory/test/server/ItemQueries.slow.test.ts)
+- **web-29** `done` A filtered second page observes the requested receipt.
+  [ItemQueries.slow.test.ts](../../apps/inventory/test/server/ItemQueries.slow.test.ts), [ItemQueries.api.test.ts](../../packages/catalog/domain/test/ItemQueries.api.test.ts)
+- **web-30** `open` The memory test holds the facets behind an edit. On D1, move an item from one category to another and read one less in the first and one more in the second.
+  [ItemQueries.slow.test.ts](../../apps/inventory/test/server/ItemQueries.slow.test.ts), [ItemQueries.api.test.ts](../../packages/catalog/domain/test/ItemQueries.api.test.ts)
+- **web-31** `done` A lost answer reuses the press and a competing edit is refused.
+  [ItemEditor.test.ts](../../packages/catalog/web/test/Items/ItemEditor.test.ts), [CatalogApis.api.test.ts](../../packages/catalog/domain/test/CatalogApis.api.test.ts)
+- **web-32** `open` `ItemsSettled` moves once for each finished import or take-back and only after its rows are written ([December 24 decision](../../explorations/alchemy-domain/decisions/2026-12-24-every-open-items-page-reads-again-after-an-import.md)). Its order, tenancy and page are tested in memory. The D1 case is missing: once the count moves, `ItemsPage` lists the import's items. The view now carries no position, so the case waits for the count instead of passing a receipt.
+  [ItemsSettled.api.test.ts](../../packages/catalog/domain/test/ItemsSettled.api.test.ts), [ItemsSettled.test.ts](../../packages/catalog/web/test/Items/ItemsSettled.test.ts), [ItemQueries.slow.test.ts](../../apps/inventory/test/server/ItemQueries.slow.test.ts)
+- **host-24** `done` Omitting the validator failed assembly and the type check. The boundary law refused Access in Catalog.
+  [CatalogHandlers.api.test.ts](../../packages/catalog/domain/test/CatalogHandlers.api.test.ts), [Ports.test.ts](../../packages/catalog/domain/test/Ports.test.ts), [Boundaries.test.ts](../../packages/tooling/tool/cli/test/Boundaries.test.ts)
+- **tests-27** `done` Model stories and queries exercise edits and refusals.
+  [Item.story.test.ts](../../packages/catalog/domain/test/Item.story.test.ts), [ItemQueries.api.test.ts](../../packages/catalog/domain/test/ItemQueries.api.test.ts)
+- **tests-28** `done` With rows held, the next save uses the new version and the independent stale edit catches the version mutant.
+  [ItemEditor.test.ts](../../packages/catalog/web/test/Items/ItemEditor.test.ts)
+- **tests-29** `done` Missing sessions, viewers and foreign tenants cannot perform unauthorized edits or reads.
+  [ItemQueries.api.test.ts](../../packages/catalog/domain/test/ItemQueries.api.test.ts), [CatalogApis.api.test.ts](../../packages/catalog/domain/test/CatalogApis.api.test.ts)
+
+### Move 5: Uploads, suggestions and history
+
+15 done, 0 closed, 5 open.
+
+See the [staging and reaction controls](history/2026-12-22-reaction-controls.md) and [client responses](history/2026-12-21-suggestion-http.md).
+
+- **catalog-35** `done` The pass names the presser. The mutation list removes the actor helper on each path.
+  [SuggestionDeadline.story.test.ts](../../packages/catalog/domain/test/SuggestionDeadline.story.test.ts), [SuggestionPass.api.test.ts](../../packages/catalog/domain/test/SuggestionPass.api.test.ts)
+- **catalog-36** `done` Begin, cancel, expiry and finish through staging obey the upload rules.
+  [Upload.story.test.ts](../../packages/catalog/domain/test/Upload.story.test.ts), [Upload.prove.test.ts](../../packages/catalog/domain/test/Upload.prove.test.ts), [Catalog.verify.test.ts](../../packages/catalog/domain/test/Catalog.verify.test.ts)
+- **catalog-37** `open` The `deadline-none` mutant expects the stories to fail. Missing is a recorded Verify run that names `Catalog.EveryUploadEnds` with the policy's schedule taken out. The nightly runs do not judge a mutant by Verify.
+  [Upload.story.test.ts](../../packages/catalog/domain/test/Upload.story.test.ts), [DeadlineRetries.story.test.ts](../../packages/catalog/domain/test/DeadlineRetries.story.test.ts), [Catalog.verify.test.ts](../../packages/catalog/domain/test/Catalog.verify.test.ts), [ExpiredUploads.slow.test.ts](../../apps/inventory/test/server/ExpiredUploads.slow.test.ts)
+- **catalog-38** `done` Staging covers both aggregates. Dropping either event broke the story.
+  [Staging.prove.test.ts](../../packages/catalog/domain/test/Staging.prove.test.ts), [Upload.story.test.ts](../../packages/catalog/domain/test/Upload.story.test.ts), [Catalog.verify.test.ts](../../packages/catalog/domain/test/Catalog.verify.test.ts)
+- **catalog-39** `done` Scripted HTTP replies exercise model answers and fallback.
+  [SuggestionPass.story.test.ts](../../apps/model/test/SuggestionPass.story.test.ts), [Suggester.adapters.test.ts](../../apps/model/test/Suggester.adapters.test.ts)
+- **catalog-40** `open` The store step is run twice on D1. A test that runs the take step twice is missing, and the search still skips `SuggestOnAsk`.
+  [SuggestionPass.api.test.ts](../../packages/catalog/domain/test/SuggestionPass.api.test.ts), [SuggestionDeadline.story.test.ts](../../packages/catalog/domain/test/SuggestionDeadline.story.test.ts), [Suggestions.slow.test.ts](../../packages/catalog/host/test/Suggestions.slow.test.ts), [Catalog.verify.test.ts](../../packages/catalog/domain/test/Catalog.verify.test.ts)
+- **catalog-41** `done` The newest 50 past imports are tenant-scoped and counted after take-back. Open imports stay on HTTP by December 15 decision.
+  [ImportLists.api.test.ts](../../packages/catalog/domain/test/ImportLists.api.test.ts), [ImportLists.slow.test.ts](../../packages/catalog/host/test/ImportLists.slow.test.ts)
+- **catalog-42** `done` Stored changes are scoped to the organization before and after take-back.
+  [ImportLists.api.test.ts](../../packages/catalog/domain/test/ImportLists.api.test.ts), [ImportLists.slow.test.ts](../../apps/inventory/test/server/ImportLists.slow.test.ts)
+- **catalog-43** `open` The memory upgrade recovers earlier events. Confirm before deploying the writer and read the original time and counts on the upgraded preview.
+  [ImportHistory.test.ts](../../packages/catalog/domain/test/ImportHistory.test.ts)
+- **catalog-44** `done` The dedicated view port handles malformed answers and rule fallback. Catalog no longer imports Answerer.
+  [ViewReader.adapters.test.ts](../../apps/inventory/test/server/ViewReader.adapters.test.ts), [Endpoints.test.ts](../../packages/catalog/domain/test/Endpoints.test.ts)
+- **usage-06** `done` The check endpoint is gone. Only stored events retain its old purpose.
+  [ApiSurface.test.ts](../../apps/inventory/test/server/ApiSurface.test.ts), [Allowance.story.test.ts](../../packages/usage/domain/test/Allowance.story.test.ts)
+- **usage-07** `done` Duplicate keys cost one call and exhaustion refuses another.
+  [CallAllowance.test.ts](../../apps/model/test/CallAllowance.test.ts)
+- **web-33** `done` The lists observe the confirm receipt, refresh after reconnect and exclude another tenant.
+  [ImportLists.slow.test.ts](../../apps/inventory/test/server/ImportLists.slow.test.ts), [ImportLists.api.test.ts](../../packages/catalog/domain/test/ImportLists.api.test.ts)
+- **web-34** `done` Repeated and concurrent presses preserve one pass and expose fallback.
+  [SuggestionPass.api.test.ts](../../packages/catalog/domain/test/SuggestionPass.api.test.ts), [SuggestPress.test.ts](../../packages/catalog/web/test/Review/SuggestPress.test.ts)
+- **web-35** `open` Read the pre-deploy confirmation on the upgraded screen and observe take-back and reconnect without duplicate lines.
+  [ImportHistory.test.ts](../../packages/catalog/domain/test/ImportHistory.test.ts), [ResultRead.test.ts](../../packages/catalog/web/test/Result/ResultRead.test.ts)
+- **host-25** `open` Deploy the history writer over an existing confirmed import and check the backfill and redelivery on that stage.
+  [ImportHistory.test.ts](../../packages/catalog/domain/test/ImportHistory.test.ts)
+- **host-26** `done` Keyed begin survives a failed D1 write and cancellation cleans up.
+  [UploadOnTheModel.slow.test.ts](../../apps/inventory/test/server/UploadOnTheModel.slow.test.ts), [Upload.story.test.ts](../../packages/catalog/domain/test/Upload.story.test.ts)
+- **tests-30** `done` Dropping the channel policy, either trigger or its outside call broke coverage.
+  [StoryCoverage.test.ts](../../packages/catalog/domain/test/StoryCoverage.test.ts), [PolicyRetries.story.test.ts](../../packages/catalog/domain/test/PolicyRetries.story.test.ts)
+- **tests-31** `done` The actual HTTP client handles valid, malformed and failed scripted responses.
+  [Suggester.adapters.test.ts](../../apps/model/test/Suggester.adapters.test.ts), [ViewReader.adapters.test.ts](../../apps/inventory/test/server/ViewReader.adapters.test.ts)
+- **tests-32** `done` The canned completion, HTTP 500 and no-key stories assert requests and allowance use.
+  [SuggestionPass.story.test.ts](../../apps/model/test/SuggestionPass.story.test.ts)
+
+### Move 6: Membership and departure
+
+15 done, 10 closed, 9 open.
+
+See the [People previews](history/2026-12-16-move-6-held-directory.md), [membership controls](history/2026-12-22-membership-and-notices.md) and [lasting list decision](../../explorations/alchemy-domain/decisions/2026-12-23-keep-a-list-per-organization.md). The [decisions below](#closed-by-decision) give the scope of the People query and readable rows.
+
+- **access-06** `done` Last-admin checks survive competing demotions.
+  [ChangingRole.prove.test.ts](../../packages/access/domain/test/ChangingRole.prove.test.ts), [RemovingMember.prove.test.ts](../../packages/access/domain/test/RemovingMember.prove.test.ts), [Members.story.test.ts](../../packages/access/domain/test/Members.story.test.ts)
+- **access-07** `done` The account claim prevents double joins and permits a fresh join after removal.
+  [Adding.story.test.ts](../../packages/access/domain/test/Adding.story.test.ts), [AddingMember.prove.test.ts](../../packages/access/domain/test/AddingMember.prove.test.ts)
+- **access-08** `open` The organization plugin's write routes are closed and founding is one operator decision. The browser's client still offers `createOrganization`. Its removal waits for the people model's release ([decision](../../decisions/2026-12-16-create-organization-closes-per-stage-with-words-for-a-new-account.md)).
+  [OrganizationEndpoints.slow.test.ts](../../packages/access/host/test/OrganizationEndpoints.slow.test.ts), [Auth.slow.test.ts](../../apps/inventory/test/server/Auth.slow.test.ts), [Founding.story.test.ts](../../packages/access/domain/test/Founding.story.test.ts), [Founding.prove.test.ts](../../packages/access/domain/test/Founding.prove.test.ts)
+- **access-09** `done` The admin and member surfaces reject missing sessions and wrong roles.
+  [AccessApis.api.test.ts](../../packages/access/domain/test/AccessApis.api.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts)
+- **access-10** `open` The lock and the search cover the admin counts. Missing is a recorded Verify run that names `Access.TheCountsAreTheMembers` with a count in `ChangeRole` or `RemoveMember` changed. The nightly runs do not judge a mutant by Verify.
+  [Access.verify.test.ts](../../packages/access/domain/test/Access.verify.test.ts)
+- **access-11** `open` The projection's rows, lines and markers are covered. No test reads the session endpoint's new role after a change.
+  [People.slow.test.ts](../../apps/inventory/test/server/People.slow.test.ts), [MemberRows.slow.test.ts](../../packages/access/host/test/MemberRows.slow.test.ts)
+- **access-12** `closed` December 15 People decision. The page rereads the query after a write instead of maintaining a live list.
+- **access-13** `done` People waits on the receipt and returns only the caller's organization.
+  [AccessQueries.story.test.ts](../../packages/access/domain/test/AccessQueries.story.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts)
+- **access-14** `done` The query returns the newest 500 tenant lines in one answer, as decided December 15.
+  [AccessQueries.story.test.ts](../../packages/access/domain/test/AccessQueries.story.test.ts), [AccessD1.slow.test.ts](../../packages/access/host/test/AccessD1.slow.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts)
+- **access-15** `done` Validation stops subsequent delivery and expiry closes a quiet watch after removal. The December 15 decision excludes a separate policy.
+  [ImportStatus.api.test.ts](../../packages/catalog/domain/test/ImportStatus.api.test.ts), [ImportHistory.test.ts](../../packages/catalog/domain/test/ImportHistory.test.ts), [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts)
+- **access-16** `done` Membership refusals and replay use account claims. The December 16 founding decision retains the earlier path for unfounded organizations.
+  [Members.story.test.ts](../../packages/access/domain/test/Members.story.test.ts), [Adding.story.test.ts](../../packages/access/domain/test/Adding.story.test.ts), [MemberRows.slow.test.ts](../../packages/access/host/test/MemberRows.slow.test.ts)
+- **access-17** `open` The in-process test runs the seed twice and compares both runs. The stack test runs it once; run it again there and compare.
+  [SeedPeople.slow.test.ts](../../apps/inventory/test/server/SeedPeople.slow.test.ts), [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts)
+- **access-18** `done` Membership events carry IDs and the projection copies the joining name as decided December 16.
+  [AccessEvents.test.ts](../../packages/access/domain/test/AccessEvents.test.ts), [MemberRows.slow.test.ts](../../packages/access/host/test/MemberRows.slow.test.ts)
+- **access-19** `closed` December 15 People decision. Names and email come from account data and membership events hold IDs.
+- **access-20** `closed` December 15 scope decision. The signed brief excludes ERP vocabulary links.
+- **access-21** `closed` Decision 21a assigns founding to an operator and retains the account on refusal. No signup saga.
+- **access-22** `open` The registry and the port list are gone. `Access.memory.ts` still holds the memory stores, with three test files importing it. Move them to the model or to `MemberDirectory.memory` and delete the file.
+  [AccessApis.api.test.ts](../../packages/access/domain/test/AccessApis.api.test.ts), [ScimLifecycle.slow.test.ts](../../apps/inventory/test/server/ScimLifecycle.slow.test.ts), [ModelWorker.test.ts](../../apps/model/test/ModelWorker.test.ts)
+- **access-23** `done` The last-admin and missing-member stories and both sentences are covered. Add and pre-founding writes still need their HTTP inputs by decision.
+  [Members.story.test.ts](../../packages/access/domain/test/Members.story.test.ts), [People.test.ts](../../packages/access/web/test/People/People.test.ts)
+- **access-24** `done` "resumes after founding and a partial roster, then preserves all links and activity on replay" runs the seed twice, and the ledger test holds that the accounts file writes no member row. Local development still links members in SQL by design. No preview or staging run was made.
+  [SeedPeople.slow.test.ts](../../apps/inventory/test/server/SeedPeople.slow.test.ts), [MigrateLedger.slow.test.ts](../../apps/inventory/cli/test/MigrateLedger.slow.test.ts), [StagePlan.test.ts](../../packages/infra/test/StagePlan.test.ts)
+- **web-36** `open` The tests cover rollback, lost replies and receipts. In a local browser, watch an Add and a role change through to settled on People.
+  [People.test.ts](../../packages/access/web/test/People/People.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts)
+- **web-37** `done` The December 21 Events tab showed two rows in both languages and the query scopes the newest 500.
+  [AuditEvents.test.ts](../../packages/access/web/test/AuditEvents/AuditEvents.test.ts), [AccessQueries.story.test.ts](../../packages/access/domain/test/AccessQueries.story.test.ts), [AccessD1.slow.test.ts](../../packages/access/host/test/AccessD1.slow.test.ts)
+- **web-38** `done` A removed reader receives no further change. Refresh checks identity once and leaves on a different session.
+  [ReaderRefused.test.ts](../../packages/catalog/web/test/Import/ReaderRefused.test.ts), [ImportStatus.api.test.ts](../../packages/catalog/domain/test/ImportStatus.api.test.ts), [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts)
+- **web-39** `closed` December 15 scope decision. No independent subscription to the member's role.
+- **web-40** `done` The People query joins accounts and roles within one tenant. The December 16 previews showed the table as Dana.
+  [AccessD1.slow.test.ts](../../packages/access/host/test/AccessD1.slow.test.ts), [PeopleRead.test.ts](../../packages/access/host/test/PeopleRead.test.ts), [AccessQueries.story.test.ts](../../packages/access/domain/test/AccessQueries.story.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts)
+- **host-27** `open` Access is hosted and scoped. No test sees the span and the `domain.*` metric of an Access command in the in-memory exporter.
+  [Spans.slow.test.ts](../../apps/model/test/Spans.slow.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts), [ModelWorker.test.ts](../../apps/model/test/ModelWorker.test.ts)
+- **host-28** `closed` The December 3 no-sealing decision removes the local root key.
+- **host-29** `closed` The December 3 no-sealing decision removes hosted wrapping keys.
+- **host-30** `closed` The December 3 no-sealing decision removes the separate key store.
+- **ops-01** `open` The operator's path, recovery and scoped cleanup are built and tested. No single D1 test fills all 26 tables for two organizations, removes one and reads every table.
+  [Departure.slow.test.ts](../../apps/model/test/Departure.slow.test.ts), [AccessDeparture.slow.test.ts](../../packages/access/host/test/AccessDeparture.slow.test.ts), [DepartureViews.test.ts](../../packages/catalog/domain/test/DepartureViews.test.ts), [Departure.prove.test.ts](../../packages/access/domain/test/Departure.prove.test.ts)
+- **ops-02** `open` The command, its slug check, closed admission and retry are built. Add a story that `RemoveOrganization` records `OrganizationLeft` with who did it. The deletion half is the ops-01 test.
+  [Departure.slow.test.ts](../../apps/model/test/Departure.slow.test.ts), [Departure.story.test.ts](../../packages/access/domain/test/Departure.story.test.ts), [AccessApis.api.test.ts](../../packages/access/domain/test/AccessApis.api.test.ts)
+- **tests-33** `closed` The December 3 no-sealing decision removes the sealed-value and shred stories.
+- **tests-34** `closed` The December 3 no-sealing decision removes the vault integration fixture.
+- **tests-35** `done` The Worker reads the admin's change at its receipt. Anonymous calls fail and removing MODEL broke readback.
+  [Stack.slow.test.ts](../../apps/inventory/test/stack/Stack.slow.test.ts)
+- **tests-36** `done` Replaying an earlier change preserves the later role and its tenant-scoped read.
+  [MemberRows.slow.test.ts](../../packages/access/host/test/MemberRows.slow.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts)
+
+### Move 7: Daily usage
+
+0 done, 3 closed, 2 open.
+
+The [Durable Objects decision](../../explorations/alchemy-domain/decisions/2026-12-14-usage-stays-on-durable-objects-no-cluster-in-move-7.md) removes the pool and its harness. The [daily closure checks](history/2026-12-15-move-7-usage-on-durable-objects.md) exercise the clock and handler.
+
+- **usage-08** `open` The December 21 page test supplies its own snapshots. In local browsers, watch the number change from a second tab and return to 40 at UTC midnight before any call.
+  [UsageApi.test.ts](../../packages/usage/domain/test/UsageApi.test.ts), [modelCalls.test.ts](../../apps/inventory/test/web/Usage/modelCalls.test.ts)
+- **usage-09** `open` The stories close each ended day once. Nothing exercises the hosted cron in `DayClose.host.ts` that starts it.
+  [AllowanceDays.story.test.ts](../../packages/usage/domain/test/AllowanceDays.story.test.ts), [CloseDays.test.ts](../../packages/usage/domain/test/CloseDays.test.ts)
+- **host-31** `closed` December 14 Durable Objects decision. Usage stays on its current host.
+- **ops-03** `closed` December 14 Durable Objects decision. No cluster migration needs a carried count.
+- **tests-37** `closed` December 14 Durable Objects decision. There is no cluster pool to compare with the Worker.
+
+### Move 8: Notices, scores and Discord
+
+6 done, 2 closed, 1 open.
+
+See the [test mailer](history/2026-12-22-membership-and-notices.md#test-mailer), [correction recipient](../../decisions/2026-12-23-the-confirmer-receives-the-import-correction.md), [channel checks](history/2026-12-21-channel-delivery.md) and [synthetic Discord settings](history/2026-12-21-discord-screen.md).
+
+- **catalog-45** `done` The model that is served has the policy. "mails Ana the final counts for her confirmation and Bo's take-back in order" checks both counts, and "redelivering the very same trigger gives the sender the same key" checks the key. The sender's own test reuses the first receipt for the same body. Real delivery is untested; see the mail limits above.
+  [MailOnConfirm.story.test.ts](../../packages/catalog/domain/test/MailOnConfirm.story.test.ts), [Notices.test.ts](../../apps/model/test/Notices.test.ts), [NoticeWords.test.ts](../../apps/model/test/NoticeWords.test.ts)
+- **catalog-46** `done` Confirm and take-back use separate keys. Retries keep the nonce and disabled delivery posts nothing.
+  [TellTheChannel.story.test.ts](../../packages/catalog/domain/test/TellTheChannel.story.test.ts), [TeamChannel.test.ts](../../packages/catalog/host/test/TeamChannel.test.ts)
+- **catalog-47** `closed` December 17 suggestions decision. D1 retains the suggestions with the import.
+- **access-25** `done` "mails the joined account once, even when an admin repeats the addition" covers the notice. A password is reset by an emailed code on [stages with D1](../../decisions/2026-12-16-forgot-password-sends-mail-on-d1-stages.md), for [verified accounts only](../../decisions/2026-12-05-only-a-verified-account-resets-its-password-by-code.md), so no reset link is owed. The mail limits above apply.
+  [MailOnAdd.story.test.ts](../../packages/access/domain/test/MailOnAdd.story.test.ts), [Notices.test.ts](../../apps/model/test/Notices.test.ts), [NoticeRecipients.test.ts](../../packages/access/host/test/NoticeRecipients.test.ts), [EmailCodeFlows.slow.test.ts](../../packages/access/host/test/EmailCodeFlows.slow.test.ts), [D1EmailCode.slow.test.ts](../../packages/access/host/test/D1EmailCode.slow.test.ts)
+- **access-26** `closed` Decision 39 and the December 3 and 15 decisions exclude a vault and per-member erasure. Notices resolve accounts by ID.
+- **access-27** `done` The pair of settings controls the flag. The stand-in refuses unverified, disallowed and silently linked accounts.
+  [Sessions.test.ts](../../packages/access/host/test/Sessions.test.ts), [SocialSignIn.slow.test.ts](../../packages/access/host/test/SocialSignIn.slow.test.ts)
+- **usage-10** `done` Each score costs one call, preserves the guard verdict and tolerates failure or exhaustion.
+  [SuggestionDeadline.story.test.ts](../../packages/catalog/domain/test/SuggestionDeadline.story.test.ts), [Decider.test.ts](../../packages/catalog/host/test/Decider.test.ts), [SuggestionScore.test.ts](../../packages/catalog/web/test/Review/SuggestionScore.test.ts)
+- **web-41** `open` The form's test and a local run show the button and its messages with synthetic settings. The sign-in page has not been seen on a stage that has both settings.
+  [SignIn.form.test.ts](../../packages/access/web/test/SignIn/SignIn.form.test.ts), [SocialSignIn.test.ts](../../packages/access/web/test/SignIn/SocialSignIn.test.ts)
+- **host-32** `done` "only production and pull request previews read both Discord sign-in settings" covers the plan. The stack tests read both names in a preview's plan text and neither in staging's, though values were supplied. No hosted callback has been tried; web-41 keeps the real sign-in page open.
+  [StagePlan.test.ts](../../packages/infra/test/StagePlan.test.ts), [StackDeclarations.test.ts](../../packages/infra/test/StackDeclarations.test.ts)
+
+### Move 9: Operator and read tools
+
+9 done, 1 closed, 0 open.
+
+See the [operator checks](history/2026-12-20-move-9-merged-work.md), [preview comment](history/2026-12-21-preview-readback.md) and [analytics decision](../../explorations/alchemy-domain/decisions/2026-12-17-worker-analytics-are-the-operators-alone.md). The analytics tests used synthetic replies.
+
+- **usage-11** `closed` December 17 model-check decision. The removed endpoint stays removed.
+- **web-42** `done` The assistant exposes only the two read tools under the viewer cap.
+  [TableAssistant.test.ts](../../packages/catalog/web/test/Assistant/TableAssistant.test.ts), [AssistantTools.test.ts](../../apps/model/test/AssistantTools.test.ts)
+- **host-33** `done` The December 21 record checks the preview address and access rule on #2163 and both removal controls.
+  [GitHubResources.test.ts](../../packages/infra/test/GitHubResources.test.ts), [StackDeclarations.test.ts](../../packages/infra/test/StackDeclarations.test.ts)
+- **ops-04** `done` The CLI offers founding only and refuses missing or invalid operator credentials.
+  [Admin.test.ts](../../apps/inventory/cli/test/Admin.test.ts), [AccessApi.test.ts](../../apps/model/test/AccessApi.test.ts)
+- **ops-05** `done` The document exposes one founding POST. Unauthorized readers get 404 and cross-site calls get 403.
+  [Security.test.ts](../../apps/inventory/test/server/Security.test.ts), [ModelRoute.test.ts](../../apps/inventory/test/server/ModelRoute.test.ts)
+- **ops-06** `done` Both tools respect tenant, identity and the one-call allowance.
+  [AssistantTools.test.ts](../../apps/model/test/AssistantTools.test.ts), [Assistant.slow.test.ts](../../apps/inventory/test/server/Assistant.slow.test.ts)
+- **ops-07** `done` MCP lists two reads and enforces OAuth consent, scope and tenant boundaries.
+  [CatalogMcp.test.ts](../../apps/model/test/CatalogMcp.test.ts), [TrialMcp.slow.test.ts](../../apps/inventory/test/server/TrialMcp.slow.test.ts)
+- **ops-08** `done` Docker status requires a running service and two successful probes. The December 21 record covers start and stop.
+  [Telemetry.test.ts](../../apps/inventory/cli/test/Telemetry.test.ts)
+- **ops-09** `done` The operator-only decision removes the tenant panel. Scripted replies cover whole totals, malformed data and unavailable transport.
+  [CloudflareAnalytics.test.ts](../../packages/drivers/cloudflare-analytics/test/CloudflareAnalytics.test.ts), [Analytics.property.test.ts](../../packages/drivers/cloudflare-analytics/test/Analytics.property.test.ts)
+- **tests-38** `done` Six active clients require runtime imports. The December 21 decision defers Grafana and Events.
+  [Clients.test.ts](../../packages/tooling/tool/cli/test/Clients.test.ts), [Clients.property.test.ts](../../packages/tooling/tool/cli/test/Clients.property.test.ts)
+
+### Move 10: Git mirror and import records
+
+2 done, 0 closed, 0 open.
+
+The [decision on both repositories](../../explorations/alchemy-domain/decisions/2026-12-14-moves-8-to-10-brief-recommendations-adopted.md) applies to the mirror and the organization's history separately.
+
+- **host-34** `done` "only the mirror accepts a push and a fresh clone reads both versions by commit" runs on local providers. The stack tests fail when the staging plan gets no Git Worker. No hosted mirror has been run.
+  [GitWorker.test.ts](../../packages/infra/test/GitWorker.test.ts), [StagePlan.test.ts](../../packages/infra/test/StagePlan.test.ts), [StackDeclarations.test.ts](../../packages/infra/test/StackDeclarations.test.ts), [AddedStorage.test.ts](../../packages/infra/test/AddedStorage.test.ts)
+- **ops-10** `done` "a completed import retries beyond 400 seconds, stops on closure and never backfills an old press" and "writes one file per completed press and never repeats the walk on restart" cover the entries. "Git redelivery preserves the first result and a different organization cannot read it by hash" covers the read. By decision it runs on [staging only](../../explorations/alchemy-domain/decisions/2026-12-24-start-import-history-on-staging.md) and records [new completions only](../../explorations/alchemy-domain/decisions/2026-12-24-record-new-import-completions-only.md). No hosted write or staging readback has been made.
+  [CreateItems.test.ts](../../packages/catalog/domain/test/CreateItems.test.ts), [TakeBackItems.test.ts](../../packages/catalog/domain/test/TakeBackItems.test.ts), [GitWorker.test.ts](../../packages/infra/test/GitWorker.test.ts), [CatalogueHistory.test.ts](../../apps/model/test/CatalogueHistory.test.ts), [CataloguePurge.test.ts](../../packages/infra/test/CataloguePurge.test.ts)
+
+### Row 11: Outside the moves
+
+3 done, 9 closed, 0 open.
+
+The [December 14 decision](../../explorations/alchemy-domain/decisions/2026-12-14-drop-row-11-items-from-alchemy-domain-uptake.md) drops nine proposals and keeps the three completed experiments.
+
+- **catalog-48** `closed` December 14 row 11 decision and decisions 38–39 retain the import log.
+- **usage-12** `closed` December 14 row 11 decision and decision 26 retain one allowance per organization.
+- **usage-13** `closed` December 14 row 11 decision and decision 39 retain call history without compaction.
+- **web-43** `closed` December 14 row 11 decision drops the separate open-editor subscription.
+- **host-35** `closed` December 14 row 11 decision drops the vault host.
+- **ops-11** `closed` December 14 row 11 decision and decision 39 exclude per-member key shredding.
+- **ops-12** `closed` December 14 row 11 decision and decision 39 retain the removed member's email history.
+- **ops-13** `closed` December 14 row 11 decision and decision 39 exclude rewriting individual names on removal.
+- **tests-39** `closed` December 14 row 11 decision drops the blanket sealed-field rule.
+- **tests-40** `done` The Verify template requires the reported rules to stay proved.
+  [ScratchTemplates.slow.test.ts](../../packages/tooling/tool/cli/test/ScratchTemplates.slow.test.ts)
+- **tests-41** `done` The served template exercises a view, policy and outside call.
+  [ScratchTemplates.slow.test.ts](../../packages/tooling/tool/cli/test/ScratchTemplates.slow.test.ts)
+- **tests-42** `done` The [context-from-a-package experiment](../../scratchpad/LOG.md) showed that the prover reads the actor imported by package name.
+
+## Organization removal and import history on December 24
+
+[#2365](https://github.com/beep-effect/inventory-import/pull/2365) merged after every job of its CI workflow that ran had passed. It closed the organization
+plugin's write routes (access-08), added confirmed removal and recovery (ops-01, ops-02) and records new imports in a
+private history on staging (ops-10). The [implementation and its test cases](history/2026-12-24-departure-and-history.md)
+are described there. That page was written before the merge and still says its checks await CI. ops-10 is done.
+The other three stay open for the parts named above. Nothing was deployed, and hosting stays paused.
+
 ## Homes
 
 Since 2026-11-28 a file's home is the registry's ([SPEC](SPEC.md), Constraints). The inventory's paths that were
