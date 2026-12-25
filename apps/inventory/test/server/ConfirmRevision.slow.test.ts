@@ -213,6 +213,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const write = (expected: number) =>
         ConfirmWrite.make({
           line: "WithTheWrite",
+          finishedLate: O.none(),
           stamp: O.some(stampFor(English.words.tag)),
           draft: staged.id,
           fileName: staged.fileName,

@@ -253,7 +253,15 @@ export const batchReadFields = {
   )
 }
 class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
-  S.Struct(batchReadFields).pipe(
+  S.Struct({
+    ...batchReadFields,
+    // Read from the confirm's second Activity line, so it is no column of the stored row.
+    confirmedLate: S.BooleanFromBit.pipe(
+      $I.annotate("ConfirmedLate", {
+        description: "Whether the server finished this confirm more than a minute after its press."
+      })
+    )
+  }).pipe(
     S.decodeTo(
       S.toType(
         S.Struct({
@@ -263,7 +271,7 @@ class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
         })
       ),
       {
-        decode: SchemaGetter.transform(({ takenBackByName, takenBackAt, ...row }) => ({
+        decode: SchemaGetter.transform(({ takenBackByName, takenBackAt, confirmedLate, ...row }) => ({
           ...row,
           attribution: O.all({ by: takenBackByName, at: takenBackAt }),
           // The history's event of this confirm, made with its checks.
@@ -274,7 +282,8 @@ class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
             created: row.created,
             updated: row.updated,
             already: row.already,
-            notImported: row.notImported
+            notImported: row.notImported,
+            finishedLate: confirmedLate
           })
         })),
         encode: SchemaGetter.forbiddenEncoding

@@ -65,6 +65,12 @@ const confirmWriteFields = {
       description:
         "Where the confirm's Activity line is kept: written with the confirm, or by the catalog's model, which took it"
     })
+  ),
+  finishedLate: S.OptionFromNullOr(Activity).pipe(
+    S.annotateKey({
+      description:
+        '"FinishedACutOffImport", said beside the confirm\'s own line when the server finished it long after the press; none for a confirm written in time'
+    })
   )
 }
 
@@ -124,6 +130,8 @@ const WriteFields = S.declare(isWrite).pipe(
  * **Details**
  *
  * One confirm, as it is written: its plan, the ids its new items take, and its audit line, in one atomic batch.
+ * `finishedLate` is the second line of a confirm the server finished late, for the person who was told nothing at the
+ * press: the history reads from it that the import was finished late.
  *
  * @see {@link ConfirmWrite.Encoded} for fields such as `draft` and `fileName`
  * @category models
@@ -160,5 +168,6 @@ export declare namespace ConfirmWrite {
     readonly itemIds: ReadonlyArray<string>
     readonly audit: Activity.Encoded
     readonly line: LineKept.Encoded
+    readonly finishedLate: Activity.Encoded | null
   }
 }

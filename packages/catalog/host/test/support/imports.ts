@@ -80,6 +80,7 @@ export const confirmWrite = Effect.fnUntraced(function* (input: {
   const line = yield* audit("Imported items")
   return ConfirmWrite.make({
     line: "WithTheWrite",
+    finishedLate: O.none(),
     stamp: O.some(stampFor(English.words.tag)),
     draft: input.draft,
     fileName: head.fileName,

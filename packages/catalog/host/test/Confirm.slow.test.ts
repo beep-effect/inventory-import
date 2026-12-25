@@ -16,11 +16,13 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import type * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
+import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { readerTags } from "@beep/locale/LocaleTag"
@@ -47,14 +49,24 @@ import { skipKeyOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import { failedAction } from "@inventory/catalog-domain/Import/values/FailedKind.value"
+import { FailedWrite } from "@inventory/catalog-domain/Import/values/FailedWrite.value"
 import { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
+import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
+import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { SuggestionStoreD1 } from "@inventory/catalog-host/SuggestionStoreD1"
+import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
+import { WritePlace } from "@inventory/kernel/EventPlace"
+import { ActivityId } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, edits, stores } from "./support/database.ts"
@@ -624,6 +636,114 @@ const replacing = Effect.fnUntraced(function* (sku: string): Effect.fn.Return<
   }
 })
 
+/** An open import whose one row creates an item, pressed and not written: what the schedule or a read finishes. */
+const creating = Effect.fnUntraced(function* (
+  sku: string
+): Effect.fn.Return<
+  { readonly item: ItemFields; readonly cutOff: CutOffConfirm; readonly staged: StagedConfirmPlan },
+  Cause.NoSuchElementError | StorageUnavailable,
+  ImportStore | SecureRandom.SecureRandom
+> {
+  const imports = yield* ImportStore
+  const random = yield* SecureRandom.SecureRandom
+  const item = ItemFields.make(Struct.assign(existing, { sku }))
+  const draft = yield* startDraft
+  const found = yield* imports.find(draft, editor.organizationId)
+  const open = yield* Effect.fromOption(found)
+  const uuid = yield* random.uuidV4()
+  const press = ConfirmId.make(uuid)
+  const at = yield* DateTime.now
+  const row = PlannedRow.cases.Ready.make({ rowNumber: 2, part: 0, sku, name: item.name, item, changes: [] })
+  return {
+    item,
+    cutOff: CutOffConfirm.make({
+      organizationId: editor.organizationId,
+      importId: draft,
+      confirm: press,
+      confirmedById: editor.id,
+      confirmedByName: editor.name,
+      confirmedOperator: O.none(),
+      confirmedAt: at,
+      fileName: head.fileName,
+      revision: open.revision
+    }),
+    staged: StagedConfirmPlan.make({
+      commandId: press,
+      seen: 0,
+      shown: "shown",
+      planAt: 0,
+      digest: "digest",
+      plan: ConfirmPlan.make({ draft, rows: [row] }),
+      replacements: []
+    })
+  }
+})
+
+/** The item a press created in the model and an edit of it 30 seconds later, neither in today's table: the edited record. */
+const editedInTheModel = Effect.fnUntraced(function* ({
+  cutOff,
+  item
+}: Pick<Effect.Success<ReturnType<typeof creating>>, "cutOff" | "item">): Effect.fn.Return<
+  ItemFields,
+  S.SchemaError | StorageUnavailable,
+  ItemRowStore
+> {
+  const rows = yield* ItemRowStore
+  const instance = `${cutOff.organizationId}/${item.sku}`
+  const createdFields = yield* ItemFields.FromJson.encodeEffect(item)
+  const edited = ItemFields.make(
+    Struct.assign(item, {
+      name: "Edited bracket",
+      quantityOnHand: 7,
+      stocking: discontinued(DateTime.makeUnsafe("2025-02-26"))
+    })
+  )
+  const editedFields = yield* ItemFields.FromJson.encodeEffect(edited)
+  const created = ItemRowWrite.cases.Created.make({
+    place: WritePlace.make({ stream: `Item/${instance}`, seq: 1 }),
+    at: cutOff.confirmedAt,
+    row: ItemRow.make({
+      item: instance,
+      organizationId: cutOff.organizationId,
+      createdBy: editor.id,
+      importId: cutOff.importId,
+      confirm: cutOff.confirm,
+      row: 2,
+      part: 0,
+      fields: createdFields,
+      version: "v1"
+    })
+  })
+  const edit = ItemRowWrite.cases.Edited.make({
+    place: WritePlace.make({ stream: `Item/${instance}`, seq: 2 }),
+    item: instance,
+    by: "mem_dana",
+    at: DateTime.add(cutOff.confirmedAt, { seconds: 30 }),
+    audit: O.some(EditAudit.make({ operator: "" })),
+    fields: editedFields,
+    aisle: "A-12",
+    version: "v2"
+  })
+  yield* rows.write([created, edit], cutOff.organizationId)
+  return edited
+})
+
+/** Whether the history says the confirm was finished late, and the Activity lines that say so. */
+const saidLate = Effect.fnUntraced(function* (
+  cutOff: CutOffConfirm
+): Effect.fn.Return<
+  { readonly events: ReadonlyArray<boolean>; readonly lines: ReadonlyArray<unknown> },
+  SqlError.SqlError | StorageUnavailable,
+  ImportStore | SqlClient.SqlClient
+> {
+  const imports = yield* ImportStore
+  const sql = yield* SqlClient.SqlClient
+  const history = yield* imports.history(cutOff.importId, cutOff.organizationId)
+  const lines = yield* sql`SELECT actorName, fact FROM activity
+    WHERE organizationId = ${cutOff.organizationId} AND pressId = ${cutOff.confirm} AND action = 'FinishedImport'`
+  return { events: A.map(A.filter(history, ImportEvent.guards.Confirmed), (one) => one.finishedLate), lines }
+})
+
 const storedAs = Effect.fnUntraced(function* (
   sku: string
 ): Effect.fn.Return<StoredItem, Cause.NoSuchElementError | StorageUnavailable, ImportStore> {
@@ -800,6 +920,89 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 confirm written tw
       const stamps = yield* sql`SELECT locale, catalogHash FROM importBatch
         WHERE organizationId = ${editor.organizationId} AND id = ${cutOff.confirm}`
       expect(stamps).toEqual([{ locale: null, catalogHash: null }])
+    })
+  )
+
+  it.effect(
+    "an item it created that was edited before the write reaches today's table with the edit",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | S.SchemaError | StorageUnavailable,
+      ImportStore | ItemRowStore | SuggestionStore | SecureRandom.SecureRandom
+    > {
+      const { cutOff, item, staged } = yield* creating("TWC-0006")
+      const untouched = yield* creating("TWC-0007")
+      const edited = yield* editedInTheModel({ cutOff, item })
+      const finished = yield* finishCutOffConfirm({ cutOff, staged })
+      yield* finishCutOffConfirm(untouched)
+      expect(finished).toBe(true)
+      const kept = yield* storedAs(item.sku)
+      expect(fieldsOf(kept)).toEqual(edited)
+      expect([kept.aisleLabel, kept.revision]).toEqual([O.some("A-12"), 2])
+      const other = yield* storedAs(untouched.item.sku)
+      expect(fieldsOf(other)).toEqual(untouched.item)
+      expect([other.aisleLabel, other.revision]).toEqual([O.none(), 1])
+    })
+  )
+
+  it.effect(
+    "an item edited after a press that failed keeps the edit when the next press writes it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | S.SchemaError | StorageUnavailable,
+      ImportStore | ItemRowStore | SecureRandom.SecureRandom
+    > {
+      const imports = yield* ImportStore
+      const { cutOff, item, staged } = yield* creating("TWC-0010")
+      // The model took the first press and its write here failed: a line says so, and the import stays open.
+      const line = yield* audit(failedAction.Confirm)
+      const said = yield* imports.failed(
+        FailedWrite.cases.Confirm.make({
+          draft: cutOff.importId,
+          confirms: [cutOff.confirm],
+          line: Activity.make(Struct.assign(line, { id: ActivityId.make(cutOff.confirm) }))
+        })
+      )
+      expect(said).toBe(true)
+      const edited = yield* editedInTheModel({ cutOff, item })
+      // The next press comes after the edit, with a later time of its own.
+      yield* TestClock.adjust("2 minutes")
+      yield* confirm({
+        draft: cutOff.importId,
+        rows: staged.plan.rows,
+        itemIds: [ItemId.make("40000000-0000-4000-8000-000000000010")]
+      })
+      const kept = yield* storedAs(item.sku)
+      expect(fieldsOf(kept)).toEqual(edited)
+      expect([kept.aisleLabel, kept.revision]).toEqual([O.some("A-12"), 2])
+    })
+  )
+
+  it.effect(
+    "a confirm finished more than a minute after the press says so, and one finished in time does not",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | SqlError.SqlError | StorageUnavailable,
+      ImportStore | SuggestionStore | SqlClient.SqlClient | SecureRandom.SecureRandom
+    > {
+      const late = yield* creating("TWC-0008")
+      yield* TestClock.adjust("30 seconds")
+      const inTime = yield* creating("TWC-0009")
+      yield* TestClock.adjust("31 seconds")
+      yield* finishCutOffConfirm(inTime)
+      yield* finishCutOffConfirm(late)
+      const said = yield* saidLate(late.cutOff)
+      const unsaid = yield* saidLate(inTime.cutOff)
+      expect(said).toEqual({
+        events: [true],
+        lines: [
+          {
+            actorName: editor.name,
+            fact: '{"_tag":"FinishedImport","created":1,"updated":0,"fileName":"fixture.csv"}'
+          }
+        ]
+      })
+      expect(unsaid).toEqual({ events: [false], lines: [] })
     })
   )
 })
