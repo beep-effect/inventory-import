@@ -65,11 +65,18 @@ const clearedByOtherContexts = [
   "knowledgeRow",
   "member",
   "organizationDeparture",
-  "organizationRecord",
   "organizationRole",
   "organizationWriter",
   "team"
 ]
+
+/**
+ * No context clears this one. Its rows stay on purpose, so that a late delivery cannot reopen the record of an
+ * organization that was erased.
+ */
+const keptOnPurpose = ["organizationRecord"]
+
+const outsideCatalog = A.appendAll(clearedByOtherContexts, keptOnPurpose)
 
 layer(databaseServices, { timeout: "60 seconds" })("catalog rows of an organization that leaves", (it) => {
   it.effect(
@@ -90,7 +97,7 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog rows of an organizat
       })(undefined)
       const catalog = A.difference(
         A.map(owned, (table) => table.name),
-        clearedByOtherContexts
+        outsideCatalog
       )
       const rowsOf = SqlSchema.findAll({
         Request: S.String,
@@ -111,7 +118,7 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog rows of an organizat
           `${name}: add a row to catalogFixtures and a delete to catalogDeparture, or name the context that clears it.`
         ).toEqual([prairie, north])
       }
-      const elsewhere = yield* read(clearedByOtherContexts)
+      const elsewhere = yield* read(outsideCatalog)
 
       const departure = yield* catalogDeparture
       yield* d1.batch(A.map(departure, (statement) => statement(prairie)))
@@ -120,7 +127,7 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog rows of an organizat
       expect(after).toEqual(
         A.map(before, ({ name, rows }) => ({ name, rows: A.filter(rows, (row) => row.organizationId === north) }))
       )
-      const others = yield* read(clearedByOtherContexts)
+      const others = yield* read(outsideCatalog)
       expect(others).toEqual(elsewhere)
     })
   )
