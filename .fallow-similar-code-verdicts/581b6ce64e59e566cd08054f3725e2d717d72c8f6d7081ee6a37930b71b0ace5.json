@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:581b6ce64e59e566cd08054f3725e2d717d72c8f6d7081ee6a37930b71b0ace5",
+  "review_key": "similar-code:review:v1:43ebe1dfb7f9f5a54bc8cdcf19c1df3d5a7fbe37c63381a9fe282b0a21220775",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openAtPress is the condition that the import is still open at the revision the confirm was made on, which the confirm's own row is written under. thisConfirm asks that the row is there too, and calls openAtPress for the rest: the statements after the row need both, and the row itself can only need the first."
+}

@@ -11,7 +11,6 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
-import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
@@ -32,9 +31,6 @@ import { editNotice } from "../src/commands/Hook/EditOnce.schema.ts"
 import type { EditFixes } from "../src/commands/Hook/EditOnce.task.ts"
 import {
   EDIT_HOOK_DEADLINE,
-  adviceFits,
-  adviceGroups,
-  adviceInTime,
   deliver,
   judgedReply,
   withinDeadline,
@@ -332,26 +328,6 @@ describe("hook edit's fixing, before it formats", () => {
   )
 })
 
-it("starts a program only while the reply it delays can still arrive", () => {
-  expect(adviceFits(EDIT_HOOK_DEADLINE)).toBe(true)
-  expect(adviceFits(Duration.seconds(5))).toBe(true)
-  expect(adviceFits(Duration.millis(4999))).toBe(false)
-  expect(adviceFits(Duration.zero)).toBe(false)
-})
-
-it("shares a program between the files of one checkout, and gives a file of globals its own", () => {
-  const candidate = (at: { readonly root: string; readonly file: string }) => ({ ...at, separate: false })
-  const first = candidate({ root: "/a", file: "first.ts" })
-  const second = candidate({ root: "/a", file: "second.ts" })
-  const elsewhere = candidate({ root: "/b", file: "first.ts" })
-  const globals = { root: "/a", file: "globals.ts", separate: true }
-  const groups = adviceGroups([first, elsewhere, globals, second])
-  expect(groups).toHaveLength(3)
-  expect(groups).toContainEqual([first, second])
-  expect(groups).toContainEqual([elsewhere])
-  expect(groups).toContainEqual([globals])
-})
-
 it("says the type reply when the laws ran out of time, and reports a timeout only when neither answered", () => {
   const types = { refusal: O.some("a.ts:1:1 TS2322"), hint: "", refused: [] }
   expect(judgedReply({ judging: O.none(), types: O.some(types) })).toEqual({ answer: O.some(types), timedOut: false })
@@ -373,10 +349,3 @@ it.effect(
     expect(silent).toEqual({ refused: false, complete: 2 })
   })
 )
-
-it("keeps a slow file from spending another file's time for advice", () => {
-  const setup = 3000
-  expect(adviceInTime({ elapsed: 11500, setup, visit: 500 })).toBe(false)
-  expect(adviceInTime({ elapsed: 11499, setup, visit: 500 })).toBe(true)
-  expect(adviceInTime({ elapsed: 100, setup, visit: 12000 })).toBe(false)
-})

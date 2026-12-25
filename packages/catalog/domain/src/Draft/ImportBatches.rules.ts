@@ -52,23 +52,6 @@ export const alreadyThere = englishFailure(ReviewFailure.cases.AlreadyStoredAtWr
 export const formerMember = "A former member"
 
 /**
- * The reason of a row whose replace was refused because the stored item changed after the confirm.
- *
- * **Example** (Naming an item changed after confirmation)
- *
- * ```ts
- * import { changedAfterConfirm } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
- *
- * changedAfterConfirm("HB-8")
- * // => "HB-8 changed after you confirmed"
- * ```
- *
- * @category formatting
- */
-export const changedAfterConfirm = (sku: string): string =>
-  englishFailure(ReviewFailure.cases.ChangedAfterConfirm.make({ sku }))
-
-/**
  * What one row of a plan came to, its reason and who left it out.
  *
  * @category models

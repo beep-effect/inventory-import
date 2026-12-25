@@ -23,7 +23,7 @@ import { isTransient } from "@inventory/client/SayError.rules"
 
 import { removedHere } from "../Draft/Draft.runtime.ts"
 import { importPageViewOf, importTableOf, importViewOf, removalOf } from "./ImportView.atoms.ts"
-import { importMatching } from "./Imports.atoms.ts"
+import { followStatus } from "./Imports.atoms.ts"
 
 /**
  * What the page follows while the address names no import: nothing.
@@ -38,30 +38,26 @@ export const nothingToFollow = Atom.readable((): void => undefined)
  *
  * @category constructors
  */
-export const followRemovalOf = perKey((id: ImportId) =>
-  Atom.setIdleTTL(
-    Atom.readable((get) => {
-      const registry = get.registry
-      // Only an actual removal may displace the HTTP view. A refused watch can also mean the person left
-      // the organization, or the model has no record of an older import.
-      get.subscribe(
-        importMatching.shown(id),
-        (status) => {
-          if (!AsyncResult.isSuccess(status) || !State.guards.Removed(status.value.state)) return
-          const actor = registry.get(member)
-          if (O.isNone(actor) || actor.value.organizationId !== status.value.state.organizationId) return
-          registry.set(
-            removalOf(id),
-            O.some(
-              ImportNotFound.make({
-                detail: ReviewFailure.cases.MissingImport.make({}),
-                organizationId: actor.value.organizationId
-              })
-            )
-          )
-        },
-        { immediate: true }
+export const followRemovalOf = perKey(
+  followStatus({
+    // Only an actual removal may displace the HTTP view. A refused watch can also mean the person left
+    // the organization, or the model has no record of an older import.
+    seen: ({ registry, id, state }) => {
+      if (!State.guards.Removed(state)) return
+      const actor = registry.get(member)
+      if (O.isNone(actor) || actor.value.organizationId !== state.organizationId) return
+      registry.set(
+        removalOf(id),
+        O.some(
+          ImportNotFound.make({
+            detail: ReviewFailure.cases.MissingImport.make({}),
+            organizationId: actor.value.organizationId
+          })
+        )
       )
+    },
+    alongside: ({ get, id }) => {
+      const registry = get.registry
       get.subscribe(
         importPageViewOf(id),
         (result) => {
@@ -71,9 +67,8 @@ export const followRemovalOf = perKey((id: ImportId) =>
         },
         { immediate: true }
       )
-    }),
-    0
-  )
+    }
+  })
 )
 
 /**

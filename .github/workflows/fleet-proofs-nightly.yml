@@ -24,11 +24,11 @@ on:
 permissions:
   contents: read
 
-# git gives up on a connection that sends nothing for 30 seconds, and actions/checkout then tries again, twice at most.
-# Three checkouts of 25 December stood still for five to eight minutes.
+# git gives up on a connection slower than a million bytes a second for 45 seconds, and actions/checkout then tries
+# again, twice at most.
 env:
-  GIT_HTTP_LOW_SPEED_LIMIT: "1"
-  GIT_HTTP_LOW_SPEED_TIME: "30"
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000000"
+  GIT_HTTP_LOW_SPEED_TIME: "45"
 
 jobs:
   # More walks over the whole model, in two halves with a runner each, as the search runs on one core. The first

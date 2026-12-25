@@ -19,6 +19,7 @@ import { vi } from "vitest"
 import ModelWorker, { ModelWorkerEnv, modelWorkerEnv } from "@inventory/model-app/Worker"
 
 import { confirmPlanSweepCron } from "../src/ConfirmPlanSweep.host.ts"
+import { cutOffConfirmCron } from "../src/CutOffConfirms.host.ts"
 import { closeDaysOnCron, dayCloseCron } from "../src/DayClose.host.ts"
 import { itemSeedCron } from "../src/ItemSeed.host.ts"
 
@@ -42,7 +43,7 @@ describe("the model Worker's deployment", () => {
 
   for (const flag of ["true", "false"])
     it.effect(
-      `keeps its private address, hourly sweep and daily closing with Secure cookies set to ${flag}`,
+      `keeps its private address, hourly sweep, daily closing and minutely finishing of confirms with Secure cookies set to ${flag}`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void> {
         const database = "test-database"
         const secret = Redacted.make("test-signing-secret")
@@ -80,6 +81,7 @@ describe("the model Worker's deployment", () => {
         const attached = A.map(bindings, (binding) => binding.data)
         expect(attached).toContainEqual({ crons: [confirmPlanSweepCron] })
         expect(attached).toContainEqual({ crons: [dayCloseCron] })
+        expect(attached).toContainEqual({ crons: [cutOffConfirmCron] })
         // The handler the deployed Worker answers Cloudflare's fires with. It picks the program by the expression that
         // fired and hands it back to run, so asking it runs nothing.
         const exported: unknown = worker.Props.exports

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2a7fd41e0ab4496b1417dd24fc9e38367ec29cee84b12fe83b20eee5841008d7",
+  "review_key": "similar-code:review:v1:26c707ca18a2554cd01afcc706f614dde7c46acb8eaed2c866ca020b49f86278",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openAtPress lets a confirm write only while the draft is open at the one revision the person pressed on. removable lets an import be deleted while its draft is open at any revision and no item, and no replace that was not taken back, still points at it. Sharing the open-draft part would leave each caller to say whether the revision counts, and a wrong answer writes a stale confirm or refuses a removal."
+}

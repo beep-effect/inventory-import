@@ -26,6 +26,7 @@
     "./PurchasingSample": "./src/PurchasingSample.adapter.ts",
     "./ItemsBeforeTheModelD1": "./src/ItemsBeforeTheModel.adapter.ts",
     "./ItemOriginsD1": "./src/ItemOrigins.adapter.ts",
+    "./CutOffConfirmsD1": "./src/CutOffConfirms.adapter.ts",
     "./ItemRowStoreD1": "./src/ItemRowStore.adapter.ts",
     "./ImportBatchStoreD1": "./src/ImportBatchStore.adapter.ts",
     "./TakeBackPreviewStoreD1": "./src/TakeBackPreviewStore.adapter.ts",

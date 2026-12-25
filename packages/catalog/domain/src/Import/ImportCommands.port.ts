@@ -21,6 +21,7 @@ import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ConfirmStillSaving } from "../Confirm/ConfirmStillSaving.rejection.ts"
+import type { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
 import type { SeededTakeBack } from "../Item/values/SeededTakeBack.value.ts"
 import { $I } from "../internal/identity.ts"
 import type { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, StillBeingTakenBack } from "./Import.rejection.ts"
@@ -145,6 +146,15 @@ export interface ImportCommandsShape {
    * nothing and fails no request.
    */
   readonly heldTakenBack: (input: { readonly importId: ImportId }) => Effect.Effect<TakeBackHeld>
+  /**
+   * Where the model holds the confirm of an import today's tables still show open (`ConfirmHeld`): `CutOff`, with the
+   * plan it took, once it wrote its own record of the confirm; `Writing` before that. The model is asked only while a
+   * press of the import is settled neither way. A model that cannot be read is logged and answers `NotHeld`.
+   */
+  readonly heldConfirm: (input: {
+    readonly importId: ImportId
+    readonly organizationId: OrganizationId
+  }) => Effect.Effect<ConfirmHeld, StorageUnavailable>
   /**
    * Sends `ReopenImport` naming the import's last change as the model holds it, under `commandId`.
    * `DraftRows` opens the draft and records the Activity line together. An already open import waits up to

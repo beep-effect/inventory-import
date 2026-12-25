@@ -1,6 +1,7 @@
 /**
  * The confirm: a part of `ImportStore.adapter.ts`. The one thing not to break: it is the only statement that adds to
- * `item`, one atomic batch whose every statement checks that this confirm's own row was written.
+ * `item`, one atomic batch whose every statement checks that this write is the one confirming the import: its press's
+ * row is there and the import is still open at the revision the press was made on. The last statement closes the import.
  *
  * @packageDocumentation
  */
@@ -21,6 +22,7 @@ import type { D1Error } from "@beep/d1/D1Error"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
 import { Drizzle } from "@beep/d1/Drizzle"
 import * as Span from "@beep/observability/Span"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { activity } from "@inventory/access-host/Activity.table"
 import { CatalogStamp } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
@@ -41,8 +43,10 @@ import { importDraft } from "../ImportDraft.table.ts"
 import { importOutcome } from "../ImportOutcome.table.ts"
 import { importReplaced } from "../ImportReplaced.table.ts"
 import { item } from "../Item.table.ts"
+import { itemRow } from "../ItemRow.table.ts"
 import { activityColumns } from "./auditLine.ts"
 import { plannedChanges } from "./changeInsert.ts"
+import { $I } from "./identity.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import type { ImportLists } from "./importLists.ts"
 import { guardOf, itemsAsRead } from "./importLists.ts"
@@ -69,14 +73,51 @@ const itemValues = {
   vendors: "vendors"
 } as const
 
-// This confirm's own row is stored: every statement after it checks it.
-const thisConfirm = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly batch: string }): SQL =>
+// The item's values an edit can change that the model's row holds under the column's own name.
+const editedValues = {
+  name: "name",
+  description: "description",
+  category: "category",
+  uom: "uom",
+  unitCost: "unitCost",
+  quantityOnHand: "quantityOnHand",
+  reorderPoint: "reorderPoint",
+  lotTracked: "lotTracked",
+  firstReceivedOn: "firstReceivedOn"
+} as const
+
+type Pressed = { readonly db: DrizzleBuilders; readonly org: string; readonly id: string; readonly expected: number }
+// The import is still open at the revision the confirm was made on.
+const openAtPress = (input: Pressed): SQL =>
   exists(
+    input.db
+      .select({ one: sql`1` })
+      .from(importDraft)
+      .where(
+        and(
+          eq(importDraft.organizationId, input.org),
+          eq(importDraft.id, input.id),
+          eq(importDraft.status, sql`'Open'`),
+          eq(importDraft.revision, input.expected)
+        )
+      )
+  )
+// The two lines a confirm can write, each named by its fact.
+const ImportedTag = LiteralKit(["Imported", "FinishedImport"]).pipe(
+  $I.annotate("ImportedTag", {
+    description: "The fact of a confirm's Activity line: its own, or that of one finished late"
+  })
+)
+// This write is the one confirming the import: every statement after the confirm's own row checks it. The row alone
+// does not say so, as one press can have two writers (its own request, and whoever finishes it after a cut-off): the
+// one that wrote first closed the import and moved its revision on, so the other finds the row and not the revision.
+const thisConfirm = (input: Pressed & { readonly batch: string }): SQL =>
+  sql`(${exists(
     input.db
       .select({ one: sql`1` })
       .from(importBatch)
       .where(and(eq(importBatch.organizationId, input.org), eq(importBatch.id, input.batch)))
-  )
+  )} AND ${openAtPress(input)})`
 // The revision the draft is at, as a value inside a statement.
 const draftRevision = (input: { readonly db: DrizzleBuilders; readonly org: string; readonly id: string }): SQL =>
   sql`${input.db
@@ -133,17 +174,18 @@ export const confirmOf = Effect.fnUntraced(function* (
 
   // -- The confirm ---------------------------------------------------------------------------------------
 
-  // The confirm's own row is written first, and only while the import is open at the revision the confirm was
-  // made on; the import is closed after any unsaved decision changes are applied. Every statement after them checks that this confirm's row exists, so a
-  // second confirm (a double click, a retry, another tab) finds the import closed, and a confirm made on a draft
-  // somebody has changed since finds another revision, and a confirm whose judgement read stored items that changed
-  // since finds them otherwise: each writes no row of its own, and so nothing at all.
+  // The confirm's own row is written first, and only while the import is open at the revision the confirm was made on
+  // and the stored items its judgement read are as they were. Every statement after it asks for that row and for the
+  // import still open at that revision, and the last one closes the import and moves its revision on. So a second
+  // confirm (a double click, a retry, another tab), one made on a draft somebody has changed since, and a second write
+  // of the same press, which finds the first one's row but the import closed, or reopened at a later revision, each
+  // write nothing at all.
   const insertBatch = yield* Drizzle.statement({
     Request: S.Struct({
       ...CommitScope.fields,
-      stamp: CatalogStamp,
-      expected: S.Int,
       operator: DisplayName.pipe(S.OptionFromNullOr),
+      locale: S.OptionFromNullOr(CatalogStamp.fields.locale),
+      catalogHash: S.OptionFromNullOr(CatalogStamp.fields.catalogHash),
       ...ItemsGuard.fields
     }),
     Result: Ids,
@@ -160,25 +202,13 @@ export const confirmOf = Effect.fnUntraced(function* (
               confirmedByName: sql`${r.name}`.as("confirmedByName"),
               confirmedOperator: sql`${r.operator}`.as("confirmedOperator"),
               confirmedAt: sql`${r.at}`.as("confirmedAt"),
-              locale: sql`${r.stamp.locale}`.as("locale"),
-              catalogHash: sql`${r.stamp.catalogHash}`.as("catalogHash")
+              locale: sql`${r.locale}`.as("locale"),
+              catalogHash: sql`${r.catalogHash}`.as("catalogHash")
             })
             .from(sql`(SELECT 1)`)
             .where(
               and(
-                exists(
-                  db
-                    .select({ one: sql`1` })
-                    .from(importDraft)
-                    .where(
-                      and(
-                        eq(importDraft.organizationId, r.org),
-                        eq(importDraft.id, r.id),
-                        eq(importDraft.status, sql`'Open'`),
-                        eq(importDraft.revision, r.expected)
-                      )
-                    )
-                ),
+                openAtPress({ db, org: r.org, id: r.id, expected: r.expected }),
                 itemsAsRead({ db, org: r.org, id: r.id, guard: r })
               )
             )
@@ -205,14 +235,13 @@ export const confirmOf = Effect.fnUntraced(function* (
           and(
             eq(importDraft.organizationId, r.org),
             eq(importDraft.id, r.id),
-            eq(importDraft.status, sql`'Open'`),
-            thisConfirm({ db, org: r.org, batch: r.batch })
+            thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected })
           )
         )
         .returning({ id: importDraft.id })
   })
   // The confirming person's own decisions not saved yet, under their name, in the confirm's own write: after the
-  // confirm's row, so only the confirm that won writes them, and before the close.
+  // confirm's row, so only the confirm that won writes them.
   const saveAtConfirm = yield* Drizzle.statement({
     Request: S.Struct({ ...CommitScope.fields, entries: piece(DecisionEntry) }),
     Result: NoRows,
@@ -236,7 +265,7 @@ export const confirmOf = Effect.fnUntraced(function* (
               lastSavedRevision: sql`${draftRevision({ db, org: r.org, id: r.id })}`.as("lastSavedRevision")
             })
             .from(sql`json_each(${r.entries})`)
-            .where(thisConfirm({ db, org: r.org, batch: r.batch }))
+            .where(thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected }))
         )
         .onConflictDoUpdate({
           target: [importDecision.organizationId, importDecision.importId, importDecision.rowId],
@@ -262,7 +291,7 @@ export const confirmOf = Effect.fnUntraced(function* (
             eq(importDecision.organizationId, r.org),
             eq(importDecision.importId, r.id),
             sql`${importDecision.rowId} IN (SELECT value FROM json_each(${r.rowIds}))`,
-            thisConfirm({ db, org: r.org, batch: r.batch })
+            thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected })
           )
         )
   })
@@ -288,9 +317,50 @@ export const confirmOf = Effect.fnUntraced(function* (
               createdAt: sql`${r.at}`.as("createdAt")
             })
             .from(sql`json_each(${r.items})`)
-            .where(thisConfirm({ db, org: r.org, batch: r.batch }))
+            .where(thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected }))
         )
         .onConflictDoNothing({ target: [item.organizationId, item.skuKey] })
+  })
+  // An item the model created can be edited before this write: the edit then found no item here to write to. So each
+  // item just written whose row in the model is past its first revision takes that row's values and revision, with who
+  // edited it last and when. The edit is looked for since the model created the item, never since this press: a press
+  // that failed here leaves the item in the model, and the next press writes it. SQLite reads a bare column beside
+  // max() from the row that holds the maximum, and CROSS JOIN keeps the order: this press's items, then their rows.
+  const keepEdits = yield* Drizzle.statement({
+    Request: CommitScope,
+    Result: NoRows,
+    build: ({ request: r, db }) =>
+      db
+        .update(item)
+        .set({
+          ...fromJson({ of: "e.fields", keys: editedValues }),
+          isActive: sql`json_extract(e.fields, '$.stocking.kind') = 'Active'`,
+          discontinuedOn: sql`json_extract(e.fields, '$.stocking.on')`,
+          aisleLabel: sql`nullif(e.aisle, '')`,
+          revision: sql`e.revision`,
+          updatedById: sql`e.actorId`,
+          updatedBy: sql`e.actorName`,
+          updatedAt: sql`e.editedAt`
+        })
+        .from(
+          sql`(SELECT found.rowid AS at, made.fields AS fields, made.aisle AS aisle, made.revision AS revision,
+              line.actorId AS actorId, line.actorName AS actorName, max(line.createdAt) AS editedAt
+            FROM ${item} AS found
+            CROSS JOIN ${itemRow} AS made ON made.organizationId = ${r.org} AND made.item = ${r.org} || '/' || found.skuKey
+              AND made.importId = ${r.id} AND made.revision > 1
+            CROSS JOIN ${activity} AS line ON line.organizationId = ${r.org} AND line.action = 'ItemEdited'
+              AND line.createdAt >= made.createdAt AND json_extract(line.fact, '$.sku') = found.skuKey
+            WHERE found.organizationId = ${r.org} AND found.batchId = ${r.batch}
+            GROUP BY found.rowid) AS e`
+        )
+        .where(
+          and(
+            sql`${item}.rowid = e.at`,
+            eq(item.organizationId, r.org),
+            eq(item.batchId, r.batch),
+            thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected })
+          )
+        )
   })
   // Before a replace, in the same batch: the stored item as it is, so a take-back of this confirm can put it back.
   // revisionAfter is the revision the replace below gives it; one copy per item, however many rows name it. CROSS JOIN
@@ -322,7 +392,7 @@ export const confirmOf = Effect.fnUntraced(function* (
               sql`json_each(${r.items}) AS j
                 CROSS JOIN ${item} ON ${item.organizationId} = ${r.org} AND ${item.skuKey} = json_extract(j.value, '$.skuKey')`
             )
-            .where(thisConfirm({ db, org: r.org, batch: r.batch }))
+            .where(thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected }))
         )
         .onConflictDoNothing({ target: [importReplaced.organizationId, importReplaced.batchId, importReplaced.itemId] })
   })
@@ -351,7 +421,7 @@ export const confirmOf = Effect.fnUntraced(function* (
           and(
             sql`${item}.rowid = e.at`,
             eq(item.organizationId, r.org),
-            thisConfirm({ db, org: r.org, batch: r.batch })
+            thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected })
           )
         )
   })
@@ -387,7 +457,7 @@ export const confirmOf = Effect.fnUntraced(function* (
                 ELSE json_extract(value, '$.decidedByName') END`.as("decidedByName")
             })
             .from(sql`json_each(${r.outcomes})`)
-            .where(thisConfirm({ db, org: r.org, batch: r.batch }))
+            .where(thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected }))
         )
         .onConflictDoUpdate({
           target: [importOutcome.organizationId, importOutcome.importId, importOutcome.rowNumber, importOutcome.part],
@@ -439,7 +509,7 @@ export const confirmOf = Effect.fnUntraced(function* (
             .from(sql`json_each(${r.changes})`)
             .where(
               and(
-                thisConfirm({ db, org: r.org, batch: r.batch }),
+                thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected }),
                 or(
                   sql`json_extract(value, '$.status') = 'Update'`,
                   exists(
@@ -496,12 +566,20 @@ export const confirmOf = Effect.fnUntraced(function* (
           already: outcomes("Already"),
           notImported: outcomes("NotImported")
         })
-        .where(and(eq(importBatch.organizationId, r.org), eq(importBatch.id, r.batch)))
+        .where(
+          and(
+            eq(importBatch.organizationId, r.org),
+            eq(importBatch.id, r.batch),
+            thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected })
+          )
+        )
     }
   })
+  // The confirm's own line, and the second one of a confirm finished late: the fact's tag is the stored action.
   const importedLine = yield* Drizzle.statement({
     Request: S.Struct({
       ...CommitScope.fields,
+      tag: ImportedTag,
       activity: S.String,
       fileName: S.String,
       operator: S.String.pipe(S.OptionFromNullOr)
@@ -512,9 +590,9 @@ export const confirmOf = Effect.fnUntraced(function* (
         db
           .select({
             ...activityColumns(r, {
-              action: sql`'Imported'`.as("action"),
+              action: sql`${r.tag}`.as("action"),
               detail: sql`''`.as("detail"),
-              fact: sql`json_object('_tag', 'Imported', 'created', ${importBatch.created}, 'updated', ${importBatch.updated},
+              fact: sql`json_object('_tag', ${r.tag}, 'created', ${importBatch.created}, 'updated', ${importBatch.updated},
               'fileName', ${r.fileName})`.as("fact")
             }),
             pressId: sql`${r.batch}`.as("pressId")
@@ -524,7 +602,7 @@ export const confirmOf = Effect.fnUntraced(function* (
             and(
               eq(importBatch.organizationId, r.org),
               eq(importBatch.id, r.batch),
-              thisConfirm({ db, org: r.org, batch: r.batch })
+              thisConfirm({ db, org: r.org, id: r.id, batch: r.batch, expected: r.expected })
             )
           )
       )
@@ -581,6 +659,7 @@ export const confirmOf = Effect.fnUntraced(function* (
         name: audit.actorName,
         id: write.draft,
         batch: write.confirm,
+        expected: write.expected,
         at: audit.createdAt
       })
       const rows = write.plan.rows
@@ -612,17 +691,17 @@ export const confirmOf = Effect.fnUntraced(function* (
         insertBatch(
           Struct.assign(
             Struct.assign(scope, {
-              stamp: write.stamp,
-              expected: write.expected,
-              operator: audit.operator
+              operator: audit.operator,
+              locale: O.map(write.stamp, (stamp) => stamp.locale),
+              catalogHash: O.map(write.stamp, (stamp) => stamp.catalogHash)
             }),
             guardOf({ write: write.confirm, read: write.read })
           )
         ),
         ...A.map(unsaved, (entries) => saveAtConfirm(Struct.assign(scope, { entries }))),
         ...A.map(cleared, (rowIds) => clearAtConfirm(Struct.assign(scope, { rowIds }))),
-        closeDraft(scope),
         ...A.map(items, (chunk) => insertItems(Struct.assign(scope, { items: chunk }))),
+        ...(A.isReadonlyArrayNonEmpty(ready) ? [keepEdits(scope)] : []),
         ...A.map(replacements, (chunk) => keepReplaced(Struct.assign(scope, { items: chunk }))),
         ...A.map(replacements, (chunk) => replaceItems(Struct.assign(scope, { items: chunk }))),
         ...A.map(outcomes, (chunk) => insertOutcomes(Struct.assign(scope, { outcomes: chunk }))),
@@ -634,6 +713,7 @@ export const confirmOf = Effect.fnUntraced(function* (
           ? [
               importedLine(
                 Struct.assign(scope, {
+                  tag: ImportedTag.Enum.Imported,
                   activity: audit.id,
                   fileName: write.fileName,
                   operator: audit.operator
@@ -641,6 +721,23 @@ export const confirmOf = Effect.fnUntraced(function* (
               )
             ]
           : []),
+        // Finished late: said in a line of its own beside the import's, wherever that one is kept.
+        ...write.finishedLate.pipe(
+          O.toArray,
+          A.map((late) =>
+            importedLine(
+              Struct.assign(scope, {
+                tag: ImportedTag.Enum.FinishedImport,
+                activity: late.id,
+                fileName: write.fileName,
+                operator: late.operator,
+                at: late.createdAt
+              })
+            )
+          )
+        ),
+        // Last: every statement above asks for the import still open.
+        closeDraft(scope),
         dropLists(lists)
       ])
       // Only the confirm's own row and the close answer one, and only when this batch confirmed the import.

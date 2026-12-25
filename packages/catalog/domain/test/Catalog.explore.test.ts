@@ -52,7 +52,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("Catalog, explored", (i
       expect(brokenRules({ report, seed }), said).toEqual([])
       expect(report.walks.count, said).toBe(WALKS)
       // Require every command and a readable search. The edit stories cover the opaque JSON predicates.
-      // As in Verify, the policies that read an aggregate client are left out. The memory-host
+      // As in Verify, the policies the explorer cannot read are left out. The memory-host
       // and stack tests run the confirm's writer; SuggestionPass.api.test.ts and the model's
       // SuggestionPass.story.test.ts run a press through the pass to its outcome, SuggestionDeadline.story.test.ts
       // a pass that never reports, and TellTheChannel.story.test.ts a confirm and a take-back to the notice each
