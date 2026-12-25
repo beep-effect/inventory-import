@@ -624,7 +624,8 @@ export const importsEndpoints = Effect.gen(function* () {
   // One confirm: the import as stored, reviewed, planned and written while its draft is still at the revision that review
   // read (the store checks it in the confirm's own batch, and a draft moved on is the person's to look at:
   // `DraftMoved`). Whether the screen the person pressed on had read the import's last change is the catalog's model's
-  // to judge, from the press (`beforeWrite`). Answers the draft the confirm closed.
+  // to judge, from the press (`beforeWrite`). An import the model has no record of names no press (`ImportView.press` is
+  // none), so nobody judges that for it: the Review screen offers no Confirm there. Answers the draft the confirm closed.
   const confirmChecked = Effect.fn("imports.confirmChecked")(
     function* ({
       actor,

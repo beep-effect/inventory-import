@@ -1059,10 +1059,10 @@ describe("the table assistant, over the twins", () => {
 /** The sentence the gateway hands on when the calls could not be counted, as the usage contract words it. */
 const uncountedWords = "The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
 
-// The handler checks the confirm's revision before it plans the write; a write can still land between that check and
-// the store's write. The store checks the revision again, in the same step as the write: this store lands one at that
-// moment, once (Dana's decision of row 2, the draft one revision on), and then hands Marcus's confirm to the twin.
-describe("a confirm another write overtakes after the handler checked its revision", () => {
+// The handler plans a confirm from the import as it reads it; another write can land between that read and the store's
+// own. The store alone checks the revision the plan was made from, in the same step as the write: this store lands one
+// at that moment, once (Dana's decision of row 2, the draft one revision on), and then hands Marcus's confirm to the twin.
+describe("a confirm another write overtakes after the handler read the import", () => {
   layer(Layer.provideMerge(instrumentedImports, App))("the store's own check", (it) => {
     it.effect(
       "is DraftMoved at the revision the write left, and writes nothing",
