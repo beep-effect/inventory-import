@@ -111,7 +111,7 @@ layer(here)("the reference point's workflow", (it) => {
       expect(caller.jobs.fleet.permissions).toEqual({ contents: "write" })
       expect(callee.on).toEqual({ workflow_call: null })
       expect(callee.permissions).toEqual({ contents: "read" })
-      expect(callee.env).toEqual({ GIT_HTTP_LOW_SPEED_LIMIT: "1", GIT_HTTP_LOW_SPEED_TIME: "30" })
+      expect(callee.env).toEqual({ GIT_HTTP_LOW_SPEED_LIMIT: "1000000", GIT_HTTP_LOW_SPEED_TIME: "45" })
       expect(R.keys(callee.jobs)).toEqual(["move"])
     })
   )

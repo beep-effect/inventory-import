@@ -35,11 +35,14 @@ env:
   GROUP_BASE: ${{ github.event.merge_group.base_sha }}
   QUEUE_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name == 'github-merge-queue[bot]' && 'true' || '' }}
   PUSH_BASE: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
-  # git gives up on a connection that sends nothing for 30 seconds, and actions/checkout then fetches again, twice at
-  # most. It does not try again when the files themselves are late, as under `filter: blob:none`, so those jobs check out
-  # a second time. Three checkouts of 25 December stood still for five to eight minutes.
-  GIT_HTTP_LOW_SPEED_LIMIT: "1"
-  GIT_HTTP_LOW_SPEED_TIME: "30"
+  # git gives up on a connection slower than a million bytes a second for 45 seconds, and actions/checkout then fetches
+  # again, twice at most. That covers the whole download only when there is one: `filter: blob:none` fetches the files in
+  # a second one that is never tried again, so no job uses it. Most jobs that derive the plan again fetch 50 commits
+  # deep, their own and main.
+  # The plan, the laws, the night's report, the preview, the Fallow audit and the similar code review take every commit.
+  # goals/five-minute-jobs/history/2026-12-25-one-download-for-a-checkout.md
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000000"
+  GIT_HTTP_LOW_SPEED_TIME: "45"
 
 jobs:
   # The plan of the run: which partitions of the check it gives a runner, read from the partition table in the
@@ -47,7 +50,7 @@ jobs:
   # requests, merge groups, and merge-queue pushes onto main allocate each partition and task its change reaches, by
   # the profile rule and declared `turbo.json` inputs; `laws-root` runs on every change, documents included; non-queue
   # pushes and nights allocate every partition. Within one job, short partitions are packed onto one runner by weight up
-  # to eight minutes of work, and a partition with a recorded reason to run alone keeps a runner of its own. Each job
+  # to that job's ceiling, and a partition with a recorded reason to run alone keeps a runner of its own. Each job
   # below takes its matrix from this job's outputs and derives the plan again before its work (`ci plan --verify`), so
   # a plan that left out a partition with work fails the run. A job the plan gives no work is skipped, and the required
   # name that waits for it says so.
@@ -326,20 +329,12 @@ jobs:
     # environment before the stack does (packages/infra/src/TurboCache.rules.ts).
     environment: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && vars.TURBO_CACHE_API != '' && 'turbo-cache-write' || null }}
     steps:
-      # The whole history, so the change can be compared with the commit it started from. An old file's text is
-      # fetched when git asks for it.
+      # Enough history for the plan to compare the change with the commit it started from.
       - uses: actions/checkout@v7
-        id: checkout
-        continue-on-error: true
         with:
-          fetch-depth: 0
-          filter: blob:none
-      - name: Check out again when a connection stood still
-        if: steps.checkout.outcome == 'failure'
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          filter: blob:none
+          fetch-depth: 50
+      - name: Fetch main, whose workflow the plan is compared with
+        run: for try in 1 2 3; do git fetch --no-tags --depth=50 origin +refs/heads/main:refs/remotes/origin/main && break; done
       - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
@@ -471,17 +466,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-        id: checkout
-        continue-on-error: true
         with:
-          fetch-depth: 0
-          filter: blob:none
-      - name: Check out again when a connection stood still
-        if: steps.checkout.outcome == 'failure'
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          filter: blob:none
+          fetch-depth: 50
       - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
@@ -530,9 +516,10 @@ jobs:
   # model against the review region (`fold`). Each is a turbo task that names what it reads: the proofs, the search and
   # the mutants rerun when the model's files, its stories or proofs, the mutants, the kernel, the pinned library or a
   # version the lockfile resolves for the package change; the fold reruns on any change to the web package or what it
-  # imports. The fold and the sample of mutants each keep a runner of their own: on one runner, a cold fold beside the
-  # catalog's sample loaded four cores 12 to 14 deep, and on a slow runner two of its properties passed their 600 s
-  # limit. The proofs and the search are packed by weight. Their results are in the shared cache with everything else,
+  # imports. The two sets of the fold, the searches (the access model's, and every other model's) and the other
+  # models' sample of mutants each keep a runner of their own: on one runner, a cold fold beside the catalog's sample
+  # loaded four cores 12 to 14 deep, and on a slow runner two of its properties passed their 600 s limit. The proofs
+  # follow the catalog's sample, once it has ended. Their results are in the shared cache with everything else,
   # written by merge groups (and a push to main the queue did not make) and the workstation, so a pull request that
   # leaves those files alone, or whose commit passed them locally, replays them in seconds. The search is the
   # exception: its hash holds `CI` (under CI it writes no lock), so it replays what a merge group wrote and never a
@@ -556,20 +543,12 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.model) }}
     steps:
-      # The whole history, so the change can be compared with the commit it started from. An old file's text is
-      # fetched when git asks for it.
+      # Enough history for the plan to compare the change with the commit it started from.
       - uses: actions/checkout@v7
-        id: checkout
-        continue-on-error: true
         with:
-          fetch-depth: 0
-          filter: blob:none
-      - name: Check out again when a connection stood still
-        if: steps.checkout.outcome == 'failure'
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          filter: blob:none
+          fetch-depth: 50
+      - name: Fetch main, whose workflow the plan is compared with
+        run: for try in 1 2 3; do git fetch --no-tags --depth=50 origin +refs/heads/main:refs/remotes/origin/main && break; done
       - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
@@ -592,9 +571,10 @@ jobs:
           TOKEN: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}
           MODE: ${{ (github.event_name == 'merge_group' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && 'local:rw,remote:rw' || 'local:rw,remote:r' }}
         run: bun run beep ci shared-cache
-      # The model's checks this runner holds, as the partition table gives them: two tasks at a time and no more, since
-      # the runner has four cores and each proof file starts its own solver. The mutants and the search each have a
-      # partition for the catalog's domain, the longest, and another for the other domains.
+      # The model's checks this runner holds, as the partition table gives them: two tasks at a time, since the
+      # runner has four cores and each proof file starts its own solver. The access model's search has a partition of its
+      # own, and the other three searches start at once. The mutants have a partition for the catalog's domain, the
+      # longest, and another for the other domains.
       # The search of the catalog's model walks everything on every event, a pull request included: its test reads
       # `PROPERTY_RUNS` (packages/catalog/domain/test/Catalog.verify.test.ts) and nothing in this job sets it, so a pull
       # request's search hashes as the merge group's and replays the result the group wrote when the model is unchanged.
@@ -840,20 +820,12 @@ jobs:
     strategy:
       matrix: ${{ fromJSON(needs.plan.outputs.reason) }}
     steps:
-      # The whole history, so the change can be compared with the commit it started from. An old file's text is
-      # fetched when git asks for it.
+      # Enough history for the plan to compare the change with the commit it started from.
       - uses: actions/checkout@v7
-        id: checkout
-        continue-on-error: true
         with:
-          fetch-depth: 0
-          filter: blob:none
-      - name: Check out again when a connection stood still
-        if: steps.checkout.outcome == 'failure'
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          filter: blob:none
+          fetch-depth: 50
+      - name: Fetch main, whose workflow the plan is compared with
+        run: for try in 1 2 3; do git fetch --no-tags --depth=50 origin +refs/heads/main:refs/remotes/origin/main && break; done
       - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
@@ -1192,17 +1164,10 @@ jobs:
       FALLOW_UPDATE_CHECK: "off"
     steps:
       - uses: actions/checkout@v7
-        id: checkout
-        continue-on-error: true
         with:
-          fetch-depth: 0
-          filter: blob:none
-      - name: Check out again when a connection stood still
-        if: steps.checkout.outcome == 'failure'
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          filter: blob:none
+          fetch-depth: 50
+      - name: Fetch main, whose workflow the plan is compared with
+        run: for try in 1 2 3; do git fetch --no-tags --depth=50 origin +refs/heads/main:refs/remotes/origin/main && break; done
       - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions

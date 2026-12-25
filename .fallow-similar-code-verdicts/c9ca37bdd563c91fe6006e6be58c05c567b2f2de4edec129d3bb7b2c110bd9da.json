@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c9ca37bdd563c91fe6006e6be58c05c567b2f2de4edec129d3bb7b2c110bd9da",
+  "review_key": "similar-code:review:v1:891cd3686b93cd404277e543e2c221c90acd41bf6829da845a1ae6dae5243645",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both ask whether a list entry covers a path. listedIn reads a test's record of a package's files, where a trailing slash marks a folder. holds reads the owner list, where a plain entry covers everything under it and a star ends a prefix. The same entry gives different answers, and one is a test in another package."
+}

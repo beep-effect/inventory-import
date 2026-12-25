@@ -10,7 +10,9 @@
 
 import type * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
+import type { MatrixJob } from "./CiPartition.schema.ts"
 import {
   LawSelection,
   PackageSelection,
@@ -124,16 +126,24 @@ const plain = (timeoutMinutes: number) =>
   })
 
 /**
- * The most work, in seconds, that short partitions are packed onto one runner up to.
+ * The most work, in seconds, that short partitions are packed onto one runner up to, for each job.
  *
  * **Details**
  *
  * A job is held to 300 seconds at its 95th percentile, its setup included. A slow runner takes about a minute to set
- * up and half as long again as the median for the work, so work of 160 to 170 seconds is the most that fits.
+ * up and half as long again as the median for the work, so work of 160 to 170 seconds is the most that fits. The laws
+ * keep four cores busy throughout, so a slow runner costs them the most, and theirs is lower. The
+ * model's is just high enough for the catalog's sample of mutants and the proofs, which run one after the other. That
+ * job is the closest to the limit of the model's, so nothing more fits beside it.
  *
  * @category constants
  */
-export const packingCeiling = 170
+export const packingCeilings: { readonly [Job in MatrixJob]: number } = {
+  laws: 140,
+  parts: 170,
+  model: 190,
+  reason: 170
+}
 
 const repoCli = "@beep/repo-cli"
 const catalogDomain = "@inventory/catalog-domain"
@@ -180,7 +190,8 @@ const namedRootLaws = (names: ReadonlyArray<string>) =>
 /**
  * Earlier job names in reporting windows that span a rename or split. `id` names the primary partition whose settings
  * and times artifact the historical job answers to; `ids` names every partition the earlier job's work went to, so
- * relevance and replay treat the job as reached whenever any of them is allocated.
+ * relevance and replay treat the job as reached whenever any of them is allocated. `former` is the id of a partition
+ * that was folded into another: the earlier job kept its times under that id.
  *
  * @category constants
  */
@@ -188,6 +199,7 @@ export const previousPartitionNames: ReadonlyArray<{
   readonly id: Partition["id"]
   readonly ids: A.NonEmptyReadonlyArray<Partition["id"]>
   readonly name: string
+  readonly former?: string
 }> = [
   {
     id: "laws-ledgers",
@@ -248,13 +260,15 @@ export const previousPartitionNames: ReadonlyArray<{
     ids: ["two-reviewers", "journeys-second"],
     name: "Username and import series"
   },
-  { id: "verify", ids: ["verify", "verify-access", "verify-others"], name: "The search of the model" },
+  { id: "verify", ids: ["verify", "verify-access"], name: "The search of the model" },
+  { id: "verify", ids: ["verify"], name: "The search of the catalog's model" },
+  { id: "verify", ids: ["verify"], name: "The search of the other models", former: "verify-others" },
   { id: "mutants", ids: ["mutants", "mutants-catalog"], name: "A sample of the models' mutants" }
 ]
 
 /**
  * Every partition of CI's check, in the order the workflow lists its jobs. Every weight is the partition's forced work
- * in seconds without the runner's setup, comparable with `packingCeiling`; rows not yet measured at their current split
+ * in seconds without the runner's setup, comparable with `packingCeilings`; rows not yet measured at their current split
  * or width are marked as estimates. The exception is the three started jobs (`preview`, `fallow-audit`,
  * `similar-code-review`), which are whole jobs and are never packed. The root laws are cut by the processor time each
  * took in forced merge groups: a weight is the part's forced work alone on four cores, its setup left out, or its
@@ -463,7 +477,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("ledger-laws")]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-ledgers" }),
     reach: profiled("rest"),
-    weight: 100, // From the processor time it takes beside laws-configs.
+    weight: 54, // From the processor time it takes alone on a hosted runner.
     alone: O.none()
   }),
   Partition.make({
@@ -501,7 +515,7 @@ export const partitions: ReadonlyArray<Partition> = [
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-code" }),
     reach: profiled("rest"),
-    weight: 95, // From its processor time in three hosted runs.
+    weight: 70, // From the processor time it takes alone on a hosted runner.
     alone: O.none()
   }),
   Partition.make({
@@ -520,7 +534,7 @@ export const partitions: ReadonlyArray<Partition> = [
     ]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-heavy" }),
     reach: profiled("rest"),
-    weight: 70, // From its processor time in three hosted runs.
+    weight: 101, // From the processor time it takes alone on a hosted runner.
     alone: O.none()
   }),
   Partition.make({
@@ -540,7 +554,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: namedRootLaws([law("configs")]),
     runner: laws({ concurrency: 4, times: "turbo-runs-laws-configs" }),
     reach: profiled("rest"),
-    weight: 59, // From the processor time it takes beside laws-ledgers.
+    weight: 100, // From the processor time it takes alone on a hosted runner.
     alone: O.none()
   }),
   Partition.make({
@@ -740,23 +754,26 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Turbo.make({ tasks: ["prove"], selection: all, slowSet: O.none(), extras: [] }),
     runner: modelPart({ times: "turbo-runs-prove", propertyRuns: "Full" }),
     reach: profiled("prove"),
-    weight: 45, // Measured hosted work. Above 85 it no longer fits beside verify-others and takes a runner more.
+    weight: 45, // Measured hosted work. Above 50 it no longer fits beside mutants-catalog and takes a runner more.
     alone: O.none()
   }),
   Partition.make({
     id: "verify",
-    name: "The search of the catalog's model",
+    name: "The search of the catalog's and the smaller models",
     required: "Proofs",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["verify"],
-      selection: PackageSelection.cases.Named.make({ packages: [catalogDomain] }),
+      selection: PackageSelection.cases.AllBut.make({ packages: [accessDomain], folders: [] }),
       slowSet: O.none(),
       extras: []
     }),
-    runner: modelPart({ times: "turbo-runs-verify", propertyRuns: "Full" }),
+    // All three searches start at once. Two at a time, the longest could wait for a short one and end last.
+    runner: RunnerSettings.make(
+      Struct.assign(modelPart({ times: "turbo-runs-verify", propertyRuns: "Full" }), { concurrency: O.some(3) })
+    ),
     reach: profiled("verify"),
-    weight: 145, // Median hosted time of the search nearly alone on its runner.
-    alone: O.some("it is one search of the model in one test file, which cannot be divided by file")
+    weight: 200, // Median of six forced hosted runs, four of them on the slowest processor.
+    alone: O.some("the catalog's search is one test file, and the smaller models' searches run beside it")
   }),
   Partition.make({
     id: "verify-access",
@@ -770,22 +787,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: modelPart({ times: "turbo-runs-verify-access", propertyRuns: "Full" }),
     reach: profiled("verify"),
-    weight: 150, // Its search, with the long walks beside it in a test file of their own.
-    alone: O.none()
-  }),
-  Partition.make({
-    id: "verify-others",
-    name: "The search of the other models",
-    required: "Proofs",
-    work: PartitionWork.cases.Turbo.make({
-      tasks: ["verify"],
-      selection: PackageSelection.cases.AllBut.make({ packages: [catalogDomain, accessDomain], folders: [] }),
-      slowSet: O.none(),
-      extras: []
-    }),
-    runner: modelPart({ times: "turbo-runs-verify-others", propertyRuns: "Full" }),
-    reach: profiled("verify"),
-    weight: 85, // The usage model's search, the longest of them: the median of six hosted runs.
+    weight: 175, // Median of six forced hosted runs, with the long walks beside the search in a test file of their own.
     alone: O.none()
   }),
   Partition.make({
@@ -835,10 +837,8 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: modelPart({ times: "turbo-runs-mutants-catalog", propertyRuns: "Full", workers: O.some(2) }),
     reach: profiled("fold"),
-    weight: 170, // Estimate until the next census.
-    alone: O.some(
-      "the catalog model's mutants run on their own runner so they do not compete with the other models' samples"
-    )
+    weight: 140, // Median of twelve merge groups. The proofs that share its runner start when it ends.
+    alone: O.none()
   }),
   Partition.make({
     id: "reason",

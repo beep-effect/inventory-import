@@ -36,7 +36,7 @@ export const plannedWorkflows: ReadonlyArray<WorkflowFingerprint> = [
   }),
   WorkflowFingerprint.make({
     file: "fleet-ci.yml",
-    sha256: "b95eded3ca8e8e165ac5d77cb8786182e07321e7126f1b3c5f3870c6fde6282c"
+    sha256: "1421124d1d352de50c932a739979717ac2570342efb18a597c30ebdcae6c9101"
   }),
   WorkflowFingerprint.make({
     file: "fleet-deploy.yml",
@@ -44,19 +44,19 @@ export const plannedWorkflows: ReadonlyArray<WorkflowFingerprint> = [
   }),
   WorkflowFingerprint.make({
     file: "fleet-fallow.yml",
-    sha256: "d8fa21d5184d578e060a5e43ab3de88e73f6f961d46548f9e407337723c2c670"
+    sha256: "8bd6993202f8211616a6df3975101e1a9cbac6e0d745f43c9a26319e2a4df36a"
   }),
   WorkflowFingerprint.make({
     file: "fleet-hold.yml",
-    sha256: "d83e631f8f423f31c844131320d0df251e5ca2d054bdc7d5c31b04820b8cc25b"
+    sha256: "ec0f828cd36ceeef02b662ec39228af2d5abf916378195eefa901b1f009caa64"
   }),
   WorkflowFingerprint.make({
     file: "fleet-proofs-nightly.yml",
-    sha256: "cb925e48121d2d428124fd8bd2c847beeb4386d066dc60cac033918c29341e2e"
+    sha256: "90957b4ad4c4e6990cb756ca7de6a6bf46525af007efcc48d9150bb6faad0114"
   }),
   WorkflowFingerprint.make({
     file: "fleet-reference.yml",
-    sha256: "439d872f97d70a771ca63eaad3a69fa2c09dfa27e7b752fcf640e2252641c84e"
+    sha256: "76acd84a42430037d6dd84659481159e923b81f3e248106070d9d70c7f1cf7e8"
   }),
   WorkflowFingerprint.make({
     file: "hold.yml",
