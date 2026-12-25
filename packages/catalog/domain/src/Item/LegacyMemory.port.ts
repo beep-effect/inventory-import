@@ -11,14 +11,24 @@ import type * as HashSet from "effect/HashSet"
 
 import { $I } from "../internal/identity.ts"
 import type { ItemRowWrite } from "./values/ItemRowWrite.value.ts"
+import type { ItemRowsState } from "./values/ItemRowsState.value.ts"
 
 /**
- * Mirror accepted edits and identify the take-back presses whose original lines survive.
+ * Hand over the model's rows as a batch left them, with the edits it accepted, and identify the take-back presses
+ * whose original lines survive.
+ *
+ * **Details**
+ *
+ * An edit changes the legacy item at once where there is one. The rows are kept for an item the model created and the
+ * legacy catalog does not hold yet: its confirm reads them when it writes the item.
  *
  * @category services
  */
 export interface LegacyMemoryShape {
-  readonly mirror: (edits: ReadonlyArray<ItemRowWrite.Edited>) => Effect.Effect<void>
+  readonly mirror: (batch: {
+    readonly rows: ItemRowsState
+    readonly edits: ReadonlyArray<ItemRowWrite.Edited>
+  }) => Effect.Effect<void>
   readonly originalLines: (organizationId: string) => Effect.Effect<HashSet.HashSet<string>>
 }
 

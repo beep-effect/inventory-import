@@ -239,7 +239,7 @@ export const reviewRefusal = ({
   return namedOrNone(countLabels.ready)(review) > 0
     ? O.none()
     : O.some(
-        `the Review counts no row Ready (Already there ${namedOrNone(countLabels.already)(review)}): this app has imported ${sampleFile.name} before. Launch a fresh Dev stack and run the journey again`
+        `the Review counts no row Ready (Already there ${namedOrNone(countLabels.already)(review)}): this app has imported ${sampleFile.name} before. Run the journey again with --repeatable, or run journey import-series for a fresh database`
       )
 }
 

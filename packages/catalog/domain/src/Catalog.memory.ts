@@ -74,6 +74,7 @@ import { ItemStore } from "./Item/ItemStore.port.ts"
 import { itemKeyOf } from "./Item/ItemText.schema.ts"
 import type { LegacyMemoryShape } from "./Item/LegacyMemory.port.ts"
 import { LegacyMemory } from "./Item/LegacyMemory.port.ts"
+import { ItemRowsState } from "./Item/values/ItemRowsState.value.ts"
 import type { SuggestionStoreShape } from "./Suggestion/SuggestionStore.port.ts"
 import { SuggestionStore } from "./Suggestion/SuggestionStore.port.ts"
 import type { StoreSuggestions } from "./Suggestion/values/StoreSuggestions.value.ts"
@@ -107,7 +108,11 @@ export class CatalogState extends S.Opaque<CatalogState, { readonly brand: uniqu
     downloads: S.Array(
       S.Struct({ id: S.String, organizationId: S.String, actorId: S.String, fact: DownloadFact })
     ).pipe(S.withConstructorDefault(Effect.sync(() => []))),
-    activity: S.Array(Activity).pipe(S.withConstructorDefault(Effect.sync(A.empty<Activity>)))
+    activity: S.Array(Activity).pipe(S.withConstructorDefault(Effect.sync(A.empty<Activity>))),
+    model: ItemRowsState.pipe(
+      S.withConstructorDefault(Effect.sync(() => ItemRowsState.make({}))),
+      S.annotateKey({ description: "The model's item rows, which D1 holds beside these tables; a confirm reads them" })
+    )
   }).pipe($I.annotate("CatalogState", { description: "The records held by the catalog's memory adapters." }))
 ) {}
 export declare namespace CatalogState {
@@ -145,6 +150,7 @@ export declare namespace CatalogState {
       readonly reference: string | null
       readonly createdAt: string
     }>
+    readonly model: ItemRowsState.Encoded
   }
 }
 
@@ -472,9 +478,10 @@ const legacyMemory = Layer.effect(
   LegacyMemory,
   Effect.gen(function* () {
     const ref = yield* CatalogMemoryRef
-    const mirror: LegacyMemoryShape["mirror"] = (edits) =>
+    const mirror: LegacyMemoryShape["mirror"] = ({ edits, rows }) =>
       Ref.update(ref, (state) =>
         Struct.assign(state, {
+          model: rows,
           items: A.map(state.items, (entry) =>
             A.reduce(edits, entry, (current, edit) => {
               if (itemKeyOf({ organizationId: entry.organizationId, sku: entry.item.sku }) !== edit.item) return current

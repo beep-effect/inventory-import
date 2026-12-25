@@ -101,12 +101,12 @@ describe("how import-sample judges the import", () => {
     ])
   })
 
-  it("says to launch a fresh Dev stack when the Review counts nothing Ready", () => {
+  it("names the two ways on when the Review counts nothing Ready", () => {
     expect(
       reviewRefusal({ review: countsOf(["Already there 155", "Cannot import 21", "All 200"]), expected: undefined })
     ).toEqual(
       O.some(
-        "the Review counts no row Ready (Already there 155): this app has imported items_messy.csv before. Launch a fresh Dev stack and run the journey again"
+        "the Review counts no row Ready (Already there 155): this app has imported items_messy.csv before. Run the journey again with --repeatable, or run journey import-series for a fresh database"
       )
     )
     expect(reviewRefusal({ review: seen.review, expected: undefined })).toEqual(O.none())

@@ -16,10 +16,10 @@ import * as Ref from "effect/Ref"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import type { HeldItemsShape } from "./HeldItems.port.ts"
 import { HeldItems } from "./HeldItems.port.ts"
-import type { ItemRowsState } from "./ItemRowStore.memory.ts"
 import { ItemRowsMemory } from "./ItemRowStore.memory.ts"
 import { HeldByImport } from "./values/HeldByImport.value.ts"
 import { ItemInstanceId } from "./values/ItemInstance.value.ts"
+import type { ItemRowsState } from "./values/ItemRowsState.value.ts"
 
 /** The import and organization a read is of. */
 type ImportOf = { readonly organizationId: string; readonly importId: ImportKey }
@@ -40,7 +40,7 @@ export const heldIn: {
    *
    * ```ts
    * import * as DateTime from "effect/DateTime"
-   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/values/ItemRowsState.value"
    * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
@@ -73,7 +73,7 @@ export const heldIn: {
    *
    * ```ts
    * import * as DateTime from "effect/DateTime"
-   * import { ItemRowsState } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
+   * import { ItemRowsState } from "@inventory/catalog-domain/Item/values/ItemRowsState.value"
    * import { writeOnce } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
    * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
    * import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
