@@ -23,6 +23,8 @@
     "./LocalEnrollment": "./src/LocalEnrollment.schema.ts",
     "./Link": "./src/Link.schema.ts",
     "./Outcome": "./src/Outcome.schema.ts",
+    "./Owner": "./src/Owner.schema.ts",
+    "./Placement": "./src/Placement.schema.ts",
     "./PullEvidence": "./src/PullEvidence.schema.ts",
     "./Redactor": "./src/Redactor.ts",
     "./SourceReader": "./src/SourceReader.ts",

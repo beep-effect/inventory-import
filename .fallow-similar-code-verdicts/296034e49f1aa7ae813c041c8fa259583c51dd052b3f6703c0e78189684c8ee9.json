@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:296034e49f1aa7ae813c041c8fa259583c51dd052b3f6703c0e78189684c8ee9",
+  "review_key": "similar-code:review:v1:972dadfcfd7a0577effee9d1b2d9c15a25ae8846ec7576dd87b5d72404187e3e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "holds is the owner list's private rule for a listed folder. isIn is the WrittenPaths test's stand-in for the list that the reader is given as a function, so the test needs no owner list and no export of the rule. They agree on the folders the test names."
+}
