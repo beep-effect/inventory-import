@@ -10,6 +10,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import type * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as CommandLine from "effect/process/CommandLine"
 
 import {
   has,
@@ -24,7 +25,6 @@ import {
   productionTokenName,
   productionZone,
   repositoryStack,
-  shellQuoted,
   signUpName,
   stagingAccountIdName,
   stagingPasswordName,
@@ -298,11 +298,12 @@ export const deployCall: {
 })
 
 /**
- * Render a planned command and its arguments for the operator.
+ * Render a planned command and its arguments for the operator, quoted so that a POSIX shell reads a pasted copy as the
+ * same words.
  *
  * @category formatting
  */
-export const shown = (call: Pick<Call, "command" | "args">) => A.join([call.command, ...call.args], " ")
+export const shown = (call: Pick<Call, "command" | "args">) => CommandLine.display([call.command, ...call.args])
 
 /**
  * The question that names production's account: the one zone of that name that is active, in any account cf sees.
@@ -671,7 +672,7 @@ export const dryRun = (input: {
           `Before step 1, the previews' token (${localEnvFile}) is checked, and the previews' account is asked of cf in no step:`,
           `  op run --env-file ${localEnvFile} -- sh -c 'CLOUDFLARE_API_TOKEN="$${previewTokenName}" CLOUDFLARE_ACCOUNT_ID="$${previewAccountIdName}" cf accounts tokens verify'`,
           `  op run --env-file ${localEnvFile} -- sh -c '… cf accounts tokens get <token id>'`,
-          `  ${shown({ command: subdomainCall.command, args: A.take(subdomainCall.args, 6) })} ${shellQuoted(A.last(subdomainCall.args).pipe(O.getOrElse(() => "")))}   (the account's workers.dev subdomain, which Alchemy's state store needs: a run stops when there is none yet)`,
+          `  ${shown(subdomainCall)}   (the account's workers.dev subdomain, which Alchemy's state store needs: a run stops when there is none yet)`,
           `  and the previews' profile is connected with: op run --env-file ${localEnvFile} -- bunx alchemy profile edit --profile ${options.previewProfile} --add Cloudflare --method stored --set apiToken=env:${previewTokenName} --set accountId=env:${previewAccountIdName}`
         ]
       : []),

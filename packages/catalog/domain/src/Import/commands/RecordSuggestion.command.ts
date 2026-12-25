@@ -71,7 +71,8 @@ const requireEditor = Effect.fnUntraced(function* (actor: Actor): Effect.fn.Retu
  * `maxRole` is viewer, in one condition, then `ImportNotFound` for an import never staged or another organization's,
  * then `NotOpen`, then `SuggestionsStillRunning` while a pass asked for in this opening has not ended. The event names
  * the agent that acted for the person, and no agent when the person acted alone, and carries the person's name and
- * role at the press, the number of the suggestion and the opening it was asked in.
+ * the role they hold themselves at the press, not the agent's lowered one, with the number of the suggestion and the
+ * opening it was asked in.
  *
  * @category combinators
  */
@@ -97,7 +98,7 @@ export const decide = Effect.fn("Import.RecordSuggestion")(function* (
             by: actor.memberId,
             agent: O.some(actor.agent.value.agent),
             byName: O.some(actor.name),
-            role: O.some(actor.role),
+            role: O.some(actor.agent.value.personRole),
             pass,
             opening: s.confirms
           }

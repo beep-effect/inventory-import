@@ -5,7 +5,8 @@
  * decision under its maker, at its change; an act on a group reads as each of its rows with the group's decision laid
  * on, once every commit of its receipt is handled; a match adds the columns at the new matching. Who may read is the
  * query's own check: every member of the import's organization while the member record holds them, and no one else.
- * A projection that has not handled the receipt fails the read `ConsistencyTimeout`. Said plainly: a test of each
+ * Before the projection has handled an act, a read without its receipt answers as before it and a read with it waits;
+ * a projection that never handles the receipt fails the read `ConsistencyTimeout`. Said plainly: a test of each
  * read, not a proof: the query has no rule the prover reads.
  *
  * @packageDocumentation
@@ -90,7 +91,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import type { ImportReview } from "../src/Draft/ImportReview.query.ts"
 import { ReviewProgress } from "../src/Draft/ImportReview.query.ts"
 import { columnsByHeading, skuInA, uomUnit, uomUnitTagsNone } from "./columnTexts.ts"
-import { memoryOnTestClock } from "./memory.ts"
+import { manualMemoryOnTestClock, memoryOnTestClock } from "./memory.ts"
 import { noSession, sessionAs } from "./session.ts"
 
 const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c60")
@@ -228,15 +229,21 @@ type Hosted = {
   readonly remove: (who: Actor) => Effect.Effect<void>
   readonly written: DraftRowsMemoryShape["ref"]
   readonly commits: () => number
+  /** Has every commit not handled yet handled: what a manual host waits for. */
+  readonly drain: Effect.Effect<void>
 }
 
 /**
- * The model on a memory host of its own, its rows written to `drafts`, over a member record the test keeps.
+ * The model on the memory host `memoryOf` makes, its rows written to `drafts`, over a member record the test keeps.
  * `clientsAs` builds a client of each Api whose every call runs through `session`, as a Worker builds one per request.
  */
-const hostedOn = Effect.fnUntraced(function* (
-  drafts: Layer.Layer<DraftStore | DraftRowsMemory>
-): Effect.fn.Return<Hosted, never, Scope.Scope> {
+const hostedOver = Effect.fnUntraced(function* ({
+  drafts,
+  memoryOf
+}: {
+  readonly drafts: Layer.Layer<DraftStore | DraftRowsMemory>
+  readonly memoryOf: typeof memoryOnTestClock
+}): Effect.fn.Return<Hosted, never, Scope.Scope> {
   const removed = yield* Ref.make(HashSet.empty<string>())
   const store = yield* Layer.build(drafts)
   yield* Ref.update(Context.get(store, DraftRowsMemory).ref, (state) =>
@@ -244,7 +251,7 @@ const hostedOn = Effect.fnUntraced(function* (
       compared: HashMap.set(state.compared, importId, compared)
     })
   )
-  const memory = yield* memoryOnTestClock
+  const memory = yield* memoryOf
   const model = yield* Layer.build(
     Catalog.layer(CatalogHandlers).pipe(
       Layer.provide(memory.layer),
@@ -271,9 +278,14 @@ const hostedOn = Effect.fnUntraced(function* (
     clientsAs,
     remove,
     written: Context.get(store, DraftRowsMemory).ref,
-    commits: () => memory.control.commits.length
+    commits: () => memory.control.commits.length,
+    drain: memory.control.drain
   }
 })
+
+/** The model on a memory host of its own, which handles every commit by itself. */
+const hostedOn = (drafts: Layer.Layer<DraftStore | DraftRowsMemory>) =>
+  hostedOver({ drafts, memoryOf: memoryOnTestClock })
 
 /** The draft rows' twin in memory, as every other test of the model gives it. */
 const drafts = DraftStoreMemory.pipe(Layer.provideMerge(DraftRowsMemory.layer))
@@ -742,6 +754,49 @@ describe("ImportReview, who may read it", () => {
       const nobody = yield* clientsAs(noSession)
       const refused = yield* answer(nobody.member.ImportReview({ importId }))
       expect(refused).toEqual({ refused: "NotSignedIn" })
+    }, Effect.scoped)
+  )
+})
+
+describe("ImportReview, before the rows of an act are written", () => {
+  it.effect(
+    "a read without the act's receipt answers as before the act, and one with it waits and answers the act",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      | AlreadyStaged
+      | NotOpen
+      | ConfirmedSince
+      | MatchedSince
+      | GroupedSince
+      | DecidedSince
+      | PutBackSince
+      | NoLongerThere
+      | UndoneSince
+      | QueryError<typeof ImportReview>
+      | CommandIdReused,
+      Scope.Scope
+    > {
+      const host = yield* hostedOver({ drafts, memoryOf: manualMemoryOnTestClock })
+      const { member, server } = yield* host.clientsAs(sessionAs(ana))
+      yield* server.BeginUpload({ uploadId: importId, rows: 3, pieces: 1 }).pipe(Effect.orDie)
+      yield* server
+        .StageImport({ importId, fileName: "items.csv", rows: 3, columns: columnsByHeading })
+        .pipe(Effect.catchTag("NotUploading", Effect.die))
+      yield* host.drain
+      const act = yield* member.DecideRow(typeRowThree)
+      const waiting = yield* member
+        .ImportReview({ importId }, { atLeast: act.commits })
+        .pipe(Effect.forkChild({ startImmediately: true }))
+      const before = yield* member.ImportReview({ importId }, { atLeast: [] })
+      expect([before.decisions, before.place]).toEqual([[], DraftPlace.make({ change: 0, standing: "Open" })])
+      // The read that names the act has answered nothing: it waits for the rows.
+      expect(waiting.pollUnsafe()).toBeUndefined()
+      yield* host.drain
+      const after = yield* Fiber.join(waiting)
+      expect([after.decisions, after.place]).toEqual([
+        [decisionRow({ row: "row-3", flags: { edits: { name: "Hex bolt M8" } }, holds: 1, by: "ana" })],
+        DraftPlace.make({ change: 1, standing: "Open" })
+      ])
     }, Effect.scoped)
   )
 })

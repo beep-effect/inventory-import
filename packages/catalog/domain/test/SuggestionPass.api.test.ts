@@ -4,7 +4,8 @@
  * end on the import, as the member who pressed. A second press while the pass runs is refused and takes no call; the
  * same press sent again under its commandId, during the pass or after it ended, is answered from its first receipt and
  * starts nothing; a day that is used
- * up or a model that fails is answered by the rules. The model and the allowance are the test's own
+ * up or a model that fails is answered by the rules; a pass whose steps are stopped and run again takes its call under
+ * the same key and stores the same suggestions. The model and the allowance are the test's own
  * Layers of `Suggester`, `SuggesterStatus` and `CallAllowance`, so each call is counted and the model answers when the
  * test lets it.
  *
@@ -58,7 +59,10 @@ import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memo
 import { Suggester } from "@inventory/catalog-domain/Suggestion/Suggester.external"
 import { SuggesterStatus } from "@inventory/catalog-domain/Suggestion/SuggesterStatus.external"
 import { DeciderOff, SuggestionStoreOnDrafts } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
+import type { SuggestionStoreShape } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
+import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { PassOutcome, PassOutcomeText } from "@inventory/catalog-domain/Suggestion/values/PassOutcome.value"
+import type { StoreSuggestions } from "@inventory/catalog-domain/Suggestion/values/StoreSuggestions.value"
 import { SuggestAnswer } from "@inventory/catalog-domain/Suggestion/values/SuggestAnswer.value"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { StorageUnavailable, storageInBackground } from "@inventory/kernel/Storage"
@@ -109,6 +113,20 @@ const nothingSuggested: ModelAnswered<SuggestAnswer> = {
   answeredBy: model
 }
 
+/** The model's answer with one suggestion the guard passes: a field with no column, and a heading no field reads. */
+const oneColumn: ModelAnswered<SuggestAnswer> = {
+  value: SuggestAnswer.make({ names: [], categories: [], columns: [{ field: "description", heading: "Remark" }] }),
+  answeredBy: model
+}
+
+/** Stops the step that runs it, the first time only, as a worker stopped in the middle of a step does. */
+const stopsOnce: Effect.Effect<Effect.Effect<void>> = Effect.map(Ref.make(false), (stopped) =>
+  stopped.pipe(
+    Ref.getAndSet(true),
+    Effect.flatMap((before) => (before ? Effect.void : Effect.interrupt))
+  )
+)
+
 type Member = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type Take = Parameters<Context.Service.Shape<typeof CallAllowance>["take"]>[0]
 
@@ -129,11 +147,13 @@ interface Hosted {
 
 /**
  * The model on a memory host with the file held for the import, staged by Ana, and a client of the member Api as her.
- * The allowance answers `allowance` to every take and the model answers `answer` once the gate is opened.
+ * The allowance answers `allowance` to every take and the model answers `answer` once the gate is opened. `store` stands
+ * over the suggestion store, for a test that watches or stops its writes.
  */
 const hosted = Effect.fnUntraced(function* (input: {
   readonly allowance: AllowanceAnswer
   readonly intercept?: (host: ModelHost) => ModelHost
+  readonly store?: (base: SuggestionStoreShape) => SuggestionStoreShape
   readonly answer: Effect.Effect<ModelAnswered<SuggestAnswer>, AiUnavailable>
 }): Effect.fn.Return<Hosted, never, Scope.Scope> {
   const takes = yield* Ref.make<ReadonlyArray<Take>>([])
@@ -176,8 +196,12 @@ const hosted = Effect.fnUntraced(function* (input: {
         )
       )
   })
+  const watched = O.match(O.fromUndefinedOr(input.store), {
+    onNone: () => platform,
+    onSome: (over) => platform.pipe(Layer.updateService(SuggestionStore, (base) => SuggestionStore.of(over(base))))
+  })
   const built = yield* Layer.build(
-    platform.pipe(
+    watched.pipe(
       Layer.provide(memory.layer),
       Layer.provide(Layer.mergeAll(suggester, status, allowance, DeciderOff, ImportNoticesOff)),
       Layer.provide(SuggestionStoreOnDrafts),
@@ -324,6 +348,50 @@ describe("a press of Suggest fixes, through CatalogMemberApi", () => {
         ImportEvent.guards.SuggestionPassEnded
       )
       expect(A.map(ends, (event) => [event.pass, event.by])).toEqual([[1, "ana"]])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "with its work and its write each run twice, takes one call by its key and stores one set of suggestions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const stopAsked = yield* stopsOnce
+      const stopStored = yield* stopsOnce
+      const writes = yield* Ref.make<ReadonlyArray<StoreSuggestions>>([])
+      const host = yield* hosted({
+        allowance: taken,
+        // The work stops after its call is taken, before what it worked out is recorded.
+        answer: Effect.andThen(stopAsked, Effect.succeed(oneColumn)),
+        // The write stops after it landed, before the step is recorded.
+        store: (base) => ({
+          ...base,
+          store: (write) =>
+            Ref.update(writes, A.append(write)).pipe(Effect.andThen(base.store(write)), Effect.tap(stopStored))
+        })
+      })
+      yield* press(host.member)
+      yield* Deferred.succeed(host.gate, undefined)
+      // Each stopped step is run again after a short wait on the test's clock.
+      yield* TestClock.adjust("100 millis").pipe(
+        Effect.andThen(Effect.yieldNow),
+        Effect.andThen(Ref.get(writes)),
+        Effect.repeat({ until: (sent) => sent.length === 2, times: 2000 })
+      )
+      const state = yield* endedAfter({ member: host.member, asked: 1 })
+      const outcome = yield* lastPass(state)
+      // The work ran twice and took its call twice under one key, which the allowance counts once.
+      const takes = yield* Ref.get(host.takes)
+      const keys = A.map(takes, (take) => take.key)
+      expect([keys.length, A.dedupe(keys).length, yield* Ref.get(host.asks)]).toEqual([2, 1, 2])
+      // The write ran twice with the same suggestions and the same audit line, under the same ids.
+      const written = yield* Ref.get(writes)
+      const first = yield* A.head(written).pipe(Effect.fromOption, Effect.orDie)
+      expect(written).toEqual([first, first])
+      // The second run says what the first one stored: one suggestion.
+      const stored = yield* host.stored
+      expect([PassOutcome.guards.Done(outcome) ? outcome.made : "not done", stored]).toEqual([1, 1])
+      const recorded = yield* host.member.ImportStatus.list(importId, { after: 0 }).pipe(Effect.orDie)
+      const events = A.map(recorded.entries, ({ event }) => event)
+      expect(A.countBy(events, ImportEvent.guards.SuggestionPassEnded)).toBe(1)
     }, Effect.scoped)
   )
 

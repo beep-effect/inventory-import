@@ -1665,6 +1665,21 @@
       "seconds": 18.7
     },
     {
+      "key": "suggestion-f-role",
+      "target": "import",
+      "kind": "Field",
+      "file": "src/Import/commands/RecordSuggestion.command.ts",
+      "anchors": ["Effect.fn(\"Import.RecordSuggestion\")", "SuggestionRecorded.Event.make("],
+      "old": "role: O.some(actor.agent.value.personRole)",
+      "new": "role: O.some(actor.role)",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: a suggestion an admin's agent asks for, held at editor, is recorded with the admin's own role"
+      ]
+    },
+    {
       "key": "confirm-f-change",
       "target": "import",
       "kind": "Field",
@@ -6987,6 +7002,18 @@
         "SuggestionDeadline: a pass that reports first is left as it ended when its deadline comes"
       ],
       "seconds": 6.4
+    },
+    {
+      "key": "actor-agent-cap",
+      "target": "Actor",
+      "kind": "Check",
+      "file": "src/Actor/Actor.context.ts",
+      "anchors": ["export const throughAgent"],
+      "old": "role: AgentRun.allows(run, actor.role) ? actor.role : run.maxRole",
+      "new": "role: actor.role",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": ["Review: an editor's agent held at viewer decides no row and matches no column"]
     },
     {
       "key": "suggest-asks-with-no-model",

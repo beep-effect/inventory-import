@@ -421,8 +421,8 @@ export const AViewerChangesNothing: Asked = Effect.fn("Import.AViewerChangesNoth
 
 /**
  * An agent asks for a suggestion only as far as its own cap allows: an agent held at viewer records none, whatever
- * the role of the person it acts for. Only `RecordSuggestion` is sent with an agent today; the cap on the other
- * commands waits for a tool that sends them (decision 50).
+ * the role of the person it acts for. Every other command is held to the cap by its own check of the role, which
+ * `throughAgent` has already lowered in the actor it reads.
  *
  * @category properties
  */
