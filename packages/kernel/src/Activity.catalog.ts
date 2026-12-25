@@ -172,7 +172,8 @@ export const ActivityFact = S.TaggedUnion({
   ItemEdited: { sku: S.String, name: S.String },
   Imported: { fileName: S.String, created: S.Natural, updated: S.Natural },
   TookBack: { fileName: S.String, removed: S.Natural, restored: S.Natural, kept: S.Natural },
-  FinishedTakeBack: { fileName: S.String, removed: S.Natural, restored: S.Natural, kept: S.Natural }
+  FinishedTakeBack: { fileName: S.String, removed: S.Natural, restored: S.Natural, kept: S.Natural },
+  FinishedImport: { fileName: S.String, created: S.Natural, updated: S.Natural }
 }).pipe(
   $I.annotate("ActivityFact", { description: "The recorded details of an action shown in Activity" }),
   withJsonText
@@ -285,6 +286,7 @@ export declare namespace ActivityFact {
         readonly restored: number
         readonly kept: number
       }
+    | { readonly _tag: "FinishedImport"; readonly fileName: string; readonly created: number; readonly updated: number }
 }
 
 /**
@@ -397,7 +399,8 @@ export const activityActionCode = ActivityFact.match({
   ItemEdited: () => "EditedAnItem",
   Imported: () => "ImportedItems",
   TookBack: () => "TookBackAnImport",
-  FinishedTakeBack: () => "FinishedACutOffTakeBack"
+  FinishedTakeBack: () => "FinishedACutOffTakeBack",
+  FinishedImport: () => "FinishedACutOffImport"
 })
 
 /**
@@ -435,7 +438,8 @@ export const actions = {
     ItemEdited: "Edited an item",
     Imported: "Imported items",
     TookBack: "Took back an import",
-    FinishedTakeBack: "Finished a take-back that was interrupted"
+    FinishedTakeBack: "Finished a take-back that was interrupted",
+    FinishedImport: "Finished an import late"
   },
   es: {
     Matched: modelEntry({
@@ -624,7 +628,9 @@ export const details = {
     ItemEdited: "{$sku} {$name}",
     Imported: ".input {$created :integer useGrouping=never}\n{{Created {$created} items{$updated} from {$fileName}}}",
     TookBack: "{$fileName}: removed {$removed}{$restored}{$kept}",
-    FinishedTakeBack: "{$fileName}: removed {$removed}{$restored}{$kept}"
+    FinishedTakeBack: "{$fileName}: removed {$removed}{$restored}{$kept}",
+    FinishedImport:
+      ".input {$created :integer useGrouping=never}\n{{Created {$created} items{$updated} from {$fileName}}}"
   },
   es: {
     Matched: modelEntry({

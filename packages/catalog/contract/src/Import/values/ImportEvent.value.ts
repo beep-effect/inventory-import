@@ -65,6 +65,7 @@ export declare namespace ConfirmCounts {
  * it kept because they had changed since. Every number is
  * read from what the confirm and the take-back stored. A take-back whose request was cut off between the catalog's
  * model and D1, and that the server finished later, says so (`finishedLate`), so the Result step can tell the person.
+ * So does a confirm the server finished more than a minute after it was pressed.
  *
  * One thing that happened to a confirmed import, for its history.
  *
@@ -76,7 +77,14 @@ export const ImportEvent = S.TaggedUnion({
     batchId: ConfirmId.annotateKey({ description: "The confirm's id: what a take-back names in `confirms`" }),
     by: personName("Who confirmed"),
     at: Instant.pipe(S.annotateKey({ description: "When" })),
-    ...ConfirmCounts.fields
+    ...ConfirmCounts.fields,
+    finishedLate: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.annotateKey({
+        description:
+          "The catalog's model took the confirm, and the server finished it more than a minute after the press; false when it was finished in time"
+      })
+    )
   },
   TakenBack: {
     batchId: ConfirmId.annotateKey({
@@ -146,6 +154,7 @@ export declare namespace ImportEvent {
       readonly batchId: string
       readonly by: string
       readonly at: string
+      readonly finishedLate: boolean
     }
   }
   /**
