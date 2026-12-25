@@ -65,7 +65,9 @@ export class Event extends Domain.Event(
     )
   },
   $I.named("SuggestionRecorded", { description: "A suggestion was recorded; it writes nothing" })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace Event {
   /**

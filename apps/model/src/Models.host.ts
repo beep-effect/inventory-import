@@ -11,7 +11,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
-import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64Url from "effect/encoding/Base64Url"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -31,7 +30,6 @@ import { DemoEntryRefused } from "@inventory/access-domain/Session/DemoInvitatio
 import type { DemoGrant } from "@inventory/access-domain/Session/values/DemoGrant.value"
 import { UsernameReads, Usernames } from "@inventory/access-domain/Username/Username.model"
 import { UsernameServerApi } from "@inventory/access-domain/Username/UsernameServer.api"
-import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
 import { viewReader } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { ViewReader } from "@inventory/catalog-domain/Assistant/ViewReader.port"
@@ -73,7 +71,14 @@ import { KnowledgeHosted } from "./Knowledge.host.ts"
 import type { HostedApis } from "./Model.route.ts"
 import { routeByModel } from "./Model.route.ts"
 import { itemPieceWrites, protectPlatform } from "./OrganizationWrites.host.ts"
-import { AccessAdminSession, AccessSession, CatalogSession, KnowledgeSession, UsageSession } from "./Session.layer.ts"
+import {
+  AccessAdminSession,
+  AccessSession,
+  CatalogSession,
+  KnowledgeSession,
+  UsageSession,
+  agentSession
+} from "./Session.layer.ts"
 import { UsageHosted, usageServed } from "./Usage.host.ts"
 import { $I } from "./internal/identity.ts"
 
@@ -111,23 +116,6 @@ export { accessAdminPath, accessMemberPath, accessServerPath, departurePath, his
  * @category constants
  */
 export const assistantTools = DomainAi.toToolkit(CatalogMemberApi, { expose: itemReads })
-
-// Reuse the member middleware, including expiry and impersonation, before lowering the authenticated actor.
-// No header can select the agent or raise its role.
-const assistantSession = (session: Session["Service"]) =>
-  Session.of((effect, call) =>
-    session(
-      Effect.updateService(effect, CurrentActor, (actor) =>
-        Actor.make(
-          Struct.assign(actor, {
-            role: viewReader.maxRole,
-            agent: O.some(viewReader)
-          })
-        )
-      ),
-      call
-    )
-  )
 
 /** The usage model with the Worker's session in front of it. */
 const usageModel = Layer.merge(UsageSession, UsageHosted)
@@ -268,7 +256,9 @@ export const modelsOn = <A, E, R, E2, R2, E3, R3, E4, R4, E5, R5, E6, R6>(
       )
       const catalog: HostedModelsShape["catalog"] = Context.merge(catalogBuilt, receipts)
       const toolContext = yield* Layer.build(assistantTools.layer).pipe(
-        Effect.provideContext(Context.add(catalog, Session, assistantSession(Context.get(catalog, Session))))
+        Effect.provideContext(
+          Context.add(catalog, Session, agentSession({ session: Context.get(catalog, Session), run: viewReader }))
+        )
       )
       const assistant: HostedModelsShape["assistant"] = yield* Effect.provideContext(
         assistantTools.toolkit,
