@@ -104,7 +104,7 @@ describe("the check runner", () => {
             () => Effect.sync(() => vi.unstubAllEnvs())
           )
           const wrote = (yield* repo.exists(installed)) ? yield* repo.text(installed) : ""
-          expect(wrote).toBe(Str.repeat(installs)("install --frozen-lockfile\n"))
+          expect(wrote).toBe(Str.repeat(installs)("install --frozen-lockfile\nprune --frozen-lockfile\n"))
           const children = yield* Ref.get(watched)
           expect(children).toHaveLength(1)
         })
