@@ -40,7 +40,14 @@ interface Range {
   readonly object: LocalEvidence
 }
 const byOffset = Order.mapInput(Num.Order, (range: Range) => range.from)
-const incomplete = (key: string) =>
+
+/**
+ * The refusal of an erase by fingerprint that cannot read every byte around the object at this key.
+ *
+ * @see {@link fingerprintEdits} for the plan it stops
+ * @category constructors
+ */
+export const incomplete = (key: string) =>
   RebuildStopped.make({
     reason: `A capture range is missing or ambiguous at ${key}. Its boundary could not be scanned. No erase started.`
   })

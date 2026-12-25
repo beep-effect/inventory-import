@@ -3,6 +3,8 @@
  * file opens by itself with any zstd reader. A segment captured before compression is stored as the bytes themselves.
  * The one thing not to break: both open through {@link unpackSegment}, because nothing in the store is ever rewritten.
  *
+ * **Details**
+ *
  * The same text can be stored under two hashes: plain and compressed, or by two versions of the compressor. Whether two
  * segments hold the same text is asked of the opened bytes, never of the stored hash.
  *

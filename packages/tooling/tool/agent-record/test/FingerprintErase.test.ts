@@ -25,10 +25,10 @@ import { Sha256 } from "@beep/agent-record-model/Common"
 import type { Cursor } from "@beep/agent-record-model/Evidence"
 import { EvidenceSender, Manifest, Segment } from "@beep/agent-record-model/Evidence"
 import { RunName } from "@beep/agent-record-model/Ingest"
-import { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
+import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
 
 import type { EraseSnapshot, LocalEvidence } from "../src/EraseSnapshot.task.ts"
-import { fingerprintEdits } from "../src/FingerprintErase.task.ts"
+import { fingerprintEdits, incomplete } from "../src/FingerprintErase.task.ts"
 import { packSegment } from "../src/SegmentBytes.rules.ts"
 
 type Fails = PlatformError.PlatformError | S.SchemaError
@@ -136,10 +136,6 @@ const snapshotOf = Effect.fnUntraced(function* (
     keys: A.map(captured, ({ stored }) => A.map(stored, (object) => object.key))
   }
 })
-const refusal = (key: string) =>
-  RebuildStopped.make({
-    reason: `A capture range is missing or ambiguous at ${key}. Its boundary could not be scanned. No erase started.`
-  })
 
 const services = Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)
 layer(services)("an erase by fingerprint over compressed segments", (it) => {
@@ -206,7 +202,7 @@ layer(services)("an erase by fingerprint over compressed segments", (it) => {
       ])
       const fingerprint = yield* target
       const refused = yield* fingerprintEdits({ snapshot, target: fingerprint }).pipe(Effect.result)
-      assertFailure(refused, refusal(keys[1]?.[0] ?? "missing"))
+      assertFailure(refused, incomplete(keys[1]?.[0] ?? "missing"))
     })
   )
 
@@ -219,7 +215,7 @@ layer(services)("an erase by fingerprint over compressed segments", (it) => {
       ])
       const fingerprint = yield* target
       const refused = yield* fingerprintEdits({ snapshot, target: fingerprint }).pipe(Effect.result)
-      assertFailure(refused, refusal(keys[0]?.[0] ?? "missing"))
+      assertFailure(refused, incomplete(keys[0]?.[0] ?? "missing"))
     })
   )
 })
