@@ -4,10 +4,12 @@
  * @packageDocumentation
  */
 
-import { it } from "@effect/vitest"
+import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Schedule from "effect/Schedule"
+import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
 import { Story } from "@alchemy.run/domain/Story"
@@ -25,6 +27,7 @@ import * as OrganizationFounded from "@inventory/access-domain/Organization/even
 import { Mailer } from "@inventory/access-domain/People/Mailer.external"
 import * as AddMember from "@inventory/access-domain/People/commands/AddMember.command"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { NoticeRecipientsShape } from "@inventory/kernel/NoticeRecipients"
 import { NoticeRecipients, NoticeRecipientsEmpty } from "@inventory/kernel/NoticeRecipients"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -60,10 +63,8 @@ const recipients = Layer.sync(NoticeRecipients, () => {
     )
   return NoticeRecipients.of({ recipientOf })
 })
-const members = Story.make(PeopleNotices, {
-  layer: MailOnAddLive.pipe(Layer.provide(recipients)),
-  stub: [Mailer]
-})
+const mailed = MailOnAddLive.pipe(Layer.provide(recipients))
+const members = Story.make(PeopleNotices, { layer: mailed, stub: [Mailer] })
 const input = { organizationId, memberId, userId, role: "editor" } as const
 const add = AddMember.Command.make({ ...input, by })
 const join = [
@@ -90,14 +91,12 @@ const join = [
   Story.then(MemberAccount.ref(`${organizationId}/${userId}`), AccountClaimed.Event.make({ memberId }))
 ] as const
 
+const asked = Story.call(Mailer.added, { ...added, to: O.getOrThrow(recipient) })
+const unanswered = "the mail service did not answer"
+const broken = Story.die(Mailer.added, Invariant.make({ message: unanswered }))
+
 it.effect("mails the joined account once, even when an admin repeats the addition", () =>
-  members(
-    ...join,
-    Story.call(Mailer.added, { ...added, to: O.getOrThrow(recipient) }),
-    Story.succeed(Mailer.added, accepted),
-    Story.when(add),
-    Story.then(organization)
-  )
+  members(...join, asked, Story.succeed(Mailer.added, accepted), Story.when(add), Story.then(organization))
 )
 it.effect("does not send an addition notice without that account in the organization", () =>
   Story.make(PeopleNotices, {
@@ -111,4 +110,29 @@ it.effect("mails nobody who joined before the policy was served", () =>
     Story.given(organization, JoinCounted.Event.make({ memberId, userId, role: "editor", by })),
     Story.then(organization)
   )
+)
+it.effect("mails under the same key when the event is delivered again after a failed send", () => {
+  // The memory host delivers an event once, so the platform's next delivery is written out here.
+  const deliveredAgain = MailOnAdd.toLayer(MailOnAdd, { retry: Schedule.once }).pipe(Layer.provide(mailed))
+  return Story.make(PeopleNotices, { layer: deliveredAgain, stub: [Mailer] })(
+    ...join,
+    asked,
+    broken,
+    asked,
+    Story.succeed(Mailer.added, accepted),
+    Story.then(organization)
+  )
+})
+it.effect(
+  "asks the mailer once on each delivery and leaves a failed send to the next one",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const failure = yield* members(...join, asked, broken, Story.then(organization)).pipe(
+      // A retry of the policy's own would sleep before it asked again, so the clock runs for as long as the story does.
+      Effect.raceFirst(Effect.forever(TestClock.adjust("1 second"))),
+      Effect.flip,
+      Effect.orDie
+    )
+    expect(failure.reason).toContain(unanswered)
+    expect(failure.events[`Organization/${organizationId}`]).toEqual(["OrganizationFounded", "JoinCounted"])
+  })
 )

@@ -34,7 +34,7 @@ import { DirectoryChangeRefused } from "@inventory/access-contract/People/HeldDi
 import { HeldDirectoryKey } from "@inventory/access-contract/People/values/HeldDirectoryChange.value"
 import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import type { Team } from "@inventory/access-contract/People/values/Team.value"
-import { MembershipLink, MemoryMembership, accessMemory } from "@inventory/access-domain/Access.memory"
+import { AccessMemoryRef, MembershipLink, MemoryMembership } from "@inventory/access-domain/AccessState.memory"
 import type { GroupStoreShape } from "@inventory/access-domain/People/GroupStore.port"
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
 import type { HeldDirectoryChangesShape } from "@inventory/access-domain/People/HeldDirectoryChanges.port"
@@ -44,6 +44,7 @@ import { MemberCommands } from "@inventory/access-domain/People/MemberCommands.p
 import type { PeopleFoundingShape } from "@inventory/access-domain/People/PeopleFounding.port"
 import { PeopleFounding } from "@inventory/access-domain/People/PeopleFounding.port"
 import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
+import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { peopleEndpoints } from "@inventory/access-host/Http"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
@@ -65,8 +66,11 @@ const nobody: MemberCommandsShape["people"] = () => Effect.succeed([])
 const holdsNothing: HeldDirectoryChangesShape["hold"] = () => Effect.void
 const storedFounding = Layer.succeed(PeopleFounding, PeopleFounding.of({ founded }))
 
+/** The access ports the people endpoints and the session identity read, without the rows they start from. */
+const peoplePorts = Layer.mergeAll(MemberDirectory.memory, PeopleStore.memory, GroupStore.memory)
+
 const twins = Layer.mergeAll(
-  accessMemory({ accounts: [danaAccount], memberships: [danaMembership] }),
+  peoplePorts.pipe(Layer.provide(AccessMemoryRef.seeded({ accounts: [danaAccount], memberships: [danaMembership] }))),
   SecureRandom.layerWebCrypto,
   storedFounding
 )
@@ -175,10 +179,14 @@ it.effect(
       link: MembershipLink.cases.Linked.make({ userId: UserId.make("usr_mem_marcus") }),
       joinedAt: O.none()
     })
-    const impersonatedTwins = accessMemory({
-      accounts: [danaAccount, { userId: "usr_mem_sam", name: "Sam Okafor", email: "sam@example.com" }],
-      memberships: [danaAdminMembership, marcusMembership]
-    })
+    const impersonatedTwins = peoplePorts.pipe(
+      Layer.provide(
+        AccessMemoryRef.seeded({
+          accounts: [danaAccount, { userId: "usr_mem_sam", name: "Sam Okafor", email: "sam@example.com" }],
+          memberships: [danaAdminMembership, marcusMembership]
+        })
+      )
+    )
     const impersonatedSession = BetterAuthTest.signedIn(
       AuthSession.make({
         userId: AuthUserId.make(danaAccount.userId),

@@ -2,8 +2,10 @@
 type: Decision
 title: "A machine collects only the sessions of the repositories it has enrolled"
 date: 2026-12-03
-state: answered
+state: superseded
 reversal: "Collect every session on the machine, with its repository as a field."
+superseded_by:
+  - "explorations/agent-metrics/decisions/2026-12-24-every-thread-is-kept-in-its-owners-store"
 ---
 
 Question: which sessions on a machine are collected at all? The harness folders hold every project's sessions, not only this repository's: 2,882 Claude Code project folders on one machine, 59 of them inventory-import (client work and beep-effect are among the rest).

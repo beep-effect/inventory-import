@@ -3,8 +3,8 @@
  * context's domain (the boundaries law): one aggregate with a command, one that dies and one behind a session of its own
  * that can be refused, one view with a middleware and a rejection whose state is the aggregate's own (so the
  * aggregate's `predict` runs on what a screen holds of it), one projection that writes each counter's total into a store
- * of its own, two queries over that store (one that waits for the projection, one that does not), and the Api over
- * them. Nothing in the app is shaped like it; it stands for any model's Api.
+ * of its own, two queries over that store (one that waits for the projection, one that does not), one stream a second
+ * projection writes with each counter's bumps, and the Api over them. Nothing in the app is shaped like it; it stands for any model's Api.
  *
  * @packageDocumentation
  */
@@ -73,7 +73,10 @@ export const CounterIds = {
   refusedBeside: CounterId.make("c-refused-beside"),
   predictedRefused: CounterId.make("c-predicted-refused"),
   behind: CounterId.make("c-behind"),
-  nothing: CounterId.make("c-nothing")
+  nothing: CounterId.make("c-nothing"),
+  followed: CounterId.make("c-followed"),
+  followedAgain: CounterId.make("c-followed-again"),
+  followedSwitched: CounterId.make("c-followed-switched")
 } as const
 
 export class Bumped extends Domain.Event("Bumped", {
@@ -268,10 +271,30 @@ const CounterRowUnwaitedLive = CounterRowUnwaited.toLayer(
   )
 )
 
+/** Every change of a counter, in order: the log a screen follows from the last entry it has. */
+export class CounterLog extends Domain.Stream("CounterLog", { key: Counter, entries: [Bumped] }) {}
+
+/** Writes each change of a counter into its log. */
+export class CounterLogRows extends Domain.Projection("CounterLogRows", {
+  from: [Counter],
+  key: Counter,
+  on: [Bumped],
+  writes: [CounterLog]
+}) {}
+
+const CounterLogRowsLive = CounterLogRows.toLayer(
+  Effect.gen(function* () {
+    const log = yield* CounterLog
+    return (batch) =>
+      Effect.forEach(batch, (input) => log.append(input, input.event), { concurrency: 1, discard: true })
+  })
+)
+
 export class Counting extends Domain.Model("Counting", {
   aggregates: [Counter],
   views: [CounterTotal],
-  projections: [CounterRows],
+  projections: [CounterRows, CounterLogRows],
+  streams: [CounterLog],
   queries: [CounterRow, CounterRowUnwaited]
 }) {}
 
@@ -294,11 +317,9 @@ const digestAtOnce = Layer.effectDiscard(
 
 /** The model hosted on `platform` (the library's memory host, or one made with its control in hand). */
 export const countingOn = (platform: typeof Domain.InMemory) =>
-  Counting.layer(Layer.mergeAll(CounterTotalLive, CounterRowsLive, CounterRowLive, CounterRowUnwaitedLive)).pipe(
-    Layer.provide(counterRowsMemory),
-    Layer.provide(platform),
-    Layer.merge(digestAtOnce)
-  )
+  Counting.layer(
+    Layer.mergeAll(CounterTotalLive, CounterRowsLive, CounterLogRowsLive, CounterRowLive, CounterRowUnwaitedLive)
+  ).pipe(Layer.provide(counterRowsMemory), Layer.provide(platform), Layer.merge(digestAtOnce))
 
 /** The model hosted in memory, as one Layer for every client a test connects. */
 export const CountingHost = countingOn(Domain.InMemory)

@@ -25,7 +25,7 @@ import * as UndoGroup from "@inventory/catalog-domain/Review/commands/UndoGroup.
 import * as UndoRowStep from "@inventory/catalog-domain/Review/commands/UndoRowStep.command"
 import { NotUploading } from "@inventory/catalog-domain/Upload/Upload.rejection"
 import type { Said } from "@inventory/client/SayError.rules"
-import { sayError } from "@inventory/client/SayError.rules"
+import { roleRefusedTitle, sayError } from "@inventory/client/SayError.rules"
 import type { RefusalSentences } from "@inventory/client/SayError.runtime"
 import { installRejectionSentences } from "@inventory/client/SayError.runtime"
 import { Role } from "@inventory/kernel/Role"
@@ -289,7 +289,10 @@ const sentences = (reader: WordsShape): RefusalSentences<Rejection> => {
       title: "Item not found",
       sentence: "This item is not in your organization any more."
     }),
-    NotPermitted: ({ required }) => words(say(text.NotPermitted.make({ role: required }))),
+    NotPermitted: ({ required }) => ({
+      title: roleRefusedTitle(reader),
+      sentence: say(text.NotPermitted.make({ role: required }))
+    }),
     ImportNotFound: ({ reason }) => words(reader.say(reason, reviewFailures)),
     NotUploading: () => words(reader.say(ReviewFailure.cases.MissingUpload.make({}), reviewFailures)),
     NotOpen: () => words(say(text.NotOpen.make({}))),

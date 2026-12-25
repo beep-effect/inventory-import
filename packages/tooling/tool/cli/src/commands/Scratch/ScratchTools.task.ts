@@ -180,6 +180,15 @@ export const bunInstall: Install = installWith(["install"])
 /**
  * Restore the scratchpad's locked dependencies without allowing Bun to rewrite the lockfile.
  *
+ * **Details**
+ *
+ * An install leaves a package the lockfile no longer names where it was, so a checkout used before the change would
+ * hold more than a new one. After an install that succeeded, a prune removes those packages.
+ *
  * @category programs
  */
-export const bunFrozenInstall: Install = installWith(["install", "--frozen-lockfile"])
+export const bunFrozenInstall: Install = Effect.filterOrElse(
+  installWith(["install", "--frozen-lockfile"]),
+  ({ code }) => code !== 0,
+  () => installWith(["prune", "--frozen-lockfile"])
+)

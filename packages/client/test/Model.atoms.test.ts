@@ -5,8 +5,8 @@
  * refuses ends in the view's own refusal; a watch is opened on the page's member's own client, with the member's id in
  * the socket's address, and closed the moment the page leaves that member, so another member starts from nothing and
  * no socket stays open for the one it left; a watch kept for the same member is closed when its five minutes run out
- * or `forgetReads` lets go of every read; and a watch the server closes to judge it again (code 4000) carries on, with
- * nothing on the page failing.
+ * or `forgetReads` lets go of every read; a watch the server closes to judge it again (code 4000) carries on, with
+ * nothing on the page failing; and a log followed from the place a screen kept is sent each later entry once.
  *
  * @packageDocumentation
  */
@@ -24,6 +24,7 @@ import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Queue from "effect/Queue"
+import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -64,7 +65,7 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member, MemberKey } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import type { CounterId } from "./Counting.fixture"
+import type { Bumped, CounterId } from "./Counting.fixture"
 import {
   BelowZero,
   CounterIds,
@@ -124,6 +125,22 @@ const bumpShown = counting.command<BumpInput>()((api, input, sent) => api.Bump(i
   shows: O.none()
 })
 const total = counting.watched((api, counter: CounterId) => api.CounterTotal.watch(counter))
+
+/** Every read of a counter's log a page opened: which counter, and the place it asked to follow from. */
+const logReads = MutableRef.make<ReadonlyArray<{ readonly counter: CounterId; readonly after: number }>>([])
+
+/** A counter's log followed from a place on, its state each entry's total in the order they came. */
+const noTotals: ReadonlyArray<number> = []
+const log = counting.followed({
+  events: dual(3, (api: CountingClient, counter: CounterId, after: number) => {
+    MutableRef.update(logReads, A.append({ counter, after }))
+    return api.CounterLog.events(counter, { after })
+  }),
+  initial: noTotals,
+  fold: dual(2, (totals: ReadonlyArray<number>, entry: { readonly event: Bumped }): ReadonlyArray<number> =>
+    A.append(totals, entry.event.total)
+  )
+})
 
 /** Where the model is served, for a member's socket. */
 interface ServedShape {
@@ -914,6 +931,103 @@ describe("a watched key", () => {
         A.filter(upgrades.current, (address) => !Str.startsWith("/mem_dana?")(address))
       ]).toEqual([true, []])
       looking()
+    }, Effect.scoped)
+  )
+})
+
+describe("a followed log", () => {
+  /** What the log followed from `after` on shows now, if it shows anything. */
+  const followedNow: {
+    (counter: CounterId, after: number): (registry: AtomRegistry.AtomRegistry) => O.Option<unknown>
+    (registry: AtomRegistry.AtomRegistry, counter: CounterId, after: number): O.Option<unknown>
+  } = dual(3, (registry: AtomRegistry.AtomRegistry, counter: CounterId, after: number): O.Option<unknown> =>
+    AsyncResult.value(registry.get(log({ key: counter, after })))
+  )
+
+  /** The places `counter`'s log was asked to be followed from, in the order the reads opened. */
+  const placesAsked = (counter: CounterId): ReadonlyArray<number> =>
+    A.filterMap(logReads.current, (read) => (read.counter === counter ? Result.succeed(read.after) : Result.failVoid))
+
+  /** Adds `by` to the counter from the page and lets the log's entry arrive. */
+  const adds: {
+    (counter: CounterId, by: number): (registry: AtomRegistry.AtomRegistry) => Effect.Effect<void>
+    (registry: AtomRegistry.AtomRegistry, counter: CounterId, by: number): Effect.Effect<void>
+  } = dual(3, (registry: AtomRegistry.AtomRegistry, counter: CounterId, by: number): Effect.Effect<void> =>
+    Effect.andThen(
+      Effect.sync(() => registry.set(bump, { counterId: counter, by })),
+      Effect.andThen(settle, settle)
+    )
+  )
+
+  /** Dana's page, the counter bumped by 1 and by 2, and its log followed from the start. */
+  const followingTwo = Effect.fn("followingTwo")(function* (
+    counter: CounterId
+  ): Effect.fn.Return<
+    Page & { readonly leave: () => void },
+    Effect.Error<ReturnType<typeof hosted>>,
+    Effect.Services<ReturnType<typeof hosted>>
+  > {
+    const host = yield* hosted(noExpiry.pipe(judging))
+    const { registry, signedIn } = yield* page(served(host).layer, memberOf("mem_dana", "org_prairie"), letGoAtOnce)
+    registry.mount(bump)
+    yield* adds(registry, counter, 1)
+    yield* adds(registry, counter, 2)
+    const leave = registry.mount(log({ key: counter, after: 0 }))
+    yield* settle
+    yield* settle
+    expect(followedNow(registry, counter, 0)).toEqual(O.some({ state: [1, 3], live: true, cursor: 2 }))
+    return { registry, signedIn, leave }
+  })
+
+  it.effect(
+    "mounted again with the cursor it had, receives each later entry once and none twice",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const counter = CounterIds.followed
+      const { registry, leave } = yield* followingTwo(counter)
+      leave()
+      forgetReads()
+      // One entry written while nothing follows the log, and one once it is followed again.
+      yield* adds(registry, counter, 3)
+      const back = registry.mount(log({ key: counter, after: 2 }))
+      yield* settle
+      yield* settle
+      expect(followedNow(registry, counter, 2)).toEqual(O.some({ state: [6], live: true, cursor: 3 }))
+      yield* adds(registry, counter, 4)
+      expect(followedNow(registry, counter, 2)).toEqual(O.some({ state: [6, 10], live: true, cursor: 4 }))
+      expect(placesAsked(counter)).toEqual([0, 2])
+      back()
+      forgetReads()
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "refreshed while it is shown, goes on after the last entry it folded",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const counter = CounterIds.followedAgain
+      const { registry, leave } = yield* followingTwo(counter)
+      registry.refresh(log({ key: counter, after: 0 }))
+      yield* settle
+      yield* settle
+      yield* adds(registry, counter, 3)
+      expect(followedNow(registry, counter, 0)).toEqual(O.some({ state: [1, 3, 6], live: true, cursor: 3 }))
+      expect(placesAsked(counter)).toEqual([0, 2])
+      leave()
+      forgetReads()
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "for another member starts from its own place, with nothing of the last one's entries",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const counter = CounterIds.followedSwitched
+      const { registry, signedIn, leave } = yield* followingTwo(counter)
+      registry.set(signedIn, memberOf("mem_sam", "org_prairie"))
+      yield* settle
+      yield* settle
+      expect(followedNow(registry, counter, 0)).toEqual(O.some({ state: [1, 3], live: true, cursor: 2 }))
+      expect(placesAsked(counter)).toEqual([0, 0])
+      leave()
+      forgetReads()
     }, Effect.scoped)
   )
 })

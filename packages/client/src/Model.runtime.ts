@@ -63,8 +63,8 @@ import { watchOne } from "./Model.atoms.ts"
 import { liveReadMayPass } from "./Model.rules.ts"
 import { PredictAt, Sent } from "./Model.schema.ts"
 import { Owed } from "./Owed.schema.ts"
-import type { Frame } from "./ReadFrame.schema.ts"
-import { ReadFrame, readFrameOf } from "./ReadFrame.schema.ts"
+import type { Frame, PlacedFrame } from "./ReadFrame.schema.ts"
+import { ReadFrame, placeOf, readFrameOf } from "./ReadFrame.schema.ts"
 import { Commit, Committed } from "./Receipt.schema.ts"
 import { isTransient } from "./SayError.rules.ts"
 
@@ -110,6 +110,57 @@ export interface Snapshot<S> {
   readonly state: S | null
   readonly cursor: number
   readonly position: { readonly stream: string; readonly seq: number } | null
+}
+
+/**
+ * An entry among a log's frames: the frames `F` that carry an envelope with the entry's place.
+ *
+ * @category models
+ */
+export type EntryOf<F> = Extract<F, { readonly envelope: { readonly seq: number } }> & {
+  readonly envelope: { readonly seq: number }
+}
+
+/**
+ * How a web package follows one log: the `events` of a stream, or of a view, for a key from a place on
+ * (`(api, key, after) => api.ImportActs.events(key, { after })`), and the reducer that folds each entry into what the
+ * screen shows, starting from `initial`.
+ *
+ * @category models
+ */
+export interface FollowedRead<Client, K, F extends PlacedFrame, S, E> {
+  readonly events: {
+    (key: K, after: number): (client: Client) => Stream.Stream<F, E>
+    (client: Client, key: K, after: number): Stream.Stream<F, E>
+  }
+  readonly initial: S
+  readonly fold: {
+    (entry: EntryOf<F>): (state: S) => S
+    (state: S, entry: EntryOf<F>): S
+  }
+}
+
+/**
+ * Where a log is followed from: a key, and the place of the last entry the screen already has (a query's rows are read
+ * with theirs, and `Followed` gives its own), 0 for the whole log.
+ *
+ * @category models
+ */
+export interface FollowedFrom<K> {
+  readonly key: K
+  readonly after: number
+}
+
+/**
+ * What a followed log shows: the entries after the place it was followed from, folded; whether the history has been
+ * sent, so what follows is live; and the place of the last entry taken, which a later `FollowedFrom` goes on after.
+ *
+ * @category models
+ */
+export interface Followed<S> {
+  readonly state: S
+  readonly live: boolean
+  readonly cursor: number
 }
 
 export type Prediction<Ev, Env> = Data.TaggedEnum<{
@@ -353,8 +404,8 @@ export interface Queried<A, E> extends Query<A, E> {
 
 /**
  * The atoms one web package makes against a model's client: the HTTP kit's, its `query` asking a read the model
- * refused for want of a member again as the page's member (`readAsPageMember`), and a model's command, read, watch and
- * predicted view.
+ * refused for want of a member again as the page's member (`readAsPageMember`), and a model's command, read, watch,
+ * followed log and predicted view.
  *
  * @category models
  */
@@ -461,6 +512,17 @@ export interface ModelAtoms<Id, Client> extends ApiAtoms<Id, Client> {
    */
   readonly watched: <K, A, E>(self: (client: Client, key: K) => Stream.Stream<A, E>) => (key: K) => Watched<A, E>
   /**
+   * A log followed from a place on: each entry after it is folded once, history first and then every new one
+   * (`Followed`). Called once per log, at module level; the atom per key and place is then made once, and is one
+   * member's, kept, closed and opened again as `watched` says. Opened again for the same member while the page still
+   * holds it (a refresh, a connection that came back), it goes on after the last entry it folded; for another member,
+   * or once let go, it starts at its place again. A screen that kept the `cursor` follows from there and is sent no
+   * entry it had.
+   */
+  readonly followed: <K, F extends PlacedFrame, S, E>(
+    read: FollowedRead<Client, K, F, S, E>
+  ) => (from: FollowedFrom<K>) => Watched<Followed<S>, E>
+  /**
    * One view followed as `watched` follows it, with each press still on its way shown on top (`Predicting`), and its
    * `events` followed beside it to see each press settled. Called once per view, at module level.
    */
@@ -480,6 +542,9 @@ interface Pending<S> {
   readonly committed: ReadonlyArray<Commit>
   readonly eventSeq: O.Option<number>
 }
+
+/** Whether a log's frame is an entry, not the marker that its history has been sent. */
+const isEntry = <F extends PlacedFrame>(frame: F): frame is EntryOf<F> => "envelope" in frame
 
 /** One key as `Reactivity` files it: as text when it is a string, a number, a bigint or a boolean, else its hash. */
 const hashOfKey = (key: unknown): string | number =>
@@ -741,14 +806,14 @@ export const makeModelAtoms: {
     }
   )
   const watched = <K, A, E>(
-    self: (client: Client, key: K) => Stream.Stream<A, E, AtomRegistry.AtomRegistry>
+    self: (client: Client, key: K, last: () => O.Option<A>) => Stream.Stream<A, E, AtomRegistry.AtomRegistry>
   ): ((key: K) => Watched<A, E>) =>
     perKey((key: K) =>
-      watchOne((who) => {
+      watchOne((who, last) => {
         // Fresh, built for this read: without it the stream keeps the client the page's layer built, at the address
         // every member shares.
         const reading = client.pipe(
-          Effect.map((c) => self(c, key)),
+          Effect.map((c) => self(c, key, last)),
           Stream.unwrap,
           Stream.provide(Layer.fresh(live.liveClient(who)))
         )
@@ -769,6 +834,27 @@ export const makeModelAtoms: {
         )
       })
     )
+  const followed = <K, F extends PlacedFrame, S, E>(
+    read: FollowedRead<Client, K, F, S, E>
+  ): ((from: FollowedFrom<K>) => Watched<Followed<S>, E>) =>
+    watched((c: Client, from: FollowedFrom<K>, last: () => O.Option<Followed<S>>) => {
+      const start = O.match(last(), {
+        onNone: (): Followed<S> => ({ state: read.initial, live: false, cursor: from.after }),
+        // Behind until the entries it missed have been sent.
+        onSome: (before): Followed<S> => ({ ...before, live: false })
+      })
+      return read.events(c, from.key, start.cursor).pipe(
+        Stream.mapAccum(
+          () => start,
+          (now: Followed<S>, frame: F): readonly [Followed<S>, ReadonlyArray<Followed<S>>] => {
+            const next: Followed<S> = isEntry(frame)
+              ? { state: read.fold(now.state, frame), live: now.live, cursor: placeOf(frame) }
+              : { state: now.state, live: true, cursor: placeOf(frame) }
+            return [next, [next]]
+          }
+        )
+      )
+    })
   const predicted = <K, S, Ev, Env, E, E2>(
     view: PredictedRead<Client, K, S, Ev, Env, E, E2>
   ): Predicting<K, S, Ev, Env, E> => {
@@ -996,5 +1082,5 @@ export const makeModelAtoms: {
   >(2, <A, E>(self: (client: Client, get: Atom.AtomContext) => Effect.Effect<A, E>, options: QueryOptions) =>
     api.query((c, get) => readAsPageMember(self(c, get)), options)
   )
-  return { ...api, query, command, sendCommand, queried, watched, predicted }
+  return { ...api, query, command, sendCommand, queried, watched, followed, predicted }
 })

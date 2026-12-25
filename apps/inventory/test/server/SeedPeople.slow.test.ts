@@ -49,11 +49,16 @@ export interface SeedPlatformShape {
 
 class SeedPlatform extends Context.Service<SeedPlatform, SeedPlatformShape>()($I.id("SeedPlatform")) {}
 
+/** Every queued delivery has run: `MemberRows` has written each membership the commands before it recorded. */
+const settled = Effect.gen(function* () {
+  const { idle } = yield* SeedPlatform
+  yield* Effect.yieldNow.pipe(Effect.andThen(idle), Effect.repeat({ until: (done) => done }))
+})
+
 const snapshot = Effect.gen(function* () {
   // A command receipt can precede its detached MemberRows delivery, especially when
   // the very next HTTP request is intercepted. Read only after the platform settles.
-  const { idle } = yield* SeedPlatform
-  yield* Effect.yieldNow.pipe(Effect.andThen(idle), Effect.repeat({ until: (done) => done }))
+  yield* settled
   const members = yield* SqlSchema.findAll({
     Request: S.Void,
     Result: S.Struct({ id: MemberId, organizationId: OrganizationId, userId: UserId, role: Role }),
@@ -155,7 +160,7 @@ const seed = Effect.gen(function* () {
 
 layer(fixture, { timeout: "60 seconds" })("seeding stored memberships", (it) => {
   it.effect(
-    "resumes after founding and a partial roster, then preserves all links and activity on replay",
+    "resumes after founding and a partial roster, preserves all links and activity on replay, then an open session answers a changed role",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       never,
@@ -217,6 +222,23 @@ layer(fixture, { timeout: "60 seconds" })("seeding stored memberships", (it) => 
       expect(A.map(people, (person) => person.memberId)).toEqual(
         expect.arrayContaining(["mem_dana_northline", "mem_elena", "mem_tom"])
       )
+
+      // Marcus's session was open before the change. It is judged on MemberRows, so it answers the new role once the
+      // projection has written it, with no new sign-in.
+      const marcus = browser("10.0.3.7")
+      const marcusSession = yield* marcus.signIn("marcus@example-works.test")
+      expect(marcusSession.status).toBe(200)
+      const opened = yield* marcus.send("/api/v1/identity/session", reading)
+      expect(opened.json).toMatchObject({ status: "Ready", actor: { id: "mem_marcus", role: "editor" } })
+      const changed = yield* dana.send("/api/v1/people/mem_marcus/role", {
+        method: "POST",
+        body: O.some({ role: "viewer" }),
+        extra: {}
+      })
+      expect(changed.status).toBe(200)
+      yield* settled
+      const caughtUp = yield* marcus.send("/api/v1/identity/session", reading)
+      expect(caughtUp.json).toMatchObject({ status: "Ready", actor: { id: "mem_marcus", role: "viewer" } })
     }),
     120_000
   )

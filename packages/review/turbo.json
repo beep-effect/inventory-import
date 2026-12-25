@@ -23,6 +23,8 @@
         "vitest.config.ts",
         "src/**",
         "test/**",
+        "!test/Encoded.types.test.ts",
+        "!test/doc-examples/**",
         "mutants/**",
         "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/vitest.shared.ts"
@@ -39,6 +41,8 @@
         "vitest.config.ts",
         "src/**",
         "test/**",
+        "!test/Encoded.types.test.ts",
+        "!test/doc-examples/**",
         "mutants/**",
         "$TURBO_ROOT$/tsconfig.base.json",
         "$TURBO_ROOT$/vitest.shared.ts"

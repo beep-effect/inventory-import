@@ -30,7 +30,7 @@ The last code revision checked on December 22 was `de9dabfbc5`. Nobody sent mail
   The handler registry and port list are gone. [AccessApis](../../../packages/access/domain/test/AccessApis.api.test.ts)
   builds the complete model layer in memory. Omitting the audit store failed the package type check.
   The [founding decision](../../../explorations/alchemy-domain/decisions/2026-12-16-an-organizations-people-writes-move-to-the-model-at-its-founding.md)
-  keeps a writer for organizations without a founding. [Site memory](../../../packages/access/domain/src/Access.memory.ts)
+  keeps a writer for organizations without a founding. [Site memory](https://github.com/beep-effect/inventory-import/blob/69b1129c4babad9a7a9128faec9a6bec82070c11/packages/access/domain/src/Access.memory.ts)
   still exercises that path, teams and session lookup. Deleting all of its stores would lose that coverage.
 - **access-23 refusal checks built.** [Membership stories](../../../packages/access/domain/test/Members.story.test.ts)
   cover demoting or removing the sole admin, another organization's member and now removing the same member twice.
