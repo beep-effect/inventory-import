@@ -5,7 +5,7 @@
  */
 
 import { describe, it } from "@effect/vitest"
-import { assertFalse, assertNone, assertSome, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
@@ -247,9 +247,12 @@ describe("the list of owners", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const twice = { listed: [...listed.listed, { owner: { kind: "Private" }, folders: ["/home/x/work"] }] }
       const slash = { listed: [{ owner: { kind: "Mine" }, folders: ["/home/x/work/"] }] }
-      assertFalse(yield* read(twice).pipe(Effect.isSuccess))
-      assertFalse(yield* read(slash).pipe(Effect.isSuccess))
-      assertTrue(yield* read({ listed: listed.listed }).pipe(Effect.isSuccess))
+      const readable = yield* Effect.forEach(
+        [twice, slash, { listed: listed.listed }],
+        (one) => read(one).pipe(Effect.isSuccess),
+        { concurrency: 1 }
+      )
+      deepStrictEqual(readable, [false, false, true])
     })
   )
 })

@@ -30,6 +30,19 @@ The weekly command budgets eight minutes from the start of link discovery for re
 most thirty seconds per merge. It counts skipped or timed-out reads as unjudged. Explicit
 `replay-candidates` runs retain the full evaluation.
 
+`agents owners` counts whose each Claude Code thread is, and prints no thread's name. The list it reads,
+`~/.config/agent-record/owners.json`, names clients, so it stays on the machine and out of every repository. Each entry
+is an owner with their `folders`, `remotes`, `servers` and `names`:
+
+- A folder is absolute, and `*` at its end stands for any name that begins so. The longest one that holds a path wins.
+  List a deleted worktree and a repository with no remote here, and the folder a harness keeps a client's transcripts in.
+- A remote is `host/owner/name` in lower case, or `host/owner/*`.
+- A server listed for an owner answers from their files alone. `sharedServers` read mail or files of anyone, and so may a
+  connector known by a number: a thread that asked one, with no client's file, is kept private until it is sorted.
+
+A relative path is read from the folder its line ran in. A file seen only in what a tool answered is no sign, because a
+search names many files that nobody opened.
+
 ## Verify
 
 Run `bun run check` here to type-check the workspace. Run `bun run test` for the local test suite.

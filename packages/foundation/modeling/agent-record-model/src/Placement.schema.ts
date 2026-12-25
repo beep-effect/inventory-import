@@ -31,12 +31,12 @@ import { $I } from "./internal/identity.ts"
  * **Details**
  *
  * A shared server read mail or files whose owner no folder tells. A person typed a client's name. The thread was started
- * by another one that was not found.
+ * by another one that was not found. A file or a line of it could not be read, so what it showed is not known.
  *
  * @see {@link Doubt.Encoded} for the accepted values
  * @category models
  */
-export const Doubt = LiteralKit(["StarterUnknown", "SharedServer", "ClientNamed"]).pipe(
+export const Doubt = LiteralKit(["StarterUnknown", "SharedServer", "ClientNamed", "PartUnread"]).pipe(
   $I.annotate("Doubt", { description: "Why a thread's owner is not certain when no client's file was opened" })
 )
 export type Doubt = typeof Doubt.Type
@@ -47,7 +47,7 @@ export declare namespace Doubt {
    * @see {@link Doubt} for the schema that checks it
    * @category models
    */
-  export type Encoded = typeof Doubt.Encoded
+  export type Encoded = Doubt
 }
 
 const Home = LiteralKit(["ListedPrivate", "Mine", "Nowhere"]).pipe(
@@ -68,6 +68,7 @@ class LinesRan extends S.Opaque<LinesRan, { readonly brand: unique symbol }>()(
 /**
  * What a thread's files show about its owner
  *
+ * @see {@link OwnerSigns.Encoded} for the `clients`, `doubts` and `ran` fields
  * @see {@link Placement.decide} for the decision made from them
  * @category models
  */
@@ -100,9 +101,23 @@ export class OwnerSigns extends S.Opaque<OwnerSigns, { readonly brand: unique sy
     })
 }
 
+export declare namespace OwnerSigns {
+  /**
+   * `OwnerSigns` as plain data.
+   *
+   * @see {@link OwnerSigns} for the schema that checks the `clients`, `doubts` and `ran` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly clients: ReadonlyArray<ClientName.Encoded>
+    readonly doubts: ReadonlyArray<Doubt.Encoded>
+    readonly ran: { readonly mine: number; readonly listedPrivate: number; readonly elsewhere: number }
+  }
+}
+
 /** Whose the folder is that most of a thread ran in. The person's own only when more lines ran there than in either
  * other kind, so a tie is private. */
-const homeOf = ({ ran }: OwnerSigns): typeof Home.Type => {
+const homeOf = ({ ran }: OwnerSigns) => {
   const most = Math.max(ran.listedPrivate, ran.elsewhere)
   if (ran.mine > most) return Home.Enum.Mine
   return ran.listedPrivate > 0 && ran.listedPrivate === most ? Home.Enum.ListedPrivate : Home.Enum.Nowhere
@@ -130,7 +145,7 @@ export declare namespace PlacementRule {
    * @see {@link PlacementRule} for the schema that checks it
    * @category models
    */
-  export type Encoded = typeof PlacementRule.Encoded
+  export type Encoded = PlacementRule
 }
 
 /**
@@ -159,14 +174,15 @@ export class Placement extends S.Opaque<Placement, { readonly brand: unique symb
     const withoutClient = () =>
       pipe(
         A.findFirst(Doubt.literals, (doubt) => A.contains(doubts, doubt)),
-        O.map(toPrivate),
-        O.getOrElse(() =>
-          A.contains(homes, Home.Enum.ListedPrivate)
-            ? toPrivate(PlacementRule.Enum.ListedPrivate)
-            : A.contains(homes, Home.Enum.Mine)
+        O.match({
+          onNone: () => {
+            if (A.contains(homes, Home.Enum.ListedPrivate)) return toPrivate(PlacementRule.Enum.ListedPrivate)
+            return A.contains(homes, Home.Enum.Mine)
               ? Placement.make({ owner: MineOwner.make({}), rule: PlacementRule.Enum.OwnFolder })
               : toPrivate(PlacementRule.Enum.NoOwner)
-        )
+          },
+          onSome: toPrivate
+        })
       )
     return A.match(clients, {
       onEmpty: withoutClient,

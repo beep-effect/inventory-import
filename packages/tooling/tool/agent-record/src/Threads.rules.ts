@@ -15,6 +15,7 @@ import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Eq from "effect/Equal"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as Graph from "effect/Graph"
 import * as HashMap from "effect/HashMap"
@@ -35,6 +36,7 @@ const total = (sizes: ReadonlyArray<ByteSize.ByteSize>): ByteSize.ByteSize =>
 /**
  * One session's part of a thread: its files, what they show, and the sessions it comes from
  *
+ * @see {@link ThreadPart.Encoded} for fields such as `session` and `signs`
  * @category models
  */
 export class ThreadPart extends S.Opaque<ThreadPart, { readonly brand: unique symbol }>()(
@@ -44,21 +46,39 @@ export class ThreadPart extends S.Opaque<ThreadPart, { readonly brand: unique sy
       S.annotateKey({ description: "Sessions it is a copy or the continuation of" })
     ),
     startedBy: S.Array(S.NonEmptyString).pipe(S.annotateKey({ description: "Sessions of the thread that started it" })),
-    signs: OwnerSigns.pipe(S.annotateKey({ description: "What its files show about its owner" })),
+    signs: OwnerSigns,
     size: S.ByteSize.pipe(S.annotateKey({ description: "How large its files are" })),
     changedAt: S.DateTimeUtc.pipe(S.annotateKey({ description: "When a line was last added to one of them" }))
   }).pipe($I.annotate("ThreadPart", { description: "One session's part of a thread" }))
 ) {}
 
+export declare namespace ThreadPart {
+  /**
+   * One session's part of a thread, with its size and date as they are in memory.
+   *
+   * @see {@link ThreadPart} for the schema that checks fields such as `session` and `signs`
+   * @category models
+   */
+  export interface Encoded {
+    readonly session: string
+    readonly sameThreadAs: ReadonlyArray<string>
+    readonly startedBy: ReadonlyArray<string>
+    readonly signs: OwnerSigns.Encoded
+    readonly size: ByteSize.ByteSize
+    readonly changedAt: DateTime.Utc
+  }
+}
+
 /**
  * A whole thread and where it is kept
  *
+ * @see {@link PlacedThread.Encoded} for the `parts`, `placement` and `fromStarter` fields
  * @category models
  */
 export class PlacedThread extends S.Opaque<PlacedThread, { readonly brand: unique symbol }>()(
   S.Struct({
     parts: S.NonEmptyArray(ThreadPart).pipe(S.annotateKey({ description: "The sessions it is made of" })),
-    placement: Placement.pipe(S.annotateKey({ description: "Where it is kept, and why" })),
+    placement: Placement,
     fromStarter: S.Boolean.pipe(
       S.annotateKey({ description: "Whether its own files alone would have put it elsewhere" })
     )
@@ -78,6 +98,20 @@ export class PlacedThread extends S.Opaque<PlacedThread, { readonly brand: uniqu
       )
 }
 
+export declare namespace PlacedThread {
+  /**
+   * A whole thread and where it is kept, as plain data.
+   *
+   * @see {@link PlacedThread} for the schema that checks the `parts`, `placement` and `fromStarter` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly parts: A.NonEmptyReadonlyArray<ThreadPart.Encoded>
+    readonly placement: Placement.Encoded
+    readonly fromStarter: boolean
+  }
+}
+
 const starterUnknown = OwnerSigns.make({ doubts: [Doubt.Enum.StarterUnknown] })
 
 /** The sessions as threads: every session reached from another as a copy or a continuation is in one group. */
@@ -92,8 +126,15 @@ const grouped = (parts: ReadonlyArray<ThreadPart>): ReadonlyArray<A.NonEmptyRead
   })
   return graph.pipe(
     Graph.connectedComponents,
-    A.map((component) => A.getSomes(A.map(component, (at) => Graph.getNode(graph, at)))),
-    A.filter(A.isReadonlyArrayNonEmpty)
+    A.filterMap(
+      Filter.fromPredicateOption((component) => {
+        const thread = A.filterMap(
+          component,
+          Filter.fromPredicateOption((at) => Graph.getNode(graph, at))
+        )
+        return A.isReadonlyArrayNonEmpty(thread) ? O.some(thread) : O.none()
+      })
+    )
   )
 }
 
@@ -125,20 +166,26 @@ export const placeThreads = (parts: ReadonlyArray<ThreadPart>): ReadonlyArray<Pl
       starters: A.filter(A.dedupe(A.getSomes(starters)), (starter) => starter !== at)
     }
   })
-  const before = (seen: HashSet.HashSet<number>, at: number): HashSet.HashSet<number> =>
+  /** The threads already seen, and those one descends from. A thread met again ends its line. */
+  const before = ({
+    seen,
+    at
+  }: {
+    readonly seen: HashSet.HashSet<number>
+    readonly at: number
+  }): HashSet.HashSet<number> =>
     HashSet.has(seen, at)
       ? seen
       : A.reduce(
           O.match(A.get(lines, at), { onNone: () => A.empty<number>(), onSome: ({ starters }) => starters }),
           HashSet.add(seen, at),
-          before
+          (met, starter) => before({ seen: met, at: starter })
         )
   return A.map(lines, ({ thread, signs }, at) => {
-    const earlier = before(HashSet.empty(), at).pipe(
+    const earlier = before({ seen: HashSet.empty(), at }).pipe(
       HashSet.remove(at),
       A.fromIterable,
-      A.map((one) => A.get(lines, one)),
-      A.getSomes
+      A.filterMap(Filter.fromPredicateOption((one) => A.get(lines, one)))
     )
     const placement = Placement.decide([signs, ...A.map(earlier, (one) => one.signs)])
     return PlacedThread.make({
@@ -152,6 +199,7 @@ export const placeThreads = (parts: ReadonlyArray<ThreadPart>): ReadonlyArray<Pl
 /**
  * How many threads one rule sends to one store
  *
+ * @see {@link StoreCount.Encoded} for fields such as `store` and `threads`
  * @category models
  */
 export class StoreCount extends S.Opaque<StoreCount, { readonly brand: unique symbol }>()(
@@ -164,6 +212,23 @@ export class StoreCount extends S.Opaque<StoreCount, { readonly brand: unique sy
     fromStarter: S.Natural.pipe(S.annotateKey({ description: "How many of them follow the thread that started them" }))
   }).pipe($I.annotate("StoreCount", { description: "How many threads one rule sends to one store" }))
 ) {}
+
+export declare namespace StoreCount {
+  /**
+   * How many threads one rule sends to one store, with their size as it is in memory.
+   *
+   * @see {@link StoreCount} for the schema that checks fields such as `store` and `threads`
+   * @category models
+   */
+  export interface Encoded {
+    readonly store: string
+    readonly rule: PlacementRule.Encoded
+    readonly threads: number
+    readonly size: ByteSize.ByteSize
+    readonly active: number
+    readonly fromStarter: number
+  }
+}
 
 const byStoreThenRule = Order.mapInput(
   Str.Order,
@@ -181,7 +246,10 @@ export const storeCounts = (input: {
 }): ReadonlyArray<StoreCount> => {
   const isActive = PlacedThread.isActive(input.now)
   return pipe(
-    A.groupWith(A.sort(input.threads, byStoreThenRule), (one, other) => Eq.equals(one.placement, other.placement)),
+    A.match(A.sort(input.threads, byStoreThenRule), {
+      onEmpty: () => A.empty<A.NonEmptyArray<PlacedThread>>(),
+      onNonEmpty: A.groupWith((one, other) => Eq.equals(one.placement, other.placement))
+    }),
     A.map((group) => {
       const { placement } = A.headNonEmpty(group)
       return StoreCount.make({

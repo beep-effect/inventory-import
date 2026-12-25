@@ -204,7 +204,10 @@ export class ListedOwner extends S.Opaque<ListedOwner, { readonly brand: unique 
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     ),
     names: S.Array(S.NonEmptyString).pipe(
-      S.annotateKey({ description: "What a person calls them; one typed in a thread makes its owner uncertain" }),
+      S.annotateKey({
+        description:
+          "What a person calls them, in any case and with any mark between its words; one typed in a thread makes its owner uncertain"
+      }),
       S.withConstructorDefault(Effect.succeed([])),
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
@@ -247,7 +250,7 @@ interface Sign {
   readonly owner: Owner
 }
 const longestFirst = Order.flip(Order.mapInput(Num.Order, ({ sign }: Sign) => Str.length(sign)))
-const signsBy = (listed: ReadonlyArray<ListedOwner>, of: (entry: ListedOwner) => ReadonlyArray<string>) =>
+const signsBy = (of: (entry: ListedOwner) => ReadonlyArray<string>) => (listed: ReadonlyArray<ListedOwner>) =>
   A.sort(
     A.flatMap(listed, (entry) => A.map(of(entry), (sign): Sign => ({ sign, owner: entry.owner }))),
     longestFirst
@@ -302,7 +305,7 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
 
   /** Whose a folder or a file is, by the longest listed folder that holds it. */
   static readonly ofPath = (self: OwnerList): ((path: string) => O.Option<Owner>) => {
-    const signs = signsBy(self.listed, (entry) => entry.folders)
+    const signs = signsBy((entry) => entry.folders)(self.listed)
     return (path) =>
       A.some(self.sharedTools, holds(path))
         ? O.none()
@@ -314,7 +317,7 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
 
   /** Whose a repository is, by the longest listed remote that names it. */
   static readonly ofRemote = (self: OwnerList): ((remote: string) => O.Option<Owner>) => {
-    const signs = signsBy(self.listed, (entry) => entry.remotes)
+    const signs = signsBy((entry) => entry.remotes)(self.listed)
     return (remote) =>
       pipe(
         A.findFirst(signs, ({ sign }) => names(remote)(sign)),
@@ -324,7 +327,7 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
 
   /** Whose files alone an MCP server answers from. */
   static readonly ofServer = (self: OwnerList): ((server: string) => O.Option<Owner>) => {
-    const signs = signsBy(self.listed, (entry) => entry.servers)
+    const signs = signsBy((entry) => entry.servers)(self.listed)
     return (server) =>
       pipe(
         A.findFirst(signs, ({ sign }) => sign === server),
