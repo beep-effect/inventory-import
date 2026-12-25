@@ -69,6 +69,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
     id: "catalog-07",
     root: catalog,
     files: [
+      "src/Import/values/CatalogueEntry.value.ts",
       "src/Import/values/FailedKind.value.ts",
       "src/Import/values/ItemWriteTotals.value.ts",
       "src/Import/values/TakeBackPreviewRead.value.ts",
@@ -254,6 +255,8 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Assistant/ViewQuestion.rules.ts",
       "src/Assistant/ViewReader.memory.ts",
       "src/Assistant/ViewReader.port.ts",
+      "src/Import/CatalogRecords.view.ts",
+      "src/Import/CatalogueHistory.external.ts",
       "src/Import/ForgetImport.rewrite.ts",
       "src/Import/Import.aggregate.ts",
       "src/Import/Import.metrics.ts",
@@ -283,6 +286,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
     root: catalog,
     files: [
       "src/Confirm/Confirm.rules.ts",
+      "src/Item/CatalogueCapture.rules.ts",
       "src/Item/ForgetItem.rewrite.ts",
       "src/Item/HeldItems.memory.ts",
       "src/Item/HeldItems.port.ts",
@@ -369,6 +373,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Suggestion/values/SuggestAnswer.value.ts",
       "src/internal/evolveBy.ts",
       "src/internal/identity.ts",
+      "src/internal/itemSagaServices.ts",
       "src/internal/memberNow.ts",
       "src/internal/memoryDrafts.ts",
       "src/internal/rejectionUnion.ts",
@@ -396,6 +401,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Upload/events/UploadEvent.union.ts",
       "src/Upload/events/UploadExpired.event.ts",
       "src/Upload/events/UploadFinished.event.ts",
+      "src/internal/catalogueSteps.ts",
       "src/internal/memoryUploads.ts"
     ]
   }),
@@ -584,6 +590,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Allowance/AllowanceToday.view.ts",
       "src/Allowance/CloseDays.rules.ts",
       "src/Allowance/ForgetAllowance.rewrite.ts",
+      "src/Allowance/UsageRecords.view.ts",
       "src/Allowance/commands/AllowanceCommand.union.ts",
       "src/Allowance/commands/CloseDay.command.ts",
       "src/Allowance/commands/TakeCall.command.ts",
