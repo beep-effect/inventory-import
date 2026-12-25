@@ -171,5 +171,7 @@ can do about it.
   `apps/inventory/test/server/WorkerFaults.slow.test.ts` fails a confirm before it was accepted, and a take-back's
   send before and after; `packages/catalog/domain/test/Endpoints.test.ts` leaves a take-back's entry where the app has
   no record of the import, or was never asked;
+  `packages/catalog/host/test/TakeBack.slow.test.ts` reads a take-back's entry back from D1, and finds none once the
+  take-back is stored;
   `packages/catalog/domain/test/FailedWrites.test.ts` leaves the entries over the twins, with a refusal and an entry
   that cannot be written.

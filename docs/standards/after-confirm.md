@@ -40,8 +40,9 @@ what was stored, not from what was meant to be.
 - **A Confirm that failed before the app accepted it is in Activity too**: "Import failed, nothing was written", with the
   file's name, who tried and the reference, and nothing of it is stored; so is a take-back known not to have been
   accepted, "Take-back failed, nothing was changed" (`docs/standards/errors.md`). Check:
-  `apps/inventory/test/server/WorkerFaults.slow.test.ts` for the Confirm, and
-  `packages/catalog/domain/test/Endpoints.test.ts`, "a take-back that failed on our side".
+  `apps/inventory/test/server/WorkerFaults.slow.test.ts` for the Confirm;
+  `packages/catalog/domain/test/Endpoints.test.ts`, "a take-back that failed on our side", for when the take-back's
+  line is written, and `packages/catalog/host/test/TakeBack.slow.test.ts` for that line as D1 stores it.
 - **The tester's check**: on a copy with nothing imported yet, press nothing but Confirm, then write three numbers
   side by side: rows in the file, what the result says, what is stored. Then again with every question answered. A
   difference is a finding. Check: the `qa` report has both rows of three.
