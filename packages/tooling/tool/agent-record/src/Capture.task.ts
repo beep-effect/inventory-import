@@ -226,13 +226,14 @@ export const capture = Effect.fn("capture")(function* (input: {
         if (O.isNone(chunk)) return [[], O.none<O.Option<Cursor>>()] as const
         const read = yield* sha256(chunk.value.bytes)
         // A file rewritten whole is kept again only when its bytes changed.
-        const cursor = chunk.value.cursor
-        const whole = Cursor.guards.Whole(cursor)
-        if (whole && O.exists(last, (previous) => previous.read === read))
+        const { cursor, isLast } = chunk.value
+        if (Cursor.guards.Whole(cursor) && O.exists(last, (previous) => previous.read === read))
           return [[], O.none<O.Option<Cursor>>()] as const
         const kept = yield* keep({ source, file, cursor, bytes: chunk.value.bytes })
         const entry = LedgerEntry.make({ root: source.root, file, cursor, read })
-        return [[{ ...kept, entry }], whole ? O.none<O.Option<Cursor>>() : O.some(O.some(cursor))] as const
+        // Lines written after the last read wait for the next run. A longer file is read in windows, and its size is
+        // looked up again at each, so a run that is tried again may end elsewhere but starts at the same places.
+        return [[{ ...kept, entry }], isLast ? O.none<O.Option<Cursor>>() : O.some(O.some(cursor))] as const
       })
     ).pipe(Stream.runCollect)
     return {

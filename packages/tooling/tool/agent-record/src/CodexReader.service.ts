@@ -224,7 +224,8 @@ export const makeCodexReader = Effect.fn("makeCodexReader")(function* (input: {
     const text = yield* CodexPage.encodeEffect(CodexPage.make({ thread, rows: A.map(rows, normalizedRow) })).pipe(
       Effect.mapError(() => failed(stateFile)("could not encode Codex evidence"))
     )
-    return O.some(Chunk.make({ cursor, bytes: new TextEncoder().encode(text) }))
+    // Changes come in pages, so a reader of them asks until there are none.
+    return O.some(Chunk.make({ cursor, bytes: new TextEncoder().encode(text), isLast: Cursor.guards.Whole(cursor) }))
   })
 
   return { sources, files, read }

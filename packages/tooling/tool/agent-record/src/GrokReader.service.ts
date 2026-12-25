@@ -180,7 +180,7 @@ export const makeGrokReader = Effect.fn("makeGrokReader")(function* (input: {
     const bytes = yield* fs
       .readFile(full)
       .pipe(Effect.mapError(() => failed(full)("could not read the Grok evidence file")))
-    return O.some(Chunk.make({ cursor: WholeFile.make({}), bytes }))
+    return O.some(Chunk.make({ cursor: WholeFile.make({}), bytes, isLast: true }))
   })
 
   return { sources, files, read }

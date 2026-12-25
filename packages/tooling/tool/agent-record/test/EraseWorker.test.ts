@@ -12,6 +12,7 @@ import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
@@ -29,6 +30,7 @@ import { Tombstone } from "@beep/agent-record-model/Evidence"
 import { ReplayCandidate, candidateKey } from "@beep/agent-record-model/ReplayCandidate"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { checksumOf } from "../src/RollingChecksum.rules.ts"
 import { packSegment } from "../src/SegmentBytes.rules.ts"
 import { workerScript } from "./support/Worker.fixture.ts"
 
@@ -37,6 +39,8 @@ const digest = (bytes: Uint8Array<ArrayBuffer>) =>
   Effect.promise(() => crypto.subtle.digest("SHA-256", bytes)).pipe(
     Effect.map((value) => Hex.encode(new Uint8Array(value)))
   )
+/** The checksum of a text as the command line takes it. */
+const checksumFlag = (text: string) => pipe(checksumOf(bytesOf(text)).toString(16), Str.padStart(4, "0"))
 const fake = () => Hex.encode(crypto.getRandomValues(new Uint8Array(32)))
 
 layer(NodeServices.layer)("erase on private local R2", (it) => {
@@ -174,6 +178,9 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       const common = { file: "session.jsonl", bytes: line("session"), from: 0 }
       const keep = { file: "keep.jsonl", bytes: line("keep"), from: 0 }
       const secret = "invented-☃-é"
+      // Erased last, from a file that has lost its middle range to the erase of the first.
+      const second = "also-invented-ü"
+      const holed = [bytesOf("invented beginning\n"), bytesOf(`${secret} middle\n`), bytesOf(`${second} end\n`)]
       const body = bytesOf(`before-${secret}-after`)
       const cut = bytesOf("before-invented-").length + 1
       const left = body.subarray(0, cut)
@@ -212,7 +219,12 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
           { file: "embedded.jsonl", bytes: body, from: 0 },
           ...A.makeBy(12, (n) => ({ file: `embedded-${n}.jsonl`, bytes: bytesOf(`${n}-${secret}`), from: 0 })),
           { file: "split.jsonl", bytes: left, stored: leftStored, from: 0 },
-          { file: "split.jsonl", bytes: right, stored: rightStored, from: cut }
+          { file: "split.jsonl", bytes: right, stored: rightStored, from: cut },
+          ...A.map(holed, (bytes, at) => ({
+            file: "holed.jsonl",
+            bytes,
+            from: A.reduce(A.take(holed, at), 0, (sum, earlier) => sum + earlier.length)
+          }))
         ]
       })
       const claimRows = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -368,6 +380,8 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
         fp,
         "--byte-length",
         String(bytesOf(secret).length),
+        "--checksum",
+        checksumFlag(secret),
         "--reason",
         "synthetic missed redaction"
       ])
@@ -430,6 +444,28 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       strictEqual(keptAgain, "AlreadyStored")
       const afterSecretPut = yield* keys("loop/")
       deepStrictEqual(afterSecretPut, [keptKey])
+      const secondPrint = yield* digest(bytesOf(second))
+      const pastTheHole = yield* spawner.string(
+        cmd([
+          "erase",
+          "--fingerprint",
+          secondPrint,
+          "--byte-length",
+          String(bytesOf(second).length),
+          "--checksum",
+          checksumFlag(second),
+          "--reason",
+          "a second missed redaction"
+        ])
+      )
+      assertTrue(Str.includes("Erase complete")(pastTheHole))
+      assertTrue(Str.includes("Passed 1 hole in captured files")(pastTheHole))
+      assertTrue(Str.includes("The files: example/two holed.jsonl.")(pastTheHole))
+      assertTrue(Str.includes("This covers only what is stored now.")(pastTheHole))
+      const [beginning, , ending] = yield* Effect.forEach(holed, digest, { concurrency: 1 })
+      const afterSecond = yield* keys("evidence/")
+      assertTrue(A.contains(afterSecond, `evidence/example/two/${run}/segments/${beginning}.seg`))
+      assertTrue(!A.contains(afterSecond, `evidence/example/two/${run}/segments/${ending}.seg`))
     }),
     120_000
   )
