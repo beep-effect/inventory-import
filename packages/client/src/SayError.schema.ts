@@ -1,11 +1,14 @@
 /**
  * The HTTP statuses `sayError` and the live reads tell apart: an answer that may pass on a later attempt (too many
- * requests, or a server's failure of its own) and every other.
+ * requests, or a server's failure of its own) and every other. A refused field without a name of its own is said from
+ * its key in words.
  *
  * @packageDocumentation
  */
 
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -123,4 +126,35 @@ export declare namespace StatusMayPass {
    * @category models
    */
   export type Encoded = number
+}
+
+/**
+ * A request field key in readable words.
+ *
+ * **Details**
+ *
+ * `rowNumber` decodes to "row number". The words are plain text: they hold a space, which no field key may.
+ *
+ * @see {@link ReadableFieldKey.Encoded} for the key as the request writes it
+ * @category models
+ */
+export const ReadableFieldKey = S.String.pipe(
+  S.decode(SchemaTransformation.transform({ decode: Str.replace(/([a-z])([A-Z])/g, "$1 $2"), encode: (key) => key })),
+  S.decode(SchemaTransformation.toLowerCase()),
+  $I.annotate("ReadableFieldKey", {
+    description: "A request field key in readable words."
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
+export type ReadableFieldKey = typeof ReadableFieldKey.Type
+export declare namespace ReadableFieldKey {
+  /**
+   * `ReadableFieldKey` written out.
+   *
+   * @see {@link ReadableFieldKey} for the schema that reads the key as words
+   * @category models
+   */
+  export type Encoded = string
 }

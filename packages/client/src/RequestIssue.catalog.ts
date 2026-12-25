@@ -11,7 +11,6 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -23,6 +22,7 @@ import { Issue } from "@beep/locale/Issue"
 import type { WordsShape } from "@beep/locale/Words"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { ReadableFieldKey } from "./SayError.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 const Label = S.String.annotateKey({ description: "The field and its location in the request" })
@@ -35,13 +35,6 @@ const Row = S.String.check(S.isPattern(/^row-[1-9][0-9]{0,6}(\.[1-9][0-9]{0,3})?
 const Field = S.String.check(S.isPattern(/^[A-Za-z][A-Za-z0-9_]{0,47}$/)).pipe(
   withStatics((schema) => ({
     is: S.is(schema)
-  }))
-)
-const ReadableField = Field.pipe(
-  S.decode(SchemaTransformation.transform({ decode: Str.replace(/([a-z])([A-Z])/g, "$1 $2"), encode: (key) => key })),
-  S.decode(SchemaTransformation.toLowerCase()),
-  withStatics((schema) => ({
-    decodeOption: S.decodeOption(schema)
   }))
 )
 
@@ -294,7 +287,7 @@ const labelOf = ({
   const within = A.drop(path, 1)
   const row = A.findFirst(within, Row.is)
   const key = A.findLast(within, Field.is)
-  const named = O.flatMap(key, (key) => O.orElse(R.get(fields, key), () => ReadableField.decodeOption(key)))
+  const named = O.flatMap(key, (key) => O.orElse(R.get(fields, key), () => ReadableFieldKey.decodeOption(key)))
   const label = O.match(named, {
     onNone: () => say(text.Value.make({})),
     onSome: Str.capitalize
