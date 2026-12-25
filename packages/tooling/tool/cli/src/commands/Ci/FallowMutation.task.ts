@@ -264,7 +264,7 @@ class MutationReport extends S.Opaque<MutationReport, { readonly brand: unique s
       reasons: S.Array(S.String).pipe(S.annotateKey({ description: "Why the run is partial, such as time-budget" }))
     }).pipe(S.annotateKey({ description: "Whether every edit has an answer" })),
     summary: S.Struct({
-      counts: MutationCounts.pipe(S.annotateKey({ description: "The edits by their answer" }))
+      counts: MutationCounts
     }).pipe(S.annotateKey({ description: "The run in numbers" })),
     unmatched_paths: S.Array(S.String).pipe(
       S.annotateKey({ description: "The files asked for that are no source file" })
@@ -273,13 +273,12 @@ class MutationReport extends S.Opaque<MutationReport, { readonly brand: unique s
 ) {}
 
 const named = S.String.pipe(S.annotateKey({ description: "The group's name" }))
-const counted = MutationCounts.pipe(S.annotateKey({ description: "The group's edits by their answer" }))
 
 const MutationFinding = S.TaggedUnion({
-  Complete: { group: named, counts: counted },
+  Complete: { group: named, counts: MutationCounts },
   Unfinished: {
     group: named,
-    counts: counted,
+    counts: MutationCounts,
     reasons: S.Array(S.String).pipe(S.annotateKey({ description: "Fallow's reasons" }))
   },
   Unmatched: {

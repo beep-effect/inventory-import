@@ -32,7 +32,7 @@ const keeping = () => {
   const outputs: Array<readonly [string, string]> = []
   const summaries: Array<string> = []
   const runner = Runner.of({
-    output: (lines) =>
+    output: Effect.fn("Runner.output")((lines: ReadonlyArray<RunnerLine>) =>
       Effect.sync(() => {
         outputs.push(
           ...A.map(
@@ -43,12 +43,14 @@ const keeping = () => {
             })
           )
         )
-      }),
-    env: () => Effect.void,
-    summary: (markdown) =>
+      })
+    ),
+    env: Effect.fn("Runner.env")(() => Effect.void),
+    summary: Effect.fn("Runner.summary")((markdown: string) =>
       Effect.sync(() => {
         summaries.push(markdown)
       })
+    )
   })
   return { outputs, summaries, runner }
 }
@@ -240,7 +242,9 @@ const mutated = (input: { readonly report: O.Option<string>; readonly code: numb
  * Runs `ci fallow-mutation usage-1 out.json` over a fallow that does not end by itself, until the step stops it; told to
  * end, it writes `report`, if any.
  */
-const stopped = Effect.fnUntraced(function* (report: O.Option<string>) {
+const stopped = Effect.fnUntraced(function* (
+  report: O.Option<string>
+): Effect.fn.Return<{ readonly passed: boolean; readonly said: string }, RepoError> {
   const started = yield* Deferred.make<void>()
   const { runner, summaries } = keeping()
   const step = inTree(
