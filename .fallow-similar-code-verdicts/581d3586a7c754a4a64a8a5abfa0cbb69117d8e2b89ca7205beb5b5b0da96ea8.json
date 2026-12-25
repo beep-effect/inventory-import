@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:581d3586a7c754a4a64a8a5abfa0cbb69117d8e2b89ca7205beb5b5b0da96ea8",
+  "review_key": "similar-code:review:v1:2873d73c8ab1ffc4f15fd7d5f9ee0bbd08b961e171a4769fca8a39fd26b66226",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readOrDie finds the uses of Effect.orDie through the shared lawReadOf. listedReader parses a file and gives a reader for any law's offsets. One is a law's rule over a parse, the other is a parse for rules."
+}

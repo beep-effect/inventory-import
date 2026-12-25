@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aacf95e1b7ff5104ec6df679c3d4f8aba6ae89425dbd936347fc44b9640099fb",
+  "review_key": "similar-code:review:v1:f06821210e76d107fc03f8754f760f20ad3eff42eb78ddc292bda865a13b626c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both ask whether a declaration changes what other files see, of two syntax trees: reachesOtherFiles reads TypeScript's own nodes and their flags, augments reads the ESTree nodes of the other parser. No one function takes both."
+}

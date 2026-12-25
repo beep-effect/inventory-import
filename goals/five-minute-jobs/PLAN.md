@@ -14,6 +14,7 @@ The [specification](SPEC.md) gives acceptance. Status is one of `todo`, `doing`,
 | 2 | The first stage, in the pull requests below | 1 | doing |
 | 3 | The nightly and weekly jobs, with main checked once a night | 2 | doing |
 | 4 | The verdict: the census over the ceiling for both stages | 2 and 3 | todo |
+| 5 | The night's similar-code scan compares every pair of files, the last ones in path order with each other too | 3 | doing |
 
 Step 2's pull requests land one after another, none stacked on another:
 

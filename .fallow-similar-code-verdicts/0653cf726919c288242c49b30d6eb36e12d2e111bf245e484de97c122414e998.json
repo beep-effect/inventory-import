@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0653cf726919c288242c49b30d6eb36e12d2e111bf245e484de97c122414e998",
+  "review_key": "similar-code:review:v1:71770f14e6f183a97fd404847ebdd9ae8caab1b64de0bf74bf1c424cf91c858c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two fixtures of test trees. tree in Deps.test.ts is a root and two workspaces with version ranges for the dependency updater; registry in Patches.test.ts is a patched package with its patch, its lockfile entry and its installed file. They share the shape of a record of paths and no content a test could take from one place."
+}

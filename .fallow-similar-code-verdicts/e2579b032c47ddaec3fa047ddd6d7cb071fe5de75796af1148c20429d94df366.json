@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e2579b032c47ddaec3fa047ddd6d7cb071fe5de75796af1148c20429d94df366",
+  "review_key": "similar-code:review:v1:e05c9732aac8540f0a6133934f6a653488b831be1febd58effba7adcf27ef68f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two laws' entry points that sort the places they find. processExitPlaces first asks whether any node names an exit, then walks with the globals in scope and drops repeats; authTableWritePlaces walks for writes to the auth tables and keeps each site. What they share is a sort."
+}

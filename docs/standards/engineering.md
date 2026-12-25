@@ -186,7 +186,7 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   `laws-promises` and `laws-ledgers` each run one long law, the second the ledger comparisons. `laws-scratch` runs the
   scratchpad checks, the configs of the tests' projects and `shared-laws:check`, which parses each file once for
   twenty laws and reports each rule separately. `laws-code` runs most laws that parse the code alone, `laws-heavy` the
-  short schema laws with three of those, and `laws-configs` every other project's config. `laws-root` takes every
+  short schema laws with five of those, and `laws-configs` every other project's config. `laws-root` takes every
   remaining root law and, on a push, compares the bans’ ledgers again with the last passing push. A change of documents
   alone runs it and no other part, so a law that reads a document belongs there (`test/LawDocuments.test.ts`).
   The plan puts short parts on one runner while their work stays within the job's ceiling (`packingCeilings`: 140 seconds

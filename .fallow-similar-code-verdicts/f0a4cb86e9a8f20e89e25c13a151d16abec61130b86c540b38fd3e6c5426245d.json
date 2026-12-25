@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f0a4cb86e9a8f20e89e25c13a151d16abec61130b86c540b38fd3e6c5426245d",
+  "review_key": "similar-code:review:v1:b85f85c17fc5e8f9a69187e9a5157ac7e2a094ac68c403a3c4ff018221b22ab8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importedNames reads TypeScript's nodes and pairs each local name with the Schema export it stands for, named imports and SchemaParser included. schemaAliases reads ESTree nodes and lists only the namespace names of effect/Schema, without type imports. They differ in tree and in answer."
+}

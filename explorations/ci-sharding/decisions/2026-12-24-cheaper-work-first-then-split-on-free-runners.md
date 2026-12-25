@@ -15,6 +15,7 @@ answer: "Cheaper work first, then split, free runners"
 decides: goals/five-minute-jobs
 superseded_by:
   - "explorations/ci-sharding/decisions/2026-12-24-the-night-on-main-may-hold-about-fifty-jobs#the limit of about 40 jobs, for the scheduled run on main"
+  - "explorations/ci-sharding/decisions/2026-12-25-a-merge-group-may-start-forty-one-jobs#the limit of about 40 jobs, for merge groups"
 ---
 
 # Cheaper work first, then split, on free runners

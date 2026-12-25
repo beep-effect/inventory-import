@@ -225,8 +225,12 @@ const possibleOperand = (node: ts.CallExpression): boolean => {
   )
 }
 
-/** The property a destructured name reads: `x` in `{ x }` and in `{ x: y }`. */
-const bindingName = (declaration: ts.BindingElement): string | undefined => {
+/**
+ * The property a destructured name reads: `x` in `{ x }` and in `{ x: y }`, or none for a computed name.
+ *
+ * @category getters
+ */
+export const bindingName = (declaration: ts.BindingElement): string | undefined => {
   const name = O.fromUndefinedOr(declaration.propertyName).pipe(O.getOrElse(() => declaration.name))
   return ts.isIdentifier(name) || ts.isStringLiteralLike(name) ? name.text : undefined
 }

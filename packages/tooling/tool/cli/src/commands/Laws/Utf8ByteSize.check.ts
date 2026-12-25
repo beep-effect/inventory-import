@@ -20,7 +20,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { CodeFile, TestFile } from "../../Text.schema.ts"
 import { listPresentFiles } from "./internal/listed.ts"
-import { memberAccess } from "./internal/schemaOperationsCode.ts"
+import { bindingName, memberAccess } from "./internal/schemaOperationsCode.ts"
 
 const owner = "packages/foundation/modeling/text/src/Utf8.ts"
 
@@ -71,11 +71,6 @@ const usedAsMethod = (node: ts.Node): boolean => {
   )
 }
 
-const bindingKey = (node: ts.BindingElement): string | undefined => {
-  const property = node.propertyName ?? node.name
-  return ts.isIdentifier(property) || ts.isStringLiteralLike(property) ? property.text : undefined
-}
-
 // Only files with plausible calls need their imports and types resolved. The syntax pass tracks potential
 // aliases and temporaries by name. The checker later proves that the names refer to the required declarations.
 const hasMeasurement =
@@ -117,7 +112,7 @@ const hasMeasurement =
     }
 
     const readBinding = (node: ts.BindingElement): void => {
-      const key = bindingKey(node)
+      const key = bindingName(node)
       if (key === "byteLength") found = true
       if (key === "encode") foundEncoderAlias = true
     }

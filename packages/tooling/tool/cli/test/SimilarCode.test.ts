@@ -26,6 +26,8 @@ import {
   gatheredVerdicts,
   halves,
   joinedFindings,
+  lastFiles,
+  lastFilesConfig,
   partialFindings,
   scanParts,
   scanSlices,
@@ -69,17 +71,21 @@ const discoveryText = ({ candidates = [], paths = [], ...completion }: Discovere
 
 const discovery = (discovered: Discovered) => decodeDiscovery(discoveryText(discovered))
 
+/** What an argv gives a flag. */
+const valueOf = ({ args, flag }: { readonly args: ReadonlyArray<string>; readonly flag: string }) =>
+  A.findFirstIndex(args, (arg) => arg === flag).pipe(O.flatMap((index) => A.get(args, index + 1)))
+
 // A fallow whose discovery reaches its comparison limit when it is asked about the files `isCapped` names, with every
-// argv it was run with. A run by `--changed-since` covers `changed`, git lists the files `listed`, and every run says it
-// left `unread` files out.
+// argv it was run with. A run by `--changed-since` covers `changed`, git lists the files `listed`, and a run says it left
+// out as many files as `unread` gives for those it is asked about.
 const fallowOver = ({
   listed = [],
-  unread = 0,
+  unread = () => 0,
   ...input
 }: {
   readonly changed: ReadonlyArray<string>
   readonly listed?: ReadonlyArray<string>
-  readonly unread?: number
+  readonly unread?: (files: ReadonlyArray<string>) => number
   readonly isCapped: (files: ReadonlyArray<string>) => boolean
 }) => {
   const asked: Array<ReadonlyArray<string>> = []
@@ -95,10 +101,13 @@ const fallowOver = ({
       )
       const paths = A.contains("--changed-since")(args) ? input.changed : named
       const limit = { phase: "comparison", reason: "comparison-limit", count: 940800 }
-      const left = { phase: "extraction", reason: "input-limit", count: unread }
-      const skips = [...(unread > 0 ? [left] : []), ...(input.isCapped(paths) ? [limit] : [])]
+      const left = { phase: "extraction", reason: "input-limit", count: unread(paths) }
+      const skips = [...(left.count > 0 ? [left] : []), ...(input.isCapped(paths) ? [limit] : [])]
       yield* repo.write(
-        repo.resolve(repo.root, A.lastNonEmpty(A.prepend(args, ""))),
+        repo.resolve(
+          repo.root,
+          O.getOrElse(valueOf({ args, flag: "--output-file" }), () => "")
+        ),
         discoveryText({ status: "partial", phases: [], skips, paths })
       )
       return toolAnswer({ code: 0, stdout: "", stderr: "", bytes: new Uint8Array() })
@@ -125,6 +134,31 @@ const fallowOver = ({
     })
   })
   return { asked, fallow }
+}
+
+/** Source files for two slices in each part of the night's scan, their names in need of escaping in a glob. */
+const twoRounds = A.makeBy(sliceFiles * scanParts * 2, (index) => `f${Str.padStart(4, "0")(`${index}`)}[id].ts`)
+
+/** The configuration that hides these of {@link twoRounds}. */
+const hiding = (files: ReadonlyArray<string>) =>
+  json({
+    extends: "../.fallowrc.jsonc",
+    similarCode: { ignore: A.map(files, (file) => Str.replace("[id]", "[[]id[]]")(file)) }
+  })
+
+/** Runs the last part of the night's scan over {@link twoRounds}: what it kept, asked, and hid at last. */
+const lastPart = (input: Pick<Parameters<typeof fallowOver>[0], "isCapped" | "unread">) => {
+  const { asked, fallow } = fallowOver({ ...input, changed: [], listed: twoRounds })
+  return inTree(
+    {},
+    Effect.gen(function* () {
+      const repo = yield* fallow()
+      const kept = yield* similarCodeFullStep({ dir: "out", part: O.some(scanParts) }).pipe(
+        Effect.provideService(Repo, repo)
+      )
+      return { asked, kept, config: yield* repo.text(repo.join(repo.root, lastFilesConfig)) }
+    })
+  )
 }
 
 /** Runs `ci similar-code-scan` over `fallow`: the discoveries it answers, and those left in its folder. */
@@ -184,7 +218,7 @@ const reviewedOnce = (input: {
     })
   )
 
-/** Runs `ci similar-code` on `paths` in a tree of `files`, its every candidate reviewed: the discoveries it read. */
+/** Runs `ci similar-code` on `paths` in a tree of `files`, its every candidate reviewed: what it read, by name. */
 const reviewedFrom = (input: {
   readonly files: Readonly<Record<string, string>>
   readonly paths: ReadonlyArray<string>
@@ -208,7 +242,7 @@ const reviewedFrom = (input: {
         )
       })
       yield* similarCodeStep(input.paths).pipe(Effect.provideService(Repo, fallow))
-      return A.dedupe(read)
+      return A.sort(A.dedupe(read), Order.String)
     })
   )
 
@@ -564,6 +598,58 @@ describe("ci similar-code", () => {
     })
   )
 
+  it("compares a slice again only with the last files, and only when it is among them", () => {
+    const files = A.makeBy(sliceFiles * 5, (index) => `src/${index}.ts`)
+    const slices = A.chunksOf(files, sliceFiles)
+    const again = A.map(slices, (slice) => lastFiles({ files, slice, unread: sliceFiles + 1 }))
+    const alone = sliceFiles * 3 + 1
+    expect(A.map(again, (among) => among.length)).toEqual([0, sliceFiles * 4, alone, alone, alone])
+    expect(again[1]).toEqual(A.drop(files, sliceFiles))
+    expect(A.flatMap(slices, (slice) => lastFiles({ files, slice, unread: 0 }))).toEqual([])
+  })
+
+  it.effect(
+    "reads the last files alone when it compares a slice of them again, and hides the others by name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const { asked, config, kept } = yield* lastPart({ unread: () => 1, isCapped: () => false })
+      expect(kept).toEqual(["out/slice-007.json", "out/slice-015.json", "out/last-015.json"])
+      expect(asked).toHaveLength(3)
+      expect(A.last(asked)).toEqual(
+        O.some([
+          ...sliceDiscovery({ files: A.takeRight(twoRounds, sliceFiles), file: "out/last-015.json" }),
+          "--config",
+          lastFilesConfig
+        ])
+      )
+      expect(config).toBe(hiding(A.dropRight(twoRounds, 1 + 2 * sliceFiles)))
+    })
+  )
+
+  it.effect(
+    "takes the most files a slice's halves left out, and halves its second comparison under the same configuration",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const half = sliceFiles / 2
+      const [first, second] = halves(A.takeRight(twoRounds, sliceFiles))
+      const { asked, config, kept } = yield* lastPart({
+        unread: (files) => (A.some(files, (file) => A.contains(first, file)) ? 100 : 2),
+        isCapped: (files) => files.length > half
+      })
+      expect(kept).toEqual([
+        "out/slice-007a.json",
+        "out/slice-007b.json",
+        "out/slice-015a.json",
+        "out/slice-015b.json",
+        "out/last-015a.json",
+        "out/last-015b.json"
+      ])
+      expect(A.takeRight(asked, 2)).toEqual([
+        [...sliceDiscovery({ files: first, file: "out/last-015a.json" }), "--config", lastFilesConfig],
+        [...sliceDiscovery({ files: second, file: "out/last-015b.json" }), "--config", lastFilesConfig]
+      ])
+      expect(config).toBe(hiding(A.dropRight(twoRounds, 100 + 2 * sliceFiles)))
+    })
+  )
+
   it.effect(
     "asks fallow for the last files, then for as many before them as it left out and a slice's more",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
@@ -571,7 +657,7 @@ describe("ci similar-code", () => {
       const { asked, fallow } = fallowOver({
         changed: [],
         listed,
-        unread: vectorFiles + 1,
+        unread: () => vectorFiles + 1,
         isCapped: (files) => files.length > sliceFiles
       })
       const kept = yield* inTree({}, similarCodeVectorsStep("out").pipe(Effect.provideServiceEffect(Repo, fallow())))
