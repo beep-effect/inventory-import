@@ -35,8 +35,9 @@ env:
   GROUP_BASE: ${{ github.event.merge_group.base_sha }}
   QUEUE_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name == 'github-merge-queue[bot]' && 'true' || '' }}
   PUSH_BASE: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
-  # git gives up on a connection that sends nothing for 30 seconds, and actions/checkout then tries again, twice at most.
-  # Two checkouts of 25 December stood still for five and six minutes.
+  # git gives up on a connection that sends nothing for 30 seconds, and actions/checkout then fetches again, twice at
+  # most. It does not try again when the files themselves are late, as under `filter: blob:none`, so those jobs check out
+  # a second time. Three checkouts of 25 December stood still for five to eight minutes.
   GIT_HTTP_LOW_SPEED_LIMIT: "1"
   GIT_HTTP_LOW_SPEED_TIME: "30"
 
@@ -328,6 +329,14 @@ jobs:
       # The whole history, so the change can be compared with the commit it started from. An old file's text is
       # fetched when git asks for it.
       - uses: actions/checkout@v7
+        id: checkout
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check out again when a connection stood still
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           filter: blob:none
@@ -462,6 +471,14 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check out again when a connection stood still
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           filter: blob:none
@@ -542,6 +559,14 @@ jobs:
       # The whole history, so the change can be compared with the commit it started from. An old file's text is
       # fetched when git asks for it.
       - uses: actions/checkout@v7
+        id: checkout
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check out again when a connection stood still
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           filter: blob:none
@@ -818,6 +843,14 @@ jobs:
       # The whole history, so the change can be compared with the commit it started from. An old file's text is
       # fetched when git asks for it.
       - uses: actions/checkout@v7
+        id: checkout
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check out again when a connection stood still
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           filter: blob:none
@@ -1159,6 +1192,14 @@ jobs:
       FALLOW_UPDATE_CHECK: "off"
     steps:
       - uses: actions/checkout@v7
+        id: checkout
+        continue-on-error: true
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - name: Check out again when a connection stood still
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           filter: blob:none

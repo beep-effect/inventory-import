@@ -19,7 +19,7 @@ env:
   FALLOW_TELEMETRY_DISABLED: "1"
   FALLOW_UPDATE_CHECK: "off"
   # git gives up on a connection that sends nothing for 30 seconds, and actions/checkout then tries again, twice at most.
-  # Two checkouts of 25 December stood still for five and six minutes.
+  # Three checkouts of 25 December stood still for five to eight minutes.
   GIT_HTTP_LOW_SPEED_LIMIT: "1"
   GIT_HTTP_LOW_SPEED_TIME: "30"
 
@@ -93,7 +93,9 @@ jobs:
             fallow-similar-code-vectors-
       # Every function's, also those past the 10,000 fallow reads in a run, or a pull request, a merge group and each part
       # of the night's scan would make them again.
+      # Its own limit is under the job's, so what a cold cache was given is still saved.
       - name: Every function's vector
+        timeout-minutes: 65
         continue-on-error: true
         run: bun run beep ci similar-code-vectors "$RUNNER_TEMP/similar-code"
       - uses: actions/cache/save@v6

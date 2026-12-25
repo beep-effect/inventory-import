@@ -1,35 +1,59 @@
 ---
 type: History
-title: The first night by hand
-description: What the first night on main showed after the nights were cut, the similar-code parts above all
+title: The first nights by hand
+description: What the three nights showed on main after they were cut, and why the similar-code scan made its vectors again
 ---
 
-`ci.yml`'s night was started by hand on main at `4dc9e28bbc` (run 51725995456), the first since the nights were cut.
+The nights were started by hand on main, the first since they were cut:
+
+| Night | Run | Jobs | Over 300 seconds | Not green |
+| --- | --- | --- | --- | --- |
+| `ci.yml`, at `4dc9e28bbc` | 51725995456 | 54 | similar code part 1 (421), part 2 (400) | similar code part 3 |
+| `ci.yml`, at `998db54e15` | 51730212532 | 54 | similar code part 1 (434), part 4 (332) | none |
+| Proofs, at `ded1d29e1f` | 51732830202 | 24 | the walks (432) | none |
+| Fallow, at `c96a941062` | 51734114827 | 31 | mutation group catalog-17 (362) | the same, cancelled at its limit |
 
 ## The similar-code scan
 
-| Part | Job, seconds | Scans over 12 seconds |
+Main's vectors were restored, yet in the first night each part spent 42 to 203 seconds making vectors again. Two limits
+of Fallow's explain it:
+
+- **10,000 functions a run.** Fallow reads the files it is asked about first, then the rest in path order. Main's own scan
+  of its last five merges never came to the last 821 files, so main held none of their vectors.
+- **1,000,000 comparisons a run.** A run that reaches this limit makes vectors only for the functions it compared, no more
+  than 1,414 of those it was asked about. Asking about all the missing files at once therefore leaves some out.
+
+Two shapes were tried on hosted runners and dropped:
+
+| Main asks about | Vectors a part made again |
+| --- | --- |
+| the later half of the files in one run | one slice of part 1 took 151 seconds, one of part 2 119 |
+| the later half, 480 files at a time | 38, in one slice of part 5 (parts 1, 2 and 5 were run) |
+
+With the files Fallow left out, 240 at a time (run 51733870176, on `998db54e15`), no part made one. The eight jobs took
+132 to 245 seconds. Seven parts listed the pairs of the night at the same commit, id for id. Part 3 differed only by pairs
+in `SimilarCode.task.ts`, the file the change edits.
+
+**Main's job had no room for more work.** On 60 pushes it took over 260 seconds four times (263, 271, 301 and 3,033). So
+its scan of the last five merges, 27 seconds at the least, made way for one run on the last 48 files. That run stays under
+the comparison limit, so it makes a vector for each of the 10,000 functions it reads, and it says how many files it left.
+The others ask about 160 files at a time, since the densest 240 hold 1,311 functions.
+
+**One pair had no verdict** in the first night (part 3): a test's polling helper beside the limit on an organization write.
+A pair neither of whose functions a pull request changes is found only here. Its verdict came with pull request #2384.
+
+## Three checkouts that stood still
+
+| Job | Silent for | In |
 | --- | --- | --- |
-| 1 | 421 | 184 and 19 |
-| 2 | 400 | 137 and 18 |
-| 3 | 234, failed | 47 and 14 |
-| 4 to 8 | under 300 | 42 to 75 together |
+| The walks, whose own work took 105 seconds | 301 seconds, then it went on | the fetch |
+| Mutation group catalog-17 | 355 seconds, until the job's limit | the fetch |
+| "Check, test and build (drivers but github-actions)", run 51733665870 | 471 seconds, then it went on | the files, after the fetch |
 
-- **Vectors were made again.** Main's vectors were restored, yet each part spent 42 to 203 seconds on one or two scans
-  where the others take three or four. Those are the slices past Fallow's limit of 10,000 functions a run. Main's own
-  scan of its last five merges reads the first 10,000 in path order, so main never held the last ones.
-- **Eight copies did not help.** Each part saved its vectors, 68 MB each, but the vectors are one file and a job restores
-  one copy. The next push to main would have taken one part's.
-
-Main's vector job now runs a second scan that begins with the later half of the source files (`ci similar-code-vectors`),
-so its copy holds every function, and the night saves none.
-
-**One pair had no verdict** (part 3): a test's polling helper beside the limit on an organization write. A pair neither of
-whose functions a pull request changes is found only here. Its verdict is in pull request #2384.
-
-## The whole night
-
-54 jobs ran, and parts 1 and 2 of the scan were the only ones over 300 seconds. Part 3 was the only red one.
+They came within half an hour. Of the 2,759 checkouts in the 90 runs of `ci.yml` read before, none took over a minute.
+git now drops a connection that sends nothing for 30 seconds. `actions/checkout` then fetches again, twice at most, but it
+does not try again for the files that `filter: blob:none` leaves for later. The five jobs with that filter therefore check
+out a second time when the first fails. The cut was seen against a silent server on one machine, not yet in a stalled job.
 
 ## The relevance report
 
@@ -45,9 +69,14 @@ The four steps took under 200 seconds each and ended by themselves, and the nigh
 That is about 120 runs in a night whose listing is kept. The week before had 893 runs of `ci.yml`, 128 a day and 282 on
 the busiest, so the rest would hardly have shrunk. Downloads now run eight at once instead of four.
 
+## Pairs the night does not compare
+
+A run reads the files it is asked about and then the first in path order, so two of the last 820 files are compared only
+when the same run is asked about both. That holds for 14,152 of their 335,790 pairs of files, 4 in 100. Most of those
+files are the repository's own CLI. It has been so since the repository grew past 10,000 functions, and nothing here
+changes it. It showed when three new files moved the pieces: 22 pairs came or went whose files nobody had touched.
+
 ## Not measured yet
 
-The times with main's full vectors: from the first night after this lands. The first push to main with it makes the
-missing vectors once, about ten minutes going by what the eight parts spent.
-
-How many runs a step reads with eight downloads at once: from the same night.
+- The scan's eight parts in a night on main, with the vectors main then saves.
+- How many runs a step of the relevance report reads with eight downloads at once.
