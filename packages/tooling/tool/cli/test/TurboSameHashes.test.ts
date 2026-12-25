@@ -59,7 +59,7 @@ class RunSummary extends S.Opaque<RunSummary, { readonly brand: unique symbol }>
 /** What stands for the writer: it leaves in each `test` folder only what it writes, from a text no task reads itself. */
 const writer = A.join(
   [
-    "rm -rf ../*/test ../access/domain/test",
+    "rm -rf ../*/test ../*/*/test",
     "mkdir -p ../kernel/test/doc-examples",
     "cp ../../.scratch/written.txt ../kernel/test/doc-examples/kept.1.ts",
     "cp ../../.scratch/written.txt ../kernel/test/Encoded.types.test.ts"
