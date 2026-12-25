@@ -1540,14 +1540,16 @@ export const ImportCommandsOverCatalog = Layer.effect(
       )
     }, Effect.scoped)
 
-    // The cut-off confirm with the plan the model took. The plan is kept while its import is, so one that is missing is
-    // said in the log and the confirm stays as one being written.
+    // The cut-off confirm with the plan the model took. The plan is kept while its import is, so one that is missing, or
+    // that cannot be read, is said in the log and the confirm stays as one being written: the import still opens.
     const withItsPlan = Effect.fnUntraced(function* (
       cutOff: CutOffConfirm
     ): Effect.fn.Return<ConfirmHeld, StorageUnavailable> {
-      const staged = yield* plans.get({ organizationId: cutOff.organizationId, commandId: cutOff.confirm })
+      const staged = yield* plans
+        .get({ organizationId: cutOff.organizationId, commandId: cutOff.confirm })
+        .pipe(Effect.catchDefect(() => Effect.succeedNone))
       if (O.isSome(staged)) return ConfirmHeld.cases.CutOff.make({ cutOff, staged: staged.value })
-      yield* Effect.logError("A cut-off confirm has no staged plan to be finished from").pipe(
+      yield* Effect.logError("A cut-off confirm has no staged plan that can be read to finish it from").pipe(
         Effect.annotateLogs({ "import.id": cutOff.importId, "domain.correlation_id": cutOff.confirm })
       )
       return ConfirmHeld.cases.Writing.make({})

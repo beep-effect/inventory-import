@@ -435,6 +435,42 @@ layer(testAppWithOn({ ai: noAi, around: O.some(CutOff), models: SlowDirectory })
         )
       })
     )
+
+    it.effect(
+      "still opens, as being written, while its staged plan cannot be read, and is written once it can",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof pressedUpToD1>>
+        | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
+        | Cause.NoSuchElementError,
+        // literal-case: HttpApi group names.
+        TestApiNeeds<"imports" | "activity"> | SqlClient.SqlClient
+      > {
+        const sql = yield* SqlClient.SqlClient
+        const { page, waiting } = yield* pressedUpToD1({ fileName: "items_unreadable.csv", wait: Effect.never })
+        yield* Fiber.interrupt(waiting)
+        // The model's record of the confirm has landed, so a read of the import goes to its plan.
+        const landed = yield* sql`SELECT b.id FROM importBatchRow b JOIN importDraft d
+          ON d.organizationId = b.organizationId AND d.id = b.importId
+          WHERE b.importId = ${page.view.id} AND d.draftStanding = 'Imported'`.pipe(
+          Effect.repeat({ until: A.isReadonlyArrayNonEmpty, times: 2000 }),
+          whileDelivering
+        )
+        expect(landed.length).toBe(1)
+        // Each piece is wrapped in one more list: still JSON, and no longer a plan's rows.
+        const pieces = sql`commandId IN (SELECT commandId FROM confirmPlan WHERE importId = ${page.view.id})`
+        yield* sql`UPDATE confirmPlanPiece SET payload = '[' || payload || ']' WHERE ${pieces}`
+        const unreadable = yield* whileDelivering(readAgain(page))
+        expect([unreadable.status, O.isNone(unreadable.result)]).toEqual(["Imported", true])
+        yield* sql`UPDATE confirmPlanPiece SET payload = substr(payload, 2, length(payload) - 2) WHERE ${pieces}`
+        const finished = yield* readAgain(page).pipe(
+          Effect.repeat({ until: (one) => O.isSome(one.result), times: 200 }),
+          whileDelivering
+        )
+        const result = yield* Effect.fromOption(finished.result)
+        expect([finished.status, result.created + result.already]).toEqual(["Imported", 25])
+      })
+    )
   }
 )
 
