@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5783fa690fe7728d8d71cdd89f1bffa3d236366a4f5ab073bb29065637a6257f",
+  "review_key": "similar-code:review:v1:abbee5c10b8cd5bf5aa2f1cae881fd9bb88a7d4f018ee747ae7101b61e0c8d6d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isLaterHalf and canBegin read the same optional beginning of a transcript but answer different questions with opposite defaults. isLaterHalf reads a flag, that the file begins at a compaction, and says no for a file nobody could read. canBegin asks whether there is a first message, and says yes for a file nobody could read, so that an unread transcript is not passed over. A transcript that was read and holds no message is neither. One function would need the default and the question as inputs."
+}

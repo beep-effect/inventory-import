@@ -41,8 +41,41 @@ path under `otherProjects`. With `--projects` it reads the folders given and no 
 
 A session in several places counts once, and a sign of a client in any of its copies counts. Its size is the longest
 copy's where they have one path under their projects folders. Transcripts in the folders of two projects are added,
-because a session can go on in another one. After the counts it prints each place it read, with how many sessions have a
-file there, and each it did not:
+because a session can go on in another one.
+
+A thread that another one started is kept where its starter is, and the parts of one thread are kept together. Most
+transcripts name the other session. Two kinds do not:
+
+- One that begins at a compaction goes with the session that holds the same mark of it, in any folder.
+- One that T3 Code started goes with the session that gave a tool its first message, when only one did so from ten
+  minutes before to five seconds after the thread opened with it. No other thread may have begun with the same words in
+  that time, unless T3 Code names the sender of this one and would have marked the other had an agent sent it. Where it
+  left this one without a mark, a person may have sent the same one, so the words must also be 40 characters or more. The
+  report says how many follow their starter, for how many none was found and for how many it is uncertain.
+
+T3 Code's own name for the sender finds no starter. After a person clears a thread of T3 Code, the name stands for a new
+session that no line joins to the one before it, and the two can be different owners' work. So a name only casts doubt:
+where one would stand for two sessions, or two for one, the threads concerned are to sort.
+
+These are to sort, because the transcripts alone cannot settle them, unless they or a session they are joined to ran in a
+client's folder or opened a client's file:
+
+- a thread in T3 Code that opens with a command such as `/check`, or that is older than T3 Code's marks on the messages
+  that agents send, when nobody is found who sent its first message;
+- one that a person seems to have begun, with the exact words that another thread gave a tool at the time;
+- one whose starter ran in another harness or on another machine, or that waited more than ten minutes to begin. If another
+  session gave a tool the same words in those ten minutes, it goes with that session, which can be wrong;
+- one whose first message its starter gave to several threads within ten minutes;
+- one that begins with what T3 Code handed over from another session, and a side chat;
+- one that T3 Code moved to another folder, where no line names the session it goes on from.
+
+T3 Code keeps its own list of which thread started which. This command does not read it yet.
+
+A session that a script started with `claude -p` holds no sign of it, so it counts as begun by a person. One that a person
+began with `/clear` names the session before it and holds nothing of it, so it is judged alone: that session's client does
+not count for it.
+
+After the counts it prints each place it read, with how many sessions have a file there, and each it did not:
 
 - a folder that could not be listed, a listed one that is gone, a link in one that leads nowhere, and one that is not the
   folder right around the projects' own. What it holds may show a client in any session, so until it is read, repaired
@@ -78,9 +111,10 @@ that repository's, and so does a folder inside one that may not be read; list it
 
 With no client's file, a thread is kept private until it is sorted for any of these:
 
-- The session that started it is not known.
-- One half of it is missing: a copy or a continuation whose source was not found, a file that begins where a longer
-  conversation was compacted, or a sub-agent's file whose session is gone.
+- The session that started it is not known. This is also so where its transcripts begin with different messages and one of
+  them has no time, because nobody can say which came first.
+- One half of it is missing: a copy or a continuation whose source was not found, or a file that begins where a longer
+  conversation was compacted or that a sub-agent wrote, when the session it belongs to is gone or holds no message.
 - It asked a shared server, or a connector known by a number.
 - A tool was given what may be a client's folder, in a way that cannot be resolved: a wildcard or a variable
   beside some letters of its name, a bare name, or a name used after a change to a folder that is not known.

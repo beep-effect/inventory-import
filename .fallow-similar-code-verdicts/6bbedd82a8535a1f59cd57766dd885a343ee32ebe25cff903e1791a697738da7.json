@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6bbedd82a8535a1f59cd57766dd885a343ee32ebe25cff903e1791a697738da7",
+  "review_key": "similar-code:review:v1:b0b81df0c490822073f7b100f0f2cbb173129251005dd09290c31d684b298e2a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both read all sessions once and answer a question about one of them, and share only that shape. followsWords says whether a match of words is enough: the message has a time and a mark or enough words, and no other thread may have begun with the same message given to a tool. isAgainstNames looks only at messages whose sender T3 Code names, and says whether one name would stand for two threads or two names for one. They read different facts, and the first allows a match where the second forbids one. A session follows its starter only when both agree, so one function for the two would only hide which reason failed."
+}

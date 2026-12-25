@@ -106,7 +106,10 @@ const makeHome = Effect.fnUntraced(function* (
 const ran = (cwd: string) => ({ type: "user", cwd, message: { content: "go" } })
 const startedBy = (id: string | null) => ({ type: "derived-from", sessions: [{ id, via: "launch" }] })
 const sizeOf = (files: number) => Str.padStart(12)(ByteSize.format(ByteSize.bytes(files * size)))
-const legend = "Active: a line was added in the last twelve hours. As starter: it follows the thread that started it."
+const noStarters =
+  "Starters looked for by a thread's first message: 0 sessions follow theirs. For 0 it was not found, and for 0 it is uncertain, because the same words may belong to another thread or to a person. Those are to sort unless a client's sign settles them."
+const legend =
+  "Active: a line was added in the last twelve hours. As starter: the thread that started it changed where it is kept, or why."
 
 /** Stand in for the machine's file index, which knows these files and archives. Every other program fails. */
 const indexOf = ({
@@ -164,6 +167,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
         `mine                           1${sizeOf(2)}       1            0  it ran mostly in your folders`,
         `private                        1${sizeOf(1)}       0            0  to sort: the thread that started it was not found`,
         "Could not be read: 0 files, 0 lines and 0 repositories.",
+        noStarters,
         legend,
         `Read: ${at("first")}: 4 sessions`,
         `Read: ${at("second")}: 2 sessions`,
@@ -210,6 +214,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
         // Another transcript of the first session stands in a place that nobody named.
         `private                        1${sizeOf(1)}       0            0  to sort: a part of it, or a place that may hold one, was not read`,
         "Could not be read: 0 files, 0 lines and 0 repositories.",
+        noStarters,
         legend,
         `Read: ${at(".claude/projects")}: 1 sessions`,
         `Read: ${at(".claude-old/projects")}: 1 sessions`,
@@ -220,6 +225,39 @@ layer(NodeServices.layer)("agents owners", (it) => {
         `Not read: ${at("kept/claude-projects-1.tar.zst")}: an archive that may hold sessions`,
         `Not read: ${at("kept/claude-projects.tgz")}: an archive that may hold sessions`,
         "The file index was asked for more places. It is as old as its last update and leaves out caches, temporary folders and other disks."
+      ])
+    })
+  )
+
+  it.effect(
+    "counts the threads that T3 Code started, by whether their starter was found",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { work, at, plant, run } = yield* makeHome()
+      const words = ["Read the first page.", "Read the second page.", "Read the third page."]
+      const asks = (tasks: ReadonlyArray<string>) => ({
+        type: "assistant",
+        cwd: work,
+        timestamp: "2031-01-01T00:00:00Z",
+        message: {
+          content: A.map(tasks, (task) => ({ type: "tool_use", name: "mcp__t3-code__delegate_task", input: { task } }))
+        }
+      })
+      const sent = (task: string) => ({
+        ...ran(work),
+        timestamp: "2031-01-01T00:00:01Z",
+        message: { content: `[T3 Code: this message came through T3 Code's tools, not from the user.] ${task}` }
+      })
+      yield* plant({ file: "given/-a/lead.jsonl", hours: 13, records: [ran(work), asks(A.take(words, 2))] })
+      yield* plant({ file: "given/-a/twin.jsonl", hours: 13, records: [ran(work), asks(A.drop(words, 1))] })
+      const children = [words[0], words[2], words[1], "Nobody asked this."]
+      yield* Effect.forEach(
+        children,
+        (task, place) => plant({ file: `given/-a/child-${place}.jsonl`, hours: 13, records: [sent(`${task}`)] }),
+        { concurrency: 1 }
+      )
+      const printed = yield* run(["--projects", at("given")])
+      deepStrictEqual(A.filter(printed, Str.startsWith("Starters looked for by a thread's first message")), [
+        "Starters looked for by a thread's first message: 2 sessions follow theirs. For 1 it was not found, and for 1 it is uncertain, because the same words may belong to another thread or to a person. Those are to sort unless a client's sign settles them."
       ])
     })
   )
@@ -244,16 +282,17 @@ layer(NodeServices.layer)("agents owners", (it) => {
       yield* plant({ file: `.claude/projects/-a/${sessionFile(1)}`, hours: 13, records: [ran(work)] })
       yield* plant({ file: `.claude/projects/-a/${sessionFile(2)}`, hours: 13, records: [ran(at("acme"))] })
       const printed = yield* noIndex(run([]))
-      deepStrictEqual(A.take(printed, 7), [
+      deepStrictEqual(A.take(printed, 8), [
         "2 sessions are 2 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
         `client-acme                    1${sizeOf(1)}       0            0  it ran in the client's folder or opened its files`,
         `private                        1${sizeOf(1)}       0            0  to sort: a part of it, or a place that may hold one, was not read`,
         "Could not be read: 0 files, 0 lines and 0 repositories.",
+        noStarters,
         legend,
         `Read: ${at(".claude/projects")}: 2 sessions`
       ])
-      deepStrictEqual(A.get(printed, 7), O.some(`Not read: ${at("gone")}: it could not be listed`))
+      deepStrictEqual(A.get(printed, 8), O.some(`Not read: ${at("gone")}: it could not be listed`))
     })
   )
 

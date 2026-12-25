@@ -16,10 +16,12 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
+import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -34,7 +36,10 @@ import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 import type { ViewStopped } from "./AgentRecordTool.errors.ts"
 import { bytesCaptured, readLines, readRest } from "./CaptureFile.task.ts"
 import { makeFolderOwners, withRealFolders } from "./FolderOwners.task.ts"
-import { Shown, beginsAtCompaction, makeShownIn, signsOf } from "./ThreadSigns.rules.ts"
+import type { StarterCounts } from "./ThreadLinks.rules.ts"
+import { linkThreads } from "./ThreadLinks.rules.ts"
+import type { Beginning } from "./ThreadSigns.rules.ts"
+import { Shown, beginningOf, makeShownIn, signsOf } from "./ThreadSigns.rules.ts"
 import { ThreadPart } from "./Threads.rules.ts"
 
 /**
@@ -53,6 +58,12 @@ interface SessionFile {
   readonly copyOf: string
 }
 
+/** What the reading of a file gave. Only a session's own transcript has a beginning that counts. */
+interface FileRead {
+  readonly shown: Shown
+  readonly beginning: O.Option<Beginning>
+}
+
 /** What a file showed, or the doubt alone where it could not be read. */
 const shownOf = ({ got }: { readonly got: O.Option<{ readonly shown: Shown }> }): Shown =>
   O.match(got, { onNone: () => Shown.unread, onSome: ({ shown }) => shown })
@@ -64,6 +75,148 @@ const sizeOf = ({ info }: { readonly info: O.Option<FileSystem.File.Info> }): By
 /** The files of a session by what they are copies of. */
 const byCopy = <File extends SessionFile>(files: ReadonlyArray<File>): ReadonlyArray<A.NonEmptyReadonlyArray<File>> =>
   R.values(A.groupBy(files, ({ copyOf }) => copyOf))
+
+/** A session that holds the mark of a compaction, and whether it holds what was said before it too. */
+interface Holder {
+  readonly session: string
+  readonly isOriginal: boolean
+}
+
+const compactionOf = ({ got }: { readonly got: O.Option<FileRead> }): O.Option<string> =>
+  got.pipe(
+    O.flatMap(({ beginning }) => beginning),
+    O.flatMap(({ compaction }) => compaction)
+  )
+
+const isLaterHalf = ({ got }: { readonly got: O.Option<FileRead> }): boolean =>
+  got.pipe(
+    O.flatMap(({ beginning }) => beginning),
+    O.exists((beginning) => beginning.isLaterHalf)
+  )
+
+/** Whether a transcript can hold how its session began. One that was read and has no first message does not. */
+const canBegin = ({ got }: { readonly got: O.Option<FileRead> }): boolean =>
+  O.match(got, {
+    onNone: () => true,
+    onSome: ({ beginning }) => O.exists(beginning, ({ opening }) => O.isSome(opening))
+  })
+
+const beganAt = ({ got }: { readonly got: O.Option<FileRead> }): O.Option<DateTime.Utc> =>
+  got.pipe(
+    O.flatMap(({ beginning }) => beginning),
+    O.flatMap(({ at }) => at)
+  )
+
+/**
+ * Whether all that a session's own transcripts hold comes after a compaction. One that begins with a message is the
+ * beginning, unless a half has a time and nobody can say that the message is as old. The time of a half that follows
+ * another transcript counts too, because the one that it follows may have none.
+ */
+const beginsHalfway = (input: {
+  readonly mains: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
+  /** Those of them that follow no other. */
+  readonly starts: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
+}): boolean => {
+  const { mains, starts } = input
+  const first = pipe(
+    A.filter(mains, isLaterHalf),
+    A.filterMap(Filter.fromPredicateOption(beganAt)),
+    A.sort(DateTime.Order),
+    A.head
+  )
+  return (
+    A.some(starts, isLaterHalf) &&
+    A.every(A.filter(starts, canBegin), (one) =>
+      O.exists(first, (half) => !O.exists(beganAt(one), DateTime.isLessThanOrEqualTo(half)))
+    )
+  )
+}
+
+/** The sessions that hold each mark. Claude Code copies a mark as it is into the file that goes on from it. */
+const holdersOf = (
+  files: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
+): HashMap.HashMap<string, ReadonlyArray<Holder>> =>
+  HashMap.fromIterable(
+    R.toEntries(
+      A.groupBy(
+        A.flatMap(files, (one) => {
+          const first = compactionOf(one)
+          return A.map(shownOf(one).compactions, (mark) => ({
+            mark,
+            session: one.session,
+            isOriginal: !O.contains(first, mark)
+          }))
+        }),
+        ({ mark }) => mark
+      )
+    )
+  )
+
+/** Those without a time come last. Where the times are the same, a message comes before a later half. */
+const byStart = Order.combineAll([
+  Order.mapInput(Order.Boolean, ({ at }: Beginning) => O.isNone(at)),
+  Order.mapInput(O.makeOrder(DateTime.Order), ({ at }: Beginning) => at),
+  Order.mapInput(Order.Boolean, ({ isLaterHalf: isHalf }: Beginning) => isHalf)
+])
+
+/** How each of a session's transcripts begins, the earliest first. One that holds no message shows nothing of it. */
+const beginningsOf = (files: ReadonlyArray<{ readonly got: O.Option<FileRead> }>): ReadonlyArray<Beginning> =>
+  A.sort(
+    A.filterMap(
+      files,
+      Filter.fromPredicateOption(({ got }) => O.flatMap(got, ({ beginning }) => beginning))
+    ),
+    byStart
+  )
+
+/** Whether nobody can say which message came first: the transcripts begin with several, and one has no time. */
+const areUnordered = (beginnings: ReadonlyArray<Beginning>): boolean => {
+  const openings = A.filterMap(
+    beginnings,
+    Filter.fromPredicateOption(({ opening }) => opening)
+  )
+  return (
+    A.some(openings, ({ at }) => O.isNone(at)) &&
+    HashSet.size(HashSet.fromIterable(A.map(openings, ({ words }) => words))) > 1
+  )
+}
+
+/**
+ * A session's own transcripts without each later half that follows another of them. That one holds the mark which the
+ * half begins at and what came before it, so it is older, whatever their times say. Where each follows another one, none
+ * of them is the first, and all are kept.
+ */
+const withoutFollowers = <File extends { readonly got: O.Option<FileRead> }>(
+  mains: ReadonlyArray<File>
+): ReadonlyArray<File> => {
+  const originals = HashSet.fromIterable(
+    A.flatMap(mains, (one) => {
+      const first = compactionOf(one)
+      return A.filter(shownOf(one).compactions, (mark) => !O.contains(first, mark))
+    })
+  )
+  const starts = A.filter(mains, (one) => !O.exists(compactionOf(one), (mark) => HashSet.has(originals, mark)))
+  return A.isReadonlyArrayNonEmpty(starts) ? starts : mains
+}
+
+/** The sessions whose own transcripts were all read and hold no message and no compaction. */
+const silentAmong = (
+  files: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
+): HashSet.HashSet<string> => {
+  const isSilent = ({ got }: { readonly got: O.Option<FileRead> }) =>
+    O.exists(got, ({ beginning }) => O.isNone(beginning))
+  return pipe(
+    A.filter(files, ({ isMain }) => isMain),
+    A.groupBy(({ session }) => session),
+    R.filter((mains) => A.every(mains, isSilent)),
+    R.keys,
+    HashSet.fromIterable
+  )
+}
+
+/** Whether only its sub-agents' files show anything of a session. Nobody knows what started those. */
+const isLeftToChildren = (own: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>): boolean =>
+  A.some(own, ({ isMain }) => !isMain) && !A.some(own, (one) => one.isMain && canBegin(one))
 
 /** A session's name as Claude Code gives it. */
 const sessionName = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jsonl$/
@@ -166,6 +319,8 @@ export interface ReadParts {
   readonly unreadFiles: number
   readonly unreadLines: number
   readonly unreadRepositories: number
+  /** What was found of the starters that no line names. */
+  readonly starters: StarterCounts
 }
 
 /**
@@ -179,6 +334,10 @@ export interface ReadParts {
  * without a client's file is to sort. Git is asked once for each repository that a line ran in or that holds a file it
  * was given.
  *
+ * A transcript that begins at a compaction belongs with the session that holds the mark of it, whichever folder that is
+ * in. The starter of a thread that T3 Code started is found by its words.
+ *
+ * @see {@link linkThreads} for how a starter is found
  * @see {@link ThreadPart} for what is made of each session
  * @category programs
  */
@@ -202,37 +361,35 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   const showFile = Effect.fn("ClaudeThreads.showFile")(function* ({
     file,
     isMain
-  }: SessionFile): Effect.fn.Return<
-    { readonly shown: Shown; readonly isLaterHalf: boolean },
-    SourceUnreadable,
-    FileSystem.FileSystem
-  > {
+  }: SessionFile): Effect.fn.Return<FileRead, SourceUnreadable, FileSystem.FileSystem> {
     const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
     const piece = Effect.fnUntraced(function* (
       from: number
-    ): Effect.fn.Return<
-      readonly [ReadonlyArray<{ readonly from: number; readonly lines: string }>, O.Option<number>],
-      SourceUnreadable,
-      FileSystem.FileSystem
-    > {
+    ): Effect.fn.Return<readonly [ReadonlyArray<string>, O.Option<number>], SourceUnreadable, FileSystem.FileSystem> {
       const whole = yield* readLines({ file, from })
       if (O.isSome(whole)) {
         const { bytes, cursor } = whole.value
-        return [[{ from, lines: text(bytes) }], O.some(cursor).pipe(bytesCaptured, O.some)]
+        return [[text(bytes)], O.some(cursor).pipe(bytesCaptured, O.some)]
       }
       // What stands after the last newline is a line that was cut off, and it is judged as any other.
       const rest = yield* readRest({ file, from })
-      const last = O.map(rest, (bytes) => ({ from, lines: text(bytes) }))
-      return [O.toArray(last), O.none()]
+      return [rest.pipe(O.map(text), O.toArray), O.none()]
     })
+    // The first message can stand in a later piece, after a long line. Once it is found, no other piece is looked at.
     const pieces = Stream.paginate(0, piece).pipe(
-      Stream.map(({ from, lines }) => ({
-        shown: shownIn({ lines, isMain }),
-        isLaterHalf: from === 0 && isMain && beginsAtCompaction(lines)
-      }))
+      Stream.mapAccum(
+        () => !isMain,
+        (isSettled, lines) => {
+          const beginning = isSettled ? O.none<Beginning>() : beginningOf(lines)
+          return [isSettled || O.isSome(beginning), [{ shown: shownIn({ lines, isMain }), beginning }]] as const
+        }
+      )
     )
     const read = yield* Stream.runCollect(pieces)
-    return { shown: Shown.sum(A.map(read, ({ shown }) => shown)), isLaterHalf: A.some(read, (one) => one.isLaterHalf) }
+    return {
+      shown: Shown.sum(A.map(read, ({ shown }) => shown)),
+      beginning: A.findFirst(read, ({ beginning }) => beginning)
+    }
   })
 
   const read = yield* Effect.forEach(
@@ -244,23 +401,48 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       ).pipe(Effect.map(({ info, got }) => ({ ...one, info, got }))),
     { concurrency: 1 }
   )
+  const holders = holdersOf(read)
+  const holding = (mark: string) =>
+    holders.pipe(
+      HashMap.get(mark),
+      O.getOrElse(() => A.empty<Holder>())
+    )
+  const silent = silentAmong(read)
   const sessions = A.map(R.toEntries(A.groupBy(read, ({ session }) => session)), ([session, own]) => {
     const all = Shown.sum(A.map(own, shownOf))
     const sources = A.filter(all.sameThreadAs, (source) => source !== session)
+    const goesOnIn = A.filter(all.goesOnIn, (later) => later !== session)
     // A session can have a transcript in two folders, and one of them may hold what the other leaves out.
     const mains = A.filter(own, ({ isMain }) => isMain)
-    const isHalf =
-      A.isReadonlyArrayNonEmpty(mains) && A.every(mains, (one) => O.exists(one.got, ({ isLaterHalf }) => isLaterHalf))
-    // What is left without the session's own transcript comes from sub-agents, and nobody knows what started them.
-    const needsSource = isHalf || A.isReadonlyArrayEmpty(mains)
+    const starts = withoutFollowers(mains)
+    const isHalf = beginsHalfway({ mains, starts })
+    const beginnings = beginningsOf(starts)
+    const needsSource = isHalf || isLeftToChildren(own)
+    const marked = A.filter(
+      A.map(A.flatMap(all.compactions, holding), (holder) => holder.session),
+      (other) => other !== session
+    )
+    // Another later half of the same thread holds the mark too, and says as little about what came before. Two of its own
+    // transcripts can begin at two marks, and then each of them needs its first half, which none of its own holds.
+    const isFirstHalf = (holder: Holder) => holder.isOriginal && holder.session !== session
+    const hasFirstHalf =
+      isHalf &&
+      A.every(A.filter(starts, isLaterHalf), (one) =>
+        O.exists(compactionOf(one), (mark) => A.some(holding(mark), isFirstHalf))
+      )
+    const hasSource = A.isReadonlyArrayNonEmpty(sources) || hasFirstHalf
     return {
       session,
       own,
       mains,
       all,
-      sameThreadAs: A.dedupe([...sources, ...A.filter(all.goesOnIn, (later) => later !== session)]),
-      // Where the thread went on says nothing about what came before.
-      isSourceMissing: needsSource && A.isReadonlyArrayEmpty(sources)
+      sameThreadAs: A.dedupe([...sources, ...marked, ...goesOnIn]),
+      goesOnIn,
+      hasSource,
+      beginning: A.head(beginnings),
+      isUnordered: areUnordered(beginnings),
+      // Where the thread went on says nothing about what came before, and neither does a source that holds nothing.
+      isSourceMissing: needsSource && !hasFirstHalf && A.every(sources, (source) => HashSet.has(silent, source))
     }
   })
 
@@ -277,7 +459,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   /**
    * A session's own transcripts can hold the same lines, so they count as copies do. Its children's are added, each once.
    */
-  const signsOfSession = ({ own, mains, isSourceMissing }: (typeof sessions)[number]) =>
+  const signsOfSession = ({ own, mains, isSourceMissing, isUnordered }: (typeof sessions)[number]) =>
     OwnerSigns.sum([
       ...A.match(mains, {
         onEmpty: () => [],
@@ -287,12 +469,14 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         OwnerSigns.ofThread(A.map(copies, (one) => signs(shownOf(one))))
       ),
       ...(isSourceMissing ? [OwnerSigns.make({ doubts: [Doubt.Enum.HalfMissing] })] : []),
+      ...(isUnordered ? [OwnerSigns.make({ doubts: [Doubt.Enum.StarterUnknown] })] : []),
       ...(isPlaceUnread ? [OwnerSigns.make({ doubts: [Doubt.Enum.PartUnread] })] : [])
     ])
 
-  return {
-    parts: A.map(sessions, (one) => {
-      const { session, own, all, sameThreadAs } = one
+  const goneOnIn = HashSet.fromIterable(A.flatMap(sessions, ({ goesOnIn }) => goesOnIn))
+  const { parts, starters } = linkThreads(
+    A.map(sessions, (one) => {
+      const { session, own, beginning, all, sameThreadAs, hasSource } = one
       const infos = A.filterMap(
         own,
         Filter.fromPredicateOption(({ info }) => info)
@@ -301,7 +485,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         infos,
         Filter.fromPredicateOption(({ mtime }) => O.flatMap(mtime, DateTime.make))
       )
-      return ThreadPart.make({
+      const part = ThreadPart.make({
         session,
         sameThreadAs,
         startedBy: A.filter(all.startedBy, (starter) => starter !== session),
@@ -317,7 +501,18 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
           onNonEmpty: A.max(DateTime.Order)
         }).pipe(DateTime.toUtc)
       })
-    }),
+      return {
+        part,
+        opening: O.flatMap(beginning, ({ opening }) => opening),
+        told: all.told,
+        hasSource: hasSource || HashSet.has(goneOnIn, session)
+      }
+    })
+  )
+
+  return {
+    parts,
+    starters,
     places: A.map(listings, ({ folder, listed }) => ({
       folder,
       sessions: Result.map(listed, (some) => HashSet.size(HashSet.fromIterable(A.map(some, ({ session }) => session))))

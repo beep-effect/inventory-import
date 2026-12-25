@@ -153,7 +153,7 @@ export const ownersCommand = Command.make(
     )
     const isChosen = A.isReadonlyArrayNonEmpty(args.projects)
     const projects = isChosen ? args.projects : yield* claudePlaces({ home, listed: list.otherProjects })
-    const { parts, places, transcripts, ...unread } = yield* readClaudeParts({ projects, list, home })
+    const { parts, places, transcripts, starters, ...unread } = yield* readClaudeParts({ projects, list, home })
     const others = isChosen
       ? O.none()
       : yield* unreadPlaces({ home, projects, sessions: transcripts }).pipe(Effect.asSome)
@@ -168,7 +168,10 @@ export const ownersCommand = Command.make(
       `Could not be read: ${unread.unreadFiles} files, ${unread.unreadLines} lines and ${unread.unreadRepositories} repositories.`
     )
     yield* Console.log(
-      "Active: a line was added in the last twelve hours. As starter: it follows the thread that started it."
+      `Starters looked for by a thread's first message: ${starters.found} sessions follow theirs. For ${starters.unknown} it was not found, and for ${starters.uncertain} it is uncertain, because the same words may belong to another thread or to a person. Those are to sort unless a client's sign settles them.`
+    )
+    yield* Console.log(
+      "Active: a line was added in the last twelve hours. As starter: the thread that started it changed where it is kept, or why."
     )
     yield* sayAll(A.map(places, placeRead))
     yield* others.pipe(

@@ -10,6 +10,7 @@ import { layer } from "@effect/vitest"
 import { assertNone, assertSome, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
@@ -38,7 +39,8 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { readClaudeParts } from "../src/ClaudeThreads.task.ts"
 import { runOutcomeReader } from "../src/Outcomes.task.ts"
 import type { Shown } from "../src/ThreadSigns.rules.ts"
-import { beginsAtCompaction, makeShownIn, remoteName } from "../src/ThreadSigns.rules.ts"
+import type { Beginning } from "../src/ThreadSigns.rules.ts"
+import { beginningOf, makeShownIn, remoteName } from "../src/ThreadSigns.rules.ts"
 import { placeThreads } from "../src/Threads.rules.ts"
 
 const home = "/home/x"
@@ -159,13 +161,23 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
         typed({ says: "Acme Corp", isCompactSummary: true }),
         ...A.map(
           [
-            "[T3 Code:",
-            "<system-reminder>",
+            `[T3 Code: the agent in T3 thread "t-1" sent this message, not the user.]`,
+            `[T3 Code: scheduled task "s-1" sent this prompt, not the user typing in this chat.]`,
+            "[T3 Code: this message came through T3 Code's tools, not from the user typing in this chat.]",
             "<task-notification>",
             "<local-command-stdout>",
             "<bash-stdout>",
-            "Delegated task node:",
-            "Context handoff ("
+            "Delegated task node:1 reached a terminal state.",
+            `Delegated task "Look it up" [completed]`,
+            "Delegated task [failed]",
+            "Delegated task node:1 is blocked on a question.",
+            "Delegated task finished. Read the result with task_status {}",
+            "Delegated tasks finished. Call task_status once per taskId in []",
+            "The thread you launched, t-2, ended: completed.",
+            "Note: the T3 server restarted, and this background work was cancelled before it finished.",
+            "Update on pull request #1 (https://git.example/1), which T3 Code is watching for you:",
+            "Context handoff (summary):\n",
+            "Context handoff (summary, tail). 2 handoff records;"
           ],
           (start) => typed({ says: `${start} Acme Corp` })
         ),
@@ -174,6 +186,7 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
           cwd: work,
           attachment: { ...queued, ...marks }
         })),
+        typed({ says: "<system-reminder>\nAcme Corp\n</system-reminder>" }),
         used({ name: "mcp__search__web", input: { query: "Acme Corp" } })
       )
       deepStrictEqual(none, [])
@@ -373,14 +386,159 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
     const boundary = `{"type":"system","subtype":"compact_boundary"}`
     const words = `{"type":"user","message":{"content":"go"}}`
     const other = `{"type":"file-history-snapshot","held":{"type":"user"}}`
+    const notice = `{"type":"system","subtype":"informational"}`
     const texts = [
       `${other}\n${boundary}\n${summary}\n`,
       `${summary}\n${words}\n`,
+      // What the harness itself wrote first is no message.
+      `${notice}\n${boundary}\n${words}\n`,
       `${words}\n${boundary}\n`,
-      `${other}\n`
+      `${other}\n`,
+      `${notice}\n`
     ]
-    deepStrictEqual(A.map(texts, beginsAtCompaction), [true, true, false, false])
+    deepStrictEqual(
+      A.map(texts, (lines) => O.map(beginningOf(lines), ({ isLaterHalf }) => isLaterHalf)),
+      [O.some(true), O.some(true), O.some(true), O.some(false), O.none(), O.none()]
+    )
   })
+
+  it.effect(
+    "reads the mark that a later half begins at, and no opening in one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const written = "2031-01-01T00:00:00.000Z"
+      const boundary = { type: "system", subtype: "compact_boundary", uuid: "mark-1", timestamp: written }
+      const words = typed({ says: "go", timestamp: written })
+      const later = yield* linesOf([boundary, words])
+      assertSome(beginningOf(later), {
+        at: O.some(DateTime.makeUnsafe(written)),
+        isLaterHalf: true,
+        compaction: O.some("mark-1"),
+        opening: O.none()
+      })
+      const notice = { type: "system", subtype: "informational", timestamp: "2030-01-01T00:00:00.000Z" }
+      const first = yield* linesOf([notice, words, boundary])
+      assertSome(beginningOf(first), {
+        at: O.some(DateTime.makeUnsafe(written)),
+        isLaterHalf: false,
+        compaction: O.none(),
+        opening: O.some({ words: "go", at: O.some(DateTime.makeUnsafe(written)), isInT3: false })
+      })
+    })
+  )
+
+  it.effect(
+    "judges words that only begin as a machine's do, and those after a reminder or a machine's words",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Path.Path> {
+      const sent = `[T3 Code: the agent in T3 thread "t-1" sent this message, not the user.]`
+      const restarted = "Note: the T3 server restarted, and this background work was cancelled before it finished."
+      const handedOver = "Context handoff (summary):\nThe index was read."
+      const found = yield* Effect.forEach(
+        [
+          "Update on pull request #12 for Acme Corp: is it merged?",
+          "Delegated task finished for Acme Corp?",
+          "Note: the T3 server restarted while I wrote to Acme Corp",
+          "Context handoff (short) for Acme Corp",
+          "<system-reminder>\nThe date changed.\n</system-reminder>\n\nAsk Acme Corp",
+          ...A.map([restarted, handedOver, `${sent} Start.`], (first) => `${first}\n\nUser message:\nAsk Acme Corp`)
+        ],
+        (says) => doubtsBy(typed({ says })),
+        { concurrency: 1 }
+      )
+      deepStrictEqual(
+        found,
+        A.map(found, () => ["ClientNamed"])
+      )
+      const byAgent = yield* doubtsBy(typed({ says: `${restarted}\n\nUser message:\n${sent}\n\nAsk Acme Corp` }))
+      deepStrictEqual(byAgent, [])
+    })
+  )
+
+  it.effect(
+    "opens with the first words given to it, on one line and without what the harness put before them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const written = "2031-01-01T00:00:00.000Z"
+      const reminder = "<system-reminder>\nThe date changed.\n</system-reminder>"
+      const lines = yield* linesOf([
+        typed({ says: "a note of the harness", isMeta: true }),
+        typed({ says: "a sub-agent's", isSidechain: true }),
+        typed({ says: reminder }),
+        typed({ says: [{ type: "tool_result", content: "an answer" }] }),
+        typed({
+          says: [
+            { type: "text", text: `${reminder}\n\nRead  the\nhandbook` },
+            { type: "text", text: "and its index" }
+          ],
+          timestamp: written,
+          entrypoint: "t3-code"
+        }),
+        typed({ says: "later" })
+      ])
+      assertSome(
+        O.flatMap(beginningOf(lines), ({ opening }) => opening),
+        {
+          words: "Read the handbook and its index",
+          at: O.some(DateTime.makeUnsafe(written)),
+          isInT3: true
+        }
+      )
+    })
+  )
+
+  it.effect(
+    "leaves out what T3 Code brought from another service, and knows the name T3 Code had before",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const brought = `<external_issue updated_at="now">\nThe menu is broken\n</external_issue>`
+      const read = Effect.fnUntraced(function* (
+        entrypoint: string
+      ): Effect.fn.Return<O.Option<Beginning>, S.SchemaError> {
+        const lines = yield* linesOf([typed({ says: `${brought}\n\nFix the menu`, entrypoint })])
+        return beginningOf(lines)
+      })
+      const found = yield* Effect.forEach(["t3-code", "sdk-ts", "cli"], (one) => read(one), { concurrency: 1 })
+      deepStrictEqual(
+        A.map(found, (one) =>
+          one.pipe(
+            O.flatMap(({ opening }) => opening),
+            O.map(({ words, isInT3 }) => [words, isInT3])
+          )
+        ),
+        A.map([true, true, false], (isInT3) => O.some(["Fix the menu", isInT3]))
+      )
+    })
+  )
+
+  it.effect(
+    "keeps the words that it started other threads with, and no other tool's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Path.Path> {
+      const written = "2031-01-01T00:00:00.000Z"
+      const inputs = [
+        { name: "mcp__t3-code__delegate_task", input: { task: "Read\n it" } },
+        { name: "mcp__t3-code__t3_thread_launch", input: { message: "Launch it", title: "One" } },
+        { name: "mcp__t3-code__create_threads", input: { threads: [{ prompt: "First" }, { title: "Empty" }] } },
+        { name: "mcp__t3-code__delegate_task", input: { task: 1 } },
+        { name: "mcp__t3-code__t3_thread_send", input: { message: "Sent" } }
+      ]
+      const { told } = yield* shownBy(...A.map(inputs, (one) => ({ ...used(one), timestamp: written })))
+      const at = O.some(DateTime.makeUnsafe(written))
+      deepStrictEqual(told, [
+        { words: "Read it", at },
+        { words: "Launch it", at },
+        { words: "First", at }
+      ])
+    })
+  )
+
+  it.effect(
+    "takes nothing from the session that a person cleared the screen of",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Path.Path> {
+      const sessions = [
+        { id: "before", via: "clear" },
+        { id: null, via: "clear" }
+      ]
+      const { sameThreadAs, startedBy, doubts } = yield* shownBy({ type: "derived-from", sessions })
+      deepStrictEqual([sameThreadAs, startedBy, doubts], [[], [], []])
+    })
+  )
 
   it("reads a remote's address however git writes it", () => {
     const written = [
@@ -1166,6 +1324,234 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
         ["linked+source", "mine", "OwnFolder"],
         ["twice", "mine", "OwnFolder"]
       ])
+    })
+  )
+
+  it.effect(
+    "is half of a thread when the earliest of its transcripts begins at a compaction",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { plant, placed } = yield* makePlaces()
+      const goAt = (hour: string) => typed({ says: "go", timestamp: `2031-01-01T0${hour}:00:00Z` })
+      const markAt = (uuid: string) => (hour: string) => ({
+        type: "system",
+        subtype: "compact_boundary",
+        cwd: work,
+        uuid,
+        timestamp: `2031-01-01T0${hour}:00:00Z`
+      })
+      yield* plant({ file: "-a/half.jsonl", records: [markAt("gone")("1"), goAt("1")] })
+      yield* plant({ file: "-b/half.jsonl", records: [goAt("2")] })
+      // The other one holds no message, so it shows no beginning.
+      yield* plant({ file: "-a/hollow.jsonl", records: [markAt("away")("1"), goAt("1")] })
+      yield* plant({ file: "-b/hollow.jsonl", records: [{ type: "file-history-snapshot" }] })
+      yield* plant({ file: "-a/whole.jsonl", records: [markAt("lost")("2"), goAt("2")] })
+      yield* plant({ file: "-b/whole.jsonl", records: [goAt("1")] })
+      yield* plant({ file: "-a/base.jsonl", records: [goAt("0"), markAt("kept")("1")] })
+      yield* plant({ file: "-a/next.jsonl", records: [markAt("kept")("1"), goAt("1")] })
+      yield* plant({ file: "-b/next.jsonl", records: [goAt("2")] })
+      const found = yield* placed(list)
+      deepStrictEqual(found, [
+        ["base+next", "mine", "OwnFolder"],
+        ["half", "private", "HalfMissing"],
+        ["hollow", "private", "HalfMissing"],
+        ["whole", "mine", "OwnFolder"]
+      ])
+    })
+  )
+
+  it.effect(
+    "goes with the session that holds the mark of the compaction it begins at",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { plant, placed } = yield* makePlaces()
+      const go = typed({ says: "go" })
+      const markOf = (uuid: string) => ({ type: "system", subtype: "compact_boundary", cwd: work, uuid })
+      const opened = used({ name: "Read", input: { file_path: `${home}/clients/acme/a.md` } })
+      yield* plant({ file: "-a/first.jsonl", records: [go, opened, markOf("one")] })
+      yield* plant({ file: "-b/next.jsonl", records: [markOf("one"), go, markOf("two")] })
+      yield* plant({ file: "-c/third.jsonl", records: [markOf("two"), go] })
+      // Two later halves of a thread whose first half is gone.
+      yield* plant({ file: "-a/left.jsonl", records: [markOf("gone"), go] })
+      yield* plant({ file: "-a/right.jsonl", records: [markOf("gone"), go] })
+      // What a tool answered is no mark.
+      yield* plant({
+        file: "-a/reader.jsonl",
+        records: [go, typed({ says: [{ type: "tool_result", content: markOf("gone") }] })]
+      })
+      yield* plant({ file: "-a/unmarked.jsonl", records: [markOf(""), go] })
+      // One session that begins at two marks, of which only one has its first half.
+      yield* plant({ file: "-a/base.jsonl", records: [go, markOf("three")] })
+      yield* plant({ file: "-a/two.jsonl", records: [markOf("three"), go] })
+      yield* plant({ file: "-b/two.jsonl", records: [markOf("lost"), go] })
+      // Its second transcript follows the first, so only the first needs what another session holds.
+      yield* plant({ file: "-a/start.jsonl", records: [go, markOf("five")] })
+      yield* plant({ file: "-a/went.jsonl", records: [markOf("five"), go, markOf("six")] })
+      yield* plant({ file: "-b/went.jsonl", records: [markOf("six"), go] })
+      // The marks of a sub-agent's file are its own.
+      yield* plant({ file: "-a/aside.jsonl", records: [go] })
+      yield* plant({ file: "-a/aside/subagents/agent-1.jsonl", records: [go, markOf("four")] })
+      yield* plant({ file: "-a/alone.jsonl", records: [markOf("four"), go] })
+      const found = yield* placed(list)
+      deepStrictEqual(found, [
+        ["alone", "private", "HalfMissing"],
+        ["aside", "mine", "OwnFolder"],
+        ["base+two", "private", "HalfMissing"],
+        ["first+next+third", "client-acme", "ClientFiles"],
+        ["left+right", "private", "HalfMissing"],
+        ["reader", "mine", "OwnFolder"],
+        ["start+went", "mine", "OwnFolder"],
+        ["unmarked", "private", "HalfMissing"]
+      ])
+    })
+  )
+
+  it.effect(
+    "follows the thread that asked T3 Code for it, and is to sort when nobody did",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { plant, placed } = yield* makePlaces()
+      const task = "Read every page of the handbook and list what is out of date."
+      const note = `[T3 Code: the agent in T3 thread "t-1" sent this message, not the user.]`
+      const asked = {
+        ...used({ name: "mcp__t3-code__delegate_task", input: { task } }),
+        timestamp: "2031-01-01T00:00:00Z"
+      }
+      const opened = used({ name: "Read", input: { file_path: `${home}/clients/acme/a.md` } })
+      const says = `${note}\n\n${task}`
+      yield* plant({ file: "-a/lead.jsonl", records: [typed({ says: "go" }), opened] })
+      yield* plant({ file: "-a/lead/subagents/agent-1.jsonl", records: [asked] })
+      yield* plant({ file: "-b/child.jsonl", records: [typed({ says, timestamp: "2031-01-01T00:00:04Z" })] })
+      // Nobody gave a tool its first message then, and T3 Code's name for the sender finds no starter.
+      yield* plant({ file: "-b/late.jsonl", records: [typed({ says, timestamp: "2031-01-02T00:00:00Z" })] })
+      yield* plant({ file: "-b/own.jsonl", records: [typed({ says: task, timestamp: "2031-01-02T00:00:00Z" })] })
+      const found = yield* placed(list)
+      deepStrictEqual(found, [
+        ["child", "client-acme", "ClientFiles"],
+        ["late", "private", "StarterUnknown"],
+        ["lead", "client-acme", "ClientFiles"],
+        ["own", "mine", "OwnFolder"]
+      ])
+    })
+  )
+
+  it.effect(
+    "reads how a thread began in the earliest of a session's transcripts, and not where another went on",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { plant, placed } = yield* makePlaces()
+      const sent = `[T3 Code: the agent in T3 thread "t-1" sent this message, not the user.] Look at the index`
+      const at = (hour: string) => ({ timestamp: `2031-01-01T0${hour}:00:00Z` })
+      yield* plant({ file: "-a/twice.jsonl", records: [typed({ says: sent, ...at("2") })] })
+      yield* plant({ file: "-b/twice.jsonl", records: [typed({ says: "go", ...at("1") })] })
+      const later = { type: "continued-in", continuedInSessionId: "next" }
+      yield* plant({ file: "-a/begins.jsonl", records: [typed({ says: "go", ...at("1") }), later] })
+      yield* plant({ file: "-a/next.jsonl", records: [typed({ says: sent, ...at("2") })] })
+      const found = yield* placed(list)
+      deepStrictEqual(found, [
+        ["begins+next", "mine", "OwnFolder"],
+        ["twice", "mine", "OwnFolder"]
+      ])
+    })
+  )
+
+  it.effect(
+    "reads how a thread began in a transcript that holds a message, and is to sort when none shows it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { plant, placed } = yield* makePlaces()
+      const sent = `[T3 Code: the agent in T3 thread "t-1" sent this message, not the user.] Look at the index`
+      const at = (minute: string) => ({ timestamp: `2031-01-01T01:${minute}:00Z` })
+      const notice = (minute: string) => ({ type: "system", subtype: "informational", cwd: work, ...at(minute) })
+      const markOf = (uuid: string) => ({ type: "system", subtype: "compact_boundary", cwd: work, uuid, ...at("01") })
+      // Only the later transcript holds the message that began the session.
+      yield* plant({ file: "-a/noticed.jsonl", records: [notice("00")] })
+      yield* plant({ file: "-b/noticed.jsonl", records: [typed({ says: sent, ...at("05") })] })
+      // Its only message came after the half began, though a notice in the same file is older.
+      yield* plant({ file: "-a/half.jsonl", records: [markOf("gone"), typed({ says: "go", ...at("02") })] })
+      yield* plant({ file: "-b/half.jsonl", records: [notice("00"), typed({ says: "on", ...at("30") })] })
+      // One that holds a mark and no message before it does not hold the first half.
+      yield* plant({ file: "-a/cut.jsonl", records: [notice("00"), markOf("cut")] })
+      yield* plant({ file: "-b/cut.jsonl", records: [markOf("cut"), typed({ says: "go", ...at("02") })] })
+      // The session's own transcript holds no message, so only its sub-agent shows anything.
+      yield* plant({ file: "-a/empty.jsonl", records: [{ type: "file-history-snapshot" }] })
+      yield* plant({ file: "-a/empty/subagents/agent-1.jsonl", records: [typed({ says: "go" })] })
+      // The same for a sub-agent's file beside such a transcript, and for a later half that names one as its source.
+      yield* plant({ file: "-a/bare.jsonl", records: [{ type: "file-history-snapshot" }] })
+      const aside = { ...typed({ says: "go" }), isSidechain: true, sessionId: "bare" }
+      yield* plant({ file: "-a/agent-2.jsonl", records: [aside] })
+      yield* plant({ file: "-a/first.jsonl", records: [{ type: "file-history-snapshot" }] })
+      const goesOn = { ...typed({ says: "go", ...at("02") }), forkedFrom: { sessionId: "first" } }
+      yield* plant({ file: "-b/second.jsonl", records: [markOf("lost"), goesOn] })
+      const found = yield* placed(list)
+      deepStrictEqual(found, [
+        ["agent-2+bare", "private", "HalfMissing"],
+        ["cut", "private", "HalfMissing"],
+        ["empty", "private", "HalfMissing"],
+        ["first+second", "private", "HalfMissing"],
+        ["half", "private", "HalfMissing"],
+        ["noticed", "private", "StarterUnknown"]
+      ])
+    })
+  )
+
+  it.effect(
+    "is to sort when a session begins with several messages and one of them has no time",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { plant, placed } = yield* makePlaces()
+      const sent = `[T3 Code: the agent in T3 thread "t-1" sent this message, not the user.] Look at the index`
+      const timed = { timestamp: "2031-01-01T01:00:00Z" }
+      const markOf = (uuid: string) => ({ type: "system", subtype: "compact_boundary", cwd: work, uuid })
+      yield* plant({ file: "-a/mixed.jsonl", records: [typed({ says: "go", ...timed })] })
+      yield* plant({ file: "-b/mixed.jsonl", records: [typed({ says: sent })] })
+      yield* plant({ file: "-a/bare.jsonl", records: [typed({ says: "go" })] })
+      yield* plant({ file: "-b/bare.jsonl", records: [typed({ says: sent })] })
+      // A copy begins with the same message.
+      yield* plant({ file: "-a/copied.jsonl", records: [typed({ says: "go", ...timed })] })
+      yield* plant({ file: "-b/copied.jsonl", records: [typed({ says: "go" })] })
+      // Nothing shows that the message is older than the half.
+      yield* plant({
+        file: "-a/half.jsonl",
+        records: [{ ...markOf("one"), ...timed }, typed({ says: "go", ...timed })]
+      })
+      yield* plant({ file: "-b/half.jsonl", records: [typed({ says: sent })] })
+      // Neither has a time, and then the message counts as the beginning.
+      yield* plant({ file: "-a/untimed.jsonl", records: [markOf("other"), typed({ says: "go" })] })
+      yield* plant({ file: "-b/untimed.jsonl", records: [typed({ says: sent })] })
+      // The transcript with the message holds the mark that the half begins at, so the message is older.
+      const held = { ...markOf("held"), ...timed }
+      yield* plant({ file: "-a/followed.jsonl", records: [held, typed({ says: "go", ...timed })] })
+      yield* plant({ file: "-b/followed.jsonl", records: [typed({ says: sent }), held] })
+      // The first of these halves has no time. The one that follows it has, and the message is younger still.
+      const second = { ...markOf("second"), ...timed }
+      yield* plant({ file: "-a/younger.jsonl", records: [markOf("lost"), typed({ says: "go" }), second] })
+      yield* plant({ file: "-b/younger.jsonl", records: [second, typed({ says: "go", ...timed })] })
+      const on = typed({ says: "on", timestamp: "2031-01-01T05:00:00Z" })
+      yield* plant({ file: "-c/younger.jsonl", records: [on] })
+      // Each half follows the other, so neither shows how the session began.
+      yield* plant({ file: "-a/ring.jsonl", records: [markOf("x"), typed({ says: "go" }), markOf("y")] })
+      yield* plant({ file: "-b/ring.jsonl", records: [markOf("y"), typed({ says: "go" }), markOf("x")] })
+      const found = yield* placed(list)
+      deepStrictEqual(found, [
+        ["bare", "private", "StarterUnknown"],
+        ["copied", "mine", "OwnFolder"],
+        ["followed", "private", "StarterUnknown"],
+        ["half", "private", "HalfMissing"],
+        ["mixed", "private", "StarterUnknown"],
+        ["ring", "private", "HalfMissing"],
+        ["untimed", "private", "StarterUnknown"],
+        ["younger", "private", "HalfMissing"]
+      ])
+    })
+  )
+
+  it.effect(
+    "finds the first message of a session behind a line too long to read with those before it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { plant, placed } = yield* makePlaces()
+      const sent = `[T3 Code: the agent in T3 thread "t-1" sent this message, not the user.] Look at the index`
+      const picture = Str.repeat(17 * 1024 * 1024)("x")
+      yield* plant({
+        file: "-a/long.jsonl",
+        records: [{ type: "file-history-snapshot" }, { ...typed({ says: sent }), picture }]
+      })
+      const found = yield* placed(list)
+      deepStrictEqual(found, [["long", "private", "StarterUnknown"]])
     })
   )
 
