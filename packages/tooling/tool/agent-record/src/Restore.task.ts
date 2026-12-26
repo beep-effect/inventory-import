@@ -1,5 +1,5 @@
 /**
- * Write one stored session back to files, and compare each with its original where that is still on this machine.
+ * Write one stored session back to files, and compare each that this machine captured with its original.
  *
  * **Gotchas**
  *
@@ -11,16 +11,20 @@
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Bytes from "effect/Bytes"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import type * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as Digest from "effect/crypto/Digest"
 
 import { Harness } from "@beep/agent-record-model/Common"
@@ -30,7 +34,7 @@ import { RestoreStopped } from "./AgentRecordTool.errors.ts"
 import type { LoadedPart, Located, Sender } from "./Rebuild.task.ts"
 import { collectEvidence, makeFileOpener, withoutRefused } from "./Rebuild.task.ts"
 import type { LeftOut } from "./RefusedSessions.rules.ts"
-import type { Compared, LaidOut, RestoredFile, Stretch } from "./RestoredFile.rules.ts"
+import type { Compared, LaidOut, NotCompared, RestoredFile, Stretch } from "./RestoredFile.rules.ts"
 import { layOut } from "./RestoredFile.rules.ts"
 import { isBesideParent, sessionOf } from "./SessionFile.rules.ts"
 
@@ -40,16 +44,28 @@ type Failure = PlatformError.PlatformError | RestoreStopped
 const placeOf = ({ segment }: Located): string =>
   A.join([segment.writer.person, segment.writer.machine, segment.source.root, segment.file], "\n")
 
+/** The newest first, since the opener keeps the first of equal texts: a file that went back to an old text is new. */
+const newestFirst = Order.flip(Order.mapInput(DateTime.Order, ({ segment }: Located) => segment.capturedAt))
+
+/** Whether a file was captured by the machine given. A GitHub login is the same in any case. */
+const isFrom = ({ writer, own }: { readonly writer: Sender; readonly own: Sender }): boolean =>
+  writer.machine === own.machine && Str.toLowerCase(writer.person) === Str.toLowerCase(own.person)
+
 /** Compare each stretch with the same bytes of the original, put through the redactor as the capture did. */
 const compareWith = Effect.fn("agents.compareWith")(function* (input: {
   readonly original: string
   readonly laid: LaidOut
-}): Effect.fn.Return<O.Option<Compared>, PlatformError.PlatformError, FileSystem.FileSystem | Redactor> {
+}): Effect.fn.Return<
+  Result.Result<Compared, NotCompared>,
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Redactor
+> {
   const fs = yield* FileSystem.FileSystem
   const redactor = yield* Redactor
   const { original, laid } = input
-  if (!(yield* fs.exists(original))) return O.none()
-  const size = Number(ByteSize.toBigInt((yield* fs.stat(original)).size))
+  if (!(yield* fs.exists(original))) return Result.fail("NoOriginal")
+  const info = yield* fs.stat(original)
+  const size = Number(ByteSize.toBigInt(info.size))
   const isSame = Effect.fnUntraced(function* ({
     bytes,
     range
@@ -63,10 +79,44 @@ const compareWith = Effect.fn("agents.compareWith")(function* (input: {
     return Bytes.Equivalence(expected.bytes, bytes)
   })
   const same = yield* Effect.forEach(laid.stretches, isSame, { concurrency: 1 })
-  return O.some({
-    different: A.countBy(same, (one) => !one),
-    later: laid.reach === 0 ? 0 : Num.max(size - laid.reach, 0)
-  })
+  const different = A.countBy(same, (one) => !one)
+  // A file that is stored whole changes all at once, so one written to since then says nothing of what was stored.
+  const isRewritten = O.exists(O.all({ written: info.mtime, read: laid.wholeAt }), ({ written, read }) =>
+    DateTime.isGreaterThan(DateTime.fromDateUnsafe(written), read)
+  )
+  if (different > 0 && isRewritten) return Result.fail("Rewritten")
+  return Result.succeed({ different, later: laid.reach === 0 ? 0 : Num.max(size - laid.reach, 0) })
+})
+
+/** Compare what this machine captured itself. Another one can have a file of its own at the same path. */
+const compareOwn = Effect.fn("agents.compareOwn")(function* (input: {
+  readonly original: string
+  readonly laid: LaidOut
+  readonly writer: Sender
+  readonly own: O.Option<Sender>
+}): Effect.fn.Return<Result.Result<Compared, NotCompared>, never, FileSystem.FileSystem | Redactor> {
+  const { laid, original, own, writer } = input
+  if (O.isNone(own)) return Result.fail("NoName")
+  if (!isFrom({ writer, own: own.value })) return Result.fail("OtherMachine")
+  return yield* compareWith({ original, laid }).pipe(
+    Effect.catchTag("PlatformError", () => Effect.succeed(Result.fail<NotCompared>("Unreadable")))
+  )
+})
+
+/** Make the folder that the files go into, for this person alone. One that is there already is left as it is. */
+const makeOwnFolder = Effect.fn("agents.makeOwnFolder")(function* (
+  to: string
+): Effect.fn.Return<void, Failure, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  yield* fs.makeDirectory(path.dirname(to), { recursive: true })
+  yield* fs
+    .makeDirectory(to, { mode: 0o700 })
+    .pipe(
+      Effect.catchReason("PlatformError", "AlreadyExists", () =>
+        Effect.fail(RestoreStopped.make({ reason: `${to} is already there. Give a folder that does not exist yet.` }))
+      )
+    )
 })
 
 /**
@@ -74,8 +124,9 @@ const compareWith = Effect.fn("agents.compareWith")(function* (input: {
  *
  * **Details**
  *
- * A file goes under the name of the machine that captured it and then its own path there, so two copies never meet. A
- * sub-agent's file that older versions kept beside its session's is found by the session that its lines name.
+ * A file goes under the person and the machine that captured it and then its own path there. Should two files still have
+ * one place, the second stops the restore. A sub-agent's file that older versions kept beside its session's is found by
+ * the session that its lines name.
  *
  * **Gotchas**
  *
@@ -92,6 +143,8 @@ export const restoreSession = Effect.fn("agents.restoreSession")(function* (inpu
   readonly to: string
   readonly senders?: HashMap.HashMap<string, Sender>
   readonly refused?: LeftOut
+  /** The name this machine captures under, or nothing when it has none. Only its own captures are compared. */
+  readonly own: O.Option<Sender>
 }): Effect.fn.Return<
   ReadonlyArray<RestoredFile>,
   Failure,
@@ -99,7 +152,7 @@ export const restoreSession = Effect.fn("agents.restoreSession")(function* (inpu
 > {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const { data, refused, senders, sessionId, to } = input
+  const { data, own, refused, senders, sessionId, to } = input
   const { segments: stored } = yield* collectEvidence({ data, ...(senders === undefined ? {} : { senders }) })
   const { segments } = withoutRefused({ segments: stored, refused })
   const claude = A.filter(segments, ({ segment }) => Harness.is.ClaudeCode(segment.source.harness))
@@ -120,7 +173,7 @@ export const restoreSession = Effect.fn("agents.restoreSession")(function* (inpu
       PlatformError.PlatformError
     > {
       const first = A.headNonEmpty(group)
-      const parts = yield* openFile({ group })
+      const parts = yield* openFile({ group: A.sort(group, newestFirst) })
       const isOfSession =
         isNamed(first) ||
         A.some(parts, ({ bytes }) => O.exists(bytes, (given) => namesIt(new TextDecoder().decode(given))))
@@ -128,27 +181,36 @@ export const restoreSession = Effect.fn("agents.restoreSession")(function* (inpu
     }),
     { concurrency: 1 }
   )
-  const own = A.getSomes(opened)
-  if (!A.isReadonlyArrayNonEmpty(own))
+  const found = A.getSomes(opened)
+  if (!A.isReadonlyArrayNonEmpty(found))
     return yield* RestoreStopped.make({ reason: "No file of that session is in the store. Nothing was written." })
-  if (yield* fs.exists(to))
-    return yield* RestoreStopped.make({ reason: `${to} is already there. Give a folder that does not exist yet.` })
-  yield* fs.makeDirectory(to, { recursive: true, mode: 0o700 })
+  yield* makeOwnFolder(to)
   return yield* Effect.forEach(
-    own,
+    found,
     Effect.fnUntraced(function* ({
       first,
       parts
     }): Effect.fn.Return<RestoredFile, Failure, FileSystem.FileSystem | Redactor> {
       const original = path.join(first.source.root, first.file)
-      const machine = path.join(to, first.writer.machine)
+      const machine = path.join(to, first.writer.person, first.writer.machine)
       const written = path.join(machine, original)
       if (!Str.startsWith(`${machine}${path.sep}`)(written))
         return yield* RestoreStopped.make({ reason: "A stored file names a place outside its folder." })
-      const { stretches, reach, ...laid } = layOut(parts)
+      const laid = layOut(parts)
+      const counts = Struct.omit(laid, ["stretches", "reach", "wholeAt"])
       yield* fs.makeDirectory(path.dirname(written), { recursive: true, mode: 0o700 })
-      yield* fs.writeFile(written, Bytes.concat(A.map(stretches, ({ bytes }) => bytes)), { mode: 0o600 })
-      return { ...laid, written, compared: yield* compareWith({ original, laid: { ...laid, stretches, reach } }) }
+      yield* fs
+        .writeFile(written, Bytes.concat(A.map(laid.stretches, ({ bytes }) => bytes)), { flag: "wx", mode: 0o600 })
+        .pipe(
+          Effect.catchReason("PlatformError", "AlreadyExists", () =>
+            Effect.fail(
+              RestoreStopped.make({
+                reason: `Two stored files belong at ${written}. The second was not written, nor any after it.`
+              })
+            )
+          )
+        )
+      return { ...counts, written, compared: yield* compareOwn({ original, laid, own, writer: first.writer }) }
     }),
     { concurrency: 1 }
   )

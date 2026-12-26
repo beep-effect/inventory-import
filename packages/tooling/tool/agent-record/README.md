@@ -372,21 +372,32 @@ them. A send also takes them out of the queued runs and of the copies under `sen
 
 `agents restore <session> --to <folder>` writes one stored Claude Code session back as files: its transcript, its
 sub-agents' and whatever else was captured of it. The folder must not exist yet. It is made for you alone, and it holds the
-transcript in plain text, so remove it when you are done. Each file lies under the name of the machine that captured it,
-at the path it had there.
+transcript in plain text, so remove it when you are done. Each file lies at `<person>/<machine>/<its path there>`, by the
+person and machine that captured it. Nothing is written over: should two stored files belong at one place, the restore
+stops at the second.
 
 It reads the store with the credential in `AGENT_RECORD_REBUILD`, and says so and stops while an erase is at work. It
 fetches all the evidence that this machine has not kept from an earlier rebuild, not only the session's, so the first run on a
 machine takes long. Give `--data <folder>` to read a capture folder of this machine instead.
 
-Where the original is still on the machine you run it on, each range is compared with it, after its secrets are
-replaced in the same way. The first line counts the files that are the same, those with nothing to compare and those that
-are different or not whole. Every file with something to say gets a line of its own, with counts and no text. When a file is
-different or not whole the command fails, so that a script notices.
+An erased session is not given back. For the Worker's store that takes its
+[list of erased sessions](#keep-an-erased-session-out). When the list cannot be read, the restore uses this machine's copy
+and warns, and without a copy it stops. A capture folder does not say which store it is sent to, so `--data` refuses a
+session that any list on this machine names. On a machine with no list, `--data` knows of no erase. Lines that another
+session copied from an erased one come back with that other session.
+
+A file that this machine captured is compared with its original, after the original's secrets are replaced in the same
+way. The enrollment gives this machine's name: `~/.config/agent-record/enrollment.json`, or another file with
+`--enrollment`. A file that another machine captured is not compared, since a file at the same path here is another one.
+Nor is one whose original is gone or cannot be read. The first line counts the files that are the same, those that were not
+compared and those that are different or not whole. Every file with something to say gets a line of its own, with counts and
+no text. When a file is different or not whole the command fails, so that a script notices.
 
 A range can differ though nothing is wrong: the comparison knows the secrets that this machine holds today, and one
 changed since the capture is no longer among them. The rules that find secrets also change, so a range captured under older
-rules can differ from one replaced today. Only Claude Code sessions can be restored. An erased session is not given back.
+rules can differ from one replaced today. A file that is rewritten, and so stored whole, no longer says what was stored
+once it was written again. One that differs and was written to after its capture counts as not compared, and its line says
+why. Only Claude Code sessions can be restored.
 
 ## Verify
 

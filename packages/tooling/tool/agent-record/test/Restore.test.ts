@@ -8,12 +8,15 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
 import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -22,24 +25,29 @@ import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
+import { GitHubLogin, MachineName } from "@beep/agent-record-model/Common"
 import { Segment, Source, WholeFile } from "@beep/agent-record-model/Evidence"
+import { LocalEnrollment } from "@beep/agent-record-model/LocalEnrollment"
 import { Redactor } from "@beep/agent-record-model/Redactor"
 import { RestoreStopped } from "@beep/agent-record/AgentRecordTool"
 import { makeRedactor } from "@beep/agent-record/Redaction"
 
 import type { LeftOut } from "../src/RefusedSessions.rules.ts"
+import { RefusedCopy, SecretReference } from "../src/RefusedSessions.schema.ts"
 import { restoreCommand } from "../src/Restore.command.ts"
 import { restoreSession } from "../src/Restore.task.ts"
-import type { RestoredFile } from "../src/RestoredFile.rules.ts"
+import type { NotCompared, RestoredFile } from "../src/RestoredFile.rules.ts"
 import { hasFault, restoredLines } from "../src/RestoredFile.rules.ts"
 import { withLines } from "./support/Lines.fixture.ts"
-import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
+import { listReference, refusedList, refusedSession } from "./support/Refused.fixture.ts"
 import { part, store } from "./support/Stored.fixture.ts"
 
 const id = "11111111-2222-4333-8444-555555555555"
 const secret = "invented-secret-value-0123456789"
 const line = (text: string) => `{"sessionId":"${id}","text":"${text}"}\n`
 const size = (text: string) => new TextEncoder().encode(text).length
+/** The machine that the invented captures come from. */
+const sample = { person: GitHubLogin.make("invented"), machine: MachineName.make("sample") }
 
 type Fails = PlatformError.PlatformError | S.SchemaError
 type Needs = FileSystem.FileSystem | Path.Path | Digest.Digest | Scope.Scope
@@ -67,6 +75,8 @@ const keep = Effect.fnUntraced(function* (input: {
   readonly from: number
   readonly to?: number
   readonly capturedAt?: string
+  readonly machine?: string
+  readonly person?: string
   /** Stored whole at each change, as a file that is rewritten is. */
   readonly isWhole?: boolean
 }): Effect.fn.Return<void, Fails, Needs> {
@@ -75,9 +85,13 @@ const keep = Effect.fnUntraced(function* (input: {
   yield* store({
     data: input.at.data,
     run: input.run,
-    machine: "sample",
+    machine: input.machine ?? "sample",
     segment: Segment.make(
-      Struct.assign(segment, { source, cursor: input.isWhole === true ? WholeFile.make({}) : segment.cursor })
+      Struct.assign(segment, {
+        source,
+        writer: Struct.assign(segment.writer, { person: GitHubLogin.make(input.person ?? sample.person) }),
+        cursor: input.isWhole === true ? WholeFile.make({}) : segment.cursor
+      })
     ),
     stored: bytes
   })
@@ -99,13 +113,15 @@ const original = Effect.fnUntraced(function* (input: {
 const restored = Effect.fnUntraced(function* (input: {
   readonly at: { readonly data: string; readonly to: string }
   readonly refused?: LeftOut
+  readonly own?: typeof sample
 }): Effect.fn.Return<ReadonlyArray<RestoredFile & { readonly text: string }>, Fails | RestoreStopped, Needs> {
   const fs = yield* FileSystem.FileSystem
-  const { at, refused } = input
+  const { at, refused, own = sample } = input
   const files = yield* restoreSession({
     data: at.data,
     to: at.to,
     sessionId: id,
+    own: O.some(own),
     ...(refused === undefined ? {} : { refused })
   }).pipe(Effect.provideService(Redactor, makeRedactor({ machineSecrets: [secret] })))
   return yield* Effect.forEach(
@@ -115,8 +131,34 @@ const restored = Effect.fnUntraced(function* (input: {
   )
 })
 
-/** The command as it is typed. */
-const run = Command.runWith(restoreCommand, { version: "0.0.0" })
+/** The command as it is typed, on a machine whose home folder is the one given. */
+const run = ({ args, home = "/tmp/no-such-home" }: { readonly args: ReadonlyArray<string>; readonly home?: string }) =>
+  Command.runWith(restoreCommand, { version: "0.0.0" })(args).pipe(
+    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: home }))
+  )
+
+type RunFails = Effect.Error<ReturnType<typeof run>> | Effect.Success<ReturnType<typeof run>> | Fails
+type RunNeeds = Effect.Services<ReturnType<typeof run>> | Needs
+
+/** An empty home folder. */
+const homeFolder = Effect.fnUntraced(function* (): Effect.fn.Return<string, Fails, Needs> {
+  const fs = yield* FileSystem.FileSystem
+  return yield* fs.makeTempDirectoryScoped()
+})
+
+/** Write one file of a home folder. */
+const plant = Effect.fnUntraced(function* (input: {
+  readonly file: string
+  readonly text: string
+}): Effect.fn.Return<void, Fails, Needs> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  yield* fs.makeDirectory(path.dirname(input.file), { recursive: true })
+  yield* fs.writeFileString(input.file, input.text)
+})
+
+/** A file that was not compared, and why. */
+const notCompared = (reason: NotCompared): RestoredFile["compared"] => Result.fail(reason)
 
 /** What is said of the files, without the folder that this test made. */
 const said = ({ files, to }: { readonly files: ReadonlyArray<RestoredFile>; readonly to: string }) =>
@@ -140,9 +182,9 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto, FetchHttpClient.
         [first + text]
       )
       assertTrue(!Str.includes(secret)(text))
-      deepStrictEqual(files[0]?.compared, O.some({ different: 0, later: size(third) }))
+      deepStrictEqual(files[0]?.compared, Result.succeed({ different: 0, later: size(third) }))
       strictEqual(hasFault(files), false)
-      strictEqual(files[0]?.written, `${at.to}/sample${at.root}/${id}.jsonl`)
+      strictEqual(files[0]?.written, `${at.to}/invented/sample${at.root}/${id}.jsonl`)
       strictEqual(
         said({ files, to: at.to })[0],
         "Restored to TO. Files: 1. The same as the original with its secrets replaced: 1. Not compared: 0. Different or not whole: 0."
@@ -161,7 +203,7 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto, FetchHttpClient.
       const files = yield* restored({ at })
       deepStrictEqual(
         A.map(files, ({ missing, doubled, compared }) => ({ missing, doubled, compared })),
-        [{ missing: size(second), doubled: 0, compared: O.some({ different: 1, later: 0 }) }]
+        [{ missing: size(second), doubled: 0, compared: Result.succeed({ different: 1, later: 0 }) }]
       )
       strictEqual(hasFault(files), true)
       strictEqual(A.length(said({ files, to: at.to })), 2)
@@ -249,7 +291,151 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto, FetchHttpClient.
       const files = yield* restored({ at })
       deepStrictEqual(
         A.map(files, ({ text, compared }) => ({ text, compared })),
-        [{ text: "newer words", compared: O.some({ different: 0, later: 0 }) }]
+        [{ text: "newer words", compared: Result.succeed({ different: 0, later: 0 }) }]
+      )
+    })
+  )
+
+  it.effect(
+    "gives back a file that went back to an old text, and not the text between",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RestoreStopped, Needs> {
+      const at = yield* place()
+      const file = `${id}/notes.json`
+      const day = (number: number) => `2031-01-0${number}T00:00:00Z`
+      yield* original({ at, file, text: "first" })
+      yield* keep({ at, run: "a", file, text: "first", from: 0, isWhole: true, capturedAt: day(3) })
+      yield* keep({ at, run: "b", file, text: "other", from: 0, isWhole: true, capturedAt: day(4) })
+      yield* keep({ at, run: "c", file, text: "first", from: 0, isWhole: true, capturedAt: day(5) })
+      const files = yield* restored({ at })
+      deepStrictEqual(
+        A.map(files, ({ text, compared }) => ({ text, compared })),
+        [{ text: "first", compared: Result.succeed({ different: 0, later: 0 }) }]
+      )
+    })
+  )
+
+  it.effect(
+    "tells a file that was written again since its capture from one that is stored wrongly",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RestoreStopped, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const at = yield* place()
+      const file = `${id}/notes.json`
+      const writtenOn = (day: string) =>
+        fs.utimes(
+          `${at.root}/${file}`,
+          DateTime.toDateUtc(DateTime.makeUnsafe(day)),
+          DateTime.toDateUtc(DateTime.makeUnsafe(day))
+        )
+      yield* original({ at, file, text: "words of today" })
+      yield* keep({ at, run: "a", file, text: "words", from: 0, isWhole: true })
+      yield* writtenOn("2031-02-01T00:00:00Z")
+      const rewritten = yield* restored({ at })
+      yield* writtenOn("2031-01-01T00:00:00Z")
+      const wrong = yield* restored({ at: { ...at, to: `${at.to}-again` } })
+      deepStrictEqual(
+        A.map([...rewritten, ...wrong], ({ compared }) => compared),
+        [notCompared("Rewritten"), Result.succeed({ different: 1, later: 0 })]
+      )
+      deepStrictEqual([hasFault(rewritten), hasFault(wrong)], [false, true])
+      assertTrue(
+        Str.endsWith("not compared, the original was written again after it was captured")(
+          said({ files: rewritten, to: at.to })[1] ?? ""
+        )
+      )
+    })
+  )
+
+  it.effect(
+    "counts the ranges that lie beside a whole reading of the same path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RestoreStopped, Needs> {
+      const at = yield* place()
+      const file = `${id}/notes.json`
+      yield* keep({ at, run: "a", file, text: "whole", from: 0, isWhole: true })
+      yield* keep({ at, run: "b", file, text: "one", from: 0 })
+      yield* keep({ at, run: "c", file, text: "two", from: 3 })
+      const files = yield* restored({ at })
+      deepStrictEqual(
+        A.map(files, ({ text, leftOut }) => [text, leftOut]),
+        [["whole", 2]]
+      )
+      strictEqual(hasFault(files), true)
+    })
+  )
+
+  it.effect(
+    "goes on when an original cannot be read, and says so of that file alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RestoreStopped, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const at = yield* place()
+      const file = `${id}/notes.json`
+      yield* original({ at, text: line("one") })
+      // A link to itself is there and can be opened by nobody.
+      yield* fs.makeDirectory(`${at.root}/${id}`)
+      yield* fs.symlink(`${at.root}/${file}`, `${at.root}/${file}`)
+      yield* keep({ at, run: "a", file, text: "words", from: 0, isWhole: true })
+      yield* keep({ at, run: "b", text: line("one"), from: 0 })
+      const files = yield* restored({ at })
+      deepStrictEqual(
+        A.map(files, ({ compared }) => compared),
+        [notCompared("Unreadable"), Result.succeed({ different: 0, later: 0 })]
+      )
+      strictEqual(hasFault(files), false)
+      assertTrue(Str.endsWith("not compared, the original could not be read")(said({ files, to: at.to })[1] ?? ""))
+    })
+  )
+
+  it.effect(
+    "keeps the files of two people and two machines apart, and compares only this machine's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RestoreStopped, Needs> {
+      const at = yield* place()
+      yield* original({ at, text: line("here") })
+      yield* keep({ at, run: "a", text: line("here"), from: 0 })
+      yield* keep({ at, run: "b", text: line("there"), from: 0, machine: "second" })
+      yield* keep({ at, run: "c", text: line("theirs"), from: 0, person: "somebody" })
+      const files = yield* restored({ at, own: { ...sample, person: GitHubLogin.make("Invented") } })
+      const under = (who: string) => `${at.to}/${who}${at.root}/${id}.jsonl`
+      deepStrictEqual(
+        A.map(files, ({ written, text, compared }) => ({ written, text, compared })),
+        [
+          {
+            written: under("invented/sample"),
+            text: line("here"),
+            compared: Result.succeed({ different: 0, later: 0 })
+          },
+          { written: under("invented/second"), text: line("there"), compared: notCompared("OtherMachine") },
+          { written: under("somebody/sample"), text: line("theirs"), compared: notCompared("OtherMachine") }
+        ]
+      )
+      strictEqual(hasFault(files), false)
+      assertTrue(Str.endsWith("not compared, it was captured on another machine")(said({ files, to: at.to })[1] ?? ""))
+    })
+  )
+
+  it.effect(
+    "stops and writes nothing over when two stored files belong at one place",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<typeof restored>> | Effect.Success<ReturnType<typeof restored>>,
+      Needs
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const at = yield* place()
+      yield* keep({ at, run: "a", file: `${id}/notes.json`, text: "first", from: 0, isWhole: true })
+      yield* keep({
+        at: { ...at, root: `${at.root}/` },
+        run: "b",
+        file: `${id}/notes.json`,
+        text: "second",
+        from: 0,
+        isWhole: true
+      })
+      const stopped = yield* Effect.flip(restored({ at }))
+      const written = `${at.to}/invented/sample${at.root}/${id}/notes.json`
+      const text = yield* fs.readFileString(written)
+      strictEqual(text, "first")
+      strictEqual(
+        stopped.message,
+        `Two stored files belong at ${written}. The second was not written, nor any after it.`
       )
     })
   )
@@ -313,26 +499,92 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto, FetchHttpClient.
 
   it.effect(
     "writes a session as a command, and fails after it said that a range is missing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      Effect.Error<ReturnType<typeof run>> | Effect.Success<ReturnType<typeof run>> | Fails,
-      Effect.Services<ReturnType<typeof run>> | Needs
-    > {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunFails, RunNeeds> {
       const fs = yield* FileSystem.FileSystem
       const at = yield* place()
       const [first, second, third] = [line("one"), line("two"), line("three")]
       yield* keep({ at, run: "a", text: first, from: 0 })
-      const { lines } = yield* run([id, "--to", at.to, "--data", at.data]).pipe(withLines)
-      const text = yield* fs.readFileString(`${at.to}/sample${at.root}/${id}.jsonl`)
+      const { lines } = yield* run({ args: [id, "--to", at.to, "--data", at.data] }).pipe(withLines)
+      const text = yield* fs.readFileString(`${at.to}/invented/sample${at.root}/${id}.jsonl`)
       strictEqual(text, first)
       strictEqual(A.length(lines), 2)
       yield* keep({ at, run: "b", text: third, from: size(first + second) })
       const again = `${at.to}-again`
-      const holed = yield* run([id, "--to", again, "--data", at.data]).pipe(Effect.flip, withLines)
+      const holed = yield* run({ args: [id, "--to", again, "--data", at.data] }).pipe(Effect.flip, withLines)
       assertTrue(Str.includes("Different or not whole: 1.")(holed.lines[0] ?? ""))
       assertTrue(RestoreStopped.is(holed.value))
-      const both = yield* Effect.flip(run([id, "--to", at.to, "--data", at.data, "--worker", "https://invented.test"]))
+      const both = yield* Effect.flip(
+        run({ args: [id, "--to", at.to, "--data", at.data, "--worker", "https://invented.test"] })
+      )
       strictEqual(both.message, "Choose either --worker or --data.")
+    })
+  )
+
+  it.effect(
+    "compares nothing on a machine without a name, and its own captures on one that has it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunFails, RunNeeds> {
+      const home = yield* homeFolder()
+      const at = yield* place()
+      yield* original({ at, text: line("one") })
+      yield* keep({ at, run: "a", text: line("one"), from: 0 })
+      const nameless = yield* run({ home, args: [id, "--to", at.to, "--data", at.data] }).pipe(withLines)
+      assertTrue(
+        Str.endsWith("not compared, this machine has no enrollment that gives its name")(nameless.lines[1] ?? "")
+      )
+      const enrollment = yield* LocalEnrollment.decodeUnknownEffect({
+        ...sample,
+        repositories: [{ repository: "invented/widgets", clones: [at.root] }]
+      }).pipe(Effect.flatMap(LocalEnrollment.FromJson.encodeEffect))
+      yield* plant({ file: `${home}/.config/agent-record/enrollment.json`, text: enrollment })
+      const named = yield* run({ home, args: [id, "--to", `${at.to}-again`, "--data", at.data] }).pipe(withLines)
+      deepStrictEqual(A.map(named.lines, Str.includes("The same as the original with its secrets replaced: 1.")), [
+        true
+      ])
+    })
+  )
+
+  it.effect(
+    "gives back no session of a capture folder that a list on this machine names, whoever sent it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunFails, RunNeeds> {
+      const fs = yield* FileSystem.FileSystem
+      const home = yield* homeFolder()
+      const at = yield* place()
+      yield* keep({ at, run: "a", text: line("one"), from: 0 })
+      const copyOf = Effect.fnUntraced(function* (sessionId: string): Effect.fn.Return<string, S.SchemaError> {
+        const list = yield* refusedList({ entries: [refusedSession({ sessionId })] })
+        return yield* RefusedCopy.FromJson.encodeEffect(
+          RefusedCopy.make({ reference: SecretReference.make(listReference), list })
+        )
+      })
+      const folder = `${home}/.config/agent-record/refused`
+      yield* plant({ file: `${folder}/one.example.test.json`, text: yield* copyOf("another") })
+      yield* run({ home, args: [id, "--to", at.to, "--data", at.data] }).pipe(withLines)
+      yield* plant({ file: `${folder}/two.example.test.json`, text: yield* copyOf(id) })
+      const again = `${at.to}-again`
+      const erased = yield* Effect.flip(run({ home, args: [id, "--to", again, "--data", at.data] }))
+      yield* plant({ file: `${folder}/two.example.test.json`, text: "{" })
+      const damaged = yield* Effect.flip(run({ home, args: [id, "--to", again, "--data", at.data] }))
+      deepStrictEqual(
+        [erased.message, damaged.message],
+        [
+          "That session was erased from a store. Nothing was written.",
+          `The copy of the list of erased sessions at ${folder}/two.example.test.json cannot be read. ` +
+            "Set it up again with --reference."
+        ]
+      )
+      const isMade = yield* fs.exists(again)
+      strictEqual(isMade, false)
+    })
+  )
+
+  it.effect(
+    "asks the Worker for nothing while this machine has no list of erased sessions",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RunFails, RunNeeds> {
+      const home = yield* homeFolder()
+      const stopped = yield* Effect.flip(
+        run({ home, args: [id, "--to", `${home}/restored`, "--worker", "https://invented.test"] })
+      )
+      assertTrue(Str.startsWith("No list of erased sessions is set up here for that store")(stopped.message))
     })
   )
 })

@@ -14,9 +14,11 @@ import * as DateTime from "effect/DateTime"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Result from "effect/Result"
 
 import type { Segment } from "@beep/agent-record-model/Evidence"
 import { Cursor } from "@beep/agent-record-model/Evidence"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 /** One opened range of a file. */
 interface Opened {
@@ -45,16 +47,28 @@ export interface LaidOut {
   readonly missing: number
   /** How many ranges begin before the one in front of them ends, so that some lines stand twice. */
   readonly doubled: number
-  /** How many ranges lie inside another, stored of a different file that once was at this path. */
+  /** How many ranges are of a different file that once was at this path: inside another, or beside a whole reading. */
   readonly leftOut: number
   /** How many ranges are stored and cannot be opened. */
   readonly unopened: number
   /** The offset in the original that the ranges reach. It is 0 for a file that was stored whole. */
   readonly reach: number
+  /** When a file that was stored whole was last read with this text. */
+  readonly wholeAt: O.Option<DateTime.Utc>
 }
 
+/** Why a restored file says nothing of its original. */
+const NotCompared = LiteralKit(["NoOriginal", "OtherMachine", "NoName", "Unreadable", "Rewritten"])
+
 /**
- * What a comparison with the original found: how many ranges say something else, or that there was no original to read.
+ * Why a restored file was not compared with an original.
+ *
+ * @category models
+ */
+export type NotCompared = typeof NotCompared.Type
+
+/**
+ * What a comparison with the original found.
  *
  * @category models
  */
@@ -70,11 +84,11 @@ export interface Compared {
  *
  * @category models
  */
-export interface RestoredFile extends Omit<LaidOut, "stretches" | "reach"> {
+export interface RestoredFile extends Omit<LaidOut, "stretches" | "reach" | "wholeAt"> {
   /** Where it was written. */
   readonly written: string
-  /** What the comparison found, or nothing when the original is not on this machine. */
-  readonly compared: O.Option<Compared>
+  /** What the comparison found, or why there was none. */
+  readonly compared: Result.Result<Compared, NotCompared>
 }
 
 /** The newest reading of a file that was stored whole each time it changed. */
@@ -92,7 +106,7 @@ const newestWhole = (parts: ReadonlyArray<Opened>): O.Option<Opened> =>
  * **Details**
  *
  * A transcript is stored in ranges as it grows. A file that is rewritten is stored whole each time, and its newest
- * reading is the one given back.
+ * reading is the one given back. Ranges beside such a reading are of another file, so they are counted as left out.
  *
  * **Gotchas**
  *
@@ -117,11 +131,21 @@ export const layOut = (parts: ReadonlyArray<Opened>): LaidOut => {
     ])
   )
   const unopened = A.countBy(parts, ({ bytes }) => O.isNone(bytes))
-  const nothing: LaidOut = { stretches: A.empty<Stretch>(), missing: 0, doubled: 0, leftOut: 0, unopened, reach: 0 }
+  const nothing: LaidOut = {
+    stretches: A.empty<Stretch>(),
+    missing: 0,
+    doubled: 0,
+    leftOut: 0,
+    unopened,
+    reach: 0,
+    wholeAt: O.none()
+  }
   const whole = newestWhole(A.filter(parts, ({ segment }) => Cursor.guards.Whole(segment.cursor)))
   if (O.isSome(whole))
     return {
       ...nothing,
+      leftOut: ranges.length,
+      wholeAt: O.some(whole.value.segment.capturedAt),
       stretches: whole.value.bytes.pipe(
         O.map((bytes) => ({ bytes, range: O.none() })),
         O.toArray
@@ -144,35 +168,44 @@ export const layOut = (parts: ReadonlyArray<Opened>): LaidOut => {
 /** A count worth a word. */
 const someOf = (count: number): O.Option<number> => O.liftPredicate(count, Num.isGreaterThan(0))
 
+/** Whether all that the store holds of a file was written back, once and in one piece. */
+const isWhole = (file: RestoredFile): boolean =>
+  file.missing === 0 && file.doubled === 0 && file.leftOut === 0 && file.unopened === 0
+
 /** Whether all of a file was written back, and nothing here can say whether it is right. */
-const isUncompared = (file: RestoredFile): boolean =>
-  file.missing === 0 && file.doubled === 0 && file.leftOut === 0 && file.unopened === 0 && O.isNone(file.compared)
+const isUncompared = (file: RestoredFile): boolean => isWhole(file) && Result.isFailure(file.compared)
 
 /** Whether a restored file is known to be the original with its secrets replaced, as far as it was captured. */
 const isSame = (file: RestoredFile): boolean =>
-  file.missing === 0 &&
-  file.doubled === 0 &&
-  file.leftOut === 0 &&
-  file.unopened === 0 &&
-  O.exists(file.compared, ({ different }) => different === 0)
+  isWhole(file) && Result.isSuccess(file.compared) && file.compared.success.different === 0
+
+/** Why a file was not compared, as a person reads it. */
+const whyNot = (reason: NotCompared): string =>
+  NotCompared.match(reason, {
+    NoOriginal: () => "not compared, the original is not on this machine",
+    OtherMachine: () => "not compared, it was captured on another machine",
+    NoName: () => "not compared, this machine has no enrollment that gives its name",
+    Unreadable: () => "not compared, the original could not be read",
+    Rewritten: () => "not compared, the original was written again after it was captured"
+  })
+
+/** What a comparison found that is worth knowing. */
+const foundIn = ({ different, later }: Compared): ReadonlyArray<string> =>
+  A.getSomes([
+    O.map(someOf(different), (count) => `ranges that differ from the original with its secrets replaced: ${count}`),
+    O.map(someOf(later), (count) => `bytes written since it was captured: ${count}`)
+  ])
 
 /** What is wrong with a restored file, or worth knowing of it, each as its own words. */
-const notesOn = (file: RestoredFile): ReadonlyArray<string> =>
-  A.getSomes([
+const notesOn = (file: RestoredFile): ReadonlyArray<string> => [
+  ...A.getSomes([
     O.map(someOf(file.unopened), (count) => `stored ranges that cannot be opened: ${count}`),
     O.map(someOf(file.missing), (count) => `bytes of the original that no range holds: ${count}`),
     O.map(someOf(file.doubled), (count) => `ranges that repeat lines of the one before: ${count}`),
-    O.map(someOf(file.leftOut), (count) => `ranges of another file at the same path, left out: ${count}`),
-    O.match(file.compared, {
-      onNone: () => O.some("not compared, the original is not on this machine"),
-      onSome: ({ different }) =>
-        O.map(someOf(different), (count) => `ranges that differ from the original with its secrets replaced: ${count}`)
-    }),
-    file.compared.pipe(
-      O.flatMap(({ later }) => someOf(later)),
-      O.map((count) => `bytes written since it was captured: ${count}`)
-    )
-  ])
+    O.map(someOf(file.leftOut), (count) => `ranges of another file at the same path, left out: ${count}`)
+  ]),
+  ...Result.match(file.compared, { onFailure: (reason) => [whyNot(reason)], onSuccess: foundIn })
+]
 
 /**
  * What a person is told of a restored session: one line with the counts, which add up, then one for each file with
@@ -206,7 +239,7 @@ export const restoredLines = ({
  *
  * **Details**
  *
- * A file whose original is not on this machine is no fault. The lines say that it was not compared.
+ * A file that could not be compared is no fault. The lines say why.
  *
  * @see {@link restoredLines} for what is said of each
  * @category predicates

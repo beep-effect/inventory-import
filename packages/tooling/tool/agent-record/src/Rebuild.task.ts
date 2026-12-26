@@ -482,7 +482,8 @@ export const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
  *
  * **Details**
  *
- * They come in the order of the file, each once however often it was stored. `keep` is given every range that is read.
+ * They come in the order of the file, each once however often it was stored. Of equal ones the first in the group is
+ * kept, with its capture time. `keep` is given every range that is read.
  *
  * @see {@link collectEvidence} for the ranges to open
  * @category constructors

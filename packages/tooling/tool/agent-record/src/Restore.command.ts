@@ -25,13 +25,15 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { Redactor } from "@beep/agent-record-model/Redactor"
 import { machineSecrets, makeRedactor } from "@beep/redaction/Redaction"
 
-import type { RefusalsStopped, TransferStopped } from "./AgentRecordTool.errors.ts"
-import { RebuildStopped, RestoreStopped } from "./AgentRecordTool.errors.ts"
+import type { TransferStopped } from "./AgentRecordTool.errors.ts"
+import { RebuildStopped, RefusalsStopped, RestoreStopped } from "./AgentRecordTool.errors.ts"
 import { examples } from "./Door.data.ts"
 import { fetchEvidence, keptEvidenceFolder } from "./KeptEvidence.task.ts"
+import { folders, readEnrollment } from "./MachineRecord.command.ts"
 import type { Sender } from "./Rebuild.task.ts"
 import type { LeftOut } from "./RefusedSessions.rules.ts"
-import { refusalsAtHand } from "./RefusedSessions.task.ts"
+import { namesSession } from "./RefusedSessions.rules.ts"
+import { everyHeldRefusal, heldRefusals, refusalsAtHand } from "./RefusedSessions.task.ts"
 import { restoreSession } from "./Restore.task.ts"
 import { hasFault, restoredLines } from "./RestoredFile.rules.ts"
 import { unheldStore } from "./SharedRebuild.task.ts"
@@ -57,6 +59,32 @@ interface Evidence {
 const unreadAt = (where: string) =>
   RebuildStopped.make({ reason: `The store could not be read at ${where}. Nothing was written. Run this again.` })
 
+const noList = RefusalsStopped.make({
+  reason:
+    "No list of erased sessions is set up here for that store, so an erased one could come back. Nothing was written. " +
+    "Set the list up with `agents refused` and --reference first."
+})
+
+/** What a capture folder of this machine holds, unless the session is erased. A folder names no store to ask. */
+const local = Effect.fn("agents.localEvidence")(function* (input: {
+  readonly data: string
+  readonly session: string
+}): Effect.fn.Return<Evidence, Failure, FileSystem.FileSystem | Path.Path> {
+  const { data, session } = input
+  const erased = yield* everyHeldRefusal()
+  if (namesSession(erased)({ harness: "ClaudeCode", sessionId: session }))
+    return yield* RestoreStopped.make({ reason: "That session was erased from a store. Nothing was written." })
+  return { data }
+})
+
+/** The name this machine captures under, or nothing when its enrollment cannot be read. */
+const ownName = Effect.fn("agents.ownName")(function* (
+  enrollment: O.Option<string>
+): Effect.fn.Return<O.Option<Sender>, Config.ConfigError, FileSystem.FileSystem | Path.Path> {
+  const where = yield* folders({ enrollment, data: O.none(), projects: O.none() })
+  return yield* readEnrollment(where.enrollment).pipe(Effect.option)
+})
+
 /** Fetch what the Worker's store holds, but none of it while an erase is at work there. */
 const fetched = Effect.fn("agents.restoreEvidence")(function* (
   worker: O.Option<string>
@@ -74,19 +102,24 @@ const fetched = Effect.fn("agents.restoreEvidence")(function* (
   const url = yield* urlOf(origin)
   const unheld = yield* unheldStore(url)
   yield* unheld
+  // What comes back is plain text, so without any list of what was erased nothing does. It is asked before the long fetch.
+  const held = yield* heldRefusals(url)
+  if (O.isNone(held)) return yield* noList
   const credential = yield* Config.Redacted("AGENT_RECORD_REBUILD")
   const store = yield* remote({ url, credential }).pipe(
     Effect.updateService(HttpClient.HttpClient, HttpClient.retryTransient({ times: 3 }))
   )
   const kept = yield* keptEvidenceFolder(url)
   const { directory, objects } = yield* fetchEvidence({ client: store.rebuild, kept, stopped: unreadAt })
-  const refused = yield* refusalsAtHand(url)
+  const refused = yield* refusalsAtHand(url).pipe(
+    Effect.flatMap(O.match({ onNone: () => Effect.fail(noList), onSome: Effect.succeed }))
+  )
   return {
     data: directory,
     senders: HashMap.fromIterable(
       A.map(objects, ({ folder, person, machine }) => [folder, { person, machine }] as const)
     ),
-    refused: O.getOrElse(refused, () => ({ entries: [] }))
+    refused
   }
 })
 
@@ -109,7 +142,15 @@ export const restoreCommand = Command.make(
     session: Argument.String("session").pipe(Argument.withDescription("The exact ID of a Claude Code session")),
     to: Flag.String("to").pipe(Flag.withDescription("The folder to make for its files. It must not exist yet")),
     data: Flag.String("data").pipe(
-      Flag.withDescription("Read a local capture directory and not the Worker's store"),
+      Flag.withDescription(
+        "Read a local capture directory and not the Worker's store. A session on a list of erased ones that this machine holds is refused"
+      ),
+      Flag.optional
+    ),
+    enrollment: Flag.String("enrollment").pipe(
+      Flag.withDescription(
+        "This machine's enrollment file, whose name says which captures are its own to compare (default ~/.config/agent-record/enrollment.json)"
+      ),
       Flag.optional
     ),
     worker: Flag.String("worker").pipe(
@@ -119,6 +160,7 @@ export const restoreCommand = Command.make(
   },
   Effect.fnUntraced(function* ({
     data,
+    enrollment,
     session,
     to,
     worker
@@ -134,10 +176,11 @@ export const restoreCommand = Command.make(
   > {
     if (O.isSome(data) && O.isSome(worker))
       return yield* RestoreStopped.make({ reason: "Choose either --worker or --data." })
-    const evidence: Evidence = O.isSome(data) ? { data: data.value } : yield* fetched(worker)
+    const evidence: Evidence = O.isSome(data) ? yield* local({ data: data.value, session }) : yield* fetched(worker)
+    const own = yield* ownName(enrollment)
     const secrets = yield* machineSecrets
     const redactor = makeRedactor({ machineSecrets: secrets })
-    const files = yield* restoreSession({ ...evidence, sessionId: session, to }).pipe(
+    const files = yield* restoreSession({ ...evidence, own, sessionId: session, to }).pipe(
       Effect.provideService(Redactor, redactor)
     )
     yield* Effect.forEach(restoredLines({ files, to }), (line) => Console.log(line), { discard: true, concurrency: 1 })
@@ -146,7 +189,7 @@ export const restoreCommand = Command.make(
   }, Effect.scoped)
 ).pipe(
   Command.withDescription(
-    "Write one stored Claude Code session into a new folder, with its sub-agents' files, and compare each file with its original where that is on this machine. The store is read with AGENT_RECORD_REBUILD"
+    "Write one stored Claude Code session into a new folder, with its sub-agents' files, and compare each file with its original where this machine captured it. The store is read with AGENT_RECORD_REBUILD"
   ),
   examples([
     {
