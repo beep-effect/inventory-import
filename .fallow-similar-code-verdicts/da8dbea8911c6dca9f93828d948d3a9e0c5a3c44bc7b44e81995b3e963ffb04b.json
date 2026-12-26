@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da8dbea8911c6dca9f93828d948d3a9e0c5a3c44bc7b44e81995b3e963ffb04b",
+  "review_key": "similar-code:review:v1:9fe68cc1fecdcfef813f1b92f65183192a5e54e56d43980fdf13c3c480599bc6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readsOf builds the queries of one import and of the open ones. listsOf is given two of them, findOpen and countOpen, and builds the members that list open and past imports, with the standing a past import shows. One uses the other."
+}

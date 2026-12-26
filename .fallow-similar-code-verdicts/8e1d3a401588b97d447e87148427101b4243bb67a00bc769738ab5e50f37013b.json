@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8e1d3a401588b97d447e87148427101b4243bb67a00bc769738ab5e50f37013b",
+  "review_key": "similar-code:review:v1:9a92b18534a2522d1eadd8a3c940f5152d0e58422663a37f47854676d0eee523",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withCreated adds the items of the plan's ready rows and leaves a SKU that is already stored. changesOf runs after it and lists the changed values of the rows that were written, each field once. One makes items, the other makes change records from them."
+}

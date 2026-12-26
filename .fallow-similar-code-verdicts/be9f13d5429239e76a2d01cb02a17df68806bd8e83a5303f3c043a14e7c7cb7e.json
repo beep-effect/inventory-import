@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be9f13d5429239e76a2d01cb02a17df68806bd8e83a5303f3c043a14e7c7cb7e",
+  "review_key": "similar-code:review:v1:395effc3ffb2bb83df947fb067e7db6ca275dbe506b58681631bec4fc6a413b0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "confirmWrote takes from the saga's report which rows were skipped, and also returns changes and counts for the model's rows. outcomesOf has no such report: it looks in the memory for the item of each row, and a row planned as already there counts as created if this import made the item."
+}
