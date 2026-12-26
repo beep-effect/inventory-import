@@ -53,7 +53,7 @@ import {
   ActWaiting,
   ReviewActEntry
 } from "@inventory/catalog-web/Draft/values/ReviewActEntry.value"
-import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { importTableOf, importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import { commitReview, importBlocked } from "@inventory/catalog-web/Review/ReviewBody.runtime"
 import {
@@ -62,6 +62,7 @@ import {
   confirmingOf,
   pressConfirmOf
 } from "@inventory/catalog-web/Review/ReviewConfirm.atoms"
+import { reviewInputOf } from "@inventory/catalog-web/Review/ReviewDraft.atoms"
 import { currentLiveReviewOf } from "@inventory/catalog-web/Review/ReviewStep.atoms"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
@@ -339,6 +340,47 @@ describe("the review's confirm", () => {
       yield* settle
       const held = yield* Effect.fromOption(importViewOf(id).peek(t.registry))
       expect([held.revision, t.confirming(), page.went]).toEqual([11, false, [`/?import=${id}&step=result`]])
+    })
+  )
+
+  it.effect(
+    "keeps the review the person pressed on while it is out, though its items are read as already there meanwhile",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError, Scope.Scope> {
+      const id = importNo(79)
+      const model = yield* modelWorld({ importId: id, table, owner, members: [owner] })
+      const member = yield* model.memberAs(owner)
+      const written = yield* Ref.make<ReadonlyArray<string>>([])
+      const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
+        Effect.zipWith(member.ImportReview(...args), Ref.get(written), (read, createdIds) =>
+          Struct.assign(read, { createdIds })
+        )
+      const t = yield* worldOver({ id, model: O.some({ ...member, ImportReview: review }) })
+      t.registry.mount(reviewInputOf(id))
+      const readNow = AtomRegistry.getResult(t.registry, importReviewOf(id), { suspendOnWaiting: true }).pipe(
+        Effect.orDie
+      )
+      yield* readNow
+      yield* AtomRegistry.getResult(t.registry, importTableOf(id), { suspendOnWaiting: true }).pipe(Effect.orDie)
+      yield* settle
+      const drawnFrom = () => O.map(t.registry.get(reviewInputOf(id)), ({ createdIds }) => createdIds)
+      assertSome(drawnFrom(), [])
+      t.press()
+      yield* settle
+      // The confirm writes the row's item and the review is read again before the confirm is answered.
+      yield* Ref.set(written, ["row-2"])
+      t.registry.refresh(importReviewOf(id))
+      const newer = yield* readNow
+      yield* settle
+      expect([newer.createdIds, t.confirming()]).toEqual([["row-2"], true])
+      assertSome(drawnFrom(), [])
+      // Not made after all: the review is the newest one again.
+      const first = yield* Effect.fromOption(A.head(t.confirms))
+      yield* Deferred.fail(
+        first.answer,
+        AlreadyImported.make({ detail: ReviewFailure.cases.AlreadyImported.make({ fileName: "items.csv" }) })
+      )
+      yield* settle
+      assertSome(drawnFrom(), ["row-2"])
     })
   )
 
