@@ -1,5 +1,5 @@
 /**
- * Services shared by the model Worker's HTTP API and its scheduled work, the confirm-plan sweep, the item seed and the
+ * Services shared by the model Worker's HTTP API and its scheduled work, the confirm-plan sweep and the
  * finishing of cut-off confirms: the one session lookup, the catalog's stores and the access model's.
  *
  * @packageDocumentation
@@ -31,7 +31,6 @@ import { OrganizationMirrorBetterAuth } from "@inventory/access-host/Organizatio
 import { trialBrowserDatabaseLayer, trialConnection } from "@inventory/access-host/TrialPostgres"
 import { CutOffConfirmsD1 } from "@inventory/catalog-host/CutOffConfirmsD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
-import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { NoticeRecipientsShape } from "@inventory/kernel/NoticeRecipients"
 import { NoticeRecipients } from "@inventory/kernel/NoticeRecipients"
@@ -160,19 +159,13 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A | Domain.Platform
         // Every isolate of the Worker signs with the stack's one secret, so a receipt one signs, another checks.
         receipts: Domain.SecretReceiptKey(Config.Redacted(receiptKeyBinding))
       })
-      // The item seed's cron reads the items stored before the model from the same database the models write, the
-      // cut-off confirms' cron finds them there and writes each with the site's own import store, and the probe
-      // recheck's cron reads the knowledge model's version rows and probes as the model does.
+      // The cut-off confirms' cron finds them in the same database the models write and writes each with the site's own
+      // import store, and the probe recheck's cron reads the knowledge model's version rows and probes as the model does.
       const finishing = Layer.merge(CutOffConfirmsD1, ImportStoreD1).pipe(
         Layer.provideMerge(SecureRandom.layerWebCrypto)
       )
-      return Layer.mergeAll(
-        models,
-        catalogStores,
-        ItemsBeforeTheModelD1,
-        finishing,
-        KnowledgeStoresD1,
-        ModelObservability
-      ).pipe(Layer.provide(sql))
+      return Layer.mergeAll(models, catalogStores, finishing, KnowledgeStoresD1, ModelObservability).pipe(
+        Layer.provide(sql)
+      )
     })
   )

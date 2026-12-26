@@ -52,6 +52,7 @@ const AccessRecordFixture = Layer.effect(
     const knowledgeMember: ModelsShape["knowledgeMember"] = real.knowledgeMember
     const removeOrganization: ModelsShape["removeOrganization"] = real.removeOrganization
     const found: ModelsShape["found"] = real.found
+    const forgets: ModelsShape["forgets"] = real.forgets
     const get: AccessServer["OrganizationRecord"]["get"] = (organization) =>
       Effect.suspend(() => {
         MutableRef.update(recordReads, A.append(organization))
@@ -79,6 +80,7 @@ const AccessRecordFixture = Layer.effect(
       knowledgeMember,
       removeOrganization,
       found,
+      forgets,
       accessServer
     })
   })

@@ -433,7 +433,7 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
                 ...catalogKeys.itemFacets,
                 ...catalogKeys.changes
               ])
-              expectItemsSettled({ registry, view: done })
+              expectItemsSettled(registry)
             })
           )
         ),

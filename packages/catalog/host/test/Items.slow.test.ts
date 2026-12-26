@@ -152,7 +152,8 @@ export interface EditorShape {
   readonly current: Effect.Success<typeof edits>["current"]
   readonly send: Effect.Success<typeof edits>["send"]
   readonly save: Effect.Success<typeof edits>["save"]
-  readonly seed: Effect.Success<typeof edits>["seed"]
+  readonly follow: Effect.Success<typeof edits>["follow"]
+  readonly remove: Effect.Success<typeof edits>["remove"]
 }
 
 class Editor extends Context.Service<Editor, EditorShape>()("@inventory/catalog-host/test/Items.slow.test/Editor") {}
@@ -517,7 +518,7 @@ layer(Layer.effect(Editor, edits).pipe(Layer.provideMerge(fixture)))("D1 item re
       const listed = yield* storedItems()
       const target = yield* Effect.fromOption(A.findFirst(listed, (item) => item.id === id))
       const payload = ItemEdit.make(Struct.assign(target, { name: "Edit from an open tab" }))
-      yield* items.seed
+      yield* items.follow
       const open = yield* items.current(payload.sku).pipe(Effect.orDie)
       const line = yield* audit("Took back an import")
       const taken = yield* imports.takeBack(
@@ -531,7 +532,7 @@ layer(Layer.effect(Editor, edits).pipe(Layer.provideMerge(fixture)))("D1 item re
         })
       )
       expect(taken).toEqual(TookBack.cases.TookBack.make({}))
-      yield* items.seed
+      yield* items.remove({ row: open, importId: draft, createdById: editor.id })
       const refused = yield* items.send({ edit: payload, expect: open.version }).pipe(Effect.flip, Effect.orDie)
       assertTrue(ItemNotFound.is(refused), "the removed item must return ItemNotFound")
       const after = yield* storedItems()

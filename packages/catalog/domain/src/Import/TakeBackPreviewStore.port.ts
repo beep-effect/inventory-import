@@ -27,8 +27,7 @@ export interface TakeBackPreviewStoreShape {
    * What a take-back of every confirm of the import still in force would do now, in the organization named: the items
    * it removes and puts back, the changed items it keeps (20 by name, all counted, and counted apart by what the
    * confirms did to them), and the items earlier take-backs kept. None where the model holds no confirm of the import in
-   * that organization: the caller says whether that is nothing confirmed or an import confirmed before the model, and
-   * decides who may ask before it reads.
+   * that organization. The caller decides who may ask before it reads.
    */
   readonly preview: {
     /**

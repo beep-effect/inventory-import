@@ -95,8 +95,7 @@ const organizationOfSource = (routing: { readonly state: ImportState.State | nul
  *
  * **Gotchas**
  *
- * An import staged before the model records neither event, so it is never counted: its items are written with the
- * confirm itself.
+ * An import the model has no record of records neither event, so it is never counted, whatever items it stored.
  *
  * @category models
  */

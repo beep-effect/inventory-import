@@ -29,7 +29,6 @@ export const ReviewFailure = S.TaggedUnion({
   AlreadyImported: { fileName: FileName },
   MissingUpload: {},
   MovedConfirm: {},
-  StartedBeforeUpdate: { fileName: FileName },
   MovedDownload: {},
   MovedReviewDownload: {},
   BusyDraft: {},
@@ -300,25 +299,6 @@ export declare namespace ReviewFailure {
     export type Encoded = { readonly _tag: "KeptDuringTakeBack" }
   }
   /**
-   * Narrows `ReviewFailure` to records whose `_tag` is `"StartedBeforeUpdate"`. Read the decoded payload from `fileName`.
-   *
-   * @category models
-   */
-  export type StartedBeforeUpdate = Extract<ReviewFailure, { readonly _tag: "StartedBeforeUpdate" }>
-  /**
-   * The wire representation of the `StartedBeforeUpdate` case of `ReviewFailure` is available as `Encoded`.
-   *
-   * @category models
-   */
-  export namespace StartedBeforeUpdate {
-    /**
-     * The `StartedBeforeUpdate` case of `ReviewFailure` in its serialized form, with `fileName`.
-     *
-     * @category models
-     */
-    export type Encoded = { readonly _tag: "StartedBeforeUpdate"; readonly fileName: string }
-  }
-  /**
    * Narrows `ReviewFailure` to records whose `_tag` is `"KeptOpen"`. Read the decoded payload from `fileName`.
    *
    * @category models
@@ -511,7 +491,6 @@ export declare namespace ReviewFailure {
     | AlreadyImported.Encoded
     | MissingUpload.Encoded
     | MovedConfirm.Encoded
-    | StartedBeforeUpdate.Encoded
     | { readonly _tag: "MovedDownload" }
     | { readonly _tag: "MovedReviewDownload" }
     | BusyDraft.Encoded

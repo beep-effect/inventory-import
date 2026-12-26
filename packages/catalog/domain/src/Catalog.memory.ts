@@ -173,8 +173,8 @@ export class CatalogMemoryRef extends Context.Service<CatalogMemoryRef, CatalogM
  *
  * **Details**
  *
- * This is the write a saved decision leaves, landed without a handler: a test reaches a draft that holds decisions in
- * an app whose uploads the catalog's model never records, so no act of the model can save them.
+ * This is the write a saved decision leaves, landed without a handler: a test over the twins
+ * reaches a draft that holds decisions without an act of the catalog's model.
  *
  * @category programs
  */
@@ -243,11 +243,11 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const find: ImportStoreShape["find"] = drafts.find
     const listOpen: ImportStoreShape["listOpen"] = drafts.listOpen
     const listPast: ImportStoreShape["listPast"] = confirms.listPast
-    const remove: ImportStoreShape["remove"] = drafts.remove
+    const removePastTheModel: ImportStoreShape["removePastTheModel"] = drafts.removePastTheModel
     const decisions: ImportStoreShape["decisions"] = drafts.decisions
     const choices: ImportStoreShape["choices"] = drafts.choices
     const createdRows: ImportStoreShape["createdRows"] = confirms.createdRows
-    const reopen: ImportStoreShape["reopen"] = drafts.reopen
+    const finishReopen: ImportStoreShape["finishReopen"] = drafts.finishReopen
     const table: ImportStoreShape["table"] = drafts.table
     const storedAmong: ImportStoreShape["storedAmong"] = confirms.storedAmong
     const fixed: ImportStoreShape["fixed"] = confirms.fixed
@@ -316,11 +316,11 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
       find,
       listOpen,
       listPast,
-      remove,
+      removePastTheModel,
       decisions,
       choices,
       createdRows,
-      reopen,
+      finishReopen,
       table,
       storedAmong,
       fixed,

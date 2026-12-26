@@ -27,7 +27,7 @@ import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecisi
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
-import { CatalogMemoryRef, catalogMemory, decisionLanded } from "@inventory/catalog-domain/Catalog.memory"
+import { CatalogMemoryRef, decisionLanded } from "@inventory/catalog-domain/Catalog.memory"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
@@ -43,6 +43,7 @@ import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/Sugges
 import type { Member as Person } from "@inventory/kernel/Member"
 
 import { memoryOnTestClock } from "./memory.ts"
+import { catalogOverTwin } from "./modelOverTwin.ts"
 import { told } from "./refusals.ts"
 import { EveryoneStillIn, noSession, sessionAs } from "./session.ts"
 import { as, confirmPress, dana, elena, fiveLines, marcus, stage, tableOf, takeBackPress } from "./support.ts"
@@ -58,7 +59,7 @@ type Client = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type Model = Context.Context<Layer.Success<ReturnType<typeof Catalog.layer>>>
 
 /** Today's stores in memory, as the import's endpoints write them. */
-const twinsLayer = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
+const twinsLayer = Layer.mergeAll(catalogOverTwin, SecureRandom.layerWebCrypto)
 
 /** The catalog's model on a memory host, its lists' store the twin over the endpoints' tables. */
 type Hosted = {

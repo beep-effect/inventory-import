@@ -1,8 +1,6 @@
 /**
  * The Result step's actions: after a take-back, view the items or review again; otherwise download and fix what was
- * not imported, take the import back, and view the items. An import from before the catalog's model has no review left
- * to fix rows in, so Fix is never offered on it; its rows not imported can still be downloaded. Taken back, it offers
- * Review again only when none of its items still stands: opening it again is then the way to remove it.
+ * not imported, take the import back, and view the items.
  *
  * @packageDocumentation
  */
@@ -21,7 +19,6 @@ import { navigate } from "@inventory/ui/Route.browser"
 import { Button } from "@inventory/ui/components/button"
 
 import { reopenImport } from "../Import/Imports.atoms.ts"
-import { removeOffered } from "../Upload/UploadStep.rules.ts"
 import { openPurchasing } from "./Purchasing.atoms.ts"
 import { saveNotImported } from "./ResultStep.atoms.ts"
 import { ResultTakeBack } from "./ResultTakeBack.component.tsx"
@@ -102,7 +99,6 @@ function PurchaseSample({ view, ready }: Pick<ResultActionsProps, "view" | "read
 
 function ConfirmedActions({ view, result, ready, onTakeBack }: ImportedActionsProps) {
   const completeSample =
-    !view.legacyReview &&
     ImportStatus.is.Imported(view.status) &&
     view.fileName === "food_suppliers.csv" &&
     view.rowCount === 3 &&
@@ -145,13 +141,11 @@ function ImportedActions(props: ImportedActionsProps) {
  */
 export function ResultActions(props: ResultActionsProps) {
   const { canImport, ...rest } = props
-  const { legacyReview } = props.view
-  const canReopen = canImport && (!legacyReview || removeOffered(props.view))
-  const canFix = canImport && !legacyReview && props.result.notImported > 0
+  const canFix = canImport && props.result.notImported > 0
   return (
     <PageHeaderActions>
       {ImportStatus.is.TakenBack(props.view.status) ? (
-        <TakenBackActions canReopen={canReopen} onReopen={props.onReopen} />
+        <TakenBackActions canReopen={canImport} onReopen={props.onReopen} />
       ) : (
         <ImportedActions {...rest} canFix={canFix} />
       )}

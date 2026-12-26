@@ -95,7 +95,7 @@ const children = [
  */
 export const removingOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit
-): Effect.fn.Return<Pick<ImportStoreShape, "remove">, never, Drizzle> {
+): Effect.fn.Return<Pick<ImportStoreShape, "removePastTheModel">, never, Drizzle> {
   const { batch, random, now, Scope, Ids, RemoveRequest } = deps
 
   // -- Removing an import nobody needs --------------------------------------------------------------------
@@ -150,9 +150,9 @@ export const removingOf = Effect.fnUntraced(function* (
         .returning({ id: importDraft.id })
   })
 
-  const remove: ImportStoreShape["remove"] = dual(
+  const removePastTheModel: ImportStoreShape["removePastTheModel"] = dual(
     2,
-    Effect.fn("Imports.remove")(
+    Effect.fn("Imports.removePastTheModel")(
       function* (draft: Draft, actor: Member): Effect.fn.Return<boolean, D1Error> {
         const at = yield* now
         const operator = yield* actingOperatorName
@@ -186,9 +186,9 @@ export const removingOf = Effect.fnUntraced(function* (
         // The last statement returns the import's id only when this batch was the one that removed it.
         return A.last(answers).pipe(O.flatMap(A.last), O.isSome)
       },
-      storageRefused({ step: "Imports.remove", during: "Write" })
+      storageRefused({ step: "Imports.removePastTheModel", during: "Write" })
     )
   )
 
-  return { remove }
+  return { removePastTheModel }
 })

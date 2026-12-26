@@ -257,18 +257,4 @@ describe("the Items page after a confirm made in this tab", () => {
       expect(t.reads()).toBe(3)
     })
   )
-
-  it.effect(
-    "of an import staged before the model, is asked at the confirm only",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const t = yield* itemsOnScreen()
-      putConfirmed({
-        registry: t.registry,
-        view: viewAt({ id: importNo(83), revision: 11, status: "Imported", legacyReview: true })
-      })
-      yield* settle
-      yield* t.told(1)
-      expect(t.reads()).toBe(2)
-    })
-  )
 })

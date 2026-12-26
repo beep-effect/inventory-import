@@ -22,7 +22,6 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { UploadCommandsShape } from "@inventory/catalog-domain/Upload/UploadCommands.port"
@@ -30,6 +29,7 @@ import { UploadCommands } from "@inventory/catalog-domain/Upload/UploadCommands.
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { catalogOverTwin } from "./modelOverTwin.ts"
 import { as, marcus, stagedTableOf } from "./support.ts"
 
 /** One fact the endpoints sent, and whether the upload's row was stored when it was sent. */
@@ -75,7 +75,7 @@ const recording = Layer.effectContext(
   })
 )
 
-const world = Layer.provideMerge(recording, catalogMemory)
+const world = Layer.provideMerge(recording, catalogOverTwin)
 
 const { rows: _rows, ...head } = stagedTableOf({
   fileName: "pieces.csv",

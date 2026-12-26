@@ -21,7 +21,6 @@ import ModelWorker, { ModelWorkerEnv, modelWorkerEnv } from "@inventory/model-ap
 import { confirmPlanSweepCron } from "../src/ConfirmPlanSweep.host.ts"
 import { cutOffConfirmCron } from "../src/CutOffConfirms.host.ts"
 import { closeDaysOnCron, dayCloseCron } from "../src/DayClose.host.ts"
-import { itemSeedCron } from "../src/ItemSeed.host.ts"
 
 vi.mock("@alchemy.run/domain/Cloudflare", { spy: true })
 vi.mock("../src/DayClose.host.ts", { spy: true })
@@ -91,7 +90,7 @@ describe("the model Worker's deployment", () => {
         const scheduled = entry.scheduled
         assertTrue(P.isFunction(scheduled))
         const closing = vi.mocked(closeDaysOnCron)
-        const closings = A.map([itemSeedCron, dayCloseCron], (cron) => {
+        const closings = A.map([cutOffConfirmCron, dayCloseCron], (cron) => {
           closing.mockClear()
           Reflect.apply(scheduled, undefined, [{ cron, scheduledTime: 0 }, {}, {}])
           return closing.mock.calls.length

@@ -24,7 +24,6 @@ import type { MappingChoice } from "@inventory/catalog-contract/Import/values/Ma
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
-import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { columnsAtOf } from "@inventory/catalog-domain/Import/Rematch.rules"
 import * as ColumnMatched from "@inventory/catalog-domain/Import/events/ColumnMatched.event"
@@ -52,9 +51,10 @@ import {
   tableOf,
   to
 } from "./matchedColumns.ts"
+import { catalogOverTwin } from "./modelOverTwin.ts"
 import { as, confirmPress, marcus, stage } from "./support.ts"
 
-const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
+const App = Layer.mergeAll(catalogOverTwin, SecureRandom.layerWebCrypto)
 
 type Staging = ReturnType<typeof stage>
 type Committing = ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>

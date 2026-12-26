@@ -24,7 +24,7 @@ import type { Member } from "@inventory/kernel/Member"
 
 import type { CatalogState } from "../Catalog.memory.ts"
 import type { MemDecision, MemDraft } from "../CatalogRows.memory.ts"
-import { removedLine, reopenedLine } from "../Draft/ImportActivity.rules.ts"
+import { removedLine } from "../Draft/ImportActivity.rules.ts"
 import type { ImportStoreShape } from "../Import/ImportStore.port.ts"
 import { Draft } from "../Import/values/Draft.value.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
@@ -43,43 +43,8 @@ export const memoryDrafts = ({
   random
 }: TwinParts): Pick<
   ImportStoreShape,
-  "find" | "listOpen" | "remove" | "decisions" | "choices" | "reopen" | "table"
+  "find" | "listOpen" | "removePastTheModel" | "decisions" | "choices" | "finishReopen" | "table"
 > => {
-  const reopenBy: {
-    (draft: Draft, audit: boolean): (actor: Member) => Effect.Effect<void>
-    (actor: Member, draft: Draft, audit: boolean): Effect.Effect<void>
-  } = dual(
-    3,
-    Effect.fnUntraced(function* (actor: Member, draft: Draft, audit: boolean): Effect.fn.Return<void> {
-      const id = yield* random.uuidV4()
-      const at = yield* DateTime.now
-      yield* Ref.update(ref, (state) => {
-        const org = actor.organizationId
-        const found = A.findFirst(state.drafts, sameDraft(org, draft.id))
-        if (O.isNone(found) || DraftStatus.is.Open(found.value.draft.status)) return state
-        const next = mapDraft(state, org, draft.id, (entry) =>
-          Struct.assign(entry, {
-            draft: Struct.assign(entry.draft, { status: "Open", revision: entry.draft.revision + 1 } as const)
-          })
-        )
-        if (!audit) return next
-        return Struct.assign(next, {
-          activity: A.append(
-            next.activity,
-            line({
-              id,
-              organizationId: org,
-              actorId: actor.id,
-              actorName: actor.name,
-              ...reopenedLine({ fileName: draft.fileName, takenBack: DraftStatus.is.TakenBack(draft.status) }),
-              at
-            })
-          )
-        })
-      })
-    })
-  )
-
   const removeBy: {
     (draft: Draft): (actor: Member) => Effect.Effect<boolean>
     (actor: Member, draft: Draft): Effect.Effect<boolean>
@@ -153,14 +118,19 @@ export const memoryDrafts = ({
       A.sort(
         A.filter(
           state.drafts,
-          (entry) => entry.organizationId === organizationId && DraftStatus.is.Open(entry.draft.status)
+          (entry) =>
+            entry.organizationId === organizationId &&
+            entry.draft.modelStaged &&
+            DraftStatus.is.Open(entry.draft.status)
         ),
         Order.mapInput(DateTime.Order, (entry: MemDraft) => entry.draft.createdAt)
       )
     )
     return { drafts: A.map(A.take(open, limit), (entry) => entry.draft), total: open.length }
   })
-  const remove: ImportStoreShape["remove"] = dual(2, (self: Draft, actor: Member) => removeBy(actor, self))
+  const removePastTheModel: ImportStoreShape["removePastTheModel"] = dual(2, (self: Draft, actor: Member) =>
+    removeBy(actor, self)
+  )
   const decisions: ImportStoreShape["decisions"] = dual(2, (self: string, organizationId: OrganizationId) => {
     const perform: {
       (importId: string): (organizationId: OrganizationId) => Effect.Effect<StoredDecisions>
@@ -191,9 +161,20 @@ export const memoryDrafts = ({
   ): Effect.fn.Return<ReadonlyArray<MappingChoice>, S.SchemaError> {
     return yield* ChoicesJson.decodeEffect(draft.choicesJson)
   }, ownValue("ImportStore.choices: the draft's choices did not decode"))
-  const reopen: ImportStoreShape["reopen"] = dual(
-    3,
-    (self: Draft, actor: Member, options: { readonly audit: boolean }) => reopenBy(actor, self, options.audit)
+  const finishReopen: ImportStoreShape["finishReopen"] = dual(2, (self: Draft, organizationId: OrganizationId) =>
+    Ref.update(ref, (state) => {
+      const found = A.findFirst(state.drafts, sameDraft(organizationId, self.id))
+      const asRead = O.exists(
+        found,
+        ({ draft }) => !DraftStatus.is.Open(draft.status) && draft.revision === self.revision
+      )
+      if (!asRead) return state
+      return mapDraft(state, organizationId, self.id, (entry) =>
+        Struct.assign(entry, {
+          draft: Struct.assign(entry.draft, { status: "Open", revision: entry.draft.revision + 1 } as const)
+        })
+      )
+    })
   )
   const table: ImportStoreShape["table"] = dual(2, (self: Draft, organizationId: OrganizationId) => {
     const perform: {
@@ -220,5 +201,5 @@ export const memoryDrafts = ({
     )
     return perform(organizationId, self)
   })
-  return { find, listOpen, remove, decisions, choices, reopen, table }
+  return { find, listOpen, removePastTheModel, decisions, choices, finishReopen, table }
 }

@@ -60,8 +60,6 @@ export const takeBackAvailability = (input: {
   readonly status: AsyncResult.AsyncResult<Snapshot<ImportState.State>, unknown>
 }) => {
   const { view, status } = input
-  // Imports staged before the model use the existing D1 take-back path.
-  if (view.legacyReview) return "Ready"
   // Each snapshot from a live stream arrives while the atom is waiting for another. The snapshot's
   // own confirm and write markers decide whether this import has finished writing.
   return AsyncResult.match(status, {
@@ -96,26 +94,6 @@ const tookBackLineSentence = (said: {
 }): string =>
   `Took back ${items(said.removed)}${said.restored === 0 ? "" : `, restored ${said.restored}`}${said.kept === 0 ? "" : `, kept ${said.kept}`}, ${said.by}, ${whenShort(said.at, said.now)}`
 
-/**
- * One line of the import's history, from what its confirms and take-backs stored.
- *
- * @category formatting
- */
-export const eventLine = (now: DateTime.Utc): ((event: ImportEvent) => string) =>
-  ImportEvent.match({
-    Confirmed: (event) =>
-      importedLineSentence({ created: event.created, updated: event.updated, by: event.by, at: event.at, now }),
-    TakenBack: (event) =>
-      tookBackLineSentence({
-        removed: event.removed,
-        restored: event.restored,
-        kept: event.kept,
-        by: event.by,
-        at: event.at,
-        now
-      })
-  })
-
 type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
 
 /**
@@ -134,8 +112,8 @@ export type HistoryEntry = Effect.Success<ReturnType<MemberClient["ImportHistory
 export type HistoryLine = { readonly key: string; readonly text: string }
 
 /**
- * One line of the import's history from the model's stream, with the same words as `eventLine`; none for a press. The
- * name is the one carried on the entry, and the numbers are the entry's: nothing is looked up or counted here.
+ * One line of the import's history from the model's stream; none for a press. The name is the one carried on the
+ * entry, and the numbers are the entry's: nothing is looked up or counted here.
  */
 const historyLine = (now: DateTime.Utc): ((entry: HistoryEntry) => O.Option<HistoryLine>) =>
   Match.type<HistoryEntry>().pipe(

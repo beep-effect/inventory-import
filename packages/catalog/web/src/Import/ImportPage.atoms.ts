@@ -41,7 +41,7 @@ export const nothingToFollow = Atom.readable((): void => undefined)
 export const followRemovalOf = perKey(
   followStatus({
     // Only an actual removal may displace the HTTP view. A refused watch can also mean the person left
-    // the organization, or the model has no record of an older import.
+    // the organization, or the model has no record of the import.
     seen: ({ registry, id, state }) => {
       if (!State.guards.Removed(state)) return
       const actor = registry.get(member)

@@ -111,6 +111,7 @@ const RecordingModels = Layer.sync(Models, () => {
       return yield* StorageUnavailable.make({ during: "Write" })
     }
   })
+  const forgets: ModelsShape["forgets"] = false
   return Models.of({
     assistant,
     usageServer,
@@ -123,7 +124,8 @@ const RecordingModels = Layer.sync(Models, () => {
     knowledgeServer,
     knowledgeMember,
     removeOrganization,
-    found
+    found,
+    forgets
   })
 })
 

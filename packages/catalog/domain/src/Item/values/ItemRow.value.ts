@@ -20,7 +20,7 @@ import { ItemInstance } from "./ItemInstance.value.ts"
  * One stored item as its create wrote it: whose it is, who confirmed it, where in which import's file it came from,
  * its record and its version. A replace and a restore change the record and the version only, so the origin always
  * names the import that created it, which is what tells "created by this import" from "was there". An edit changes
- * the record, the version and the aisle label, which starts empty unless seeded.
+ * the record, the version and the aisle label, which starts empty unless its create gave one.
  *
  * @see {@link ItemRow.Encoded} for fields such as `item` and `organizationId`
  * @category models

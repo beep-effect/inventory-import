@@ -23,7 +23,6 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -124,12 +123,8 @@ import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemOrigins } from "@inventory/catalog-domain/Item/ItemOrigins.port"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
-import { takeBackSeeded as removeSeeded } from "@inventory/catalog-domain/Item/TakeBackSeeded.handler"
 import { VersionedItems } from "@inventory/catalog-domain/Item/VersionedItems.port"
-import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
 import type { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
-import type { SeededTakeBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
-import { SeededRemoval, nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import type { VersionedItem } from "@inventory/catalog-domain/Item/values/VersionedItem.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import type { Decider } from "@inventory/catalog-domain/Suggestion/Decider.external"
@@ -287,6 +282,11 @@ export declare namespace ModelsUnreachable {
  * @category services
  */
 export interface ModelsShape {
+  /**
+   * Whether the models can lose a record they held while the database beside them keeps its rows: models hosted in this
+   * Worker's memory start empty at each restart. The model Worker's own storage never does.
+   */
+  readonly forgets: boolean
   /** The real binding alone can reach the private Git host. */
   readonly history?: (
     request: HttpServerRequest.HttpServerRequest
@@ -491,7 +491,9 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           return yield* answered(forwarded)
         })
         const assistant: ModelsShape["assistant"] = () => remoteReader({ http, origin: bound, headers: carriedNow })
+        const forgets: ModelsShape["forgets"] = false
         return Models.of({
+          forgets,
           history,
           assistant,
           usageServer,
@@ -524,8 +526,8 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
   /**
    * The models `inMemoryOn` hosts, on a memory host `platform` and the catalog's `catalogStores`: the model Worker's own
    * composition (`modelsOn`), behind the model Worker's own sessions over the one session lookup this Worker already
-   * holds. A test that sends what the model Worker itself sends (its cron's seed) builds these once and gives them to
-   * `overHosted` as well. The access and knowledge models are hosted on their stores' twins in memory.
+   * holds. A test that sends what the model Worker itself sends builds these once and gives them to `overHosted` as
+   * well. The access and knowledge models are hosted on their stores' twins in memory.
    */
   static readonly hostedInMemory = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
     modelsOn({
@@ -615,7 +617,9 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           })
         })
         const assistant: ModelsShape["assistant"] = (reader) => hostedReader({ reader, toolkit: hosted.assistant })
+        const forgets: ModelsShape["forgets"] = true
         return Models.of({
+          forgets,
           assistant,
           usageServer,
           catalogServer,
@@ -969,8 +973,15 @@ export const StageUploadOverCatalog = Layer.effect(
             { commandId: upload.id, headers }
           )
           .pipe(
-            Effect.flatMap((receipt) =>
+            Effect.tap((receipt) =>
               member.ImportReview({ importId: upload.id }, { atLeast: receipt.commits, headers })
+            ),
+            // The endpoints ask models that can forget whether they hold an import (`ImportCommands.known`), so the state
+            // they read has this one before the finish answers.
+            Effect.tap((receipt) =>
+              models.forgets
+                ? Effect.asVoid(member.ImportStatus.get(upload.id, { atLeast: receipt.commits, headers }))
+                : Effect.void
             )
           )
         yield* recorded.pipe(
@@ -1169,7 +1180,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
     const drafts = yield* DraftStore
     const plans = yield* ConfirmPlanStore
     const versionedItems = yield* VersionedItems
-    const heldItems = yield* HeldItems
     const itemOrigins = yield* ItemOrigins
     const cutOffs = yield* CutOffConfirms
     const sessions = yield* SessionLookup
@@ -1232,8 +1242,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
     })
 
     // The import's state as the model's view holds it, read as the person whose request asks. An import the model has
-    // no record of (staged before it), or that the person cannot read, answers none with nothing logged, since every
-    // read of such an import asks; any other failed read is logged and fails, to be tried again.
+    // no record of, or that the person cannot read, answers none with nothing logged; any other failed read is logged
+    // and fails, to be tried again.
     const readState = Effect.fnUntraced(function* ({
       importId,
       headers,
@@ -1274,7 +1284,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
       }).pipe(Effect.provideService(ConfirmPlanStore, plans), Effect.provideService(ItemOrigins, itemOrigins))
     }, Effect.scoped)
 
-    // The import as the model holds it now, for a bridge that compares it with D1; none if the model has no record or the read fails.
+    // The import as the model holds it now, for a bridge that compares it with D1; none if the model has no record or
+    // the read fails.
     const heldNow = Effect.fnUntraced(function* ({
       importId,
       headers
@@ -1323,6 +1334,31 @@ export const ImportCommandsOverCatalog = Layer.effect(
       )
     })
 
+    const known: ImportCommandsShape["known"] = Effect.fn("ImportCommands.known")(function* ({
+      importId
+    }): Effect.fn.Return<boolean, never, Scope.Scope> {
+      // The model Worker's storage keeps every import `DraftRows` wrote a draft for, so only a host that forgets is
+      // asked.
+      if (!models.forgets) return true
+      const headers = yield* carriedNow
+      return yield* readState({ importId, headers, step: "ImportCommands.known" }).pipe(
+        Effect.map(O.isSome),
+        Effect.catchTag("StorageUnavailable", () => Effect.succeed(true))
+      )
+    }, Effect.scoped)
+
+    const confirmInForce: ImportCommandsShape["confirmInForce"] = Effect.fn("ImportCommands.confirmInForce")(
+      function* ({ importId }): Effect.fn.Return<O.Option<string>, StorageUnavailable, Scope.Scope> {
+        const headers = yield* carriedNow
+        const held = yield* readState({ importId, headers, step: "ImportCommands.confirmInForce" })
+        return held.pipe(
+          O.filter(ImportState.isAnyOf(["Open", "Imported"])),
+          O.flatMap((state) => state.confirmedPlan)
+        )
+      },
+      Effect.scoped
+    )
+
     const press: ImportCommandsShape["press"] = Effect.fn("ImportCommands.press")(function* ({
       importId,
       actor
@@ -1330,7 +1366,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       return yield* pressPicture({ importId, readStoredItems: storedFor(importId, actor.organizationId) }).pipe(
         Effect.provideService(DraftStore, drafts),
         Effect.map((picture) => O.some(PressPicture.make(picture))),
-        // A picture that could not be read names no press. An import the model has no record of still reads as one.
+        // A picture that could not be read names no press.
         Effect.catchCause((cause) =>
           Effect.as(Effect.logWarning("No press could be read for the import", cause), O.none())
         )
@@ -1449,84 +1485,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
       yield* settled({ importId, commits: receipt.commits, headers })
     }, Effect.scoped)
 
-    // As the person taking the import back. Each removal the model refuses, or keeps as changed since, is logged with
-    // the item's send id; any other fault is logged once and the run answers nothing removed. Then waits until
-    // `ItemRows` has written what was removed, so the Items page read after the take-back no longer lists it.
-    // decision: 2026-12-15-a-take-back-removes-the-seeded-items-too
-    const takeBackSeeded: ImportCommandsShape["takeBackSeeded"] = Effect.fn("ImportCommands.takeBackSeeded")(
-      function* ({ importId, organizationId, takeBack }): Effect.fn.Return<SeededTakeBack, never, Scope.Scope> {
-        const headers = yield* carriedNow
-        const server = yield* models.catalogServer
-        const member = yield* models.catalogMember
-        const removed = yield* Ref.make<ReadonlyArray<Query.AtLeast>>([])
-        const remove = ({
-          command,
-          commandId
-        }: {
-          readonly command: RemoveItem.Command
-          readonly commandId: string
-        }): Effect.Effect<SeededRemoval> =>
-          server.RemoveItem(command, { commandId, headers }).pipe(
-            Effect.tap((receipt) => Ref.update(removed, (all) => A.appendAll(all, receipt.commits))),
-            Effect.flatMap((receipt) =>
-              RemoveItem.Outcome.is.Removed(receipt.reply.outcome)
-                ? Effect.succeed(SeededRemoval.Enum.Removed)
-                : Effect.as(
-                    Effect.logWarning(
-                      "The catalog's model kept an item the take-back removed from D1: it changed since"
-                    ),
-                    SeededRemoval.Enum.Kept
-                  )
-            ),
-            Effect.catch((refused) =>
-              Effect.as(
-                Effect.logWarning("The catalog's model refused to remove an item the take-back removed from D1").pipe(
-                  Effect.annotateLogs("error.type", Span.errorType(refused))
-                ),
-                SeededRemoval.Enum.Refused
-              )
-            ),
-            Effect.annotateLogs({ "import.id": importId, "domain.correlation_id": commandId })
-          )
-        // The SKUs' keys D1 still holds after the take-back: a changed record it kept, named, stays in the model.
-        const stored = (keys: ReadonlyArray<string>) =>
-          Effect.map(imports.storedAmong(keys, organizationId), (items) => A.map(items, skuKey))
-        const totals = yield* removeSeeded({ organizationId, importId, takeBack, stored, remove }).pipe(
-          Effect.provideService(HeldItems, heldItems),
-          Effect.catchTag("StorageUnavailable", (failure) =>
-            Effect.as(
-              Effect.logWarning("The take-back could not read the items the model holds of the import").pipe(
-                Effect.annotateLogs({ "app.storage.during": failure.during })
-              ),
-              nothingTakenBack
-            )
-          )
-        )
-        const commits = yield* Ref.get(removed)
-        if (A.isReadonlyArrayNonEmpty(commits)) {
-          yield* member.ItemFacets({}, { atLeast: commits, headers }).pipe(
-            Effect.asVoid,
-            Effect.catch(() =>
-              Effect.logWarning("The Items page's rows did not catch up with the take-back's removals")
-            )
-          )
-        }
-        // Said only where a removal was sent: a take-back that found none of its items in the model logs nothing.
-        if (totals.removed + totals.kept + totals.refused > 0) {
-          yield* Effect.logInfo(
-            `The take-back removed ${totals.removed} seeded items from the catalog's model; ${totals.kept} kept, ${totals.refused} refused, ${totals.stillStored} still stored`
-          ).pipe(Effect.annotateLogs({ "import.id": importId, "domain.correlation_id": takeBack }))
-        }
-        return totals
-      },
-      Effect.scoped,
-      // D1's take-back is written: a fault here is logged, and the request answers the import as it now is.
-      Effect.catchDefect(() =>
-        Effect.as(Effect.logWarning("The take-back's removal of the seeded items failed"), nothingTakenBack)
-      ),
-      Effect.annotateLogs("app.step", "ImportCommands.takeBackSeeded")
-    )
-
     const heldTakenBack: ImportCommandsShape["heldTakenBack"] = Effect.fn("ImportCommands.heldTakenBack")(function* ({
       importId
     }): Effect.fn.Return<TakeBackHeld, StorageUnavailable, Scope.Scope> {
@@ -1599,8 +1557,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
         // the handler to repair an older reopen. A timeout fails this request without touching the draft.
         Effect.tapErrorTag("NotClosed", () =>
           waitForDraftRows({
-            // A model that just refused NotClosed held this import. A disappearing record cannot use
-            // the fallback for an import staged before the model.
+            // A model that just refused NotClosed held this import: a record gone since is still being written, never an
+            // import that was not there.
             readLastChange: lastChange({ importId, headers }).pipe(
               Effect.catchTag("ImportNotFound", () => Effect.fail(ConfirmStillSaving.make({})))
             ),
@@ -1639,10 +1597,11 @@ export const ImportCommandsOverCatalog = Layer.effect(
     }, Effect.scoped)
 
     return ImportCommands.of({
+      known,
+      confirmInForce,
       press,
       confirm,
       takeBack,
-      takeBackSeeded,
       heldTakenBack,
       heldConfirm,
       reopen,

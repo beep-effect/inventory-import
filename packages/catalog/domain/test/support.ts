@@ -197,8 +197,8 @@ export const stage = Effect.fnUntraced(function* (
 })
 
 /**
- * A new press of Confirm, spread into `ConfirmRequest.make`: its own id, and what it names of the import. The twins
- * run without the catalog's model, which alone reads `seen` and `shown`, so only the id matters here.
+ * A new press of Confirm, spread into `ConfirmRequest.make`: its own id, and what it names of the import. The
+ * model over the twins reads neither `seen` nor `shown`, so only the id matters here.
  */
 export const confirmPress = () => ({ commandId: ConfirmId.make(SecureRandom.uuidV4Unsafe()), seen: 0, shown: "" })
 

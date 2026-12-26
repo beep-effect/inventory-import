@@ -560,14 +560,10 @@ test(
     const staged = yield* upload({ client, table })
     deepStrictEqual([staged.progress.rows, staged.progress.ready], [25, 25])
     const press = pressed(staged)
-    const confirmed = yield* client.imports.commit({
+    yield* client.imports.commit({
       params: { id: staged.id },
       payload: ConfirmRequest.make(press)
     })
-    assertSome(
-      O.map(confirmed.result, (result) => result.created),
-      25
-    )
     // The confirm reached the model's Worker as the member whose cookie the page sent (host-18): recorded by them,
     // under the press's own id, with its items marked written.
     const me = yield* client.identity.me()
@@ -590,6 +586,17 @@ test(
         Effect.timeout("30 seconds")
       )
     deepStrictEqual(items.total, 25)
+    // The import's own page, read again until it gives its result, as the page does.
+    const shown = yield* client.imports
+      .get({ query: { row: [] }, params: { id: staged.id } })
+      .pipe(
+        Effect.repeat({ until: (view) => O.isSome(view.result), schedule: Schedule.spaced("500 millis") }),
+        Effect.timeout("30 seconds")
+      )
+    assertSome(
+      O.map(shown.result, (result) => result.created),
+      25
+    )
     const history = yield* member.ImportStatus.list(staged.id, { headers })
     deepStrictEqual(
       A.map(history.entries, ({ event }) => [event._tag, P.hasProperty(event, "by") ? event.by : undefined]),

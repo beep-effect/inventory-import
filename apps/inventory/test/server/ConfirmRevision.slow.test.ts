@@ -61,6 +61,7 @@ import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
 import { itemsWritten, recorded } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
+import { resultShown } from "./support/resultShown.ts"
 import { savedBy } from "./support/saved.ts"
 import { itemsAs, storedItems } from "./support/stored.ts"
 import { trailHolding } from "./support/trail.ts"
@@ -130,15 +131,12 @@ layer(TypedApp)("a confirm names the last change its screen showed", (it) => {
       // He decides a row too, reads the picture with both and confirms that: both rows go in.
       yield* savedBy({ who: Members.marcus, id: staged.id, set: undoUnit })
       const newest = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      const confirmed = yield* confirmOf(newest)
-      const resultOption = confirmed.result
-      assertTrue(O.isSome(resultOption), "expected result to be present")
-      const result = resultOption.value
+      yield* confirmOf(newest)
+      const { view: confirmed, result } = yield* resultShown({ client, importId: staged.id, memberId: "mem_marcus" })
       expect([confirmed.status, result.created, result.notImported]).toEqual(["Imported", 155, 45])
       expect(A.sort(R.keys(confirmed.decisions), Order.String)).toEqual(["row-18", "row-55"])
       // One revision on, so the confirmed import is never taken for the open one it was made from.
       expect(confirmed.revision).toBe(newest.revision + 1)
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const storedAt172 = yield* itemsAs("mem_marcus")
       expect(storedAt172).toHaveLength(155)
     })
@@ -221,6 +219,8 @@ layer(TypedApp)("a confirm names the last change its screen showed", (it) => {
       | S.SchemaError
       | SqlError.SqlError
       | FileProblem
+      | DraftBusy
+      | ImportNotFound
       | Forbidden
       | NotSignedIn
       | StorageUnavailable
@@ -256,11 +256,8 @@ layer(TypedApp)("a confirm names the last change its screen showed", (it) => {
       const passed = A.filter(answers, Result.isSuccess)
       const failed = A.filter(answers, Result.isFailure)
       expect([passed.length, A.map(failed, (answer) => AlreadyImported.is(answer.failure))]).toEqual([1, [true]])
-      const passedAnswerOption = A.head(passed)
-      assertTrue(O.isSome(passedAnswerOption), "expected passedAnswer to be present")
-      const madeOption = passedAnswerOption.value.success.result
-      assertTrue(O.isSome(madeOption), "expected made to be present")
-      expect(madeOption.value.created).toBe(25)
+      const { result: made } = yield* resultShown({ client, importId: staged.id, memberId: "mem_marcus" })
+      expect(made.created).toBe(25)
       const takenOption = O.flatMap(A.findFirstIndex(answers, Result.isSuccess), (at) => A.get(presses, at))
       assertTrue(O.isSome(takenOption), "expected the answered press")
       const taken = takenOption.value
@@ -341,8 +338,8 @@ layer(TypedApp)("a confirm sent to the catalog's model (host-18)", (it) => {
       // The same press again, as a page sends it when the first answer never reached it.
       const again = yield* client.imports.commit({ params, payload }).pipe(marcus)
       expect([again.status, again.history]).toEqual([first.status, first.history])
-      expect(A.map(A.getSomes([again.result]), (result) => result.created)).toEqual([25])
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      const { result } = yield* resultShown({ client, importId: staged.id, memberId: "mem_marcus" })
+      expect(result.created).toBe(25)
       const storedAt386 = yield* itemsAs("mem_marcus")
       expect(storedAt386).toHaveLength(25)
       const events = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })

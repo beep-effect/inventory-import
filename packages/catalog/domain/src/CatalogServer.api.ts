@@ -3,8 +3,8 @@
  * staged file, the confirm's plan, which items changed), and nothing to read. Only the site's Worker reaches it, over
  * the service binding, never a browser. Confirm, Take back and Remove stay three `/api/v1` endpoints whose handlers
  * read D1 and then send here.
- * A take-back of an import staged before the model sends RemoveItem for the seeded rows D1 no longer holds.
- * Only members send EditItem. Every kind is listed because an omitted kind is served whole.
+ * No handler sends RemoveItem and only members send EditItem. Every kind is listed because an omitted kind is served
+ * whole.
  *
  * @packageDocumentation
  */

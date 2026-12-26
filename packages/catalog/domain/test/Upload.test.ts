@@ -28,7 +28,7 @@ import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCel
 import { StagedRow, maxColumns } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { UploadHead } from "@inventory/catalog-contract/Staging/values/UploadHead.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
-import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import { CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { stagingProblem } from "@inventory/catalog-domain/Staging/Staging.rules"
 import { abandonedAfter, chunkProblem, savedRows, uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
@@ -36,6 +36,7 @@ import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { catalogOverTwin } from "./modelOverTwin.ts"
 import { as, dana, elena, marcus, stagedTableOf } from "./support.ts"
 
 describe("pieces", () => {
@@ -128,7 +129,7 @@ const uploadFile = stagedTableOf({ fileName: "pieces.csv", headings: ["sku"], li
 const { rows: originalRows, ...uploadHead } = uploadFile
 const originalPiece = UploadChunk.make({ seq: 0, rows: originalRows })
 
-layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints", (it) => {
+layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("upload endpoints", (it) => {
   it.effect(
     "refuses a complete sequence of pieces with fewer rows than declared",
     Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -254,7 +255,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("upload endpoints
   )
 })
 
-layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto), { buildPerTest: true })("pending uploads", (it) => {
+layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto), { buildPerTest: true })("pending uploads", (it) => {
   it.effect(
     "refuses an undeclared piece and still finishes with the declared piece",
     Effect.fnUntraced(function* (): Effect.fn.Return<

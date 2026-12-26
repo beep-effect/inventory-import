@@ -87,7 +87,6 @@ export const resultModelWith = Effect.fnUntraced(function* (stand: {
 })
 
 /**
- * A member client for an import the model has no record of: `ImportResultCounts` answers `ImportNotFound`, as for an
- * import confirmed before Confirm went through the model.
+ * A member client for an import the model has no record of: `ImportResultCounts` answers `ImportNotFound`.
  */
 export const noModelRecord = resultModelWith({ counts: Effect.fail(notThere), pages: [] })

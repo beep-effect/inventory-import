@@ -12,6 +12,8 @@ options:
 recommended: "Retire them now"
 answer: "Retire them now"
 decides: goals/alchemy-domain-uptake#3
+governs:
+  - packages/catalog/domain/src/Import/Imports.handler.ts
 supersedes:
   - "decisions/2026-11-30-an-import-the-model-has-no-record-of-finishes-as-before"
   - "decisions/2026-12-04-an-import-started-before-the-model-is-loaded-again"

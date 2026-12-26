@@ -18,8 +18,8 @@ import { Version } from "../ItemText.schema.ts"
  *
  * **Details**
  *
- * The version is none when the model holds no row of the item: one stored before the model, or one its import has not
- * written yet.
+ * The version is none when the model holds no row of the item: one of an import the model has no record of, or one
+ * its import has not written yet.
  *
  * @see {@link VersionedItem.Encoded} for the `stored` and `version` fields
  * @category models

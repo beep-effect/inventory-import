@@ -1,6 +1,5 @@
 /**
- * An import started before its file was staged through the model shows a notice in place of the review, and its result
- * never offers a fix in that review, and offers to open it again only when the import can then be removed.
+ * What the Result step offers next: Fix and Review again go to a person who can import, and the download to everyone.
  *
  * @packageDocumentation
  */
@@ -22,9 +21,8 @@ import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.v
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ResultActions } from "@inventory/catalog-web/Result/ResultActions.component"
-import { ReviewStep } from "@inventory/catalog-web/Review/ReviewStep.screen"
 
-import { emptyTable, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import { registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
 import type { RenderBodyFailed, RenderFailed } from "../support/render.ts"
 import { rendered } from "../support/render.ts"
 
@@ -63,36 +61,7 @@ const drawnIn = (input: { readonly registry: AtomRegistry.AtomRegistry; readonly
   rendered(React.createElement(RegistryContext, { value: input.registry }, input.screen))
 
 it.effect(
-  "an import started before an update says to load the file again, and an editor is offered Remove",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
-    const view = viewAt({ revision: 1, legacyReview: true })
-    const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { imports: {} } })
-    const page = (canImport: boolean) =>
-      drawnIn({ registry, screen: React.createElement(ReviewStep, { view, table: emptyTable, canImport }) })
-    const editor = yield* page(true)
-    expect(editor).toMatch(/started before an update and can no longer be reviewed.*Load items\.csv again.*Remove/s)
-    const viewer = yield* page(false)
-    expect(viewer).toMatch(/Someone who can import has to load items\.csv again/)
-    expect(viewer).not.toMatch(/>Remove</)
-  })
-)
-
-it.effect(
-  "an import from before the update whose items still stand is not told to remove it, since no Remove is offered",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
-    const view = viewAt({ revision: 1, legacyReview: true, createdRows: [2] })
-    const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { imports: {} } })
-    const editor = yield* drawnIn({
-      registry,
-      screen: React.createElement(ReviewStep, { view, table: emptyTable, canImport: true })
-    })
-    expect(editor).toContain("Load items.csv again to review it and make your decisions there.")
-    expect(editor).not.toContain("Remove")
-  })
-)
-
-it.effect(
-  "the result of an import from before the update never offers Fix, and Review again only when it can be removed",
+  "a result offers Fix for its rows not imported, and Review again once taken back, to a person who can import alone",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
     const rows = [
       RowOutcome.cases.NotImported.make({
@@ -112,34 +81,28 @@ it.effect(
       rows
     })
     const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { imports: {} } })
-    const actions = (view: ImportView) =>
+    const actions = ({ view, canImport }: { readonly view: ImportView; readonly canImport: boolean }) =>
       drawnIn({
         registry,
         screen: React.createElement(ResultActions, {
           view,
           result,
-          canImport: true,
+          canImport,
           offered: false,
           ready: false,
           onReopen: constVoid,
           onTakeBack: constVoid
         })
       })
-    const imported = yield* actions(viewAt({ revision: 1, status: "Imported" }))
-    const takenBack = yield* actions(viewAt({ revision: 1, status: "TakenBack" }))
+    const imported = yield* actions({ view: viewAt({ revision: 1, status: "Imported" }), canImport: true })
+    const takenBack = yield* actions({ view: viewAt({ revision: 1, status: "TakenBack" }), canImport: true })
     expect(imported).toContain("Fix 1 not imported")
     expect(takenBack).toContain("Review again")
 
-    const earlierImported = yield* actions(viewAt({ revision: 1, status: "Imported", legacyReview: true }))
-    const removable = yield* actions(viewAt({ revision: 1, status: "TakenBack", legacyReview: true, createdRows: [] }))
-    const itemsStand = yield* actions(
-      viewAt({ revision: 1, status: "TakenBack", legacyReview: true, createdRows: [2] })
-    )
-    expect(earlierImported).not.toContain("Fix 1 not imported")
-    expect(earlierImported).toMatch(/Download .*1.* not imported/)
-    expect(removable).toContain("Review again")
-    expect(removable).toContain("View items")
-    expect(itemsStand).not.toContain("Review again")
-    expect(itemsStand).toContain("View items")
+    expect(imported).toMatch(/Download .*1.* not imported/)
+    const readOnly = yield* actions({ view: viewAt({ revision: 1, status: "Imported" }), canImport: false })
+    const goneByViewer = yield* actions({ view: viewAt({ revision: 1, status: "TakenBack" }), canImport: false })
+    expect(readOnly).not.toContain("Fix 1 not imported")
+    expect(goneByViewer).not.toContain("Review again")
   })
 )

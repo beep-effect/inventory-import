@@ -17,20 +17,18 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import type { memberEdits } from "@inventory/catalog-domain/Item/ItemEdit.memory"
-import { seededEdits } from "@inventory/catalog-domain/Item/ItemEdit.memory"
+import { importedEdits } from "@inventory/catalog-domain/Item/ItemEdit.memory"
 import type { ItemPagesShape } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
 import { LegacyMemory } from "@inventory/catalog-domain/Item/LegacyMemory.port"
-import { ItemBeforeTheModel } from "@inventory/catalog-domain/Item/values/ItemBeforeTheModel.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 
 /**
- * Give the seed the fixture's imported records and mirror each projected edit into the same import twin. A test of what
+ * Create the fixture's imported records in the model and mirror each projected edit into the same import twin. A test of what
  * one organization may read names a second organization's items in `beside`.
  */
 export const editsOverTwin = Effect.fn("test.editsOverTwin")(function* (input: {
@@ -48,31 +46,24 @@ export const editsOverTwin = Effect.fn("test.editsOverTwin")(function* (input: {
     Layer.provide(Layer.succeedContext(legacy)),
     Layer.build
   )
-  const held = [
-    { organizationId: input.who.organizationId, stored: input.stored },
-    ...A.fromOption(O.fromUndefinedOr(input.beside))
-  ]
-  const storedIn = (organizationId: string) =>
-    A.flatMap(held, (one) => (one.organizationId === organizationId ? one.stored : []))
-  const source = ItemsBeforeTheModel.of({
-    organizations: Effect.succeed(A.map(held, (one) => one.organizationId)),
-    ofOrganization: Effect.fn("ItemsBeforeTheModel.ofOrganization")((organizationId) =>
-      Effect.succeed(
-        A.map(storedIn(organizationId), (item, index) =>
-          ItemBeforeTheModel.make({
-            item,
-            importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
-            confirm: "fixture",
-            row: index + 2,
-            part: 0,
-            createdById: input.who.id
-          })
-        )
-      )
-    ),
-    seededGone: Effect.succeed([])
-  })
-  const edits = yield* seededEdits({
+  const imported = A.flatMap(
+    [
+      { organizationId: input.who.organizationId, stored: input.stored },
+      ...A.fromOption(O.fromUndefinedOr(input.beside))
+    ],
+    ({ organizationId, stored }) =>
+      A.map(stored, (item, index) => ({
+        item,
+        organizationId,
+        importId: ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55"),
+        confirm: "fixture",
+        row: index + 2,
+        part: 0,
+        createdById: input.who.id
+      }))
+  )
+  const edits = yield* importedEdits({
+    imported,
     organizationId: input.who.organizationId,
     lookup: EveryoneStillIn,
     session: sessionAs(
@@ -84,6 +75,6 @@ export const editsOverTwin = Effect.fn("test.editsOverTwin")(function* (input: {
         agent: O.none()
       })
     )
-  }).pipe(Effect.provideContext(Context.add(rows, ItemsBeforeTheModel, source)), Effect.orDie)
+  }).pipe(Effect.provideContext(rows), Effect.orDie)
   return { ...edits, rows: Context.get(rows, ItemRowsMemory), pages: Context.get(rows, ItemPages) }
 })

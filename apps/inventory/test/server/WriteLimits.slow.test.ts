@@ -18,9 +18,6 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
-import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
-import * as HttpApiTest from "effect/http-api/HttpApiTest"
-import type { HttpClientError } from "effect/http/HttpClientError"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
@@ -36,15 +33,14 @@ import type { D1Shape } from "@beep/d1/D1"
 // spend their time on the statements they are about.
 import { D1 } from "@beep/d1/D1"
 import * as English from "@beep/locale/English"
-import type { RequestRejected } from "@beep/locale/RequestValidation"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
-import type { DraftBusy, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StagedTable, maxStagedRows } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -66,15 +62,12 @@ import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedChange, PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
-import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { Api } from "../../src/api/v1/Api.contract.ts"
 import { Models } from "../../src/server/Models.service.ts"
-import type { TestApiNeeds } from "./support/app.ts"
 import { as, modelsDrafting, testAppAround, testAppOn } from "./support/app.ts"
 import { confirmedBeforeTheModel } from "./support/confirmedBefore.ts"
 import { marcus } from "./support/members.ts"
@@ -425,25 +418,13 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
     "items created and replaced, rows left out, values typed: each is stored, and counted as stored",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      | S.SchemaError
-      | Forbidden
-      | NotSignedIn
-      | StorageUnavailable
-      | ImportNotFound
-      | DraftBusy
-      | BadRequestProblem
-      | RequestRejected
-      | InternalServerErrorProblem
-      | CrossSiteRequest
-      | HttpClientError
-      | SqlError.SqlError,
-      ImportStore | SqlClient.SqlClient | TestApiNeeds<"imports">
+      S.SchemaError | StorageUnavailable | SqlError.SqlError,
+      ImportStore | SqlClient.SqlClient
     > {
       const id = ImportId.make("00000000-0000-4000-8000-0000000000f5")
       const replaced = 1000
       const leftOut = 10_000
       yield* seeded(id, replaced)
-      const client = yield* HttpApiTest.groups(Api, ["imports"])
       // The first rows replace their stored item, the last are left out, and every row typed on has a long description
       // whose bytes are more than its characters. Each is written by SQL, as the draft is.
       const description = 'a "quoted" 木 word'
@@ -466,20 +447,19 @@ layer(App)("a confirm that writes every row of a file of 50,000", (it) => {
           'mem_marcus', 'Marcus Oyelaran', ${at}
         FROM n`
       // Written through the store, on the review and the plan of the whole file: a draft written by SQL is one the
-      // catalog's model has no record of, whose confirm the site refuses.
+      // catalog's model has no record of, so the site answers that there is no such import.
       const done = yield* confirmedBeforeTheModel({ id, member: marcus })
       expect(done.kind).toBe("Confirmed")
-      const confirmed = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(as("mem_marcus"))
-      const resultOption = confirmed.result
-      assertTrue(O.isSome(resultOption), "expected result to be present")
-      const result = resultOption.value
+      const imports = yield* ImportStore
+      const outcomes = yield* imports.outcomes(id, org)
       const written = maxStagedRows - leftOut
-      expect([result.created, result.updated, result.already, result.notImported]).toEqual([
-        written - replaced,
-        replaced,
-        0,
-        leftOut
-      ])
+      expect(RowOutcome.Collection.countOutcomes(outcomes)).toEqual({
+        created: written - replaced,
+        updated: replaced,
+        already: 0,
+        notImported: leftOut,
+        takenBack: 0
+      })
       const stored = yield* writtenFor({ id, description })
       expect(stored).toEqual([{ items: written, changes: written, outcomes: maxStagedRows, decisions: maxStagedRows }])
     }),
@@ -643,9 +623,12 @@ layer(GroupApp)("a group act over a file of 50,000 rows", (it) => {
       const columns = yield* ColumnsText.encodeEffect(
         fieldColumnsOf(matchColumns({ table: StagedTable.make(Struct.assign(head, { rows: [] })), choices: [] }))
       )
-      yield* server
-        .BeginUpload({ uploadId: id, rows: maxStagedRows, pieces: maxStagedRows / chunkRows }, { headers })
-        .pipe(Effect.orDie)
+      yield* (
+        server
+          .BeginUpload({ uploadId: id, rows: maxStagedRows, pieces: maxStagedRows / chunkRows }, { headers })
+          // Whoever sent the upload stages it, whichever case of this file ran before.
+          .pipe(Effect.orDie, as("mem_marcus"))
+      )
       const staged = yield* server
         .StageImport(
           { importId: id, fileName: head.fileName, rows: maxStagedRows, columns },

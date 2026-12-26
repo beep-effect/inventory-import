@@ -131,7 +131,7 @@ import { itemsWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
 import { pastImportsOf, storedItems } from "./support/stored.ts"
-import { reopenedInTheModel, stagedInTheModel } from "./support/twinModel.ts"
+import { reopenedInTheModel } from "./support/twinModel.ts"
 import { upload } from "./support/upload.ts"
 import { previews, requests } from "./supported/page.ts"
 import failures from "./supported/refusals.json"
@@ -205,7 +205,6 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         // The person's own decisions are saved before the confirm, as a confirm carrying decisions of its own is
         // refused. The model's projection writes twins of its own, not the ones the routes read, so each decision is
         // sent to the model and landed in the routes' twins as the projection leaves it.
-        yield* stagedInTheModel({ importId: staged.id, table, member: marcus })
         const accepted = RowDecision.fromFlags({ accepted: ["unitCost"] })
         const reverted = RowDecision.fromFlags({ reverted: ["uom"] })
         yield* savedBy({ who: marcus, id: staged.id, set: { "row-55": accepted, "row-18": reverted } })
@@ -217,9 +216,10 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
           params,
           payload: ConfirmRequest.make(pressed(decided))
         })
-        const resultOption = confirmed.result
-        assertTrue(O.isSome(resultOption), "expected result to be present")
         yield* itemsWritten({ importId: staged.id, memberId: marcus.id })
+        const written = yield* client.imports.get({ params, query: { row: [] } })
+        const resultOption = written.result
+        assertTrue(O.isSome(resultOption), "expected result to be present")
         const result = resultOption.value
         expect([result.created, result.updated, result.already, result.notImported]).toEqual([155, 0, 0, 45])
         expect(result.fixed).toEqual({ rows: 16, cells: 19 })
@@ -272,15 +272,12 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         // one new item.
         const again = yield* upload({ client, table })
         expect(again.progress).toMatchObject({ ready: 1, needs: 44 })
-        yield* stagedInTheModel({ importId: again.id, table, member: marcus })
         const shown = yield* client.imports.get({ params: { id: again.id }, query: { row: [] } })
-        const second = yield* client.imports.commit({
-          params: { id: again.id },
-          payload: ConfirmRequest.make(pressed(shown))
-        })
+        yield* client.imports.commit({ params: { id: again.id }, payload: ConfirmRequest.make(pressed(shown)) })
+        yield* itemsWritten({ importId: again.id, memberId: marcus.id })
+        const second = yield* client.imports.get({ params: { id: again.id }, query: { row: [] } })
         const secondResultOption = second.result
         assertTrue(O.isSome(secondResultOption), "expected secondResult to be present")
-        yield* itemsWritten({ importId: again.id, memberId: marcus.id })
         const secondResult = secondResultOption.value
         expect([secondResult.created, secondResult.already, secondResult.notImported]).toEqual([1, 155, 44])
 
@@ -311,7 +308,6 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
           client,
           table,
           acting: identity,
-          recorded: (importId) => stagedInTheModel({ importId, table, member: marcus }),
           wait: {
             written: (importId) => itemsWritten({ importId, memberId: marcus.id }),
             takenBack: (importId) => reopenedInTheModel({ importId, member: marcus })
