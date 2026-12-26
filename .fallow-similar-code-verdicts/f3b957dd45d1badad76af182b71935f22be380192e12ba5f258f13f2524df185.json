@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f3b957dd45d1badad76af182b71935f22be380192e12ba5f258f13f2524df185",
+  "review_key": "similar-code:review:v1:cfcd9a34bc235981fa798bd72c5815a1d5ca471c59ff23066ceddb8f93007450",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "One calls the other. lastNewline gives the place of the last newline, or nothing. settledLength uses it to go from line to line, from the end back, and decodes and reads each line until one shows under which model the lines before it were written."
+}

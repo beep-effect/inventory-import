@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:851b8f9b8a72c3d91796ddd2f533946693cc390953ac0f4225af0246da6dfa78",
+  "review_key": "similar-code:review:v1:3c32402bf23d3260514475bed0bbf01845c8e5ee9498adccb321f704fa14952c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both leave out the jobs that another list holds, and they differ in what makes two jobs the same. jobsWithout goes by the request alone, so a job counts as held under any sender. jobsUnlisted also compares the session with its sender, since the list has an entry for each sender. Taking one for the other would call a second sender's session listed when it is not."
+}

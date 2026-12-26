@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:18ac2f2db2b36388d741808ca238ba653e7e5b2267719073be274f25dcb24ac1",
+  "review_key": "similar-code:review:v1:b0997f5e0e90e69ff7522c0d853e006c5c78b1dd662f838ab81f6bd3a76e568b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both walk over bytes and give a place or nothing, and share no rule. firstInvalidUtf8 goes forward by whole characters and stops at the first byte that breaks UTF-8. lastNewline goes back byte by byte and stops at a newline. Plain valid text with line ends gives nothing from the first and a place from the second."
+}

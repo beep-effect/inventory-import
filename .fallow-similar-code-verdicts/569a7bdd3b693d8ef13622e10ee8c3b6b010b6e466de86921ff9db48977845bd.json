@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:569a7bdd3b693d8ef13622e10ee8c3b6b010b6e466de86921ff9db48977845bd",
+  "review_key": "similar-code:review:v1:7f2feabe137efb521eb099379d2686cbd773de5fa76daf130b655986358a85a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both turn the files read into a set of session ids and ask different things. withoutSource looks for sessions that hold the words of one that is not here: any one file that says so is enough, and every session that copied from such a one joins the set. silentAmong looks for sessions with no message: every main transcript of the session must have been read and be empty, and nothing spreads to other sessions. A silent session need not lack a source, and one that lacks a source can hold many words."
+}

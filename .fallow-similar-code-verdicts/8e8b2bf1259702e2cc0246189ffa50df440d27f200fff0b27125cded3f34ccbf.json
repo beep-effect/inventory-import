@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8e8b2bf1259702e2cc0246189ffa50df440d27f200fff0b27125cded3f34ccbf",
+  "review_key": "similar-code:review:v1:1d4d6c0c21e91cb617dd8ba892cc4cad7c87ea0f94db14b7d4174ab3e690274a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "afterLastNewlineOrStart gives the place after the last newline. settledLength goes back line by line until one shows under which model the lines before it were written, and gives where that line ends. For bytes that end in a newline the first always gives their full length. The second gives less when the last lines are a person's words with no answer yet, and those must wait."
+}

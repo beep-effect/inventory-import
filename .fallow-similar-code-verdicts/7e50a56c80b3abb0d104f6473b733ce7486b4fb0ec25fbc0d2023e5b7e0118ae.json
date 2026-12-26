@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7e50a56c80b3abb0d104f6473b733ce7486b4fb0ec25fbc0d2023e5b7e0118ae",
+  "review_key": "similar-code:review:v1:9bb4d8366c24f3dea35c25221b5ca05f99bd9ff69dde63bd36596cd4c20abba9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "One calls the other. tombstones writes the first sentence of a finished erase: the operations' tombstones, the last rebuild's summary and the ids that were gone before. lastWords puts the whole message together: that sentence, then the holes that were passed, the list of erased sessions, writers still arriving and the folders that may hold a copy, or one other sentence where nothing was erased."
+}

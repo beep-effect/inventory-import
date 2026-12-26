@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dccdd69dc358fb93d2caa6996378139136c777f5e2fe893744b0cd5e9f08217e",
+  "review_key": "similar-code:review:v1:a04866ffe14b8bc9e03d22ad28502d55d71827278cd03e847fcd941087f6a0f2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both add a name to a set and say whether it was new. addUnique is private to the conformance annotations of the schema package. To share these three lines, that package would have to publish a helper that has nothing to do with schemas, only for a command line tool to use it."
+}

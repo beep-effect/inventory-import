@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:14977ac5e7f4141095b40642cbe540705e8f2ac5319d0f653a95cf551e2ca79c",
+  "review_key": "similar-code:review:v1:2585e16714a4863f6e8c3cfbcc6b4736a118c4c5821e9f5e147a961fb1bb565b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both read through readPiecesFrom and test each piece with runsPrivately. lookAt reads to the end and gathers what a transcript shows: whether a private model ran anywhere, the sessions it holds or goes on in, its compactions and how it begins. nextModelIsPrivate stops at the first model named after an offset. For an ordinary model followed by a private one their answers are opposite."
+}

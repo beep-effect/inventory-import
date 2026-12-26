@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cf052a1ad5b41f36202b01e0d406eb78dd840d49fcfd289b0a345db1f9fd195b",
+  "review_key": "similar-code:review:v1:94ec9802a68ce13a9c764c669b38be4097108f9758e564b278de475b5aab04a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Each tests the words of a message without T3 Code's note for a different sign. isCommand looks for a slash command, as typed or in the harness's own tags. isResume looks for the one sentence with which T3 Code asks the agent to go on. No text is both, and what follows from each differs: a command is not the person's words, a resume may be."
+}
