@@ -13,6 +13,7 @@ import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -21,6 +22,7 @@ import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import type * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
+import * as Digest from "effect/crypto/Digest"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -38,7 +40,7 @@ const size = 1000
 
 type Fails = Command.Error<typeof ownersCommand> | CliError.CliError | PlatformError.PlatformError | S.SchemaError
 type Files = FileSystem.FileSystem | Path.Path | Scope.Scope
-type Needs = Files | ChildProcessSpawner.ChildProcessSpawner | Command.Environment
+type Needs = Files | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner | Command.Environment
 
 interface Home {
   readonly home: string
@@ -147,7 +149,7 @@ const noIndex = Effect.provideService(
 /** The name of an invented session's file, as Claude Code writes one. */
 const sessionFile = (digit: number) => `0000000${digit}-0000-4000-8000-000000000000.jsonl`
 
-layer(NodeServices.layer)("agents owners", (it) => {
+layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents owners", (it) => {
   it.effect(
     "prints how many threads go to each store and why, from the folders given alone, and names no session",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {

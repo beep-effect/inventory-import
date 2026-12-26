@@ -69,6 +69,8 @@ export interface CapturePlan extends Omit<Due, "sessions"> {
   readonly repositories: HashMap.HashMap<string, RepositoryName>
   /** The first folder of each session of the person's own whose repository has no name. */
   readonly unnamed: ReadonlyArray<string>
+  /** How many sessions captured before wait because nobody knows any more which repository they went under. */
+  readonly unplaced: number
   /** How many sessions of the person's own were erased from the store. */
   readonly refused: number
   /** How many sessions of the person's own wait because their files could not be listed. */
@@ -96,10 +98,12 @@ export const planCapture = Effect.fn("agents.planCapture")(function* (input: {
   readonly captured: CapturedSessions
   readonly ledger: CaptureLedger
   readonly refused: Pick<RefusedSessions, "entries">
+  /** What the runs on this machine captured each session under, for one that nothing was learnt of. */
+  readonly under: HashMap.HashMap<string, RepositoryName>
   /** How much one run takes, two GiB where none is given. */
   readonly atMost?: number
 }): Effect.fn.Return<CapturePlan, never, Path.Path> {
-  const { read, enrollment, list, captured, ledger, refused, ...room } = input
+  const { read, enrollment, list, captured, ledger, refused, under, ...room } = input
   const path = yield* Path.Path
   const places = read.projects
   const seen = HashMap.fromIterable(A.map(read.sessions, (one) => [one.session, one] as const))
@@ -116,8 +120,11 @@ export const planCapture = Effect.fn("agents.planCapture")(function* (input: {
     )
   )
   // Once a line of a session is captured, all that follows goes under the same repository, whatever became of its folder.
+  // Where that one is not known, the folder's name of today could be another one and split the session in two.
   const repositoryOf = ({ session, ran }: SessionSeen): O.Option<RepositoryName> =>
-    HashSet.has(before, session) ? O.firstSomeOf([HashMap.get(learntName, session), nameAmong(ran)]) : nameAmong(ran)
+    HashSet.has(before, session)
+      ? O.firstSomeOf([HashMap.get(learntName, session), HashMap.get(under, session)])
+      : nameAmong(ran)
   const refuses = refusesFile(refused)
   const isErased = (session: string) => refuses({ harness: "ClaudeCode", file: `${session}.jsonl` })
   // A sub-agent's file beside its parent's has a name of its own, and only its lines say whose it is.
@@ -144,6 +151,7 @@ export const planCapture = Effect.fn("agents.planCapture")(function* (input: {
       )
   )
   const allowed = A.filter(own, (one) => !one.isRefused)
+  const nameless = A.filter(allowed, ({ repository }) => O.isNone(repository))
   const named = A.flatMap(allowed, ({ repository, ...one }) =>
     repository.pipe(
       O.map((name) => ({ ...one, repository: name })),
@@ -216,9 +224,10 @@ export const planCapture = Effect.fn("agents.planCapture")(function* (input: {
     ),
     repositories: HashMap.fromIterable(A.map(named, ({ session, repository }) => [session, repository] as const)),
     unnamed: A.map(
-      A.filter(allowed, ({ repository }) => O.isNone(repository)),
+      A.filter(nameless, ({ session }) => !HashSet.has(before, session)),
       ({ ran }) => O.match(A.head(ran), { onNone: () => "no folder", onSome: ({ folder }) => folder })
     ),
+    unplaced: A.countBy(nameless, ({ session }) => HashSet.has(before, session)),
     refused: own.length - allowed.length,
     unlisted: named.length - described.length,
     elsewhere: HashSet.intersection(before, kept).pipe(HashSet.size),

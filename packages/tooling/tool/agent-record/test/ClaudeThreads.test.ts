@@ -14,6 +14,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -22,6 +23,7 @@ import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
@@ -93,7 +95,7 @@ const clientsBy = (...records: ReadonlyArray<unknown>) => Effect.map(shownBy(...
 const doubtsBy = (...records: ReadonlyArray<unknown>) => Effect.map(shownBy(...records), ({ doubts }) => doubts)
 
 type Fails = PlatformError.PlatformError | S.SchemaError | SourceUnreadable | TransferStopped | ViewStopped
-type Needs = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
+type Needs = FileSystem.FileSystem | Path.Path | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 
 layer(NodeServices.layer)("what a session shows about its owner", (it) => {
   it.effect(
@@ -631,7 +633,7 @@ const makePlaces = Effect.fnUntraced(function* (): Effect.fn.Return<Places, Fail
   }
 })
 
-layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
+layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the sessions of a projects folder", (it) => {
   it.effect(
     "places a thread by its children, by its repository's remote, and to sort when a file of it cannot be read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
@@ -1349,7 +1351,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
   it.effect(
     "judges a last line that has no newline, and doubts one that was cut off",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
-      const { write, placed } = yield* makePlaces()
+      const { write, placed, projects } = yield* makePlaces()
       const own = yield* linesOf([typed({ says: "go" })])
       const opened = yield* linesOf([used({ name: "Read", input: { file_path: `${home}/clients/acme/a.md` } })])
       yield* write({ file: "-a/whole.jsonl", lines: `${own}${Str.trimEnd(opened)}` })
@@ -1361,6 +1363,9 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
         ["cut", "private", "PartUnread"],
         ["whole", "client-acme", "ClientFiles"]
       ])
+      // The half line can still be written to its end, so it is no line that stays unread.
+      const { unreadLines } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
+      deepStrictEqual(unreadLines, 0)
     })
   )
 

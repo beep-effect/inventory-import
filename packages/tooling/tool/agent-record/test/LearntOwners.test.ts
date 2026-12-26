@@ -11,69 +11,19 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
-import * as Path from "effect/Path"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import { ClientName, ClientOwner, MineOwner, OwnerList } from "@beep/agent-record-model/Owner"
 
 import { Learnt } from "../src/Learnt.schema.ts"
-import { runOutcomeReader } from "../src/Outcomes.task.ts"
 import { leftLines } from "../src/OwnCapture.task.ts"
 import { goneLines } from "../src/Owners.command.ts"
 import { modelLine } from "./support/ModelLines.fixture.ts"
-import type { PlannedFails, PlannedNeeds, Planted, Where } from "./support/PlannedRun.fixture.ts"
+import type { PlannedNeeds, Planted, Where } from "./support/PlannedRun.fixture.ts"
 import { machine, plannedAt, plant, plantBeside, runAt, taken, transcriptOf } from "./support/PlannedRun.fixture.ts"
-
-type Fails = PlannedFails | Effect.Error<ReturnType<typeof runOutcomeReader>>
-
-interface Workshop {
-  /** The folder all of the repositories stand in, which is the person's own by the list. */
-  readonly code: string
-  readonly where: Where & { readonly copies: readonly [string] }
-  /** Make a repository in that folder with one commit and one remote. */
-  readonly clone: (made: {
-    readonly folder: string
-    readonly remote: string
-  }) => Effect.Effect<string, Fails, PlannedNeeds>
-  readonly git: (...args: ReadonlyArray<string>) => Effect.Effect<string, Fails, PlannedNeeds>
-}
-
-/** A machine whose list knows a client by a remote alone. */
-const workshop = Effect.fnUntraced(function* (): Effect.fn.Return<Workshop, Fails, PlannedNeeds> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const where = yield* machine()
-  const code = path.join(path.dirname(where.projects), "code")
-  yield* fs.makeDirectory(code)
-  const list = OwnerList.make({
-    listed: [
-      { owner: MineOwner.make({}), remotes: ["git.example/x/own", "git.example/x/other"] },
-      { owner: ClientOwner.make({ name: ClientName.make("acme") }), remotes: ["git.example/x/acme-site"] }
-    ]
-  })
-  const git = (...args: ReadonlyArray<string>) => runOutcomeReader({ program: "git", cwd: code, args })
-  return {
-    code,
-    git,
-    where: { ...where, list },
-    clone: Effect.fnUntraced(function* (made: {
-      readonly folder: string
-      readonly remote: string
-    }): Effect.fn.Return<string, Fails, PlannedNeeds> {
-      const folder = path.join(code, made.folder)
-      const by = ["-C", folder, "-c", "user.name=Invented", "-c", "user.email=invented@git.example"]
-      yield* git("init", folder)
-      yield* git("-C", folder, "remote", "add", "origin", `git@git.example:x/${made.remote}.git`)
-      yield* git(...by, "commit", "--allow-empty", "-m", "begin")
-      return folder
-    })
-  }
-})
-
-/** A line in which an agent read a file. */
-const opened = ({ file, session }: { readonly file: string; readonly session: string }): string =>
-  `{"type":"assistant","uuid":"${session}-read","message":{"model":"example-model","content":[{"type":"tool_use","id":"t1","name":"Read","input":{"file_path":"${file}"}}]}}\n`
+import type { WorkshopFails as Fails } from "./support/Workshop.fixture.ts"
+import { opened, workshop } from "./support/Workshop.fixture.ts"
 
 /** A list that knows the person's folders and a client's by name, whether they stand on the machine or not. */
 const byFolder = OwnerList.make({
@@ -354,6 +304,40 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("what was learnt o
   )
 
   it.effect(
+    "keeps a captured session under the repository in the run's manifest when nothing else says it, and waits without one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
+      const fs = yield* FileSystem.FileSystem
+      const { where, clone, git } = yield* workshop()
+      const own = yield* clone({ folder: "own", remote: "own" })
+      const session = { ...where, session: "s1", folder: own }
+      yield* plant(session)
+      yield* runAt(where)
+      yield* git("-C", own, "remote", "set-url", "origin", "git@git.example:x/other.git")
+      yield* plant({ ...session, turns: 2, hour: 25 })
+      yield* fs.remove(`${where.data}/learnt.json`)
+      const second = yield* runAt({ ...where, mayLearnAnew: true })
+      deepStrictEqual(
+        A.map(second.own.plan.sources, ({ repository }) => repository),
+        ["x/own"]
+      )
+
+      yield* Effect.forEach(
+        ["learnt.json", "outbox"],
+        (name) => fs.remove(`${where.data}/${name}`, { recursive: true }),
+        {
+          concurrency: 1
+        }
+      )
+      yield* plant({ ...session, turns: 3, hour: 50 })
+      const third = yield* runAt({ ...where, mayLearnAnew: true })
+      deepStrictEqual([taken(third.own), filesOf(third.files)], [[], []])
+      deepStrictEqual(A.drop(leftLines(third.own), 1), [
+        "Sessions captured before that wait because nobody knows which repository they went under: 1. An earlier learnt.json or the manifest of the run that took them says it."
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "sends a thread to sort whose folder was gone before anyone learnt whose it was, and says where that stood",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
       const { where, code, clone } = yield* workshop()
@@ -394,7 +378,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("what was learnt o
   )
 
   it.effect(
-    "stops the run when its file is damaged, and is missed when that is gone though sessions were captured",
+    "stops the run when its file is damaged or gone though sessions were captured, until one is told to learn anew",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
       const fs = yield* FileSystem.FileSystem
       const where = yield* machine()
@@ -403,15 +387,29 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("what was learnt o
       const first = yield* runAt(where)
       deepStrictEqual(leftLines(first.own), [])
       yield* fs.writeFileString(file, "{")
-      const stopped = yield* plannedAt({ ...where, wait: "1 hour" }).pipe(
-        Effect.match({ onSuccess: () => ["planned"], onFailure: ({ _tag, message }) => [_tag, message] })
-      )
-      deepStrictEqual(A.map(stopped, Str.includes("learnt.json")), [false, true])
-      deepStrictEqual(A.take(stopped, 1), ["CaptureStopped"])
+      const stops = Effect.fnUntraced(function* (
+        given: Pick<Where, "mayLearnAnew">
+      ): Effect.fn.Return<void, Fails, PlannedNeeds> {
+        const said = yield* plannedAt({ ...where, ...given, wait: "1 hour" }).pipe(
+          Effect.match({ onSuccess: () => ["planned"], onFailure: ({ _tag, message }) => [_tag, message] })
+        )
+        deepStrictEqual(A.take(said, 1), ["CaptureStopped"])
+        deepStrictEqual(A.map(said, Str.includes(file)), [false, true])
+      })
+      yield* stops({})
+      // To learn anew is for a file that is gone. A damaged one can still be put right.
+      yield* stops({ mayLearnAnew: true })
       yield* fs.remove(file)
-      const anew = yield* plannedAt({ ...where, wait: "1 hour" })
+      yield* stops({})
+      yield* fs.symlink(`${where.data}/nowhere.json`, file)
+      yield* stops({})
+      yield* fs.remove(file)
+      // A machine that captured before there were notes of it has the ledger alone.
+      yield* fs.remove(`${where.data}/captured.json`)
+      yield* stops({})
+      const anew = yield* plannedAt({ ...where, wait: "1 hour", mayLearnAnew: true })
       deepStrictEqual(leftLines(anew), [
-        "Threads were captured before, and learnt.json, which keeps what was learnt about their owners, is not there. What it said of folders and sessions that are gone is lost."
+        "Threads were captured before and learnt.json was not there, so what is known of their owners was learnt anew, as you asked. What it said of folders and sessions that are gone is lost."
       ])
       const next = yield* plannedAt({ ...where, wait: "1 hour" })
       deepStrictEqual(leftLines(next), [])

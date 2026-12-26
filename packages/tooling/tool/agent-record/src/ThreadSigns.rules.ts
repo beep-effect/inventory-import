@@ -212,6 +212,21 @@ const remembered = <Answer>(ask: (at: string) => Answer): ((at: string) => Answe
     )
 }
 
+/** What each line of a file holds, or nothing where it is no JSON, and whether the last one was not written to its end. */
+const valuesIn = (lines: string) => {
+  const parsed = (line: string) => UnknownValue.FromJson.decodeUnknownOption(line)
+  const all = Str.split(lines, "\n")
+  // Half a line after the last newline can still be written to its end. It is no line that stays unread.
+  const last = A.lastNonEmpty(all)
+  const isCutOff = Str.isNonEmpty(Str.trim(last)) && O.isNone(parsed(last))
+  const values = pipe(
+    isCutOff ? A.initNonEmpty(all) : all,
+    A.filter((line) => Str.isNonEmpty(Str.trim(line)) && !SignLine.repeats(line)),
+    A.map(parsed)
+  )
+  return { values, isCutOff }
+}
+
 /**
  * Make the reader of a session's lines for one list of owners.
  *
@@ -258,11 +273,7 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
     })
 
   return ({ lines, isMain }) => {
-    const values = pipe(
-      Str.split(lines, "\n"),
-      A.filter((line) => Str.isNonEmpty(Str.trim(line)) && !SignLine.repeats(line)),
-      A.map((line) => UnknownValue.FromJson.decodeUnknownOption(line))
-    )
+    const { values, isCutOff } = valuesIn(lines)
     // A record of another kind shows nothing. One of a known kind that does not decode is unread, as broken JSON is.
     const judged = A.map(
       A.filter(values, (value) => O.isNone(value) || SignLine.isJudged(value.value)),
@@ -294,6 +305,7 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
       named: A.filter(distinct(A.flatMap(typed, ({ paths }) => paths)), (one) => !isSharedTool(one)),
       servers,
       doubts: A.getSomes([
+        isCutOff ? O.some(Doubt.Enum.PartUnread) : O.none(),
         A.some(started, ({ id }) => O.isNone(id)) ? O.some(Doubt.Enum.StarterUnknown) : O.none(),
         A.some(read, SignLine.hidesSource) ? O.some(Doubt.Enum.HalfMissing) : O.none(),
         A.head(asked.doubts),
@@ -347,6 +359,8 @@ export interface FolderOwners {
  */
 export interface PathOwners extends FolderOwners {
   readonly gone: O.Option<GoneFolder>
+  /** The repositories with a remote that it stands in, or stood in. */
+  readonly repositories: ReadonlyArray<string>
 }
 
 /**

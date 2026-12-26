@@ -11,6 +11,7 @@ import { deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -108,7 +109,8 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the files that on
             list: OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: ["/work"] }] }),
             captured: CapturedSessions.nothing,
             ledger: CaptureLedger.make({ entries: [] }),
-            refused: { entries: [] }
+            refused: { entries: [] },
+            under: HashMap.empty()
           }),
           (plan) => Struct.assign(own, { read, plan })
         )
@@ -168,6 +170,24 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the files that on
   )
 
   it.effect(
+    "hold a later version of a whole file from another copy, also one that changed before the transcript did",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
+      const where = yield* machine()
+      const [older] = where.copies
+      const beside = { name: "workflows/wf.json" }
+      const first = yield* plant({ ...where, session: "s1", hour: 10 })
+      yield* plantBeside({ ...beside, transcript: first, text: '{"state":"running"}', hour: 1 })
+      const second = yield* plant({ projects: older, session: "s1", hour: 10 })
+      yield* runAt(where)
+      yield* plantBeside({ ...beside, transcript: second, text: '{"state":"finished"}', hour: 5 })
+      const later = yield* runAt(where)
+      deepStrictEqual(later.files, [["s1/workflows/wf.json", 0]])
+      const again = yield* runAt(where)
+      deepStrictEqual(again.files, [])
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "hold nothing twice when a transcript that went on after its last answer is cleared away and its copy stays",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
       const fs = yield* FileSystem.FileSystem
@@ -184,7 +204,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the files that on
   )
 
   it.effect(
-    "are none of a transcript whose captured lines were written anew",
+    "are none of a transcript whose captured lines were written anew, which each run that tries it names",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
       const fs = yield* FileSystem.FileSystem
       const where = yield* machine()
@@ -193,8 +213,16 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the files that on
       const file = yield* plant({ ...where, session: "s1", turns: 3 })
       const text = yield* fs.readFileString(file)
       yield* fs.writeFileString(file, Str.replaceAll("Go on", "Go up")(text))
-      const { own, files } = yield* runAt(where)
+      const { own, files, unread } = yield* runAt(where)
       deepStrictEqual([taken(own), files], [["s1"], []])
+      const named = [
+        `Could not read ${file}: lines captured before were changed, so nothing more of this session is kept`
+      ]
+      deepStrictEqual(unread, named)
+      const hourly = yield* runAt({ ...where, wait: "1 hour" })
+      deepStrictEqual([taken(hourly.own), hourly.own.plan.held, hourly.unread], [[], 1, []])
+      const daily = yield* runAt({ ...where, wait: "24 hours" })
+      deepStrictEqual([taken(daily.own), daily.files, daily.unread], [["s1"], [], named])
     }, Effect.scoped)
   )
 

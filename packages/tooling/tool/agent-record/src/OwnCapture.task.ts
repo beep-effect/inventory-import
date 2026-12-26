@@ -27,6 +27,7 @@ import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
+import type { RepositoryName } from "@beep/agent-record-model/Common"
 import type { OwnerList } from "@beep/agent-record-model/Owner"
 import { PlacementRule } from "@beep/agent-record-model/Placement"
 import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
@@ -39,17 +40,19 @@ import type { CapturePlan } from "./CapturePlan.task.ts"
 import { planCapture } from "./CapturePlan.task.ts"
 import type { CapturedSession } from "./CapturedSessions.schema.ts"
 import { CapturedSessions } from "./CapturedSessions.schema.ts"
+import { repositoriesCaptured } from "./CapturedUnder.task.ts"
 import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import type { KeptReadings } from "./FileReadings.task.ts"
 import { keepReadings, readAnew, readBy } from "./FileReadings.task.ts"
 import { Learnt, LearntSession } from "./Learnt.schema.ts"
-import { readLearnt, saveLearnt } from "./Learnt.task.ts"
+import { learntFiles, readLearnt, saveLearnt } from "./Learnt.task.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import type { MachineThreads } from "./OwnThreads.task.ts"
 import { machineThreads } from "./OwnThreads.task.ts"
 import { savePrivateFile } from "./PrivateFile.task.ts"
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
+import { sessionOf } from "./SessionFile.rules.ts"
 
 /**
  * One run over the person's own threads, ready to be captured
@@ -74,6 +77,7 @@ const readingsIn = Effect.fn("OwnCapture.readingsIn")(function* (input: {
   readonly home: string
   readonly list: OwnerList
   readonly models: PrivateModelList
+  readonly links: Learnt["links"]
 }): Effect.fn.Return<
   KeptReadings,
   ViewStopped | S.SchemaError | PlatformError.PlatformError,
@@ -106,15 +110,16 @@ const readCaptured = Effect.fn("OwnCapture.readCaptured")(function* (
 /** What was learnt, with the repository that each session is captured under. */
 const withRepositories =
   (repositories: CapturePlan["repositories"]) =>
-  ({ folders, sessions }: Learnt): Learnt =>
-    Learnt.make({
-      folders,
-      sessions: A.map(sessions, (one) =>
-        LearntSession.make(
-          Struct.assign(one, { repository: O.firstSomeOf([HashMap.get(repositories, one.session), one.repository]) })
+  (learnt: Learnt): Learnt =>
+    Learnt.make(
+      Struct.assign(learnt, {
+        sessions: A.map(learnt.sessions, (one) =>
+          LearntSession.make(
+            Struct.assign(one, { repository: O.firstSomeOf([HashMap.get(repositories, one.session), one.repository]) })
+          )
         )
-      )
-    })
+      })
+    )
 
 const stopped = (error: { readonly message: string }): CaptureStopped => CaptureStopped.make({ reason: error.message })
 
@@ -134,12 +139,14 @@ export const ownCapture = Effect.fn("agents.ownCapture")(function* (input: {
   readonly refused: Pick<RefusedSessions, "entries">
   /** The folders of projects to read in the place of every one on this machine. */
   readonly chosen: ReadonlyArray<string>
+  /** Whether to go on where threads were captured before and nothing is left of what was learnt about their owners. */
+  readonly mayLearnAnew: boolean
 }): Effect.fn.Return<
   OwnCapture,
   Config.ConfigError | CaptureStopped | LedgerUnreadable | OutboxUnwritable | SourceUnreadable | ViewStopped,
   FileSystem.FileSystem | Path.Path | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
 > {
-  const { home, data, enrollment, list, models, refused, chosen } = input
+  const { home, data, enrollment, list, models, refused, chosen, mayLearnAnew } = input
   const path = yield* Path.Path
   const capturedFile = path.join(data, "captured.json")
   const noted = yield* readCaptured(capturedFile).pipe(Effect.mapError(stopped))
@@ -149,15 +156,39 @@ export const ownCapture = Effect.fn("agents.ownCapture")(function* (input: {
     ? CapturedSessions.nothing
     : O.getOrElse(noted, () => CapturedSessions.nothing)
   const kept = yield* readLearnt(data).pipe(Effect.mapError(stopped))
-  const learnt = O.getOrElse(kept, () => Learnt.nothing)
-  const { readings, save } = yield* readingsIn({ data, home, list, models }).pipe(Effect.mapError(stopped))
+  const learnt = O.match(kept, { onNone: () => Learnt.nothing, onSome: (one) => one.learnt })
+  // Damaged notes are of an earlier capture too.
+  const wasCaptured =
+    A.isReadonlyArrayNonEmpty(ledger.entries) ||
+    O.match(noted, { onNone: () => true, onSome: ({ sessions }) => A.isReadonlyArrayNonEmpty(sessions) })
+  const isLearningAnew = O.isNone(kept) && wasCaptured
+  if (isLearningAnew && !mayLearnAnew) {
+    const { file, previous } = yield* learntFiles(data)
+    return yield* CaptureStopped.make({
+      reason: `threads were captured before, and ${file}, which keeps what was learnt about their owners, is not there. A client's thread whose folder is gone could be taken for yours. Put the file back (${previous} is the version before it), or run once with --learn-anew where there never was one or no copy is left.`
+    })
+  }
+  const { readings, save } = yield* readingsIn({ data, home, list, models, links: learnt.links }).pipe(
+    Effect.mapError(stopped)
+  )
   const read = yield* machineThreads({ home, list, models, chosen, readings, learnt })
-  const plan = yield* planCapture({ read, enrollment, list, captured, ledger, refused })
+  const isNameKept = HashSet.fromIterable(
+    A.flatMap(read.learnt.sessions, ({ session, repository }) => (O.isSome(repository) ? [session] : []))
+  )
+  // The manifests are read only where some session's repository is known from nowhere else.
+  const under = A.every(ledger.entries, ({ file }) =>
+    O.exists(sessionOf({ harness: "ClaudeCode", file }), (session) => HashSet.has(isNameKept, session))
+  )
+    ? HashMap.empty<string, RepositoryName>()
+    : yield* repositoriesCaptured(data)
+  const plan = yield* planCapture({ read, enrollment, list, captured, ledger, refused, under })
   // Kept before the capture too, so that a run stopped in it has not read everything for nothing.
   yield* save.pipe(Effect.mapError(stopped))
   // Before the capture as well: what is captured now stays under its repository also when its folder is gone by the next
   // run.
-  yield* saveLearnt({ data, learnt: withRepositories(plan.repositories)(read.learnt) }).pipe(Effect.mapError(stopped))
+  yield* saveLearnt({ data, learnt: withRepositories(plan.repositories)(read.learnt), before: kept }).pipe(
+    Effect.mapError(stopped)
+  )
   const claude = yield* makeClaudeCodeReader({ plan, models, readings })
 
   const note = Effect.gen(function* () {
@@ -183,7 +214,7 @@ export const ownCapture = Effect.fn("agents.ownCapture")(function* (input: {
     read,
     plan,
     isWithoutNotes: O.isNone(noted),
-    isLearningAnew: O.isNone(kept) && A.isReadonlyArrayNonEmpty(ledger.entries),
+    isLearningAnew,
     reader: claude.reader,
     note
   }
@@ -227,6 +258,10 @@ export const leftLines = ({
       [plan.held, `Sessions of yours that were held back before and did not change since: ${plan.held}.`],
       [plan.active, `Threads of yours that are still active, taken once quiet or a day has passed: ${plan.active}.`],
       [plan.refused, `Sessions of yours that were erased from the store, so left out: ${plan.refused}.`],
+      [
+        plan.unplaced,
+        `Sessions captured before that wait because nobody knows which repository they went under: ${plan.unplaced}. An earlier learnt.json or the manifest of the run that took them says it.`
+      ],
       [plan.unlisted, `Sessions of yours that wait because their files could not be listed: ${plan.unlisted}.`],
       [
         plan.elsewhere,
@@ -254,7 +289,7 @@ export const leftLines = ({
       [isWithoutNotes, "The notes of earlier runs in captured.json were damaged, so every thread was looked at again."],
       [
         isLearningAnew,
-        "Threads were captured before, and learnt.json, which keeps what was learnt about their owners, is not there. What it said of folders and sessions that are gone is lost."
+        "Threads were captured before and learnt.json was not there, so what is known of their owners was learnt anew, as you asked. What it said of folders and sessions that are gone is lost."
       ],
       [
         !isIndexRead,

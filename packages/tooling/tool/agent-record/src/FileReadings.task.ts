@@ -13,6 +13,7 @@
 
 import * as A from "effect/Array"
 import * as Cache from "effect/Cache"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
@@ -20,6 +21,7 @@ import * as Hash from "effect/Hash"
 import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -38,16 +40,17 @@ import type { ViewStopped } from "./AgentRecordTool.errors.ts"
 import type { FileRead, Looked } from "./FileReadings.schema.ts"
 import { FileReading, ReadingShelf } from "./FileReadings.schema.ts"
 import { withRealFolders } from "./FolderOwners.task.ts"
+import type { LearntLink } from "./Learnt.schema.ts"
 import { runOutcomeReader } from "./Outcomes.task.ts"
 import { savePrivateFile } from "./PrivateFile.task.ts"
 import { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { packSegment, unpackChecked } from "./SegmentBytes.rules.ts"
 
 /** Gives what was read of a file before, or reads it. */
-type Recall<Read> = (at: {
+type Recall<Read, Needs = never> = (at: {
   readonly file: string
-  readonly read: Effect.Effect<Read, SourceUnreadable, FileSystem.FileSystem>
-}) => Effect.Effect<Read, SourceUnreadable, FileSystem.FileSystem>
+  readonly read: Effect.Effect<Read, SourceUnreadable, FileSystem.FileSystem | Needs>
+}) => Effect.Effect<Read, SourceUnreadable, FileSystem.FileSystem | Needs>
 
 /**
  * The three readings of a transcript, each taken from an earlier run where the file did not change since
@@ -61,7 +64,9 @@ export interface FileReadings {
   /** What it shows of whether its session may be kept. */
   readonly looked: Recall<Looked>
   /** What it shows of whose thread it is. */
-  readonly read: Recall<FileRead>
+  readonly read: Recall<FileRead, Digest.Digest>
+  /** What the readings were made by, or nothing where none are kept. */
+  readonly madeBy: O.Option<string>
 }
 
 /**
@@ -72,7 +77,8 @@ export interface FileReadings {
 export const readAnew: FileReadings = {
   model: ({ read }) => read,
   looked: ({ read }) => read,
-  read: ({ read }) => read
+  read: ({ read }) => read,
+  madeBy: O.none()
 }
 
 /**
@@ -88,6 +94,9 @@ export interface KeptReadings {
 
 /** How many files the readings are spread over, so that a run writes again only the few that changed. */
 const shelves = 256
+
+/** How long a run reads on before it writes what it has so far, so that one that is cut short does not begin anew. */
+const saveEveryMillis = 5 * 60 * 1000
 
 /**
  * The readings that earlier runs kept in a folder.
@@ -129,6 +138,47 @@ export const keepReadings = Effect.fn("agents.keepReadings")(function* (kept: {
   })
   const asked = MutableHashMap.empty<string, FileReading>()
   const changed = MutableHashSet.empty<number>()
+  const unsaved = MutableHashSet.empty<number>()
+  const nextSave = MutableRef.make((yield* Clock.currentTimeMillis) + saveEveryMillis)
+
+  const write = ({ shelf, readings }: { readonly shelf: number; readonly readings: ReadonlyArray<FileReading> }) =>
+    ReadingShelf.FromJson.encodeEffect(ReadingShelf.make({ madeBy, readings })).pipe(
+      Effect.flatMap((text) =>
+        savePrivateFile({ file: fileOf(shelf), text: packSegment(new TextEncoder().encode(text)) })
+      ),
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, path),
+      Effect.scoped
+    )
+
+  /**
+   * Write what is new once enough time has passed. A reading of a file that was not asked for yet stays, and a shelf that
+   * does not save now is written at the end.
+   */
+  const saveSoFar = Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis
+    if (now < MutableRef.get(nextSave)) return
+    MutableRef.set(nextSave, Number.POSITIVE_INFINITY)
+    const waiting = A.fromIterable(unsaved)
+    MutableHashSet.clear(unsaved)
+    const read = A.groupBy(asked.pipe(MutableHashMap.values, A.fromIterable), ({ file }) => `${shelfOf(file)}`)
+    yield* Effect.forEach(
+      waiting,
+      Effect.fnUntraced(function* (shelf): Effect.fn.Return<void, PlatformError.PlatformError | S.SchemaError> {
+        const old = yield* Cache.get(before, shelf)
+        const readings = O.getOrElse(O.fromUndefinedOr(read[`${shelf}`]), () => A.empty<FileReading>())
+        const all = HashMap.union(old, HashMap.fromIterable(A.map(readings, (one) => [one.file, one] as const)))
+        yield* write({ shelf, readings: all.pipe(HashMap.values, A.fromIterable) })
+      }),
+      { concurrency: 1, discard: true }
+    )
+  }).pipe(
+    Effect.ignore({ log: "Warn", message: "What was read so far could not be saved. It is saved at the end." }),
+    Effect.andThen(Clock.currentTimeMillis),
+    Effect.map((now) => {
+      if (MutableRef.get(nextSave) === Number.POSITIVE_INFINITY) MutableRef.set(nextSave, now + saveEveryMillis)
+    })
+  )
 
   /** What is known of a file as it is now, or nothing where the machine does not say when it changed. */
   const knownOf = Effect.fnUntraced(function* (file: string): Effect.fn.Return<O.Option<FileReading>> {
@@ -156,13 +206,13 @@ export const keepReadings = Effect.fn("agents.keepReadings")(function* (kept: {
   })
 
   const recall =
-    <Read>({
+    <Read, Needs = never>({
       had,
       with: withRead
     }: {
       readonly had: (reading: FileReading) => O.Option<Read>
       readonly with: (read: O.Option<Read>) => Partial<Pick<FileReading, "model" | "looked" | "read">>
-    }): Recall<Read> =>
+    }): Recall<Read, Needs> =>
     ({ file, read }) =>
       Effect.flatMap(knownOf(file), (known) => {
         if (O.isNone(known)) return read
@@ -173,8 +223,9 @@ export const keepReadings = Effect.fn("agents.keepReadings")(function* (kept: {
             Effect.tap(read, (one) =>
               Effect.sync(() => {
                 MutableHashSet.add(changed, shelfOf(file))
+                MutableHashSet.add(unsaved, shelfOf(file))
                 MutableHashMap.set(asked, file, Struct.assign(known.value, withRead(O.some(one))))
-              })
+              }).pipe(Effect.andThen(saveSoFar))
             )
         })
       })
@@ -187,12 +238,7 @@ export const keepReadings = Effect.fn("agents.keepReadings")(function* (kept: {
         const readings = O.getOrElse(O.fromUndefinedOr(now[`${shelf}`]), () => A.empty<FileReading>())
         const old = yield* Cache.get(before, shelf)
         if (!MutableHashSet.has(changed, shelf) && HashMap.size(old) === readings.length) return
-        const text = yield* ReadingShelf.FromJson.encodeEffect(ReadingShelf.make({ madeBy, readings }))
-        yield* savePrivateFile({ file: fileOf(shelf), text: packSegment(new TextEncoder().encode(text)) }).pipe(
-          Effect.provideService(FileSystem.FileSystem, fs),
-          Effect.provideService(Path.Path, path),
-          Effect.scoped
-        )
+        yield* write({ shelf, readings })
       }),
       { concurrency: 1, discard: true }
     )
@@ -202,7 +248,8 @@ export const keepReadings = Effect.fn("agents.keepReadings")(function* (kept: {
     readings: {
       model: recall({ had: ({ model }) => model, with: (model) => ({ model }) }),
       looked: recall({ had: ({ looked }) => looked, with: (looked) => ({ looked }) }),
-      read: recall({ had: ({ read }) => read, with: (read) => ({ read }) })
+      read: recall({ had: ({ read }) => read, with: (read) => ({ read }) }),
+      madeBy: O.some(madeBy)
     },
     save
   }
@@ -265,6 +312,8 @@ export const readBy = Effect.fn("agents.readBy")(function* (input: {
   readonly code: string
   readonly home: string
   readonly list: OwnerList
+  /** The links that earlier runs saw, because a listed folder can stand behind one. */
+  readonly links: ReadonlyArray<LearntLink>
   readonly models: PrivateModelList
 }): Effect.fn.Return<
   O.Option<string>,
@@ -285,7 +334,7 @@ export const readBy = Effect.fn("agents.readBy")(function* (input: {
   }).pipe(Effect.option)
   const committed = O.filter(version, ([, changes]) => Str.isEmpty(Str.trim(changes)))
   if (O.isNone(committed)) return O.none()
-  const list = yield* Effect.flatMap(withRealFolders(input.list), OwnerList.FromJson.encodeEffect)
+  const list = yield* Effect.flatMap(withRealFolders(input), (real) => OwnerList.FromJson.encodeEffect(real.list))
   const models = yield* PrivateModelList.FromJson.encodeEffect(input.models)
   const all = A.join([committed.value[0], input.home, list, models], "\n")
   const hash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(all))

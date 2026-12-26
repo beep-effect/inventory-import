@@ -376,9 +376,9 @@ layer(services)("agents capture", (it) => {
       const hasManifest = yield* fs.exists(path.join(lost.run, "manifest.json"))
       assertTrue(!hasManifest)
       const reasons = yield* unparsedIn(lost)
-      expect(reasons).toStrictEqual([
-        "1 file could not be read, the first: Could not read s1.jsonl: it went away; 0 segments were still kept"
-      ])
+      expect(reasons).toStrictEqual(["1 file could not be read; 0 segments were still kept"])
+      // The path and the reason are for the person at this machine alone.
+      expect(lost.unread).toStrictEqual(["Could not read s1.jsonl: it went away"])
       const again = yield* run(where)
       const next = yield* manifestOf(again)
       expect(A.map(next.segments, ({ file, cursor }) => [file, cursor])).toStrictEqual([

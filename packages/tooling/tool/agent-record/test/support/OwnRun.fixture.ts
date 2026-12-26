@@ -71,12 +71,13 @@ export const nextRun = Effect.fnUntraced(function* (input: {
   readonly refused?: Pick<RefusedSessions, "entries">
   /** How long after the last run this one is. */
   readonly wait?: Duration.Input
+  readonly mayLearnAnew?: boolean
 }): Effect.fn.Return<
   OwnCapture,
   RunFails,
   FileSystem.FileSystem | Path.Path | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
 > {
-  const { copies = [], wait = "1 day" } = input
+  const { copies = [], wait = "1 day", mayLearnAnew = false } = input
   yield* TestClock.adjust(wait)
   return yield* ownCapture({
     home: "/work",
@@ -85,7 +86,8 @@ export const nextRun = Effect.fnUntraced(function* (input: {
     list: O.getOrElse(O.fromUndefinedOr(input.list), () => ownedBy(input)),
     models: privateModels,
     refused: O.getOrElse(O.fromUndefinedOr(input.refused), () => ({ entries: [] })),
-    chosen: [input.projects, ...copies]
+    chosen: [input.projects, ...copies],
+    mayLearnAnew
   })
 })
 
@@ -110,14 +112,15 @@ export const captureAt = Effect.fnUntraced(function* (at: {
   /** Other folders of projects, read after the home folder's own. */
   readonly copies?: ReadonlyArray<string>
   readonly wait?: Duration.Input
+  readonly flags?: ReadonlyArray<string>
 }): Effect.fn.Return<
   void,
   Effect.Error<ReturnType<typeof captureCommand>> | S.SchemaError,
   Effect.Services<ReturnType<typeof captureCommand>>
 > {
-  const { home, mine, copies = [], wait = "1 day" } = at
+  const { home, mine, copies = [], wait = "1 day", flags = [] } = at
   const owners = yield* listOwners({ folder: home, mine })
   yield* TestClock.adjust(wait)
   const places = A.flatMap([`${home}/.claude/projects`, ...copies], (projects) => ["--projects", projects])
-  yield* captureCommand(["--owners", owners, ...places])
+  yield* captureCommand(["--owners", owners, ...places, ...flags])
 })

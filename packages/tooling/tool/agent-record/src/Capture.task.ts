@@ -83,7 +83,11 @@ export class CaptureSummary extends S.Opaque<CaptureSummary, { readonly brand: u
     sourceGone: $Natural.pipe(
       S.annotateKey({ description: "Sessions held back: one whose words they hold is not on this machine" })
     ),
-    waiting: $Natural.pipe(S.annotateKey({ description: "Sessions held back: no line of them names a model yet" }))
+    waiting: $Natural.pipe(S.annotateKey({ description: "Sessions held back: no line of them names a model yet" })),
+    unread: S.Array(S.NonEmptyString).pipe(
+      S.withConstructorDefault(Effect.succeed([])),
+      S.annotateKey({ description: "What could not be read and why, for the person at this machine alone" })
+    )
   }).pipe($I.annotate("CaptureSummary", { description: "What a capture run did" }))
 ) {
   /** Counts what the run captured and reports the sources it could not judge. */
@@ -115,6 +119,7 @@ export declare namespace CaptureSummary {
     readonly withheld: number
     readonly sourceGone: number
     readonly waiting: number
+    readonly unread: ReadonlyArray<string>
   }
 }
 
@@ -141,6 +146,8 @@ interface SourceCapture extends Pick<SourceFiles, "unjudged" | "withheld" | "sou
   readonly redactions: ReadonlyArray<RedactionCount>
   readonly entries: ReadonlyArray<LedgerEntry>
   readonly refused: number
+  /** The places of what could not be read, with the reasons. The receipt only says how many there are. */
+  readonly unread: ReadonlyArray<string>
 }
 
 const ledgerIn = (at: { readonly data: string; readonly path: Path.Path }) => at.path.join(at.data, "ledger.json")
@@ -319,11 +326,11 @@ export const capture = Effect.fn("capture")(function* (input: {
         if (O.isNone(chunk)) return [[], O.none<O.Option<Cursor>>()] as const
         const read = yield* sha256(chunk.value.bytes)
         // A file rewritten whole is kept again only when its bytes changed.
-        const { cursor, isLast } = chunk.value
+        const { cursor, isLast, changedAt } = chunk.value
         if (Cursor.guards.Whole(cursor) && O.exists(last, (previous) => previous.read === read))
           return [[], O.none<O.Option<Cursor>>()] as const
         const kept = yield* keep({ source, file, cursor, bytes: chunk.value.bytes })
-        const entry = LedgerEntry.make({ root: source.root, file, cursor, read })
+        const entry = LedgerEntry.make({ root: source.root, file, cursor, read, changedAt })
         // Lines written after the last read wait for the next run. A longer file is read in windows, and its size is
         // looked up again at each, so a run that is tried again may end elsewhere but starts at the same places.
         return [[{ ...kept, entry }], isLast ? O.none<O.Option<Cursor>>() : O.some(O.some(cursor))] as const
@@ -349,7 +356,8 @@ export const capture = Effect.fn("capture")(function* (input: {
       refused: 0,
       withheld: 0,
       sourceGone: 0,
-      waiting: 0
+      waiting: 0,
+      unread: A.empty<string>()
     }
     const isThere = yield* fs.exists(source.root).pipe(Effect.orElseSucceed(() => false))
     const listed: Result.Result<SourceFiles, SourceUnreadable> = yield* Effect.result(reader.files(source))
@@ -359,7 +367,11 @@ export const capture = Effect.fn("capture")(function* (input: {
       return { ...nothing, receipt: receipt(Absent.make({})) }
     }
     if (Result.isFailure(listed)) {
-      return { ...nothing, receipt: receipt(Unparsed.make({ reason: listed.failure.message })) }
+      return {
+        ...nothing,
+        receipt: receipt(Unparsed.make({ reason: "Its files could not be listed." })),
+        unread: [listed.failure.message]
+      }
     }
     const allowed = A.filter(listed.success.files, (file) => !refuses({ harness: source.harness, file }))
     const results = yield* Effect.forEach(
@@ -389,8 +401,7 @@ export const capture = Effect.fn("capture")(function* (input: {
       onNonEmpty: (failures) =>
         Unparsed.make({
           reason:
-            `${failures.length} file${failures.length === 1 ? "" : "s"} could not be read, the first: ${failures[0].message}` +
-            stillKept(segments.length)
+            `${failures.length} file${failures.length === 1 ? "" : "s"} could not be read` + stillKept(segments.length)
         })
     })
     return {
@@ -402,7 +413,8 @@ export const capture = Effect.fn("capture")(function* (input: {
       withheld: listed.success.withheld,
       sourceGone: listed.success.sourceGone,
       waiting: listed.success.waiting,
-      refused: listed.success.files.length - allowed.length
+      refused: listed.success.files.length - allowed.length,
+      unread: A.map(failed, ({ message }) => message)
     }
   })
 
@@ -484,6 +496,7 @@ export const capture = Effect.fn("capture")(function* (input: {
     refused: A.reduce(bySource, 0, (total, one) => total + one.refused),
     withheld: A.reduce(bySource, 0, (total, one) => total + one.withheld),
     sourceGone: A.reduce(bySource, 0, (total, one) => total + one.sourceGone),
-    waiting: A.reduce(bySource, 0, (total, one) => total + one.waiting)
+    waiting: A.reduce(bySource, 0, (total, one) => total + one.waiting),
+    unread: A.flatMap(bySource, (one) => one.unread)
   })
 })

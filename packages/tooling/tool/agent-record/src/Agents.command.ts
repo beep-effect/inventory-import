@@ -126,6 +126,12 @@ export const agentsCaptureCommand = Command.make(
       ),
       Flag.optional
     ),
+    learnAnew: Flag.Boolean("learn-anew").pipe(
+      Flag.withDescription(
+        "Go on although threads were captured before and learnt.json, which keeps what was learnt about their owners, is not there. What it said of deleted folders and sessions is then lost"
+      ),
+      Flag.withDefault(false)
+    ),
     codexHome: Flag.String("codex-home").pipe(
       Flag.withDescription("Also capture enrolled Codex threads from this absolute Codex home"),
       Flag.optional
@@ -173,7 +179,8 @@ export const agentsCaptureCommand = Command.make(
       list,
       models,
       refused,
-      chosen: args.projects
+      chosen: args.projects,
+      mayLearnAnew: args.learnAnew
     }).pipe(Effect.catchTag("SourceUnreadable", (error) => Effect.fail(CaptureStopped.make({ reason: error.message }))))
     const claude = own.reader
     const t3 = O.map(args.t3Database, (database) => makeT3CodeReader({ database, enrollment }))
@@ -216,7 +223,7 @@ export const agentsCaptureCommand = Command.make(
     )
     yield* own.note
     yield* Console.log(CaptureSummary.sentence(countingAll(own)(summary)))
-    yield* Effect.forEach(left, (line) => Console.log(line), { discard: true, concurrency: 1 })
+    yield* Effect.forEach([...left, ...summary.unread], (line) => Console.log(line), { discard: true, concurrency: 1 })
   })
 ).pipe(
   Command.withDescription(

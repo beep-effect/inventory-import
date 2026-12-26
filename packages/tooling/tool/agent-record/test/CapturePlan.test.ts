@@ -123,13 +123,20 @@ describe("one copy of each file", () => {
 
   it("is no copy of another file that is as old as what was captured", () => {
     const at = { file: "s1/a.json", changedAt: 5 }
-    const entries = [LedgerEntry.make({ root: now, file: at.file, cursor: WholeFile.make({}), read })]
+    const noted = (changedAt: O.Option<number>) => [
+      LedgerEntry.make({ root: now, file: at.file, cursor: WholeFile.make({}), read, changedAt })
+    ]
+    const entries = noted(O.none())
     const copyOf = (changedBefore: O.Option<number>) =>
       chosen({ files: [file({ place: "/older", ...at })], entries, changedBefore })
     deepStrictEqual([copyOf(O.some(5)), copyOf(O.some(4)), copyOf(O.none())], [[], [[older, now]], [[older, now]]])
     deepStrictEqual(chosen({ files: [file({ place: "/now", ...at })], entries, changedBefore: O.some(5) }), [
       [now, now]
     ])
+    // The file's own time decides where it is noted, however late the rest of the session changed.
+    const beside = (own: number) =>
+      chosen({ files: [file({ place: "/older", ...at })], entries: noted(O.some(own)), changedBefore: O.some(9) })
+    deepStrictEqual([beside(4), beside(5)], [[[older, now]], []])
   })
 })
 

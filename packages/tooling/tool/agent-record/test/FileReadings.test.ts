@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
@@ -19,6 +20,7 @@ import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { MineOwner, OwnerList } from "@beep/agent-record-model/Owner"
@@ -42,6 +44,7 @@ const noted = Effect.fnUntraced(function* (
   return {
     opened,
     readings: {
+      madeBy: readings.madeBy,
       model: (at) => readings.model({ ...at, read: Effect.andThen(note(`model ${at.file}`), at.read) }),
       looked: (at) => readings.looked({ ...at, read: Effect.andThen(note(`looked ${at.file}`), at.read) }),
       read: (at) => readings.read({ ...at, read: Effect.andThen(note(`read ${at.file}`), at.read) })
@@ -68,7 +71,7 @@ const asks = Effect.fnUntraced(function* (at: {
 /** What does not depend on how it was read, without the class of a set. */
 const told = (read: ReadParts) => Struct.assign(read, { transcripts: A.fromIterable(read.transcripts) })
 
-layer(NodeServices.layer)("what was read of a transcript", (it) => {
+layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("what was read of a transcript", (it) => {
   it.effect(
     "is taken from an earlier run until the file changes, the rules change or it does not open",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
@@ -116,6 +119,27 @@ layer(NodeServices.layer)("what was read of a transcript", (it) => {
       yield* save
       const back = yield* asks({ folder, file })
       deepStrictEqual({ first, again, back }, { first: true, again: true, back: true })
+    })
+  )
+
+  it.effect(
+    "is kept as a long run goes on, also of a run that is cut short",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const root = yield* fs.makeTempDirectoryScoped()
+      const folder = path.join(root, "readings")
+      const files = A.map(["one", "two", "three"], (name) => path.join(root, `${name}.jsonl`))
+      yield* Effect.forEach(files, (file) => fs.writeFileString(file, "a\n"), { concurrency: 1 })
+      const { readings } = yield* keepReadings({ folder, madeBy: "these rules" })
+      yield* Effect.forEach(
+        files,
+        (file) => readings.model({ file, read: Effect.as(TestClock.adjust("3 minutes"), O.some(false)) }),
+        { concurrency: 1 }
+      )
+      // The third one was read after the last time that the run kept something.
+      const asked = yield* Effect.forEach(files, (file) => asks({ folder, file }), { concurrency: 1 })
+      deepStrictEqual(asked, [false, true, true])
     })
   )
 
@@ -169,7 +193,7 @@ layer(NodeServices.layer)("what was read of a transcript", (it) => {
         list,
         models: privateModels,
         home: root,
-        readings: readAnew
+        readings: Struct.assign(readAnew, { madeBy: O.some("these rules") })
       })
       const first = yield* run()
       const second = yield* run()
@@ -245,7 +269,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("what transcripts 
 
       const code = path.join(top, "packages/reads")
       const list = OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: [top] }] })
-      const read = (one: OwnerList) => readBy({ code, home: top, list: one, models: privateModels })
+      const read = (one: OwnerList) => readBy({ code, home: top, list: one, links: [], models: privateModels })
       const first = yield* read(list)
       yield* commit({ file: "packages/apart/src/one.ts", text: "3" })
       const same = yield* read(list)

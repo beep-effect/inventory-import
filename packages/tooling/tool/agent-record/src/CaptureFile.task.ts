@@ -12,12 +12,15 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Stream from "effect/Stream"
+import * as Digest from "effect/crypto/Digest"
 
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
+import { Sha256 } from "@beep/agent-record-model/Common"
 import { ByteRange, Cursor } from "@beep/agent-record-model/Evidence"
 import { Chunk } from "@beep/agent-record-model/SourceReader"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { FileProof } from "./FileReadings.schema.ts"
 import { lastNewline } from "./LineEnds.rules.ts"
 
 const window = 16 * 1024 * 1024
@@ -84,20 +87,44 @@ export const readLines = Effect.fn("CaptureFile.readLines")(function* (at: {
   )
 })
 
-/** How much of a transcript's end tells it from another one. Its last line's own id and time stand in that. */
-const endLength = 1024
-
 /**
- * The last bytes of a file as large as it was at some time, or nothing where it held none.
+ * What proves that a file still begins with all that it held at some time.
+ *
+ * **Details**
+ *
+ * The file is hashed in windows, and the hashes together once more, because one can be larger than fits in memory. The
+ * size decides where the windows end, so a file that was only added to since gives the same hash.
  *
  * @category programs
  */
-export const readEnd = Effect.fn("CaptureFile.readEnd")(function* (at: {
+export const proofOf = Effect.fn("CaptureFile.proofOf")(function* (at: {
   readonly file: string
-  readonly size: number
-}): Effect.fn.Return<O.Option<Uint8Array>, SourceUnreadable, FileSystem.FileSystem> {
-  const from = Math.max(0, at.size - endLength)
-  return yield* readRange({ file: at.file, from, to: at.size })
+  /** How many of its first bytes count, and all that it holds now where nothing is given. */
+  readonly size?: number
+}): Effect.fn.Return<FileProof, SourceUnreadable, FileSystem.FileSystem | Digest.Digest> {
+  const fs = yield* FileSystem.FileSystem
+  const digest = yield* Digest.Digest
+  const { file } = at
+  const unreadable = SourceUnreadable.fromError(file)
+  const size = yield* O.match(O.fromUndefinedOr(at.size), {
+    onNone: () =>
+      fs
+        .stat(file)
+        .pipe(Effect.mapBoth({ onFailure: unreadable, onSuccess: (info) => Number(ByteSize.toBigInt(info.size)) })),
+    onSome: Effect.succeed
+  })
+  const hashOf = (bytes: Uint8Array) => digest.digestHex(Digest.sha256, bytes).pipe(Effect.mapError(unreadable))
+  const hashes = yield* Effect.forEach(
+    A.makeBy(Math.max(1, Math.ceil(size / window)), (nth) => nth * window),
+    (from) =>
+      readRange({ file, from, to: Math.min(size, from + window) }).pipe(
+        Effect.map(O.getOrElse(() => new Uint8Array())),
+        Effect.flatMap(hashOf)
+      ),
+    { concurrency: 1 }
+  )
+  const hash = yield* hashOf(new TextEncoder().encode(A.join(hashes, "\n")))
+  return FileProof.make({ size, hash: Sha256.make(hash) })
 })
 
 /**

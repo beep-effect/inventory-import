@@ -1,5 +1,5 @@
 {
-  "base": "184553ae6a7928696bd7ac0be86a698625a46bfc",
+  "base": "51f08f79281b08e9b827561a6dc691fcc3dfaa14",
   "exports": {
     "NamespaceDeclaration:Type:@beep/agent-record-model/AgentRecord.CandidateStoreFailed.Encoded": "737668f5575ede847a395c35cf3e09f750e6e5e62b6f16636423da9f6cbfe3f5:48873e118cb992de5596083c33622a9b96eda5d88b25eac94e12b71672324b47",
     "NamespaceDeclaration:Type:@beep/agent-record-model/AgentRecord.EvidenceMissing.Encoded": "41a40604e2c35c0b4d100b64047189e7d1702cfcf1b9eb4088fe82d7346b2cba:7eba130ef7106cac1488db866a013fb99e16c762a52116a9c08a5d263120600a",
@@ -132,7 +132,7 @@
     "NamespaceDeclaration:Type:@beep/agent-record-model/ReplayCandidate.Reworked.Encoded": "dc4ff336ebc380f4d787a47df81803c50a69149bbfc0172dbb8629dd8e85a59c:d2aea992df3cc4da852132572b3ba00f099c6c17cfc70f9d623e4107f5675462",
     "NamespaceDeclaration:Type:@beep/agent-record-model/ReplayCandidate.Uncut.Encoded": "ea344883fbfc79bc771a9cd776e57a23c0cd4438416ac0f2a957972d0dea21cc:af64d8d10c6d08b5bb014cefe8d9881dce2d0e32f5da2ff8c0cd0b87e083a20f",
     "NamespaceDeclaration:Type:@beep/agent-record-model/ReplayCandidate.UncutReason.Encoded": "f45eecc3b95435018b738adc23e19c90d9a357b0bec2af03a81cef03106e87c3:3a175e67a44ba14842d2bff340d66a8fd1fd46401ce3f40a8c82a791e2172a81",
-    "NamespaceDeclaration:Type:@beep/agent-record-model/SourceReader.Chunk.Encoded": "9b9a6b08483b5b104ac2020454a5bfea1f6415c9e0d491c8054da9e8cb45b730:1c396ef92a5bcca358bf65609b6613eff925007cd49f4e353d10f052acef2be8",
+    "NamespaceDeclaration:Type:@beep/agent-record-model/SourceReader.Chunk.Encoded": "fac8ba8226d9b9fba1e67a436630f75924ae46371a1cdee5005a7f400ccf5eac:81162f7704b243a462ac9514bcafdaa4a84feb8053626098686da9149525f094",
     "NamespaceDeclaration:Type:@beep/agent-record-model/SourceReader.ReadRequest.Encoded": "9e7c5c841e4c5e04b4150f1d55997200400929f3ffb51421042ff54e8fe9b4b9:cc7670b591fd9363db85bff4d1a6b5a3a680d49b3ce199df060f8324abbafd51",
     "NamespaceDeclaration:Type:@beep/agent-record-model/SourceReader.SourceFiles.Encoded": "4ed8a9d53b99e4ed88281474ed9be9dfa6d6b592bc4ba7f7ce3e3833651b1858:a1d770052200ee895a93a824624a921b3eedf1b7912ec477138e43361db5622b",
     "NamespaceDeclaration:Type:@beep/agent-record-model/TableReader.TableRequest.Encoded": "9076bd1c446564b2fec8eea9e83c0952ebdcf375ab537eb94abf056999d94a0b:1abc20dda7892ebb3a78e161a28f3c8d362061f7943d77bc89ec056660ec080d",
@@ -331,7 +331,7 @@
     "RootDeclaration:Value:@beep/agent-record-model/ReplayCandidate.erasedSessionMark": "06dbf79b9351d71d063453dbc290882d2dfce95f96b7c9ace93ffbe9d3b796f1:8b7b817de10917ff5754e1390725c4303d6474bc54b7167fab64291aa19d7ec4",
     "RootDeclaration:Value:@beep/agent-record-model/ReplayCandidate.loopPrefix": "a83f02a5c17e14ccbbb96e9996ffcec2172ca67bfa5dcd4366cece2f85d408d4:df5a43296340927a428c9a5515d988e022f3fed31696431b76784b13239423d8",
     "RootDeclaration:Value:@beep/agent-record-model/ReplayCandidate.sessionName": "e7aefecb577cf7cdf65aa034b7ad33895698ced54e04f7169941eb3f7545ea0e:04db3cf6e8a44b507d7b2d1370f8de5750f7dcd467122d6800cb823856f6f8fa",
-    "RootDeclaration:Value:@beep/agent-record-model/SourceReader.Chunk": "02d15f80a15d0e8b015caee5ec93de5897f8684b524544819e622aa73ea6cc1d:895449bd1504309bc0f43d31b1e7429fb544dbe3d2fbc8c654167d63903c5be9",
+    "RootDeclaration:Value:@beep/agent-record-model/SourceReader.Chunk": "11dd8ba7b192f69b4f78ab876617103e36d3eb764727b88a295a759829b73f22:9896ccbc31092bdc99d9052b2bc042d37340b04d129d4d301eb26fd971a8ce84",
     "RootDeclaration:Value:@beep/agent-record-model/SourceReader.ReadRequest": "91817318583630bd5164548bfaea950825f1965e8a218efd3efec16fea14c38b:f2c2db915e41f4ef731420f3a686de474ab88fc7dd9f923de545e540b9982a3e",
     "RootDeclaration:Value:@beep/agent-record-model/SourceReader.SourceFiles": "0efbee7b104d8363c3fd56901aa940e8a734f388e7e7d7446a809e1331c84e7e:a8ba10f6fc229ff2fa468a3d7068bf977ecb4e792fea4593701d4763e9b96028",
     "RootDeclaration:Value:@beep/agent-record-model/SourceReader.SourceReader": "201523dbba9007c19afdc61e518a465f59a72cf85f726f6d816d83858548b88a:718847a52c2777fd5f277dfb9297de52f5f2557895d9ce62dac5f71febacb940",

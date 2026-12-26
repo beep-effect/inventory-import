@@ -24,6 +24,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
+import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
@@ -201,7 +202,7 @@ export const ownersCommand = Command.make(
   Effect.fnUntraced(function* (args): Effect.fn.Return<
     void,
     Config.ConfigError | ViewStopped | PrivateModelsUnreadable | SourceUnreadable,
-    FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+    FileSystem.FileSystem | Path.Path | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
   > {
     const path = yield* Path.Path
     const home = yield* Config.String("HOME")
@@ -209,7 +210,9 @@ export const ownersCommand = Command.make(
     const list = yield* readOwners(file)
     const models = yield* readPrivateModels(file)
     const data = O.getOrElse(args.data, () => path.join(home, ".local", "share", "agent-record"))
-    const learnt = yield* readLearnt(data).pipe(Effect.map(O.getOrElse(() => Learnt.nothing)))
+    const learnt = yield* readLearnt(data).pipe(
+      Effect.map(O.match({ onNone: () => Learnt.nothing, onSome: (kept) => kept.learnt }))
+    )
     const {
       goneFolders,
       parts,

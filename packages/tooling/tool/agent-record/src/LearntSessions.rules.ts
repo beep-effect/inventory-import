@@ -33,6 +33,8 @@ export interface SessionNow {
   readonly files: LearntSession["files"]
   /** Whether every file of it could be read. */
   readonly isRead: boolean
+  /** What all its files show together. */
+  readonly shown: Shown
 }
 
 /**
@@ -42,8 +44,10 @@ export interface SessionNow {
  */
 export interface Recalled {
   readonly learnt: O.Option<LearntSession>
-  /** Whether all its files are there and no smaller, or nothing was learnt of it. */
+  /** Whether all its files are there and still show what they did, or nothing was learnt of it. */
   readonly isWhole: boolean
+  /** Whether its files are all as large as before, and yet one shows no longer what it did. */
+  readonly isReplaced: boolean
   readonly sameThreadAs: ReadonlyArray<string>
   readonly goesOnIn: ReadonlyArray<string>
   readonly startedBy: ReadonlyArray<string>
@@ -56,11 +60,45 @@ export interface Recalled {
  */
 export interface Recall {
   readonly of: (session: string) => Recalled
-  /** Whether a session lost a file since it was learnt, or all of them. */
+  /** Whether a session lost a file or a sign since it was learnt, or all its files. */
   readonly isLost: (session: string) => boolean
   /** The sessions without any file now. */
   readonly gone: ReadonlyArray<LearntSession>
 }
+
+/** The doubts that a session's files and its links raise. A look at the list and at the folders raises the others again. */
+const isLasting = (doubt: Doubt): boolean => doubt === Doubt.Enum.HalfMissing || doubt === Doubt.Enum.StarterUnknown
+
+/** The doubts that say nothing about a line that is gone. That a file could not be read is over once it can be. */
+const isJudgedAnew = (doubt: Doubt): boolean => isLasting(doubt) || doubt === Doubt.Enum.PartUnread
+
+/**
+ * Whether the files of a session still show every place, server and doubt that they once did.
+ *
+ * **Details**
+ *
+ * The harness only adds lines to a transcript, so one that is as large as before and shows less is another file. Which
+ * names of clients count, and how a line is read, are the list's and the code's to say. The doubts and the unread lines
+ * are compared only while both are the same as then.
+ */
+const stillShows =
+  ({ now, isSameJudge }: { readonly now: Shown; readonly isSameJudge: boolean }) =>
+  (before: Shown): boolean => {
+    const isAmong = (texts: ReadonlyArray<string>) => {
+      const all = HashSet.fromIterable(texts)
+      return (text: string): boolean => HashSet.has(all, text)
+    }
+    const foldersOf = ({ ran }: Shown) => A.map(ran, ({ folder }) => folder)
+    return (
+      A.every(foldersOf(before), isAmong(foldersOf(now))) &&
+      A.every(before.opened, isAmong(now.opened)) &&
+      A.every(before.named, isAmong(now.named)) &&
+      A.every(before.servers, isAmong(now.servers)) &&
+      (!isSameJudge ||
+        (before.unread <= now.unread &&
+          A.every(before.doubts, (doubt) => isJudgedAnew(doubt) || A.contains(now.doubts, doubt))))
+    )
+  }
 
 /**
  * Set what was learnt against what stands on this machine now.
@@ -75,16 +113,23 @@ export interface Recall {
 export const recallAmong = (input: {
   readonly learnt: ReadonlyArray<LearntSession>
   readonly now: ReadonlyArray<SessionNow>
+  /** Whether the list of owners and the code are the ones that it was learnt with. */
+  readonly isSameJudge: boolean
 }): Recall => {
   const now = HashMap.fromIterable(A.map(input.now, (one) => [one.session, one] as const))
   const learnt = HashMap.fromIterable(A.map(input.learnt, (one) => [one.session, one] as const))
-  const isWhole = (one: LearntSession): boolean =>
+  const isThere = (one: LearntSession): boolean =>
     HashMap.get(now, one.session).pipe(O.exists(({ files, isRead }) => isRead && LearntSession.isWhole(files)(one)))
-  const lost = HashSet.fromIterable(
-    A.map(
-      A.filter(input.learnt, (one) => !isWhole(one)),
-      ({ session }) => session
+  const stillShowsAll = ({ session, shown }: LearntSession): boolean =>
+    HashMap.get(now, session).pipe(
+      O.exists((one) => stillShows({ now: one.shown, isSameJudge: input.isSameJudge })(shown))
     )
+  const sessionsWhere = (isMeant: (one: LearntSession) => boolean) =>
+    HashSet.fromIterable(A.map(A.filter(input.learnt, isMeant), ({ session }) => session))
+  const replaced = sessionsWhere((one) => isThere(one) && !stillShowsAll(one))
+  const lost = HashSet.union(
+    replaced,
+    sessionsWhere((one) => !isThere(one))
   )
   const isLost = (session: string): boolean => HashSet.has(lost, session)
   return {
@@ -101,6 +146,7 @@ export const recallAmong = (input: {
       return {
         learnt: known,
         isWhole: !isLost(session),
+        isReplaced: HashSet.has(replaced, session),
         sameThreadAs: linksOf((shown) => shown.sameThreadAs),
         goesOnIn: linksOf((shown) => shown.goesOnIn),
         startedBy: linksOf((shown) => shown.startedBy)
@@ -161,16 +207,13 @@ export const matchWith = (input: {
   return O.orElse(recalled, () => found)
 }
 
-/** The doubts that a session's files and its links raise. A look at the list and at the folders raises the others again. */
-const isLasting = (doubt: Doubt): boolean => doubt === Doubt.Enum.HalfMissing || doubt === Doubt.Enum.StarterUnknown
-
 /**
  * What is to be kept of a session that was read, for when its files are gone.
  *
  * **Details**
  *
  * It keeps places, names and numbers, and no words. Of the files that a tool was given, those that said nothing about an
- * owner are left out.
+ * owner are left out, and only the repository is kept of those in one with a remote. A client can be listed for it later.
  *
  * @category converting
  */
@@ -213,10 +256,14 @@ export const learntNow = (input: {
       told: [],
       unread: all.unread
     }),
+    openedIn: A.dedupe(A.flatMap(all.opened, (at) => look(at).repositories)),
     matched: O.map(match, ({ starter, others }) => LearntStarter.make({ starter, others }))
   })
   return recalled.learnt.pipe(
     O.filter(() => !recalled.isWhole),
-    O.match({ onNone: () => one, onSome: (before) => LearntSession.withLost(before)(one) })
+    O.match({
+      onNone: () => one,
+      onSome: (before) => LearntSession.withLost({ before, isReplaced: recalled.isReplaced })(one)
+    })
   )
 }

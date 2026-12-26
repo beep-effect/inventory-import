@@ -13,6 +13,7 @@ import type * as PlatformError from "effect/PlatformError"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -127,26 +128,42 @@ export type Where = Omit<Parameters<typeof nextRun>[0], "enrollment" | "mine"> &
 
 export const plannedAt = ({ mine = ["/work"], ...where }: Where) => nextRun({ ...where, enrollment, mine })
 
-/** Capture what a run planned and note it. Gives each file kept something of, with how far it was read. */
-export const taking = Effect.fnUntraced(function* (at: {
+/** What a capture kept something of, each file with how far it was read, and what it could not read. */
+interface Taken {
+  readonly files: ReadonlyArray<readonly [file: string, to: number]>
+  readonly unread: ReadonlyArray<string>
+}
+
+/** Capture what a run planned and note it. */
+const takingAll = Effect.fnUntraced(function* (at: {
   readonly own: OwnCapture
   readonly data: string
-}): Effect.fn.Return<ReadonlyArray<readonly [file: string, to: number]>, PlannedFails, PlannedNeeds> {
+}): Effect.fn.Return<Taken, PlannedFails, PlannedNeeds> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const { run } = yield* capture({ enrollment, data: at.data }).pipe(
+  const { run, unread } = yield* capture({ enrollment, data: at.data }).pipe(
     Effect.provideService(SourceReader, at.own.reader),
     Effect.provideService(Redactor, makeRedactor({ machineSecrets: [] }))
   )
   yield* at.own.note
   const file = path.join(run, "manifest.json")
   const isThere = yield* fs.exists(file)
-  if (!isThere) return []
+  if (!isThere) return { files: [], unread }
   const manifest = yield* Effect.flatMap(fs.readFileString(file), Manifest.FromJson.decodeEffect)
-  return A.map(manifest.segments, ({ file: from, cursor }) => [from, Cursor.guards.Bytes(cursor) ? cursor.to : 0])
+  const files = A.map(
+    manifest.segments,
+    ({ file: from, cursor }) => [from, Cursor.guards.Bytes(cursor) ? cursor.to : 0] as const
+  )
+  return { files, unread }
 })
 
+/** Capture what a run planned and note it. Gives each file kept something of, with how far it was read. */
+export const taking = (at: { readonly own: OwnCapture; readonly data: string }) =>
+  Effect.map(takingAll(at), ({ files }) => files)
+
 export const runAt = (where: Where) =>
-  Effect.flatMap(plannedAt(where), (own) => Effect.map(taking({ own, data: where.data }), (files) => ({ own, files })))
+  Effect.flatMap(plannedAt(where), (own) =>
+    Effect.map(takingAll({ own, data: where.data }), (all) => Struct.assign(all, { own }))
+  )
 
 export const taken = ({ plan }: OwnCapture): ReadonlyArray<string> => A.map(plan.sessions, ({ session }) => session)

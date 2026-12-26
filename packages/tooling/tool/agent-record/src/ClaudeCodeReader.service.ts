@@ -14,10 +14,9 @@
  */
 
 import * as A from "effect/Array"
-import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { pipe } from "effect/Function"
+import { flow, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Num from "effect/Number"
@@ -41,7 +40,7 @@ import {
 import type { ReadRequest, SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles, SourceReader } from "@beep/agent-record-model/SourceReader"
 
-import { bytesCaptured, readLines, readRange } from "./CaptureFile.task.ts"
+import { bytesCaptured, proofOf, readLines, readRange } from "./CaptureFile.task.ts"
 import type { ChosenFile } from "./CapturePlan.rules.ts"
 import { isTranscript } from "./CapturePlan.rules.ts"
 import type { CapturePlan } from "./CapturePlan.task.ts"
@@ -101,6 +100,8 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
   const digest = yield* Digest.Digest
   const sessionsJudged = yield* makePrivateSessions({ ...reading, projects: plan.places })
   const held = yield* Ref.make(HashSet.empty<string>())
+  /** The size and the time of change that each transcript had when it was found to begin with all that was judged. */
+  const proven = yield* Ref.make(HashMap.empty<string, string>())
   const holdBack = (session: string) => Ref.update(held, HashSet.add(session))
   const planned = HashMap.fromIterable(
     A.flatMap(plan.sources, ({ root, files }) => A.map(files, (one) => [path.join(root, one.file), one] as const))
@@ -207,8 +208,8 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
   }
 
   /**
-   * Stops at a transcript that was not only added to: since the last capture of it or of another copy, or since it was
-   * judged. The offset of that capture says nothing about it then, and nobody judged its text.
+   * Stops at a transcript that was not only added to since the last capture of it or of another copy. The offset of that
+   * capture says nothing about it then.
    */
   const onlyAddedTo = Effect.fn("ClaudeCodeReader.onlyAddedTo")(function* (given: {
     readonly planned: ChosenFile
@@ -239,18 +240,33 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
       ),
       O.getOrElse(() => Effect.succeed(true))
     )
-    const isJudged = yield* O.match(O.fromUndefinedOr(before.end), {
-      onNone: () => Effect.succeed(true),
-      onSome: (end) =>
-        read({ from: before.size - end.length, to: before.size }).pipe(
-          Effect.map(O.exists((now) => Bytes.Equivalence(now, end)))
-        )
-    })
-    if (isCaptured && isJudged) return
+    if (isCaptured) return
+    // It stays so at every run, until somebody looks at it.
     return yield* SourceUnreadable.make({
       file,
-      reason: `it was not only appended to since it was ${isCaptured ? "judged" : "captured"}`
+      reason: "lines captured before were changed, so nothing more of this session is kept"
     })
+  })
+
+  /**
+   * Stops at a transcript that does not begin with all that was judged. It is for after some of it was read, so what was
+   * read stood there with what was judged. Of a file that did not change since it was proven, nothing is read again.
+   */
+  const asJudged = Effect.fn("ClaudeCodeReader.asJudged")(function* (
+    before: ChosenFile
+  ): Effect.fn.Return<void, SourceUnreadable> {
+    const file = path.join(before.root, before.file)
+    if (before.proof === undefined) return
+    const { size, mtime } = yield* fs.stat(file).pipe(Effect.mapError(SourceUnreadable.fromError(file)))
+    const now = `${size}\n${O.match(mtime, { onNone: () => "", onSome: (at) => `${at.getTime()}` })}`
+    const isKnown = yield* Ref.get(proven).pipe(Effect.map(flow(HashMap.get(file), O.contains(now))))
+    if (O.isSome(mtime) && isKnown) return
+    const { hash } = yield* proofOf({ file, size: before.proof.size }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Digest.Digest, digest)
+    )
+    if (hash === before.proof.hash) return yield* Ref.update(proven, HashMap.set(file, now))
+    return yield* SourceUnreadable.make({ file, reason: "it was not only appended to since it was judged" })
   })
 
   /** The whole lines that a transcript held when it was planned, past an offset, or none when none can be kept. */
@@ -264,6 +280,7 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
     const from = bytesCaptured(request.after)
     yield* onlyAddedTo({ planned: before, from })
     const chunk = yield* readLines({ file, from }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
+    yield* asJudged(before)
     // The session can have gone on since its files were judged.
     const ordinary = chunk.pipe(
       O.flatMap(wholeLinesWithin(size - from)),
@@ -287,7 +304,7 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
       .readFile(file)
       .pipe(Effect.zip(fs.stat(file)), Effect.mapError(SourceUnreadable.fromError(file)))
     const isSame = bytes.length === before.size && O.exists(mtime, (at) => at.getTime() === before.changedAt)
-    const chunk = Chunk.make({ cursor: WholeFile.make({}), bytes, isLast: true })
+    const chunk = Chunk.make({ cursor: WholeFile.make({}), bytes, isLast: true, changedAt: O.some(before.changedAt) })
     return yield* stillOrdinary({ planned: before, chunk: isSame ? O.some(chunk) : O.none() })
   })
 

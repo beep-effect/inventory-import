@@ -9,8 +9,10 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { Sha256 } from "@beep/agent-record-model/Common"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Beginning } from "./ClaudeLine.schema.ts"
@@ -73,6 +75,32 @@ export declare namespace Looked {
 }
 
 /**
+ * How much of a file was read, and the hash of that
+ *
+ * @see {@link FileProof.Encoded} for the `size` and `hash` fields
+ * @category models
+ */
+export class FileProof extends S.Opaque<FileProof, { readonly brand: unique symbol }>()(
+  S.Struct({
+    size: S.Natural.pipe(S.annotateKey({ description: "How many of its first bytes count" })),
+    hash: Sha256.pipe(S.annotateKey({ description: "The hash of the hashes of its windows" }))
+  }).pipe($I.annotate("FileProof", { description: "How much of a file was read, and the hash of that" }))
+) {}
+
+export declare namespace FileProof {
+  /**
+   * How much of a file was read and the hash of that, as plain data.
+   *
+   * @see {@link FileProof} for the schema that checks the `size` and `hash` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly size: number
+    readonly hash: string
+  }
+}
+
+/**
  * What the reading of a file gave. Only a session's own transcript has a beginning that counts
  *
  * @see {@link FileRead.Encoded} for fields such as `shown` and `beginning`
@@ -89,6 +117,10 @@ export class FileRead extends S.Opaque<FileRead, { readonly brand: unique symbol
       S.annotateKey({
         description: "Whether a line names a private model. Then nothing else that the file holds is looked into"
       })
+    ),
+    proof: S.OptionFromOptionalKey(FileProof).pipe(
+      S.withConstructorDefault(Effect.succeedNone),
+      S.annotateKey({ description: "What it held when it was read. Nothing is kept of a file with a private model" })
     )
   }).pipe(
     $I.annotate("FileRead", {
@@ -108,6 +140,7 @@ export declare namespace FileRead {
     readonly shown: Shown.Encoded
     readonly beginning: Beginning.Encoded | null
     readonly isPrivate: boolean
+    readonly proof?: FileProof.Encoded
   }
 }
 

@@ -18,6 +18,7 @@ import { RepositoryName } from "@beep/agent-record-model/Common"
 import { bytesCaptured } from "./CaptureFile.task.ts"
 import type { CaptureLedger, LedgerEntry } from "./CaptureLedger.schema.ts"
 import type { SessionSeen } from "./ClaudeThreads.task.ts"
+import type { FileProof } from "./FileReadings.schema.ts"
 import { EnrolledRepository } from "./LocalEnrollment.schema.ts"
 import { remoteName } from "./ThreadSigns.rules.ts"
 
@@ -70,8 +71,8 @@ export interface StandingFile {
   readonly size: number
   /** When it last changed, in milliseconds. */
   readonly changedAt: number
-  /** The end of a transcript as it was judged, which tells one that was added to from one that was replaced. */
-  readonly end?: Uint8Array
+  /** All of a transcript that was judged, by its hash: it tells one that was added to from one that was replaced. */
+  readonly proof?: FileProof
 }
 
 /**
@@ -120,8 +121,9 @@ export const lastOfAnyCopy = ({
  * away where it was read first goes on from there in its copy.
  *
  * Nothing is taken of a transcript's copy that ends before the last capture did. The same holds for a copy of any other
- * file that is older than the last capture of its session, because that one may have taken a later version. A file that
- * stands where it was captured from is always taken, and the capture itself finds out whether it changed.
+ * file that is no newer than the version captured last. A ledger from before that time was noted does not say when that
+ * version changed; the last change of the whole session, as it was captured, stands for it. A file that stands where it
+ * was captured from is always taken, and the capture itself finds out whether it changed.
  *
  * @see {@link lastOfAnyCopy} for what was captured before
  * @category getters
@@ -130,7 +132,7 @@ export const oneCopyOfEach = (input: {
   /** In the order of the places. */
   readonly files: ReadonlyArray<StandingFile>
   readonly captured: (file: Pick<StandingFile, "root" | "file">) => O.Option<LedgerEntry>
-  /** When the session had last changed as it was captured before, in milliseconds. */
+  /** When the session had last changed as it was captured before, in milliseconds. For a file whose own time is not noted. */
   readonly changedBefore: O.Option<number>
 }): ReadonlyArray<ChosenFile> => {
   const isBehind =
@@ -139,7 +141,10 @@ export const oneCopyOfEach = (input: {
       last.root !== one.root &&
       (isTranscript(one.file)
         ? reached(last) > one.size
-        : O.exists(input.changedBefore, (before) => one.changedAt <= before))
+        : last.changedAt.pipe(
+            O.orElse(() => input.changedBefore),
+            O.exists((before) => one.changedAt <= before)
+          ))
   return pipe(
     A.groupBy(input.files, nameOf),
     R.values,

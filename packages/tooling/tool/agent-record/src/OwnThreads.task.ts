@@ -11,6 +11,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
+import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
@@ -80,7 +81,7 @@ export const machineThreads = Effect.fn("agents.machineThreads")(function* (inpu
 }): Effect.fn.Return<
   MachineThreads,
   Config.ConfigError | SourceUnreadable | ViewStopped,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
+  FileSystem.FileSystem | Path.Path | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
 > {
   const { home, list, chosen, ...reading } = input
   const isChosen = A.isReadonlyArrayNonEmpty(chosen)

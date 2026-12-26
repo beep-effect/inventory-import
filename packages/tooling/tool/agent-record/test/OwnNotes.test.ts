@@ -14,6 +14,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as Path from "effect/Path"
+import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
 import { CapturedSessions } from "../src/CapturedSessions.schema.ts"
@@ -106,6 +107,28 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the notes of a ru
       )
       const { sessions, heldBack } = yield* notesIn(where.data)
       deepStrictEqual([sessions, heldBack], [["s3"], ["s1", "s2", "s4"]])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "hold back a session with a line that was written anew after it was judged, though its length and its end are the same",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
+      const fs = yield* FileSystem.FileSystem
+      const where = yield* machine()
+      const file = yield* plant({ ...where, session: "s1", turns: 40 })
+      yield* plant({ ...where, session: "s2", turns: 40 })
+      const own = yield* plannedAt(where)
+      const text = yield* fs.readFileString(file)
+      const other = Str.replace("Go on 0.", "Go up 0.")(text)
+      yield* fs.writeFileString(file, other)
+      deepStrictEqual([other === text, other.length === text.length, text.length > 4096], [false, true, true])
+      const files = yield* taking({ own, data: where.data })
+      deepStrictEqual(
+        A.map(files, ([name]) => name),
+        ["s2.jsonl"]
+      )
+      const { sessions, heldBack } = yield* notesIn(where.data)
+      deepStrictEqual([sessions, heldBack], [["s2"], ["s1"]])
     }, Effect.scoped)
   )
 
