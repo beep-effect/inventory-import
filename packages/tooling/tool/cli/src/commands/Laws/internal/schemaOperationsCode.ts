@@ -5,10 +5,12 @@
  */
 
 import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { ts } from "ts-morph"
@@ -52,6 +54,50 @@ interface ScanInput {
   readonly files: ReadonlyArray<string>
   readonly excluded: HashSet.HashSet<string>
   readonly templates?: ReadonlyArray<{ readonly file: string; readonly source: string }>
+  /** When one program ends and the next begins; {@link programLimits} where absent. */
+  readonly limits?: ProgramLimits
+}
+
+/**
+ * How much one TypeScript program of the scan reads before the scan lets it go and starts the next.
+ *
+ * @category models
+ */
+export interface ProgramLimits {
+  /** The most files one program checks. */
+  readonly files: number
+  /** The types its checker may hold before another file is read. The file that passes it is still read whole. */
+  readonly types: number
+}
+
+/**
+ * The limits the law runs with.
+ *
+ * **Details**
+ *
+ * A checker keeps every type it resolved until it is released. Files differ greatly in how many types they make, so the
+ * count of files alone does not bound the memory.
+ *
+ * @category constants
+ */
+export const programLimits: ProgramLimits = { files: 800, types: 250_000 }
+
+/** A file that can change what a name means in a file that never imports it: an ambient declaration or a script. */
+const reachesEveryFile = ({ file, source }: { readonly file: string; readonly source: string }): boolean =>
+  /\.d\.[cm]?ts$/.test(file) ||
+  /\bdeclare\s+(?:global|module)\b/.test(source) ||
+  !/^\s*(?:import|export)\b/m.test(source)
+
+/**
+ * Free the released programs now.
+ *
+ * Bun collects late while memory is free, so the programs of a scan would pile up although nothing refers to them.
+ * Node.js needs no help here and has no such call.
+ */
+const collectReleased = (): void => {
+  const runtime: unknown = globalThis
+  if (!P.hasProperty(runtime, "Bun") || !P.hasProperty(runtime.Bun, "gc")) return
+  if (P.isFunction(runtime.Bun.gc)) runtime.Bun.gc(true)
 }
 
 /**
@@ -226,6 +272,21 @@ const possibleOperand = (node: ts.CallExpression): boolean => {
 }
 
 /**
+ * On a call's result only a member that bears a factory's own name is looked up. Asking for any other member, such as
+ * `pipe` or `toBe`, would infer the whole chain before it: most of the types the scan would make. An operation renamed
+ * by a module that a call returns is therefore not seen.
+ */
+const possibleFactory = (callee: ts.Expression): boolean => {
+  const member = memberAccess(callee)
+  return (
+    P.isUndefined(member) ||
+    !ts.isCallExpression(unwrapped(member.object)) ||
+    operations.test(member.key) ||
+    member.key === "fromJsonString"
+  )
+}
+
+/**
  * The property a destructured name reads: `x` in `{ x }` and in `{ x: y }`, or none for a computed name.
  *
  * @category getters
@@ -305,9 +366,13 @@ const reader = ({
       : node
   }
 
+  /** Undeclared, or declared by a package: type packages such as Node.js's declare the browser's globals as well. */
   const browserGlobal = (node: ts.Expression): boolean => {
-    const declarationFile = pathOf(checker.getSymbolAtLocation(node))
-    return Str.isEmpty(declarationFile) || /\/lib\.dom\.d\.ts$/.test(declarationFile)
+    const declarations = checker.getSymbolAtLocation(node)?.declarations ?? []
+    return (
+      A.isReadonlyArrayEmpty(declarations) ||
+      A.some(declarations, (declaration) => Str.includes("/node_modules/")(declaration.getSourceFile().fileName))
+    )
   }
 
   /** Recognize the browser constructor by its binding, including a qualified reference. */
@@ -851,7 +916,7 @@ const reader = ({
     }
     const atCall = (node: ts.CallExpression): void => {
       checkFormRead(node)
-      if (!possibleOperand(node)) return
+      if (!possibleOperand(node) || !possibleFactory(node.expression)) return
       const factory = factoryOf(node.expression)
       if (P.isUndefined(factory)) return
       const [operand] = node.arguments
@@ -922,37 +987,65 @@ export const scanSchemaOperations = (input: ScanInput): ReadonlyArray<SchemaOper
   host.fileExists = (file) => R.has(virtual, file) || exists(file)
   host.directoryExists = (name) =>
     folder?.(name) === true || A.some(templates, ({ file }) => Str.startsWith(`${name}/`)(`${root}/${file}`))
+  let parsed = HashMap.empty<string, ts.SourceFile>()
   host.getSourceFile = (file, languageVersion, onError, shouldCreateNewSourceFile) => {
+    const known = HashMap.get(parsed, file)
+    if (O.isSome(known)) return known.value
     const template = R.get(virtual, file)
     return O.isNone(template)
       ? get(file, languageVersion, onError, shouldCreateNewSourceFile)
       : ts.createSourceFile(file, template.value, languageVersion, true)
   }
-  const candidates = A.filter([...files, ...A.map(templates, ({ file }) => file)], (file) => {
-    if (!readsSchemaOperations(file) || isVendoredUi(file) || HashSet.has(excluded, file)) return false
+  const candidates = A.filterMap([...files, ...A.map(templates, ({ file }) => file)], (file) => {
+    if (!readsSchemaOperations(file) || isVendoredUi(file) || HashSet.has(excluded, file)) return Result.failVoid
     const source = host.readFile(`${root}/${file}`)
     return P.isNotUndefined(source) && (names.test(source) || /\b(?:FormData|import)\b/.test(source))
+      ? Result.succeed({ file, everywhere: reachesEveryFile({ file, source }) })
+      : Result.failVoid
   })
-  if (A.isReadonlyArrayEmpty(candidates)) return []
-  const program = ts.createProgram(
-    A.map(candidates, (file) => `${root}/${file}`),
-    options,
-    host
-  )
-  const checker = program.getTypeChecker()
+  const everywhere = A.filter(candidates, (candidate) => candidate.everywhere)
   const owned = (file: string) => {
     if (!Str.startsWith(`${root}/`)(file)) return false
     const relative = Str.slice(root.length + 1)(file)
     return readsSchemaOperations(relative) && !isVendoredUi(relative) && !HashSet.has(excluded, relative)
   }
-  const assignments = reader({ checker, owned })
-  return A.flatMap(candidates, (file) => {
-    const source = program.getSourceFile(`${root}/${file}`)
-    if (P.isUndefined(source)) return []
-    return A.map(assignments(source, file), ({ node, message }) => ({
-      file,
-      line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
-      message
-    }))
-  })
+  const limits = O.getOrElse(O.fromUndefinedOr(input.limits), () => programLimits)
+  /** The issues of the files one program read, one entry a file, from the first that waits. */
+  const readTogether = (batch: ReadonlyArray<string>): ReadonlyArray<ReadonlyArray<SchemaOperationIssue>> => {
+    const program = ts.createProgram(
+      A.map(A.dedupe([...batch, ...A.map(everywhere, ({ file }) => file)]), (file) => `${root}/${file}`),
+      options,
+      host
+    )
+    const assignments = reader({ checker: program.getTypeChecker(), owned })
+    const issuesOf = (file: string): ReadonlyArray<SchemaOperationIssue> => {
+      const source = program.getSourceFile(`${root}/${file}`)
+      if (P.isUndefined(source)) return []
+      return A.map(assignments(source, file), ({ node, message }) => ({
+        file,
+        line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+        message
+      }))
+    }
+    const read = A.filterMap(batch, (file, index) =>
+      index > 0 && program.getTypeCount() >= limits.types ? Result.failVoid : Result.succeed(issuesOf(file))
+    )
+    // The next program takes over the parsed files alone, so this one's checker can be freed.
+    parsed = HashMap.fromIterable(A.map(program.getSourceFiles(), (source) => [source.fileName, source] as const))
+    return read
+  }
+  return A.flatten(
+    A.flatten(
+      A.unfold(
+        A.map(candidates, ({ file }) => file),
+        (waiting) => {
+          if (A.isReadonlyArrayEmpty(waiting)) return O.none()
+          const read = readTogether(A.take(waiting, limits.files))
+          const next = A.drop(waiting, read.length)
+          if (A.isReadonlyArrayNonEmpty(next)) collectReleased()
+          return O.some([read, next] as const)
+        }
+      )
+    )
+  )
 }

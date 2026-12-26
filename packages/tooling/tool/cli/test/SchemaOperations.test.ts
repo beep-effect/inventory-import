@@ -26,7 +26,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { hookCommand } from "../src/commands/Hook/Hook.command.ts"
 import { within } from "../src/commands/Hook/Hook.task.ts"
 import { schemaOperationsCommand } from "../src/commands/Laws/Laws.command.ts"
-import { scanSchemaOperations } from "../src/commands/Laws/internal/schemaOperationsCode.ts"
+import { programLimits, scanSchemaOperations } from "../src/commands/Laws/internal/schemaOperationsCode.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { HookIO } from "./support/hookIO.ts"
 import { json } from "./support/tree.ts"
@@ -73,6 +73,59 @@ it("refuses an operation reached through a renamed re-export", () => {
   expect(A.map(issues, (issue) => issue.message)).toEqual(["Use Wire.decodeEffect for this schema operation."])
 })
 
+it("refuses an operation of the schema module a call returned, and reads the calls inside a chain", () => {
+  const source = [
+    'import * as S from "effect/Schema"',
+    'import { Wire } from "./owner.ts"',
+    "const schemas = () => S",
+    "schemas().decodeEffect(Wire)",
+    "(schemas()).fromJsonString(S.Unknown)",
+    "S.Array(Wire).pipe(S.is).toString.call(S.decodeEffect(Wire))",
+    "S.Array(Wire).pipe(S.fromJsonString)"
+  ]
+  expect(A.map(scan(A.join(source, ";\n")), ({ line, message }) => [line, message])).toEqual([
+    [4, "Use Wire.decodeEffect for this schema operation."],
+    [5, "Use UnknownValue.FromJson for arbitrary JSON."],
+    [6, "Use Wire.decodeEffect for this schema operation."]
+  ])
+})
+
+it("finds the same operations wherever one program ends and the next begins", () => {
+  const input = {
+    root,
+    files: [],
+    excluded: HashSet.empty<string>(),
+    templates: [
+      {
+        file: `${virtual}/operation.ts`,
+        source: 'import { decodeEffect } from "ambient-schema"\nimport { Wire } from "./owner.ts"\ndecodeEffect(Wire)\n'
+      },
+      {
+        file: `${virtual}/renamed.ts`,
+        source: 'import { read } from "./reexport.ts"\nimport { Wire } from "./owner.ts"\nread(Wire)\n'
+      },
+      {
+        file: `${virtual}/preset.ts`,
+        source: 'import { Wire } from "./owner.ts"\nconst initial = Wire.initial\n'
+      },
+      { file: `${virtual}/reexport.ts`, source: 'export { decodeEffect as read } from "effect/Schema"\n' },
+      { file: `${virtual}/owner.ts`, source: owner },
+      {
+        file: `${virtual}/ambient.d.ts`,
+        source: 'declare module "ambient-schema" {\n  export { decodeEffect } from "effect/Schema"\n}\n'
+      }
+    ]
+  }
+  const together = scanSchemaOperations(input)
+  expect(A.map(together, ({ file, message }) => [file, message])).toEqual([
+    [`${virtual}/operation.ts`, "Use Wire.decodeEffect for this schema operation."],
+    [`${virtual}/renamed.ts`, "Use Wire.decodeEffect for this schema operation."],
+    [`${virtual}/preset.ts`, "Read Wire.initial directly from its schema."]
+  ])
+  expect(scanSchemaOperations({ ...input, limits: { files: 1, types: programLimits.types } })).toEqual(together)
+  expect(scanSchemaOperations({ ...input, limits: { files: programLimits.files, types: 1 } })).toEqual(together)
+})
+
 it("reports only reads of native form snapshots, including immutable aliases and dynamic keys", () => {
   const source = [
     "declare const form: HTMLFormElement, key: string",
@@ -91,6 +144,22 @@ it("reports only reads of native form snapshots, including immutable aliases and
     "new FormData(undefined).get('file')"
   ]
   expect(A.map(scan(A.join(source, "\n")), (issue) => issue.line)).toEqual([2, 5, 6, 13])
+})
+
+it("reports a form read although another file of the program brings a package that declares FormData too", () => {
+  const issues = scanSchemaOperations({
+    root,
+    files: [],
+    excluded: HashSet.empty(),
+    templates: [
+      { file: `${virtual}/server.ts`, source: '/// <reference types="node" />\nimport "node:fs"\n' },
+      {
+        file: `${virtual}/form.ts`,
+        source: 'import "effect/Schema"\ndeclare const form: HTMLFormElement\nnew FormData(form).get("name")\n'
+      }
+    ]
+  })
+  expect(A.map(issues, ({ file, line }) => [file, line])).toEqual([[`${virtual}/form.ts`, 3]])
 })
 
 it("keeps imported constructors and locally named window objects outside the DOM-form rule", () => {

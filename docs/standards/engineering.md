@@ -197,8 +197,9 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   ([times](../../goals/five-minute-jobs/history/2026-12-25-the-first-scheduled-nights.md#where-the-longest-jobs-time-goes)).
   A slow test file that grows makes its set longer, so deal the sets again (`SlowSets.data.ts`) when the census names one.
   The CLI runs at most four root laws at once on four cores. With ten scans together the runner had
-  just 1.1 GiB available at its lowest in run 51472294207. The TypeScript program for `schema-operations`
-  stays in memory for the whole scan, so `laws-operations` has a runner of its own, and where the first stage combines
+  just 1.1 GiB available at its lowest in run 51472294207. `schema-operations` reads the tree
+  with one TypeScript program after another and frees each before the next (`programLimits` in
+  `schemaOperationsCode.ts`). `laws-operations` still has a runner of its own, and where the first stage combines
   partitions that law runs alone after the others finish. On a pull request, while no cache is shared, the longest properties run fewer times (`PROPERTY_RUNS=short`, read in
   `vitest.shared.ts` and hashed by the `test` task); a merge group, a push and the nightly leave it unset and run
   today's counts. The search of the catalog's model (`verify`) runs today's counts on every event, a pull request
