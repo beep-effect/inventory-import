@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be06f1946f527909a2c2ed421895b47ed7b4b2e8f14d6569a678b850b4e23d03",
+  "review_key": "similar-code:review:v1:dbaa57da58cd5901cdb147e08b89e2f7a78c1db05cd3f8070cc28cc4e32aea36",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Each lists the services its own command group needs: alchemyLayers those of `alchemy`, orchestratorLayers those of `orchestrator`. The services differ."
+}

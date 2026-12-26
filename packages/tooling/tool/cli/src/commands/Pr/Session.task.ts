@@ -1,12 +1,14 @@
 /**
- * Which session is running the command, as the footer names it: the owning session, never a sub-agent.
+ * Which session is running the command, as the footer names it: the owning session, and the helper thread that does its work.
  *
  * **Details**
  *
  * A sub-agent's shell inherits its parent's `T3CODE_THREAD_ID`, `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID` (read on
  * this workstation), so those name the owning session; a T3 thread with a parent is walked up to its root, whose id
- * and title are used, and a Codex thread is walked up its spawn chain. A sub-agent's own thread title is its task
- * description and is never kept.
+ * and title are used, and a Codex thread is walked up its spawn chain. The thread the walk started from is kept beside
+ * the root as the helper, with its own title, so a message about the work can reach the thread that does it. A walk
+ * that stops halfway keeps what it read: the parent it could not look up is named as the root, without a title. When
+ * not even the first thread could be read, its own id stands alone, and T3's ids tell a reader whether it is a helper's.
  *
  * Detection is total: every lookup is bounded in time, and one that fails or takes too long leaves its part out
  * ("untitled", `unknown`) with a sentence naming it. It never fails the command.
@@ -20,6 +22,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
@@ -30,7 +33,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { readerOf } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { Harness, NamedSlug, SessionFacts, SessionKey, Title } from "./Provenance.schema.ts"
+import { Harness, NamedSlug, SessionFacts, SessionHelper, SessionKey, Title } from "./Provenance.schema.ts"
 import { SessionSources, t3Lookup } from "./SessionSources.service.ts"
 import type { LookupFailed, T3Thread } from "./Sources.schema.ts"
 
@@ -107,32 +110,48 @@ const bounded: {
     )
 )
 
-/** The thread at the root of `threadId`'s chain of parents. */
-const rootThread = Effect.fn("Session.rootThread")(function* (lookup: {
+/**
+ * Walks from `threadId` up its chain of parents, and adds each thread to `seen` as it is read, so a walk that fails or
+ * runs out of time leaves what it had. Its answer is that it reached the root.
+ */
+const threadChain = Effect.fn("Session.threadChain")(function* (lookup: {
   readonly cli: string
   readonly threadId: string
-  readonly depth: number
-}): Effect.fn.Return<T3Thread, LookupFailed, SessionSources> {
+  readonly seen: Ref.Ref<ReadonlyArray<T3Thread>>
+}): Effect.fn.Return<boolean, LookupFailed, SessionSources> {
   const sources = yield* SessionSources
-  const thread = yield* sources.t3Thread(t3Lookup({ cli: lookup.cli, threadId: lookup.threadId }))
-  return yield* O.match(thread.parentThreadId, {
-    onNone: () => Effect.succeed(thread),
-    onSome: (parent) =>
-      lookup.depth >= T3_DEPTH
-        ? Effect.succeed(thread)
-        : rootThread({ ...lookup, threadId: parent, depth: lookup.depth + 1 })
-  })
+  const own = yield* sources.t3Thread(t3Lookup({ cli: lookup.cli, threadId: lookup.threadId }))
+  const seen = yield* Ref.updateAndGet(lookup.seen, A.append(own))
+  if (O.isNone(own.parentThreadId) || A.length(seen) > T3_DEPTH) return true
+  return yield* threadChain({ ...lookup, threadId: own.parentThreadId.value })
 })
 
 interface T3Found {
   readonly threadId: O.Option<SessionKey>
   readonly title: O.Option<Title>
   readonly model: O.Option<NamedSlug>
+  readonly helper: O.Option<SessionHelper>
 }
 
-const noThread: T3Found = { threadId: O.none(), title: O.none(), model: O.none() }
+const noThread: T3Found = { threadId: O.none(), title: O.none(), model: O.none(), helper: O.none() }
 
-/** The T3 thread: the root's id, title and model, or the variable's id alone when the walk cannot be made. */
+/** The thread a walk started from, as the helper of the root it found; the root itself has none. */
+const helperOf = (walk: { readonly own: T3Thread; readonly rootId: string }): O.Option<SessionHelper> =>
+  SessionKey.decodeOption(walk.own.threadId).pipe(
+    O.filter((threadId) => threadId !== walk.rootId),
+    O.map((threadId) => SessionHelper.make({ threadId, title: O.flatMap(walk.own.title, Title.decodeOption) }))
+  )
+
+/** A helper as this clone publishes it: without its title where titles are off. */
+const helperShown = (shown: { readonly helper: O.Option<SessionHelper>; readonly titles: boolean }) =>
+  shown.titles
+    ? shown.helper
+    : O.map(shown.helper, (helper) => SessionHelper.make({ threadId: helper.threadId, title: O.none() }))
+
+/**
+ * The T3 thread: the root's id, title and model and the helper. A walk that stopped halfway gives the highest parent it
+ * knows, without a title or model, and one that read nothing the variable's id alone.
+ */
 const t3Part = Effect.fn("Session.t3Part")(function* (
   variables: Variables
 ): Effect.fn.Return<Part<T3Found>, never, SessionSources> {
@@ -141,22 +160,35 @@ const t3Part = Effect.fn("Session.t3Part")(function* (
   if (O.isNone(variables.t3Cli)) {
     return { found: own, notes: ["provenance: the T3 thread's title was not read: T3CODE_CLI_PATH is not set"] }
   }
+  const seen = yield* Ref.make<ReadonlyArray<T3Thread>>(A.empty())
   const walked = yield* bounded(
-    rootThread({ cli: variables.t3Cli.value, threadId: variables.t3ThreadId.value, depth: 0 }).pipe(Effect.asSome),
-    O.none<T3Thread>(),
+    threadChain({ cli: variables.t3Cli.value, threadId: variables.t3ThreadId.value, seen }),
+    false,
     "the T3 thread's title was not read"
   )
-  return O.match(walked.found, {
-    onNone: () => ({ found: own, notes: walked.notes }),
-    onSome: (root) => ({
-      found: {
-        threadId: O.orElse(SessionKey.decodeOption(root.threadId), () => own.threadId),
-        title: O.flatMap(root.title, Title.decodeOption),
-        model: O.flatMap(root.model, NamedSlug.decodeOption)
-      },
-      notes: walked.notes
-    })
+  const chain = yield* Ref.get(seen)
+  if (!A.isReadonlyArrayNonEmpty(chain)) return { found: own, notes: walked.notes }
+  const last = A.lastNonEmpty(chain)
+  const root = walked.found ? O.some(last) : O.none<T3Thread>()
+  const rootId = O.match(root, {
+    onNone: () => O.getOrElse(last.parentThreadId, () => last.threadId),
+    onSome: (thread) => thread.threadId
   })
+  return {
+    found: {
+      threadId: O.orElse(SessionKey.decodeOption(rootId), () => own.threadId),
+      title: root.pipe(
+        O.flatMap((thread) => thread.title),
+        O.flatMap(Title.decodeOption)
+      ),
+      model: root.pipe(
+        O.flatMap((thread) => thread.model),
+        O.flatMap(NamedSlug.decodeOption)
+      ),
+      helper: helperOf({ own: A.headNonEmpty(chain), rootId })
+    },
+    notes: walked.notes
+  }
 })
 
 interface HarnessFound {
@@ -349,6 +381,7 @@ export const detectSession: Effect.Effect<Detected, never, SessionSources> = Eff
     threadId: t3.found.threadId,
     sessionId: own.found.sessionId,
     threadTitle,
+    helper: helperShown({ helper: t3.found.helper, titles }),
     sessionName,
     harness,
     entrypoint: entrypointOf({ said: own.found.entrypoint, threadId: t3.found.threadId, harness }),

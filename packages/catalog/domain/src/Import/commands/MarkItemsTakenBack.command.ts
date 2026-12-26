@@ -73,7 +73,7 @@ type Decision = Effect.Effect<ReadonlyArray<ItemsTakenBack.Event>, ImportNotFoun
  * organization's. Then it records nothing for a removed import; for a take-back that is not the import's last (one
  * it never had, or one a later take-back superseded), so the record of that later one is not overwritten; for a
  * repeat, once the last take-back's walk is recorded; and for a walk that says it kept more items than the file has
- * rows, which no walk of this import can.
+ * rows, with those earlier take-backs kept, which no walk of this import can.
  *
  * @category programs
  */
@@ -133,7 +133,7 @@ export const decide: {
     if (ImportState.guards.Removed(s)) return []
     if (cmd.takeBack !== s.tookBackAt) return []
     if (s.walkedAt === s.tookBackAt) return []
-    if (cmd.kept > s.rows) return []
+    if (s.keptEarlier + cmd.kept > s.rows) return []
     return [
       ItemsTakenBack.Event.make({
         takeBack: cmd.takeBack,

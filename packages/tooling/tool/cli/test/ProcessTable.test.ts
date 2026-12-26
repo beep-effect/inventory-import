@@ -187,6 +187,10 @@ describe("a program's name", () => {
     expect(programOf({ name: "bun", cmdline: O.some("bun\u0000x\u0000vitest\u0000run\u0000") })).toBe("bun vitest")
     expect(programOf({ name: "bun", cmdline: O.some("bun\u0000--bun\u0000x\u0000tsgo\u0000") })).toBe("bun tsgo")
     expect(programOf({ name: "bun", cmdline: O.some("bun\u0000run\u0000--silent\u0000beep\u0000") })).toBe("bun beep")
+    const law = "bun\u0000/x/src/bin.main.ts\u0000laws\u0000schema-operations\u0000--staged\u0000"
+    expect(programOf({ name: "bun", cmdline: O.some(law) })).toBe("bun bin.main.ts laws schema-operations")
+    const push = "bun\u0000beep-cli\u0000preflight\u0000/home/someone/secret\u0000token\u0000"
+    expect(programOf({ name: "bun", cmdline: O.some(push) })).toBe("bun beep-cli preflight")
   })
 })
 

@@ -95,8 +95,22 @@ export const selectSession = (input: {
   })
 }
 
-/** The person and machine as the flags and the messages write them. */
-const senderName = ({ person, machine }: EvidenceSender): string => `${person}/${machine}`
+/**
+ * A sender as a command prints it, "person/machine".
+ *
+ * @category formatting
+ */
+export const senderName = ({ person, machine }: EvidenceSender): string => `${person}/${machine}`
+
+/** Tell whether a name is that of a sender, or of any when none is given. A GitHub login is the same in any case. */
+const namesSender = (sender: EvidenceSender | undefined): ((name: string) => boolean) => {
+  if (sender === undefined) return () => true
+  const wanted = `${Str.toLowerCase(sender.person)}/${sender.machine}`
+  return (name) => {
+    const [person, machine = ""] = Str.split("/")(name)
+    return `${Str.toLowerCase(person)}/${machine}` === wanted
+  }
+}
 
 /**
  * The senders, as "person/machine", of the runs that have segments in the store and no manifest yet.
@@ -189,7 +203,8 @@ const readyPlan = ({
  * **Details**
  *
  * A half-stored run comes before `Gone` and `Absent`, since it can hold the session. With a sender in the target only
- * that sender's runs count.
+ * that sender's runs count. A session stored from that machine under another spelling of the person's login is not gone:
+ * the spelling has to be chosen, since the store keeps it as it was sent.
  *
  * @see {@link SessionPlan} for the answers
  * @category constructors
@@ -204,18 +219,14 @@ export const planSession = (input: {
   const selected = selectSession(input)
   if (Result.isSuccess(selected)) return readyPlan({ selected: selected.success, objects })
   const senders = A.map(selected.failure, senderName)
-  const several = A.isReadonlyArrayNonEmpty(senders)
-  if (several && target.sender === undefined) return SessionPlan.Several({ senders })
-  const wanted = O.map(O.fromUndefinedOr(target.sender), senderName)
-  const partly = objects.pipe(
-    HashMap.keys,
-    partlyStored,
-    A.filter((name) => O.isNone(wanted) || wanted.value === name)
-  )
+  const isWanted = namesSender(target.sender)
+  const alike = A.filter(senders, isWanted)
+  if (A.isReadonlyArrayNonEmpty(alike)) return SessionPlan.Several({ senders: alike })
+  const partly = objects.pipe(HashMap.keys, partlyStored, A.filter(isWanted))
   const listed = namesSession(input.listed)(target)
   if (A.isReadonlyArrayNonEmpty(partly)) return SessionPlan.Partly({ senders: partly, listed })
   if (listed) return SessionPlan.Gone()
-  return several ? SessionPlan.Several({ senders }) : SessionPlan.Absent()
+  return A.isReadonlyArrayEmpty(senders) ? SessionPlan.Absent() : SessionPlan.Several({ senders })
 }
 
 const prepareSessionErase = (

@@ -23,7 +23,7 @@ one you can run yourself, to put open decisions to him as questions.
 | When | Skill | Here |
 | --- | --- | --- |
 | Updating dependencies and the vendored Alchemy pin | `/deps-update` | Starts a dated branch in the thread’s T3 worktree, verifies the update and follows its PR through merge. See [sync commands](sync-commands.md) for the held packages. |
-| Taking over, running or handing off the orchestrator role, or when the sweep arrives in your thread | `orchestrate` | Every command is `bun run beep orchestrator`. The holder keeps merging every ready pull request through the gate, without being asked. A session reports to the thread `who` prints, never to one it remembers; `route <pr>` names a pull request's owner and the call that reaches it. T3 Code is the only route between sessions |
+| Taking over, running or handing off the orchestrator role, or when a sweep arrives in your thread | `orchestrate` | Every command is `bun run beep orchestrator`. The holder keeps merging every ready pull request through the gate, without being asked. A session reports to the thread `who` prints, never to one it remembers; `route <pr>` names a pull request's owner and the call that reaches it. T3 Code is the only route between sessions |
 | Before building, when a real decision is still open | `grilling` (or Benjamin types `/grill-me`) | Ask one question per decision whose prerequisites are settled, through the harness's ask tool. Put the recommendation first, with at most four questions per round and within the tool's call limits. Record each answer as it lands. Sub-agents and headless runs hand questions back under **Needs Benjamin** for the orchestrator to ask |
 | A bug survives one fix | `/diagnosing-bugs` | Reproduce first; no second guess without evidence |
 | Seeing the import work in the real app before calling a change to it done | `verify-import` | Runs `bun run beep app journey import-series` on its own fresh stack, or drives a stack you keep running with `bun run dev`. It keeps screenshots and a record in `.scratch/shots/verify-import/` and stops what it started. Its `features/` maps the top five features and which have a journey |
@@ -105,9 +105,14 @@ ask a shared checker about the saved bytes. The checker is off by default. A mis
 leaves the other laws in place. The optional `typeServer` field identifies one server lifetime.
 
 The orchestrator's minute timer runs `bun run beep orchestrator tell`. It sends failed job lines to
-the sessions that own the pull request. If any owner has a pending request or its count cannot be
-read, the timer defers the entire pull request before reading logs. Jobs can age out untold an hour
-after they fail. Read any lines you received before requesting a log.
+the sessions that own the pull request: the helper's thread when the footer names one, else the
+root thread. The message says how many checks are still running and asks for one push once the run
+has ended, and how many red jobs the message leaves out. The orchestrator sends one short word when
+the run ends. A thread that is archived, or that the T3 CLI says is missing, is left out while another
+owner can be reached. When nobody can be reached, the pass says so and records nothing. If any owner
+that is left has a pending request or cannot be read for a passing reason, the timer defers the entire
+pull request before reading logs. Jobs can age out untold an hour after they fail. Read any lines you
+received before requesting a log.
 
 ### Check which edit hook a session used
 
@@ -262,7 +267,8 @@ Start the local Grafana stack with `bun run beep app telemetry up`. Before the f
 fresh session in this checkout. Reconnect the harness after recreating the telemetry container.
 Trust the checkout or approve its `grafana` server when the harness asks.
 
-Claude Code and Codex keep the server off until you turn it on, because it fails on a machine without the container:
+Claude Code and Codex keep the server off until you turn it on, because it fails in a checkout whose
+container is not running:
 
 - **Claude Code**: add it once for this project on your machine, from the checkout:
   `claude mcp add-json -s local grafana "$(jq -c .mcpServers.grafana .mcp.json)"`. A setting cannot turn the committed
@@ -270,10 +276,12 @@ Claude Code and Codex keep the server off until you turn it on, because it fails
 - **Codex**: start it with `codex -c mcp_servers.grafana.enabled=true`. The project's file wins over your own
   `~/.codex/config.toml`.
 
-The project registrations start
-`grafana/mcp-grafana:2.5.0` in the `inventory-telemetry` container's network namespace. The MCP connection uses
-stdio, and Grafana is reached at loopback inside that namespace. The server exposes read-only tools for dashboards,
-datasources, Prometheus, Loki and Tempo. It uses the local stack's development access and carries no credentials.
+Each registration is one shell line: it finds the running telemetry container of the checkout the session is in, by
+the folder Docker Compose labels it with, and starts `grafana/mcp-grafana:2.5.0` in that container's network
+namespace. In a checkout whose telemetry is not running the server does not start, and says to run
+`bun run beep app telemetry up` first. The MCP connection uses stdio, and Grafana is reached at loopback inside that
+namespace. The server exposes read-only tools for dashboards, datasources, Prometheus, Loki and Tempo. It uses the
+local stack's development access and carries no credentials.
 
 | Harness | Project configuration |
 | --- | --- |
@@ -286,9 +294,11 @@ datasources, Prometheus, Loki and Tempo. It uses the local stack's development a
 | Gemini CLI | [`.gemini/settings.json`](../.gemini/settings.json) |
 | OpenCode | [`opencode.jsonc`](../opencode.jsonc) |
 
-T3 Code used a project override for Inventory Import in the local audit. To recreate it in another T3 environment,
-ask an agent in the Inventory Import project to copy the `mcpServers.grafana` object from [`.mcp.json`](../.mcp.json)
-to `projectSettingsOverrides[projectId].mcpServers.grafana` in that environment's `<t3-home>/userdata/settings.json`
+A T3 Code project override replaces the registration in the table, so a thread under one uses the override's server
+and not this shell line. DankStation's override runs a local `mcp-grafana` binary instead of Docker. To set the
+registration above as the override in another T3 environment, ask an agent in the Inventory Import project to copy
+the `mcpServers.grafana` object from [`.mcp.json`](../.mcp.json) to
+`projectSettingsOverrides[projectId].mcpServers.grafana` in that environment's `<t3-home>/userdata/settings.json`
 (`~/.t3/userdata/settings.json` by default). Use the ID of the Inventory Import project in that environment.
 Open a fresh T3 agent session to load the override. [T3 Code project MCP settings](https://t3.codes/docs/tools#per-project)
 

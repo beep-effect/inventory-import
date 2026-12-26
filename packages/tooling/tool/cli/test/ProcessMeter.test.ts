@@ -161,7 +161,7 @@ layer(NodeServices.layer)("the meter", (it) => {
       expect(A.map(memory.heaviest, (peak) => [peak.program, peak.processesMost, peak.threadsMost])).toEqual([
         ["turbo", 1, 12],
         ["tsrs", 1, 48],
-        ["bun bin.main.ts", 1, 1],
+        ["bun bin.main.ts check", 1, 1],
         ["bun vitest", 1, 1]
       ])
       expect(O.map(reading.host, (host) => host.leastAvailable)).toEqual(O.some(kib(30000000)))

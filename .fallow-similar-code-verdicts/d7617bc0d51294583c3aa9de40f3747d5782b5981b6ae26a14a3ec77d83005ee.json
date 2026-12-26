@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d7617bc0d51294583c3aa9de40f3747d5782b5981b6ae26a14a3ec77d83005ee",
+  "review_key": "similar-code:review:v1:2754f7ea668ea28df2be4749965e107210b54a23d821c6f56a6e26983e586384",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "matchesStdio checks an entry whose program and arguments are two fields; matchesOpenCode checks OpenCode's entry, one list for both and a type field. Each accepts exactly its harness's shape, and they already share matchesArgs and grafanaArgs."
+}

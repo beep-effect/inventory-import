@@ -4,22 +4,8 @@
 # `-c mcp_servers.grafana.enabled=true` ("Query local telemetry from an agent" in docs/agents.md).
 [mcp_servers.grafana]
 enabled = false
-command = "docker"
-args = [
-  "run",
-  "--rm",
-  "-i",
-  "--entrypoint",
-  "/app/mcp-grafana",
-  "--network=container:inventory-telemetry",
-  "-e",
-  "GRAFANA_URL=http://127.0.0.1:3000",
-  "grafana/mcp-grafana:2.5.0",
-  "--transport",
-  "stdio",
-  "--disable-write",
-  "--enabled-tools=datasource,prometheus,loki,tempo,dashboard,search",
-]
+command = "sh"
+args = ["-c", "root=$(git rev-parse --show-toplevel); id=$(docker ps -q --filter label=com.docker.compose.project.working_dir=\"$root/apps/inventory/telemetry\" | head -n1); [ -n \"$id\" ] || { echo \"Run bun run beep app telemetry up first\" >&2; exit 1; }; exec docker run --rm -i --entrypoint /app/mcp-grafana --network=container:$id -e GRAFANA_URL=http://127.0.0.1:3000 grafana/mcp-grafana:2.5.0 --transport stdio --disable-write --enabled-tools=datasource,prometheus,loki,tempo,dashboard,search"]
 
 # Private Witness reads use the machine's read credential and repo enrollment.
 [mcp_servers.agent-briefings]

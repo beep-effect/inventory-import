@@ -1,6 +1,6 @@
 /**
- * Tagged errors of the orchestrator's wake: a sweep the T3 CLI could not deliver, and a successor thread it could not
- * start.
+ * Tagged errors of the orchestrator's wake: a sweep the T3 CLI could not deliver, a thread that is gone, and a
+ * successor thread it could not start.
  *
  * @packageDocumentation
  */
@@ -36,6 +36,42 @@ export declare namespace ThreadSendFailed {
    */
   export interface Encoded {
     readonly _tag: "ThreadSendFailed"
+    readonly said: string
+  }
+}
+
+/**
+ * A T3 thread is archived, or the T3 CLI says it is missing
+ *
+ * **Details**
+ *
+ * Kept apart from `ThreadSendFailed`: a lookup that timed out, could not be started or was refused in any other words
+ * says nothing of the thread, and may answer a minute later.
+ *
+ * @see {@link ThreadGone.Encoded} for the `_tag` and `said` fields
+ * @category errors
+ */
+export class ThreadGone extends S.TaggedError<ThreadGone, { readonly brand: unique symbol }>($I.id("ThreadGone"))(
+  "ThreadGone",
+  {
+    said: S.String.annotateKey({
+      description: "What the T3 CLI said of the thread, or that it is archived, on one line"
+    })
+  },
+  { description: "A T3 thread is archived, or the T3 CLI says it is missing" }
+) {
+  static readonly is = S.is(ThreadGone)
+}
+
+export declare namespace ThreadGone {
+  /**
+   * The encoded failure.
+   *
+   * @see {@link ThreadGone} for how the schema checks the `_tag` and `said` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "ThreadGone"
     readonly said: string
   }
 }

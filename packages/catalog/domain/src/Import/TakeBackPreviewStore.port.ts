@@ -1,6 +1,6 @@
 /**
  * Where what a take-back of an import would do now is read: by the query `TakeBackPreview` and by the import's view. Read
- * as a namespace named `TakeBackPreviewStore`. It reads what the model's projections wrote: the items and the copies a
+ * as a namespace named `TakeBackPreviewStore`. The view also reads here which rows' items the import created. It reads what the model's projections wrote: the items and the copies a
  * replace put aside (`ItemRows`), and the confirms with what their take-backs did (`ImportBatches`). The one thing not to
  * break: every number of one answer describes one moment, so on D1 it is one batch.
  *
@@ -82,6 +82,15 @@ export interface TakeBackPreviewStoreShape {
      */
     (self: string, organizationId: OrganizationId): Effect.Effect<O.Option<TakeBackPreviewRead>, StorageUnavailable>
   }
+  /**
+   * The rows of the file whose items the import's confirms created and that are still stored, by row then part (0 when
+   * the row is one item), whichever of its confirms created them. Empty also where the model holds no confirm of the
+   * import, which `preview` tells apart.
+   */
+  readonly created: (asked: {
+    readonly importId: string
+    readonly organizationId: OrganizationId
+  }) => Effect.Effect<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>, StorageUnavailable>
 }
 
 /**

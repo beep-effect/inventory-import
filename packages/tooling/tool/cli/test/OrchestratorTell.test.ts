@@ -14,16 +14,20 @@ import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 import * as Schedule from "effect/Schedule"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
+import type { RepoShape, RunOptions } from "../src/Repo.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
 import { RegisterUnit, RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
@@ -58,13 +62,15 @@ import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
 import type { ToldRecordShape } from "../src/commands/Orchestrator/ToldRecord.service.ts"
 import { ToldRecord } from "../src/commands/Orchestrator/ToldRecord.service.ts"
-import { ThreadSendFailed } from "../src/commands/Orchestrator/Wake.errors.ts"
+import { ThreadGone, ThreadSendFailed } from "../src/commands/Orchestrator/Wake.errors.ts"
 import { ThreadPost } from "../src/commands/Orchestrator/Wake.schema.ts"
 import { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
 import { MergeTarget } from "../src/commands/Pr/PrMerge.schema.ts"
-import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
+import { renderFooter } from "../src/commands/Pr/Provenance.rules.ts"
+import { Footer, Session, SessionFacts, SessionHelper } from "../src/commands/Pr/Provenance.schema.ts"
 import buildLog from "./fixtures/TellBuildLog.fixture.json" with { type: "json" }
 import fallowLog from "./fixtures/TellFallowLog.fixture.json" with { type: "json" }
+import { archivedOnly } from "./support/threads.ts"
 import { inTree } from "./support/tree.ts"
 
 const now = DateTime.makeUnsafe("2026-12-10T12:00:00Z")
@@ -266,6 +272,7 @@ describe("orchestrator tell's rules", () => {
       TellPull.make({
         number: 12,
         body: "",
+        running: 0,
         failed: [
           failedJob({ pull: 12, jobId: 1, minutesAgo: 5, file: ciFile }),
           failedJob({ pull: 12, jobId: 2, minutesAgo: 30, file: ciFile }),
@@ -327,7 +334,7 @@ describe("orchestrator tell's rules", () => {
     ])
   })
 
-  it("records none of a pull request's jobs while any of its sends failed, and tells a job again to another pull request", () => {
+  it("records a job for the thread that was told it while another owner's send failed, so the job is still to tell", () => {
     const jobs = [
       failedJob({ pull: 1, jobId: 10, minutesAgo: 1, file: ciFile }),
       failedJob({ pull: 2, jobId: 10, minutesAgo: 1, file: ciFile })
@@ -342,9 +349,17 @@ describe("orchestrator tell's rules", () => {
       ],
       now
     })
-    expect(A.map(kept, (entry) => [entry.pull, entry.jobId])).toStrictEqual([[2, 10]])
+    expect(A.map(kept, (entry) => [entry.pull, entry.jobId, entry.threadId])).toStrictEqual([
+      [2, 10, O.none()],
+      [1, 10, O.some("thread-one")]
+    ])
     const pulls = A.map([1, 2], (number) =>
-      TellPull.make({ number, body: "", failed: [failedJob({ pull: number, jobId: 10, minutesAgo: 1, file: ciFile })] })
+      TellPull.make({
+        number,
+        body: "",
+        running: 0,
+        failed: [failedJob({ pull: number, jobId: 10, minutesAgo: 1, file: ciFile })]
+      })
     )
     expect(A.map(newJobs({ pulls, told: kept, now }), (job) => job.pull)).toStrictEqual([1])
   })
@@ -418,8 +433,66 @@ const redPull = ({
   TellPull.make({
     number,
     body: "No footer here",
+    running: 0,
     failed: A.map(ids, (jobId) => failedJob({ pull: number, jobId, minutesAgo, file: ciFile }))
   })
+
+/** A red pull request whose footer names a root thread and the helper that did the work, with `running` checks left. */
+const helpedPull = Effect.fnUntraced(function* (running: number): Effect.fn.Return<TellPull, S.SchemaError> {
+  const session = Session.make({
+    threadId: O.some("thread-root"),
+    sessionId: O.none(),
+    threadTitle: O.some("The orchestrator"),
+    helper: O.some(SessionHelper.make({ threadId: "thread-child", title: O.some("The lane") })),
+    sessionName: O.none(),
+    harness: "ClaudeCode",
+    entrypoint: O.some("t3-code"),
+    model: O.none(),
+    role: "Opened",
+    stampedAt: now
+  })
+  const body = yield* renderFooter(
+    Footer.make({ pr: O.some(12), branch: O.none(), workspace: O.none(), packets: [], sessions: [session] })
+  )
+  return TellPull.make(Struct.assign(redPull({ number: 12, ids: [7], minutesAgo: 1 }), { body, running }))
+})
+
+/** A footer line naming one thread, with no helper. */
+const lineNaming = (threadId: string): Session =>
+  Session.make({
+    threadId: O.some(threadId),
+    sessionId: O.none(),
+    threadTitle: O.none(),
+    sessionName: O.none(),
+    harness: "ClaudeCode",
+    entrypoint: O.none(),
+    model: O.none(),
+    role: "Opened",
+    stampedAt: now
+  })
+
+/** A red pull request whose footer has one line for each thread, and jobs `ids` ended red. */
+const footerPull = Effect.fnUntraced(function* (
+  ...threadIds: ReadonlyArray<string>
+): Effect.fn.Return<TellPull, S.SchemaError> {
+  const body = yield* renderFooter(
+    Footer.make({
+      pr: O.some(12),
+      branch: O.none(),
+      workspace: O.none(),
+      packets: [],
+      sessions: A.map(threadIds, lineNaming)
+    })
+  )
+  return TellPull.make(Struct.assign(redPull({ number: 12, ids: [7], minutesAgo: 1 }), { body }))
+})
+
+/** What each post says, in one text. */
+const saidIn = (posts: ReadonlyArray<ThreadPost>): string =>
+  A.join(
+    A.map(posts, (post) => post.message),
+    "\n"
+  )
 
 /** A pass at noon on `dankstation`, with the calls and the record it wrote. */
 const passOn = Effect.fnUntraced(function* ({
@@ -428,9 +501,14 @@ const passOn = Effect.fnUntraced(function* ({
   scenario,
   readiness
 }: {
-  readonly readiness?: Pick<ThreadSendShape, "checkReady">
+  readonly readiness?: Partial<Pick<ThreadSendShape, "checkReady" | "find">>
   readonly scenario?: {
     readonly beforeTarget?: (pull: number) => Effect.Effect<void>
+    readonly beforeLog?: (jobId: number) => Effect.Effect<void>
+    readonly beforeAnnotations?: (jobId: number) => Effect.Effect<void>
+    readonly text?: string
+    readonly refusedSends?: ReadonlyArray<string>
+    readonly writes?: Ref.Ref<ReadonlyArray<ToldEntry>>
     readonly owners: ReadonlyArray<{ readonly id: string; readonly owns: string }>
     readonly pulls: ReadonlyArray<TellPull>
     readonly blocked: ReadonlyArray<string>
@@ -456,9 +534,16 @@ const passOn = Effect.fnUntraced(function* ({
 > {
   yield* now.pipe(DateTime.toEpochMillis, TestClock.setTime)
   const posts = yield* Ref.make(A.empty<ThreadPost>())
-  const written = yield* Ref.make<ReadonlyArray<ToldEntry>>(A.empty())
+  const written = yield* O.match(O.fromUndefinedOr(scenario?.writes), {
+    onNone: () => Ref.make<ReadonlyArray<ToldEntry>>(A.empty()),
+    onSome: Effect.succeed
+  })
   const logs = yield* Ref.make(A.empty<number>())
-  const { owners, pulls, blocked, kept, beforeTarget } = {
+  const { owners, pulls, blocked, kept, beforeTarget, beforeLog, beforeAnnotations, refusedSends, text } = {
+    beforeLog: (_jobId: number): Effect.Effect<void> => Effect.void,
+    beforeAnnotations: (_jobId: number): Effect.Effect<void> => Effect.void,
+    refusedSends: A.empty<string>(),
+    text: log,
     beforeTarget: (_pull: number): Effect.Effect<void> => Effect.void,
     owners: O.isSome(O.fromUndefinedOr(owner)) ? [{ id: "owner", owns: "#12" }] : [],
     pulls: [redPull({ number: 12, ids: [7], minutesAgo: 1 })],
@@ -476,8 +561,8 @@ const passOn = Effect.fnUntraced(function* ({
     Layer.mergeAll(
       Layer.mock(TellGitHub)({
         failedJobs: Effect.succeed(pulls),
-        jobLog: (jobId) => Ref.update(logs, A.append(jobId)).pipe(Effect.as(log)),
-        jobAnnotations: () => Effect.succeed([]),
+        jobLog: (jobId) => Ref.update(logs, A.append(jobId)).pipe(Effect.andThen(beforeLog(jobId)), Effect.as(text)),
+        jobAnnotations: (jobId) => beforeAnnotations(jobId).pipe(Effect.as([])),
         coreQuota: Effect.succeed(CoreQuota.make({ limit: 5000, remaining: 4000, resetsAt: now }))
       }),
       Layer.sync(RoleStore, () => {
@@ -507,6 +592,7 @@ const passOn = Effect.fnUntraced(function* ({
           )
       }),
       Layer.mock(ThreadSend)({
+        find: () => Effect.void,
         checkReady: (threadId) =>
           Ref.update(calls, A.append(threadId)).pipe(
             Effect.andThen(
@@ -519,7 +605,7 @@ const passOn = Effect.fnUntraced(function* ({
         steer: (post) =>
           Ref.update(calls, A.append("steer")).pipe(
             Effect.andThen(
-              subject.failSend
+              subject.failSend || A.contains(refusedSends, post.threadId)
                 ? Effect.fail(ThreadSendFailed.make({ said: "T3 unavailable" }))
                 : Ref.update(posts, A.append(post))
             )
@@ -570,6 +656,218 @@ describe("orchestrator tell", () => {
           said: "pull request lookup timed out after 10 seconds"
         })
       ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "tells the helper that did the work, and says how many checks still run",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const pull = yield* helpedPull(3)
+      const [, posts, written] = yield* passOn({
+        holder: "dankstation",
+        scenario: { owners: [], pulls: [pull], blocked: [], kept: [] }
+      })
+      expect(A.map(posts, (post) => post.threadId)).toStrictEqual(["thread-child"])
+      expect(A.map(written, (entry) => entry.outcome)).toStrictEqual(["Sent"])
+      const said = A.join(
+        A.map(posts, (post) => post.message),
+        ""
+      )
+      expect(said).toContain(
+        "3 of its checks are still running. This is a head start on reading, not a reason to push now: once the run has ended, fix everything that is red in one push."
+      )
+      expect(said).not.toContain("could not be found")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "tells the root thread when the helper cannot be found, and says why it got the message",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const pull = yield* helpedPull(0)
+      const [, posts] = yield* passOn({
+        holder: "dankstation",
+        readiness: { find: archivedOnly(["thread-child"]) },
+        scenario: { owners: [], pulls: [pull], blocked: [], kept: [] }
+      })
+      expect(A.map(posts, (post) => post.threadId)).toStrictEqual(["thread-root"])
+      const said = A.join(
+        A.map(posts, (post) => post.message),
+        ""
+      )
+      expect(said).toContain("The helper's thread thread-child did this work and could not be found")
+      expect(said).toContain("None of its checks is still running: fix everything that is red in one push.")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "tells the live owner of a two-line footer once when the other owner is archived, and does not repeat it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const pull = yield* footerPull("thread-live", "thread-gone")
+      const readiness = { find: archivedOnly(["thread-gone"]) }
+      const [pass, posts, written] = yield* passOn({
+        holder: "dankstation",
+        readiness,
+        scenario: { owners: [], pulls: [pull], blocked: ["thread-gone"], kept: [] }
+      })
+      expect(A.map(posts, (post) => post.threadId)).toStrictEqual(["thread-live"])
+      expect(saidIn(posts)).toContain("The thread thread-gone could not be found (the thread is archived)")
+      expect(A.map(written, (entry) => [entry.jobId, entry.outcome, entry.threadId])).toStrictEqual([
+        [7, "Sent", O.none()]
+      ])
+      expect(OrchestratorTell.guards.Ran(pass) && pass.waiting).toBe(0)
+      const [, repeats, , rereads] = yield* passOn({
+        holder: "dankstation",
+        readiness,
+        scenario: { owners: [], pulls: [pull], blocked: ["thread-gone"], kept: written }
+      })
+      expect(repeats).toStrictEqual([])
+      expect(rereads).toStrictEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "says so when every owner of a pull request is gone, reads no log for it and records nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const pull = yield* footerPull("thread-one", "thread-two")
+      const [pass, posts, written, logs, calls] = yield* passOn({
+        holder: "dankstation",
+        readiness: { find: archivedOnly(["thread-one", "thread-two"]) },
+        scenario: { owners: [], pulls: [pull], blocked: [], kept: [] }
+      })
+      expect([posts, written, logs, calls]).toStrictEqual([[], [], [], []])
+      const said = A.join(
+        A.map(tellLines(pass), (line) => line.text),
+        "\n"
+      )
+      expect(said).toContain("#12: nobody can be reached to tell of jobs 7")
+      expect(said).toContain("The thread thread-one could not be found (the thread is archived)")
+      expect(said).toContain("The thread thread-two could not be found (the thread is archived)")
+      expect(OrchestratorTell.guards.Ran(pass) && pass.waiting).toBe(1)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "retries only the owner whose send failed, and then settles the job for the pull request",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const pull = yield* footerPull("thread-one", "thread-two")
+      const scenario = { owners: [], pulls: [pull], blocked: [] }
+      const [, first, kept] = yield* passOn({
+        holder: "dankstation",
+        scenario: { ...scenario, kept: [], refusedSends: ["thread-two"] }
+      })
+      expect(A.map(first, (post) => post.threadId)).toStrictEqual(["thread-one"])
+      expect(A.map(kept, (entry) => [entry.jobId, entry.threadId])).toStrictEqual([[7, O.some("thread-one")]])
+      const [, second, settled] = yield* passOn({ holder: "dankstation", scenario: { ...scenario, kept } })
+      expect(A.map(second, (post) => post.threadId)).toStrictEqual(["thread-two"])
+      const [, third, , rereads] = yield* passOn({ holder: "dankstation", scenario: { ...scenario, kept: settled } })
+      expect(third).toStrictEqual([])
+      expect(rereads).toStrictEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "keeps the record of the pull request it told when the pass is stopped at the next one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const reached = yield* Deferred.make<void>()
+      const writes = yield* Ref.make<ReadonlyArray<ToldEntry>>(A.empty())
+      const fiber = yield* passOn({
+        holder: "dankstation",
+        scenario: {
+          owners: [
+            { id: "first", owns: "#12" },
+            { id: "second", owns: "#13" }
+          ],
+          pulls: [redPull({ number: 12, ids: [7], minutesAgo: 20 }), redPull({ number: 13, ids: [8], minutesAgo: 1 })],
+          blocked: [],
+          kept: [],
+          writes,
+          beforeTarget: (pull) =>
+            pull === 13 ? Deferred.succeed(reached, undefined).pipe(Effect.andThen(Effect.never)) : Effect.void
+        }
+      }).pipe(Effect.forkChild)
+      yield* Deferred.await(reached)
+      yield* Fiber.interrupt(fiber)
+      const written = yield* Ref.get(writes)
+      expect(A.map(written, (entry) => [entry.pull, entry.jobId, entry.outcome])).toStrictEqual([[12, 7, "Sent"]])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "gives up a job log that never comes, tells the other job and says that one is left out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const stalled = yield* Deferred.make<void>()
+      const fiber = yield* passOn({
+        holder: "dankstation",
+        scenario: {
+          owners: [{ id: "owner", owns: "#12" }],
+          pulls: [redPull({ number: 12, ids: [7, 8], minutesAgo: 1 })],
+          blocked: [],
+          kept: [],
+          beforeLog: (jobId) =>
+            jobId === 7 ? Deferred.succeed(stalled, undefined).pipe(Effect.andThen(Effect.never)) : Effect.void
+        }
+      }).pipe(Effect.forkChild)
+      yield* Deferred.await(stalled)
+      yield* TestClock.adjust(TELL_LOOKUP_LIMIT)
+      const [pass, posts, written] = yield* Fiber.join(fiber)
+      expect(posts).toHaveLength(1)
+      expect(saidIn(posts)).toContain(
+        "None of its checks is still running: fix everything that is red in one push. That includes 1 more red job that is not in this message"
+      )
+      expect(A.map(written, (entry) => entry.jobId)).toStrictEqual([8])
+      expect(OrchestratorTell.guards.Ran(pass) && pass.waiting).toBe(1)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "gives up annotations that never come and still tells the job",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const stalled = yield* Deferred.make<void>()
+      const fiber = yield* passOn({
+        holder: "dankstation",
+        scenario: {
+          owners: [{ id: "owner", owns: "#12" }],
+          pulls: [redPull({ number: 12, ids: [7], minutesAgo: 1 })],
+          blocked: [],
+          kept: [],
+          text: "##[error]Process completed with exit code 1.",
+          beforeAnnotations: () => Deferred.succeed(stalled, undefined).pipe(Effect.andThen(Effect.never))
+        }
+      }).pipe(Effect.forkChild)
+      yield* Deferred.await(stalled)
+      yield* TestClock.adjust(TELL_LOOKUP_LIMIT)
+      const [, posts] = yield* Fiber.join(fiber)
+      expect(A.map(posts, (post) => post.threadId)).toStrictEqual(["thread-owner"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "says how many red jobs the limit of a pass left out, and nothing of it when the message names them all",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const jobs = (count: number) => ({
+        owners: [{ id: "owner", owns: "#12" }],
+        pulls: [redPull({ number: 12, ids: A.range(1, count), minutesAgo: 1 })],
+        blocked: [],
+        kept: []
+      })
+      const [, over] = yield* passOn({ holder: "dankstation", scenario: jobs(TELL_LOG_READS + 2) })
+      expect(saidIn(over)).toContain("That includes 2 more red jobs that are not in this message")
+      const [, whole] = yield* passOn({ holder: "dankstation", scenario: jobs(TELL_LOG_READS) })
+      expect(whole).toHaveLength(1)
+      expect(saidIn(whole)).not.toContain("not in this message")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "waits while the helper has an open question, and does not turn to its root",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const pull = yield* helpedPull(1)
+      const [, posts, written] = yield* passOn({
+        holder: "dankstation",
+        scenario: { owners: [], pulls: [pull], blocked: ["thread-child"], kept: [] }
+      })
+      expect(posts).toStrictEqual([])
+      expect(written).toStrictEqual([])
     }, Effect.scoped)
   )
 
@@ -770,6 +1068,172 @@ esac
         expect(
           A.some(tellLines(pass), (line) => Str.includes("pending request count within 10 seconds")(line.text))
         ).toBe(true)
+      })
+    )
+  )
+
+  it.effect("finds a live thread, and takes one for gone only when it is archived or the CLI says it is missing", () =>
+    inTree(
+      {
+        t3: `#!/bin/sh
+case "$3" in
+  live) echo '{"thread":{"pendingRequestCount":1,"archived":false}}' ;;
+  shelved) echo '{"thread":{"pendingRequestCount":0,"archived":true}}' ;;
+  garbled) echo 'not json' ;;
+  gone) echo "Thread $3 is no longer available. Thread ids belong to one environment: for a linked one" >&2; exit 1 ;;
+  *) echo "The server is restarting" >&2; exit 1 ;;
+esac
+`
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("chmod", ["+x", "t3"])
+        const built = yield* Layer.build(ThreadSend.layer)
+        const { find } = Context.get(built, ThreadSend)
+        const found = yield* Effect.forEach(
+          ["live", "shelved", "garbled", "busy", "gone"],
+          (threadId) =>
+            find(threadId).pipe(
+              Effect.match({ onSuccess: () => "found", onFailure: (failed) => `${failed._tag}: ${failed.said}` })
+            ),
+          { concurrency: 1 }
+        ).pipe(
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown({ T3CODE_CLI_PATH: repo.join(repo.root, "t3") })
+          )
+        )
+        expect(A.take(found, 4)).toStrictEqual([
+          "found",
+          "ThreadGone: the thread is archived",
+          "ThreadSendFailed: t3 thread show returned no valid pending request count",
+          "ThreadSendFailed: t3 thread show exited 1: The server is restarting"
+        ])
+        expect(O.exists(A.last(found), Str.startsWith("ThreadGone: "))).toBe(true)
+        expect(O.exists(A.last(found), Str.includes("Thread gone is no longer available."))).toBe(true)
+      })
+    )
+  )
+
+  it.effect("the running server's own CLI is held to the same words for a missing thread", () =>
+    inTree(
+      {
+        t3: `#!/bin/sh
+echo "ServerOwnsDatabaseError: a running server owns it" >&2; exit 1
+`,
+        ".mount_T3-Test/t3code": `#!/bin/sh
+case "$4" in
+  gone) echo "Thread $4 is no longer available. Thread ids belong to one environment: for a linked one" >&2; exit 1 ;;
+  *) echo "The server is restarting" >&2; exit 1 ;;
+esac
+`
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("chmod", ["+x", "t3", ".mount_T3-Test/t3code"])
+        yield* repo.write(
+          repo.join(repo.root, "processes"),
+          `${repo.root}/.mount_T3-Test/t3code ${repo.root}/apps/desktop/main.cjs\n`
+        )
+        const run: RepoShape["run"] = dual(
+          (args) => P.isString(args[0]),
+          (tool: string, args: ReadonlyArray<string>, options?: RunOptions) =>
+            tool === "ps" ? repo.run("cat", ["processes"]) : repo.run(tool, args, options)
+        )
+        const built = yield* Layer.build(ThreadSend.layer).pipe(Effect.provideService(Repo, Repo.of({ ...repo, run })))
+        const { find } = Context.get(built, ThreadSend)
+        const failures = yield* Effect.forEach(["gone", "busy"], (threadId) => Effect.flip(find(threadId)), {
+          concurrency: 1
+        }).pipe(
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown({ T3CODE_CLI_PATH: repo.join(repo.root, "t3") })
+          )
+        )
+        expect(A.map(failures, ThreadGone.is)).toStrictEqual([true, false])
+      })
+    )
+  )
+
+  it.effect(
+    "still owes an owner whose thread could not be read for a passing reason, and tells it on a later pass",
+    () =>
+      inTree(
+        {
+          restarting: "",
+          t3: `#!/bin/sh
+if [ "$3" = thread-unread ] && [ -e restarting ]; then echo "The server is restarting" >&2; exit 1; fi
+echo '{"thread":{"pendingRequestCount":0,"archived":false}}'
+`
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* repo.run("chmod", ["+x", "t3"])
+          const built = yield* Layer.build(ThreadSend.layer)
+          const { find, checkReady } = Context.get(built, ThreadSend)
+          const pull = yield* footerPull("thread-unread", "thread-live")
+          const passWith = (kept: ReadonlyArray<ToldEntry>) =>
+            passOn({
+              holder: "dankstation",
+              readiness: { find, checkReady },
+              scenario: { owners: [], pulls: [pull], blocked: [], kept }
+            }).pipe(
+              Effect.provideService(
+                ConfigProvider.ConfigProvider,
+                ConfigProvider.fromUnknown({ T3CODE_CLI_PATH: repo.join(repo.root, "t3") })
+              )
+            )
+          const [first, early, kept] = yield* passWith([])
+          expect([early, kept]).toStrictEqual([[], []])
+          expect(OrchestratorTell.guards.Ran(first) && first.waiting).toBe(1)
+          yield* repo.remove(repo.join(repo.root, "restarting"))
+          const [, told, settled] = yield* passWith(kept)
+          expect(A.map(told, (post) => post.threadId)).toStrictEqual(["thread-unread", "thread-live"])
+          expect(A.map(settled, (entry) => [entry.jobId, entry.outcome, entry.threadId])).toStrictEqual([
+            [7, "Sent", O.none()]
+          ])
+        })
+      )
+  )
+
+  it.effect("sends without --steer when the CLI's help never answers", () =>
+    inTree(
+      {
+        t3: `#!/bin/sh
+case "$*" in
+  "thread send --help")
+    trap '' TERM
+    : > started
+    exec sleep 60 ;;
+  "thread show owner --messages 0 --json") echo '{"thread":{"pendingRequestCount":0}}' ;;
+  "thread send owner -") cat > sent ;;
+  *) exit 2 ;;
+esac
+`
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("chmod", ["+x", "t3"])
+        const built = yield* Layer.build(ThreadSend.layer)
+        const fiber = yield* Context.get(built, ThreadSend)
+          .steer(ThreadPost.make({ threadId: "owner", message: "red job" }))
+          .pipe(
+            Effect.provideService(
+              ConfigProvider.ConfigProvider,
+              ConfigProvider.fromUnknown({ T3CODE_CLI_PATH: repo.join(repo.root, "t3") })
+            ),
+            Effect.forkChild
+          )
+        yield* repo
+          .exists(repo.join(repo.root, "started"))
+          .pipe(
+            Effect.repeat({ until: (started) => started, schedule: Schedule.spaced("10 millis") }),
+            TestClock.withLive
+          )
+        yield* TestClock.adjust(TELL_LOOKUP_LIMIT)
+        yield* Fiber.join(fiber)
+        const message = yield* repo.text(repo.join(repo.root, "sent"))
+        expect(message).toBe("red job")
       })
     )
   )

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e6992cde5465c833266c089d4bcf56d226044b1a046698f45bd5ad471a3afe2c",
+  "review_key": "similar-code:review:v1:087ff5bde9c479219fcf87706cdb2d8138c1f04d1a17fba83f9e26608ca6a55a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for the six bookkeeping commands it names; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced, keptEarlier+kept to be what stays in force, and keptEarlier+removed+kept to equal what was in force. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

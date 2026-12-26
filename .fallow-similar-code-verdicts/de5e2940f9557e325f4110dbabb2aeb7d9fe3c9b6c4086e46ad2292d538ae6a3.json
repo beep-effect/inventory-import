@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:de5e2940f9557e325f4110dbabb2aeb7d9fe3c9b6c4086e46ad2292d538ae6a3",
+  "review_key": "similar-code:review:v1:c300518cd5f2f3235cd0eca9d78eaba32f84a02a8ea334c955c5185298d6a465",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "checksOf chooses which checks speak for a head: those of each workflow's newest run, other apps' and the commit statuses. checkBlockers calls it and turns the checks that have not passed into blockers. One is the other's input."
+}

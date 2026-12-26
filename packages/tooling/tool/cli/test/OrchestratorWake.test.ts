@@ -40,13 +40,23 @@ import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import type { ThreadStartShape } from "../src/commands/Orchestrator/ThreadStart.service.ts"
 import { ThreadStart, startArguments } from "../src/commands/Orchestrator/ThreadStart.service.ts"
 import { ThreadSendFailed, ThreadStartFailed } from "../src/commands/Orchestrator/Wake.errors.ts"
-import { deliveryLines, deliveryOf, fileStateOf, timerFiles } from "../src/commands/Orchestrator/Wake.rules.ts"
+import {
+  deliveryLines,
+  deliveryOf,
+  fileStateOf,
+  installCommands,
+  leftLines,
+  timerFiles,
+  timerStateLine,
+  timersOf
+} from "../src/commands/Orchestrator/Wake.rules.ts"
 import type { TimerFileState } from "../src/commands/Orchestrator/Wake.schema.ts"
 import {
   OrchestratorDelivery,
   SweepDelivery,
   SweepTarget,
   ThreadPost,
+  TimerName,
   TimerSetting,
   TimerUnitFile
 } from "../src/commands/Orchestrator/Wake.schema.ts"
@@ -124,7 +134,8 @@ const deliverAt = Effect.fnUntraced(function* (ask: {
         const send: ThreadSendShape["send"] = ask.fakes.send
         const steer: ThreadSendShape["steer"] = ask.fakes.send
         const checkReady: ThreadSendShape["checkReady"] = () => Effect.void
-        return ThreadSend.of({ send, checkReady, steer })
+        const find: ThreadSendShape["find"] = () => Effect.void
+        return ThreadSend.of({ send, find, checkReady, steer })
       }),
       Layer.sync(ThreadStart, () => {
         const start: ThreadStartShape["start"] = ask.fakes.start
@@ -485,10 +496,10 @@ describe("orchestrator sweep --deliver on a lapsed lease", () => {
 
 describe("orchestrator timer", () => {
   it("writes a service that runs the delivering sweep in the clone, and a timer every half hour", () => {
-    const files = A.take(
-      timerFiles(TimerSetting.make({ root: "/srv/inventory-import", t3Cli: O.some("/opt/t3/bin/t3") })),
-      2
-    )
+    const files = timerFiles({
+      setting: TimerSetting.make({ root: "/srv/inventory-import", t3Cli: O.some("/opt/t3/bin/t3") }),
+      names: ["sweep"]
+    })
     expect(A.map(files, (file) => file.name)).toStrictEqual([
       "beep-orchestrator-sweep.service",
       "beep-orchestrator-sweep.timer"
@@ -543,10 +554,47 @@ describe("orchestrator timer", () => {
   )
 
   it("carries no T3 CLI when none was set, and doubles a percent sign systemd would read as a specifier", () => {
-    const files = timerFiles(TimerSetting.make({ root: "/srv/100%/clone", t3Cli: O.none() }))
+    const files = timerFiles({
+      setting: TimerSetting.make({ root: "/srv/100%/clone", t3Cli: O.none() }),
+      names: TimerName.literals
+    })
     const service = A.map(A.take(files, 1), (file) => file.text)
     expect(A.map(service, (text) => Str.includes("T3CODE_CLI_PATH")(text))).toStrictEqual([false])
     expect(A.map(service, (text) => Str.includes("WorkingDirectory=/srv/100%%/clone\n")(text))).toStrictEqual([true])
+  })
+
+  it("installs the one timer it is asked for and says the other is left alone, and both when asked for neither", () => {
+    const setting = TimerSetting.make({ root: "/srv/clone", t3Cli: O.none() })
+    const tell = timersOf(O.some("tell"))
+    expect(A.map(timerFiles({ setting, names: tell }), (file) => file.name)).toStrictEqual([
+      "beep-orchestrator-tell.service",
+      "beep-orchestrator-tell.timer"
+    ])
+    expect(installCommands(tell)).toStrictEqual([
+      ["daemon-reload"],
+      ["enable", "--now", "beep-orchestrator-tell.timer"]
+    ])
+    expect(A.map(leftLines(tell), (line) => line.text)).toStrictEqual([
+      "beep-orchestrator-sweep.timer: not asked for, left as it was."
+    ])
+    const both = timersOf(O.none())
+    expect(installCommands(both)).toStrictEqual([
+      ["daemon-reload"],
+      ["enable", "--now", "beep-orchestrator-sweep.timer"],
+      ["enable", "--now", "beep-orchestrator-tell.timer"]
+    ])
+    expect(leftLines(both)).toStrictEqual([])
+  })
+
+  it("says plainly whether a timer is on, and nothing when systemd did not say", () => {
+    const said = (state: string) =>
+      O.map(
+        timerStateLine({ name: "sweep", shown: [`beep-orchestrator-sweep.timer ActiveState=${state}`] }),
+        (line) => line.text
+      )
+    assertSome(said("active"), "The sweep timer is on: it runs `orchestrator sweep --deliver`.")
+    assertSome(said("inactive"), "The sweep timer is off: nothing runs `orchestrator sweep --deliver` by itself.")
+    assertNone(timerStateLine({ name: "sweep", shown: [] }))
   })
 
   it("says whether a unit file on disk is missing, as install writes it, or different", () => {

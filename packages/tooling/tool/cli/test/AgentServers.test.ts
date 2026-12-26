@@ -202,7 +202,8 @@ const startFault =
 const evidence: Record<Need, RegExp> = {
   Vault: /op:\/\/|\bop run\b/,
   InstalledWorktree: /node_modules\//,
-  LocalTelemetry: /container:inventory-telemetry\b/
+  // The folder Docker Compose labels the container with, by which an entry finds it.
+  LocalTelemetry: /apps\/inventory\/telemetry\b/
 }
 
 /** All an entry says, where what it needs is looked for: its words, its address and its environment's values. */
@@ -318,7 +319,10 @@ layer(here)("the MCP servers of the committed agent files", (it) => {
 })
 
 const remote = { url: "https://mcp.example.com/mcp" }
-const telemetry = { command: "docker", args: ["run", "--network=container:inventory-telemetry", "image:1.0.0"] }
+const telemetry = {
+  command: "sh",
+  args: ["-c", 'docker ps -q --filter label=com.docker.compose.project.working_dir="$root/apps/inventory/telemetry"']
+}
 
 const faultsIn = Effect.fnUntraced(function* ({
   file,

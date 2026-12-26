@@ -21,6 +21,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 import * as Toml from "effect/encoding/Toml"
 
@@ -94,21 +95,21 @@ const suppliesCollector = (source: string): boolean => {
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
+/** One line for a shell: find the telemetry container of the checkout the session is in, then join its network. */
 const grafanaArgs = [
-  "run",
-  "--rm",
-  "-i",
-  "--entrypoint",
-  "/app/mcp-grafana",
-  "--network=container:inventory-telemetry",
-  "-e",
-  "GRAFANA_URL=http://127.0.0.1:3000",
-  "grafana/mcp-grafana:2.5.0",
-  "--transport",
-  "stdio",
-  "--disable-write",
-  "--enabled-tools=datasource,prometheus,loki,tempo,dashboard,search"
-] as const
+  "-c",
+  A.join(
+    [
+      "root=$(git rev-parse --show-toplevel);",
+      'id=$(docker ps -q --filter label=com.docker.compose.project.working_dir="$root/apps/inventory/telemetry" | head -n1);',
+      '[ -n "$id" ] || { echo "Run bun run beep app telemetry up first" >&2; exit 1; };',
+      "exec docker run --rm -i --entrypoint /app/mcp-grafana --network=container:$id",
+      "-e GRAFANA_URL=http://127.0.0.1:3000 grafana/mcp-grafana:2.5.0 --transport stdio --disable-write",
+      "--enabled-tools=datasource,prometheus,loki,tempo,dashboard,search"
+    ],
+    " "
+  )
+]
 
 const readField =
   (key: string) =>
@@ -120,12 +121,11 @@ const matchesArgs =
   (actual: unknown): boolean =>
     A.isArray(actual) && actual.length === expected.length && A.every(actual, (arg, index) => arg === expected[index])
 
-/** The launch and nothing else, but for the switch that keeps it off by default in Codex. */
 const matchesStdio = (entry: unknown): boolean =>
   P.hasProperty(entry, "command") &&
   P.hasProperty(entry, "args") &&
-  R.size(entry) === (P.hasProperty(entry, "enabled") ? 3 : 2) &&
-  entry.command === "docker" &&
+  R.size(entry) === 2 &&
+  entry.command === "sh" &&
   matchesArgs(grafanaArgs)(entry.args)
 
 const matchesOpenCode = (entry: unknown): boolean =>
@@ -133,11 +133,11 @@ const matchesOpenCode = (entry: unknown): boolean =>
   P.hasProperty(entry, "type") &&
   R.size(entry) === 2 &&
   entry.type === "local" &&
-  matchesArgs(["docker", ...grafanaArgs])(entry.command)
+  matchesArgs(["sh", ...grafanaArgs])(entry.command)
 
 layer(here)("project Grafana registrations", (it) => {
   it.effect(
-    "use the same pinned read-only Docker launch and contain no credential settings",
+    "find the checkout's own telemetry container, use the same pinned read-only launch and contain no credential settings",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
 
@@ -164,6 +164,9 @@ layer(here)("project Grafana registrations", (it) => {
               const matches = Result.getSuccess(Toml.parse(text)).pipe(
                 O.flatMap(readField("mcp_servers")),
                 O.flatMap(readField("grafana")),
+                // Codex's file also holds the switch that keeps the server off by default.
+                O.filter(P.isObject),
+                O.map(Struct.omit(["enabled"])),
                 O.exists(matchesStdio)
               )
               assertTrue(matches, file)
