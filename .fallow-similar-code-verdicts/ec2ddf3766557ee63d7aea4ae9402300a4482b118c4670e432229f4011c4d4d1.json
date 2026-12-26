@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ec2ddf3766557ee63d7aea4ae9402300a4482b118c4670e432229f4011c4d4d1",
+  "review_key": "similar-code:review:v1:5ff4e996ba10f1107d1f6cfc9466cb1bd2df1a8026a833f43b916e931d96b06c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "largePlan calls emptyPlanOf and replaces its rows and replacements with a thousand rows of long text and two replacements, to test a plan stored in pieces. emptyPlanOf is the shared base with no rows. One is built on the other, so there is no shared body left to extract."
+}
