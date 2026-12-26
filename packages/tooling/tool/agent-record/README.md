@@ -385,7 +385,8 @@ are different or not whole. Every file with something to say gets a line of its 
 different or not whole the command fails, so that a script notices.
 
 A range can differ though nothing is wrong: the comparison knows the secrets that this machine holds today, and one
-changed since the capture is no longer among them. Only Claude Code sessions can be restored. An erased session is not given back.
+changed since the capture is no longer among them. The rules that find secrets also change, so a range captured under older
+rules can differ from one replaced today. Only Claude Code sessions can be restored. An erased session is not given back.
 
 ## Verify
 

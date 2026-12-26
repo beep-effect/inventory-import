@@ -14,21 +14,25 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { Segment, Source, WholeFile } from "@beep/agent-record-model/Evidence"
 import { Redactor } from "@beep/agent-record-model/Redactor"
-import type { RestoreStopped } from "@beep/agent-record/AgentRecordTool"
+import { RestoreStopped } from "@beep/agent-record/AgentRecordTool"
 import { makeRedactor } from "@beep/agent-record/Redaction"
 
 import type { LeftOut } from "../src/RefusedSessions.rules.ts"
+import { restoreCommand } from "../src/Restore.command.ts"
 import { restoreSession } from "../src/Restore.task.ts"
 import type { RestoredFile } from "../src/RestoredFile.rules.ts"
 import { hasFault, restoredLines } from "../src/RestoredFile.rules.ts"
+import { withLines } from "./support/Lines.fixture.ts"
 import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
 import { part, store } from "./support/Stored.fixture.ts"
 
@@ -111,14 +115,17 @@ const restored = Effect.fnUntraced(function* (input: {
   )
 })
 
+/** The command as it is typed. */
+const run = Command.runWith(restoreCommand, { version: "0.0.0" })
+
 /** What is said of the files, without the folder that this test made. */
 const said = ({ files, to }: { readonly files: ReadonlyArray<RestoredFile>; readonly to: string }) =>
   A.map(restoredLines({ files, to }), (one) => Str.replaceAll(to, "TO")(one))
 
-layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents restore", (it) => {
+layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto, FetchHttpClient.layer))("agents restore", (it) => {
   it.effect(
     "gives a transcript that grew back as one file, with its secrets replaced",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RestoreStopped, Needs> {
       const at = yield* place()
       const [first, second, third] = [line("one"), line(`the key is ${secret}`), line("three")]
       const redactor = makeRedactor({ machineSecrets: [secret] })
@@ -145,7 +152,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents restore", 
 
   it.effect(
     "says that a range is missing, and where the original says something else",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RestoreStopped, Needs> {
       const at = yield* place()
       const [first, second, third] = [line("one"), line("two"), line("three")]
       yield* original({ at, text: `${first}${second}${third}` })
@@ -163,7 +170,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents restore", 
 
   it.effect(
     "keeps one of two readings of the same lines, and counts ranges that cross",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RestoreStopped, Needs> {
       const at = yield* place()
       const [first, second, third] = [line("one"), line("two"), line("three")]
       yield* original({ at, text: `${first}${second}${third}` })
@@ -186,7 +193,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents restore", 
 
   it.effect(
     "takes the newer of two readings of one range",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RestoreStopped, Needs> {
       const at = yield* place()
       const [before, after] = [line("a secret"), line("[hidden]")]
       const range = { from: 0, to: size(before) }
@@ -203,7 +210,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents restore", 
 
   it.effect(
     "counts what was stored of a shorter file that took the place of the first",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RestoreStopped, Needs> {
       const at = yield* place()
       const [first, second] = [line("one"), line("two")]
       yield* keep({ at, run: "a", text: first + second, from: 0 })
@@ -225,7 +232,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents restore", 
 
   it.effect(
     "gives back the newest reading of a file that is rewritten",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RestoreStopped, Needs> {
       const at = yield* place()
       const file = `${id}/notes.json`
       yield* original({ at, file, text: "newer words" })
@@ -249,7 +256,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents restore", 
 
   it.effect(
     "gives back the sub-agents' files of the session, and those of no other one",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails | RestoreStopped, Needs> {
       const at = yield* place()
       yield* keep({ at, run: "a", text: line("one"), from: 0 })
       yield* keep({ at, run: "b", file: `${id}/subagents/agent-1.jsonl`, text: line("helper"), from: 0 })
@@ -274,7 +281,11 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents restore", 
 
   it.effect(
     "writes nothing of an erased session, of an unknown one, or into a folder that is there",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<typeof restored>> | Effect.Success<ReturnType<typeof restored>>,
+      Needs
+    > {
       const fs = yield* FileSystem.FileSystem
       const at = yield* place()
       const empty = yield* Effect.flip(restored({ at }))
@@ -297,6 +308,31 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents restore", 
       )
       const left = yield* fs.readDirectory(at.to)
       deepStrictEqual(left, [])
+    })
+  )
+
+  it.effect(
+    "writes a session as a command, and fails after it said that a range is missing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<typeof run>> | Effect.Success<ReturnType<typeof run>> | Fails,
+      Effect.Services<ReturnType<typeof run>> | Needs
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const at = yield* place()
+      const [first, second, third] = [line("one"), line("two"), line("three")]
+      yield* keep({ at, run: "a", text: first, from: 0 })
+      const { lines } = yield* run([id, "--to", at.to, "--data", at.data]).pipe(withLines)
+      const text = yield* fs.readFileString(`${at.to}/sample${at.root}/${id}.jsonl`)
+      strictEqual(text, first)
+      strictEqual(A.length(lines), 2)
+      yield* keep({ at, run: "b", text: third, from: size(first + second) })
+      const again = `${at.to}-again`
+      const holed = yield* run([id, "--to", again, "--data", at.data]).pipe(Effect.flip, withLines)
+      assertTrue(Str.includes("Different or not whole: 1.")(holed.lines[0] ?? ""))
+      assertTrue(RestoreStopped.is(holed.value))
+      const both = yield* Effect.flip(run([id, "--to", at.to, "--data", at.data, "--worker", "https://invented.test"]))
+      strictEqual(both.message, "Choose either --worker or --data.")
     })
   )
 })

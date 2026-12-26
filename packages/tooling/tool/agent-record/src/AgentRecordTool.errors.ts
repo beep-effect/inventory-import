@@ -453,6 +453,8 @@ export class RestoreStopped extends S.TaggedError<RestoreStopped, { readonly bra
   { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why, in words" })) },
   { description: "Restoring a stored session stopped" }
 ) {
+  static readonly is = S.is(RestoreStopped)
+
   /** The reason, in one sentence. */
   override get message(): string {
     return this.reason

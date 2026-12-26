@@ -150,11 +150,11 @@ export const restoreCommand = Command.make(
   ),
   examples([
     {
-      words: "0b9e7c52-5f0e-4a53-9a55-2f1f4f7c1d11 --to /home/me/restored",
-      does: "Reads the Worker's store and writes the session's files under /home/me/restored"
+      words: "0b9e7c52-5f0e-4a53-9a55-2f1f4f7c1d11 --to /tmp/restored",
+      does: "Reads the Worker's store and writes the session's files under /tmp/restored"
     },
     {
-      words: "0b9e7c52-5f0e-4a53-9a55-2f1f4f7c1d11 --to /home/me/restored --data /home/me/record",
+      words: "0b9e7c52-5f0e-4a53-9a55-2f1f4f7c1d11 --to /tmp/restored --data /tmp/record",
       does: "Reads a capture directory of this machine"
     }
   ])
