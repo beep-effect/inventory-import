@@ -10,14 +10,14 @@
   {
     "slug": "take-back-agreement",
     "id": "take-back-split",
-    "acceptance": "A test stops a take-back after its first items and holds it for twenty minutes. The model then takes the rest back, and no item is counted twice.",
+    "acceptance": "A slow test cuts the take-back's request off between the model's write and D1's and reads both stores; it is seen failing on the code before this goal and passing after. Since the model alone answers a take-back, a test that stops one for twenty minutes after its first items holds that the rest is taken back and nothing is counted twice.",
     "folder": "packages/catalog/domain",
     "test": "packages/catalog/domain/test/TakeBackItems.test.ts",
     "title": "a take-back stopped for twenty minutes after its first piece takes the rest back, and nothing is counted twice",
     "manual": {
-      "observer": "Codex, 2026-12-15",
-      "scope": "Read the original edited-item failure at c20799c501f1a32a18c49ea8695c5e60daeab419. D1 still held 155 items after recovery. The test expected one.",
-      "reference": "https://github.com/beep-effect/inventory-import/actions/runs/48668151513/job/149587118702"
+      "observer": "Claude Opus 5.6, 2026-12-26",
+      "scope": "Broke TakeBackItems.saga.ts on purpose at 19a124642d, counting the first finished piece twice, and ran the test. It failed: it expected 70 items removed and read 134. The code was restored.",
+      "reference": "packages/catalog/domain/test/TakeBackItems.test.ts at 19a124642d, with that one line of the saga broken"
     }
   }
 ]
