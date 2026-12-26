@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:33ffe3febe039b6e50e32f126c97dfaacf18a296e8a0ba6aac92ea8159e76d76",
+  "review_key": "similar-code:review:v1:35f8292762329b6ed86c6aac6c5a22093a520dc820a01191fad529fc5adef83b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "changesOfModel builds one half of a UNION ALL: the changed values of the imports whose confirms only the model's tables hold, from importDraft, importChangeRow and importBatchRow in a fixed join order. readsOf defines the import store's shared reads, and its read of changed values calls changesOfModel for that half. The other half reads importChange and importBatch, which hold in plain columns what the model keeps in JSON, and decides what was taken back from other tables. The two halves must answer the same columns, which is the likeness; they are a caller and its part."
+}
