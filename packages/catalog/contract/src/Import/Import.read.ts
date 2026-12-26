@@ -125,6 +125,13 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
           "What a press of Confirm, Take back or Remove names, as the server read it with this view: send `seen` with each, and `shown` with Confirm. Null when the picture is unavailable"
       }),
       S.withConstructorDefault(Effect.succeedNone)
+    ),
+    alreadyTakenBack: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.annotateKey({
+        description:
+          "This view answers a press of Take back that did nothing, because another press had taken the import back before it; false in every other answer"
+      })
     )
   },
   {
@@ -180,6 +187,7 @@ export declare namespace ImportView {
     readonly takeBack: TakeBackState.Encoded
     readonly takenBack: ReadonlyArray<MatchTakeBack.Encoded>
     readonly press: PressPicture.Encoded | null
+    readonly alreadyTakenBack: boolean
   }
 }
 

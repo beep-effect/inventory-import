@@ -262,8 +262,8 @@ export const unwritten = (view: ImportView): boolean => ImportStatus.is.Imported
 const unfinishedSaidAfter = { hours: 1 } as const
 
 /**
- * Why an import whose items are in still cannot be taken back, more than an hour after it was confirmed: our own write
- * of it keeps failing. None within the hour, while the server tries again each minute, and none once it is written.
+ * Why an import whose items are in still cannot be taken back, more than an hour after it was confirmed: no result of
+ * it is stored. None within the hour, and none once its result is stored.
  *
  * @category formatting
  */
@@ -409,17 +409,22 @@ export const importFinishedLateSentence = (view: ImportView): O.Option<string> =
   )
 
 /**
- * The toast after a take-back: the whole take-back's numbers, over every confirm it undid, or that it is running.
+ * The toast after a take-back: the whole take-back's numbers, over every confirm it undid, or that it is running. None
+ * where another press had already taken the import back: the page shows it taken back, by whom and when.
  *
  * @category formatting
  */
-export const tookBackSentence = (done: ImportView): string =>
-  A.last(done.history).pipe(
+// decision: 2026-12-03-a-second-open-again-or-take-back-says-nothing
+export const tookBackSentence = (done: ImportView): O.Option<string> => {
+  if (done.alreadyTakenBack) return O.none()
+  return A.last(done.history).pipe(
     O.filter(ImportEvent.guards.TakenBack),
     O.match({
       onSome: (event) =>
         `Took back ${items(event.removed)} from ${done.fileName}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}`,
       onNone: () =>
         beingTakenBack(done) ? beingTakenBackSentence(done) : `${done.fileName} has nothing left to take back`
-    })
+    }),
+    O.some
   )
+}

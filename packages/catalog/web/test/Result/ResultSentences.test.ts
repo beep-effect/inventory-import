@@ -165,8 +165,13 @@ describe("the Result step's sentences", () => {
       restored: 0,
       kept: 1
     })
-    expect(tookBackSentence(viewAt({ revision: 1, history: [event] }))).toBe("Took back 3 items from items.csv, kept 1")
-    expect(tookBackSentence(viewAt({ revision: 1 }))).toBe("items.csv has nothing left to take back")
+    expect(tookBackSentence(viewAt({ revision: 1, history: [event] }))).toEqual(
+      O.some("Took back 3 items from items.csv, kept 1")
+    )
+    expect(tookBackSentence(viewAt({ revision: 1 }))).toEqual(O.some("items.csv has nothing left to take back"))
+    // Pressed on an import that somebody else had already taken back: their work is never claimed.
+    const theirs = Struct.assign(viewAt({ revision: 1, history: [event] }), { alreadyTakenBack: true })
+    expect(tookBackSentence(theirs)).toEqual(O.none())
   })
 
   it("says a second take-back is being taken back until its own numbers are there, never the first one's", () => {
@@ -207,7 +212,7 @@ describe("the Result step's sentences", () => {
       title: "Taking back items.csv",
       line: running,
       late: O.none(),
-      toast: running,
+      toast: O.some(running),
       after: O.none(),
       opens: "All"
     })
@@ -217,7 +222,7 @@ describe("the Result step's sentences", () => {
       title: "Took back items.csv",
       line: expect.stringContaining("removed 2 items"),
       late: O.some("The take-back of items.csv took longer than usual and has now finished: removed 2 items."),
-      toast: "Took back 2 items from items.csv",
+      toast: O.some("Took back 2 items from items.csv"),
       after: O.some("TakenBack"),
       opens: "TakenBack"
     })

@@ -360,7 +360,14 @@ describe("an import, over the twins", () => {
         ])
         const got14 = yield* storedOfActor().pipe(as(marcus))
         expect(A.map(got14, (item) => item.sku)).toEqual(["AAA-0001"])
-        yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
+        const resent = yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
+        // Dana's page had not heard of it. The press does nothing, and the answer says that another press had done it.
+        const second = yield* imports.takeBack({ params: { id }, payload: takeBackPress() }).pipe(as(dana))
+        expect(A.map([back, resent, second], (view) => [view.status, view.alreadyTakenBack])).toEqual([
+          ["TakenBack", false],
+          ["TakenBack", false],
+          ["TakenBack", true]
+        ])
         const got3 = yield* said("Took back an import")
         expect(got3).toEqual([
           "Marcus Oyelaran: Took back an import: five.csv: removed 2 items, kept 1 that had changed since"
@@ -1558,6 +1565,34 @@ describe("a take-back that failed on our side", () => {
         expect(sent).toBe(0)
         const failed = yield* said("failed")
         expect(failed).toEqual(["Marcus Oyelaran: Take-back failed, nothing was changed: five.csv"])
+      })
+    )
+
+    it.effect(
+      "leaves no failure line when the press had landed before and only the read of its second sending failed",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, PressNeeds> {
+        const view = yield* inForce
+        const press = {
+          params: { id: view.id },
+          payload: TakeBackRequest.make(Struct.assign(takeBackPress(), { seen: view.change }))
+        }
+        const imports = yield* importsEndpoints
+        yield* imports.takeBack(press).pipe(as(marcus), Effect.orDie)
+        const store = yield* ImportStore
+        const reads = yield* Ref.make(0)
+        const find: ImportStoreShape["find"] = dual(2, (...asked: Parameters<ImportStoreShape["find"]>) =>
+          reads.pipe(
+            Ref.getAndUpdate(Num.increment),
+            Effect.flatMap((before) => (before === 0 ? Effect.fail(unread) : store.find(...asked)))
+          )
+        )
+        const once = yield* importsEndpoints.pipe(
+          Effect.provideService(ImportStore, ImportStore.of(Struct.assign(store, { find })))
+        )
+        const answered = yield* once.takeBack(press).pipe(as(marcus), Effect.orDie)
+        expect([answered.status, answered.alreadyTakenBack]).toEqual(["TakenBack", false])
+        const failed = yield* said("failed")
+        expect(failed).toEqual([])
       })
     )
 

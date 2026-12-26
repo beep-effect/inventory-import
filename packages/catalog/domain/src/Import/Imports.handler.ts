@@ -48,7 +48,9 @@ import type {
 } from "@inventory/catalog-contract/Import/Press.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ImportPlace } from "@inventory/catalog-contract/Import/values/ImportPlace.value"
+import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
@@ -236,6 +238,13 @@ const asPressed = ({
       DraftStatus.is.Imported(draft.status) ? Struct.assign(draft, { status: DraftStatus.Enum.TakenBack }) : draft
   })
 }
+
+/**
+ * Whether an import on which a press of Take back did nothing had been taken back, and not only opened again: the model
+ * answers both the same way. Rows that still read confirmed are behind the model.
+ */
+const takenBackBefore = (view: ImportView): boolean =>
+  !ImportStatus.is.Open(view.status) || O.exists(A.last(view.history), ImportEvent.guards.TakenBack)
 
 /** The import changed while it was being read: it is read again, at most `draftTries` times. */
 class DraftContention extends S.TaggedError<DraftContention, { readonly brand: unique symbol }>(
@@ -1231,12 +1240,14 @@ export const importsEndpoints = Effect.gen(function* () {
       cause: Cause.Cause<E | StorageUnavailable>
     ): Effect.fn.Return<boolean, E | StorageUnavailable> {
       const left = yield* Ref.get(went)
-      if (!left) {
-        yield* sayFailed(press)
+      const held = yield* Effect.option(found)
+      if (!O.contains(held, true)) {
+        if (left) return yield* unread
+        // Sent again after a lost answer, a press can fail before it is sent and still stand from the first time. So
+        // the failure line is written only where the rows were read and do not hold the press.
+        if (O.isSome(held)) yield* sayFailed(press)
         return yield* Effect.failCause(cause)
       }
-      const taken = yield* found
-      if (!taken) return yield* unread
       yield* Effect.logWarning("A press that was taken lost its answer: it is answered from what is stored").pipe(
         Effect.annotateLogs({
           "import.id": press.id,
@@ -1264,7 +1275,9 @@ export const importsEndpoints = Effect.gen(function* () {
     const read = Effect.gen(function* () {
       const after = yield* find(press.actor, press.id)
       const draft = yield* asItStands(press.actor, after)
-      return yield* viewOf(press.actor, taken ? asPressed({ draft, kind: press.kind, seen }) : draft)
+      if (taken) return yield* viewOf(press.actor, asPressed({ draft, kind: press.kind, seen }))
+      const view = yield* viewOf(press.actor, draft)
+      return Struct.assign(view, { alreadyTakenBack: takenBackBefore(view) })
     })
     return read.pipe(
       Effect.catchCauseIf(failedOnOurSide, () =>
