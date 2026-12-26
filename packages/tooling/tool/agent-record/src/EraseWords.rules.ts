@@ -14,7 +14,7 @@ import type { Sha256 } from "@beep/agent-record-model/Common"
 import type { ErasedSession } from "@beep/agent-record-model/Evidence"
 import { Erased } from "@beep/agent-record-model/Evidence"
 
-import { SessionPlan } from "./Erase.rules.ts"
+import { SessionPlan, senderName } from "./Erase.rules.ts"
 import type { Fingerprint } from "./Fingerprint.schema.ts"
 import { namesSession } from "./RefusedSessions.rules.ts"
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
@@ -51,6 +51,87 @@ export interface EraseJob {
  */
 export const sessionOfJob = ({ target }: Pick<EraseJob, "target">): O.Option<ErasedSession> =>
   Erased.guards.Session(target.erased) ? O.some(target.erased) : O.none()
+
+/**
+ * What a job erases, as a message names it.
+ *
+ * @category formatting
+ */
+export const nameOfJob = (job: Pick<EraseJob, "target">): string =>
+  O.match(sessionOfJob(job), { onNone: () => "the secret", onSome: ({ sessionId }) => `session ${sessionId}` })
+
+/**
+ * The jobs whose sessions a command put on the list and has not begun to erase.
+ *
+ * **Details**
+ *
+ * `sure` were read back with the list. `unsure` were being written when the command stopped.
+ *
+ * @category models
+ */
+export interface ListedJobs {
+  readonly sure: ReadonlyArray<EraseJob>
+  readonly unsure: ReadonlyArray<EraseJob>
+}
+
+/**
+ * The jobs that are none of these others, by their requests.
+ *
+ * @category getters
+ */
+export const jobsWithout = ({
+  jobs,
+  others
+}: {
+  readonly jobs: ReadonlyArray<EraseJob>
+  readonly others: ReadonlyArray<Pick<EraseJob, "request">>
+}): ReadonlyArray<EraseJob> => A.filter(jobs, ({ request }) => !A.some(others, (other) => other.request === request))
+
+/** Name the sessions of some jobs, each with the sender that the list has it from. Nothing when they erase a secret. */
+const listedWords = ({ jobs, are }: { readonly jobs: ReadonlyArray<EraseJob>; readonly are: string }) =>
+  A.match(A.filterMap(jobs, Filter.fromPredicateOption(sessionOfJob)), {
+    onEmpty: () => O.none(),
+    onNonEmpty: (sessions) => {
+      const names = A.join(
+        A.map(sessions, ({ sessionId, sender }) =>
+          sender === undefined ? sessionId : `${sessionId} (${senderName(sender)})`
+        ),
+        ", "
+      )
+      return O.some(
+        `Each session named here ${are}, but this command did not remove it and it may still be stored: ${names}. ` +
+          "Run the command again to remove it. If it asks for --person and --machine, the list has the sender shown here."
+      )
+    }
+  })
+
+/**
+ * What a stop leaves of the sessions that the command has put on the list, or nothing when it leaves none.
+ *
+ * **Details**
+ *
+ * They stay on the list, so a session that is still stored is hidden from every table until its erase runs. Another
+ * command can have removed one since the evidence was read, so none of them is said to be stored for certain.
+ *
+ * @category formatting
+ */
+export const stillListed = ({ sure, unsure }: ListedJobs): O.Option<string> =>
+  O.map(
+    O.liftPredicate(
+      A.getSomes([
+        listedWords({
+          jobs: sure,
+          are: "is on the list of erased sessions by now, so its next lines are left out"
+        }),
+        listedWords({
+          jobs: jobsWithout({ jobs: unsure, others: sure }),
+          are: "may be on the list of erased sessions by now, and its next lines are then left out"
+        })
+      ]),
+      A.isArrayNonEmpty
+    ),
+    A.join(" ")
+  )
 
 /** What to say of the holes a search passed, or nothing when there were none. */
 const holesPassed = (gaps: ReadonlyArray<string>): string =>
@@ -153,6 +234,35 @@ export const planRefusal = ({
  */
 export type LastReading = Result.Result<O.Option<Pick<RefusedSessions, "entries">>, O.Option<DateTime.Utc>>
 
+/** What to say when the list could not be read at the end. The copies of what was sent then go by no known list. */
+const uncheckedList = ({
+  sessions,
+  held
+}: {
+  readonly sessions: ReadonlyArray<ErasedSession>
+  readonly held: O.Option<DateTime.Utc>
+}): string => {
+  const waiting = O.match(held, {
+    onNone: () => "",
+    onSome: (until) => `, and machines with it may send nothing until ${DateTime.formatIso(until)}`
+  })
+  const copies = A.isReadonlyArrayEmpty(sessions)
+    ? ""
+    : " Each capturing machine keeps its copy of these sessions under `sent/` in its data folder until it runs " +
+      "`bun run beep agents send` with them on its list, and a rebuild with `--data` over that folder reads them again."
+  return (
+    ` The list of erased sessions could not be checked at the end${waiting}. Run the same command again to ` +
+    `check it.${copies}`
+  )
+}
+
+/** What to say of sessions that are on the list, which `lines` names. */
+const keptOut = (lines: string): string =>
+  ` ${lines} are left out on each machine where \`bun run beep agents refused\` was run for this store. At its ` +
+  "next `bun run beep agents send`, such a machine also removes them from its copies of what it sent, under " +
+  "`sent/` in its data folder. Any other machine keeps its copies, and a rebuild with `--data` over that folder " +
+  "reads them again."
+
 /** What to say of the list, for the sessions of the command. */
 const onTheList = ({
   sessions,
@@ -161,34 +271,22 @@ const onTheList = ({
   readonly sessions: ReadonlyArray<ErasedSession>
   readonly last: LastReading
 }): string => {
-  if (Result.isFailure(last)) {
-    const waiting = O.match(last.failure, {
-      onNone: () => "",
-      onSome: (until) => `, and machines with it may send nothing until ${DateTime.formatIso(until)}`
-    })
-    return (
-      ` The list of erased sessions could not be checked at the end${waiting}. Run the same command again to ` +
-      "check it."
-    )
-  }
-  const listed = namesSession(O.getOrElse(last.success, () => ({ entries: [] })))
-  const missing = A.filter(sessions, (session) => !listed(session))
-  if (A.isReadonlyArrayNonEmpty(missing))
-    return A.join(
-      A.map(
-        missing,
-        ({ sessionId }) =>
-          ` Session ${sessionId} is not on the list of erased sessions, so its next lines can come back and ` +
-          "each capturing machine keeps its copy of it under `sent/`. Add it as the README of `@beep/agent-record` shows."
-      ),
-      ""
-    )
-  return A.isReadonlyArrayEmpty(sessions)
-    ? ""
-    : " Their next lines are left out on each machine where `bun run beep agents refused` was run for this store. At its " +
-        "next `bun run beep agents send`, such a machine also removes them from its copies of what it sent, under " +
-        "`sent/` in its data folder. Any other machine keeps its copies, and a rebuild with `--data` over that folder " +
-        "reads them again."
+  if (Result.isFailure(last)) return uncheckedList({ sessions, held: last.failure })
+  const isListed = namesSession(O.getOrElse(last.success, () => ({ entries: [] })))
+  const listed = A.filter(sessions, isListed)
+  const missing = A.map(
+    A.filter(sessions, (session) => !isListed(session)),
+    ({ sessionId }) =>
+      ` Session ${sessionId} is not on the list of erased sessions, so its next lines can come back and ` +
+      "each capturing machine keeps its copy of it under `sent/`. Add it as the README of `@beep/agent-record` shows."
+  )
+  if (A.isReadonlyArrayEmpty(listed)) return A.join(missing, "")
+  if (A.isReadonlyArrayEmpty(missing)) return keptOut("Their next lines")
+  const ids = A.join(
+    A.map(listed, ({ sessionId }) => sessionId),
+    ", "
+  )
+  return `${A.join(missing, "")}${keptOut(`The next lines of ${ids}`)}`
 }
 
 /**
