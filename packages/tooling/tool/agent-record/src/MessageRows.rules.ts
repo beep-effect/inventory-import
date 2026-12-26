@@ -19,7 +19,6 @@ import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Str from "effect/String"
@@ -152,11 +151,11 @@ export const messagesIn = ({
  */
 export interface SessionPlace {
   readonly sameThreadAs: HashSet.HashSet<string>
-  /** When its first dated message was written, in milliseconds, and infinity where it has none. */
-  readonly begunAt: number
+  /** When its first dated message was written. */
+  readonly begunAt: O.Option<DateTime.Utc>
 }
 
-const nowhere: SessionPlace = { sameThreadAs: HashSet.empty(), begunAt: Number.POSITIVE_INFINITY }
+const nowhere: SessionPlace = { sameThreadAs: HashSet.empty(), begunAt: O.none() }
 
 /**
  * Add what one more file says of its session to what the files before it said.
@@ -172,7 +171,7 @@ export const placeSession = ({
 }): HashMap.HashMap<string, SessionPlace> => {
   const times = A.filterMap(
     A.flatMap(read.lines, ({ messages }) => messages),
-    Filter.fromPredicateOption(({ at }) => O.map(at, DateTime.toEpochMillis))
+    Filter.fromPredicateOption(({ at }) => at)
   )
   const known = places.pipe(
     HashMap.get(read.session),
@@ -180,20 +179,21 @@ export const placeSession = ({
   )
   return HashMap.set(places, read.session, {
     sameThreadAs: HashSet.union(known.sameThreadAs, HashSet.fromIterable(read.sameThreadAs)),
-    begunAt: A.reduce(times, known.begunAt, Num.min)
+    begunAt: A.head(A.sort([...O.toArray(known.begunAt), ...times], DateTime.Order))
   })
 }
 
 interface Named {
   readonly session: string
-  readonly begunAt: number
+  readonly begunAt: O.Option<DateTime.Utc>
 }
 
 /** The earliest first, a session with no dated message last, and by their ids where nothing else tells them apart. */
-const byBeginning = Order.combine(
-  Order.mapInput(Num.Order, ({ begunAt }: Named) => begunAt),
+const byBeginning = Order.combineAll([
+  Order.mapInput(Order.Boolean, ({ begunAt }: Named) => O.isNone(begunAt)),
+  Order.mapInput(O.makeOrder(DateTime.Order), ({ begunAt }: Named) => begunAt),
   Order.mapInput(Str.Order, ({ session }: Named) => session)
-)
+])
 
 /**
  * The thread of each session, named by the session of it that began first.

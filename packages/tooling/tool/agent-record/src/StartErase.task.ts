@@ -61,6 +61,8 @@ const unauthorized = "Could not authorize erase. Check the dedicated erase crede
 export interface EraseRun {
   readonly client: Client
   readonly kept: string
+  /** This machine's folder for the messages of the store's sessions. */
+  readonly messages: string
   readonly reason: string
   readonly hold: EraseHold
 }

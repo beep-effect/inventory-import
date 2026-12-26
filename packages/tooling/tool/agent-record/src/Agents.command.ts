@@ -62,6 +62,7 @@ import { loopOpenRefusal, publishLoopProposal } from "./LoopPublication.task.ts"
 import { SettlementReader, settlementLines, settlementLive } from "./LoopSettlement.service.ts"
 import { workerStore } from "./LoopStore.service.ts"
 import { mergeLinks } from "./MergeLinks.task.ts"
+import { messagesFolder } from "./Messages.task.ts"
 import { outcomeRates } from "./OutcomeRates.task.ts"
 import { sweep } from "./Outcomes.task.ts"
 import { ownersCommand } from "./Owners.command.ts"
@@ -313,11 +314,13 @@ const buildBriefingsCommand = Command.make(
   > {
     const { file, data: directory, enrollment, url } = yield* rebuildMachine(args)
     const kept = yield* keptEvidenceFolder(url)
+    const messages = yield* messagesFolder(url)
     const refused = yield* refusalsAtHand(url)
     const unheld = yield* unheldStore(url)
     const publication = yield* publishSharedRebuild({
       url,
       kept,
+      messages,
       refused,
       unheld,
       local: { directory, repositories: A.map(enrollment.repositories, (row) => row.repository) },

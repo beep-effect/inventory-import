@@ -43,6 +43,8 @@ import type { CopyCounts } from "./CopiedLines.rules.ts"
 import { addCounts, copiesNotice, countCopies, noCopies } from "./CopiedLines.rules.ts"
 import { makeCopyReader } from "./CopiedLines.task.ts"
 import { grokParserVersion, grokSessionOf, parseGrok } from "./GrokWitness.task.ts"
+import { messagesIn } from "./MessageRows.rules.ts"
+import type { MessageStage } from "./Messages.task.ts"
 import { openParquet, writePartition } from "./Parquet.task.ts"
 import { refusesEvidence, withoutRefusedName } from "./RefusedSessions.rules.ts"
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
@@ -361,6 +363,8 @@ interface RebuildInput {
   readonly senders?: HashMap.HashMap<string, { readonly person: GitHubLogin; readonly machine: MachineName }>
   /** The store's list of erased sessions. What it refuses is never opened or named, and the summary counts it. */
   readonly refused?: Pick<RefusedSessions, "entries">
+  /** Takes what was said in each transcript. A rebuild that is given none keeps no message. */
+  readonly messages?: Pick<MessageStage, "take" | "fold">
 }
 
 /** Set the segments of refused sessions apart from the rest, by the sender that the store verified. */
@@ -450,7 +454,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
 ): Effect.fn.Return<string, Failure, Needs | Scope.Scope> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const { data, publishRepositoryPartition, observeUnread } = input
+  const { data, publishRepositoryPartition, observeUnread, messages } = input
   const digest = yield* Digest.Digest
   const hash = (bytes: Uint8Array) => digest.digestHex(Digest.sha256, bytes)
   const { segments: stored, notices } = yield* collectEvidence(input)
@@ -579,9 +583,11 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
   /** The rows of one Claude Code transcript, without the copies of lines that another one holds. */
   const readClaude = Effect.fnUntraced(function* (
     parts: A.NonEmptyReadonlyArray<LoadedPart>
-  ): Effect.fn.Return<{ readonly batch: DatedRows; readonly copies: CopyCounts }, PlatformError.PlatformError> {
+  ): Effect.fn.Return<{ readonly batch: DatedRows; readonly copies: CopyCounts }, Failure> {
     const lines = readTranscript(parts)
     const copies = yield* readCopies({ segment: A.headNonEmpty(parts).segment, lines })
+    const said = messages === undefined ? O.none() : messagesIn({ lines, copies })
+    if (messages !== undefined && O.isSome(said)) yield* messages.take(said.value)
     return { batch: witnessRows({ parts, lines, copies }), copies: countCopies(copies) }
   })
   const rebuilt = yield* Effect.reduce(
@@ -626,6 +632,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
       return { ...state, stats, copies, observations, sessionDays: HashMap.set(state.sessionDays, key, batch.day) }
     })
   )
+  if (messages !== undefined) yield* messages.fold(rebuilt.copies)
   const { counts, unreadByHarness, witnessedHarnesses } = yield* Effect.reduce(
     rebuilt.unreadFiles,
     () => rebuilt.stats,
