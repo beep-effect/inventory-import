@@ -64,7 +64,7 @@ every field to your own case:
 | `state`, `reason` | `Blocked` or `Cleared`, and what it waits on or waited on |
 | `validFrom` | When the state really changed, in UTC, never later than now |
 | `support` | At least one pointer that says what you claim. Use full 40-character commits that are on GitHub. The site cannot open a `SessionSegment` |
-| `probes` | Checks the site runs before it takes the claim; each must hold. `[]` is allowed for Blocked |
+| `probes` | Checks the site runs before it takes the claim; each must hold. `[]` is allowed for Blocked unless the correction is Refuted |
 | `head` | How many claims are published for the step: its `Accepted` entries in `list-my-proposals`, 0 when there are none. That list leaves out clearances the site proposed itself: if the site answers `HeadMoved`, ask Benjamin which revision the step is at |
 | `correction` | Left out when `head` is 0. `{"_tag":"Changed"}` when the state changed since, `{"_tag":"Refuted","refutes":<revision>}` when a published claim was wrong |
 | `note` | Optional, for Benjamin only |
@@ -72,7 +72,7 @@ every field to your own case:
 
 A `GitRange` counts lines from zero and leaves the end out: line 31 of a file is `"start":30,"end":31`.
 
-An agent's `Cleared` names the probe that matches the published reason:
+An agent's `Cleared` keeps the published reason and names the probe that matches it. The month site still runs the older rules. Leave step and Benjamin waits to Benjamin even if the site offers a clearance.
 
 | Published reason | Probe |
 | --- | --- |
@@ -128,7 +128,7 @@ published about a step, by anybody, is one read:
 
 ```bash
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-bun run beep knowledge get-work-item --item goals/<slug>#<step> --valid-at "$now" --known-at "$now" --sign-in
+bun run beep knowledge get-work-item --item 'goals/<slug>#<step>' --valid-at "$now" --known-at "$now" --sign-in
 ```
 
 ## When a call is refused

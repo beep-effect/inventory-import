@@ -272,18 +272,15 @@ const carriesGrantSafely = (site: URL): boolean =>
   site.protocol === "https:" || (site.protocol === "http:" && A.contains(loopbackHosts, site.hostname))
 
 /** One setting of the environment, or its name when it is missing or unreadable. */
-const setting = <A, E>(name: string, config: Effect.Effect<A, E>): Effect.Effect<A, KnowledgeUnset> =>
-  Effect.mapError(config, () => KnowledgeUnset.make({ setting: name }))
+const setting = (name: string) => Effect.mapError(() => KnowledgeUnset.make({ setting: name }))
 
 /**
  * The site's address, read from the environment on each call. An address the grant would cross in clear text (plain
  * http to another machine) is refused as unreadable, so the token never leaves without TLS.
  */
-const siteAddress = setting(
-  "KNOWLEDGE_SITE",
-  Config.URL("KNOWLEDGE_SITE").pipe(
-    Effect.filterOrFail(carriesGrantSafely, () => KnowledgeUnset.make({ setting: "KNOWLEDGE_SITE" }))
-  )
+const siteAddress = Config.URL("KNOWLEDGE_SITE").pipe(
+  setting("KNOWLEDGE_SITE"),
+  Effect.filterOrFail(carriesGrantSafely, () => KnowledgeUnset.make({ setting: "KNOWLEDGE_SITE" }))
 )
 
 /** `--sign-in`: ask Benjamin for a grant for this run instead of reading one from the environment. */
@@ -303,8 +300,8 @@ const grantFor = Effect.fn("KnowledgeCli.grantFor")(function* (call: {
   readonly signIn: boolean
   readonly scope: KnowledgeScope
 }): Effect.fn.Return<Redacted.Redacted<string>, KnowledgeUnset | KnowledgeNotGranted, HttpClient.HttpClient> {
-  if (!call.signIn) return yield* setting("KNOWLEDGE_TOKEN", Config.Redacted("KNOWLEDGE_TOKEN"))
-  const clientId = yield* setting("KNOWLEDGE_CLIENT", Config.NonEmptyString("KNOWLEDGE_CLIENT"))
+  if (!call.signIn) return yield* Config.Redacted("KNOWLEDGE_TOKEN").pipe(setting("KNOWLEDGE_TOKEN"))
+  const clientId = yield* Config.NonEmptyString("KNOWLEDGE_CLIENT").pipe(setting("KNOWLEDGE_CLIENT"))
   return yield* askForGrant({ site: call.site, clientId, scope: call.scope })
 })
 

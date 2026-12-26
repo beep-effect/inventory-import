@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { ProposePayload, ProposedSource, ReportedSession } from "@inventory/knowledge-contract/Propose.payload"
@@ -19,9 +20,13 @@ import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 import { Span } from "@inventory/knowledge-contract/values/Span.value"
 import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.value"
+import { matchesDependency } from "@inventory/knowledge-domain/WorkItem/Dependency.rules"
 
 /** A sentence when the problem is there, none when it is not. */
-const when = (found: boolean, sentence: string): O.Option<string> => (found ? O.some(sentence) : O.none())
+const when: {
+  (sentence: string): (found: boolean) => O.Option<string>
+  (found: boolean, sentence: string): O.Option<string>
+} = dual(2, (found: boolean, sentence: string): O.Option<string> => (found ? O.some(sentence) : O.none()))
 
 /**
  * Every problem of an agent's claim that needs no site to see, each with what to do; none for a claim ready to send.
@@ -47,9 +52,9 @@ export const problemsOf = ({
 }): ReadonlyArray<string> => {
   const refutes = O.filter(claim.correction, Correction.guards.Refuted)
   return A.getSomes([
-    when(
-      DateTime.isGreaterThan(claim.validFrom, now),
-      "validFrom is in the future. Use the time the state really changed."
+    claim.validFrom.pipe(
+      DateTime.isGreaterThan(now),
+      when("validFrom is in the future. Use the time the state really changed.")
     ),
     when(
       claim.head === 0 && O.isSome(claim.correction),
@@ -60,12 +65,18 @@ export const problemsOf = ({
       'head says a claim is published. Add correction: {"_tag":"Changed"} when the state changed.'
     ),
     when(
-      claim.head > 0 && O.exists(refutes, (correction) => correction.refutes > claim.head),
-      "correction refutes a revision later than head."
+      claim.head > 0 && O.exists(refutes, (correction) => correction.refutes === 0 || correction.refutes > claim.head),
+      "correction must refute a revision from 1 through head."
     ),
     when(
       (claim.state === BlockerState.Enum.Cleared || O.isSome(refutes)) && A.isReadonlyArrayEmpty(claim.probes),
       "An agent's clearance or refutation needs a probe. When no probe fits the reason, leave it to Benjamin."
+    ),
+    when(
+      claim.state === BlockerState.Enum.Cleared &&
+        A.isReadonlyArrayNonEmpty(claim.probes) &&
+        !A.some(claim.probes, matchesDependency(claim.reason)),
+      "No probe matches the reason. Use its matching probe. For a step or a wait on Benjamin, leave it to Benjamin."
     ),
     when(
       A.some(claim.support, (source) => Pointer.guards.SessionSegment(source.pointer)),

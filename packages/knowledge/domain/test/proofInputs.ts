@@ -8,6 +8,7 @@ import {
   allHold,
   canRefute,
   currentClaim,
+  eligibleClearance,
   hasProbes,
   startsTooEarly,
   targetsBlocker
@@ -42,6 +43,7 @@ import { appendVersion } from "@inventory/knowledge-domain/WorkItem/events/Publi
 export const proofInputs = [
   allHold,
   canRefute,
+  eligibleClearance,
   currentClaim,
   hasProbes,
   startsTooEarly,

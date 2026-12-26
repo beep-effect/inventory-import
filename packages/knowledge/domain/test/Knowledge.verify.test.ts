@@ -168,6 +168,7 @@ layer(NodeServices.layer)("Knowledge", (it) => {
         ...Prove.pure([
           "allHold",
           "canRefute",
+          "eligibleClearance",
           "currentClaim",
           "hasProbes",
           "startsTooEarly",

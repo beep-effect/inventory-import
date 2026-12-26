@@ -29,6 +29,7 @@ import * as Str from "effect/String"
 import * as Terminal from "effect/Terminal"
 import * as Command from "effect/cli/Command"
 import * as HttpClient from "effect/http/HttpClient"
+import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -38,7 +39,9 @@ import * as TestConsole from "effect/testing/TestConsole"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { ProposePayload, ProposedSource } from "@inventory/knowledge-contract/Propose.payload"
 import { BlockerState } from "@inventory/knowledge-contract/values/BlockerState.value"
+import { Correction } from "@inventory/knowledge-contract/values/Correction.value"
 import type { KnowledgeNeed } from "@inventory/knowledge-contract/values/KnowledgeNeed.value"
+import { Probe } from "@inventory/knowledge-contract/values/Probe.value"
 import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
@@ -205,32 +208,34 @@ const signInSite = Effect.fnUntraced(function* (site: {
   const pollsAt = yield* Ref.make<ReadonlyArray<number>>([])
   const left = yield* Ref.make(site.polls)
   const pending = { status: 400, body: { error: "authorization_pending" } }
-  const client = HttpClient.make((request) => {
+  const respond = Effect.fnUntraced(function* (
+    request: HttpClientRequest.HttpClientRequest
+  ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
     const { pathname } = new URL(request.url)
-    if (!Str.startsWith("/api/auth/")(pathname)) return site.client.execute(request)
-    return Effect.gen(function* () {
-      const body = yield* HttpServerRequest.fromClientRequest(request).text.pipe(Effect.orDie)
-      yield* Ref.update(signIns, A.append(`${pathname} ${body}`))
-      if (pathname === "/api/auth/device/code")
-        return HttpClientResponse.fromWeb(
-          request,
-          Response.json({
-            device_code: deviceCode,
-            user_code: "ABCD-EFGH",
-            verification_uri: "https://elsewhere.test/device",
-            expires_in: 600,
-            interval: 5
-          })
-        )
-      const now = yield* DateTime.now
-      yield* Ref.update(pollsAt, A.append((DateTime.toEpochMillis(now) - today) / 1000))
-      const answer = yield* Ref.modify(
-        left,
-        A.matchLeft({ onEmpty: () => [pending, []], onNonEmpty: (next, rest) => [next, rest] })
+    const body = yield* HttpServerRequest.fromClientRequest(request).text.pipe(Effect.orDie)
+    yield* Ref.update(signIns, A.append(`${pathname} ${body}`))
+    if (pathname === "/api/auth/device/code")
+      return HttpClientResponse.fromWeb(
+        request,
+        Response.json({
+          device_code: deviceCode,
+          user_code: "ABCD-EFGH",
+          verification_uri: "https://elsewhere.test/device",
+          expires_in: 600,
+          interval: 5
+        })
       )
-      return HttpClientResponse.fromWeb(request, Response.json(answer.body, { status: answer.status }))
-    })
+    const now = yield* DateTime.now
+    yield* Ref.update(pollsAt, A.append(Duration.toSeconds(DateTime.distance(DateTime.makeUnsafe(today), now))))
+    const answer = yield* Ref.modify(
+      left,
+      A.matchLeft({ onEmpty: () => [pending, []], onNonEmpty: (next, rest) => [next, rest] })
+    )
+    return HttpClientResponse.fromWeb(request, Response.json(answer.body, { status: answer.status }))
   })
+  const client = HttpClient.make((request) =>
+    Str.startsWith("/api/auth/")(new URL(request.url).pathname) ? respond(request) : site.client.execute(request)
+  )
   return { client, signIns, pollsAt }
 })
 
@@ -261,10 +266,8 @@ const ranSigningIn = Effect.fnUntraced(function* (run: {
       Effect.ensuring(Ref.set(ended, true))
     )
   )
-  // Each step lets the run read its last answer for real before the test clock moves on, until the run has ended.
-  yield* Duration.millis(1).pipe(
-    Effect.sleep,
-    TestClock.withLive,
+  // Yield to the request fiber before advancing the simulated polling interval.
+  yield* Effect.yieldNow.pipe(
     Effect.andThen(TestClock.adjust(Duration.seconds(5))),
     Effect.andThen(Ref.get(ended)),
     Effect.repeat({ until: (over) => over, times: 1000 })
@@ -492,6 +495,44 @@ layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
       })
       assertNone(checked.failed)
       expect(checked.sent).toEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "revision zero is never a published refutation target",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
+      const claim = yield* encodeClaim(
+        ProposePayload.make({
+          ...claimed,
+          head: 1,
+          correction: O.some(Correction.cases.Refuted.make({ refutes: 0 })),
+          probes: [Probe.cases.GoalDone.make({ goal: "forms" })]
+        })
+      )
+      const run = yield* ranSigningIn({ words: ["propose", "--json", claim], polls: [] })
+      const said = yield* Effect.fromOption(run.failed).pipe(Effect.orDie)
+      expect(said).toContain("from 1 through head")
+      expect(run.signIns).toEqual([])
+      expect(run.sent).toEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a goal probe cannot clear a step and costs no device approval",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
+      const claim = yield* encodeClaim(
+        ProposePayload.make({
+          ...claimed,
+          state: BlockerState.Enum.Cleared,
+          reason: Reason.cases.WaitsOnStep.make({ goal: "forms", step: 2 }),
+          probes: [Probe.cases.GoalDone.make({ goal: "forms" })]
+        })
+      )
+      const run = yield* ranSigningIn({ words: ["propose", "--json", claim], polls: [] })
+      const said = yield* Effect.fromOption(run.failed).pipe(Effect.orDie)
+      expect(said).toContain("leave it to Benjamin")
+      expect(run.signIns).toEqual([])
+      expect(run.sent).toEqual([])
     }, Effect.scoped)
   )
 
