@@ -25,10 +25,12 @@ import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { OwnerList } from "@beep/agent-record-model/Owner"
 import { PlacementRule } from "@beep/agent-record-model/Placement"
 
+import type { PrivateModelsUnreadable } from "./AgentRecordTool.errors.ts"
 import { ViewStopped } from "./AgentRecordTool.errors.ts"
 import type { PlaceRead } from "./ClaudeThreads.task.ts"
 import { readClaudeParts } from "./ClaudeThreads.task.ts"
 import { examples } from "./Door.data.ts"
+import { readPrivateModels } from "./MachineRecord.command.ts"
 import { claudePlaces, unreadPlaces } from "./ThreadPlaces.task.ts"
 import type { StoreCount } from "./Threads.rules.ts"
 import { ThreadPart, placeThreads, storeCounts } from "./Threads.rules.ts"
@@ -138,7 +140,7 @@ export const ownersCommand = Command.make(
   },
   Effect.fnUntraced(function* (args): Effect.fn.Return<
     void,
-    Config.ConfigError | ViewStopped | SourceUnreadable,
+    Config.ConfigError | ViewStopped | PrivateModelsUnreadable | SourceUnreadable,
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
   > {
     const fs = yield* FileSystem.FileSystem
@@ -151,11 +153,13 @@ export const ownersCommand = Command.make(
         ViewStopped.make({ reason: `The list of owners at ${file} could not be read: ${error.message}` })
       )
     )
+    const models = yield* readPrivateModels(file)
     const isChosen = A.isReadonlyArrayNonEmpty(args.projects)
     const projects = isChosen ? args.projects : yield* claudePlaces({ home, listed: list.otherProjects })
     const { parts, places, transcripts, starters, withheld, waiting, ...unread } = yield* readClaudeParts({
       projects,
       list,
+      models,
       home
     })
     const others = isChosen

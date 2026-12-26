@@ -90,10 +90,12 @@ Five about erasing, 2026-12-25:
 - [Lines copied from an erased session](decisions/2026-12-25-copied-lines-of-an-erased-session-are-left-out.md) are
   left out of search and the other tables, and counted.
 
-One about what is never kept, 2026-12-25:
+Two about what is never kept, 2026-12-25 and 2026-12-26:
 
 - [Transcripts of one private launcher](decisions/2026-12-25-transcripts-of-one-private-launcher-are-not-kept.md) go to
   no store and are read by no pass; numbers about its runs are fine.
+- [Whose models it runs](decisions/2026-12-26-the-code-does-not-say-whose-models-are-private.md) stands in a file of
+  each machine's own, never in this repository. Without the file nothing is captured.
 
 ## Open questions
 

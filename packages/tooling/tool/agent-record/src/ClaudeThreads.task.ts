@@ -37,6 +37,7 @@ import type { ViewStopped } from "./AgentRecordTool.errors.ts"
 import { readPieces } from "./CaptureFile.task.ts"
 import type { Beginning } from "./ClaudeLine.schema.ts"
 import { makeFolderOwners, withRealFolders } from "./FolderOwners.task.ts"
+import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { namesPrivateModel } from "./PrivateModels.rules.ts"
 import { marksHeld, nextModelIsPrivate } from "./PrivateModels.task.ts"
 import type { StarterCounts } from "./ThreadLinks.rules.ts"
@@ -412,6 +413,7 @@ export interface ReadParts {
 export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(function* (input: {
   readonly projects: ReadonlyArray<string>
   readonly list: OwnerList
+  readonly models: PrivateModelList
   readonly home: string
 }): Effect.fn.Return<
   ReadParts,
@@ -419,7 +421,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > {
   const fs = yield* FileSystem.FileSystem
-  const { home } = input
+  const { home, models } = input
   const list = yield* withRealFolders(input.list)
   const shownIn = yield* makeShownIn({ list, home })
   const listings = yield* Effect.forEach(input.projects, transcriptsIn, { concurrency: 1 }).pipe(Effect.map(A.flatten))
@@ -436,7 +438,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       Stream.mapAccum(
         () => !isMain,
         (isSettled, lines): readonly [boolean, ReadonlyArray<FileRead>] => {
-          if (namesPrivateModel(lines)) {
+          if (namesPrivateModel({ lines, models })) {
             // Only its lines say whose a sub-agent's file beside its parent is.
             const { sameThreadAs } = isLoneChild ? shownIn({ lines, isMain }) : unseen.shown
             return [true, [{ ...unseen, shown: { ...unseen.shown, sameThreadAs }, isPrivate: true }]]
@@ -462,7 +464,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   const judged = yield* Effect.forEach(
     files,
     (one) =>
-      nextModelIsPrivate({ file: one.file, from: 0 }).pipe(
+      nextModelIsPrivate({ file: one.file, from: 0, models }).pipe(
         Effect.option,
         Effect.map((first) => ({ ...one, first }))
       ),

@@ -30,6 +30,7 @@ import * as Str from "effect/String"
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { FileType } from "@beep/schema/FileType"
 
+import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { isPrivateAfter, lookAt, marksHeld } from "./PrivateModels.task.ts"
 import { isBesideParent } from "./SessionFile.rules.ts"
 
@@ -76,9 +77,11 @@ export interface PrivateSessions {
  *
  * @category constructors
  */
-export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (
-  projects: string
-): Effect.fn.Return<PrivateSessions, never, FileSystem.FileSystem | Path.Path> {
+export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (where: {
+  readonly projects: string
+  readonly models: PrivateModelList
+}): Effect.fn.Return<PrivateSessions, never, FileSystem.FileSystem | Path.Path> {
+  const { projects, models } = where
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
 
@@ -86,7 +89,9 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (
     capacity: Number.POSITIVE_INFINITY,
     lookup: (file: string) => {
       const [, name = ""] = Str.split(path.relative(projects, file), path.sep)
-      return lookAt({ file, session: sessionNamed(name) }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
+      return lookAt({ file, session: sessionNamed(name), models }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs)
+      )
     }
   })
 
@@ -320,7 +325,9 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (
             Effect.flatMap(({ isPrivate, end }) =>
               O.contains(isPrivate, true)
                 ? Effect.succeed(true)
-                : isPrivateAfter({ file: transcript, from: end }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
+                : isPrivateAfter({ file: transcript, from: end, models }).pipe(
+                    Effect.provideService(FileSystem.FileSystem, fs)
+                  )
             )
           )
         )

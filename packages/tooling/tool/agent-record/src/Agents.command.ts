@@ -43,7 +43,13 @@ import type { WitnessSession } from "@beep/agent-record-model/Witness"
 import { helpTreeCommand } from "@beep/cli-help/Mount"
 import { machineSecrets, makeRedactor } from "@beep/redaction/Redaction"
 
-import type { LedgerUnreadable, OutboxUnwritable, RefusalsStopped, ViewStopped } from "./AgentRecordTool.errors.ts"
+import type {
+  LedgerUnreadable,
+  OutboxUnwritable,
+  PrivateModelsUnreadable,
+  RefusalsStopped,
+  ViewStopped
+} from "./AgentRecordTool.errors.ts"
 import { CaptureStopped, EnrollmentUnreadable, RebuildStopped, TransferStopped } from "./AgentRecordTool.errors.ts"
 import { briefingReadsCommand } from "./BriefingReads.command.ts"
 import { briefingsCommand } from "./Briefings.command.ts"
@@ -61,7 +67,13 @@ import { LoopAssessment, assessLoop, loopSpanDays, witnessedLoopCases } from "./
 import { loopOpenRefusal, publishLoopProposal } from "./LoopPublication.task.ts"
 import { SettlementReader, settlementLines, settlementLive } from "./LoopSettlement.service.ts"
 import { workerStore } from "./LoopStore.service.ts"
-import { folders, readEnrollment, rebuildMachine, rebuildMachineFlags } from "./MachineRecord.command.ts"
+import {
+  folders,
+  readEnrollment,
+  readPrivateModels,
+  rebuildMachine,
+  rebuildMachineFlags
+} from "./MachineRecord.command.ts"
 import { mergeLinks } from "./MergeLinks.task.ts"
 import { messagesFolder } from "./Messages.task.ts"
 import { outcomeRates } from "./OutcomeRates.task.ts"
@@ -125,6 +137,7 @@ export const agentsCaptureCommand = Command.make(
     | ConfigProvider.SourceError
     | CaptureStopped
     | EnrollmentUnreadable
+    | PrivateModelsUnreadable
     | LedgerUnreadable
     | OutboxUnwritable
     | RefusalsStopped
@@ -133,6 +146,7 @@ export const agentsCaptureCommand = Command.make(
   > {
     const where = yield* folders(args)
     const enrollment = yield* readEnrollment(where.enrollment)
+    const models = yield* readPrivateModels(where.enrollment)
     const path = yield* Path.Path
     if (O.exists(args.t3Database, (file) => !path.isAbsolute(file)))
       return yield* CaptureStopped.make({ reason: "Give an absolute --t3-database path." })
@@ -140,7 +154,7 @@ export const agentsCaptureCommand = Command.make(
       return yield* CaptureStopped.make({ reason: "Give an absolute --codex-home path." })
     if (O.exists(args.grokSessions, (directory) => !path.isAbsolute(directory)))
       return yield* CaptureStopped.make({ reason: "Give an absolute --grok-sessions path." })
-    const claude = yield* makeClaudeCodeReader({ projects: where.projects, enrollment })
+    const claude = yield* makeClaudeCodeReader({ projects: where.projects, enrollment, models })
     const t3 = O.map(args.t3Database, (database) => makeT3CodeReader({ database, enrollment }))
     const codex = yield* O.match(args.codexHome, {
       onNone: () => Effect.succeedNone,

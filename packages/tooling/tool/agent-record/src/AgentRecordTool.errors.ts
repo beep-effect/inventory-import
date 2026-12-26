@@ -64,6 +64,47 @@ export declare namespace EnrollmentUnreadable {
 }
 
 /**
+ * The list of private models could not be read
+ *
+ * **Details**
+ *
+ * The file is missing or does not hold a list. Without it nobody can say which sessions must not be kept.
+ *
+ * @see {@link PrivateModelsUnreadable.Encoded} for fields such as `_tag` and `file`
+ * @category errors
+ */
+export class PrivateModelsUnreadable extends S.TaggedError<PrivateModelsUnreadable, { readonly brand: unique symbol }>(
+  $I.id("PrivateModelsUnreadable")
+)(
+  "PrivateModelsUnreadable",
+  { file: S.NonEmptyString.pipe(S.annotateKey({ description: "The file that lists the private models" })) },
+  { description: "The list of private models could not be read" }
+) {
+  /** What to write in the file. What it held is not told, since the names in it are private. */
+  override get message(): string {
+    return `No session was looked into: ${this.file} is missing or holds no list. Write in it how the names of the models begin whose sessions must not be kept, as {"prefixes":["example/"]}, or {"prefixes":[]} where there are none.`
+  }
+
+  /** The same sentence, which the command line prints once, with no stack. */
+  override get [CliError.userMessage](): string {
+    return this.message
+  }
+}
+
+export declare namespace PrivateModelsUnreadable {
+  /**
+   * The file that did not give the private models.
+   *
+   * @see {@link PrivateModelsUnreadable} for the schema that checks fields such as `_tag` and `file`
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "PrivateModelsUnreadable"
+    readonly file: string
+  }
+}
+
+/**
  * The capture ledger could not be read
  *
  * **Details**

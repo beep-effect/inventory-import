@@ -44,7 +44,7 @@ import { makeRedactor } from "@beep/agent-record/Redaction"
 
 import type { RefusedSessions } from "../src/RefusedSessions.schema.ts"
 import { unpackSegment } from "../src/SegmentBytes.rules.ts"
-import { modelLine } from "./support/ModelLines.fixture.ts"
+import { modelLine, privateModels } from "./support/ModelLines.fixture.ts"
 import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
 
 /** What a test may fail with, and what it runs with. */
@@ -120,7 +120,7 @@ const run = (where: {
   readonly machineSecrets?: ReadonlyArray<string>
   readonly refused?: Pick<RefusedSessions, "entries">
 }) =>
-  Effect.flatMap(makeClaudeCodeReader({ projects: where.projects, enrollment }), (reader) =>
+  Effect.flatMap(makeClaudeCodeReader({ projects: where.projects, enrollment, models: privateModels }), (reader) =>
     capture({ enrollment, data: where.data, refused: where.refused ?? { entries: [] } }).pipe(
       Effect.provideService(SourceReader, reader),
       Effect.provideService(Redactor, makeRedactor({ machineSecrets: where.machineSecrets ?? [] }))
@@ -235,7 +235,7 @@ layer(services)("agents capture", (it) => {
       const transcript = path.join(where.projects, projectFolder("/work/widgets"), "s1.jsonl")
       const text = yield* fs.readFileString(transcript)
       const added = line({ type: "assistant" }) + modelLine()
-      const reader = yield* makeClaudeCodeReader({ projects: where.projects, enrollment })
+      const reader = yield* makeClaudeCodeReader({ projects: where.projects, enrollment, models: privateModels })
       // The session writes one more line just after the first look at its file.
       const growing = SourceReader.of({
         sources: reader.sources,
@@ -650,7 +650,7 @@ layer(services)("agents capture", (it) => {
       const path = yield* Path.Path
       const where = yield* setUp()
       const root = path.join(where.projects, projectFolder("/work/widgets"))
-      const reader = yield* makeClaudeCodeReader({ projects: where.projects, enrollment })
+      const reader = yield* makeClaudeCodeReader({ projects: where.projects, enrollment, models: privateModels })
       const source = Source.make({
         harness: "ClaudeCode",
         repository: RepositoryName.make("example/widgets"),

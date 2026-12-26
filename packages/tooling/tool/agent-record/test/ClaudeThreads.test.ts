@@ -42,7 +42,7 @@ import { runOutcomeReader } from "../src/Outcomes.task.ts"
 import type { Shown } from "../src/ThreadSigns.rules.ts"
 import { beginningOf, makeShownIn, remoteName } from "../src/ThreadSigns.rules.ts"
 import { placeThreads } from "../src/Threads.rules.ts"
-import { modelLine } from "./support/ModelLines.fixture.ts"
+import { modelLine, privateModels } from "./support/ModelLines.fixture.ts"
 
 const home = "/home/x"
 const work = `${home}/work/app`
@@ -606,7 +606,7 @@ const makePlaces = Effect.fnUntraced(function* (): Effect.fn.Return<Places, Fail
     placed: Effect.fnUntraced(function* (
       owners: OwnerList
     ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, Fails, Needs> {
-      const { parts } = yield* readClaudeParts({ projects: [projects], list: owners, home })
+      const { parts } = yield* readClaudeParts({ models: privateModels, projects: [projects], list: owners, home })
       const rows = A.map(placeThreads(parts), (thread) => [
         A.join(
           A.sort(
@@ -660,7 +660,12 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* fs.makeDirectory(path.join(projects, "-work/shut"))
       yield* fs.symlink(path.join(root, "nowhere"), path.join(projects, "-work/shut/agent-1.jsonl"))
 
-      const { parts, unreadFiles, unreadLines } = yield* readClaudeParts({ projects: [projects], list, home })
+      const { parts, unreadFiles, unreadLines } = yield* readClaudeParts({
+        models: privateModels,
+        projects: [projects],
+        list,
+        home
+      })
       const placed = A.map(placeThreads(parts), (thread) => [
         A.join(
           A.sort(
@@ -1178,7 +1183,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const owners = OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: [root] }] })
       const { parts, unreadRepositories } = yield* Effect.acquireUseRelease(
         fs.chmod(shut, 0),
-        () => readClaudeParts({ projects: [projects], list: owners, home: root }),
+        () => readClaudeParts({ models: privateModels, projects: [projects], list: owners, home: root }),
         () => Effect.ignore(fs.chmod(shut, 0o700))
       )
       deepStrictEqual(
@@ -1202,7 +1207,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const owners = OwnerList.make({ listed: [{ owner: MineOwner.make({}), remotes: ["git.example/x/own"] }] })
       const { parts, unreadRepositories } = yield* Effect.acquireUseRelease(
         fs.chmod(shut, 0),
-        () => readClaudeParts({ projects: [projects], list: owners, home: root }),
+        () => readClaudeParts({ models: privateModels, projects: [projects], list: owners, home: root }),
         () => Effect.ignore(fs.chmod(shut, 0o700))
       )
       deepStrictEqual(
@@ -1261,7 +1266,12 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const owners = OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: [root] }] })
       const found = yield* placed(owners)
       deepStrictEqual(found, [["one", "private", "PartUnread"]])
-      const { unreadRepositories } = yield* readClaudeParts({ projects: [projects], list: owners, home })
+      const { unreadRepositories } = yield* readClaudeParts({
+        models: privateModels,
+        projects: [projects],
+        list: owners,
+        home
+      })
       deepStrictEqual(unreadRepositories, 1)
     })
   )
@@ -1277,7 +1287,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* plant({ file: "-a/twice/subagents/agent-1.jsonl", records: [typed({ says: "Ask Acme Corp" })] })
       const found = yield* placed(list)
       deepStrictEqual(found, [["twice", "mine", "OwnFolder"]])
-      const { parts } = yield* readClaudeParts({ projects: [projects], list, home })
+      const { parts } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
       deepStrictEqual(
         A.map(parts, ({ signs }) => signs.ran),
         [{ mine: 3, listedPrivate: 0, elsewhere: 1 }]
@@ -1600,7 +1610,12 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* place({ file: "-a/cleaned/subagents/agent-1.jsonl", records: [opened] })
       yield* place({ file: "-a/kept.jsonl", records: [typed({ says: "go" })] })
 
-      const { parts, places } = yield* readClaudeParts({ projects: [projects, older], list, home })
+      const { parts, places } = yield* readClaudeParts({
+        models: privateModels,
+        projects: [projects, older],
+        list,
+        home
+      })
       const both = A.filter(parts, ({ session }) => session === "both")
       deepStrictEqual(
         A.map(both, ({ signs, size }) => [signs.ran.mine, size]),
@@ -1644,7 +1659,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       })
       yield* plant({ file: "-e/open.jsonl", records: [said, markOf("two"), said] })
       yield* plant({ file: "-e/after.jsonl", records: [markOf("two"), said] })
-      const { parts, withheld } = yield* readClaudeParts({ projects: [projects], list, home })
+      const { parts, withheld } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
       const kept = A.sort(
         A.map(parts, ({ session }) => session),
         Str.Order
@@ -1673,7 +1688,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
         ["early", "mine", "OwnFolder"],
         ["shut", "private", "PartUnread"]
       ])
-      const { waiting } = yield* readClaudeParts({ projects: [projects], list, home })
+      const { waiting } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
       strictEqual(waiting, 1)
     })
   )
@@ -1683,7 +1698,12 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const { root, projects, plant } = yield* makePlaces()
       yield* plant({ file: "-a/one.jsonl", records: [typed({ says: "go" })] })
-      const { parts, places } = yield* readClaudeParts({ projects: [`${root}/gone`, projects], list, home })
+      const { parts, places } = yield* readClaudeParts({
+        models: privateModels,
+        projects: [`${root}/gone`, projects],
+        list,
+        home
+      })
       deepStrictEqual(places, [
         { folder: `${root}/gone`, sessions: Result.fail("it could not be listed") },
         { folder: projects, sessions: Result.succeed(1) }
@@ -1709,7 +1729,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* fs.makeDirectory(path.join(backup, "claude"), { recursive: true })
       yield* fs.copy(projects, path.join(backup, "claude", "projects"))
       const further = [backup, root, path.join(projects, "-a"), path.join(projects, "-b"), inSession]
-      const { parts, places } = yield* readClaudeParts({ projects: further, list, home })
+      const { parts, places } = yield* readClaudeParts({ models: privateModels, projects: further, list, home })
       deepStrictEqual(parts, [])
       deepStrictEqual(
         places,
@@ -1729,7 +1749,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const { projects, plant } = yield* makePlaces()
       yield* plant({ file: "-a/one.jsonl", records: [typed({ says: "go" })] })
       yield* fs.symlink("/nowhere/-b", path.join(projects, "-b"))
-      const { parts, places } = yield* readClaudeParts({ projects: [projects], list, home })
+      const { parts, places } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
       deepStrictEqual(places, [
         { folder: projects, sessions: Result.succeed(1) },
         { folder: path.join(projects, "-b"), sessions: Result.fail("it leads nowhere") }
@@ -1749,7 +1769,12 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const { root, projects, write } = yield* makePlaces()
       yield* write({ file: "-a/one.jsonl", lines: `{ cut off\n${modelLine()}` })
       yield* fs.copy(projects, path.join(root, "older"))
-      const { unreadLines } = yield* readClaudeParts({ projects: [projects, path.join(root, "older")], list, home })
+      const { unreadLines } = yield* readClaudeParts({
+        models: privateModels,
+        projects: [projects, path.join(root, "older")],
+        list,
+        home
+      })
       deepStrictEqual(unreadLines, 1)
     })
   )

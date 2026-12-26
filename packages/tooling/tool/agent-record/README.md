@@ -16,7 +16,10 @@ checkout that captures: an older reader takes a compressed segment for damaged t
 
 `agents capture` leaves out every Claude Code session that one private launcher ran, with its sub-agents, and so does
 `agents owners`. It knows them by the model that Claude Code itself writes on a line, never by a name in what a tool
-answered. One such line in any transcript of a session leaves the whole session out. Its sub-agents' transcripts count,
+answered. How the names of its models begin stands in `private-models.json`, in the folder of the enrollment for the
+one command and of the list of owners for the other, as `{"prefixes":["example/"]}`. The code does not say it, because
+this repository is public. Without that file neither command runs. A machine with no private launcher needs
+`{"prefixes":[]}`. One such line in any transcript of a session leaves the whole session out. Its sub-agents' transcripts count,
 and so do its copies in another project's folder beside it. A copy under another account's home is seen by
 `agents owners` only. What was captured before an ordinary session went on under that launcher stays.
 

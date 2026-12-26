@@ -24,6 +24,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { readPieces, readPiecesFrom } from "./CaptureFile.task.ts"
 import type { Beginning } from "./ClaudeLine.schema.ts"
 import { SignLine } from "./ClaudeLine.schema.ts"
+import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { runsPrivately } from "./PrivateModels.rules.ts"
 import { beginningOf } from "./ThreadSigns.rules.ts"
 
@@ -85,13 +86,15 @@ const marksIn = (lines: string): ReadonlyArray<string> =>
  */
 export const lookAt = ({
   file,
-  session
+  session,
+  models
 }: {
   readonly file: string
   readonly session: string
+  readonly models: PrivateModelList
 }): Effect.Effect<Looked, SourceUnreadable, FileSystem.FileSystem> =>
   readPiecesFrom({ file, from: 0 }).pipe(
-    Stream.map((piece) => ({ ...piece, isPrivate: runsPrivately(piece.lines) })),
+    Stream.map((piece) => ({ ...piece, isPrivate: runsPrivately({ lines: piece.lines, models }) })),
     Stream.takeUntil(({ isPrivate }) => O.contains(isPrivate, true)),
     Stream.runFold(
       () => ({
@@ -124,9 +127,10 @@ export const lookAt = ({
 export const isPrivateAfter = (at: {
   readonly file: string
   readonly from: number
+  readonly models: PrivateModelList
 }): Effect.Effect<boolean, SourceUnreadable, FileSystem.FileSystem> =>
   readPiecesFrom(at).pipe(
-    Stream.filter(({ lines }) => O.contains(runsPrivately(lines), true)),
+    Stream.filter(({ lines }) => O.contains(runsPrivately({ lines, models: at.models }), true)),
     Stream.runHead,
     Effect.map(O.isSome)
   )
@@ -163,9 +167,10 @@ export const marksHeld = ({
 export const nextModelIsPrivate = (at: {
   readonly file: string
   readonly from: number
+  readonly models: PrivateModelList
 }): Effect.Effect<O.Option<boolean>, SourceUnreadable, FileSystem.FileSystem> =>
   readPiecesFrom(at).pipe(
-    Stream.map(({ lines }) => runsPrivately(lines)),
+    Stream.map(({ lines }) => runsPrivately({ lines, models: at.models })),
     Stream.filter(O.isSome),
     Stream.runHead,
     Effect.map(O.flatten)

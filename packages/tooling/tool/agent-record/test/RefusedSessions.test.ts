@@ -36,6 +36,7 @@ import type {
   EnrollmentUnreadable,
   LedgerUnreadable,
   OutboxUnwritable,
+  PrivateModelsUnreadable,
   TransferStopped
 } from "@beep/agent-record/AgentRecordTool"
 import { RebuildStopped, RefusalsStopped } from "@beep/agent-record/AgentRecordTool"
@@ -51,7 +52,7 @@ import { RefusedSession, RefusedSessions } from "../src/RefusedSessions.schema.t
 import { heldRefusals, pullRefusals, writeRefusals } from "../src/RefusedSessions.task.ts"
 import { unheldStore } from "../src/SharedRebuild.task.ts"
 import { withLines } from "./support/Lines.fixture.ts"
-import { modelLine } from "./support/ModelLines.fixture.ts"
+import { listPrivateModels, modelLine } from "./support/ModelLines.fixture.ts"
 import { printed as answered, effectfulSpawner, saidFailure } from "./support/Processes.fixture.ts"
 import type { OpCommand } from "./support/Refused.fixture.ts"
 import {
@@ -150,6 +151,7 @@ type Stops =
   | LedgerUnreadable
   | OutboxUnwritable
   | PlatformError.PlatformError
+  | PrivateModelsUnreadable
   | RebuildStopped
   | RefusalsStopped
   | S.SchemaError
@@ -513,8 +515,15 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
         `${machine.home}/.config/agent-record/enrollment.json`,
         `{"person":"octocat","machine":"invented","worker":"${url}","repositories":[{"repository":"invented/widgets","clones":["/invented/widgets"]}]}`
       )
-      const { lines } = yield* withLines(machine.captured)
+      const unlisted = yield* machine.captured.pipe(
+        Effect.match({ onFailure: String, onSuccess: () => "It captured." })
+      )
+      assertTrue(Str.includes("No session was looked into")(unlisted))
       const outbox = `${machine.home}/.local/share/agent-record/outbox`
+      const isQueued = yield* fs.exists(outbox)
+      assertTrue(!isQueued)
+      yield* listPrivateModels(`${machine.home}/.config/agent-record`)
+      const { lines } = yield* withLines(machine.captured)
       const runs = yield* fs.readDirectory(outbox)
       const captured = yield* Effect.forEach(
         runs,

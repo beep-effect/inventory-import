@@ -33,6 +33,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { ViewerSpan } from "../src/Viewer.schema.ts"
 import { viewerRoute } from "../src/Viewer.task.ts"
+import { listPrivateModels } from "./support/ModelLines.fixture.ts"
 
 const span = { spanId: "1", name: "Session", attributes: [] }
 const viewerSpan = new TestSchema.Asserts(ViewerSpan)
@@ -134,8 +135,9 @@ it.effect(
 const transcript = [
   '{"type":"user","sessionId":"viewer-fixture","timestamp":"2031-01-02T00:00:01Z","cwd":"/invented/widgets","message":{"content":"invented-prompt-body"}}',
   '{"type":"assistant","sessionId":"viewer-fixture","timestamp":"2031-01-02T00:00:02Z","cwd":"/invented/widgets","message":{"id":"m","model":"invented-model","usage":{"input_tokens":13,"output_tokens":7,"cache_read_input_tokens":0,"cache_creation_input_tokens":0},"content":[{"type":"tool_use","name":"<InventedTool>","id":"t","input":{"marker":"invented-tool-body"}},{"type":"tool_use","name":"InventedSuccess","id":"s"},{"type":"tool_use","name":"InventedFailure","id":"f"}]}}',
-  '{"type":"user","timestamp":"2031-01-02T00:00:03Z","message":{"content":[{"type":"tool_result","tool_use_id":"s","is_error":false},{"type":"tool_result","tool_use_id":"f","is_error":true}]}}',
-  '{"type":"assistant","timestamp":"2031-01-02T00:00:04Z","message":{"id":"another-model-call","usage":{"input_tokens":2,"output_tokens":1,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}'
+  // An answer that names no model is captured once a later line settles it.
+  '{"type":"assistant","timestamp":"2031-01-02T00:00:03Z","message":{"id":"another-model-call","usage":{"input_tokens":2,"output_tokens":1,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}',
+  '{"type":"user","timestamp":"2031-01-02T00:00:04Z","message":{"content":[{"type":"tool_result","tool_use_id":"s","is_error":false},{"type":"tool_result","tool_use_id":"f","is_error":true}]}}'
 ]
 const other =
   '{"type":"user","sessionId":"another-fixture","timestamp":"2031-01-02T00:00:01Z","cwd":"/invented/widgets"}\n'
@@ -162,6 +164,7 @@ layer(services)("agents view", (it) => {
       const enrollmentFile = path.join(home, "enrollment.json")
       yield* fs.makeDirectory(widget, { recursive: true })
       yield* fs.writeFileString(enrollmentFile, enrollment)
+      yield* listPrivateModels(home)
       yield* fs.writeFileString(path.join(widget, "viewer-fixture.jsonl"), `${A.join(transcript, "\n")}\n`)
       yield* fs.writeFileString(path.join(widget, "another-fixture.jsonl"), other)
       const cli = (args: ReadonlyArray<string>) =>

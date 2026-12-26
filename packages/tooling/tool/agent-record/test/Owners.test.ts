@@ -6,7 +6,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
-import { deepStrictEqual } from "@effect/vitest/utils"
+import { assertInclude, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -28,7 +28,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { ownersCommand } from "../src/Owners.command.ts"
 import { withLines } from "./support/Lines.fixture.ts"
-import { modelLine } from "./support/ModelLines.fixture.ts"
+import { listPrivateModels, modelLine } from "./support/ModelLines.fixture.ts"
 import { answerOf, scriptedSpawner } from "./support/Processes.fixture.ts"
 
 const now = DateTime.makeUnsafe("2031-01-02T00:00:00Z")
@@ -54,6 +54,8 @@ interface Home {
   }) => Effect.Effect<void, Fails>
   /** What the command prints with these words. */
   readonly run: (args: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<string>, Fails, Needs>
+  /** The file that lists the private models. */
+  readonly privateModelsFile: string
 }
 
 /** An invented home with a list of owners in its place: the person, who works in `work`, and a client, in `acme`. */
@@ -73,11 +75,13 @@ const makeHome = Effect.fnUntraced(function* (
   })
   yield* fs.makeDirectory(at(".config/agent-record"), { recursive: true })
   yield* fs.writeFileString(at(".config/agent-record/owners.json"), list)
+  const privateModelsFile = yield* listPrivateModels(at(".config/agent-record"))
   yield* now.pipe(DateTime.toEpochMillis, TestClock.setTime)
   return {
     home,
     work: at("work"),
     at,
+    privateModelsFile,
     plant: Effect.fnUntraced(function* (made: {
       readonly file: string
       readonly hours: number
@@ -195,6 +199,25 @@ layer(NodeServices.layer)("agents owners", (it) => {
         `mine                           1${sizeOf(1)}       0            0  it ran mostly in your folders`,
         "Sessions of the private launcher, which go to no store: 1."
       ])
+    })
+  )
+
+  it.effect(
+    "stops before it looks into any session where the list of private models is missing or cannot be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const { work, at, plant, run, privateModelsFile } = yield* makeHome()
+      yield* plant({ file: "first/-a/session-one.jsonl", hours: 13, records: [ran(work)] })
+      const attempt = run(["--projects", at("first")]).pipe(
+        Effect.match({ onFailure: String, onSuccess: () => "It ran." })
+      )
+      yield* fs.writeFileString(privateModelsFile, '{"prefixes":"secret-word"}')
+      const broken = yield* attempt
+      assertInclude(broken, `No session was looked into: ${privateModelsFile} is missing or holds no list.`)
+      assertTrue(!Str.includes("secret-word")(broken))
+      yield* fs.remove(privateModelsFile)
+      const missing = yield* attempt
+      strictEqual(missing, broken)
     })
   )
 

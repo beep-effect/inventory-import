@@ -43,6 +43,7 @@ import type {
   EnrollmentUnreadable,
   LedgerUnreadable,
   OutboxUnwritable,
+  PrivateModelsUnreadable,
   RebuildStopped,
   RefusalsStopped,
   TransferStopped
@@ -58,7 +59,7 @@ import { enrollCommand, sendCommand } from "../src/Transfer.command.ts"
 import type { OnTheWay } from "./support/EraseStore.fixture.ts"
 import { conflicting, eraseStore, onRoute, sessionsBuilt, turnOf, unavailable } from "./support/EraseStore.fixture.ts"
 import { withLines } from "./support/Lines.fixture.ts"
-import { modelLine } from "./support/ModelLines.fixture.ts"
+import { listPrivateModels, modelLine } from "./support/ModelLines.fixture.ts"
 import { printed } from "./support/Processes.fixture.ts"
 import { editsList, listOn, opOver, refusedText } from "./support/Refused.fixture.ts"
 
@@ -86,6 +87,7 @@ type Stops =
   | LedgerUnreadable
   | OutboxUnwritable
   | PlatformError.PlatformError
+  | PrivateModelsUnreadable
   | RebuildStopped
   | RefusalsStopped
   | S.SchemaError
@@ -198,6 +200,7 @@ layer(services)("an erase and the list of erased sessions", (it) => {
         "--repository",
         "invented/widgets=/invented/widgets"
       ]).pipe(store.atHome)
+      yield* listPrivateModels(`${store.home}/.config/agent-record`)
 
       yield* appendBoth
       yield* captured

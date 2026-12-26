@@ -33,6 +33,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { bytesCaptured, readLines } from "./CaptureFile.task.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
+import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { namesPrivateModel, settledLength } from "./PrivateModels.rules.ts"
 import { nextModelIsPrivate } from "./PrivateModels.task.ts"
 import { makePrivateSessions } from "./PrivateSessions.task.ts"
@@ -94,10 +95,12 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
   readonly projects: string
   /** The machine's enrollment, with each repository's clones. */
   readonly enrollment: LocalEnrollment
+  /** The private models, whose sessions it gives nothing of. */
+  readonly models: PrivateModelList
 }): Effect.fn.Return<SourceReaderShape, never, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const sessionsJudged = yield* makePrivateSessions(options.projects)
+  const sessionsJudged = yield* makePrivateSessions(options)
 
   const clonesOf = (repository: RepositoryName): ReadonlyArray<string> =>
     pipe(
@@ -199,7 +202,7 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
         })
       )
     if (whole.isLast) return O.none()
-    const next = yield* nextModelIsPrivate({ file, from: from + whole.bytes.length }).pipe(
+    const next = yield* nextModelIsPrivate({ file, from: from + whole.bytes.length, models: options.models }).pipe(
       Effect.provideService(FileSystem.FileSystem, fs)
     )
     return O.contains(next, false) ? O.some(whole) : O.none()
@@ -223,7 +226,10 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
       const from = bytesCaptured(request.after)
       const chunk = yield* readLines({ file, from }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
       // The session can have gone on since its files were listed.
-      const ordinary = O.filter(chunk, ({ bytes }) => !namesPrivateModel(new TextDecoder().decode(bytes)))
+      const ordinary = O.filter(
+        chunk,
+        ({ bytes }) => !namesPrivateModel({ lines: new TextDecoder().decode(bytes), models: options.models })
+      )
       if (!isConversation(request.file)) return yield* stillOrdinary({ request, chunk: ordinary })
       return yield* ordinary.pipe(
         O.map((whole) => settledIn({ file, from, whole })),

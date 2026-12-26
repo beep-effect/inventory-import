@@ -1,6 +1,6 @@
 /**
- * Which sessions of Claude Code are kept out because of the model that ran them. One launcher asks for every
- * model under one prefix, and nothing that is said there is kept or looked into.
+ * Which sessions of Claude Code are kept out because of the model that ran them. A machine's
+ * own list says how the names of the private ones begin, and nothing that is said to one is kept or looked into.
  *
  * **Details**
  *
@@ -18,8 +18,17 @@ import * as Str from "effect/String"
 
 import { UnknownValue } from "@beep/schema/Wire"
 
-/** What the launcher puts before the name of every model it asks for. */
-const prefix = "private/"
+import type { PrivateModelList } from "./PrivateModelList.schema.ts"
+
+/**
+ * Some whole lines of a transcript, and the list of the private models
+ *
+ * @category models
+ */
+export interface LinesToJudge {
+  readonly lines: string
+  readonly models: PrivateModelList
+}
 
 /** A request as the harness wrote it down. */
 const request = S.decodeUnknownOption(
@@ -60,18 +69,23 @@ const modelsOf = (line: string): ReadonlyArray<string> =>
     A.filter((model) => model !== ownAnswer)
   )
 
-const isPrivate = Str.startsWith(prefix)
-
 /**
  * Whether any of some lines names a private model.
  *
  * @see {@link runsPrivately} for lines that may name no model at all
  * @category predicates
  */
-export const namesPrivateModel = (lines: string): boolean =>
-  // Nearly every transcript lacks the prefix, and then no line of it is decoded.
-  Str.includes(prefix)(lines) &&
-  A.some(Str.split(lines, "\n"), (line) => Str.includes(prefix)(line) && A.some(modelsOf(line), isPrivate))
+export const namesPrivateModel = ({ lines, models }: LinesToJudge): boolean =>
+  A.some(
+    models.prefixes,
+    (prefix) =>
+      // Nearly every transcript lacks the prefix, and then no line of it is decoded.
+      Str.includes(prefix)(lines) &&
+      A.some(
+        Str.split(lines, "\n"),
+        (line) => Str.includes(prefix)(line) && A.some(modelsOf(line), Str.startsWith(prefix))
+      )
+  )
 
 /** What a tool answered. A model has asked for it, so it stands on that model's side of a change. */
 const toolAnswer = S.decodeUnknownOption(
@@ -91,11 +105,11 @@ const toolAnswer = S.decodeUnknownOption(
  * @see {@link settledLength} for the last lines of a session that has run before
  * @category predicates
  */
-export const runsPrivately = (lines: string): O.Option<boolean> =>
-  namesPrivateModel(lines)
+export const runsPrivately = (judged: LinesToJudge): O.Option<boolean> =>
+  namesPrivateModel(judged)
     ? O.some(true)
     : O.map(
-        A.findFirst(Str.split(lines, "\n"), (line) => A.isReadonlyArrayNonEmpty(modelsOf(line))),
+        A.findFirst(Str.split(judged.lines, "\n"), (line) => A.isReadonlyArrayNonEmpty(modelsOf(line))),
         () => false
       )
 

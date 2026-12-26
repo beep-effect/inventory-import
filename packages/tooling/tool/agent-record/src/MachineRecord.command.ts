@@ -12,8 +12,9 @@ import * as Path from "effect/Path"
 import * as Flag from "effect/cli/Flag"
 
 import type { TransferStopped } from "./AgentRecordTool.errors.ts"
-import { EnrollmentUnreadable } from "./AgentRecordTool.errors.ts"
+import { EnrollmentUnreadable, PrivateModelsUnreadable } from "./AgentRecordTool.errors.ts"
 import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
+import { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { urlOf } from "./Transfer.command.ts"
 
 /**
@@ -50,6 +51,23 @@ export const readEnrollment = Effect.fn("agents.readEnrollment")(function* (
   const fs = yield* FileSystem.FileSystem
   const text = yield* fs.readFileString(file).pipe(Effect.mapError(EnrollmentUnreadable.fromError(file)))
   return yield* LocalEnrollment.FromJson.decodeEffect(text).pipe(Effect.mapError(EnrollmentUnreadable.fromError(file)))
+})
+
+/**
+ * How the names of the private models begin, read from `private-models.json` in the folder of another file of settings.
+ *
+ * @category getters
+ */
+export const readPrivateModels = Effect.fn("agents.readPrivateModels")(function* (
+  settings: string
+): Effect.fn.Return<PrivateModelList, PrivateModelsUnreadable, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const file = path.join(path.dirname(settings), "private-models.json")
+  return yield* fs.readFileString(file).pipe(
+    Effect.flatMap(PrivateModelList.FromJson.decodeEffect),
+    Effect.mapError(() => PrivateModelsUnreadable.make({ file }))
+  )
 })
 
 /**
