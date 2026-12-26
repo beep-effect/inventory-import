@@ -41,12 +41,12 @@ export declare namespace ThreadSendFailed {
 }
 
 /**
- * A T3 thread is archived, or the T3 CLI refuses to show it
+ * A T3 thread is archived, or the T3 CLI says it is missing
  *
  * **Details**
  *
- * Kept apart from `ThreadSendFailed`: a lookup that timed out or could not be started says nothing of the thread, and
- * may answer a minute later.
+ * Kept apart from `ThreadSendFailed`: a lookup that timed out, could not be started or was refused in any other words
+ * says nothing of the thread, and may answer a minute later.
  *
  * @see {@link ThreadGone.Encoded} for the `_tag` and `said` fields
  * @category errors
@@ -58,7 +58,7 @@ export class ThreadGone extends S.TaggedError<ThreadGone, { readonly brand: uniq
       description: "What the T3 CLI said of the thread, or that it is archived, on one line"
     })
   },
-  { description: "A T3 thread is archived, or the T3 CLI refuses to show it" }
+  { description: "A T3 thread is archived, or the T3 CLI says it is missing" }
 ) {}
 
 export declare namespace ThreadGone {

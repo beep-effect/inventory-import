@@ -14,8 +14,10 @@ import * as DateTime from "effect/DateTime"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 import * as Schedule from "effect/Schedule"
 import type * as S from "effect/Schema"
@@ -25,6 +27,7 @@ import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
+import type { RepoShape, RunOptions } from "../src/Repo.service.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { CoreQuota } from "../src/commands/Ci/CensusQuota.schema.ts"
 import { RegisterUnit, RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
@@ -1069,7 +1072,7 @@ esac
     )
   )
 
-  it.effect("finds a live thread, and neither an archived one nor one the CLI does not know", () =>
+  it.effect("finds a live thread, and takes one for gone only when it is archived or the CLI says it is missing", () =>
     inTree(
       {
         t3: `#!/bin/sh
@@ -1077,7 +1080,8 @@ case "$3" in
   live) echo '{"thread":{"pendingRequestCount":1,"archived":false}}' ;;
   shelved) echo '{"thread":{"pendingRequestCount":0,"archived":true}}' ;;
   garbled) echo 'not json' ;;
-  *) echo "Thread $3 is no longer available." >&2; exit 1 ;;
+  gone) echo "Thread $3 is no longer available. Thread ids belong to one environment: for a linked one" >&2; exit 1 ;;
+  *) echo "The server is restarting" >&2; exit 1 ;;
 esac
 `
       },
@@ -1087,7 +1091,7 @@ esac
         const built = yield* Layer.build(ThreadSend.layer)
         const { find } = Context.get(built, ThreadSend)
         const found = yield* Effect.forEach(
-          ["live", "shelved", "garbled", "gone"],
+          ["live", "shelved", "garbled", "busy", "gone"],
           (threadId) =>
             find(threadId).pipe(
               Effect.match({ onSuccess: () => "found", onFailure: (failed) => `${failed._tag}: ${failed.said}` })
@@ -1099,15 +1103,97 @@ esac
             ConfigProvider.fromUnknown({ T3CODE_CLI_PATH: repo.join(repo.root, "t3") })
           )
         )
-        expect(A.take(found, 3)).toStrictEqual([
+        expect(A.take(found, 4)).toStrictEqual([
           "found",
           "ThreadGone: the thread is archived",
-          "ThreadSendFailed: t3 thread show returned no valid pending request count"
+          "ThreadSendFailed: t3 thread show returned no valid pending request count",
+          "ThreadSendFailed: t3 thread show exited 1: The server is restarting"
         ])
         expect(O.exists(A.last(found), Str.startsWith("ThreadGone: "))).toBe(true)
         expect(O.exists(A.last(found), Str.includes("Thread gone is no longer available."))).toBe(true)
       })
     )
+  )
+
+  it.effect("the running server's own CLI is held to the same words for a missing thread", () =>
+    inTree(
+      {
+        t3: `#!/bin/sh
+echo "ServerOwnsDatabaseError: a running server owns it" >&2; exit 1
+`,
+        ".mount_T3-Test/t3code": `#!/bin/sh
+case "$4" in
+  gone) echo "Thread $4 is no longer available. Thread ids belong to one environment: for a linked one" >&2; exit 1 ;;
+  *) echo "The server is restarting" >&2; exit 1 ;;
+esac
+`
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("chmod", ["+x", "t3", ".mount_T3-Test/t3code"])
+        yield* repo.write(
+          repo.join(repo.root, "processes"),
+          `${repo.root}/.mount_T3-Test/t3code ${repo.root}/apps/desktop/main.cjs\n`
+        )
+        const run: RepoShape["run"] = dual(
+          (args) => P.isString(args[0]),
+          (tool: string, args: ReadonlyArray<string>, options?: RunOptions) =>
+            tool === "ps" ? repo.run("cat", ["processes"]) : repo.run(tool, args, options)
+        )
+        const built = yield* Layer.build(ThreadSend.layer).pipe(Effect.provideService(Repo, Repo.of({ ...repo, run })))
+        const { find } = Context.get(built, ThreadSend)
+        const failures = yield* Effect.forEach(["gone", "busy"], (threadId) => Effect.flip(find(threadId)), {
+          concurrency: 1
+        }).pipe(
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown({ T3CODE_CLI_PATH: repo.join(repo.root, "t3") })
+          )
+        )
+        expect(A.map(failures, (failed) => failed._tag)).toStrictEqual(["ThreadGone", "ThreadSendFailed"])
+      })
+    )
+  )
+
+  it.effect(
+    "still owes an owner whose thread could not be read for a passing reason, and tells it on a later pass",
+    () =>
+      inTree(
+        {
+          restarting: "",
+          t3: `#!/bin/sh
+if [ "$3" = thread-unread ] && [ -e restarting ]; then echo "The server is restarting" >&2; exit 1; fi
+echo '{"thread":{"pendingRequestCount":0,"archived":false}}'
+`
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* repo.run("chmod", ["+x", "t3"])
+          const built = yield* Layer.build(ThreadSend.layer)
+          const { find, checkReady } = Context.get(built, ThreadSend)
+          const pull = yield* footerPull("thread-unread", "thread-live")
+          const passWith = (kept: ReadonlyArray<ToldEntry>) =>
+            passOn({
+              holder: "dankstation",
+              readiness: { find, checkReady },
+              scenario: { owners: [], pulls: [pull], blocked: [], kept }
+            }).pipe(
+              Effect.provideService(
+                ConfigProvider.ConfigProvider,
+                ConfigProvider.fromUnknown({ T3CODE_CLI_PATH: repo.join(repo.root, "t3") })
+              )
+            )
+          const [first, early, kept] = yield* passWith([])
+          expect([early, kept]).toStrictEqual([[], []])
+          expect(OrchestratorTell.guards.Ran(first) && first.waiting).toBe(1)
+          yield* repo.remove(repo.join(repo.root, "restarting"))
+          const [, told, settled] = yield* passWith(kept)
+          expect(A.map(told, (post) => post.threadId)).toStrictEqual(["thread-unread", "thread-live"])
+          expect(A.map(settled, (entry) => [entry.jobId, entry.outcome, entry.threadId])).toStrictEqual([
+            [7, "Sent", O.none()]
+          ])
+        })
+      )
   )
 
   it.effect("sends without --steer when the CLI's help never answers", () =>

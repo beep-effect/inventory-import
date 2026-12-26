@@ -14,6 +14,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 
 import type { RepoError } from "../../Cli.errors.ts"
@@ -41,7 +42,10 @@ const settledThread = Effect.fn("Orchestrator.settledThread")(function* (
   )
 })
 
-/** One finding settled: a helper that cannot be found gives way to its root, and a thread that is gone is said to be. */
+/**
+ * One finding settled: a helper that cannot be found gives way to its root, and a thread that is gone is said to be. A
+ * helper that only could not be read stays when its root is gone, since it may answer later and nobody else would.
+ */
 const settledFinding = Effect.fn("Orchestrator.settledFinding")(function* (
   finding: RouteFinding
 ): Effect.fn.Return<ReadonlyArray<RouteFinding>, never, ThreadSend> {
@@ -53,15 +57,17 @@ const settledFinding = Effect.fn("Orchestrator.settledFinding")(function* (
   if (Result.isSuccess(helper)) return A.of(finding)
   const lost = { threadId: finding.threadId, said: helper.failure.said }
   const instead = yield* settledThread(root)
-  return RouteFinding.guards.Reach(instead)
-    ? [RouteFinding.cases.HelperLost.make({ ...lost, root }), instead]
-    : [RouteFinding.cases.ThreadLost.make(lost), instead]
+  if (RouteFinding.guards.Reach(instead)) return [RouteFinding.cases.HelperLost.make({ ...lost, root }), instead]
+  return P.isTagged(helper.failure, "ThreadGone")
+    ? [RouteFinding.cases.ThreadLost.make(lost), instead]
+    : [RouteFinding.cases.Reach.make({ threadId: finding.threadId }), instead]
 })
 
 /**
  * A route whose every thread to reach is there: a helper that is deleted, archived or unreadable gives way to the root
  * thread, with a line that says so, and any other thread that is deleted or archived gives way to a line that says it
- * is gone. A thread that could not be read for another reason stays one to reach.
+ * is gone. A thread that could not be read for another reason stays one to reach, and so does such a helper when its
+ * root is gone.
  *
  * @category programs
  */

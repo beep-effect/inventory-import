@@ -36,7 +36,7 @@ import { ThreadShow } from "./Wake.schema.ts"
 export interface ThreadSendShape {
   /** Gives the message to the thread as its next turn; a busy thread gets it when its turn ends. */
   readonly send: (post: ThreadPost) => Effect.Effect<void, ThreadSendFailed>
-  /** Fails with `ThreadGone` if the T3 CLI refuses the thread or it is archived, and otherwise if it cannot be read. */
+  /** Fails with `ThreadGone` if the T3 CLI says the thread is missing or it is archived, else if it cannot be read. */
   readonly find: (threadId: string) => Effect.Effect<void, ThreadSendFailed | ThreadGone>
   /** Fails if the thread is waiting for the operator or its pending request count cannot be read. */
   readonly checkReady: (threadId: string) => Effect.Effect<void, ThreadSendFailed>
@@ -84,7 +84,7 @@ export class ThreadSend extends Context.Service<ThreadSend, ThreadSendShape>()($
           args: ["thread", "show", threadId, "--messages", "0", "--json"],
           stdin: "",
           failed: (said) => ThreadSendFailed.make({ said }),
-          refused: (said) => ThreadGone.make({ said })
+          missing: (said) => ThreadGone.make({ said })
         }).pipe(Effect.provideService(Repo, repo)),
         timedOut: (seconds) =>
           ThreadSendFailed.make({

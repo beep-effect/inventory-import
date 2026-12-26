@@ -651,6 +651,26 @@ describe("route", () => {
   )
 
   it.effect(
+    "a helper that could not be read stays one to reach when its root is gone, and gives way to a root that is there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const findWith =
+        (gone: ReadonlyArray<string>): ThreadSendShape["find"] =>
+        (threadId) =>
+          threadId === "thread-child"
+            ? Effect.fail(ThreadSendFailed.make({ said: "no answer" }))
+            : archivedOnly(gone)(threadId)
+      const alone = yield* settledTexts({ owner: withHelper, find: findWith(["thread-a"]) }).pipe(Effect.map(A.drop(2)))
+      expect(O.exists(A.get(alone, 0), Str.includes('threadId: "thread-child"'))).toBe(true)
+      expect(A.get(alone, 1)).toStrictEqual(
+        O.some("The thread thread-a could not be found (the thread is archived), so no message goes to it.")
+      )
+      const rooted = yield* settledTexts({ owner: withHelper, find: findWith([]) }).pipe(Effect.map(A.drop(2)))
+      expect(O.exists(A.get(rooted, 0), Str.includes("could not be found (no answer), so the root thread"))).toBe(true)
+      expect(O.exists(A.get(rooted, 1), Str.includes('threadId: "thread-a"'))).toBe(true)
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "a footer's own thread that is archived is said to be gone, and one that could not be read stays to reach",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
       const gone = yield* settledTexts({ owner: first, find: archivedOnly(["thread-a"]) })

@@ -1,6 +1,6 @@
 /**
  * The rules for reaching a running T3 server when the T3 CLI on disk cannot: a refusal that says the server owns the
- * database, and the running server's own CLI found in the process list.
+ * database, and the running server's own CLI found in the process list; and the CLI's words for a missing thread.
  *
  * **Details**
  *
@@ -26,6 +26,21 @@ const program = "/t3code"
  * @category predicates
  */
 export const serverOwnsDatabase = (said: string): boolean => Str.includes("ServerOwnsDatabaseError")(said)
+
+/** The T3 CLI's sentence for a thread id its server does not hold, at the start of a line. */
+const missingThread = /^Thread \S+ is no longer available\. Thread ids belong to one environment\b/mu
+
+/**
+ * Whether a refusal of the T3 CLI confirms that the thread it was asked for is missing.
+ *
+ * **Details**
+ *
+ * Must not break: any other words are no confirmation, so a CLI that changes this sentence is asked again later and
+ * no thread is taken for gone.
+ *
+ * @category predicates
+ */
+export const threadIsMissing = (said: string): boolean => missingThread.test(said)
 
 /** The flag of `t3 thread send` that gives a busy thread the message inside its running turn. */
 const steerFlag = /(?:^|\s)--steer\b/u
