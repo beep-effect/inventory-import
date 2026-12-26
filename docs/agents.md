@@ -256,8 +256,10 @@ checkout available for reuse. To restore automatic setup, run
 Start the local Grafana stack with `bun run beep app telemetry up`. Before the first session, run
 `docker pull grafana/mcp-grafana:2.5.0` so fetching the image finishes before MCP initialization begins. Open a
 fresh session in this checkout. Reconnect the harness after recreating the telemetry container.
-Trust the checkout or approve its `grafana` server when the harness asks. The project registrations start
-`grafana/mcp-grafana:2.5.0` in the `inventory-telemetry` container's network namespace. The MCP connection uses
+Trust the checkout or approve its `grafana` server when the harness asks. Each registration is one shell line: it
+finds the running telemetry container of the checkout the session is in, by the folder Docker Compose labels it with,
+and starts `grafana/mcp-grafana:2.5.0` in that container's network namespace. In a checkout whose telemetry is not
+running the server does not start, and says to run `bun run beep app telemetry up` first. The MCP connection uses
 stdio, and Grafana is reached at loopback inside that namespace. The server exposes read-only tools for dashboards,
 datasources, Prometheus, Loki and Tempo. It uses the local stack's development access and carries no credentials.
 
@@ -272,9 +274,11 @@ datasources, Prometheus, Loki and Tempo. It uses the local stack's development a
 | Gemini CLI | [`.gemini/settings.json`](../.gemini/settings.json) |
 | OpenCode | [`opencode.jsonc`](../opencode.jsonc) |
 
-T3 Code used a project override for Inventory Import in the local audit. To recreate it in another T3 environment,
-ask an agent in the Inventory Import project to copy the `mcpServers.grafana` object from [`.mcp.json`](../.mcp.json)
-to `projectSettingsOverrides[projectId].mcpServers.grafana` in that environment's `<t3-home>/userdata/settings.json`
+A T3 Code project override replaces the registration in the table, so a thread under one uses the override's server
+and not this shell line. DankStation's override runs a local `mcp-grafana` binary instead of Docker. To set the
+registration above as the override in another T3 environment, ask an agent in the Inventory Import project to copy
+the `mcpServers.grafana` object from [`.mcp.json`](../.mcp.json) to
+`projectSettingsOverrides[projectId].mcpServers.grafana` in that environment's `<t3-home>/userdata/settings.json`
 (`~/.t3/userdata/settings.json` by default). Use the ID of the Inventory Import project in that environment.
 Open a fresh T3 agent session to load the override. [T3 Code project MCP settings](https://t3.codes/docs/tools#per-project)
 
