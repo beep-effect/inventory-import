@@ -355,7 +355,7 @@ describe("what a task is to a change", () => {
     expect(fromRoot({ directory: "", path: "./turbo.json" })).toBe("turbo.json")
   })
 
-  it("keeps only the changed paths among what turbo hashed, and reads a forced run", () => {
+  it("keeps only the changed paths among what turbo hashed, not one that shares its name, and reads a forced run", () => {
     const run = TurboRunTimes.make({
       execution: TurboRunCommand.make({ command: "turbo run test --force" }),
       globalCacheInputs: TurboGlobalInputs.make({ files: { ".gitattributes": "1" } }),
@@ -364,7 +364,7 @@ describe("what a task is to a change", () => {
           taskId: "@x/a#test",
           task: "test",
           directory: "packages/a",
-          inputs: { "src/a.ts": "1", "../../docs/a.md": "2" },
+          inputs: { "src/a.ts": "1", "src/a.md": "2", "../../docs/a.md": "3" },
           dependencies: [],
           cache: TurboTaskCache.make({ status: "MISS" }),
           execution: O.some(TurboTaskSpan.make({ startTime: 0, endTime: 10 }))
