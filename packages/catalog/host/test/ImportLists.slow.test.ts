@@ -192,6 +192,33 @@ layer(listed)("D1 lists while a confirm is written, after a removal, and over an
   )
 
   it.effect(
+    "tells an import whose items are still being removed as imported, and as taken back once the last one is done",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable | SqlError.SqlError,
+      ImportStore | ImportListStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+    > {
+      const sql = yield* SqlClient.SqlClient
+      const { draft, press } = yield* confirmedOne()
+      const status = Effect.map(pastOf(10), ({ imports }) =>
+        A.map(
+          A.filter(imports, (line) => line.id === draft),
+          (line) => line.status
+        )
+      )
+      yield* sql`UPDATE importDraft SET draftStanding = 'TakenBack' WHERE id = ${draft}`
+      yield* sql`UPDATE importBatchRow SET takeBackId = ${SecureRandom.uuidV4Unsafe()}, takeBackChange = 2,
+        takenBackById = 'mem_marcus', takenBackByName = 'Marcus Oyelaran', takenBackAt = '1970-01-01T00:01:00.000Z'
+        WHERE id = ${press}`
+      const removing = yield* status
+      expect(removing).toEqual(["Imported"])
+      yield* sql`UPDATE importBatchRow SET removed = 1, restored = 0, kept = 0 WHERE id = ${press}`
+      const done = yield* status
+      expect(done).toEqual(["TakenBack"])
+    })
+  )
+
+  it.effect(
     "holds a removed import in neither the open nor the confirmed list",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,

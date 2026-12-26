@@ -49,7 +49,7 @@ import { lastConfirmFirst, lastPressOfModel } from "./modelAlone.ts"
 import { storageRefused } from "./storage.ts"
 import { wholeSuggestionWhere } from "./suggestionRows.ts"
 
-// A later confirm of an import, its counts not yet written.
+// A confirm of an import, looked at for counts of it or of its take-back that are not written yet.
 const uncounted = alias(importBatchRow, "uncounted")
 
 // One of a write's lists, as a FROM clause and its condition: `j.value` is one value of it, `importWriteList` the
@@ -398,20 +398,28 @@ export const listsOf = Effect.fnUntraced(function* (
     eq(importBatchRow.organizationId, importDraft.organizationId),
     eq(importBatchRow.importId, importDraft.id)
   )
-  // While a later confirm is still being written the import reads as it stood before that press, which is open.
-  const stillWriting = (db: Selects) =>
+  // A press of the import whose counts are not stored yet, of the side `unfinished` names.
+  const underWay = (input: { readonly db: Selects; readonly unfinished: SQL | undefined }) =>
     exists(
-      db
+      input.db
         .select({ one: sql`1` })
         .from(uncounted)
         .where(
           and(
             eq(uncounted.organizationId, importDraft.organizationId),
             eq(uncounted.importId, importDraft.id),
-            isNull(uncounted.notImported)
+            input.unfinished
           )
         )
     )
+  const beingWritten = isNull(uncounted.notImported)
+  const beingTakenBack = and(isNotNull(uncounted.takeBackId), isNull(uncounted.removed))
+  // Until a press has done its last item the import reads as it stood before it: open before a confirm, and imported
+  // before a take-back, since taking back an import that is open leaves it open.
+  const standingShown = (db: Selects) => sql`CASE
+    WHEN ${importDraft.draftStanding} = 'Imported' AND ${underWay({ db, unfinished: beingWritten })} THEN 'Open'
+    WHEN ${importDraft.draftStanding} = 'TakenBack' AND ${underWay({ db, unfinished: beingTakenBack })} THEN 'Imported'
+    ELSE ${importDraft.draftStanding} END`
   const countPast = SqlSchema.findOne({
     Request: OrganizationId,
     Result: S.Struct({ n: S.Int }),
@@ -439,8 +447,7 @@ export const listsOf = Effect.fnUntraced(function* (
             id: importDraft.id,
             fileName: importDraft.fileName,
             rowCount: importDraft.rowCount,
-            status: sql`CASE WHEN ${importDraft.draftStanding} = 'Imported' AND ${stillWriting(db)} THEN 'Open'
-              ELSE ${importDraft.draftStanding} END`.as("status"),
+            status: standingShown(db).as("status"),
             confirmedByName: importBatchRow.confirmedByName,
             confirmedAt: importBatchRow.confirmedAt,
             notImported: importBatchRow.notImported,
