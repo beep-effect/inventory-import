@@ -9,9 +9,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Order from "effect/Order"
 import type * as Scope from "effect/Scope"
@@ -24,79 +22,21 @@ import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { HeldByImport } from "@inventory/catalog-domain/Item/values/HeldByImport.value"
-import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
-import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
-import { ReplacedCopy } from "@inventory/catalog-domain/Item/values/ReplacedCopy.value"
+import type { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
+import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import { HeldItemsD1 } from "@inventory/catalog-host/HeldItemsD1"
 import { ItemRowStoreD1 } from "@inventory/catalog-host/ItemRowStoreD1"
-import { WritePlace } from "@inventory/kernel/EventPlace"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
+import { asFirst, asSecond, itemOf } from "./support/itemWrites.ts"
 
 const prairie = "org_prairie"
 const northline = "org_northline"
 const taken = ImportId.make("00000000-0000-4000-8000-000000000301")
 const other = ImportId.make("00000000-0000-4000-8000-000000000302")
-const asFirst = '{"name":"first"}'
-const asSecond = '{"name":"second"}'
 
 const database = Layer.mergeAll(ItemRowStoreD1, HeldItemsD1).pipe(Layer.provideMerge(TestDatabase))
-
-/** The writes of one item, under a SKU no other run uses. */
-const itemOf = ({ organizationId, sku }: { readonly organizationId: string; readonly sku: string }) => {
-  const item = `${organizationId}/${sku}`
-  const at = (seq: number) => WritePlace.make({ stream: `Item/${item}`, seq })
-  return {
-    created: dual<
-      (importId: ImportId, row: number) => (seq: number) => ItemRowWrite,
-      (seq: number, importId: ImportId, row: number) => ItemRowWrite
-    >(3, (seq, importId, row) =>
-      ItemRowWrite.cases.Created.make({
-        place: at(seq),
-        at: DateTime.makeUnsafe("2026-12-15T00:00:00Z"),
-        row: ItemRow.make({
-          item,
-          organizationId,
-          createdBy: "mem_dana",
-          importId,
-          confirm: `confirm-of-${importId}`,
-          row,
-          part: 0,
-          fields: asFirst,
-          version: `v${seq}`
-        })
-      })
-    ),
-    replaced: dual<
-      (importId: ImportId) => (seq: number) => ItemRowWrite,
-      (seq: number, importId: ImportId) => ItemRowWrite
-    >(2, (seq, importId) =>
-      ItemRowWrite.cases.Replaced.make({
-        place: at(seq),
-        fields: asSecond,
-        version: `v${seq}`,
-        copy: ReplacedCopy.make({
-          item,
-          importId,
-          confirm: `confirm-of-${importId}`,
-          by: "mem_marcus",
-          fields: asFirst,
-          version: `v${seq - 1}`,
-          replacedBy: `v${seq}`,
-          restored: false
-        })
-      })
-    ),
-    restored: dual<
-      (importId: ImportId) => (seq: number) => ItemRowWrite,
-      (seq: number, importId: ImportId) => ItemRowWrite
-    >(2, (seq, importId) =>
-      ItemRowWrite.cases.Restored.make({ place: at(seq), item, importId, fields: asFirst, version: `v${seq}` })
-    ),
-    removed: (seq: number) => ItemRowWrite.cases.Removed.make({ place: at(seq), item })
-  }
-}
 
 const byItem = Order.mapInput(Order.String, (row: ItemRow): string => row.item)
 
@@ -123,22 +63,29 @@ layer(database)("HeldItems on D1, against its twin", (it) => {
           prairie,
           [
             // Created by the import and still stored: held.
-            kept.created(1, taken, 2),
+            kept.createdFrom({ seq: 1, importId: taken, row: 2 }),
             // Created by the import and removed since: not held.
-            gone.created(1, taken, 3),
+            gone.createdFrom({ seq: 1, importId: taken, row: 3 }),
             gone.removed(2),
             // Created by another import, replaced twice by this one: both copies held, oldest first.
-            bolt.created(1, other, 4),
-            bolt.replaced(2, taken),
-            bolt.replaced(3, taken),
+            bolt.createdFrom({ seq: 1, importId: other, row: 4 }),
+            bolt.replaced({ seq: 2, ...bolt.secondOverFirst, importId: taken }),
+            bolt.replaced({
+              seq: 3,
+              importId: taken,
+              was: asSecond,
+              wasVersion: "v2",
+              fields: asFirst,
+              version: "v3"
+            }),
             // Replaced by this import and put back: the copy is not held.
-            nut.created(1, other, 5),
-            nut.replaced(2, taken),
-            nut.restored(3, taken)
+            nut.createdFrom({ seq: 1, importId: other, row: 5 }),
+            nut.replaced({ seq: 2, ...nut.secondOverFirst, importId: taken }),
+            nut.restored({ seq: 3, importId: taken, fields: asFirst, version: "v1" })
           ]
         ],
         // Another organization's item under the same import: never held.
-        [northline, [theirs.created(1, taken, 2)]]
+        [northline, [theirs.createdFrom({ seq: 1, importId: taken, row: 2 })]]
       ]
       for (const [organizationId, writes] of calls) {
         yield* twin.rows.write(writes, organizationId)

@@ -1,7 +1,7 @@
 /**
  * The version a confirm's create gives an item: the confirm, the row and the part. The one thing not to break: the
- * create writes it and the take-back names it to remove the item, so both make it through this one schema, as
- * `${confirm}/${row}/${part}`.
+ * create writes it, the take-back names it to remove the item and its preview counts by it what can be removed, so all
+ * three make it through this one schema, as `${confirm}/${row}/${part}`.
  *
  * @packageDocumentation
  */
@@ -81,6 +81,7 @@ export const CreateVersion = S.TemplateLiteralParser([S.String.check(S.isMinLeng
   $I.annotate("CreateVersion", { description: "The version a create gives an item: confirm/row/part" }),
   withStatics((schema) => ({
     decodeOption: S.decodeOption(schema),
+    encodeUnknownOption: S.encodeUnknownOption(schema),
     encodeUnknownEffect: S.encodeUnknownEffect(schema)
   }))
 )

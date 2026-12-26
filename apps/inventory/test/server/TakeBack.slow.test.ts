@@ -44,7 +44,6 @@ import type { FileProblem } from "@inventory/catalog-contract/Staging/values/Fil
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
-import { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
 import type { CrossSiteRequest, Forbidden, NotSignedIn } from "@inventory/kernel/AccessError"
@@ -60,10 +59,11 @@ import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as, heldStores, logMark, loggedSince, testAppOn } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
-import { itemsTakenBack, itemsWritten, recorded } from "./support/model.ts"
+import { itemsTakenBack, itemsWritten, recorded, resultWritten } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
 import { savedBy, savedIn } from "./support/saved.ts"
 import { editAsMarcus, itemsAs, pastImportsOf, storedItems } from "./support/stored.ts"
+import { takeBackNamed } from "./support/takeBackNamed.ts"
 import { trailHolding } from "./support/trail.ts"
 import { upload } from "./support/upload.ts"
 
@@ -128,8 +128,9 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
           payload: ConfirmRequest.make(pressed(answered))
         })
         .pipe(marcus)
-      expect([second.takeBack.confirms.length, second.takeBack.removable]).toEqual([2, 156])
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+      yield* resultWritten({ importId: staged.id, memberId: "mem_marcus" })
+      const written = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
+      expect([written.takeBack.confirms.length, written.takeBack.removable]).toEqual([2, 156])
       const storedAt148 = yield* itemsAs("mem_marcus")
       expect(storedAt148).toHaveLength(156)
 
@@ -277,7 +278,7 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
   assertTrue(O.isSome(replacedResultOption), "expected replacedResult to be present")
   const replacedResult = replacedResultOption.value
   expect([replacedResult.updated, replacedResult.created]).toEqual([1, createAlso ? 1 : 0])
-  yield* itemsWritten({ importId: second.id, memberId: "mem_marcus" })
+  yield* resultWritten({ importId: second.id, memberId: "mem_marcus" })
   const stored = yield* itemsAs("mem_marcus")
   const insertOption = A.findFirst(stored, (item) => item.sku === "SHH-9574")
   assertTrue(O.isSome(insertOption), "expected insert to be present")
@@ -371,7 +372,8 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       TestApiNeeds<"imports" | "activity"> | Models | ImportStore
     > {
       const { client, marcus, first, second, replaced } = yield* replaceRow2()
-      expect([replaced.takeBack.removable, replaced.takeBack.restorable, replaced.takeBack.changedCount]).toEqual([
+      const written = yield* client.imports.get({ query: { row: [] }, params: { id: second.id } }).pipe(marcus)
+      expect([written.takeBack.removable, written.takeBack.restorable, written.takeBack.changedCount]).toEqual([
         0, 1, 0
       ])
       const back = yield* client.imports
@@ -405,7 +407,9 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
       assertTrue(O.isSome(lineOption), "expected line to be present")
       const line = lineOption.value
       expect(line.detail).toBe("items_changed.csv: removed 0 items, restored 1 item it had replaced")
-      // Back as the first import created it, so that import can take it back again with the others.
+      // Back as the first import created it, so that import can take it back again with the others. The model's item is
+      // on a later revision by now: what counts is that it holds the version its create gave it.
+      yield* itemsTakenBack({ importId: second.id, memberId: "mem_marcus" })
       const original = yield* client.imports.get({ query: { row: [] }, params: { id: first.id } }).pipe(marcus)
       expect(original.takeBack.removable).toBe(25)
       // A second press finds nothing in force and writes nothing.
@@ -510,7 +514,7 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
       "names and counts the edited creation and the edited replacement in one batch, its counts adding up, as takeBackState reads them",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        Effect.Error<ReturnType<typeof importWithReplacement>> | StorageUnavailable,
+        Cause.NoSuchElementError | Effect.Error<ReturnType<typeof importWithReplacement>> | StorageUnavailable,
         // literal-case: HttpApi group names.
         TestApiNeeds<"imports" | "activity"> | Models | ImportStore | TakeBackPreviewStore
       > {
@@ -518,8 +522,10 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
         const store = yield* ImportStore
         const org = OrganizationId.make("org_prairie")
         const previews = yield* TakeBackPreviewStore
-        const previewOf = previews.preview(second.id, org)
+        const previewOf = previews.preview(second.id, org).pipe(Effect.flatMap(Effect.fromOption))
         const before = yield* previewOf
+        const stateBefore = yield* store.takeBackState(second.id, org)
+        expect(takeBackNamed(before)).toEqual(takeBackNamed(stateBefore))
         const stored = yield* itemsAs("mem_marcus")
         const created = A.findFirst(stored, (item) => item.sku === "AAA-0002")
         assertTrue(O.isSome(created), "expected created to be present")
@@ -535,21 +541,11 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
         ).toEqual(["AAA-0002", "SHH-9574"])
         expect([after.changedCount, after.changedCreatedCount, after.changedReplacedCount]).toEqual([2, 1, 1])
         expect(after.changedCreatedCount + after.changedReplacedCount).toBe(after.changedCount)
-        // The same statements `ImportStore` runs: no second definition of what a take-back would do.
+        // Read from the model's rows, it says what the import store says of the same items from its own tables.
         const state = yield* store.takeBackState(second.id, org)
         const counts = yield* store.takeBackCounts(second.id, org)
-        expect(after).toEqual(
-          TakeBackPreviewRead.make({
-            removable: state.removable,
-            restorable: state.restorable,
-            changed: state.changed,
-            changedCount: state.changedCount,
-            kept: state.kept,
-            keptCount: state.keptCount,
-            changedCreatedCount: counts.kept,
-            changedReplacedCount: counts.keptReplaced
-          })
-        )
+        expect(takeBackNamed(after)).toEqual(takeBackNamed(state))
+        expect([after.changedCreatedCount, after.changedReplacedCount]).toEqual([counts.kept, counts.keptReplaced])
       })
     )
   }

@@ -1,15 +1,20 @@
 /**
  * `TakeBackPreviewStore` in memory: the twin `TakeBackPreview` runs on in a test. It reads the state the other twins
- * share (`CatalogMemoryRef`, today's tables in memory) through the very reads `ImportStoreMemory` answers
- * `takeBackState` and `takeBackCounts` with, so the twin has no second definition of what a take-back would do. The
- * one thing not to break: the twin answers what the D1 adapter answers.
+ * share (`CatalogMemoryRef`, the import store's tables in memory) through the very reads `ImportStoreMemory` answers
+ * `takeBackState` and `takeBackCounts` with. That state holds no confirm still being written and no walk in progress, so
+ * a test of those runs on D1 or on `takeBackPreviewOf`. The one thing not to break: on a finished confirm the twin
+ * answers what the D1 adapter answers, but for an item the same import created and then replaced, or replaced twice. The
+ * import store judges each of its rows alone and names such an item as changed, where the adapter follows the walk.
  *
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Ref from "effect/Ref"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { OrganizationId } from "@inventory/kernel/Ids"
@@ -37,10 +42,16 @@ export const TakeBackPreviewStoreMemory: Layer.Layer<TakeBackPreviewStore, never
       Effect.fnUntraced(function* (
         self: string,
         organizationId: OrganizationId
-      ): Effect.fn.Return<TakeBackPreviewRead, StorageUnavailable> {
+      ): Effect.fn.Return<O.Option<TakeBackPreviewRead>, StorageUnavailable> {
+        const held = yield* Ref.get(ref)
+        const confirmed = A.some(
+          held.confirms,
+          (confirm) => confirm.organizationId === organizationId && confirm.importId === self
+        )
+        if (!confirmed) return O.none()
         const state = yield* confirms.takeBackState(self, organizationId)
         const counts = yield* confirms.takeBackCounts(self, organizationId)
-        return TakeBackPreviewRead.fromState({ state, counts })
+        return O.some(TakeBackPreviewRead.fromState({ state, counts }))
       })
     )
     return TakeBackPreviewStore.of({ preview })
@@ -49,7 +60,7 @@ export const TakeBackPreviewStoreMemory: Layer.Layer<TakeBackPreviewStore, never
 
 /**
  * `TakeBackPreviewStoreMemory` on a state of `CatalogMemoryRef.layer`: what a test that hosts the catalog's model gives
- * for `TakeBackPreviewStore` beside the other twins of its ports. A test that writes today's tables through the
+ * for `TakeBackPreviewStore` beside the other twins of its ports. A test that writes the import store's tables through the
  * endpoints and asks the preview gives `TakeBackPreviewStoreMemory` the very state those twins write instead, as
  * `TakeBackPreview.test.ts` does.
  *

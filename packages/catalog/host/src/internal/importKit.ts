@@ -1,8 +1,7 @@
 /**
  * What every part of the import store is handed: the row schemas its statements share, what cuts a long list into
  * pieces, and the layer's clients (Drizzle's reads, D1's batch and run, randomness). `ImportStoreD1` builds its
- * parts on it, and so does an adapter that reads with the same statements (`TakeBackPreviewStoreD1`), so a statement
- * is defined once.
+ * parts on it, so a statement is defined once.
  *
  * **Gotchas**
  *
@@ -423,8 +422,7 @@ export type ImportStoreKit = typeof shared & {
 /**
  * What every part of the store is handed, built from the layer's clients: the shared schemas, Drizzle's reads,
  * D1's batch and run, and randomness. A part that writes with Drizzle resolves its statements from the `Drizzle` in
- * context. `ImportStoreD1` builds its parts on it, and so does an adapter that
- * reads with the same statements (`TakeBackPreviewStoreD1`), so a statement is defined once.
+ * context. `ImportStoreD1` builds its parts on it, so a statement is defined once.
  *
  * @category programs
  */

@@ -11,6 +11,7 @@ import { AssistantLogD1 } from "./AssistantLog.adapter.ts"
 import { ImportStoreD1 } from "./ImportStore.adapter.ts"
 import { ModelAllowanceViaUsage } from "./ModelAllowance.adapter.ts"
 import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
+import { TakeBackPreviewStoreD1 } from "./TakeBackPreviewStore.adapter.ts"
 import { TeamChannelSettingD1, TeamChannelWriterD1 } from "./TeamChannelSetting.adapter.ts"
 
 /**
@@ -23,6 +24,7 @@ export const CatalogLive = Layer.mergeAll(
   TeamChannelSettingD1,
   TeamChannelWriterD1,
   SuggestionStoreD1,
+  TakeBackPreviewStoreD1,
   AssistantLogD1,
   ModelAllowanceViaUsage
 )

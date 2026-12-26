@@ -2,8 +2,7 @@
  * What the Result step says before Take back is pressed: what a take-back of every confirm still in force would do now,
  * asked as a question of the catalog's model. The items it would remove and put back, the changed items it would keep
  * (20 by name, all counted, and counted apart as the take-back's command carries them), and the items earlier
- * take-backs kept. One answer, not paged. Whether anything is left to take back is not here: it is the import's own
- * standing count, which `ImportStatus` follows.
+ * take-backs kept, with the confirms in force. One answer, not paged.
  *
  * **Details**
  *
@@ -12,17 +11,17 @@
  * check: it reads the import's organization from the import itself, never from the input, and anybody else is answered
  * `ImportNotFound`, the same for another organization's import and for one never staged.
  *
- * Where it reads until move 4: today's tables, through `TakeBackPreviewStore`, the statements `ImportStore`'s
- * `takeBackState` and `takeBackCounts` run. An edit on today's Items page writes today's `item`, not the `Item`
- * aggregate (`EditItem` is move 4), so "changed" is read from `item`, which keeps the person's answer right. `waitsFor`
- * names the two projections that will write what it reads once they are cut over: `ItemRows` (the items) and
- * `ImportBatches` (the confirms in force). Both are registered in `Catalog`, which lists this query and serves it on
- * `CatalogMemberApi`; the Result step does not read it yet.
+ * It reads through `TakeBackPreviewStore` what the two projections `waitsFor` names wrote: `ItemRows` (the items, and the
+ * copies their replaces put aside) and `ImportBatches` (the confirms, and what their take-backs did). An edit goes through
+ * the `Item` aggregate, so an item it changed counts as changed once `ItemRows` has written it. `Catalog` registers both,
+ * lists this query and serves it on `CatalogMemberApi`; the import's view reads the same store.
  *
  * @packageDocumentation
  */
 
 import * as Effect from "effect/Effect"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -41,6 +40,16 @@ import { ImportNotFound, NotPermitted } from "./Import.rejection.ts"
 import { requireReader } from "./ImportReader.rules.ts"
 import { TakeBackPreviewStore } from "./TakeBackPreviewStore.port.ts"
 import { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
+
+/** What the store read of an import: with no confirm of it read, the preview of nothing. */
+class Answered extends S.Opaque<Answered, { readonly brand: unique symbol }>()(
+  S.Struct({
+    preview: TakeBackPreviewRead.pipe(
+      S.annotateKey({ description: "What a take-back would do now; nothing where the model holds no confirm" }),
+      S.withConstructorDefault(Effect.sync(TakeBackPreviewRead.nothing))
+    )
+  }).pipe($I.annotate("Answered", { description: "What the store read of an import's take-back" }))
+) {}
 
 /**
  * What taking an import back would do now: the items it removes and puts back, the changed items it keeps, named and counted, and the items earlier take-backs kept
@@ -91,7 +100,9 @@ export const TakeBackPreviewLive = TakeBackPreview.toLayer(
       importId
     }): Effect.fn.Return<TakeBackPreviewRead, ImportNotFound | StorageUnavailable, CurrentActor> {
       const actor = yield* requireReader({ state: yield* imports.get(Import.ref(importId)), sessions })
-      return yield* store.preview(importId, OrganizationId.make(actor.organizationId))
+      const read = yield* store.preview(importId, OrganizationId.make(actor.organizationId))
+      const { preview } = Answered.make(R.getSomes({ preview: read }))
+      return TakeBackPreviewRead.make(preview)
     })
   })
 )
