@@ -20,7 +20,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
-import { TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
+import { BatchCounts, TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import { StoredEvent } from "@inventory/catalog-domain/Draft/values/StoredEvent.value"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -96,10 +96,10 @@ layer(ImportResultStoreD1.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 sec
         yield* confirmed({ client, who, id, replace: ["row-2"], opening: 1 })
         const twice = yield* told(id)
         // The second confirm meets the two rows the first one created: they are already there.
-        const counted = A.map(A.filter(twice, StoredEvent.guards.Confirmed), ({ counts }) => O.getOrNull(counts))
-        expect(counted).toMatchObject([
-          { created: 2, updated: 0, already: 0, notImported: 1 },
-          { created: 0, updated: 1, already: 2, notImported: 0 }
+        const counted = A.map(A.filter(twice, StoredEvent.guards.Confirmed), ({ counts }) => counts)
+        expect(counted).toEqual([
+          O.some(BatchCounts.make({ created: 2, updated: 0, already: 0, notImported: 1 })),
+          O.some(BatchCounts.make({ created: 0, updated: 1, already: 2, notImported: 0 }))
         ])
 
         const shown = yield* read

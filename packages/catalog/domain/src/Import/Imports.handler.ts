@@ -250,8 +250,9 @@ const contentionRetry = {
 }
 
 /**
- * What each endpoint of the imports group does: staging, reading, suggesting for, confirming, taking back, reopening and removing an import, and its downloads. The ports are resolved once,
- * when the group is built; an endpoint then needs only the actor, and the download and review-download endpoints also the reader's locale.
+ * What each endpoint of the imports group does: staging, reading, suggesting for, confirming, taking back, reopening and
+ * removing an import, and its downloads. The ports are resolved once, when the group is built; an endpoint then needs
+ * only the actor, and the download and review-download endpoints also the reader's locale.
  *
  * @category programs
  */
@@ -301,20 +302,15 @@ export const importsEndpoints = Effect.gen(function* () {
   // Failing on our side is a defect, or the records not being reached (`StorageUnavailable`), which was a defect until
   // it was typed: the other typed failures are refusals the person reads (not allowed, the import gone or no longer
   // open, busy, a row the review refused, a draft moved on) and leave nothing, and an interrupt is not a failure. The
-  // line is written after the failed write and on its own, so the write's rollback cannot take it along, and the store
-  // writes it only while nothing the attempt sent is stored. The failure goes on to the person and to the log as it
+  // line is written on its own, and the store writes it only while nothing the press sent is stored: a press can land
+  // though its answer was lost. The failure goes on to the person and to the log as it
   // was: the line never replaces it, and a line that cannot be written is logged at Warn and let go. It carries the
   // press's id as its own, so a later press can know this one failed and nothing of it was written.
   const failedOnOurSide = <E>(cause: Cause.Cause<E>): boolean =>
     Cause.hasDies(cause) || cause.pipe(Cause.findErrorOption, O.exists(StorageUnavailable.is))
-  /** Writes a failed write's audit line on its own; a line that cannot be written is logged at Warn and let go. */
-  const sayFailed = (failed: {
-    readonly actor: Member
-    readonly id: ImportId
-    readonly commandId: ConfirmId
-    readonly kind: FailedKind
-  }): Effect.Effect<void> =>
-    Effect.gen(function* () {
+  /** Writes a failed press's audit line on its own; a line that cannot be written is logged at Warn and let go. */
+  const sayFailed = Effect.fnUntraced(
+    function* (failed: Press): Effect.fn.Return<void, StorageUnavailable> {
       const reference = yield* currentReference
       const audit = yield* auditLine(failed.actor, failedAction[failed.kind])
       const line = Activity.make(Struct.assign(audit, { id: ActivityId.make(failed.commandId), reference }))
@@ -333,7 +329,9 @@ export const importsEndpoints = Effect.gen(function* () {
         onNone: () => said,
         onSome: (id) => said.pipe(Effect.annotateLogs("reference", id))
       })
-    }).pipe(Effect.ignoreCause({ log: "Warn", message: "The audit line of a failed write could not be written" }))
+    },
+    Effect.ignoreCause({ log: "Warn", message: "The audit line of a failed write could not be written" })
+  )
 
   // Which codes of this import the organization already has: the file's own, and any the person typed. Asked
   // with the keys, never by listing every item. `keys` are the keys asked, `found` the items as stored.
@@ -567,11 +565,12 @@ export const importsEndpoints = Effect.gen(function* () {
     )
     const preview = yield* previews.preview(draft.id, actor.organizationId)
     // The press of a take-back leaves nothing in force to take back, though its items go one by one after it.
-    const takeBack = StoredTakeBackPreview.shown(preview).pipe(
-      O.filter(() => !takeBackUnderWay(events)),
-      O.getOrElse(TakeBackPreviewRead.nothing),
-      TakeBackPreviewRead.toState
-    )
+    const inForce = StoredTakeBackPreview.match(preview, {
+      NotConfirmed: TakeBackPreviewRead.nothing,
+      StillWriting: ({ preview: listed }) => TakeBackPreviewRead.make(listed),
+      Counted: ({ preview: counted }) => TakeBackPreviewRead.make(counted)
+    })
+    const takeBack = TakeBackPreviewRead.toState(takeBackUnderWay(events) ? TakeBackPreviewRead.nothing() : inForce)
     // What matches took back is named only while the import is open: once confirmed there is nothing left to decide.
     const takenBack = DraftStatus.is.Open(draft.status) ? draft.takenBack : []
     // What a press names when the server can read the model's picture of the import.
@@ -1210,10 +1209,13 @@ export const importsEndpoints = Effect.gen(function* () {
   // request fails as a read that did not go through, and no line says that nothing was written. Only a press that failed
   // before it was sent leaves its failure line. A refusal is the person's to read, and leaves none.
   // decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
-  const pressed = Effect.fnUntraced(function* <E>(
-    press: Press,
-    run: (sent: Sending) => Effect.Effect<boolean, E | StorageUnavailable>
-  ): Effect.fn.Return<boolean, E | StorageUnavailable> {
+  const pressed = Effect.fnUntraced(function* <E>({
+    press,
+    run
+  }: {
+    readonly press: Press
+    readonly run: (sent: Sending) => Effect.Effect<boolean, E | StorageUnavailable>
+  }): Effect.fn.Return<boolean, E | StorageUnavailable> {
     const went = yield* Ref.make(false)
     // A send that failed as a read never left: what it reads first could not be read.
     const sent: Sending = (send) =>
@@ -1225,31 +1227,27 @@ export const importsEndpoints = Effect.gen(function* () {
       )
     const unread = StorageUnavailable.make({ during: "Read" })
     const found = pressHeld(press).pipe(Effect.catchDefect(() => Effect.fail(unread)))
-    return yield* run(sent).pipe(
-      Effect.catchCauseIf(failedOnOurSide, (cause) =>
-        Effect.gen(function* () {
-          const left = yield* Ref.get(went)
-          if (!left) {
-            yield* sayFailed(press)
-            return yield* Effect.failCause(cause)
-          }
-          const taken = yield* found
-          if (!taken) return yield* unread
-          yield* Effect.logWarning("A press that was taken lost its answer: it is answered from what is stored").pipe(
-            Effect.annotateLogs({
-              "import.id": press.id,
-              "domain.correlation_id": press.commandId,
-              "app.step": `imports.${press.kind}`,
-              "error.type": cause.pipe(
-                Cause.findErrorOption,
-                O.match({ onNone: () => "Defect", onSome: Span.errorType })
-              )
-            })
-          )
-          return true
+    const lookedFor = Effect.fnUntraced(function* (
+      cause: Cause.Cause<E | StorageUnavailable>
+    ): Effect.fn.Return<boolean, E | StorageUnavailable> {
+      const left = yield* Ref.get(went)
+      if (!left) {
+        yield* sayFailed(press)
+        return yield* Effect.failCause(cause)
+      }
+      const taken = yield* found
+      if (!taken) return yield* unread
+      yield* Effect.logWarning("A press that was taken lost its answer: it is answered from what is stored").pipe(
+        Effect.annotateLogs({
+          "import.id": press.id,
+          "domain.correlation_id": press.commandId,
+          "app.step": `imports.${press.kind}`,
+          "error.type": cause.pipe(Cause.findErrorOption, O.match({ onNone: () => "Defect", onSome: Span.errorType }))
         })
       )
-    )
+      return true
+    })
+    return yield* run(sent).pipe(Effect.catchCauseIf(failedOnOurSide, lookedFor))
   })
 
   // The import as a press left it. The press stands by now, so a read that fails here is tried once more, and a second
@@ -1296,12 +1294,14 @@ export const importsEndpoints = Effect.gen(function* () {
       refused: AlreadyImported | DraftBusy | DraftMoved
     ): Effect.Effect<boolean, AlreadyImported | DraftBusy | DraftMoved | StorageUnavailable> =>
       Effect.flatMap(pressHeld(press), (ours) => (ours ? Effect.succeed(true) : Effect.fail(refused)))
-    const taken = yield* pressed(press, (sent) =>
-      confirmChecked({ actor, id: params.id, payload, sent }).pipe(
-        Effect.as(true),
-        Effect.catchTags({ AlreadyImported: unlessOurs, DraftBusy: unlessOurs, DraftMoved: unlessOurs })
-      )
-    )
+    const taken = yield* pressed({
+      press,
+      run: (sent) =>
+        confirmChecked({ actor, id: params.id, payload, sent }).pipe(
+          Effect.as(true),
+          Effect.catchTags({ AlreadyImported: unlessOurs, DraftBusy: unlessOurs, DraftMoved: unlessOurs })
+        )
+    })
     return yield* answered({ press, seen: payload.seen, taken })
   })
 
@@ -1363,36 +1363,37 @@ export const importsEndpoints = Effect.gen(function* () {
     const actor = yield* requireRole("editor")
     const { commandId, seen } = payload
     const press: Press = { actor, id: params.id, commandId: ConfirmId.make(commandId), kind: FailedKind.Enum.TakeBack }
-    const taken = yield* pressed(press, (sent) =>
-      Effect.gen(function* () {
-        const draft = yield* find(actor, params.id)
-        // Looked for by its id before anything is counted: the counts of a press sent again are of an import that the
-        // first one already took back.
-        if (yield* pressHeld(press)) return true
-        const counted = Effect.gen(function* () {
-          const counts = yield* keptCounts({ actor, draft })
-          yield* sent(takeBackSent({ importId: draft.id, commandId, seen, counts }))
-          return true
-        })
-        return yield* counted.pipe(
-          // An item counted as changed left the import between the count and the press: counted once more.
-          Effect.catchTag("MoreKeptThanInForce", () => counted),
-          Effect.catchTags({
-            NotImported: () => Effect.succeed(false),
-            MoreKeptThanInForce: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
-            ImportNotFound: () => unrecorded({ actor, draft, commandId }),
-            NotPermitted: () => Effect.fail(notPermitted(actor)),
-            ItemsStillBeingWritten: () =>
-              Effect.fail(DraftBusy.make({ detail: failure.StillWriting.make({ fileName: draft.fileName }) })),
-            ReviewMovedOn: ({ last }) => {
-              const { change, revision } = placeMovedOn({ draft, seen, last })
-              const detail = failure.MovedTakeBack.make({ fileName: draft.fileName })
-              return Effect.fail(DraftMoved.make({ detail, change, revision }))
-            }
-          })
-        )
+    const run = Effect.fnUntraced(function* (
+      sent: Sending
+    ): Effect.fn.Return<boolean, DraftBusy | DraftMoved | Forbidden | ImportNotFound | StorageUnavailable> {
+      const draft = yield* find(actor, params.id)
+      // Looked for by its id before anything is counted: the counts of a press sent again are of an import that the
+      // first one already took back.
+      if (yield* pressHeld(press)) return true
+      const counted = Effect.gen(function* () {
+        const counts = yield* keptCounts({ actor, draft })
+        yield* sent(takeBackSent({ importId: draft.id, commandId, seen, counts }))
+        return true
       })
-    )
+      return yield* counted.pipe(
+        // An item counted as changed left the import between the count and the press: counted once more.
+        Effect.catchTag("MoreKeptThanInForce", () => counted),
+        Effect.catchTags({
+          NotImported: () => Effect.succeed(false),
+          MoreKeptThanInForce: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
+          ImportNotFound: () => unrecorded({ actor, draft, commandId }),
+          NotPermitted: () => Effect.fail(notPermitted(actor)),
+          ItemsStillBeingWritten: () =>
+            Effect.fail(DraftBusy.make({ detail: failure.StillWriting.make({ fileName: draft.fileName }) })),
+          ReviewMovedOn: ({ last }) => {
+            const { change, revision } = placeMovedOn({ draft, seen, last })
+            const detail = failure.MovedTakeBack.make({ fileName: draft.fileName })
+            return Effect.fail(DraftMoved.make({ detail, change, revision }))
+          }
+        })
+      )
+    })
+    const taken = yield* pressed({ press, run })
     return yield* answered({ press, seen, taken })
   })
   const reopen = Effect.fn("imports.reopen")(function* ({

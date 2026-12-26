@@ -3,8 +3,8 @@
  * "TakeBackFailed", with the file's name, who tried and the reference (decisions
  * "failed-confirm-in-activity" and "failed-activity-words" of the observability packet). The one thing not to break:
  * the line is there only when nothing was written, a refusal leaves none, and the person still gets the failure as it
- * was. Over the in-memory twins, which die where a test says; the same on D1 is in the app's
- * FailedWrites slow test.
+ * was. Over the in-memory twins, which die where a test says; a model that cannot be reached, on D1, is in the app's
+ * WorkerFaults slow test.
  *
  * @packageDocumentation
  */
@@ -160,14 +160,14 @@ const BreakingPreviews = Layer.effect(
   TakeBackPreviewStore,
   Effect.gen(function* () {
     const inner = yield* TakeBackPreviewStore
-    const preview: TakeBackPreviewStoreShape["preview"] = dual(2, (importId: string, organizationId: OrganizationId) =>
+    const preview: TakeBackPreviewStoreShape["preview"] = dual(2, (self: string, organizationId: OrganizationId) =>
       Effect.suspend(() =>
         MutableRef.get(breaks).takeBack === "Unsent"
           ? died("the take-back's counts failed")
-          : inner.preview(importId, organizationId)
+          : inner.preview(self, organizationId)
       )
     )
-    return TakeBackPreviewStore.of({ preview, created: inner.created })
+    return TakeBackPreviewStore.of({ preview })
   })
 )
 

@@ -792,14 +792,6 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
           const latestOnD1 = yield* d1Results.latest(asked)
           const latestInMemory = yield* twinResults.latest(asked)
           expect(latestOnD1).toEqual(latestInMemory)
-          // The fixed counts are asked of one confirm: the latest once written has them, and no other has any.
-          const inForce = StoredResult.guards.NotConfirmed(latestOnD1) ? "none" : latestOnD1.confirm
-          const fixedOnD1 = yield* d1Results.fixed({ ...asked, confirm: inForce })
-          const fixedInMemory = yield* twinResults.fixed({ ...asked, confirm: inForce })
-          expect(fixedOnD1).toEqual(fixedInMemory)
-          expect(fixedOnD1).toEqual(StoredResult.guards.Written(latestOnD1) ? O.some(latestOnD1.fixed) : O.none())
-          const ofAnother = yield* d1Results.fixed({ ...asked, confirm: "another" })
-          expect(ofAnother).toEqual(O.none())
           const pageOnD1 = yield* d1Results.outcomes(page)
           const pageInMemory = yield* twinResults.outcomes(page)
           expect(pageOnD1).toEqual(pageInMemory)

@@ -61,7 +61,9 @@ export const ModelLineStoreMemory: Layer.Layer<ModelLineStore, never, ImportBatc
   Effect.gen(function* () {
     const legacy = yield* Effect.serviceOption(LegacyMemory)
     const { ref } = yield* ImportBatchesMemory
-    const shown = Effect.fnUntraced(function* (organizationId: OrganizationId) {
+    const shown = Effect.fnUntraced(function* (
+      organizationId: OrganizationId
+    ): Effect.fn.Return<ReadonlyArray<BatchLine>> {
       const state = yield* Ref.get(ref)
       const originals = O.isSome(legacy) ? yield* legacy.value.originalLines(organizationId) : HashSet.empty<string>()
       return A.filter(

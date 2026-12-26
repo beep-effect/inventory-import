@@ -232,8 +232,8 @@ const mostInPiece = 500
 
 // What a batch stored, on its span and as one log line: the line a question "did my import go in?" is answered from.
 // By ids and counts alone, never a word of the file.
-const said = (message: string, stored: SpanAttributes): Effect.Effect<void> =>
-  Effect.andThen(Span.note(stored), Span.line(message, stored))
+const said = (line: { readonly message: string; readonly stored: SpanAttributes }): Effect.Effect<void> =>
+  Effect.andThen(Span.note(line.stored), Span.line(line.message, line.stored))
 
 /**
  * ImportBatchStore over the D1 binding, reading the staged plans through `ConfirmPlanStore`.
@@ -754,13 +754,16 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
               ]
             })
           )
-          yield* said("Confirm wrote the import", {
-            "import.id": importId,
-            "import.rows": wrote.outcomes.length,
-            "import.rows.created": counts.created,
-            "import.rows.updated": counts.updated,
-            "import.rows.already_there": counts.already,
-            "import.rows.not_imported": counts.notImported
+          yield* said({
+            message: "Confirm wrote the import",
+            stored: {
+              "import.id": importId,
+              "import.rows": wrote.outcomes.length,
+              "import.rows.created": counts.created,
+              "import.rows.updated": counts.updated,
+              "import.rows.already_there": counts.already,
+              "import.rows.not_imported": counts.notImported
+            }
           })
         },
         storageRefused({ step: "ImportBatchStore.written", during: "Write" })
@@ -844,10 +847,13 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
               ]
             })
           )
-          yield* said("Took back the import", {
-            "import.id": importId,
-            "import.take_back.confirms": reversed.length,
-            "import.take_back.kept": counts.kept
+          yield* said({
+            message: "Took back the import",
+            stored: {
+              "import.id": importId,
+              "import.take_back.confirms": reversed.length,
+              "import.take_back.kept": counts.kept
+            }
           })
         },
         storageRefused({ step: "ImportBatchStore.walked", during: "Write" })

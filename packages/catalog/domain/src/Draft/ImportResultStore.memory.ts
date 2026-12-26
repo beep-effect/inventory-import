@@ -149,15 +149,6 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
         })
       }
     )
-    const fixed: ImportResultStoreShape["fixed"] = Effect.fn("ImportResultStore.fixed")(
-      function* (asked): Effect.fn.Return<O.Option<FixedCounts>> {
-        const state = yield* Ref.get(ref)
-        return newest(state, asked).pipe(
-          O.filter((batch) => batch.id === asked.confirm && O.isSome(batch.counts)),
-          O.map((batch) => fixedOf(state, batch, rowsOf(state, asked)))
-        )
-      }
-    )
     const outcomes: ImportResultStoreShape["outcomes"] = Effect.fn("ImportResultStore.outcomes")(
       function* (asked): Effect.fn.Return<ReturnType<typeof outcomesPageOf>> {
         const state = yield* Ref.get(ref)
@@ -204,17 +195,18 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
         )
       }
     )
-    return ImportResultStore.of({ latest, fixed, outcomes, history })
+    return ImportResultStore.of({ latest, outcomes, history })
   })
 )
 
 /**
  * The batches' twin and the Result step's reads, in one: what a test that hosts the catalog's model gives for
- * `ImportBatchStore`, `ImportResultStore`, `TakeBackPreviewStore` and `ImportListStore`, each test its own. It reads the plan store the
- * same build gives it, which must be the one the model's confirm stages its plans in. What a take-back would do now is
- * read from a state of today's tables of its own (`takeBackPreviewMemory`), which nothing here writes: a test that asks
- * it after writing those tables gives the model `TakeBackPreviewStoreMemory` over their state. The lists of confirmed
- * imports and of the values imports wrote are read the same way (`importListsMemory`, `ImportListStoreMemory`).
+ * `ImportBatchStore`, `ImportResultStore`, `TakeBackPreviewStore` and `ImportListStore`, each test its own. It reads the
+ * plan store the same build gives it, which must be the one the model's confirm stages its plans in. What a take-back
+ * would do now is read from a `CatalogMemoryRef` state of its own (`takeBackPreviewMemory`), which nothing here writes: a
+ * test that asks it after writing through the import store's twin gives the model `TakeBackPreviewStoreMemory` over that
+ * state. The lists of confirmed imports and of the values imports wrote are read the same way (`importListsMemory`,
+ * `ImportListStoreMemory`).
  *
  * @category layers
  */

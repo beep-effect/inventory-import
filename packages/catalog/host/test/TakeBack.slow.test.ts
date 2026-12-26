@@ -55,10 +55,13 @@ const original = ItemFields.make({
 type ItemsHeld<R> = Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable, R>
 
 /** Everything the store holds of a take-back: the items, and the import's own status, history and outcomes. */
-const heldOf = Effect.fnUntraced(function* <R>(
-  draft: ImportId,
-  items: ItemsHeld<R>
-): Effect.fn.Return<
+const heldOf = Effect.fnUntraced(function* <R>({
+  draft,
+  items
+}: {
+  readonly draft: ImportId
+  readonly items: ItemsHeld<R>
+}): Effect.fn.Return<
   {
     readonly items: ReadonlyArray<StoredItem>
     readonly draft: Effect.Success<ReturnType<ImportStoreShape["find"]>>
@@ -81,15 +84,18 @@ const heldOf = Effect.fnUntraced(function* <R>(
 })
 
 /** The take-back `write` sent once more after it landed: it finds nothing in force, and changes nothing that is held. */
-const expectNothingAgain = Effect.fnUntraced(function* <R>(
-  write: TakeBackWrite,
-  items: ItemsHeld<R>
-): Effect.fn.Return<void, StorageUnavailable, ImportStore | R> {
+const expectNothingAgain = Effect.fnUntraced(function* <R>({
+  items,
+  write
+}: {
+  readonly items: ItemsHeld<R>
+  readonly write: TakeBackWrite
+}): Effect.fn.Return<void, StorageUnavailable, ImportStore | R> {
   const store = yield* ImportStore
-  const held = yield* heldOf(write.draft, items)
+  const held = yield* heldOf({ draft: write.draft, items })
   const again = yield* store.takeBack(write)
   expect(TookBack.guards.NothingInForce(again)).toBe(true)
-  const after = yield* heldOf(write.draft, items)
+  const after = yield* heldOf({ draft: write.draft, items })
   expect(after).toEqual(held)
 })
 
@@ -151,7 +157,7 @@ const restoreChain = Effect.fnUntraced(function* <R>(
   expect(A.map(reversed, ({ restored, kept }) => [restored, kept])).toEqual([[numbers.length, 0]])
   const outcomes = yield* store.outcomes(draft, editor.organizationId)
   expect(A.map(A.filter(outcomes, RowOutcome.guards.TakenBack), ({ rowNumber }) => rowNumber)).toEqual(numbers)
-  yield* expectNothingAgain(write, items)
+  yield* expectNothingAgain({ items, write })
 })
 
 layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("memory take-back", (it) => {

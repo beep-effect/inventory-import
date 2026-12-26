@@ -13,14 +13,13 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
-import * as SqlSchema from "effect/sql/SqlSchema"
 
 import type { SQL } from "drizzle-orm"
 import { and, asc, eq, sql } from "drizzle-orm"
 
 import { D1 } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
-import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
 
 import { takeBackPreviewOf } from "@inventory/catalog-domain/Import/TakeBackPreview.rules"
 import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
@@ -73,7 +72,6 @@ export const TakeBackPreviewStoreD1: Layer.Layer<TakeBackPreviewStore, never, D1
   TakeBackPreviewStore,
   Effect.gen(function* () {
     const { batch } = yield* D1
-    const query = yield* drizzleReads
 
     const confirmsOf = yield* Drizzle.statement({
       Request: ReachAsked,
@@ -138,31 +136,6 @@ export const TakeBackPreviewStoreD1: Layer.Layer<TakeBackPreviewStore, never, D1
       )
     )
 
-    // An item keeps the import, the row and the part it was created from whoever changes it, and a take-back that
-    // removes it removes its row here.
-    const findCreated = SqlSchema.findAll({
-      Request: ReachAsked,
-      Result: S.Struct({ rowNumber: S.Int, part: S.Int }),
-      execute: ({ organizationId, importId }) =>
-        query((db) =>
-          db
-            .select({ rowNumber: itemRow.sourceRow, part: itemRow.sourcePart })
-            .from(itemRow)
-            .where(and(eq(itemRow.organizationId, organizationId), eq(itemRow.importId, importId)))
-            .orderBy(asc(itemRow.sourceRow), asc(itemRow.sourcePart))
-        )
-    })
-    const created: TakeBackPreviewStoreShape["created"] = Effect.fn("TakeBackPreviewStore.created")(
-      function* (
-        asked
-      ): Effect.fn.Return<
-        ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>,
-        S.SchemaError | D1Error
-      > {
-        return yield* findCreated(ReachAsked.make(asked))
-      },
-      storageRefused({ step: "TakeBackPreviewStore.created", during: "Read" })
-    )
-    return TakeBackPreviewStore.of({ preview, created })
+    return TakeBackPreviewStore.of({ preview })
   })
 ).pipe(Layer.provide(Drizzle.layer))

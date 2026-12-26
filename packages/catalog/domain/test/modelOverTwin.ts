@@ -57,6 +57,7 @@ import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackI
 import { ConfirmTaken } from "@inventory/catalog-domain/Import/values/ConfirmTaken.value"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
@@ -194,25 +195,36 @@ const commandsOverTwin = Effect.gen(function* () {
     Effect.catchTag("NoSuchElementError", () => StorageUnavailable.make({ during: "Read" }))
   )
   // The import as the person who presses holds it: none for a stranger's, or where nobody presses.
-  const pressedOn = Effect.fnUntraced(function* (importId: ImportId) {
+  const pressedOn = Effect.fnUntraced(function* (
+    importId: ImportId
+  ): Effect.fn.Return<O.Option<{ readonly actor: Member; readonly draft: Draft }>, StorageUnavailable> {
     const pressing = yield* Effect.serviceOption(CurrentActor)
-    if (O.isNone(pressing)) return O.none()
-    const found = yield* imports.find(importId, pressing.value.organizationId)
-    return O.map(found, (draft) => ({ actor: pressing.value, draft }))
+    return yield* O.match(pressing, {
+      onNone: () => Effect.succeedNone,
+      onSome: (actor) =>
+        Effect.map(
+          imports.find(importId, actor.organizationId),
+          O.map((draft) => ({ actor, draft }))
+        )
+    })
   })
   // Takes back every confirm of the import still in force, in one step.
-  const takeBack: ImportCommandsShape["takeBack"] = Effect.fnUntraced(function* ({ commandId, importId }) {
+  const takeBack: ImportCommandsShape["takeBack"] = Effect.fnUntraced(function* ({
+    commandId,
+    importId
+  }): Effect.fn.Return<void, NotImported | StorageUnavailable> {
     const pressed = yield* pressedOn(importId)
     const { confirms } = yield* Ref.get(memory)
     // A press the model accepted is taken when it is sent again, whatever the import did since.
     if (A.some(confirms, (one) => O.exists(one.takeBack, (back) => back.id === commandId))) return
     const inForce = A.filter(confirms, (one) => one.importId === importId && O.isNone(one.takeBack))
-    if (O.isNone(pressed) || A.isReadonlyArrayEmpty(inForce)) return yield* NotImported.make({})
-    const audit = yield* lineOf({ actor: pressed.value.actor, action: "TookBackAnImport" })
+    const holding = O.filter(pressed, () => A.isReadonlyArrayNonEmpty(inForce))
+    const { actor, draft } = yield* Effect.fromOption(holding).pipe(Effect.mapError(() => NotImported.make({})))
+    const audit = yield* lineOf({ actor, action: "TookBackAnImport" })
     yield* imports.takeBack(
       TakeBackWrite.make({
         draft: importId,
-        fileName: pressed.value.draft.fileName,
+        fileName: draft.fileName,
         takeBack: commandId,
         confirms: A.map(inForce, (one) => one.id),
         audit,
@@ -262,10 +274,12 @@ const commandsOverTwin = Effect.gen(function* () {
       })
     })
   })
-  const remove: ImportCommandsShape["remove"] = Effect.fnUntraced(function* ({ importId }) {
+  const remove: ImportCommandsShape["remove"] = Effect.fnUntraced(function* ({
+    importId
+  }): Effect.fn.Return<void, NotOpen | HasItemsInForce | StorageUnavailable> {
     const pressed = yield* pressedOn(importId)
-    if (O.isNone(pressed)) return yield* NotOpen.make({})
-    const removed = yield* imports.removePastTheModel(pressed.value.draft, pressed.value.actor)
+    const { actor, draft } = yield* Effect.fromOption(pressed).pipe(Effect.mapError(() => NotOpen.make({})))
+    const removed = yield* imports.removePastTheModel(draft, actor)
     if (!removed) return yield* HasItemsInForce.make({})
   })
   return ImportCommands.of({
@@ -325,17 +339,6 @@ const resultsOverTwin = Effect.gen(function* () {
         })
     })
   })
-  const fixed: ImportResultStoreShape["fixed"] = Effect.fnUntraced(function* (asked): Effect.fn.Return<
-    O.Option<FixedCounts>,
-    StorageUnavailable
-  > {
-    const counts = yield* imports.fixed(asked.importId, OrganizationId.make(asked.organizationId))
-    const last = yield* newest(asked)
-    return last.pipe(
-      O.filter((event) => event.batchId === asked.confirm),
-      O.map(() => FixedCounts.make(counts))
-    )
-  })
   const outcomes: ImportResultStoreShape["outcomes"] = ({ importId, organizationId, after, take }) =>
     Effect.map(imports.outcomes(importId, OrganizationId.make(organizationId)), (rows) =>
       outcomesPageOf({ rows, after, take })
@@ -383,7 +386,7 @@ const resultsOverTwin = Effect.gen(function* () {
       )
     )
   })
-  return ImportResultStore.of({ latest, fixed, outcomes, history })
+  return ImportResultStore.of({ latest, outcomes, history })
 })
 
 /** The model's ports over the twins a test already shares: its import store, its suggestions and their state. */

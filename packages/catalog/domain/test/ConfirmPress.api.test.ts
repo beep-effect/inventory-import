@@ -441,7 +441,13 @@ const refusedUnstaged = Effect.fnUntraced(function* (input: {
 })
 
 /** What the press reads of the stored items, with a person's edit of the bolt landing right after read number `read`. */
-const editedAfterRead = Effect.fnUntraced(function* ({ host, read }: { readonly host: Hosted; readonly read: number }) {
+const editedAfterRead = Effect.fnUntraced(function* ({
+  host,
+  read
+}: {
+  readonly host: Hosted
+  readonly read: number
+}): Effect.fn.Return<Pick<PrepareInput, "readStoredItems">> {
   const edit = host.itemSent(boltEdited(host)).pipe(Effect.orDie)
   const reads = yield* Ref.make(0)
   const readStoredItems = reads.pipe(

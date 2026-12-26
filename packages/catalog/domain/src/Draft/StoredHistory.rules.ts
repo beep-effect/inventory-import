@@ -1,7 +1,7 @@
 /**
  * How an import's history is told from the model's rows of its confirms: the rule both stores of `ImportResultStore`
- * follow, and what of it a screen is told. The one thing not to break: a take-back's walk writes its whole totals on every confirm it reversed, so its
- * numbers are read from one of those rows and never added up.
+ * follow, and what of it a screen is told. The one thing not to break: a take-back's walk writes its whole totals on
+ * every confirm it reversed, so its numbers are read from one of those rows and never added up.
  *
  * @packageDocumentation
  */
@@ -76,8 +76,8 @@ export const storedHistoryOf = (reads: ReadonlyArray<ConfirmRead>): ReadonlyArra
 }
 
 /** Whether what was pressed at `pressedAt` was stored late; not said where no line holds the time it was stored. */
-const storedLate = (pressedAt: DateTime.Utc, storedAt: O.Option<DateTime.Utc>): boolean =>
-  O.exists(storedAt, (at) => finishedLate({ pressedAt, at }))
+const storedLate = (times: { readonly pressedAt: DateTime.Utc; readonly storedAt: O.Option<DateTime.Utc> }): boolean =>
+  O.exists(times.storedAt, (at) => finishedLate({ pressedAt: times.pressedAt, at }))
 
 /** One event as the screen reads it; none while its counts are not stored. */
 const toldOf = StoredEvent.match({
@@ -88,7 +88,7 @@ const toldOf = StoredEvent.match({
         by,
         at,
         ...counted,
-        finishedLate: storedLate(at, writtenAt)
+        finishedLate: storedLate({ pressedAt: at, storedAt: writtenAt })
       })
     ),
   TakenBack: ({ confirm, by, at, counts, finishedAt }): O.Option<ImportEvent> =>
@@ -98,7 +98,7 @@ const toldOf = StoredEvent.match({
         by,
         at,
         ...counted,
-        finishedLate: storedLate(at, finishedAt)
+        finishedLate: storedLate({ pressedAt: at, storedAt: finishedAt })
       })
     )
 })
