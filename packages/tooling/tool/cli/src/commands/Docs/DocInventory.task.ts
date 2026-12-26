@@ -417,7 +417,7 @@ const population = Effect.fn("Docs.population")(function* (input: {
     HashSet.fromIterable
   )
   // No compiler or source node escapes this scan. Only the reconciled records cross the tree boundary.
-  const compile = input.compile ?? (yield* inventorySession(repo.root))
+  const compile = input.compile ?? (yield* inventorySession({ root: repo.root }))
   const batches = yield* Effect.forEach(
     A.filterMap(
       A.filter(R.keys(groups), (dir) => O.isNone(owners) || HashSet.has(owners.value, dir)),

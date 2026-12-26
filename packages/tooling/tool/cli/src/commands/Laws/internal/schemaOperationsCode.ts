@@ -15,6 +15,7 @@ import * as Str from "effect/String"
 
 import { ts } from "ts-morph"
 
+import { collectReleased } from "../../../internal/memory.ts"
 import { isVendoredUi } from "./uiPackages.ts"
 
 const operations =
@@ -87,18 +88,6 @@ const reachesEveryFile = ({ file, source }: { readonly file: string; readonly so
   /\.d\.[cm]?ts$/.test(file) ||
   /\bdeclare\s+(?:global|module)\b/.test(source) ||
   !/^\s*(?:import|export)\b/m.test(source)
-
-/**
- * Free the released programs now.
- *
- * Bun collects late while memory is free, so the programs of a scan would pile up although nothing refers to them.
- * Node.js needs no help here and has no such call.
- */
-const collectReleased = (): void => {
-  const runtime: unknown = globalThis
-  if (!P.hasProperty(runtime, "Bun") || !P.hasProperty(runtime.Bun, "gc")) return
-  if (P.isFunction(runtime.Bun.gc)) runtime.Bun.gc(true)
-}
 
 /**
  * A member read by a name: `object.key`, or `object["key"]` with a string written in the brackets.

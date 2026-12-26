@@ -393,6 +393,8 @@ copied tests included, with no override.
   scripts `docs:model` and then `doc-findings` write its model and each law's findings. In a fresh checkout, first run
   `bun run beep docs model --workspace-inputs-only`, which writes what a link to another package is checked against.
   The uncached `companion-links:check` task runs on its own runner alongside them.
+  Its scan compiles the packages in groups. Once it holds more than 6,000 parsed files (`parsedTogether` in
+  `DocExtract.service.ts`), it drops them and frees their memory before the next group.
   `bun run beep laws companion-links` checks every eligible pair in the current workspace. An explicit
   `bun run beep laws doc-links` checks both the links of every model and those pairs.
 

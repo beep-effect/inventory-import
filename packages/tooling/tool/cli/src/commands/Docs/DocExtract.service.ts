@@ -50,6 +50,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
+import { collectReleased } from "../../internal/memory.ts"
 import { encodedTestFile } from "../Laws/Encoded.check.ts"
 import { hashedKitFiles } from "../Laws/internal/kit.ts"
 import { listPresentFiles } from "../Laws/internal/listed.ts"
@@ -659,15 +660,24 @@ const projectsTogether = (input: {
   }))
 }
 
+// The parsed files an inventory scan keeps for its next groups. Files parsed for a finished group are seldom read
+// again, and all of them together held more memory than any one program.
+const parsedTogether = 6_000
+
 /**
  * Compile git-listed inventory groups with a common source cache. A scan owns its session. Dropping
  * the session also releases the file system closures and their cached texts before the next tree.
  *
+ * **Details**
+ *
+ * A group that starts with more than `parsedFiles` parsed files in the cache starts with none instead. Texts and
+ * resolutions stay, so every group of a scan reads the same tree.
+ *
  * @category constructors
  */
-export const inventorySession = (root: string) =>
+export const inventorySession = (input: { readonly root: string; readonly parsedFiles?: number }) =>
   Effect.acquireRelease(
-    Effect.sync(() => makeCompilerSession(root)),
+    Effect.sync(() => makeCompilerSession(input.root)),
     (session) =>
       Effect.sync(() => {
         MutableHashMap.clear(session.parsedSources)
@@ -676,11 +686,13 @@ export const inventorySession = (root: string) =>
         session.releaseFiles()
       })
   ).pipe(
-    Effect.map(
-      (session) =>
-        ({ config, roots }: { readonly config: string; readonly roots: ReadonlyArray<string> }) =>
-          compileConfig({ session, config, roots }).program
-    )
+    Effect.map((session) => ({ config, roots }: { readonly config: string; readonly roots: ReadonlyArray<string> }) => {
+      if (MutableHashMap.size(session.parsedSources) > (input.parsedFiles ?? parsedTogether)) {
+        MutableHashMap.clear(session.parsedSources)
+        collectReleased()
+      }
+      return compileConfig({ session, config, roots }).program
+    })
   )
 
 const unreadPackageModule = (input: {
