@@ -51,8 +51,8 @@ import { importOutcome } from "../ImportOutcome.table.ts"
 import { importReplaced } from "../ImportReplaced.table.ts"
 import { item } from "../Item.table.ts"
 import { actingOperatorName, activityColumns } from "./auditLine.ts"
+import type { FormerReads } from "./importFormer.ts"
 import type { ImportStoreKit } from "./importKit.ts"
-import type { ImportReads } from "./importReads.ts"
 import type { StorageFailure } from "./storage.ts"
 import { storageRefused } from "./storage.ts"
 
@@ -161,7 +161,7 @@ const replacedItem = and(eq(item.organizationId, importReplaced.organizationId),
  * @category constructors
  */
 export const takeBackOf = Effect.fnUntraced(function* (
-  deps: ImportStoreKit & Pick<ImportReads, "findBatches">
+  deps: ImportStoreKit & Pick<FormerReads, "findBatches">
 ): Effect.fn.Return<
   Pick<ImportStoreShape, "takeBack" | "history" | "takeBackState" | "takeBackCounts">,
   never,

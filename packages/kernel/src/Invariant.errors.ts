@@ -36,7 +36,9 @@ export class Invariant extends S.TaggedError<Invariant, { readonly brand: unique
   {
     description: "A broken invariant: something the code relies on did not hold. A defect, never a refusal."
   }
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 export declare namespace Invariant {
   /**

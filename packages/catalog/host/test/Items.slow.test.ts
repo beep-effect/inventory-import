@@ -25,8 +25,6 @@ import { active, inactive } from "@inventory/catalog-contract/Item/values/Stocki
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
-import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
@@ -37,7 +35,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, edits, stores } from "./support/database.ts"
-import { audit, confirm, head, startDraft } from "./support/imports.ts"
+import { confirm, startDraft } from "./support/imports.ts"
 
 const item = ItemFields.make({
   sku: "ABC-0001",
@@ -495,15 +493,13 @@ layer(Layer.effect(Editor, edits).pipe(Layer.provideMerge(fixture)))("D1 item re
       Cause.NoSuchElementError | SqlError.SqlError | StorageUnavailable,
       ItemsNeeds | Editor | SqlClient.SqlClient | SecureRandom.SecureRandom
     > {
-      const imports = yield* ImportStore
       const items = yield* Editor
       const sql = yield* SqlClient.SqlClient
       const draft = yield* startDraft
-      const id = ItemId.make("00000000-0000-4000-8000-000000000005")
       const fields = ItemFields.make(Struct.assign(item, { sku: "ABC-0005" }))
-      const batch = yield* confirm({
+      yield* confirm({
         draft,
-        itemIds: [id],
+        itemIds: [ItemId.make("00000000-0000-4000-8000-000000000005")],
         rows: [
           PlannedRow.cases.Ready.make({
             rowNumber: 2,
@@ -515,28 +511,16 @@ layer(Layer.effect(Editor, edits).pipe(Layer.provideMerge(fixture)))("D1 item re
           })
         ]
       })
-      const listed = yield* storedItems()
-      const target = yield* Effect.fromOption(A.findFirst(listed, (item) => item.id === id))
-      const payload = ItemEdit.make(Struct.assign(target, { name: "Edit from an open tab" }))
       yield* items.follow
+      const listed = yield* storedItems()
+      const target = yield* Effect.fromOption(A.findFirst(listed, (item) => item.sku === fields.sku))
+      const payload = ItemEdit.make(Struct.assign(target, { name: "Edit from an open tab" }))
       const open = yield* items.current(payload.sku).pipe(Effect.orDie)
-      const line = yield* audit("Took back an import")
-      const taken = yield* imports.takeBack(
-        TakeBackWrite.make({
-          line: "WithTheWrite",
-          draft,
-          fileName: head.fileName,
-          takeBack: line.id,
-          confirms: [batch],
-          audit: line
-        })
-      )
-      expect(taken).toEqual(TookBack.cases.TookBack.make({}))
       yield* items.remove({ row: open, importId: draft, createdById: editor.id })
       const refused = yield* items.send({ edit: payload, expect: open.version }).pipe(Effect.flip, Effect.orDie)
       assertTrue(ItemNotFound.is(refused), "the removed item must return ItemNotFound")
       const after = yield* storedItems()
-      assertNone(A.findFirst(after, (item) => item.id === id))
+      assertNone(A.findFirst(after, (item) => item.sku === fields.sku))
       const edits =
         yield* sql`SELECT json_extract(fact, '$.sku') AS sku, json_extract(fact, '$.name') AS name FROM activity WHERE organizationId = ${editor.organizationId}
         AND action = 'ItemEdited' AND json_extract(fact, '$.sku') = 'ABC-0005'`
@@ -544,7 +528,7 @@ layer(Layer.effect(Editor, edits).pipe(Layer.provideMerge(fixture)))("D1 item re
     })
   )
   it.effect(
-    "stores an aisle label an edit gives, reads it back, clears it to NULL, and leaves other items without one",
+    "stores an aisle label an edit gives, reads it back, clears it, and leaves other items without one",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Cause.NoSuchElementError | SqlError.SqlError | StorageUnavailable,
@@ -569,10 +553,11 @@ layer(Layer.effect(Editor, edits).pipe(Layer.provideMerge(fixture)))("D1 item re
         .pipe(Effect.orDie)
       assertNone(cleared.aisleLabel)
       const stored =
-        yield* sql`SELECT sku, aisleLabel FROM item WHERE organizationId = ${editor.organizationId} AND sku IN ('ABC-0003', 'ABC-0004') ORDER BY sku`
+        yield* sql`SELECT json_extract(fields, '$.sku') AS sku, aisle FROM itemRow WHERE organizationId = ${editor.organizationId}
+          AND item IN (${`${editor.organizationId}/ABC-0003`}, ${`${editor.organizationId}/ABC-0004`}) ORDER BY item`
       expect(stored).toEqual([
-        { sku: "ABC-0003", aisleLabel: null },
-        { sku: "ABC-0004", aisleLabel: null }
+        { sku: "ABC-0003", aisle: "" },
+        { sku: "ABC-0004", aisle: "" }
       ])
     })
   )

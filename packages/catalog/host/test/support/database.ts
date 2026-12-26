@@ -3,6 +3,7 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -14,7 +15,6 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importedEdits } from "@inventory/catalog-domain/Item/ItemEdit.memory"
 import { HeldItemsD1 } from "@inventory/catalog-host/HeldItemsD1"
 import { ImportListStoreD1 } from "@inventory/catalog-host/ImportListStoreD1"
@@ -25,6 +25,9 @@ import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, noOperator, noVerdict } from "@inventory/kernel/SessionLookup"
+
+import { StoredItemFromRow } from "../../src/internal/itemRow.ts"
+import { itemSelection } from "../../src/internal/itemSelection.ts"
 
 /** The production migrations and the same seed as the app's D1 tests. */
 const database = D1Test.layer(
@@ -51,9 +54,20 @@ export const editor = Member.make({
   organizationName: "Example Works (test)"
 })
 
+/** What the former `item` table holds of the editor's organization, which only the former confirm and take-back write. */
+export const formerItems = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+  const find = SqlSchema.findAll({
+    Request: OrganizationId,
+    Result: StoredItemFromRow,
+    execute: (id) =>
+      sql`SELECT ${sql.literal(A.join(R.keys(itemSelection), ", "))} FROM item WHERE organizationId = ${id} ORDER BY sku`
+  })
+  return yield* find(editor.organizationId)
+}).pipe(Effect.orDie)
+
 /** The items D1 stores that the model holds no row of, each with the confirm that stored it. */
 const importedAlone = Effect.gen(function* () {
-  const imports = yield* ImportStore
   const sql = yield* SqlClient.SqlClient
   const { organizationId } = editor
   const find = SqlSchema.findAll({
@@ -72,7 +86,7 @@ const importedAlone = Effect.gen(function* () {
       ORDER BY skuKey`
   })
   const confirmed = yield* find(organizationId)
-  const stored = yield* imports.items(organizationId)
+  const stored = yield* formerItems
   return A.flatMap(confirmed, ({ id, ...source }) =>
     A.map(
       A.filter(stored, (item) => item.id === id),

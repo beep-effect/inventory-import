@@ -22,18 +22,16 @@ several records.
 
 D1 has no interactive transactions and allows 100 bound parameters per statement. One batch of single-row statements
 is atomic (every row lands or none does), and `ON CONFLICT ... DO NOTHING RETURNING` tells you which rows were new,
-so a repeated request adds nothing and says how many were already there. The working version is the import's
-confirm (`commit` in `packages/catalog/host/src/ImportStore.adapter.ts`), tested on D1 in `test/server/Imports.slow.test.ts`: its records go in
-500 to a statement as one JSON value read with `json_each` (a handful of bound values however many rows), each
-statement `ON CONFLICT (organizationId, codeKey) DO NOTHING`, and a row counts as created only when its record is
-there afterwards. The smaller shape, one statement per row, is below.
+so a repeated request adds nothing and says how many were already there. The working version is what a confirm
+stores of its rows (`packages/catalog/host/src/ImportBatchStore.adapter.ts`), tested on D1 in
+`test/server/ImportBatchStore.slow.test.ts`: the outcomes and the changed values go in 500 to a statement as one JSON
+value read with `json_each` (a handful of bound values however many rows), and the batch also writes a marker for the
+event it answers, which every statement of it checks, so an event handed twice writes once. The smaller shape, one
+statement per row, is below.
 
-A statement that needs a whole list at once (does any of these 50,000 rows differ, are all these items still as read)
-cannot bind one value per member of it: 100 values are soon passed, and one value holds at most 2 MB. Its batch first
-puts the list into `importWriteList`, a piece to a statement, the statement reads it back with `json_each` (three bound
-values however long it is), and the batch's last statement deletes it (`putListOf`, `itemsAsRead` and `dropLists` in
-`packages/catalog/host/src/internal/importLists.ts`; tested at 50,000 rows in `test/server/WriteLimits.slow.test.ts`,
-which counts what every statement binds). A piece is cut by the bytes of UTF-8 of the text bound, as D1 counts them,
+A long list cannot bind one value per member of it: 100 values are soon passed, and one value holds at most 2 MB. So it
+is cut into pieces, one bound value each. `test/server/WriteLimits.slow.test.ts` counts what every
+statement binds and how long each bound text is, for a decision on a whole group and for a confirm of 50,000 rows. A piece is cut by the bytes of UTF-8 of the text bound, as D1 counts them,
 never by characters: a "木" is three bytes, and a quote typed into a decision, JSON inside JSON, is escaped twice
 (`jsonPieces` in `packages/catalog/host/src/internal/pieces.ts`).
 A statement that writes rows found by a key in such a piece finds them first, in a subquery that drives from the piece
@@ -403,14 +401,16 @@ transforms (a trim, digits to a number) does not either: put it on the wire side
 A confirmed import can be taken back while the records it created are unchanged. The import has the whole shape:
 `POST /api/v1/imports/:id/commit` is the Confirm, `POST /api/v1/imports/:id/take-back` the take-back, and the Result
 step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will do and shows what it did. Files:
-`migrations/20261118191225_0001_init/migration.sql` (`importBatch`, `record.batchId` and `revision`), `packages/catalog/host/src/ImportStore.adapter.ts` (`commit`,
-`takeBack`, the `TakeBackState` in each view), `packages/catalog/domain/src/Item/commands/EditItem.command.ts` (an edit, on the version the person saw),
-`packages/catalog/host/src/ItemRowStore.adapter.ts` (`mirror`: the edit moves the item's `revision`),
-`test/server/Imports.slow.test.ts`.
+`packages/catalog/domain/src/Import/Imports.handler.ts` (what each press does), `packages/catalog/domain/src/Item/CreateItems.saga.ts` and
+`packages/catalog/domain/src/Item/TakeBackItems.saga.ts` (the two walks over the items), `packages/catalog/host/src/ImportBatchStore.adapter.ts` (what is stored
+of each press), `packages/catalog/host/src/TakeBackPreviewStore.adapter.ts` (the `TakeBackState` in each view),
+`packages/catalog/domain/src/Item/commands/EditItem.command.ts` (an edit, on the version the person saw), `test/server/Imports.slow.test.ts`.
 
-- **Each Confirm is a recorded batch.** One `importBatch` row per Confirm; each record it creates names it
-  (`batchId`) and starts at `revision` 1. Records, outcomes, changes, the audit line and the import's status are one
-  atomic batch, and every statement checks that the import is still open, so a second Confirm writes nothing.
+- **Each Confirm is recorded once, then its items are written.** The press is one command on the import, sent under its
+  own id, and the import takes one only while it is open, so a second Confirm writes nothing. After it the walk
+  (`CreateItems`) writes the items 64 at a time; each names the confirm that made it. When the last has answered, the
+  confirm's counts are stored with its outcomes, its changed values and its line of Activity, one batch for each event.
+  Until then the page says the items are being written.
 - **A confirm carries no decisions.** Each decision is saved first, as an act of its own (next point), so
   `ConfirmRequest` is the press's id (`commandId`) and what its screen was shown: the last change (`seen`) and the
   digest of the counts (`shown`). The endpoint refuses any other key with 400 before anything is written, and the
@@ -431,25 +431,22 @@ step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will
   counted.
 - **A Confirm names what its screen was shown.** The import refuses one made before its last change
   (`ReviewMovedOn`), or whose counts are not the ones the server works out now (`NotWhatWasShown`), and nothing is
-  written. The batch's first statement writes the confirm's row only while the import is open at the revision the
-  handler read, and everything after it checks for that row: overtaken there, nothing is written either and the answer
-  is `DraftMoved` (409) with the change and the revision the import is at. The screen then reads the import again, says what changed
-  above the review, and the person confirms again. An import the model has no record of
+  written: the answer is `DraftMoved` (409) with the change the import is at. The screen then reads the import again,
+  says what changed above the review, and the person confirms again. An import the model has no record of
   is gone from the app: every route that takes its id answers that there is no such import, and nothing is written.
-- **A change to a record moves its revision** (`Records.edit`, made on the revision the person saw; the same edit
-  again writes nothing). Changed is "saved since", even if the person changed it back: the revision says a person
-  touched it.
+- **A change to a record moves its version** (`EditItem`, made on the version the person saw; the same edit again
+  writes nothing). Changed is "saved since", even if the person changed it back: the version says a person touched it.
 - **What a take-back would do is worked out from what is stored**: `TakeBackState` in every import's view says which
-  confirms are still in force, how many of their records are still at revision 1, and names the ones someone changed
-  (at most 20, the rest counted), so the screen says exactly what the press will do.
-- **The take-back is one atomic write that marks last**: it names the confirms it takes back, and every statement acts
-  only on those of them still in force (no `takeBackId` yet). It puts replaced records back, counts what it removes,
-  restores and keeps while the records are still there, writes the audit line where the model does not keep it,
-  deletes the records at revision 1, and only then marks the confirms with the press's `takeBackId`. Marking last is
-  what makes the same write safe to send again: once it landed, none of its confirms is in force, so a second send, a
-  second press or another tab changes nothing, and the counts and the line stay as first written. A guard on the
-  write's own id would let its second send through, to count again after the records are gone. The answer is read back
-  from what is stored.
+  confirms are still in force, how many of their records are still on the version the import wrote, and names the ones
+  someone changed (at most 20, the rest counted), so the screen says exactly what the press will do.
+- **The take-back is recorded once, then its records go one by one**: the press is one command on the import, sent under
+  the press's own id, so a second send, a second press or another tab adds nothing. After it the walk
+  (`TakeBackItems`) visits each record the confirms in force wrote: it removes one still as the import wrote it, puts a
+  replaced one back, and keeps one somebody changed. When the last has answered, the import records how many it
+  removed, restored and kept, and which it kept. Until then the Result step says the import is being taken back, and
+  Confirm, Open again and Remove are refused in words. A walk that is cut off goes on where it stopped, and a record it
+  already visited is not counted twice (`packages/catalog/domain/test/TakeBackItems.test.ts` stops one after its first
+  piece). The numbers the person reads are what the walk recorded.
 - **When nothing can be taken back** (every record changed since), the screen says so and offers no button; the
   server writes nothing.
 - **Who may**: an editor or above (`requireRole`); another organization gets 404, never 403, so it learns nothing.
@@ -461,8 +458,8 @@ step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will
 A file with a row per item and a quantity column per month, or a row that lists two lots, holds several records in
 one row. The import does this end to end: one function says how a row becomes records, and the review, the screen,
 the confirm, the result and the take-back key each record on its own id. Files: `packages/catalog/domain/src/Review/Review.rules.ts`
-(`ItemsOfRow`, `recordsOfRow`, `rowId`, `rowPlace`), `packages/catalog/domain/src/Review/ItemsOfRow.reference.ts`, `packages/catalog/host/src/ImportStore.adapter.ts`,
-`migrations/20261118191225_0001_init/migration.sql` (`part`, `sourcePart`) and `packages/catalog/web/src/Review/ImportReview.rules.ts`. The gallery's "One line, several records"
+(`ItemsOfRow`, `recordsOfRow`, `rowId`, `rowPlace`), `packages/catalog/domain/src/Review/ItemsOfRow.reference.ts`, `packages/catalog/host/src/ImportOutcomeRow.table.ts` (`part`),
+`packages/catalog/host/src/ItemRow.table.ts` (`sourcePart`) and `packages/catalog/web/src/Review/ImportReview.rules.ts`. The gallery's "One line, several records"
 (`/gallery/review?state=months`) shows the region with it.
 
 - **Say it once, in the domain.** `itemsOfRow` in `packages/catalog/domain/src/Review/Review.rules.ts` says how a row becomes items; the review screen
@@ -484,7 +481,7 @@ the confirm, the result and the take-back key each record on its own id. Files: 
 - **The region says which record it means.** The adapter gives each row of the region `label: "8 · Feb"`
   (`rowPlace`): "Leave row 8 · Feb out", "Keep row 8 · Feb", "also row 8 · Feb" and the not-imported download use
   it, and the Row column keeps the line. The domain's own sentences do the same ("Code A-1 is also on row 2 · Feb").
-- **Storage.** `importOutcome` and `importChange` carry `part` (0 for a row that is one record) in their primary
+- **Storage.** `importOutcomeRow` and `importChangeRow` carry `part` (0 for a row that is one record) in their primary
   keys, and a record names its row and part (`sourceRow`, `sourcePart`), so each record's outcome, changed values
   and take-back are its own. The result and the Activity page show a record of a split row as "8 · 2" (the stored
   part; the month's word is not stored).

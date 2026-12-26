@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1d646582a36f1c669f87d8f8ef6475c6b8397cf30977415d132e5554e2bc93a0",
+  "review_key": "similar-code:review:v1:17a0850a1fcc82e5b696914d8fe2e48277cc70a0fc7cd19b66eb8520eeace109",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "oneTry wraps a single try: a defect is waited out and a failed try asks whether the import is gone. untilReady pipes an effect through oneTry and then through tried, which adds the schedule. It calls oneTry, so nothing is written twice."
+}

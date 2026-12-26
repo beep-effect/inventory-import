@@ -27,6 +27,8 @@ export interface ImportLineSourceShape {
     readonly organization: OrganizationId
     readonly most: number
   }) => Effect.Effect<ImportLines, StorageUnavailable>
+  /** How many lines Activity holds beyond the trail's own: the model's lines, less the trail lines they replace. */
+  readonly added: (organization: OrganizationId) => Effect.Effect<number, StorageUnavailable>
 }
 
 /**
@@ -43,9 +45,10 @@ export interface ImportLineSourceShape {
 export class ImportLineSource extends Context.Service<ImportLineSource, ImportLineSourceShape>()(
   $I.id("ImportLineSource")
 ) {
-  /** Returns {@link ImportLines.none} so the trail alone supplies Activity. */
+  /** Returns {@link ImportLines.none} and adds no line, so the trail alone supplies Activity. */
   static readonly none: Layer.Layer<ImportLineSource> = Layer.sync(ImportLineSource, () => {
     const recent: ImportLineSourceShape["recent"] = () => Effect.succeed(ImportLines.none)
-    return ImportLineSource.of({ recent })
+    const added: ImportLineSourceShape["added"] = () => Effect.succeed(0)
+    return ImportLineSource.of({ recent, added })
   })
 }

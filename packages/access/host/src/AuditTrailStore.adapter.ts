@@ -114,7 +114,8 @@ class ActivityCount extends S.Opaque<ActivityCount, { readonly brand: unique sym
  *
  * Where {@link ImportLineSource} is provided beneath it (the app, beside the catalog's model), a page merges the
  * model's lines in and leaves out the trail's lines they stand in for, reading that many more of the trail so the
- * page stays whole. Without it, a page is the trail alone, as before the model kept lines.
+ * page stays whole. The count is of the same lines. Without it, a page is the trail alone, as before the model kept
+ * lines.
  *
  * @category layers
  */
@@ -192,7 +193,11 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
         ),
         readRefused("Activities.count")
       )
-      return row.n
+      const added = yield* O.match(imports, {
+        onNone: () => Effect.succeed(0),
+        onSome: (source) => source.added(organization)
+      })
+      return row.n + added
     })
     return AuditTrailStore.of({ recent, count })
   })

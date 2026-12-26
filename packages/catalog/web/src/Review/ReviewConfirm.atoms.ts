@@ -50,11 +50,8 @@ import { importViewOf, importViewShownOf } from "../Import/ImportView.atoms.ts"
 import { importRefusalFor } from "../Import/ImportWords.rules.ts"
 import { askImportAgain, importReviewOf } from "../Import/Imports.atoms.ts"
 import { putConfirmed } from "../Import/Imports.runtime.ts"
-import { forgetReview } from "./ReviewDraft.atoms.ts"
+import { forgetReview, holdOf } from "./ReviewDraft.atoms.ts"
 import { ConfirmHold } from "./values/ConfirmHold.value.ts"
-
-/** Where each import's confirm stands in this tab: kept while a confirm is out, whatever screen is drawn. */
-const holdOf = perKey((_id: ImportId) => Atom.make(ConfirmHold.make({})).pipe(Atom.keepAlive))
 
 /** How long a held-back confirm waits before the newer picture is asked for again. */
 const heldAskedAgainAfter = "2 seconds"

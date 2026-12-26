@@ -35,9 +35,8 @@ export interface VersionedItemsShape {
  *
  * **Details**
  *
- * An edit changes the stored item and the model's row in one batch, so it is seen in both halves or in neither. The
- * values are read from the stored item and the version from the model's row, which an import writes at two moments:
- * the press asks about those imports apart (`ConfirmPlanStore.unwritten`).
+ * Both halves are read from the row `ItemRows` keeps of the item, so an edit is seen in both or in neither. An item an
+ * import has not written yet is not read: the press asks about those imports apart (`ConfirmPlanStore.unwritten`).
  *
  * @category services
  */

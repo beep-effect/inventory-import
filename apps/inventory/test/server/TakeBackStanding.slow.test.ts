@@ -1,9 +1,8 @@
 /**
- * What the import's screen says a take-back would do, read from the model's rows, beside what the import store says of
- * the same import from its own tables: after a confirm, an edit, a second confirm and a take-back. The one thing not to
- * break: the two agree at every step, a change names whoever made it last and when, and a take-back brings the earlier
- * change back with the item. A take-back whose walk has not finished is still in force, an import the model holds no
- * confirm of keeps its Take back button, and an item a take-back finished late kept is still named after a later confirm.
+ * What a take-back of an import would do, read from the model's rows: after a confirm, an edit, a second confirm and a
+ * take-back. The one thing not to break: a change names whoever made it last and when, a take-back brings the earlier
+ * change back with the item, and an item it kept is still named after a later confirm. While a take-back's items go one
+ * by one the rows still count its confirm, and the import's view offers no second take-back.
  *
  * @packageDocumentation
  */
@@ -15,19 +14,14 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
-import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
 import * as TestClock from "effect/testing/TestClock"
 
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
-import {
-  NotConfirmedPreview,
-  StoredTakeBackPreview
-} from "@inventory/catalog-domain/Import/values/StoredTakeBackPreview.value"
+import { StoredTakeBackPreview } from "@inventory/catalog-domain/Import/values/StoredTakeBackPreview.value"
 import type { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -35,15 +29,13 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
-import { TypedApp, as, heldStores, testAppOn } from "./support/app.ts"
-import { cutOffTakeBack } from "./support/cutOffTakeBack.ts"
+import { TypedApp, as, heldStores, logMark, loggedSince, testAppOn } from "./support/app.ts"
 import type { ConfirmFailure } from "./support/importedItems.ts"
 import { confirmed, imported, renamed } from "./support/importedItems.ts"
 import * as Members from "./support/members.ts"
 import { itemsTakenBack } from "./support/model.ts"
 import { takeBackOf } from "./support/press.ts"
-import { historicalRename, storedItems } from "./support/stored.ts"
-import { takeBackNamed } from "./support/takeBackNamed.ts"
+import { itemsAs } from "./support/stored.ts"
 
 const organization = Members.marcus.organizationId
 
@@ -62,32 +54,16 @@ const takenBack = (id: ImportId) =>
     Effect.repeat({ until: ({ confirms }) => A.isReadonlyArrayEmpty(confirms), times: 2000 })
   )
 
-/** Reads the import both ways and expects them alike. */
-const bothSay = Effect.fn("test.bothSay")(function* (
-  id: ImportId
-): Effect.fn.Return<
-  TakeBackPreviewRead,
-  StorageUnavailable | Cause.NoSuchElementError,
-  ImportStore | TakeBackPreviewStore
-> {
-  const imports = yield* ImportStore
-  const stored = yield* imports.takeBackState(id, organization)
-  const read = yield* standing(id)
-  expect(takeBackNamed(read)).toEqual(takeBackNamed(stored))
-  return read
-})
-
 /** Each changed item with who changed it, by SKU. */
-const changes = (read: TakeBackPreviewRead) =>
-  A.map(takeBackNamed(read).changed, ({ sku, changedBy }) => [sku, changedBy])
+const changes = (read: TakeBackPreviewRead) => A.map(read.changed, ({ sku, changedBy }) => [sku, changedBy])
 
-type StandingNeeds = TestApiNeeds<"imports"> | Models | ImportStore | TakeBackPreviewStore | Scope.Scope
+type StandingNeeds = TestApiNeeds<"imports"> | Models | TakeBackPreviewStore | Scope.Scope
 
 layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 seconds" })(
-  "what a take-back would do, from the model's rows and from the import store",
+  "what a take-back would do, from the model's rows",
   (it) => {
     it.effect(
-      "the two agree after a confirm, an edit, a second confirm and a take-back",
+      "counts what is in force after a confirm, an edit, a second confirm and a take-back",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | ConfirmFailure
@@ -105,11 +81,11 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 
           items: { "BLT-0001": "Steel Bolt", "BLT-0002": "Brass Bolt", "BLT-0003": "Oak Peg" },
           replace: []
         })
-        const created = yield* bothSay(first.id)
+        const created = yield* standing(first.id)
         expect([created.confirms.length, created.removable, created.changedCount]).toEqual([1, 3, 0])
 
         yield* renamed({ sku: "BLT-0003", name: "Oak Peg, edited" })
-        const edited = yield* bothSay(first.id)
+        const edited = yield* standing(first.id)
         expect([edited.removable, changes(edited)]).toEqual([2, [["BLT-0003", O.some("Marcus Oyelaran")]]])
 
         // The first confirm leaves row 3 undecided. The import is opened again, that row is decided and confirmed too.
@@ -120,13 +96,13 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 
           replace: ["row-2"]
         })
         const params = { id: second.id }
-        const once = yield* bothSay(second.id)
+        const once = yield* standing(second.id)
         expect([once.confirms.length, once.removable, once.restorable]).toEqual([1, 1, 1])
         yield* client.imports.reopen({ params }).pipe(as(who.id))
         yield* confirmed({ client, who, id: second.id, replace: ["row-3"], opening: 1 })
-        const twice = yield* bothSay(second.id)
+        const twice = yield* standing(second.id)
         expect([twice.confirms.length, twice.removable, twice.restorable]).toEqual([2, 1, 2])
-        const replaced = yield* bothSay(first.id)
+        const replaced = yield* standing(first.id)
         expect([replaced.removable, replaced.changedCount]).toEqual([0, 3])
 
         yield* renamed({ sku: "BLT-0004", name: "Tin Washer, edited" })
@@ -134,10 +110,10 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 
         yield* client.imports.takeBack({ params, payload: takeBackOf(shown) }).pipe(as(who.id))
         yield* itemsTakenBack({ importId: second.id, memberId: who.id })
         yield* takenBack(second.id)
-        const after = yield* bothSay(second.id)
+        const after = yield* standing(second.id)
         expect([after.confirms, after.removable, after.restorable]).toEqual([[], 0, 0])
         expect(A.map(after.kept, ({ sku }) => sku)).toEqual(["BLT-0004"])
-        const givenBack = yield* bothSay(first.id)
+        const givenBack = yield* standing(first.id)
         expect([givenBack.removable, changes(givenBack)]).toEqual([2, [["BLT-0003", O.some("Marcus Oyelaran")]]])
       })
     )
@@ -169,7 +145,7 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 
           items: { "NUT-0001": "Steel Nut XL", "NUT-0002": "Brass Nut XL" },
           replace: ["row-2", "row-3"]
         })
-        const replaced = yield* bothSay(first.id)
+        const replaced = yield* standing(first.id)
         expect([replaced.removable, changes(replaced)]).toEqual([
           0,
           [
@@ -188,40 +164,21 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 
         yield* itemsTakenBack({ importId: second.id, memberId: Members.dana.id })
         yield* takenBack(second.id)
         // NUT-0002 can be removed again, and NUT-0001 names Marcus and the time of the edit, as before the replace.
-        const after = yield* bothSay(first.id)
+        const after = yield* standing(first.id)
         expect(after).toEqual(before)
       })
     )
 
     it.effect(
-      "an import the model holds no confirm of still says what its take-back would remove",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        ConfirmFailure | StorageUnavailable | SqlError.SqlError,
-        StandingNeeds | SqlClient.SqlClient
-      > {
-        const client = yield* HttpApiTest.groups(Api, ["imports"])
-        const who = Members.marcus
-        const { id } = yield* imported({ client, who, items: { "PIN-0001": "Steel Pin" }, replace: [] })
-        const sql = yield* SqlClient.SqlClient
-        yield* sql`DELETE FROM importBatchRow WHERE organizationId = ${organization} AND importId = ${id}`
-        const previews = yield* TakeBackPreviewStore
-        const read = yield* previews.preview(id, organization)
-        expect(read).toEqual(NotConfirmedPreview.make({}))
-        const shown = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(as(who.id))
-        expect([shown.takeBack.confirms.length, shown.takeBack.removable]).toEqual([1, 1])
-      })
-    )
-
-    it.effect(
-      "an item kept by a take-back finished late is still named once the import is opened and confirmed again",
+      "an item a take-back kept is still named once the import is opened and confirmed again",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | ConfirmFailure
         | Cause.NoSuchElementError
         | StorageUnavailable
-        | Effect.Error<ReturnType<TestClient["imports"]["reopen"]>>,
-        StandingNeeds | SqlClient.SqlClient
+        // literal-case: HttpApi endpoint names.
+        | Effect.Error<ReturnType<TestClient["imports"]["reopen" | "takeBack"]>>,
+        StandingNeeds
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports"])
         const who = Members.marcus
@@ -235,16 +192,14 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 
         })
         const params = { id }
         const read = client.imports.get({ query: { row: [] }, params }).pipe(as(who.id))
+        yield* renamed({ sku: "ROD-0001", name: "Steel Rod, edited" })
         const before = yield* read
-        yield* cutOffTakeBack(before)
-        // The model's walk removed both items. One changes in the store before a read finishes the take-back there.
-        const stored = yield* storedItems(organization)
-        const item = yield* Effect.fromOption(A.findFirst(stored, ({ sku }) => sku === "ROD-0001"))
-        const changed = yield* historicalRename({ item, name: "Steel Rod, edited" })
-        expect(changed).toBe(1)
-        const late = yield* read
-        expect(late.status).toBe("TakenBack")
-        expect(A.map(late.takeBack.kept, ({ sku }) => sku)).toEqual(["ROD-0001"])
+        yield* client.imports.takeBack({ params, payload: takeBackOf(before) }).pipe(as(who.id))
+        yield* itemsTakenBack({ importId: id, memberId: who.id })
+        yield* takenBack(id)
+        const back = yield* read
+        expect(back.status).toBe("TakenBack")
+        expect(A.map(back.takeBack.kept, ({ sku }) => sku)).toEqual(["ROD-0001"])
 
         yield* client.imports.reopen({ params }).pipe(as(who.id))
         yield* confirmed({ client, who, id, replace: ["row-4"], opening: 1 })
@@ -265,7 +220,7 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(testAppOn(host.models))), {
   "a take-back whose walk has not reached the items",
   (it) => {
     it.effect(
-      "is still in force in the model's rows, and reads as taken back once the walk is recorded",
+      "offers no second take-back meanwhile, and reads as taken back once the walk is recorded",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | ConfirmFailure
@@ -287,12 +242,53 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(testAppOn(host.models))), {
           const walking = yield* standing(id)
           expect(walking).toEqual(before)
           expect(walking.confirms).toHaveLength(1)
-          // The person's take-back is done, so the screen offers no second one meanwhile.
           expect(back.takeBack.confirms).toEqual([])
         }).pipe(Effect.ensuring(host.takeBackRead.open))
         yield* itemsTakenBack({ importId: id, memberId: who.id })
         const after = yield* takenBack(id)
         expect([after.confirms, after.removable, after.keptCount]).toEqual([[], 0, 0])
+      })
+    )
+
+    it.effect(
+      "an item edited after the press and before the walk reached it is kept, named and logged",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        ConfirmFailure | Cause.NoSuchElementError | Effect.Error<ReturnType<TestClient["imports"]["takeBack"]>>,
+        StandingNeeds
+      > {
+        const client = yield* HttpApiTest.groups(Api, ["imports"])
+        const who = Members.marcus
+        const { id } = yield* imported({
+          client,
+          who,
+          items: { "PIN-0001": "Steel Pin", "PIN-0002": "Brass Pin" },
+          replace: []
+        })
+        const params = { id }
+        const read = client.imports.get({ query: { row: [] }, params }).pipe(as(who.id))
+        const shown = yield* read
+        expect([shown.takeBack.removable, shown.takeBack.changedCount]).toEqual([2, 0])
+        yield* host.takeBackRead.close
+        const mark = yield* logMark
+        yield* Effect.gen(function* () {
+          yield* client.imports.takeBack({ params, payload: takeBackOf(shown) }).pipe(as(who.id))
+          yield* renamed({ sku: "PIN-0001", name: "Steel Pin, edited" })
+        }).pipe(Effect.ensuring(host.takeBackRead.open))
+        yield* itemsTakenBack({ importId: id, memberId: who.id })
+        yield* takenBack(id).pipe(Effect.orDie)
+
+        const items = yield* itemsAs(who.id)
+        const pins = A.filter(items, ({ sku }) => Str.startsWith("PIN-")(sku))
+        expect(A.map(pins, ({ sku, name }) => [sku, name])).toEqual([["PIN-0001", "Steel Pin, edited"]])
+        const { history, takeBack } = yield* read
+        const takeBacks = A.filter(history, ImportEvent.guards.TakenBack)
+        expect(A.map(takeBacks, ({ removed, kept }) => [removed, kept])).toEqual([[1, 1]])
+        expect([takeBack.keptCount, A.map(takeBack.kept, ({ sku }) => sku)]).toEqual([1, ["PIN-0001"]])
+        const logged = yield* loggedSince(mark)
+        const lines = A.filter(Str.split(logged, "\n"), Str.includes("import.take_back.kept"))
+        expect(A.map(lines, Str.includes(id))).toEqual([true])
+        expect(A.map(lines, Str.includes('"import.take_back.kept":1'))).toEqual([true])
       })
     )
   }

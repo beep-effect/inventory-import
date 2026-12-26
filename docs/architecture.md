@@ -13,7 +13,8 @@ diagram is a name in that code. Where the code and this page disagree, the code 
 
 ## 1. What is stored
 
-From `migrations/20261118191225_0001_init/migration.sql` and `packages/catalog/contract/src/Item/Item.read.ts`.
+From the hosts' `*.table.ts` (`packages/catalog/host/src/ImportBatchRow.table.ts`, `ItemRow.table.ts` and the others
+beside them) and `packages/catalog/contract/src/Item/Item.read.ts`.
 
 ```mermaid
 erDiagram
@@ -22,13 +23,12 @@ erDiagram
   member ||--o{ importDraft : "organizationId, actorId"
   importDraft ||--o{ importChunk : "organizationId, importId"
   importDraft ||--o{ importDecision : "organizationId, importId"
-  importDraft ||--o{ importBatch : "organizationId, importId"
-  importDraft ||--o{ importOutcome : "organizationId, importId"
-  importBatch ||--o{ importChange : "organizationId, batchId"
-  importBatch ||--o{ item : "organizationId, batchId"
-  importDraft ||--o{ item : "organizationId, importId"
-  item ||--o{ Vendor : "vendors, JSON text, up to 3"
-  item ||--o| Dimensions : "dimensions, JSON text"
+  importDraft ||--o{ importBatchRow : "importId, by value"
+  importBatchRow ||--o{ importOutcomeRow : "importId, by value"
+  importBatchRow ||--o{ importChangeRow : "batch, by value"
+  importBatchRow ||--o{ itemRow : "confirm, by value"
+  itemRow ||--o{ Vendor : "fields.vendors, up to 3"
+  itemRow ||--o| Dimensions : "fields.dimensions"
   organization {
     TEXT id PK
     TEXT name
@@ -51,7 +51,7 @@ erDiagram
     TEXT id PK
     TEXT fileName
     TEXT headJson "name, sheet, columns, notes"
-    TEXT status "open, imported, takenBack"
+    TEXT draftStanding "Open, Imported, TakenBack, Removed"
     TEXT choicesJson "column given to a field"
   }
   importChunk {
@@ -67,53 +67,40 @@ erDiagram
     TEXT decisionJson "a RowDecision"
     TEXT decidedById FK
   }
-  importBatch {
+  importBatchRow {
     TEXT organizationId PK
-    TEXT id PK
-    TEXT importId FK
-    TEXT confirmedById FK
-    INTEGER created
-    TEXT takeBackId
+    TEXT id PK "the confirm's press"
+    TEXT importId
+    TEXT confirmedById
+    INTEGER created "null until the items are written"
+    TEXT takeBackId "null while in force"
+    INTEGER removed "null until the take-back's walk ends"
   }
-  importOutcome {
+  importOutcomeRow {
     TEXT organizationId PK
     TEXT importId PK
     INTEGER rowNumber PK
     INTEGER part PK
-    TEXT outcome "created, updated, already, notImported, takenBack"
+    TEXT outcome "Created, Updated, Already, NotImported, TakenBack"
   }
-  importChange {
+  importChangeRow {
     TEXT organizationId PK
-    TEXT batchId PK
+    TEXT batch PK
     INTEGER rowNumber PK
     INTEGER part PK
     TEXT field PK
-    TEXT confidence "high, medium, low"
+    TEXT change "JSON text"
   }
-  item {
+  itemRow {
     TEXT organizationId PK
-    TEXT id PK
-    TEXT skuKey UK "unique with organizationId"
-    TEXT sku
-    TEXT name
-    TEXT description
-    TEXT category
-    TEXT uom "EA, BX, KG, M, L"
-    TEXT unitCost "decimal string"
-    INTEGER quantityOnHand
-    INTEGER reorderPoint
-    INTEGER isActive
-    INTEGER lotTracked
-    TEXT tags "JSON text"
-    TEXT firstReceivedOn
-    TEXT discontinuedOn
-    TEXT dimensions "JSON text"
-    TEXT vendors "JSON text"
-    TEXT aisleLabel "set by an edit, never an import"
-    TEXT importId FK
-    TEXT batchId FK
+    TEXT item PK
+    TEXT importId
+    TEXT confirm "the press that created it"
     INTEGER sourceRow
-    INTEGER revision "1 as created"
+    INTEGER sourcePart
+    TEXT fields "the item's fields, JSON text"
+    TEXT aisle "set by an edit, never an import"
+    TEXT version "moves with every change"
   }
   Vendor {
     string vendorName
@@ -130,10 +117,13 @@ erDiagram
   }
 ```
 
-An item has the fifteen fields of `ItemFields`, from `sku` to `vendors`; `Vendor` and `Dimensions` are not tables but
-values inside the item, stored as JSON text and decoded through their Schemas. Every table of customer data has
-`organizationId` first in its key and names its parent by `(organizationId, id)`, so a row of one organization cannot
-point at a row of another. A file on its way in sits in `importUpload` and `importUploadChunk` (not drawn) until it is
+An item has the fifteen fields of `ItemFields`, from `sku` to `vendors`, stored together as JSON text in `itemRow` and
+decoded through their Schema; `Vendor` and `Dimensions` are not tables but values inside them. The draft's own tables
+(`importChunk`, `importDecision`) name their parent by `(organizationId, id)`, so a row of one organization cannot
+point at a row of another. The four tables ending in `Row` are written from the model's events and name an import or a
+confirm by its id alone, without a foreign key; every read of them names the organization. The tables they replaced
+(`item`, `importBatch`, `importOutcome`, `importChange`, `importReplaced`) are still stored, and the app neither reads
+nor writes them. A file on its way in sits in `importUpload` and `importUploadChunk` (not drawn) until it is
 whole, and then becomes an `importDraft` with the same id.
 
 **Tables and migrations.** The original fourteen migrations are SQL in
@@ -158,7 +148,7 @@ Promise-based D1 driver. The app's other stores still use the batch and query in
 
 ## 2. One row through the import
 
-From `packages/catalog/domain/src/Review/Review.rules.ts` (`RowOutcome`, `Proposal.confidence`, `RowDecision`), `packages/catalog/host/src/ImportStore.adapter.ts` and the
+From `packages/catalog/domain/src/Review/Review.rules.ts` (`RowOutcome`, `Proposal.confidence`, `RowDecision`), `packages/catalog/domain/src/Draft/ImportBatches.rules.ts` (what a confirm stores of each row) and the
 words in `packages/review/src/Region/ReviewWords.data.ts` and `packages/catalog/web/src/Import/ImportWords.data.ts`.
 
 ```mermaid
@@ -192,18 +182,19 @@ stateDiagram-v2
   Decision --> NotImported: confirm, with the reason
   Cannot --> NotImported: confirm, with the reason
   Out --> NotImported: confirm, with the reason
-  Created --> TakenBack: take-back, item still at revision 1
+  Created --> TakenBack: take-back, nobody changed the item since
 ```
 
 The review puts every row in exactly one of `ready`, `decision`, `cannot`, `out` and `already`, and the counts add up
 to the rows of the file. A proposal's confidence says how it arrives: high is a change of form with one reading, in
 force and listed as Auto-fixed unless undone; medium waits for an accept; low is a question with nothing preselected.
-After the confirm each row has one stored outcome (`created`, `updated`, `already`, `notImported`), and a take-back
-turns `created` into `takenBack` only where nobody has changed the item since.
+Once the confirm's items are written each row has one stored outcome (`Created`, `Updated`, `Already`,
+`NotImported`), and a take-back turns `Created` into `TakenBack` only where nobody has changed the item since.
 
 ## 3. One import through its steps
 
-From `packages/catalog/host/src/ImportStore.adapter.ts` (`importDraft.status`, `commit`, `takeBack`, `reopen`, `remove`) and
+From `packages/catalog/domain/src/Import/Import.aggregate.ts` and its `commands/` (`ConfirmImport`, `TakeBackImport`,
+`ReopenImport`, `RemoveImport`), `packages/catalog/host/src/DraftStore.adapter.ts` (`importDraft.draftStanding`) and
 `packages/catalog/web/src/Import/ImportPage.screen.tsx` (the steps Upload, Match, Review, Result).
 
 ```mermaid
@@ -221,17 +212,19 @@ stateDiagram-v2
   Uploading --> Uploading: putChunk
   Uploading --> Open: finishUpload
   Uploading --> [*]: discardUpload
-  Open --> Imported: commit, the confirm
+  Open --> Imported: confirm
   Imported --> TakenBack: takeBack, no confirm left in force
   Imported --> Open: reopen
   TakenBack --> Open: reopen
   Open --> [*]: remove, no item in force
 ```
 
-An import is `open` while its rows are being matched and reviewed; the confirm writes the items, the outcomes and the
-changed values in one batch and flips it to `imported`, and the page then shows the Result step whatever step the
-address asks for. A take-back removes the items still at revision 1 and marks it `takenBack` once no confirm is in
-force. Reopening puts it back in Review, where rows an earlier confirm created count as already there.
+An import is `open` while its rows are being matched and reviewed. The confirm is recorded once, as one command on the
+import, and flips it to `imported`; the page then shows the Result step whatever step the address asks for. The items
+are written after it, 64 at a time, and the page says so until the last is in and the confirm's counts, outcomes and
+changed values are stored. A take-back is recorded once too and marks the import `takenBack`; then its items go one by
+one, one somebody changed is kept, and the page says the import is being taken back until the last has answered.
+Reopening puts it back in Review, where rows an earlier confirm created count as already there.
 
 ## 4. How the parts depend on each other
 
@@ -308,7 +301,7 @@ sign-in secret into `.dev.vars` the first time. [Local development in a worktree
   | Result | `Result/ResultStep.screen.tsx` | What the confirm did, counted from what is stored, the rows not imported downloadable with their reasons, and the take-back (a changed record is kept and named) |
 
   The server stages the file and runs the same pure `review` (`packages/catalog/domain/src/Review/Review.rules.ts`) at the confirm
-  (`packages/catalog/host/src/ImportStore.adapter.ts`, and `packages/catalog/domain/src/Import/Imports.handler.ts`). Loading the same file again creates nothing: its rows are "Already
+  (`packages/catalog/domain/src/Import/Imports.handler.ts`). Loading the same file again creates nothing: its rows are "Already
   there", counted from the stored SKU keys.
 - **The Items page** (`packages/catalog/web/src/Items/ItemsPage.screen.tsx`): the data table paged, sorted and filtered by the server
   (`packages/catalog/host/src/ItemPages.adapter.ts`), one search box that finds every word in any order and forgives one wrong letter (a
@@ -319,7 +312,7 @@ sign-in secret into `.dev.vars` the first time. [Local development in a worktree
 - **Activity** (`src/web/Activity/ActivityPage.screen.tsx`): every value an import wrote that differs from its file, who decided
   it, and the audit trail of uploads, imports, take-backs and changes of role. Its Imports view lists every confirmed file in the organization, newest confirmation first. Upload shows the newest 50. A confirm or a take-back
   that failed before the app accepted it is there too, as "Import failed, nothing was written" or "Take-back failed, nothing was changed", with the file's
-  name, who tried and the reference (`ImportStore.failed`, written after the failed write: `docs/standards/errors.md`).
+  name, who tried and the reference (`ImportStore.failed`, written after the press failed: `docs/standards/errors.md`).
 - **People** (`@inventory/access-web/People/PeoplePage.screen`): who is in the organization; an admin adds a person by the email they
   signed up with, changes a role or removes someone, and the organization always keeps an admin: the only admin's
   Remove is held, and says why beside it.

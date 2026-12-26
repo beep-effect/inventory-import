@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:776e852c6a8b73df510f39def3b244eb2c9ab303c67be1b624dc2fa02dbf7de5",
+  "review_key": "similar-code:review:v1:70d6d66a7da0e8afdb186672f9f4a34866f15c6b61e353824212c6304e9a34c9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelsOn builds the model Worker: each model over one platform, with the receipts, the departure guard and the MCP route. servicesWith builds the services the app Worker's HTTP handlers use, and reaches the models through the Models layer it is given. They are the two sides of the binding and share no wiring."
+}

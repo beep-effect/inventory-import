@@ -63,13 +63,11 @@ import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/Import
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
-import { ItemOrigins } from "@inventory/catalog-domain/Item/ItemOrigins.port"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import type { ItemRowStoreShape } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { withVersions } from "@inventory/catalog-domain/Item/VersionedItems.memory"
 import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value"
-import { ItemOrigin } from "@inventory/catalog-domain/Item/values/ItemOrigin.value"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/values/ItemRowsState.value"
 import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
@@ -375,20 +373,14 @@ const itemsWritten = (input: { readonly host: Hosted; readonly receipt: Effect.S
 
 type Asked = Omit<Parameters<typeof anotherStillWrites<never, never>>[0], "readState">
 
-/** Whether an import other than the asking one still writes one of the items, with the origins the test names. */
-const stillWrites = (input: Asked & { readonly host: Hosted; readonly origins: ReadonlyArray<ItemOrigin> }) =>
+/** Whether an import other than the asking one still writes one of the items. */
+const stillWrites = (input: Asked & { readonly host: Hosted }) =>
   anotherStillWrites({
     importId: input.importId,
     organizationId: input.organizationId,
     items: input.items,
     readState: input.host.readState
-  }).pipe(
-    Effect.provideService(ConfirmPlanStore, input.host.plans),
-    Effect.provideService(
-      ItemOrigins,
-      ItemOrigins.of({ heldImports: Effect.fn("ItemOrigins.heldImports")(() => Effect.succeed(input.origins)) })
-    )
-  )
+  }).pipe(Effect.provideService(ConfirmPlanStore, input.host.plans))
 
 /**
  * A second import, open while the first is confirmed and written: its press, and the host it reads its draft from. It
@@ -421,8 +413,7 @@ const secondImport = Effect.fnUntraced(function* (input: {
       importId: laterImport,
       commandId: laterCommand,
       readLastChange: Effect.succeed(1),
-      readWriting: (items) =>
-        stillWrites({ host, importId: laterImport, organizationId: ana.organizationId, items, origins: [] })
+      readWriting: (items) => stillWrites({ host, importId: laterImport, organizationId: ana.organizationId, items })
     }
   }
 })
@@ -447,6 +438,25 @@ const refusedUnstaged = Effect.fnUntraced(function* (input: {
     commandId: pressed.commandId
   })
   expect(unstaged).toEqual(O.none())
+})
+
+/** What the press reads of the stored items, with a person's edit of the bolt landing right after read number `read`. */
+const editedAfterRead = Effect.fnUntraced(function* ({
+  host,
+  read
+}: {
+  readonly host: Hosted
+  readonly read: number
+}): Effect.fn.Return<Pick<PrepareInput, "readStoredItems">> {
+  const edit = host.itemSent(boltEdited(host)).pipe(Effect.orDie)
+  const reads = yield* Ref.make(0)
+  const readStoredItems = reads.pipe(
+    Ref.getAndUpdate(Num.increment),
+    Effect.flatMap((before) =>
+      before === read ? press(host).readStoredItems.pipe(Effect.tap(edit)) : press(host).readStoredItems
+    )
+  )
+  return { readStoredItems }
 })
 
 /** Each planned row as its SKU and what happens to it. */
@@ -682,20 +692,8 @@ describe("preparing a confirm press on the memory host", () => {
       const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
       yield* host.itemSent(boltCreated(host))
       const shown = yield* shownDigest
-      // The edit lands as soon as the press has read the items, before it stages anything. A person's edit moves the
-      // item's revision with its version, and the press's second read answers both.
-      const edit = host.itemSent(boltEdited(host)).pipe(Effect.orDie)
-      const afterEdit = withVersions({
-        organizationId: ana.organizationId,
-        items: A.map(confirmStock, (item) =>
-          item.id === boltId ? StoredItem.make(Struct.assign(item, { revision: 2 })) : item
-        )
-      }).pipe(Effect.provideService(ItemRowStore, host.itemRows))
-      const reads = yield* Ref.make(0)
-      const readStoredItems = reads.pipe(
-        Ref.getAndUpdate(Num.increment),
-        Effect.flatMap((before) => (before === 0 ? press(host).readStoredItems.pipe(Effect.tap(edit)) : afterEdit))
-      )
+      // The edit lands once the press has read the items a second time, before it stages anything.
+      const { readStoredItems } = yield* editedAfterRead({ host, read: 1 })
       const command = yield* prepare({ ...press(host), shown, readStoredItems }, host)
       const saved = yield* Effect.flatMap(
         host.plans.get({ organizationId: ana.organizationId, commandId }),
@@ -706,6 +704,23 @@ describe("preparing a confirm press on the memory host", () => {
       const receipt = yield* host.server.ConfirmImport(command, { commandId })
       const settled = yield* itemsWritten({ host, receipt })
       expect(settled.state).toMatchObject({ status: "Imported", writtenAt: 2, created: 1, updated: 0, notImported: 2 })
+      const versions = yield* host.itemRows.versions([keyOf("AAA-0002")], ana.organizationId)
+      expect(HashMap.get(versions, keyOf("AAA-0002"))).toEqual(O.some("v2"))
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a press is refused when a person edits the bolt between the two reads, and the edit is kept",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PrepareFailure | Effect.Success<Prepared> | Effect.Error<ItemCreate>,
+      Scope.Scope
+    > {
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
+      yield* host.itemSent(boltCreated(host))
+      const shown = yield* shownDigest
+      const { readStoredItems } = yield* editedAfterRead({ host, read: 0 })
+      yield* refusedUnstaged({ host, pressed: { ...press(host), shown, readStoredItems } })
       const versions = yield* host.itemRows.versions([keyOf("AAA-0002")], ana.organizationId)
       expect(HashMap.get(versions, keyOf("AAA-0002"))).toEqual(O.some("v2"))
     }, Effect.scoped)
@@ -796,7 +811,7 @@ describe("preparing a confirm press on the memory host", () => {
       const { host, started, release } = yield* heldWriting()
       const shown = yield* shownDigest
       const [crate, bolt, nut] = [keyOf("AAA-0001"), keyOf("AAA-0002"), keyOf("AAA-0003")]
-      const later = { host, importId: laterImport, organizationId: ana.organizationId, origins: [] }
+      const later = { host, importId: laterImport, organizationId: ana.organizationId }
       const command = yield* prepare({ ...press(host), shown }, host)
       // Staged and never sent: nothing is being written, so nothing waits for it.
       const unsent = yield* stillWrites({ ...later, items: [crate, bolt] })
@@ -811,8 +826,6 @@ describe("preparing a confirm press on the memory host", () => {
           replaced: stillWrites({ ...later, items: [bolt] }),
           // Already there in the first import's file, so its plan writes nothing of it.
           already: stillWrites({ ...later, items: [nut] }),
-          // The same nut, when the first import is the one that stored it and the model has no row of it.
-          storedByIt: stillWrites({ ...later, items: [nut], origins: [ItemOrigin.make({ item: nut, importId })] }),
           itsOwnPress: stillWrites({ ...later, importId, items: [crate, bolt] }),
           anotherOrganization: stillWrites({ ...later, organizationId: "org_northline", items: [crate, bolt] })
         },
@@ -822,7 +835,6 @@ describe("preparing a confirm press on the memory host", () => {
         notStoredYet: true,
         replaced: true,
         already: false,
-        storedByIt: true,
         itsOwnPress: false,
         anotherOrganization: false
       })

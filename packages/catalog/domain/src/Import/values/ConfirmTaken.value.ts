@@ -1,7 +1,7 @@
 /**
- * What the catalog's model answers once a press of Confirm may be written to today's tables. The one thing not to
- * break: the stored items the press replaces are named as they were when its plan was staged, never as they are read
- * later, so an edit made since the person looked is kept.
+ * What the catalog's model answers once it has taken a press of Confirm. The one thing not to break: the stored items
+ * the press replaces are named as they were when its plan was staged, never as they are read later, so an edit made
+ * since the person looked is kept.
  *
  * @packageDocumentation
  */

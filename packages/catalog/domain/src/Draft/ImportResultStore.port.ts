@@ -9,7 +9,6 @@
 
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
-import type * as O from "effect/Option"
 
 import type * as Query from "@alchemy.run/domain/Query"
 
@@ -19,7 +18,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { $I } from "../internal/identity.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import type { StoredEvent } from "./values/StoredEvent.value.ts"
-import type { FixedCounts, StoredResult } from "./values/StoredResult.value.ts"
+import type { StoredResult } from "./values/StoredResult.value.ts"
 
 /**
  * What `ImportResultStore` does.
@@ -36,15 +35,6 @@ export interface ImportResultStoreShape {
     readonly organizationId: string
   }) => Effect.Effect<StoredResult, StorageUnavailable>
   /**
-   * What the form-only rules changed in the rows the confirm named wrote. None unless that confirm is the import's
-   * latest here and its items are written, so an earlier confirm's counts are never given for it.
-   */
-  readonly fixed: (asked: {
-    readonly importId: ImportKey
-    readonly organizationId: string
-    readonly confirm: string
-  }) => Effect.Effect<O.Option<FixedCounts>, StorageUnavailable>
-  /**
    * One page of the import's rows with their outcome and reason, by row then part. Empty, with no cursor, until the
    * latest confirm's items are written.
    */
@@ -56,8 +46,7 @@ export interface ImportResultStoreShape {
   }) => Effect.Effect<Query.Page<RowOutcome>, StorageUnavailable>
   /**
    * The import's confirms and take-backs in the order they happened, each with the counts and the time stored of it so
-   * far. Empty when no confirm of the import is stored for the organization. No screen reads it yet: the import's view
-   * still tells its history from the import store.
+   * far. Empty when no confirm of the import is stored for the organization. The import's view tells its history from it.
    */
   readonly history: (asked: {
     readonly importId: ImportKey

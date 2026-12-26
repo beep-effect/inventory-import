@@ -2,21 +2,20 @@
  * `ImportListStore` on a fresh D1, the store `PastImports` reads: with one confirmed import more than the first screen
  * lists, the newest 50 are listed, last confirmed first, and the total counts the one left out; the other
  * organization's list holds none of them. Said plainly: a test of the store; what `PastImports` answers from it is
- * tested on the model in memory. An import today's tables no longer hold is listed from the model's last counted
- * confirm, its name, moment and count all from that one row, and its changed values say what was taken back; while
- * today's tables hold it, theirs is what is read. The one thing not to break: a list holds the organization it names and
- * no other.
+ * tested on the model in memory. An import is listed from its last counted confirm, its name, moment and count all from
+ * that one row; one whose only confirm is still being written, or which was removed, is in no list; and its changed values
+ * say what was taken back. The one thing not to break: a list holds the organization it names and no other.
  *
  * @packageDocumentation
  */
 
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
-import * as BigDecimal from "effect/BigDecimal"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -24,91 +23,29 @@ import type * as SqlError from "effect/sql/SqlError"
 import * as TestClock from "effect/testing/TestClock"
 
 import { pastImportsShown } from "@inventory/catalog-contract/Import/Import.read"
-import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import { active } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStore.port"
-import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { ImportListQuery } from "@inventory/catalog-domain/Import/values/ImportListQuery.value"
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { ImportListStoreD1 } from "@inventory/catalog-host/ImportListStoreD1"
 import { ImportStoreD1 } from "@inventory/catalog-host/ImportStoreD1"
 import { OrganizationId } from "@inventory/kernel/Ids"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { catalogFixtures } from "./support/catalogTables.ts"
 import { databaseServices, editor } from "./support/database.ts"
-import { confirm, markHeld, startDraft } from "./support/imports.ts"
+import { markHeld, startDraft } from "./support/imports.ts"
 
-/** The import store the fixtures confirm through, and the list store read back, on one database. */
+/** The import store the fixtures stage through, and the list store read back, on one database. */
 const listed = Layer.merge(ImportStoreD1, ImportListStoreD1).pipe(Layer.provideMerge(databaseServices))
 
 /** What the store answers for a list of confirmed imports. */
 type ImportListStorePast = Effect.Success<ReturnType<ImportListStore["Service"]["past"]>>
 
-/** One line of that list. */
-type PastLine = ImportListStorePast["imports"][number]
-
 /** A confirmed import and the press that confirmed it. */
 type Pressed = { readonly draft: ImportId; readonly press: ConfirmId }
-
-/** Stages an import of the editor's organization and confirms it a second after the last, leaving its one row out. */
-const confirmedOne = Effect.fnUntraced(function* (
-  n: number
-): Effect.fn.Return<
-  Pressed,
-  StorageUnavailable | SqlError.SqlError,
-  ImportStore | SecureRandom.SecureRandom | SqlClient.SqlClient
-> {
-  yield* TestClock.adjust("1 second")
-  const draft = yield* startDraft
-  yield* markHeld()
-  const press = yield* confirm({
-    draft,
-    itemIds: [],
-    rows: [
-      PlannedRow.cases.NotImported.make({
-        rowNumber: 2,
-        part: 0,
-        sku: `LST-${n}`,
-        name: "Listed",
-        reason: "Left out",
-        decidedBy: DecidedBy.cases.Nobody.make({})
-      })
-    ]
-  })
-  return { draft, press }
-})
-
-/** The editor's list, at most `most` lines of it. */
-const pastOf = Effect.fnUntraced(function* (
-  most: number
-): Effect.fn.Return<ImportListStorePast, StorageUnavailable, ImportListStore> {
-  const lists = yield* ImportListStore
-  return yield* lists.past(PastImportListQuery.make({ organizationId: editor.organizationId, limit: O.some(most) }))
-})
-
-/** The line of one import as the model's row written by `heldByTheModel` tells it, and the other lines as they were. */
-const toldByTheModel = (asked: {
-  readonly lines: ReadonlyArray<PastLine>
-  readonly draft: ImportId
-  readonly at: string
-  readonly notImported: number
-}): { readonly told: ReadonlyArray<PastLine>; readonly others: ReadonlyArray<PastLine> } => ({
-  told: A.map(
-    A.filter(asked.lines, (line) => line.id === asked.draft),
-    (line) =>
-      Struct.assign(line, {
-        confirmedByName: "A former member",
-        confirmedAt: DateTime.makeUnsafe(asked.at),
-        notImported: asked.notImported
-      })
-  ),
-  others: A.filter(asked.lines, (line) => line.id !== asked.draft)
-})
 
 /**
  * Writes the model's row of a press as its projection does: the moment is the confirm event's own, the name the one the
@@ -130,13 +67,39 @@ const heldByTheModel = Effect.fnUntraced(function* (
   yield* sql`INSERT INTO importBatchRow ${sql.insert(stored)}`
 })
 
-/** Empties today's record of the import's confirms, as it stands once D1 is no longer written. */
-const emptiedOfToday = Effect.fnUntraced(function* (
-  draft: ImportId
-): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+/** Stages an import of the editor's organization that stands imported by no confirm yet. */
+const importedDraft = Effect.fnUntraced(function* (): Effect.fn.Return<
+  ImportId,
+  StorageUnavailable | SqlError.SqlError,
+  ImportStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+> {
   const sql = yield* SqlClient.SqlClient
-  yield* sql`DELETE FROM importOutcome WHERE importId = ${draft}`
-  yield* sql`DELETE FROM importBatch WHERE importId = ${draft}`
+  const draft = yield* startDraft
+  yield* markHeld()
+  yield* sql`UPDATE importDraft SET draftStanding = 'Imported' WHERE id = ${draft}`
+  return draft
+})
+
+/** Stages an import and stores its confirm a second after the last, one row left out. */
+const confirmedOne = Effect.fnUntraced(function* (): Effect.fn.Return<
+  Pressed,
+  StorageUnavailable | SqlError.SqlError,
+  ImportStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+> {
+  yield* TestClock.adjust("1 second")
+  const draft = yield* importedDraft()
+  const now = yield* DateTime.now
+  const pressed = { draft, press: ConfirmId.make(SecureRandom.uuidV4Unsafe()) }
+  yield* heldByTheModel({ ...pressed, at: DateTime.formatIso(now), notImported: 1, counted: true })
+  return pressed
+})
+
+/** The editor's list, at most `most` lines of it. */
+const pastOf = Effect.fnUntraced(function* (
+  most: number
+): Effect.fn.Return<ImportListStorePast, StorageUnavailable, ImportListStore> {
+  const lists = yield* ImportListStore
+  return yield* lists.past(PastImportListQuery.make({ organizationId: editor.organizationId, limit: O.some(most) }))
 })
 
 layer(listed)("D1 lists of confirmed imports", (it) => {
@@ -148,7 +111,9 @@ layer(listed)("D1 lists of confirmed imports", (it) => {
       ImportStore | ImportListStore | SecureRandom.SecureRandom | SqlClient.SqlClient
     > {
       const lists = yield* ImportListStore
-      const confirmed = yield* Effect.forEach(A.range(1, pastImportsShown + 1), confirmedOne, { concurrency: 1 })
+      const confirmed = yield* Effect.forEach(A.range(1, pastImportsShown + 1), () => confirmedOne(), {
+        concurrency: 1
+      })
       const shown = yield* lists.past(
         PastImportListQuery.make({ organizationId: editor.organizationId, limit: O.some(pastImportsShown) })
       )
@@ -170,104 +135,137 @@ layer(listed)("D1 lists of confirmed imports", (it) => {
   )
 })
 
-layer(listed)("D1 lists of imports the catalog's model holds", (it) => {
+layer(listed)("D1 lists of an import confirmed more than once", (it) => {
   it.effect(
-    "lists an import today's tables no longer hold by the name, the moment and the count of the model's one row",
+    "tells an import by the name, the moment and the count of its last counted confirm, and by that confirm's place",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       StorageUnavailable | SqlError.SqlError,
       ImportStore | ImportListStore | SecureRandom.SecureRandom | SqlClient.SqlClient
     > {
-      yield* confirmedOne(1)
-      const held = yield* confirmedOne(2)
-      yield* confirmedOne(3)
-      const before = yield* pastOf(10)
-      expect([A.map(before.imports, (line) => line.id)[1], before.total]).toEqual([held.draft, 3])
-      // The model's row carries another name, moment and count than the draft: the line is that row's, and its place too.
-      const at = "2031-01-01T00:00:00.000Z"
-      yield* heldByTheModel({ ...held, at, notImported: 7, counted: true })
-      yield* emptiedOfToday(held.draft)
-      const { told, others } = toldByTheModel({ lines: before.imports, draft: held.draft, at, notImported: 7 })
-      const expected = [...told, ...others]
-      const after = yield* pastOf(10)
-      expect([after.imports, after.total]).toEqual([expected, 3])
+      const first = yield* confirmedOne()
+      const again = yield* confirmedOne()
+      const last = yield* confirmedOne()
+      const later = { at: "2031-01-01T00:00:00.000Z", notImported: 7, counted: true }
+      yield* heldByTheModel({ draft: again.draft, press: ConfirmId.make(SecureRandom.uuidV4Unsafe()), ...later })
+      const all = yield* pastOf(10)
+      expect(A.map(all.imports, (line) => [line.id, line.notImported])).toEqual([
+        [again.draft, 7],
+        [last.draft, 1],
+        [first.draft, 1]
+      ])
+      expect(A.map(A.take(all.imports, 1), (line) => DateTime.formatIso(line.confirmedAt))).toEqual([later.at])
+      expect(all.total).toBe(3)
       const two = yield* pastOf(2)
-      expect([two.imports, two.total]).toEqual([A.take(expected, 2), 3])
+      expect([two.imports, two.total]).toEqual([A.take(all.imports, 2), 3])
     })
   )
 })
 
-layer(listed)("D1 lists while a confirm is written, and where the two records disagree", (it) => {
+layer(listed)("D1 lists while a confirm is written, after a removal, and over an unreadable confirm", (it) => {
   it.effect(
-    "says what today's tables say while they hold the import, and leaves out a press that stored nothing",
+    "lists no import whose only confirm has no counts yet, and tells one confirmed again by its earlier confirm, open",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable | SqlError.SqlError,
+      ImportStore | ImportListStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+    > {
+      const confirmed = yield* confirmedOne()
+      const draft = yield* importedDraft()
+      const writing = { draft, press: ConfirmId.make(SecureRandom.uuidV4Unsafe()), notImported: 0, counted: false }
+      yield* heldByTheModel({ ...writing, at: "2031-01-01T00:00:00.000Z" })
+      const first = yield* pastOf(10)
+      expect([A.map(first.imports, (line) => line.id), first.total]).toEqual([[confirmed.draft], 1])
+
+      const earlierAt = "1969-12-31T00:00:00.000Z"
+      const earlier = { draft, press: ConfirmId.make(SecureRandom.uuidV4Unsafe()), notImported: 4, counted: true }
+      yield* heldByTheModel({ ...earlier, at: earlierAt })
+      const again = yield* pastOf(10)
+      expect(
+        A.map(again.imports, (line) => [line.id, line.status, line.notImported, DateTime.formatIso(line.confirmedAt)])
+      ).toEqual([
+        [confirmed.draft, "Imported", 1, "1970-01-01T00:00:01.000Z"],
+        [draft, "Open", 4, earlierAt]
+      ])
+      expect(again.total).toBe(2)
+    })
+  )
+
+  it.effect(
+    "tells an import whose items are still being removed as imported, and as taken back once the last one is done",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       StorageUnavailable | SqlError.SqlError,
       ImportStore | ImportListStore | SecureRandom.SecureRandom | SqlClient.SqlClient
     > {
       const sql = yield* SqlClient.SqlClient
-      const later = "2031-01-01T00:00:00.000Z"
-      // Counted otherwise by the model, still being written by it, and unknown to it.
-      const disagreeing = yield* confirmedOne(1)
-      const writing = yield* confirmedOne(2)
-      yield* confirmedOne(3)
-      const before = yield* pastOf(10)
-      yield* heldByTheModel({ ...disagreeing, at: later, notImported: 9, counted: true })
-      yield* heldByTheModel({ ...writing, at: later, notImported: 0, counted: false })
-      const held = yield* pastOf(10)
-      expect(held).toEqual(before)
+      const { draft, press } = yield* confirmedOne()
+      const status = Effect.map(pastOf(10), ({ imports }) =>
+        A.map(
+          A.filter(imports, (line) => line.id === draft),
+          (line) => line.status
+        )
+      )
+      yield* sql`UPDATE importDraft SET draftStanding = 'TakenBack' WHERE id = ${draft}`
+      yield* sql`UPDATE importBatchRow SET takeBackId = ${SecureRandom.uuidV4Unsafe()}, takeBackChange = 2,
+        takenBackById = 'mem_marcus', takenBackByName = 'Marcus Oyelaran', takenBackAt = '1970-01-01T00:01:00.000Z'
+        WHERE id = ${press}`
+      const removing = yield* status
+      expect(removing).toEqual(["Imported"])
+      yield* sql`UPDATE importBatchRow SET removed = 1, restored = 0, kept = 0 WHERE id = ${press}`
+      const done = yield* status
+      expect(done).toEqual(["TakenBack"])
+    })
+  )
 
-      // With today's rows gone, a press with no counts yet has nothing true to say, so its import is not listed.
-      yield* emptiedOfToday(writing.draft)
-      const uncounted = yield* pastOf(10)
-      expect([A.some(uncounted.imports, (line) => line.id === writing.draft), uncounted.total]).toEqual([false, 2])
-
-      // An earlier press that was counted speaks for the import while a later one is written: its own moment and place.
-      const earlierAt = "1969-12-31T00:00:00.000Z"
-      yield* heldByTheModel({
-        draft: writing.draft,
-        press: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
-        at: earlierAt,
-        notImported: 1,
-        counted: true
+  it.effect(
+    "holds a removed import in neither the open nor the confirmed list",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable | SqlError.SqlError,
+      ImportStore | ImportListStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+    > {
+      const sql = yield* SqlClient.SqlClient
+      const store = yield* ImportStore
+      const { draft } = yield* confirmedOne()
+      const openOnes = store.listOpen(ImportListQuery.make({ organizationId: editor.organizationId, limit: 10 }))
+      const listing = Effect.gen(function* () {
+        const past = yield* pastOf(10)
+        const open = yield* openOnes
+        return {
+          past: A.some(past.imports, (line) => line.id === draft),
+          open: A.some(open.drafts, (line) => line.id === draft)
+        }
       })
-      const reconfirming = yield* pastOf(10)
-      const { told, others } = toldByTheModel({
-        lines: before.imports,
-        draft: writing.draft,
-        at: earlierAt,
-        notImported: 1
-      })
-      expect([reconfirming.imports, reconfirming.total]).toEqual([[...others, ...told], 3])
+      yield* sql`UPDATE importDraft SET draftStanding = 'Open' WHERE id = ${draft}`
+      const open = yield* listing
+      expect(open).toEqual({ past: true, open: true })
+      yield* sql`UPDATE importDraft SET draftStanding = 'Removed' WHERE id = ${draft}`
+      const removed = yield* listing
+      expect(removed).toEqual({ past: false, open: false })
+    })
+  )
 
-      // A press told to the person as failed is no confirm, whatever the model counted for it.
-      yield* sql`INSERT INTO activity (organizationId, id, actorId, actorName, action, detail, createdAt)
-        SELECT organizationId, id, confirmedById, 'Marcus Oyelaran', 'ConfirmFailed', '', ${later}
-        FROM importBatchRow WHERE importId = ${writing.draft} AND notImported IS NOT NULL`
-      const refused = yield* pastOf(10)
-      expect([A.some(refused.imports, (line) => line.id === writing.draft), refused.total]).toEqual([false, 2])
+  it.effect(
+    "fails the whole list over one confirm it cannot read, and still lists the ones above it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable | SqlError.SqlError,
+      ImportStore | ImportListStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+    > {
+      const readable = yield* confirmedOne()
+      const draft = yield* importedDraft()
+      const press = ConfirmId.make(SecureRandom.uuidV4Unsafe())
+      yield* heldByTheModel({ draft, press, at: "0000-invalid-timestamp", notImported: 1, counted: true })
+      const recent = yield* pastOf(1)
+      expect(A.map(recent.imports, (line) => line.id)).toEqual([readable.draft])
+      const all = yield* pastOf(10).pipe(Effect.result)
+      expect(all).toEqual(Result.fail(StorageUnavailable.make({ during: "Read" })))
     })
   )
 })
 
-const shelf = ItemFields.make({
-  sku: "RPL-0001",
-  name: "Shelf",
-  description: O.none(),
-  category: "Components",
-  uom: "EA",
-  unitCost: BigDecimal.fromStringUnsafe("2"),
-  quantityOnHand: 4,
-  reorderPoint: O.none(),
-  stocking: active,
-  lotTracked: false,
-  tags: [],
-  firstReceivedOn: O.none(),
-  dimensions: O.none(),
-  vendors: []
-})
-
-layer(listed)("D1 values changed by an import only the catalog's model holds", (it) => {
+layer(listed)("D1 values changed by an import confirmed twice", (it) => {
   it.effect(
     "a value reads taken back once its item is gone or put back, and not while the replacement is in force",
     Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -278,21 +276,16 @@ layer(listed)("D1 values changed by an import only the catalog's model holds", (
       const sql = yield* SqlClient.SqlClient
       const lists = yield* ImportListStore
       // Two items another import wrote, for the import below to replace.
-      const source = yield* startDraft
-      const stored = [shelf, ItemFields.make(Struct.assign(shelf, { sku: "RPL-0002" }))]
-      yield* confirm({
-        draft: source,
-        itemIds: A.map(stored, () => ItemId.make(SecureRandom.uuidV4Unsafe())),
-        rows: A.map(stored, (item, at) =>
-          PlannedRow.cases.Ready.make({ rowNumber: at + 2, part: 0, sku: item.sku, name: item.name, item, changes: [] })
-        )
-      })
+      yield* Effect.forEach(
+        ["org_prairie/RPL-0001", "org_prairie/RPL-0002"],
+        (item) => sql`INSERT INTO itemRow ${sql.insert(Struct.assign(catalogFixtures.itemRow, { item }))}`,
+        { concurrency: 1 }
+      )
 
       // The last press stands; an earlier one of the same import was taken back.
-      const last = yield* confirmedOne(1)
+      const last = yield* confirmedOne()
       const earlier = ConfirmId.make(SecureRandom.uuidV4Unsafe())
       const earlierAt = "1969-12-31T00:00:00.000Z"
-      yield* heldByTheModel({ ...last, at: "2031-01-01T00:00:00.000Z", notImported: 1, counted: true })
       yield* heldByTheModel({ draft: last.draft, press: earlier, at: earlierAt, notImported: 0, counted: true })
       yield* sql`UPDATE importBatchRow SET takeBackId = ${SecureRandom.uuidV4Unsafe()}, takeBackChange = 2,
         takenBackById = 'mem_marcus', takenBackByName = 'Marcus Oyelaran', takenBackAt = ${earlierAt},
@@ -327,9 +320,6 @@ layer(listed)("D1 values changed by an import only the catalog's model holds", (
         { concurrency: 1 }
       )
       const line = yield* Effect.map(pastOf(10), ({ imports }) => A.filter(imports, (one) => one.id === last.draft))
-      const whileHeld = yield* lists.changes(editor.organizationId)
-      expect(whileHeld).toEqual([])
-      yield* emptiedOfToday(last.draft)
       const changes = yield* lists.changes(editor.organizationId)
       expect(A.map(changes, (value) => [value.rowNumber, value.sku, value.takenBack])).toEqual([
         [2, "NEW-0001", false],

@@ -8,10 +8,8 @@
  * Who may read it: every member, whatever their role, of their own organization. A query's handler does its own check:
  * the organization is the signed-in member's, read from the session and never from the input.
  *
- * Where it reads: today's `importChange`, through `ImportListStore`, with whether a value was taken back worked out
- * from its confirm and its item. `importChange` is written by the Confirm endpoint's own batch, which is no projection,
- * view or stream, so no receipt waits for it: the endpoint answers after its batch. The values of an import with no
- * `importBatch` left are read from the rows `ImportBatches` writes, so `waitsFor` names that projection.
+ * Where it reads: the values `ImportBatches` keeps of each confirm, through `ImportListStore`, with whether a value was
+ * taken back worked out from its confirm and its item, so `waitsFor` names that projection.
  *
  * @packageDocumentation
  */

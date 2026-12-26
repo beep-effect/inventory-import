@@ -46,8 +46,8 @@ const countsIn = (file: string) =>
         (SELECT count(*) FROM importDraft) AS drafts,
         (SELECT count(*) FROM importUpload) AS uploads,
         (SELECT count(*) FROM importUploadChunk) + (SELECT count(*) FROM importChunk) AS chunks,
-        (SELECT count(*) FROM item) AS items,
-        (SELECT count(*) FROM activity) AS activity`)
+        (SELECT count(*) FROM itemRow) AS items,
+        (SELECT count(*) FROM activity) + (SELECT count(*) FROM importLineRow) AS activity`)
         .get()
     },
     catch: StepThrew.fromCause

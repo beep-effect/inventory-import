@@ -1,8 +1,8 @@
 /**
- * Exercises model Worker failures through the handlers and SQL by failing in-memory RPC calls: before dispatch, or for
- * Take back also after the model took it, so only its answer is lost. A Confirm that never reached the model must
- * report that nothing was saved and retain its failure record. A Take back is sent once more under the same id, and
- * finished; where both sends fail nobody can tell, so it is never said that nothing was changed.
+ * Exercises model Worker failures through the handlers and SQL by failing in-memory RPC calls: before dispatch, or after
+ * the model took the press, so only its answer is lost. A press the model took is finished for the person, and Activity
+ * says it once. A Take back is sent once more under the same id. Where the model holds nothing of a press whose send
+ * failed, nobody can tell whether it is still on its way, so it is never said that nothing was changed.
  * If the usage Worker cannot count a call, the table assistant is answered by the rules, with the sentence that says so.
  *
  * **Details**
@@ -67,10 +67,10 @@ import { trailHolding } from "./support/trail.ts"
 import { upload } from "./support/upload.ts"
 
 /**
- * Which call to a model's Worker fails next: the catalog's Confirm or Take back, a Take back the model takes whose
- * answer is lost, or the usage model's count.
+ * Which call to a model's Worker fails next: the catalog's Confirm or Take back, one of the two the model takes
+ * whose answer is lost, or the usage model's count.
  */
-const Armed = LiteralKit(["Confirm", "TakeBack", "TakeBackAnswer", "Take"]).annotate({
+const Armed = LiteralKit(["Confirm", "ConfirmAnswer", "TakeBack", "TakeBackAnswer", "Take"]).annotate({
   description: "Which call to a model's Worker fails next"
 })
 type Armed = typeof Armed.Type
@@ -99,8 +99,11 @@ const FailingModels = Layer.effect(
     const real = yield* Models
     const catalogServer: ModelsShape["catalogServer"] = Effect.map(real.catalogServer, (client) => ({
       ...client,
-      ConfirmImport: (...args: Parameters<typeof client.ConfirmImport>) =>
-        fires("Confirm") ? Effect.fail(unreached) : client.ConfirmImport(...args),
+      ConfirmImport: (...args: Parameters<typeof client.ConfirmImport>) => {
+        if (fires("Confirm")) return Effect.fail(unreached)
+        const answer = client.ConfirmImport(...args)
+        return fires("ConfirmAnswer") ? Effect.andThen(answer, Effect.fail(unreached)) : answer
+      },
       TakeBackImport: (...args: Parameters<typeof client.TakeBackImport>) => {
         if (fires("TakeBack")) return Effect.fail(unreached)
         const answer = client.TakeBackImport(...args)
@@ -241,7 +244,7 @@ layer(testAppWithOn({ ai: sorting.layer, around: O.none(), models: FailingModels
   "a model's Worker failing under the person's work",
   (it) => {
     it.effect(
-      "a Confirm whose send fails is refused as nothing saved and leaves 'ImportFailed'",
+      "a Confirm whose send fails is refused as a read, writes nothing, and Activity does not say that it failed",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | S.SchemaError
@@ -270,16 +273,42 @@ layer(testAppWithOn({ ai: sorting.layer, around: O.none(), models: FailingModels
         const payload = ConfirmRequest.make(pressed(staged))
         yield* arm("Confirm")
         const refused = yield* client.imports.commit({ params, payload }).pipe(marcus, Effect.exit)
-        expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "Write" })))
+        expect(Exit.findErrorOption(refused)).toEqual(O.some(StorageUnavailable.make({ during: "Read" })))
         const trail = yield* client.activity.recent().pipe(marcus)
-        const failed = A.filter(trail, (line) => line.action === "ImportFailed")
-        expect(A.map(failed, (line) => [line.detail, line.actorName])).toEqual([["unreached.csv", "Marcus Oyelaran"]])
+        expect(A.filter(trail, (line) => line.action === "ImportFailed")).toEqual([])
         const items = yield* storedItems("org_prairie")
         const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
         expect([items.length, still.status]).toEqual([0, "Open"])
         // Pressed again with the Worker back, it imports: the failed press held nothing back.
         const confirmed = yield* client.imports.commit({ params, payload }).pipe(marcus)
         expect(confirmed.status).toBe("Imported")
+      })
+    )
+
+    // decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
+    it.effect(
+      "a Confirm the model took whose answer was lost is answered as the import it made, and said once",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, TakeBackFailure, TakeBackNeeds> {
+        const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
+        const marcus = as("mem_marcus")
+        const file = new File([Str.replace(/^[A-Z]{3}-/gm, "CNF-")(clean)], "landed.csv")
+        const staged = yield* upload({ client, table: yield* stage(file) }).pipe(marcus)
+        yield* arm("ConfirmAnswer")
+        const answered = yield* client.imports
+          .commit({ params: { id: staged.id }, payload: ConfirmRequest.make(pressed(staged)) })
+          .pipe(marcus)
+        // The fault was met, not passed by.
+        expect(MutableRef.get(armed)).toEqual([])
+        expect(answered.status).toBe("Imported")
+        yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+        const written = yield* storedUnder("CNF-")
+        expect(written).toHaveLength(25)
+        const ofIt = (line: Activity) =>
+          A.contains(["ImportedItems", "ImportFailed"], line.action) && Str.includes("landed.csv")(line.detail)
+        const trail = yield* trailHolding({ read: client.activity.recent().pipe(marcus), holds: A.some(ofIt) })
+        expect(A.map(A.filter(trail, ofIt), (line) => [line.action, line.actorName])).toEqual([
+          ["ImportedItems", "Marcus Oyelaran"]
+        ])
       })
     )
 

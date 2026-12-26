@@ -2,7 +2,9 @@
 type: Decision
 title: "A second take-back press shows the import as it is, with a line saying it was already taken back"
 date: 2026-11-29
-state: answered
+state: superseded
+superseded_by:
+  - "decisions/2026-12-26-a-second-take-back-says-nothing-on-the-result-step"
 ---
 
 **Decision:** What a person reads when they press Take back on an import that was already taken back, from a screen

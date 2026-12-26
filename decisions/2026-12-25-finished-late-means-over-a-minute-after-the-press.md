@@ -12,6 +12,8 @@ options:
 recommended: "Over a minute after press"
 answer: "Over a minute after press"
 decides: goals/alchemy-domain-uptake#3
+governs:
+  - packages/catalog/domain/src/Draft/ImportBatches.rules.ts
 confirms:
   - "decisions/2026-12-25-a-confirm-finished-late-is-said"
 supersedes:

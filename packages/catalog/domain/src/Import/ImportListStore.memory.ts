@@ -1,6 +1,6 @@
 /**
  * `ImportListStore` in memory: the twin `PastImports` and `ImportChanges` run on in a test. It reads the state the
- * other twins share (`CatalogMemoryRef`, today's tables in memory) through `memoryConfirms`, whose `listPast`
+ * other twins share (`CatalogMemoryRef`) through `memoryConfirms`, whose `listPast`
  * `ImportStoreMemory` answers with too, so the twin has no second definition of either list. The one thing not to
  * break: the twin answers what the D1 adapter answers.
  *
@@ -35,8 +35,7 @@ export const ImportListStoreMemory: Layer.Layer<ImportListStore, never, CatalogM
 
 /**
  * `ImportListStoreMemory` on a state of `CatalogMemoryRef.layer`: what a test that hosts the catalog's model gives for
- * `ImportListStore` beside the other twins of its ports. A test that writes today's tables through the endpoints and
- * asks the lists gives `ImportListStoreMemory` the very state those twins write instead, as `ImportLists.api.test.ts`
+ * `ImportListStore` beside the other twins of its ports. A test that writes through the endpoints and asks the lists gives `ImportListStoreMemory` the very state those twins write instead, as `ImportLists.api.test.ts`
  * does.
  *
  * @category layers

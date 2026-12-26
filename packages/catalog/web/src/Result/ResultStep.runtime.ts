@@ -63,7 +63,7 @@ const refused = (input: Pressed & { readonly cause: Cause.Cause<unknown> }): voi
 
 /**
  * Takes the import back when Take back is offered and ready; says what it took back and shows the rows taken
- * back, or says that it is being taken back.
+ * back, or says that it is being taken back. It says nothing where another press had already taken the import back.
  *
  * @category programs
  */
@@ -78,7 +78,7 @@ export const takeBackResult = (input: Pressed & { readonly offered: boolean }): 
       Exit.match(exit, {
         onFailure: (cause) => refused({ ...input, cause }),
         onSuccess: (done) => {
-          toast.success(tookBackSentence(done))
+          O.match(tookBackSentence(done), { onNone: () => undefined, onSome: (said) => toast.success(said) })
           registry.set(chosenFilterOf(view.id), filterAfterTakeBack(done))
         }
       })

@@ -119,9 +119,8 @@ export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (input: 
 })
 
 /**
- * Whether another import wrote one of the items `writes` names between the two reads: an item stored since, or one on
- * another version at the revision it had. A person's edit moves the version and the revision together, and is not
- * taken for an import's write.
+ * Whether one of the items `writes` names was written between the two reads: an item stored since, or one on another
+ * version, whether another import or a person moved it.
  */
 const writtenMeanwhile = (input: {
   readonly organizationId: string
@@ -139,14 +138,14 @@ const writtenMeanwhile = (input: {
         HashMap.get(stored.id),
         O.match({
           onNone: () => true,
-          onSome: (was) => was.stored.revision === stored.revision && !Eq.equals(was.version, version)
+          onSome: (was) => !Eq.equals(was.version, version)
         })
       )
   )
 }
 
 /**
- * Refuse the confirm while another import is writing one of the items it would write, or when one wrote such an item
+ * Refuse the confirm while another import is writing one of the items it would write, or when such an item was written
  * after `compared` was read. `readWriting` answers false for an import that has just finished, so the stored items are
  * read once more after it.
  */
@@ -172,8 +171,7 @@ const refuseStillWriting = Effect.fnUntraced(function* (input: {
  * values its row is compared with, and no version is read again, so the batch replaces an item only on the version the
  * person reviewed against: an edit landing after that read is kept.
  * Send the returned command using the same command id. Replays use the first staged input, including its place and
- * digest, even if the first send already advanced the import. `replacements` are the stored items as they were staged:
- * today's write compares with these, so an item edited since is not taken for the one the person saw.
+ * digest, even if the first send already advanced the import. `replacements` are the stored items as they were staged.
  *
  * **Details**
  *
@@ -182,11 +180,8 @@ const refuseStillWriting = Effect.fnUntraced(function* (input: {
  * staged, so the person presses again once that import's items are written, and a row counted as new then reads as
  * already there. It is asked after the items are read, since the plan says which items are written. An import may end
  * its writing between the two, so the stored items are then read a second time, and the confirm is refused the same
- * way when one it would write is stored since, or is on another version at the same revision. Staged with the older
- * version, the model would leave that item as it is while D1, which compares its id and revision only, replaced it. A
- * person's edit moves the revision too: it goes on, and D1's write refuses it. A replacement of an item the model
- * holds no row of, from an import it has no record of, is staged with no version: the model leaves it, and D1
- * replaces it.
+ * way when one it would write is stored since, or is on another version, whoever moved it. Staged with the older
+ * version, the model would leave that item as it is, and the person would read of a replacement that was not made.
  *
  * decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
  * decision: 2026-12-26-a-confirm-waits-for-new-items-still-being-written-too

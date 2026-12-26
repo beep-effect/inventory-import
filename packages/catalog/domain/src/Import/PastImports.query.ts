@@ -10,11 +10,9 @@
  * the organization is the signed-in member's, read from the session and never from the input, so nobody reads another
  * organization's list.
  *
- * Where it reads: today's tables, through `ImportListStore`, the statements `ImportStore.listPast` runs. An import's
- * line and its status are in `importDraft`, which `DraftRows` writes, so `waitsFor` names it. The confirm's own row
- * (`importBatch`) and the items it counts (`item`) are written by the Confirm and Take back endpoints' own batches,
- * which are no projection, view or stream, so no receipt waits for them: those endpoints answer after their batch. An
- * import with no `importBatch` left is read from the row `ImportBatches` writes, so `waitsFor` names that too.
+ * Where it reads: the rows the model's projections write, through `ImportListStore`. An import's line and its status are
+ * `DraftRows`' to write, and its confirms are `ImportBatches`', so `waitsFor` names both. The items it counts are written
+ * by `ItemRows`, which follows the items and not the import, so no receipt of the import waits for them.
  *
  * @packageDocumentation
  */

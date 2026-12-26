@@ -15,6 +15,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
@@ -96,6 +97,8 @@ import { TakeBackItems, TakeBackItemsLive } from "../src/Item/TakeBackItems.saga
 import { TakeBackItemsOnTakenBack, TakeBackItemsOnTakenBackLive } from "../src/Item/TakeBackItemsOnTakenBack.policy.ts"
 import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
 import { confirmStock, confirmTable, reviewForConfirm, unstocked } from "./confirmFixture.ts"
+import type { SagaTrouble } from "./sagaTrouble.ts"
+import { sagaTrouble } from "./sagaTrouble.ts"
 import { EveryoneStillIn } from "./session.ts"
 import { heldItemRows, nudgeOf, stagedTableOf } from "./support.ts"
 
@@ -592,9 +595,10 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
         ["TakenBack", ""],
         ["Updated", OutcomeReason.cases.KeptChangedSince.make({ sku: run.replaced })]
       ])
+      // The test's clock is moved on by more than a minute while the walk goes, so it is said to be late.
       const line = O.getOrThrow(A.last(run.batches.lines))
       expect([line.action, line.byName, line.detail]).toEqual([
-        "TookBackAnImport",
+        "FinishedACutOffTakeBack",
         "Member ana",
         `${confirmTable.fileName}: removed 1 item, kept 1 that had changed since`
       ])
@@ -678,6 +682,9 @@ type ManyWritten = {
   readonly imports: Context.Service.Shape<typeof Import>
   readonly items: Context.Service.Shape<typeof Item>
   readonly rows: Context.Service.Shape<typeof ItemRowsMemory>
+  readonly batches: Context.Service.Shape<typeof ImportBatchesMemory>
+  /** The trouble the walk's own clients are in: none at first. */
+  readonly trouble: SagaTrouble
   /** The walk's status, read when it is run. */
   readonly walk: Effect.Effect<unknown, StorageUnavailable, Scope.Scope>
   /** Delivers what is queued, then a tenth of a second passes. */
@@ -694,11 +701,12 @@ const manyWritten = Effect.fnUntraced(function* (input: {
   readonly memory: ReturnType<typeof InMemory.make>
   readonly rows: Layer.Layer<ItemRowStore | ItemRowsMemory>
 }): Effect.fn.Return<ManyWritten, StorageUnavailable, Scope.Scope> {
+  const trouble = yield* sagaTrouble()
   const model = yield* Layer.build(
     TakeBackModel.layer(
       Layer.mergeAll(
         CreateItemsLive,
-        TakeBackItemsLive,
+        TakeBackItemsLive.pipe(Layer.provide(trouble.clients)),
         ItemRowsLive,
         ImportBatchesLive,
         WriteOnConfirmLive,
@@ -761,6 +769,8 @@ const manyWritten = Effect.fnUntraced(function* (input: {
     imports,
     items: Context.get(model, Item),
     rows,
+    batches: Context.get(model, ImportBatchesMemory),
+    trouble,
     walk: Context.get(model, TakeBackItems).get(`takeback:${manyImport}:2`).status,
     tick,
     first: first.item
@@ -850,6 +860,100 @@ describe("TakeBackItems, a walk longer than one piece", () => {
       // No item of the import is left with a row: only the nudge's.
       const left = yield* Ref.get(many.rows.ref)
       expect(A.fromIterable(HashMap.keys(left.rows))).toEqual([`${organizationId}/ZZZ-0001`])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a take-back stopped for twenty minutes after its first piece takes the rest back, and nothing is counted twice",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+      const clock = yield* Clock.Clock
+      const memory = InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() })
+      const held = yield* heldItemRows()
+      const many = yield* manyWritten({ memory, rows: held.layer })
+      yield* takeBackMany(many.imports)
+      const stored = many.rows.ref.pipe(
+        Ref.get,
+        Effect.map(({ rows }) => HashMap.size(rows))
+      )
+      // The first piece's 64 items are out, and their rows with them. The six of the second are still stored.
+      yield* Effect.repeat(memory.control.drain.pipe(Effect.andThen(stored)), { until: (left) => left === 6, times: 9 })
+      yield* held.hold
+      const moment = Effect.yieldNow
+      yield* memory.control.drain.pipe(Effect.andThen(moment), Effect.forever, Effect.forkScoped)
+      yield* Effect.repeat(TestClock.adjust("5 seconds").pipe(Effect.andThen(moment)), { times: 240 })
+      const stopped = yield* many.imports.get(Import.ref(manyImport))
+      expect(stopped).toMatchObject({ tookBackAt: 2, walkedAt: 0 })
+      const left = yield* stored
+      expect(left).toBe(6)
+      expect(memory.control.deaths).toEqual([])
+      yield* held.letThrough
+      const nudge = yield* nudgeOf({ organizationId, item: many.first })
+      yield* many.items.send(nudge).pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+      const walked = yield* many.imports.get(Import.ref(manyImport)).pipe(
+        Effect.tap(() => TestClock.adjust("2 seconds").pipe(Effect.andThen(moment))),
+        Effect.repeat({ until: (state) => !ImportState.itemsBeingTakenBack(state), times: 300 })
+      )
+      expect(walked).toMatchObject({ walkedAt: 2, removed: 70, kept: 0, inForce: 0 })
+      const status = yield* many.walk
+      expect(status).toMatchObject({
+        result: { removed: 70, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] }
+      })
+      // Only the nudge's item is left, and the take-back is one line with the whole count.
+      const rows = yield* Ref.get(many.rows.ref)
+      expect(A.fromIterable(HashMap.keys(rows.rows))).toEqual([`${organizationId}/ZZZ-0001`])
+      yield* Effect.repeat(TestClock.adjust("2 seconds").pipe(Effect.andThen(moment)), { times: 5 })
+      const batches = yield* Ref.get(many.batches.ref)
+      const said = A.filter(batches.lines, ({ detail }) => Str.includes("removed")(detail))
+      expect(A.map(said, ({ detail }) => detail)).toEqual(["many.csv: removed 70 items"])
+    }, Effect.scoped)
+  )
+})
+
+describe("TakeBackItems, when an object it needs cannot be reached", () => {
+  it.effect.each([
+    { trouble: "ItemsDown", what: "the items die with a bare error" },
+    { trouble: "ImportDown", what: "the import's read dies with a bare error" }
+  ] as const)(
+    "$what for twenty minutes: the import is taken back once they answer",
+    Effect.fnUntraced(function* ({ trouble }): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+      const clock = yield* Clock.Clock
+      const memory = InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() })
+      const many = yield* manyWritten({ memory, rows: itemRowsMemory })
+      yield* many.trouble.set(trouble)
+      yield* takeBackMany(many.imports)
+      const moment = Effect.yieldNow
+      yield* memory.control.drain.pipe(Effect.andThen(moment), Effect.forever, Effect.forkScoped)
+      yield* Effect.repeat(TestClock.adjust("5 seconds").pipe(Effect.andThen(moment)), { times: 240 })
+      const stopped = yield* many.imports.get(Import.ref(manyImport))
+      expect(stopped).toMatchObject({ tookBackAt: 2, walkedAt: 0 })
+      expect(memory.control.deaths).toEqual([])
+      yield* many.trouble.set("None")
+      const walked = yield* many.imports.get(Import.ref(manyImport)).pipe(
+        Effect.tap(() => TestClock.adjust("2 seconds").pipe(Effect.andThen(moment))),
+        Effect.repeat({ until: (state) => !ImportState.itemsBeingTakenBack(state), times: 300 })
+      )
+      expect(walked).toMatchObject({ walkedAt: 2, removed: 70, kept: 0, inForce: 0 })
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a take-back whose organization departs after its items were read ends quietly, and is not a run that died",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+      const clock = yield* Clock.Clock
+      const memory = InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() })
+      const many = yield* manyWritten({ memory, rows: itemRowsMemory })
+      yield* many.trouble.set("ItemsDown")
+      yield* takeBackMany(many.imports)
+      const moment = Effect.yieldNow
+      yield* memory.control.drain.pipe(Effect.andThen(moment), Effect.forever, Effect.forkScoped)
+      yield* Effect.repeat(TestClock.adjust("5 seconds").pipe(Effect.andThen(moment)), { times: 12 })
+      yield* many.trouble.set("Departed")
+      yield* Effect.repeat(TestClock.adjust("5 seconds").pipe(Effect.andThen(moment)), { times: 60 })
+      const status = yield* many.walk
+      expect(status).toEqual(
+        WalkStatus.Completed({ result: { removed: 0, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] } })
+      )
+      expect(memory.control.deaths).toEqual([])
     }, Effect.scoped)
   )
 })

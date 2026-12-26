@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9b42ace880a10a77479a08291cf59c09168fc8e3877c0f761a2aa43c0c45fd8f",
+  "review_key": "similar-code:review:v1:646237a4c795148973032b49cede51500638c9a9868f38e7cf0ff9fba182dc4b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "keysAsked takes item instances, keeps those of the organization and strips its prefix, giving SKU keys to look up in the old item table. rowsUnderKeys takes SKU keys, adds the prefix and is the whole condition on itemRow. They convert in opposite directions for tables keyed differently."
+}

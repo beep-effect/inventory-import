@@ -1,19 +1,15 @@
 /**
- * Items read as a member through the catalog model, or directly from the import store when the test checks
- * the old table or its memory twin. The two stores give an item different ids. Only the model's id names it
- * on the Items page.
+ * Items read as a member through the catalog model, or straight from the import store (the model's item rows on D1, or
+ * the store's memory twin) when a test checks the store itself.
  *
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
-import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
 import * as TestClock from "effect/testing/TestClock"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
@@ -97,18 +93,3 @@ export const editAsMarcus = (edit: ItemEdit) =>
     as("mem_marcus"),
     Effect.scoped
   )
-
-/** Reproduce a pre-model rename between the walk and recovery of the D1 take-back. */
-export const historicalRename = Effect.fn("test.historicalRename")(function* ({
-  item,
-  name
-}: {
-  readonly item: StoredItem
-  readonly name: string
-}): Effect.fn.Return<number, SqlError.SqlError, SqlClient.SqlClient> {
-  const sql = yield* SqlClient.SqlClient
-  const rows = yield* sql`UPDATE item SET name = ${name}, revision = revision + 1,
-      updatedById = 'mem_marcus', updatedBy = 'Marcus Oyelaran', updatedAt = createdAt
-      WHERE organizationId = 'org_prairie' AND id = ${item.id} AND revision = ${item.revision} RETURNING id`
-  return A.length(rows)
-}, Effect.orDie)

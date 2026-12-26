@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f9b8e9e44257224cbe062f0c5de5cce248bf5ac7e196661418df8fb027ebfaf",
+  "review_key": "similar-code:review:v1:e45d133c2f1bfdbd5a59bf3ea80301d97acde89d2df2102448534af5f50c9e13",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pressHeldByModelAlone is a condition on the model's importBatchRow: a confirm with its counts written whose import has no old batch. inForce is a select of batch ids from the old importBatch table where no take-back is recorded. They read different tables, and only inForce asks about a take-back."
+}

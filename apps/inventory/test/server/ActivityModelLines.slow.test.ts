@@ -1,11 +1,10 @@
 /**
- * Activity reads the catalog model's confirm lines beside today's trail, on the real handlers, the catalog's model and
- * a fresh D1: a confirm the model took is said once, by the model's line, and today's confirm writes none; an import
- * the model has no record of is gone and keeps today's line; a recorded take-back shows its model line unless D1 already
- * wrote one; a press whose D1 write was refused is said once, by the model's line, once the import is finished; a press
- * once said to have failed shows that line and no model line; a removed import keeps each of its lines once, also when
- * only the model's tables hold it; and a page of both keeps the newest 500 in order. The one thing not to break: every
- * confirm and take-back is said once, and only once D1 holds it.
+ * Activity reads the catalog model's confirm and take-back lines beside the organization's own trail, on the real
+ * handlers, the catalog's model and a fresh D1: a confirm is said once, by the model's line, and no line of the trail
+ * says it failed; an import the model has no record of is gone and keeps the line it had; a take-back shows its model
+ * line unless the trail already holds one from before; a removed import keeps each of its lines once, a line written
+ * after the removal included; and a page of both keeps the newest 500 in order. The one thing not to break: every
+ * confirm and take-back is said once.
  *
  * @packageDocumentation
  */
@@ -48,7 +47,6 @@ import { stage } from "./support/files.ts"
 import { marcus as marcusMember } from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, statusOf } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
-import { toldFailed } from "./support/toldFailed.ts"
 import { trailHolding } from "./support/trail.ts"
 import { stagedBeforeTheModel, upload } from "./support/upload.ts"
 
@@ -128,6 +126,13 @@ layer(TypedApp)("a confirm the catalog's model took", (it) => {
       expect(kept).toEqual([{ pressId: payload.commandId }])
       const own = yield* ownLines({ actions: ["Imported", "ImportedItems"], fileName: "model_once.csv" })
       expect(own).toBe(0)
+      // A line from before that says this press failed, under the press's id, stands aside: its items were written.
+      yield* sql`INSERT INTO activity (organizationId, id, actorId, actorName, action, detail, createdAt)
+        VALUES ('org_prairie', ${payload.commandId}, 'mem_marcus', 'Marcus Oyelaran', 'ImportFailed',
+          'model_once.csv', '2030-01-01T00:00:00.000Z')`
+      const after = yield* client.activity.recent().pipe(marcus)
+      expect(A.filter(after, (line) => line.action === "ImportFailed")).toEqual([])
+      expect(A.filter(after, importedFrom("model_once.csv")).length).toBe(1)
     })
   )
 })
@@ -203,111 +208,14 @@ layer(TypedApp)("a confirm, then a take-back, both taken by the model", (it) => 
       const own = yield* ownLines({ actions: ["TookBack", "TookBackAnImport"], fileName: "both.csv" })
       expect(own).toBe(0)
       const oldId = SecureRandom.uuidV4Unsafe()
-      yield* sql`INSERT INTO activity (organizationId,id,actorId,actorName,action,detail,createdAt,fact)
+      yield* sql`INSERT INTO activity (organizationId,id,actorId,actorName,action,detail,createdAt,fact,pressId)
         SELECT organizationId,${oldId},takenBackById,takenBackByName,'TookBack','',takenBackAt,
-          json_object('_tag','TookBack','fileName','both.csv','removed',24,'restored',0,'kept',1)
-        FROM importBatch WHERE organizationId = 'org_prairie' AND importId = ${staged.id}`
+          json_object('_tag','TookBack','fileName','both.csv','removed',24,'restored',0,'kept',1),takeBackId
+        FROM importBatchRow WHERE organizationId = 'org_prairie' AND importId = ${staged.id}`
       const past = yield* client.activity.recent().pipe(marcus)
       expect(A.filter(past, tookBack)).toMatchObject([
         { id: oldId, detail: "both.csv: removed 24 items, kept 1 that had changed since" }
       ])
-    })
-  )
-})
-
-/**
- * `fileName` staged and pressed by Marcus while D1 refuses the insert of its items: the model takes the press, nothing
- * of it is in D1, and D1 writes again afterwards. Answers the page's client, the import and the press.
- */
-const pressedAndRefused = Effect.fn("test.pressedAndRefused")(function* (fileName: string): Effect.fn.Return<
-  { readonly client: TestClient; readonly staged: ImportView; readonly payload: ConfirmRequest },
-  Failure,
-  // literal-case: HttpApi group names.
-  TestApiNeeds<"activity" | "imports"> | SqlClient.SqlClient
-> {
-  const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
-  const sql = yield* SqlClient.SqlClient
-  const marcus = as("mem_marcus")
-  const table = yield* stage(new File([clean], fileName))
-  const staged = yield* upload({ client, table }).pipe(marcus)
-  const payload = confirmOf(staged)
-  yield* sql`CREATE TRIGGER confirm_refused BEFORE INSERT ON item
-    BEGIN SELECT RAISE(ABORT, 'the test refuses the insert'); END`
-  const answered = yield* client.imports.commit({ params: { id: staged.id }, payload }).pipe(marcus)
-  yield* sql`DROP TRIGGER confirm_refused`
-  expect([answered.status, O.isNone(answered.result)]).toEqual(["Imported", true])
-  return { client, staged, payload }
-})
-
-// decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
-layer(TypedApp, { buildPerTest: true })("a confirm the model took whose D1 write is refused", (it) => {
-  it.effect(
-    "is said once, by the model's line, and never as failed",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      Failure,
-      // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports"> | Models | SqlClient.SqlClient
-    > {
-      const { client, staged } = yield* pressedAndRefused("finished.csv")
-      const marcus = as("mem_marcus")
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      // The next read of the import finishes it, and Activity then says it.
-      const finished = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
-      const result = yield* Effect.fromOption(finished.result)
-      expect([finished.status, result.created]).toEqual(["Imported", 25])
-      const trail = yield* trailHolding({
-        read: client.activity.recent().pipe(marcus),
-        holds: (lines) => A.some(lines, importedFrom("finished.csv"))
-      })
-      expect(A.filter(trail, importedFrom("finished.csv")).length).toBe(1)
-      expect(A.filter(trail, (line) => line.action === "ImportFailed")).toEqual([])
-      const own = yield* ownLines({ actions: ["Imported", "ImportedItems"], fileName: "finished.csv" })
-      expect(own).toBe(0)
-    })
-  )
-
-  it.effect(
-    "once said to have failed, shows that line and no model line; the next press shows one",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      Failure,
-      // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports"> | Models | ImportStore | SqlClient.SqlClient
-    > {
-      const sql = yield* SqlClient.SqlClient
-      const { client, staged, payload } = yield* pressedAndRefused("refused.csv")
-      const marcus = as("mem_marcus")
-      yield* toldFailed({ id: staged.id, confirm: payload.commandId, member: marcusMember })
-      // A line naming the refused press, as the model writes one for a press it took.
-      yield* sql`INSERT INTO importLineRow (organizationId, id, actorId, actorName, action, detail, createdAt, fact,
-        pressId) VALUES ('org_prairie', '00000000-0000-4000-9000-000000000001', 'mem_marcus', 'Marcus Oyelaran',
-        'ImportedItems', 'refused.csv: the refused press', '2030-01-01T00:00:00.000Z', NULL, ${payload.commandId})`
-      const afterRefusal = yield* client.activity.recent().pipe(marcus)
-      expect(
-        A.map(
-          A.filter(afterRefusal, (line) => line.action === "ImportFailed"),
-          (line) => line.detail
-        )
-      ).toEqual(["refused.csv"])
-      expect(A.filter(afterRefusal, importedFrom("refused.csv"))).toEqual([])
-
-      // Pressed again on the import as it is now, it is written and said once. The model still holds the refused
-      // press's confirm and lets this one through without recording it, so its line is today's, written with it.
-      const still = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
-      const confirmed = yield* client.imports
-        .commit({ params: { id: staged.id }, payload: confirmOf(still) })
-        .pipe(marcus)
-      expect(confirmed.status).toBe("Imported")
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
-      const trail = yield* trailHolding({
-        read: client.activity.recent().pipe(marcus),
-        holds: (lines) => A.some(lines, importedFrom("refused.csv"))
-      })
-      const said = A.filter(trail, importedFrom("refused.csv"))
-      expect([said.length, A.some(said, (line) => Str.includes("the refused press")(line.detail))]).toEqual([1, false])
-      const own = yield* ownLines({ actions: ["Imported", "ImportedItems"], fileName: "refused.csv" })
-      expect(own).toBe(1)
     })
   )
 })
@@ -324,7 +232,7 @@ layer(TypedApp)("a page of Activity over both tables", (it) => {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const sql = yield* SqlClient.SqlClient
       const marcus = as("mem_marcus")
-      // One confirm the model took, so a press `importBatch` holds is there for the model's lines to name.
+      // One confirm, so its press is there for the model's lines to name.
       const table = yield* stage(new File([clean], "paged.csv"))
       const staged = yield* upload({ client, table }).pipe(marcus)
       const payload = confirmOf(staged)
@@ -649,14 +557,6 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
         { action: "TookBack", operator: "Dana Whitfield" }
       ])
 
-      const storedImportBatches = yield* SqlSchema.findAll({
-        Request: S.Void,
-        Result: S.Struct({ confirmedOperator: S.NullOr(S.String) }),
-        execute: () => sql`SELECT confirmedOperator FROM importBatch
-          WHERE organizationId = 'org_prairie' AND importId = ${id}`
-      })(undefined)
-      expect(storedImportBatches).toEqual([{ confirmedOperator: "Dana Whitfield" }])
-
       const storedBatches = yield* SqlSchema.findAll({
         Request: S.Void,
         Result: S.Struct({ confirmedOperator: S.NullOr(S.String), takenBackOperator: S.NullOr(S.String) }),
@@ -703,83 +603,6 @@ layer(signInApp({ ...signInStart, settings: { AUTH_OPERATOR_EMAILS: "dana@exampl
       expect(A.filter(fullTrail, trailHasConfirmFor(fileName)).length).toBe(1)
     })
   )
-
-  it.effect(
-    "keeps operator attribution on removal even when both importLineRow and importBatchRow are absent, with no double if importLineRow arrives later",
-    Effect.fnUntraced(function* (): Effect.fn.Return<
-      void,
-      Cause.NoSuchElementError | FileProblem | S.SchemaError | SqlError.SqlError,
-      TestFetch | SqlClient.SqlClient
-    > {
-      const sql = yield* SqlClient.SqlClient
-      const fileName = "operator_lag_audit.csv"
-      const { operatorBrowser, id, commandId, readTrail } = yield* setupOperatorUploadConfirm({
-        ip: "10.0.0.42",
-        fileName,
-        sku: "OPA-9993"
-      })
-
-      const storedImportBatches = yield* SqlSchema.findAll({
-        Request: S.Void,
-        Result: S.Struct({ confirmedOperator: S.NullOr(S.String) }),
-        execute: () => sql`SELECT confirmedOperator FROM importBatch
-          WHERE organizationId = 'org_prairie' AND importId = ${id}`
-      })(undefined)
-      expect(storedImportBatches).toEqual([{ confirmedOperator: "Dana Whitfield" }])
-
-      const readModelConfirm = SqlSchema.findAll({
-        Request: S.Void,
-        Result: S.Struct({ id: S.String }),
-        execute: () => sql`SELECT id FROM importLineRow
-          WHERE organizationId = 'org_prairie' AND pressId = ${commandId}`
-      })(undefined)
-      yield* waitUntil({
-        read: readModelConfirm,
-        until: A.isReadonlyArrayNonEmpty,
-        times: 1000
-      })
-
-      yield* sql`DELETE FROM importLineRow WHERE organizationId = 'org_prairie' AND pressId = ${commandId}`
-      yield* sql`DELETE FROM importBatchRow WHERE organizationId = 'org_prairie' AND id = ${commandId}`
-
-      const takenBackAnswer = yield* retryPress({
-        send: operatorBrowser.send,
-        importId: id,
-        method: "POST",
-        pathSuffix: "/take-back"
-      })
-      expect(takenBackAnswer.status).toBe(200)
-
-      const reopenedAnswer = yield* retryReopen({ send: operatorBrowser.send, importId: id })
-      expect(reopenedAnswer.status).toBe(200)
-
-      const removedAnswer = yield* retryPress({
-        send: operatorBrowser.send,
-        importId: id,
-        method: "DELETE",
-        pathSuffix: ""
-      })
-      expect(removedAnswer.status).toBe(204)
-
-      const fullTrail = yield* waitUntil({
-        read: readTrail,
-        until: (lines) => hasOperatorAuditAction({ lines, action: "RemovedAnImport", fileName }),
-        times: 1000
-      })
-      const confirmLines = A.filter(fullTrail, trailHasConfirmFor(fileName))
-      expect(A.map(confirmLines, (line) => ({ actorName: line.actorName, operator: line.operator }))).toEqual([
-        { actorName: "Marcus Oyelaran", operator: "Dana Whitfield" }
-      ])
-
-      const lateLineId = SecureRandom.uuidV4Unsafe()
-      yield* sql`INSERT INTO importLineRow (organizationId, id, actorId, actorName, action, detail, createdAt, fact,
-        operator, pressId) VALUES ('org_prairie', ${lateLineId}, 'mem_marcus', 'Marcus Oyelaran',
-        'ImportedItems', 'operator_lag_audit.csv: late model line', '2030-01-01T00:00:00.000Z', NULL,
-        'Dana Whitfield', ${commandId})`
-      const afterLate = yield* readTrail
-      expect(A.filter(afterLate, trailHasConfirmFor(fileName)).length).toBe(1)
-    })
-  )
 })
 
 const takeBackAndReopen = Effect.fnUntraced(function* (input: {
@@ -814,24 +637,17 @@ const waitRemovedTrail = (input: { readonly client: Pick<TestClient, "activity">
 
 layer(TypedApp)("an import confirmed through the model and later removed", (it) => {
   it.effect(
-    "keeps its confirm line once after take-back, reopen and remove, and never leaks a refused press",
+    "keeps its confirm line once after take-back, reopen and remove",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Failure,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports"> | Models | SqlClient.SqlClient
+      TestApiNeeds<"activity" | "imports"> | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
-      const sql = yield* SqlClient.SqlClient
       const marcus = as("mem_marcus")
       const file = yield* stage(new File([clean], "removed_after_confirm.csv"))
       const staged = yield* upload({ client, table: file }).pipe(marcus)
-      const refusedLineId = SecureRandom.uuidV4Unsafe()
-      const refusedPressId = SecureRandom.uuidV4Unsafe()
-      yield* sql`INSERT INTO importLineRow (organizationId, id, actorId, actorName, action, detail, createdAt, fact,
-        pressId) VALUES ('org_prairie', ${refusedLineId}, 'mem_marcus', 'Marcus Oyelaran',
-        'ImportedItems', 'removed_after_confirm.csv: the refused press', '2030-01-01T00:00:00.000Z', NULL,
-        ${refusedPressId})`
       const payload = confirmOf(staged)
       const confirmed = yield* client.imports.commit({ params: { id: staged.id }, payload }).pipe(marcus)
       expect(confirmed.status).toBe("Imported")
@@ -840,27 +656,19 @@ layer(TypedApp)("an import confirmed through the model and later removed", (it) 
         read: client.activity.recent().pipe(marcus),
         holds: (lines) => A.some(lines, importedFrom("removed_after_confirm.csv"))
       })
-      const initialLines = A.filter(beforeRemove, importedFrom("removed_after_confirm.csv"))
-      expect([
-        initialLines.length,
-        A.some(initialLines, (line) => Str.includes("the refused press")(line.detail))
-      ]).toEqual([1, false])
+      expect(A.filter(beforeRemove, importedFrom("removed_after_confirm.csv")).length).toBe(1)
 
       yield* takeBackReopenAndRemove({ client, id: staged.id, confirmed })
       const afterRemove = yield* waitRemovedTrail({ client, fileName: "removed_after_confirm.csv" })
       expect(
         A.filter(afterRemove, (line) => tookBack(line) && Str.includes("removed_after_confirm.csv")(line.detail))
       ).toHaveLength(1)
-      const keptLines = A.filter(afterRemove, importedFrom("removed_after_confirm.csv"))
-      expect([keptLines.length, A.some(keptLines, (line) => Str.includes("the refused press")(line.detail))]).toEqual([
-        1,
-        false
-      ])
+      expect(A.filter(afterRemove, importedFrom("removed_after_confirm.csv")).length).toBe(1)
     })
   )
 
   it.effect(
-    "keeps its confirm line and its take-back line once each when only the model's tables hold it at the removal",
+    "keeps its confirm line and its take-back line once each when an old table still holds an item of it",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Failure,
@@ -886,19 +694,26 @@ layer(TypedApp)("an import confirmed through the model and later removed", (it) 
         holds: (lines) => saidOf(lines).length === 2
       })
 
-      // The take-back removed the items, so nothing refers to the confirm's row any more.
-      yield* sql`DELETE FROM importReplaced WHERE importId = ${staged.id}`
-      yield* sql`DELETE FROM importChange WHERE importId = ${staged.id}`
-      yield* sql`DELETE FROM importOutcome WHERE importId = ${staged.id}`
-      yield* sql`DELETE FROM importBatch WHERE importId = ${staged.id}`
+      // What an import from before left in the retired tables: a confirm and an item that names it.
+      const oldBatch = SecureRandom.uuidV4Unsafe()
+      yield* sql`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName, confirmedAt)
+        VALUES (${oldBatch}, 'org_prairie', ${staged.id}, 'mem_marcus', 'Marcus Oyelaran', '2026-11-01T00:00:00.000Z')`
+      yield* sql`INSERT INTO item (id, organizationId, sku, skuKey, name, category, uom, unitCost, importId, batchId,
+          sourceRow, createdById, createdBy, createdAt)
+        VALUES (${SecureRandom.uuidV4Unsafe()}, 'org_prairie', 'RMA-1001', 'RMA-1001', 'Model alone', 'Components',
+          'EA', '1', ${staged.id}, ${oldBatch}, 2, 'mem_marcus', 'Marcus Oyelaran', '2026-11-01T00:00:00.000Z')`
       yield* client.imports.remove({ params: { id: staged.id }, payload: removeOf(reopened) }).pipe(marcus)
       const after = yield* waitRemovedTrail({ client, fileName })
       expect(saidOf(after)).toEqual(saidOf(before))
+      const gone = yield* client.imports
+        .get({ query: { row: [] }, params: { id: staged.id } })
+        .pipe(marcus, Effect.flip)
+      expect(ImportNotFound.is(gone)).toBe(true)
     })
   )
 
   it.effect(
-    "preserves the confirm line from importBatch when removed before importLineRow is written, with no double if importLineRow arrives later",
+    "shows a confirm line that arrives after the removal once, with the operator who pressed",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Failure,
@@ -921,16 +736,18 @@ layer(TypedApp)("an import confirmed through the model and later removed", (it) 
 
       yield* sql`DELETE FROM importLineRow WHERE organizationId = 'org_prairie' AND pressId = ${payload.commandId}`
       yield* takeBackReopenAndRemove({ client, id: staged.id, confirmed })
-      const preserved = yield* waitRemovedTrail({ client, fileName: "removed_before_line.csv" })
-      expect(A.filter(preserved, importedFrom("removed_before_line.csv")).length).toBe(1)
+      const removed = yield* waitRemovedTrail({ client, fileName: "removed_before_line.csv" })
+      expect(A.filter(removed, importedFrom("removed_before_line.csv"))).toEqual([])
 
       const lateLineId = SecureRandom.uuidV4Unsafe()
       yield* sql`INSERT INTO importLineRow (organizationId, id, actorId, actorName, action, detail, createdAt, fact,
-        pressId) VALUES ('org_prairie', ${lateLineId}, 'mem_marcus', 'Marcus Oyelaran',
+        operator, pressId) VALUES ('org_prairie', ${lateLineId}, 'mem_marcus', 'Marcus Oyelaran',
         'ImportedItems', 'removed_before_line.csv: late model line', '2030-01-01T00:00:00.000Z', NULL,
-        ${payload.commandId})`
+        'Dana Whitfield', ${payload.commandId})`
       const afterLateLine = yield* client.activity.recent().pipe(marcus)
-      expect(A.filter(afterLateLine, importedFrom("removed_before_line.csv")).length).toBe(1)
+      expect(A.map(A.filter(afterLateLine, importedFrom("removed_before_line.csv")), (line) => line.operator)).toEqual([
+        O.some("Dana Whitfield")
+      ])
     })
   )
 
@@ -958,17 +775,18 @@ layer(TypedApp)("an import confirmed through the model and later removed", (it) 
         .pipe(marcus)
       expect([confirmedA.status, confirmedB.status]).toEqual(["Imported", "Imported"])
 
-      const batches = yield* SqlSchema.findAll({
+      const readBatches = SqlSchema.findAll({
         Request: S.Void,
         Result: S.Struct({ importId: S.String, confirmedAt: S.String }),
-        execute: () => sql`SELECT importId, confirmedAt FROM importBatch
+        execute: () => sql`SELECT importId, confirmedAt FROM importBatchRow
           WHERE organizationId = 'org_prairie' AND importId IN (${stagedA.id}, ${stagedB.id})`
-      })(undefined)
+      })
+      yield* itemsWritten({ importId: stagedA.id, memberId: "mem_marcus" })
+      yield* itemsWritten({ importId: stagedB.id, memberId: "mem_marcus" })
+      const batches = yield* readBatches(undefined)
       const stamps = A.map(batches, (row) => row.confirmedAt)
       expect([batches.length, A.dedupe(stamps).length]).toEqual([2, 1])
 
-      yield* itemsWritten({ importId: stagedA.id, memberId: "mem_marcus" })
-      yield* itemsWritten({ importId: stagedB.id, memberId: "mem_marcus" })
       yield* takeBackReopenAndRemove({ client, id: stagedA.id, confirmed: confirmedA })
       yield* takeBackReopenAndRemove({ client, id: stagedB.id, confirmed: confirmedB })
 

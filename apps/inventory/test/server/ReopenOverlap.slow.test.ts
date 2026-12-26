@@ -86,7 +86,6 @@ const expectOneReopen = Effect.fn("test.expectOneReopen")(function* ({
 }): Effect.fn.Return<void, never, Models | Scope.Scope> {
   expect(opened.id).toBe(closed.id)
   expect(opened.status).toBe("Open")
-  expect(opened.revision).toBe(closed.revision + 1)
   expect(pressOf(opened.press).seen).toBe(pressOf(closed.press).seen + 1)
   expect(opened.decisions).toEqual(closed.decisions)
   const history = yield* recorded({ importId: closed.id, memberId })

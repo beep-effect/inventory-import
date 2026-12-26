@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c3076c8feec529b1ee7addb246a0c34d90dc99f699c082febcb7c1afd0758aaf",
+  "review_key": "similar-code:review:v1:6e484c4f472f979306f8b4b22583877b71639024707fde5d2782835d7636abfd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tried retries an effect on its schedule, logs a late try and turns spent tries into a defect. untilReady first wraps the effect in oneTry, which waits out defects and asks whether the import is gone, and then calls tried. The retry is written once."
+}

@@ -17,6 +17,7 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
@@ -42,6 +43,15 @@ import type { ImportBatch } from "./values/ImportBatch.value.ts"
 import { StoredEvent } from "./values/StoredEvent.value.ts"
 import type { StoredResult } from "./values/StoredResult.value.ts"
 import { FixedCounts, NotConfirmedResult, WritingResult, WrittenResult } from "./values/StoredResult.value.ts"
+
+/** Which line of a press is asked for: the press, and the titles that tell of it. */
+type LineOf = Pick<BatchLine, "press"> & { readonly told: P.Predicate<BatchAction> }
+
+/** A take-back has one line, whether it was finished late or not. */
+const ofTakeBack: P.Predicate<BatchAction> = P.or(
+  BatchAction.is.TookBackAnImport,
+  BatchAction.is.FinishedACutOffTakeBack
+)
 
 /** The newest confirm last. Two at one moment keep the order they were recorded in, as the D1 rows' own order does. */
 const byConfirm: Order.Order<ImportBatch> = Order.mapInput(DateTime.Order, (batch: ImportBatch) => batch.confirmedAt)
@@ -139,15 +149,6 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
         })
       }
     )
-    const fixed: ImportResultStoreShape["fixed"] = Effect.fn("ImportResultStore.fixed")(
-      function* (asked): Effect.fn.Return<O.Option<FixedCounts>> {
-        const state = yield* Ref.get(ref)
-        return newest(state, asked).pipe(
-          O.filter((batch) => batch.id === asked.confirm && O.isSome(batch.counts)),
-          O.map((batch) => fixedOf(state, batch, rowsOf(state, asked)))
-        )
-      }
-    )
     const outcomes: ImportResultStoreShape["outcomes"] = Effect.fn("ImportResultStore.outcomes")(
       function* (asked): Effect.fn.Return<ReturnType<typeof outcomesPageOf>> {
         const state = yield* Ref.get(ref)
@@ -159,11 +160,11 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
     )
     // When the line a press's confirm or take-back wrote was stored, if it is: the lines are the organization's.
     const lineAt: {
-      (of: Pick<BatchLine, "press" | "action">): (lines: ReadonlyArray<BatchLine>) => O.Option<DateTime.Utc>
-      (lines: ReadonlyArray<BatchLine>, of: Pick<BatchLine, "press" | "action">): O.Option<DateTime.Utc>
-    } = dual(2, (lines: ReadonlyArray<BatchLine>, of: Pick<BatchLine, "press" | "action">): O.Option<DateTime.Utc> =>
+      (of: LineOf): (lines: ReadonlyArray<BatchLine>) => O.Option<DateTime.Utc>
+      (lines: ReadonlyArray<BatchLine>, of: LineOf): O.Option<DateTime.Utc>
+    } = dual(2, (lines: ReadonlyArray<BatchLine>, of: LineOf): O.Option<DateTime.Utc> =>
       O.map(
-        A.findFirst(lines, (line) => line.press === of.press && line.action === of.action),
+        A.findFirst(lines, (line) => line.press === of.press && of.told(line.action)),
         ({ at }) => at
       )
     )
@@ -178,7 +179,7 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
               by: batch.confirmedByName,
               at: batch.confirmedAt,
               counts: batch.counts,
-              writtenAt: lineAt(lines, { press: batch.id, action: BatchAction.Enum.ImportedItems })
+              writtenAt: lineAt(lines, { press: batch.id, told: BatchAction.is.ImportedItems })
             }),
             takenBack: O.map(batch.takeBack, (back) =>
               StoredEvent.cases.TakenBack.make({
@@ -187,24 +188,25 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
                 by: back.byName,
                 at: back.at,
                 counts: back.counts,
-                finishedAt: lineAt(lines, { press: back.id, action: BatchAction.Enum.TookBackAnImport })
+                finishedAt: lineAt(lines, { press: back.id, told: ofTakeBack })
               })
             )
           }))
         )
       }
     )
-    return ImportResultStore.of({ latest, fixed, outcomes, history })
+    return ImportResultStore.of({ latest, outcomes, history })
   })
 )
 
 /**
  * The batches' twin and the Result step's reads, in one: what a test that hosts the catalog's model gives for
- * `ImportBatchStore`, `ImportResultStore`, `TakeBackPreviewStore` and `ImportListStore`, each test its own. It reads the plan store the
- * same build gives it, which must be the one the model's confirm stages its plans in. What a take-back would do now is
- * read from a state of today's tables of its own (`takeBackPreviewMemory`), which nothing here writes: a test that asks
- * it after writing those tables gives the model `TakeBackPreviewStoreMemory` over their state. The lists of confirmed
- * imports and of the values imports wrote are read the same way (`importListsMemory`, `ImportListStoreMemory`).
+ * `ImportBatchStore`, `ImportResultStore`, `TakeBackPreviewStore` and `ImportListStore`, each test its own. It reads the
+ * plan store the same build gives it, which must be the one the model's confirm stages its plans in. What a take-back
+ * would do now is read from a `CatalogMemoryRef` state of its own (`takeBackPreviewMemory`), which nothing here writes: a
+ * test that asks it after writing through the import store's twin gives the model `TakeBackPreviewStoreMemory` over that
+ * state. The lists of confirmed imports and of the values imports wrote are read the same way (`importListsMemory`,
+ * `ImportListStoreMemory`).
  *
  * @category layers
  */

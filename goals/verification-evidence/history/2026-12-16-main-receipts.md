@@ -47,7 +47,7 @@ appears to preserve behavior.
 | [Journal test](../../../packages/foundation/modeling/workflow/test/EngineRunner.test.ts) | `73742a896441d722f5a02d9d9ae7e42308d6c123` | unchanged |
 | [Workflow runner](../../../packages/foundation/modeling/workflow/src/WorkflowRunner.ts) | `5b4c93b19898f9da2aff919da37e570d9213171a` | unchanged |
 | [Catalog obligations](../../../packages/catalog/domain/test/verification.json) | `dcf9e7417eeda6143bbaf0a835ef0bf73545f233` | unchanged |
-| [Interrupted write test](../../../apps/inventory/test/server/TakeBackCutOff.slow.test.ts) | `74e3a12a68684614bcb32380168e231553ce8a15` | `9078266b07519325e07f52fab5e33dba806d8b6a` |
+| [Interrupted write test](https://github.com/beep-effect/inventory-import/blob/d9c6a65e7974b68b7f2b43ec08a0ab5944e4464b/apps/inventory/test/server/TakeBackCutOff.slow.test.ts) | `74e3a12a68684614bcb32380168e231553ce8a15` | `9078266b07519325e07f52fab5e33dba806d8b6a` |
 | [Model service](../../../apps/inventory/src/server/Models.service.ts) | `2cee2770b06054fbbdd4be9840fd221ceee6c8f6` | `e61c4ebc8000ed99ec8e391c0c9a3a3ed68b37ba` |
 | [Take-back handler](../../../packages/catalog/host/src/internal/importTakeBack.ts) | `c55fbd901030d1290dcd98305870a90ce47f61e3` | unchanged |
 | [Item sample](../../../apps/inventory/public/samples/items_messy.csv) | `8517e52bc4955a85819ff0dc94d497105077a14c` | unchanged |

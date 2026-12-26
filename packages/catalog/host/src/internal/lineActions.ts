@@ -9,8 +9,8 @@
  *
  * **Gotchas**
  *
- * A take-back finished late is told only in `activity`: the check on `importLineRow.action` takes the first two of each
- * list and refuses the rest.
+ * The check on `importLineRow.action` takes every action listed here and the two of an import finished late. An action
+ * added to a list needs a migration that widens the check.
  *
  * @packageDocumentation
  */
@@ -22,6 +22,13 @@
  * @category constants
  */
 export const confirmActions = ["Imported", "ImportedItems"] as const
+
+/**
+ * The stored actions of the later line that says an import took longer than usual and has now finished.
+ *
+ * @category constants
+ */
+export const lateConfirmActions = ["FinishedImport", "FinishedACutOffImport"] as const
 
 /**
  * The stored actions of a take-back's line: written with the take-back, or in its place where it was finished late.

@@ -3,8 +3,8 @@
  * "TakeBackFailed", with the file's name, who tried and the reference (decisions
  * "failed-confirm-in-activity" and "failed-activity-words" of the observability packet). The one thing not to break:
  * the line is there only when nothing was written, a refusal leaves none, and the person still gets the failure as it
- * was. Over the in-memory twins, with a store whose writes die when a test says; the same on D1 is in the app's
- * FailedWrites slow test.
+ * was. Over the in-memory twins, which die where a test says; a model that cannot be reached, on D1, is in the app's
+ * WorkerFaults slow test.
  *
  * @packageDocumentation
  */
@@ -16,6 +16,7 @@ import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
@@ -45,14 +46,17 @@ import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catal
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
+import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { modelOverTwin } from "./modelOverTwin.ts"
 import { as, confirmPress, fiveLines, marcus, priya, stage, storedOfActor, tableOf, takeBackPress } from "./support.ts"
 
-/** The defect a write dies with here: a bug on our side, as a D1 batch that throws would be. */
+/** The defect a press dies with here: a bug on our side, as a D1 query that throws would be. */
 class Broken extends S.TaggedError<Broken, { readonly brand: unique symbol }>()("Broken", { message: S.String }) {
   static readonly is = S.is(this)
 }
@@ -63,10 +67,10 @@ declare namespace Broken {
   }
 }
 
-/** Where each write dies: before it is stored, after it is stored (its answer lost), or not at all. */
+/** Where a press dies: on what it reads before it is sent, once it is stored (its answer lost), or not at all. */
 type Breaks = {
-  readonly commit: "Before" | "After" | "No"
-  readonly takeBack: "Before" | "No"
+  readonly commit: "Unsent" | "Stored" | "No"
+  readonly takeBack: "Unsent" | "No"
   readonly line: boolean
 }
 const intact: Breaks = { commit: "No", takeBack: "No", line: false }
@@ -76,7 +80,7 @@ beforeEach(() => MutableRef.set(breaks, intact))
 
 const died = (what: string) => Effect.die(Broken.make({ message: what }))
 
-// The twin, but each write dies where `breaks` says.
+// The twin, but it dies where `breaks` says: a confirm on the reading of its choices, or on its answer.
 const BreakingStore = Layer.effect(
   ImportStore,
   Effect.gen(function* () {
@@ -93,7 +97,10 @@ const BreakingStore = Layer.effect(
     const listPast: ImportStoreShape["listPast"] = inner.listPast
     const removePastTheModel: ImportStoreShape["removePastTheModel"] = inner.removePastTheModel
     const decisions: ImportStoreShape["decisions"] = inner.decisions
-    const choices: ImportStoreShape["choices"] = inner.choices
+    const choices: ImportStoreShape["choices"] = (draft) =>
+      Effect.suspend(() =>
+        MutableRef.get(breaks).commit === "Unsent" ? died("the confirm's choices failed") : inner.choices(draft)
+      )
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
     const finishReopen: ImportStoreShape["finishReopen"] = inner.finishReopen
     const table: ImportStoreShape["table"] = inner.table
@@ -105,16 +112,12 @@ const BreakingStore = Layer.effect(
     const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
     const items: ImportStoreShape["items"] = inner.items
     const commit: ImportStoreShape["commit"] = (write) =>
-      Effect.suspend(() => {
-        const how = MutableRef.get(breaks).commit
-        if (how === "Before") return died("the confirm's write failed")
-        if (how === "After") return Effect.andThen(inner.commit(write), died("the confirm's answer was lost"))
-        return inner.commit(write)
-      })
-    const takeBack: ImportStoreShape["takeBack"] = (write) =>
       Effect.suspend(() =>
-        MutableRef.get(breaks).takeBack === "Before" ? died("the take-back's write failed") : inner.takeBack(write)
+        MutableRef.get(breaks).commit === "Stored"
+          ? Effect.andThen(inner.commit(write), died("the confirm's answer was lost"))
+          : inner.commit(write)
       )
+    const takeBack: ImportStoreShape["takeBack"] = inner.takeBack
     const confirmFailed: ImportStoreShape["confirmFailed"] = inner.confirmFailed
     const failed: ImportStoreShape["failed"] = (write) =>
       Effect.suspend(() => (MutableRef.get(breaks).line ? died("the failure's line failed") : inner.failed(write)))
@@ -152,8 +155,28 @@ const BreakingStore = Layer.effect(
   })
 )
 
+// The counts a take-back is sent with, which die where `breaks` says.
+const BreakingPreviews = Layer.effect(
+  TakeBackPreviewStore,
+  Effect.gen(function* () {
+    const inner = yield* TakeBackPreviewStore
+    const preview: TakeBackPreviewStoreShape["preview"] = dual(2, (self: string, organizationId: OrganizationId) =>
+      Effect.suspend(() =>
+        MutableRef.get(breaks).takeBack === "Unsent"
+          ? died("the take-back's counts failed")
+          : inner.preview(self, organizationId)
+      )
+    )
+    return TakeBackPreviewStore.of({ preview })
+  })
+)
+
 const App = Layer.mergeAll(
-  modelOverTwin.pipe(Layer.provideMerge(BreakingStore), Layer.provideMerge(catalogMemory)),
+  BreakingPreviews.pipe(
+    Layer.provideMerge(modelOverTwin),
+    Layer.provideMerge(BreakingStore),
+    Layer.provideMerge(catalogMemory)
+  ),
   SecureRandom.layerWebCrypto
 )
 
@@ -185,15 +208,16 @@ describe("a confirm or take-back that dies on our side", () => {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
         const params = { id: view.id }
-        yield* breaking({ commit: "Before" })
+        yield* breaking({ commit: "Unsent" })
         const exit = yield* imports
           .commit({
             params,
             payload: ConfirmRequest.make(confirmPress())
           })
           .pipe(as(marcus), Effect.exit)
-        // The caller gets the same failure: the write's own defect, nothing in its place.
-        expect(brokenOf(exit)).toEqual(O.some("the confirm's write failed"))
+        yield* breaking(intact)
+        // The caller gets the same failure: the press's own defect, nothing in its place.
+        expect(brokenOf(exit)).toEqual(O.some("the confirm's choices failed"))
         const lines = yield* failedLines
         expect(
           A.map(lines, (line) => [
@@ -231,7 +255,7 @@ describe("a confirm or take-back that dies on our side", () => {
     )
 
     it.effect(
-      "a confirm that dies after its write was stored is answered as imported, with its own line and no failure line",
+      "a confirm that dies once it is stored is answered as imported, with its own line and no failure line",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | FileProblem
@@ -248,7 +272,7 @@ describe("a confirm or take-back that dies on our side", () => {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "after.csv", lines: fiveLines })).pipe(as(marcus))
         const before = yield* failedLines
-        yield* breaking({ commit: "After" })
+        yield* breaking({ commit: "Stored" })
         const answered = yield* imports
           .commit({
             params: { id: view.id },
@@ -299,9 +323,10 @@ describe("a confirm or take-back that dies on our side", () => {
         const itemIds = A.map(storedBefore, (item) => item.id)
         expect(A.dedupe(itemIds)).toHaveLength(3)
         const before = yield* failedLines
-        yield* breaking({ takeBack: "Before" })
+        yield* breaking({ takeBack: "Unsent" })
         const exit = yield* imports.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus), Effect.exit)
-        expect(brokenOf(exit)).toEqual(O.some("the take-back's write failed"))
+        expect(brokenOf(exit)).toEqual(O.some("the take-back's counts failed"))
+        yield* breaking(intact)
         const after = yield* failedLines
         const added = A.drop(after, before.length)
         expect(A.map(added, (line) => [activityActionWord(line.action), line.detail, line.actorName])).toEqual([
@@ -348,7 +373,7 @@ describe("a confirm or take-back that dies on our side", () => {
     )
 
     it.effect(
-      "a line that cannot be written is let go: the caller still gets the write's own failure",
+      "a line that cannot be written is let go: the caller still gets the press's own failure",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         FileProblem | Forbidden | UploadNotFound | Cause.NoSuchElementError | StorageUnavailable,
@@ -357,7 +382,7 @@ describe("a confirm or take-back that dies on our side", () => {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "twice.csv", lines: fiveLines })).pipe(as(marcus))
         const before = yield* failedLines
-        yield* breaking({ commit: "Before", line: true })
+        yield* breaking({ commit: "Unsent", line: true })
         const logged = MutableRef.make<ReadonlyArray<Logger.Options<unknown>>>([])
         const logger = Logger.make((entry) => MutableRef.update(logged, (entries) => A.append(entries, entry)))
         const exit = yield* Effect.gen(function* () {
@@ -369,7 +394,7 @@ describe("a confirm or take-back that dies on our side", () => {
             })
             .pipe(as(marcus), Effect.provideContext(logging), Effect.exit)
         }).pipe(Effect.scoped)
-        expect(brokenOf(exit)).toEqual(O.some("the confirm's write failed"))
+        expect(brokenOf(exit)).toEqual(O.some("the confirm's choices failed"))
         expect((yield* failedLines).length).toBe(before.length)
         const warnings = logged.pipe(
           MutableRef.get,

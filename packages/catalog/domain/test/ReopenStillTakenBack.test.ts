@@ -5,11 +5,8 @@
  * Over the in-memory twins, with an
  * `ImportCommands` whose reopen is refused `StillBeingTakenBack`, as the model refuses it until the walk is recorded.
  * The one thing not to break: the refusal writes nothing, and its words are those words, not "Try again in a moment.".
- * The same refusal holds while the model's view of the import still walks a take-back that D1 has not written (one
- * cut off between the model and D1), even where the model itself would take the reopen: nothing acts on a take-back
- * that is not finished.
- * The other way about, a take-back is refused while the model still writes a confirm pressed after a reopen: today's
- * tables hold only the confirm before it, whose result is not said as this one's and whose items stay.
+ * The other way about, a take-back is refused while the model still writes a confirm pressed after a reopen: the stored
+ * rows hold only the confirm before it, whose result is not said as this one's and whose items stay.
  *
  * @packageDocumentation
  */
@@ -20,9 +17,7 @@ import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
-import * as Ref from "effect/Ref"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
@@ -42,73 +37,20 @@ import { StillBeingTakenBack } from "@inventory/catalog-domain/Import/Import.rej
 import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import { ConfirmTaken } from "@inventory/catalog-domain/Import/values/ConfirmTaken.value"
-import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
-import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { catalogOverTwin } from "./modelOverTwin.ts"
 import { as, confirmPress, fiveLines, marcus, stage, storedOfActor, tableOf, takeBackPress } from "./support.ts"
 
-/** The catalog's model while it still walks the take-back: every send goes through, a reopen is refused. */
-const press: ImportCommandsShape["press"] = () => Effect.succeedNone
-// Every import here only brings new items.
-const confirm: ImportCommandsShape["confirm"] = () =>
-  Effect.succeed(ConfirmTaken.make({ line: LineKept.Enum.ByTheModel, replacements: [] }))
-const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
-// Still walking, with D1's take-back written by the twins: a reopen has nothing to finish first.
-const heldTakenBack: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.NotHeld)
-// Every confirm here is written by the request that pressed it.
-const heldConfirm: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
-const reopen: ImportCommandsShape["reopen"] = () => Effect.fail(StillBeingTakenBack.make({}))
-const remove: ImportCommandsShape["remove"] = () => Effect.void
-const known: ImportCommandsShape["known"] = () => Effect.succeed(true)
-const confirmInForce: ImportCommandsShape["confirmInForce"] = () => Effect.succeedNone
-const stillWalking = ImportCommands.of({
-  press,
-  confirm,
-  takeBack,
-  heldTakenBack,
-  heldConfirm,
-  reopen,
-  remove,
-  known,
-  confirmInForce
-})
-
-/**
- * The model after a take-back cut off between its write and D1's, its view a step behind its own walk: the view reads
- * the walk not recorded, the model itself takes a reopen. A reopen it is sent is counted.
- */
-const heldWalking: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.Walking)
-const viewBehind = (reopens: Ref.Ref<number>) => {
-  const counted: ImportCommandsShape["reopen"] = () => Ref.update(reopens, Num.increment)
-  return ImportCommands.of({
-    press,
-    confirm,
-    takeBack,
-    heldTakenBack: heldWalking,
-    heldConfirm,
-    reopen: counted,
-    remove,
-    known,
-    confirmInForce
-  })
-}
-
-/** The model while it still writes a confirm it took, whose request ended before today's tables were written. */
-const beingWritten: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(ConfirmHeld.cases.Writing.make({}))
-const stillWriting = ImportCommands.of({
-  press,
-  confirm,
-  takeBack,
-  heldTakenBack,
-  heldConfirm: beingWritten,
-  reopen,
-  remove,
-  known,
-  confirmInForce
+/** The endpoints over the twin's model, with `answers` in place of its own. */
+const endpointsWith = Effect.fnUntraced(function* (
+  answers: Partial<ImportCommandsShape>
+): Effect.fn.Return<Effect.Success<typeof importsEndpoints>, never, Effect.Services<typeof importsEndpoints>> {
+  const model = yield* ImportCommands
+  return yield* importsEndpoints.pipe(
+    Effect.provideService(ImportCommands, ImportCommands.of({ ...model, ...answers }))
+  )
 })
 
 const App = Layer.mergeAll(catalogOverTwin, SecureRandom.layerWebCrypto)
@@ -142,50 +84,13 @@ describe("Reopen while the import is still being taken back", () => {
           .pipe(as(marcus))
         yield* imports.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus))
         const takenBack = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-        const walking = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, stillWalking))
+        const walking = yield* endpointsWith({ reopen: () => Effect.fail(StillBeingTakenBack.make({})) })
         const refused = yield* Effect.flip(walking.reopen({ params }).pipe(as(marcus)))
         assertTrue(DraftBusy.is(refused))
         expect(refused.reason).toBe("This import is still being taken back. Reopen it once that finishes.")
         const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([after.status, after.revision]).toEqual([takenBack.status, takenBack.revision])
         expect(after.status).not.toBe("open")
-      })
-    )
-
-    it.effect(
-      "is refused the same way while the model's view still walks a take-back D1 has not written, and nothing is sent",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | AlreadyImported
-        | DraftBusy
-        | ImportNotFound
-        | DraftMoved
-        | ImportView
-        | Cause.NoSuchElementError
-        | StorageUnavailable,
-        Effect.Services<typeof importsEndpoints> | ModelAllowance
-      > {
-        const imports = yield* importsEndpoints
-        const view = yield* stage(tableOf({ fileName: "cut-off.csv", lines: fiveLines })).pipe(as(marcus))
-        const params = { id: view.id }
-        const imported = yield* imports
-          .commit({
-            params,
-            payload: ConfirmRequest.make(confirmPress())
-          })
-          .pipe(as(marcus))
-        const reopens = yield* Ref.make(0)
-        const behind = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, viewBehind(reopens)))
-        const refused = yield* Effect.flip(behind.reopen({ params }).pipe(as(marcus)))
-        assertTrue(DraftBusy.is(refused))
-        expect(refused.reason).toBe("This import is still being taken back. Reopen it once that finishes.")
-        const sent = yield* Ref.get(reopens)
-        expect(sent).toBe(0)
-        const after = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-        expect([after.status, after.revision]).toEqual([imported.status, imported.revision])
       })
     )
 
@@ -221,7 +126,9 @@ describe("Reopen while the import is still being taken back", () => {
         expect(created).toEqual(["AAA-0001", "AAA-0002", "AAA-0003"])
         const storedBefore = yield* storedOfActor().pipe(as(marcus))
         expect(A.filter(storedBefore, (item) => A.contains(created, item.sku))).toHaveLength(3)
-        const writing = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, stillWriting))
+        const writing = yield* endpointsWith({
+          heldConfirm: () => Effect.succeed(ConfirmHeld.cases.Writing.make({}))
+        })
         const read = yield* writing.get({ query: { row: [] }, params }).pipe(as(marcus))
         expect([read.status, O.isNone(read.result)]).toEqual(["Imported", true])
         const refused = yield* Effect.flip(writing.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus)))

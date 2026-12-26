@@ -19,8 +19,8 @@ import { planOf, plansOf } from "./support/plan.ts"
 // A page of items in its default order is read off `item_org_sku` in both directions, with no sort; removing an
 // import finds its changes by `importChange_import`; and the item index changes no other plan, since without
 // statistics SQLite may pick any index that starts with organizationId for a scan it does not suit. The two lists of
-// confirmed imports are asked about as the app sends them: an import's rows in the model's tables are found by the
-// import, never by reading every row the organization has there.
+// confirmed imports are asked about as the app sends them: the changed values are found by the import, and the past
+// list reads the organization's confirms, one row each, and finds everything else by the import.
 
 const columns = "id, sku, name, category, uom, unitCost, quantityOnHand, createdAt, createdBy, revision"
 
@@ -118,11 +118,13 @@ layer(listed, { timeout: "60 seconds" })("the planner on the migrations", (it) =
         expect(plan).toContain("importChangeRow USING INDEX importChangeRow_import (organizationId=? AND importId=?)")
       }
 
-      // The list and its count.
+      // The list and its count: the organization's confirms, and for each its import and that import's last confirm.
       const past = yield* plansOf(lists.past(PastImportListQuery.make({ organizationId, limit: O.some(50) })))
       expect(past).toHaveLength(2)
       for (const plan of past) {
-        expect(plan).toContain("importBatchRow USING INDEX importBatchRow_import (organizationId=? AND importId=?)")
+        expect(plan).toContain("laterPress USING INDEX importBatchRow_import (organizationId=? AND importId=?)")
+        expect(plan).toContain("importDraft USING INDEX sqlite_autoindex_importDraft_1 (organizationId=? AND id=?)")
+        expect(plan).not.toContain("SCAN")
         expect(plan).not.toContain("importChangeRow")
       }
     })
