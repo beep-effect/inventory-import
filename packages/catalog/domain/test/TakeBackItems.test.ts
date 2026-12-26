@@ -509,12 +509,13 @@ const secondTakeBack = Effect.fnUntraced(function* (input: {
     ),
     Story.provide(CurrentActor, owner),
     Story.when(TakeBackImport.Command.make({ importId, seen: 4, kept: 0, keptReplaced: 0 })),
-    // The press counts the kept bolt as still in force; the walk's record says what was done.
     Story.then(
       life,
-      ImportTakenBack.Event.make(Struct.assign(walk, { by, change: 5, since: 2, removed: 2 })),
+      ImportTakenBack.Event.make(Struct.assign(walk, { by, change: 5, since: 2 })),
       ItemsTakenBack.Event.make(Struct.assign(walk, { by, takeBack: 5, keptRows: [] }))
     ),
+    // The bolt the first take-back kept is still stored, so it is still counted.
+    Story.state(life, { status: "TakenBack", inForce: 1, removed: 1, kept: 0 }),
     Story.then(crateLife, ItemRemoved.Event.make({ importId })),
     Story.then(boltLife, ...(input.replaces ? [restoredOf(importId)] : [])),
     Story.state(boltLife, { status: "Stored", version: boltVersion }),

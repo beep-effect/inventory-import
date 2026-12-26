@@ -62,7 +62,8 @@ export class Event extends Domain.Event(
  * **Details**
  *
  * Taken back from its result, an import says so: it becomes `TakenBack` with what was removed and kept. Taken back
- * while it is open again, it stays open.
+ * while it is open again, it stays open. Either way, what it kept stays in force, and so does what an earlier
+ * take-back kept: `kept` counts only this take-back's own.
  *
  * **Example** (Take back a confirmed import)
  *
@@ -105,7 +106,7 @@ export const evolve = evolveBy((s: ImportState.State, e: Event): ImportState.Sta
           tookBackAt: e.change,
           pendingCreates: 0,
           pendingUpdates: 0,
-          inForce: e.kept,
+          inForce: s.keptEarlier + e.kept,
           replaced: 0,
           standing: 0
         })
@@ -124,7 +125,8 @@ export const evolve = evolveBy((s: ImportState.State, e: Event): ImportState.Sta
           writtenAt: 0,
           tookBackAt: e.change,
           walkedAt: s.walkedAt,
-          inForce: e.kept,
+          inForce: s.keptEarlier + e.kept,
+          keptEarlier: s.keptEarlier,
           replaced: 0,
           standing: 0,
           lastGroup: s.lastGroup,

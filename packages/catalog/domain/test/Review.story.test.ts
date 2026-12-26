@@ -932,6 +932,86 @@ it.effect("an import with items in force is not removed: a take-back that keeps 
   )
 )
 
+// Two rounds: the first take-back kept one of its 155 items, and the second confirm created ten more. No later walk
+// reaches the kept item, and it is still stored.
+const keptOneThenConfirmedAgain = [
+  staged,
+  confirmed(1),
+  written({ change: 1, created: 155, updated: 0 }),
+  ImportTakenBack.Event.make({ change: 2, removed: 154, kept: 1, restored: 0, keptReplaced: 0, by: "ana" }),
+  ItemsTakenBack.Event.make({ ...walk({ takeBack: 2, removed: 154 }), kept: 1, by: "ana" }),
+  ImportReopened.Event.make({ change: 3, by: "ana" }),
+  confirmedAs(4, { created: 10, already: 145, notImported: 45 }),
+  written({ change: 4, created: 10, updated: 0 })
+]
+
+it.effect("an item an earlier take-back kept stays in force after a second one, and the import is not removed", () =>
+  story(
+    Story.given(life, ...keptOneThenConfirmedAgain),
+    Story.provide(CurrentActor, ana),
+    Story.when(TakeBackImport.Command.make({ importId: id, seen: 4, kept: 0, keptReplaced: 0 })),
+    Story.then(
+      life,
+      ImportTakenBack.Event.make({
+        change: 5,
+        removed: 10,
+        kept: 0,
+        restored: 0,
+        keptReplaced: 0,
+        by: "ana",
+        since: 2
+      }),
+      walkedNothing(5)
+    ),
+    Story.state(life, { status: "TakenBack", inForce: 1, kept: 0, walkedAt: 5 }),
+    Story.when(ReopenImport.Command.make({ importId: id, seen: 5 })),
+    Story.then(life, ImportReopened.Event.make({ change: 6, by: "ana" })),
+    Story.when(RemoveImport.Command.make({ importId: id, seen: 6 })),
+    Story.rejected(HasItemsInForce.make({}))
+  )
+)
+
+it.effect("a take-back cannot keep an item that an earlier take-back already kept", () =>
+  story(
+    Story.given(life, ...keptOneThenConfirmedAgain),
+    Story.provide(CurrentActor, ana),
+    // Of the eleven in force, only the second round's ten are this take-back's to keep.
+    Story.when(TakeBackImport.Command.make({ importId: id, seen: 4, kept: 11, keptReplaced: 0 })),
+    Story.rejected(MoreKeptThanInForce.make({}))
+  )
+)
+
+it.effect("an item an earlier take-back kept stays in force through two more confirms taken back while open", () =>
+  story(
+    Story.given(
+      life,
+      ...keptOneThenConfirmedAgain,
+      ImportReopened.Event.make({ change: 5, by: "ana" }),
+      confirmedAs(6, { created: 5, already: 155, notImported: 40 }),
+      written({ change: 6, created: 5, updated: 0 }),
+      ImportReopened.Event.make({ change: 7, by: "ana" })
+    ),
+    Story.provide(CurrentActor, ana),
+    Story.when(TakeBackImport.Command.make({ importId: id, seen: 7, kept: 0, keptReplaced: 0 })),
+    Story.then(
+      life,
+      ImportTakenBack.Event.make({
+        change: 8,
+        removed: 15,
+        kept: 0,
+        restored: 0,
+        keptReplaced: 0,
+        by: "ana",
+        since: 2
+      }),
+      walkedNothing(8)
+    ),
+    Story.state(life, { status: "Open", inForce: 1, walkedAt: 8 }),
+    Story.when(RemoveImport.Command.make({ importId: id, seen: 8 })),
+    Story.rejected(HasItemsInForce.make({}))
+  )
+)
+
 // ---- the confirm
 /** Ana's confirm press as the import's history keeps it, before its line. */
 const anaPressed = ConfirmPressed.make({
