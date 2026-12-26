@@ -27,20 +27,12 @@ import * as Str from "effect/String"
 import type { ListedOwner } from "@beep/agent-record-model/Owner"
 import { ClientName, Owner, OwnerList } from "@beep/agent-record-model/Owner"
 import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import type { Beginning } from "./ClaudeLine.schema.ts"
 import { SignLine } from "./ClaudeLine.schema.ts"
 import { makeWrittenPaths } from "./WrittenPaths.rules.ts"
 import { $I } from "./internal/identity.ts"
-
-/** The ways in which a new session holds what the other one said. Every other way starts a thread of its own. */
-// literal-case: Claude Code writes these words for how a session was made from another.
-const SameThread = LiteralKit(["fork", "branch", "compact", "resume"])
-
-/** How the harness links the empty session that a person cleared the screen for. It holds nothing of the other one. */
-const cleared = "clear"
 
 /** Each text once. A session opens thousands of files, too many to compare each with every other. */
 const distinct = (texts: ReadonlyArray<string>): ReadonlyArray<string> => A.fromIterable(HashSet.fromIterable(texts))
@@ -250,12 +242,8 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
     const paths = distinct(A.flatMap(given, (one) => one.paths))
     const typed = isMain ? A.flatMap(read, typedIn) : []
     const servers = A.dedupe(A.flatMap(read, SignLine.servers))
-    const links = A.filter(
-      A.flatMap(read, ({ sessions }) => sessions),
-      ({ via }) => via !== cleared
-    )
-    const same = A.filter(links, ({ via }) => SameThread.is(via))
-    const started = A.filter(links, ({ via }) => !SameThread.is(via))
+    const same = A.flatMap(read, SignLine.sameThread)
+    const started = A.flatMap(read, SignLine.starters)
     return Shown.make({
       ran: A.map(R.toEntries(A.groupBy(folders, (folder) => folder)), ([folder, ran]) => ({
         folder,

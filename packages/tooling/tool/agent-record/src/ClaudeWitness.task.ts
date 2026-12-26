@@ -116,6 +116,10 @@ type Held =
  */
 export interface ReadLine {
   readonly segment: Segment
+  /** Where the line stands in its opened segment, unless no line of the segment could be read. */
+  readonly bytes: O.Option<{ readonly from: number; readonly length: number }>
+  /** The line as plain data, where it is JSON. */
+  readonly record: O.Option<unknown>
   readonly name: O.Option<LineName>
   readonly held: Held
 }
@@ -123,6 +127,8 @@ export interface ReadLine {
 const readPart = ({ segment, bytes }: TranscriptPart): ReadonlyArray<ReadLine> => {
   const unread = (reason: string): ReadLine => ({
     segment,
+    bytes: O.none(),
+    record: O.none(),
     name: O.none(),
     held: {
       row: WitnessUnread.make({
@@ -152,15 +158,16 @@ const readPart = ({ segment, bytes }: TranscriptPart): ReadonlyArray<ReadLine> =
     const raw = Result.try(() => decoder.decode(buffer.subarray(start, end)))
     if (Result.isFailure(raw)) return unread(`line ${lineNumber}: invalid UTF-8`)
     const record = UnknownValue.FromJson.decodeUnknownOption(raw.success)
-    const named = { segment, name: O.flatMap(record, readName) }
+    const bytes = O.some({ from: start, length: end - start })
+    const named = { segment, bytes, record, name: O.flatMap(record, readName) }
     const line = O.flatMap(record, readTranscriptLine)
     if (O.isSome(line)) return { ...named, held: { line: line.value } }
     return record.pipe(
       O.flatMap(readProgress),
       O.match({
         onNone: () => ({
-          ...unread(`line ${lineNumber}: invalid or unsupported Claude Code record`),
-          name: named.name
+          ...named,
+          held: unread(`line ${lineNumber}: invalid or unsupported Claude Code record`).held
         }),
         onSome: (progress) => ({ ...named, held: progress.data.cached === true ? { nothing: true } : { progress } })
       })

@@ -196,6 +196,13 @@ const isOfT3 = (entrypoint: string): boolean => entrypoint === "t3-code" || entr
 /** How the harness's own request records begin. They repeat what other lines hold, and most of a file is them. */
 const requests = [`{"type":"api-request`, `{"type":"data-flow`, `{"type":"call-started"`]
 
+/** The ways in which a new session holds what the other one said. Every other way starts a thread of its own. */
+// literal-case: Claude Code writes these words for how a session was made from another.
+const SameThread = LiteralKit(["fork", "branch", "compact", "resume"])
+
+/** How the harness links the empty session that a person cleared the screen for. It holds nothing of the other one. */
+const cleared = "clear"
+
 /** The kinds of line that hold what was said, and how the harness writes them. */
 const Spoken = LineKind.pick(["user", "assistant", "system"])
 const spoken = A.map(Spoken.literals, (kind) => `"type":"${kind}"`)
@@ -361,6 +368,24 @@ export class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol
       O.flatMap(({ server }) => server),
       O.toArray
     )
+  ]
+
+  /** The links to the sessions whose words this one holds, as a copy or as what came before. */
+  static readonly sameThread = ({ sessions }: SignLine): SignLine["sessions"] =>
+    A.filter(sessions, ({ via }) => SameThread.is(via))
+
+  /** The links to the sessions that started this one, each with a thread of its own. */
+  static readonly starters = ({ sessions }: SignLine): SignLine["sessions"] =>
+    A.filter(sessions, ({ via }) => via !== cleared && !SameThread.is(via))
+
+  /** Every session that the line says is in one thread with this one. */
+  static readonly joins = (self: SignLine): ReadonlyArray<string> => [
+    ...A.filterMap(
+      SignLine.sameThread(self),
+      Filter.fromPredicateOption(({ id }) => id)
+    ),
+    ...O.toArray(self.continuedInSessionId),
+    ...SignLine.copyOf(self)
   ]
 
   /** The sessions that it says it was written in, its own among them. */
