@@ -344,6 +344,9 @@ that rebuilds before any that captures. From then on:
   as it was at the first sending after this update, because nothing tells whether it was begun. If such a run holds a
   listed session, `agents send` warns how many of its segments went with it. Erase that session again then. The
   next sending clears that run's copy.
+- A queued run can hold pieces of a file that could not be read to its end, with no manifest that names them. A capture
+  does not leave such a run any more. `agents send` passes over an older one with a warning, and sends the runs after
+  it. The older run stays on the machine, also when it holds words of a session erased since.
 - A rebuild from the Worker leaves out what is still stored of the session from the sender its entry names, and says so.
   Erase it again to remove that. `agents rebuild --data` does not use the list, and reads the session from `sent/`
   until the next `agents send` has cleared it.

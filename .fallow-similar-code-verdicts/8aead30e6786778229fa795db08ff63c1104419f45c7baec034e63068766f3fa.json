@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8aead30e6786778229fa795db08ff63c1104419f45c7baec034e63068766f3fa",
+  "review_key": "similar-code:review:v1:c56ecfa65986c1acae54678d75b6efe3a95ea2d567b68e1115af86eb7c2a6963",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both match a tagged union to the line a command prints, but the unions differ: one says what became of the sweep sent to the role's holder, the other what became of one message about a pull request's red jobs. They share no case with the same fields and no sentence."
+}

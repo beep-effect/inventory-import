@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:daf060a68b211d6e187a6f20a58b09a8071bc5ede831fbb80f7ef355efc3b5ee",
+  "review_key": "similar-code:review:v1:2234ef87e639b3913e7c841210d5a5bddeea806d3246e7bd81565f198ab6d518",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both make a schema of a GraphQL answer around a node's schema, at different depths. `openPullsAnswer` is the whole envelope from `data` to the open pull requests, with no count; `connection` is one inner page with its total count, used for several lists inside a pull request."
+}

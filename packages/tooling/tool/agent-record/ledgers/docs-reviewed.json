@@ -1,5 +1,5 @@
 {
-  "base": "20521354141a9e7d6fe14bc4bd13d3a1defd200b",
+  "base": "736d4c49e4230a3483d2da85a0abcdb3ee9a5156",
   "exports": {
     "NamespaceDeclaration:Type:@beep/agent-record/AgentRecordTool.CaptureInvariant.Encoded": "45487113760e0b140078bd88d57258d2905e819abc9b091c8407253646e4c461:beaac02d029d26d83c727a5fe732086f9b078b092d17868f4f84c278029fb940",
     "NamespaceDeclaration:Type:@beep/agent-record/AgentRecordTool.CaptureStopped.Encoded": "49035beea7cb6a6d43a76a081176769d80dee1da1dbbaaa66d28a1f6c3d8d9b2:7affad51c7fd64e20c4f3c99ee563c0cddb7c5859c38577e8a56ca1aa7a4c5e8",
@@ -355,6 +355,8 @@
     "RootDeclaration:Value:@beep/agent-record/SharedRebuild.task.unheldStore": "166cb93124cfdb61f42dd0e5dc07cec168884dde08f71aa8c563abf7e3c371fe:da50619b68916aa0d55650299044e818718458dd6cecb3afc62495b72e43b9c9",
     "RootDeclaration:Value:@beep/agent-record/StartErase.task.eraseState": "870fa9ffdbc2d6182cdb21527dcbe4e1d2fc3dad8a2f62377232cd9a87308efe:9c2a8e099ad82af2a12bb09ddb1b31728dde4eda542c3c49590eeab01c10cecf",
     "RootDeclaration:Value:@beep/agent-record/StartErase.task.startNext": "149162ea75a6d5d33cf5d35630adea73ed13358d4bccacde2e32f27a80b65239:22c39e270941bc2da77c490d5d872d7f7ddca0eec18f0a40e2375f5932a78d60",
+    "RootDeclaration:Value:@beep/agent-record/StillKept.rules.saysSomeKept": "8177286492accf9c5796bf01f9ce1c68424eb6d43cd53c01929fb43666a1883f:98dd35e30ec96a2d9d48150238021449693479fa034817b9642850755be1b166",
+    "RootDeclaration:Value:@beep/agent-record/StillKept.rules.stillKept": "dbbe4b412394a05c1f1d97784e6a53958191ccd527ca65d8f48bf1aeba3a8b3c:e2544ea137340cdeb99eb89d8f3d646b03529c3af255e7780257cd6f34093ee7",
     "RootDeclaration:Value:@beep/agent-record/T3Capture.schema.T3Page": "bc5977450ec72511f6a079944ed96e6323d8b530081849c95b6aa46ac873748b:9bc244bbec0db6a54902c0c3ab1a336b75a95a7d56c0c1283d125892e47d523a",
     "RootDeclaration:Value:@beep/agent-record/T3Capture.schema.T3Thread": "d9725f5c06939c2cb355a1626089d503fd3dc796c70143239a248fdc19855efd:5193cbe0dfbf65441cafa09cea3e298b415cb52daeaacf290fe720d25cd585c3",
     "RootDeclaration:Value:@beep/agent-record/T3Capture.schema.T3ThreadId": "dc19d2d9de7744eda9171c45f8bf52f9205a87245eeb4563f9a6403a6636aab8:1283588ffd1267c70820418f0aa03a52fa618c51156f18b56d2a851e568a75e6",
@@ -384,9 +386,11 @@
     "RootDeclaration:Value:@beep/agent-record/Transfer.command.urlOf": "3b7959d3d8fddbcab22efc8dbea33789fc5180d783ab0efdc3af21518e6c5da5:53af71107e11a3f6461c3e7262cf120bacfb3221691a5b5a42705eab052ff27e",
     "RootDeclaration:Value:@beep/agent-record/Transfer.task.enroll": "ac30f4cd43b02a918e0ea2e85433177b5054429779c6901be49584db09b3dbd5:3b690684d4f2ad7e6c6807ab687b59c48c6f1ccf5a176cfc0c9124dd9dc2cd54",
     "RootDeclaration:Value:@beep/agent-record/Transfer.task.remote": "3c1d37b87f6aa29e2691587ab5bd54989548cab6ce3271ef552cf09ec701404b:3e4d851a9ab8b2a930f10afba0cf47ec7bdf8da2733ceb685581e68f85376eb2",
-    "RootDeclaration:Value:@beep/agent-record/Transfer.task.send": "1a88fef508c7f60542975adec41bd4c19cc89e46ed80ec9fc0ada481a6fd0a91:2da212bda2cf2c2949030d049f13195ce1ff79e16daffd2d84fa857b494c17b9",
+    "RootDeclaration:Value:@beep/agent-record/Transfer.task.send": "dd04d7bb9eaec8dbc97dab5ddafeb9b3a5ffbe5259524c7986b0d316300758f5:1570a7f43f6323a1c5730efbe33f9567364e5903e9a7f2aa3657bc9527d90a9c",
     "RootDeclaration:Value:@beep/agent-record/TrimRun.task.clearCopy": "0b84cca4e9857e83b001d6abc757d0fadc069483b31d7077cda8b9a49cf73133:7e52c4f2e8071cf70ad539c9980cdce062338baa1d733b4ae39ee9f283d1abc8",
     "RootDeclaration:Value:@beep/agent-record/TrimRun.task.countRefused": "2d22eb86482f2fe98ba6b31e9d2a71d0aa36cad5f756e89b31faf2720cf643bd:7db5d051f962d1d0a95f63c88d14de17fd00d2daca87f3e68afe24009f383fdb",
+    "RootDeclaration:Value:@beep/agent-record/TrimRun.task.isLeftBehind": "1c298e8d7b72a28856694e9367d314fcb5b5f0c1e244ecced83bb145656da81a:12a85daaa90b6f0d7c441b665e8c7f12e13474d729c57c995230e1a2dab9ae96",
+    "RootDeclaration:Value:@beep/agent-record/TrimRun.task.removeUnnamed": "aebbc93ea3996534c6d039b61a1244a5a17b7b30b2579aabccd047b1e6d9986f:02131936d58993479a69ed295db8748f5ecbf2c5bc70b068af2c02d74e1a65d6",
     "RootDeclaration:Value:@beep/agent-record/TrimRun.task.trimRun": "885fdcabc0547649a85a37dea8bd66c7f0daa06c92b165a2ff95ca8efbde8777:59e6f5dc2bb9ddf7b4873f022c26f4f70bb38717d4cabb5cc3fa2792386d3031",
     "RootDeclaration:Value:@beep/agent-record/View.command.viewCommand": "a3b24e02034c058782a9250c4a790b6a1e9dcfdec5d53f8be222c7532e0d5fb9:3e263d559bc4e145c18ef24ddf5ca5fe0b0e6fdf8ca322c2f9a57a21ec43fd85",
     "RootDeclaration:Value:@beep/agent-record/Viewer.schema.ViewerSpan": "1f4599573c26a1e4a774600b5df8378d144ebed2171229b95ed540fd6741c5aa:603a166f68739dfca4cbaed769d5244ac8baec4112c3adfd0e71d5ca07a9c032",

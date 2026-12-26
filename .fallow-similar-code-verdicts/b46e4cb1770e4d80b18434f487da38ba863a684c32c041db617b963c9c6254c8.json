@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b46e4cb1770e4d80b18434f487da38ba863a684c32c041db617b963c9c6254c8",
+  "review_key": "similar-code:review:v1:f2b5cb7dd656fb0fbc11b63c67eb6f57a7a136f5bbd78039b594e0eed21cbd5e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both test a file's path and text with patterns, for opposite questions. One asks whether a file can change what a name means in files that never import it; the other whether an edit hook must leave a file alone because it is generated, vendored or no schema file. They share only the pattern of a declaration file."
+}

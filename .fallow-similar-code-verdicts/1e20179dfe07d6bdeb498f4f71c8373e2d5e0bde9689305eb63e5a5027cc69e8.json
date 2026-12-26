@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e20179dfe07d6bdeb498f4f71c8373e2d5e0bde9689305eb63e5a5027cc69e8",
+  "review_key": "similar-code:review:v1:453a7105ca8d6328fcb6d369bef2dbf9506157dabc2173bde282dfc896f2f43a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "filesOf names the source files a run read, once for each stored segment, so a file kept in two parts is seen twice. namedBy names the stored segment files the manifest lists, each once, to compare with what lies in the segments folder. Both already read the manifest through manifestOf; what is left is a different field, a different name and a dedupe that filesOf must not do."
+}

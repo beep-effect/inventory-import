@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:94dba28e314ccd22e537ef17c6c8363746ceee56271cca9040963904d9a3f00b",
+  "review_key": "similar-code:review:v1:0b9756e0f5e06697fd753def9d574288102528cb683f9a202892f0c262b7cbf8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both build a session for a test, of two schemas: `SessionFacts`, what a session knows of itself, and `Session`, a line of a pull request's footer. The first gives its thread a title, the second gives none."
+}

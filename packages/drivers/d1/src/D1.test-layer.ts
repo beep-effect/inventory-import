@@ -1,5 +1,5 @@
 /**
- * A fresh D1 database for tests: local workerd through wrangler's platform proxy, in memory, nothing persisted, with
+ * A fresh D1 database for tests: local workerd through Miniflare, in memory, nothing persisted, with
  * every migration applied in name order and then the seeds. Only tests import this subpath; the Worker never does.
  *
  * @packageDocumentation
@@ -24,12 +24,13 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as Statement from "effect/sql/Statement"
 
 import type { D1Database } from "@cloudflare/workers-types"
-import { getPlatformProxy, unstable_splitSqlQuery } from "wrangler"
+import { unstable_splitSqlQuery } from "wrangler"
 
 import { D1Error } from "./D1.errors.ts"
 import { D1, D1Binding } from "./D1.service.ts"
@@ -37,6 +38,7 @@ import { Drizzle } from "./Drizzle.service.ts"
 import { IndexPart, StoredTable } from "./StoredTable.schema.ts"
 import { $I } from "./internal/identity.ts"
 import { partOf } from "./internal/indexPart.ts"
+import { openLocalDatabase } from "./internal/localDatabase.ts"
 import { inOrder } from "./internal/shapeOrder.ts"
 import { checksIn, indexPartsIn, sqlText } from "./internal/sqlText.ts"
 
@@ -108,7 +110,7 @@ const migrationFiles = Effect.fnUntraced(function* (
     : A.map(A.filter(names, Str.endsWith(".sql")), (name) => path.join(directory, name))
 })
 
-/** The wrangler configuration the proxy reads: one D1 binding, nothing else. */
+/** The wrangler configuration of the database: one D1 binding, nothing else. */
 const wranglerConfig = new URL("../wrangler.d1-test.jsonc", import.meta.url)
 
 /**
@@ -117,21 +119,18 @@ const wranglerConfig = new URL("../wrangler.d1-test.jsonc", import.meta.url)
  */
 const oneTurn = Effect.suspend(() => Clock.Clock.defaultValue().sleep(Duration.millis(1)))
 
-/** Miniflare's own `keepAliveTimeout` for its sockets to workerd: an idle one is let go after a second. */
-const socketKept = Duration.seconds(1)
+/** How long without a statement makes the next one late. */
+const late = Duration.seconds(1)
 
 /**
  * A statement that comes a second or more after the one before it first lets Node's event loop take one turn.
  *
- * Miniflare sends each statement to workerd over a kept socket and lets an idle one go after `socketKept`, by a timer,
- * before workerd closes it at its own limit. Workerd closes an idle socket after 15 s. A test whose code holds the
- * event loop that long (the review of a file of 50,000 rows, on a loaded runner) keeps the timer from running, so the
- * next statement goes out on a socket workerd has closed: "fetch failed", "SocketError: other side closed". Measured on
- * this database: with the loop held 13, 14 and 14.5 s the next statement was answered; held 15 and 16 s it failed;
- * held 16, 20 and 25 s with one turn first, every statement reconnected. The turn is given only after a second
- * without one, measured on Node's monotonic clock because the timers are real even when the test uses TestClock.
- * Statements in one batch follow each other at once. Better Auth's statements go
- * through the raw binding and are not covered; none of them follows a long hold.
+ * Statements go to workerd over a kept socket, and workerd closes an idle one after 15 s. A test whose code holds the
+ * event loop that long (the review of a file of 50,000 rows, on a loaded runner) keeps Node from seeing it closed, and
+ * a statement sent on it fails: "fetch failed", "SocketError: other side closed". Node's own `fetch` takes a turn
+ * before it uses an idle socket again; this turn does not depend on that. It is given only after a second without a
+ * statement, measured on Node's monotonic clock because the sockets' timers are real even when the test uses
+ * TestClock. Better Auth's statements go through the raw binding and have only the turn `fetch` takes.
  */
 const turnAfterIdle = (): Statement.Transformer => {
   const clock = Clock.Clock.defaultValue()
@@ -141,7 +140,7 @@ const turnAfterIdle = (): Statement.Transformer => {
       const now = clock.monotonicTimeNanosUnsafe()
       const idle = Duration.nanos(now - MutableRef.get(last))
       MutableRef.set(last, now)
-      return Duration.isLessThan(idle, socketKept) ? Effect.succeed(statement) : Effect.as(oneTurn, statement)
+      return Duration.isLessThan(idle, late) ? Effect.succeed(statement) : Effect.as(oneTurn, statement)
     })
 }
 
@@ -401,21 +400,10 @@ export class D1Test {
       Effect.gen(function* () {
         const path = yield* Path.Path
         const configPath = yield* path.fromFileUrl(wranglerConfig).pipe(Effect.mapError(D1Error.atExecution))
-        const proxy = yield* Effect.acquireRelease(
-          Effect.tryPromise({
-            try: () => getPlatformProxy<{ readonly DB: D1Database }>({ configPath, persist: false }),
-            catch: D1Error.atExecution
-          }),
-          (open) =>
-            Effect.tryPromise({
-              try: () => open.dispose(),
-              catch: (cause) => new Cause.UnknownError(cause, "Failed to dispose the D1 test proxy")
-            }).pipe(
-              // A finalizer cannot fail, and the tests it ends have run: a proxy left open is only a process to stop.
-              Effect.ignore({ log: "Warn", message: "The D1 test proxy could not be disposed" })
-            )
+        const { database: db } = yield* Effect.acquireRelease(openLocalDatabase(configPath), ({ dispose }) =>
+          // A finalizer cannot fail, and the tests it ends have run: a database left open is only a process to stop.
+          Effect.ignore(dispose, { log: "Warn", message: "The D1 test database could not be disposed" })
         )
-        const db = proxy.env.DB
         const directory = yield* path.fromFileUrl(options.migrations).pipe(Effect.mapError(D1Error.atExecution))
         const migrations = yield* migrationFiles(directory)
         yield* Effect.forEach([...migrations, ...options.seeds], (file) => runSqlFile({ db, file }), {
@@ -424,7 +412,7 @@ export class D1Test {
         })
         return db
       })
-    ).pipe(Layer.provide([NodeFileSystem.layer, NodePath.layer]))
+    ).pipe(Layer.provide([FetchHttpClient.layer, NodeFileSystem.layer, NodePath.layer]))
     return Drizzle.layer.pipe(
       Layer.provideMerge(
         D1Binding.pipe(

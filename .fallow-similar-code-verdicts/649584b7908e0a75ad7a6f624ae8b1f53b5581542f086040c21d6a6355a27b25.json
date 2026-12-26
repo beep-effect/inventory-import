@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:649584b7908e0a75ad7a6f624ae8b1f53b5581542f086040c21d6a6355a27b25",
+  "review_key": "similar-code:review:v1:30fc7814e709617b73cc91b00166dae2c5af94a198a5d84d7c9f25db84b32037",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both move the test clock 25 ms at a time while an effect runs. `whileTheClockMoves` serves the in-memory twins: it yields between steps and never stops the clock. `whilePressing` reads the test database between steps, so the model's deliveries land, and stops the clock after ten seconds while the reads go on. That stop is why it exists: its test checks what is done with a confirm less than a minute old."
+}

@@ -47,6 +47,8 @@ import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { refusesFile } from "./RefusedSessions.rules.ts"
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 import { packSegment } from "./SegmentBytes.rules.ts"
+import { stillKept } from "./StillKept.rules.ts"
+import { removeUnnamed } from "./TrimRun.task.ts"
 import { $I } from "./internal/identity.ts"
 
 const $Natural = S.Natural
@@ -318,8 +320,8 @@ export const capture = Effect.fn("capture")(function* (input: {
       onNonEmpty: (failures) =>
         Unparsed.make({
           reason:
-            `${failures.length} file${failures.length === 1 ? "" : "s"} could not be read, the first: ${failures[0].message}; ` +
-            `${segments.length} segment${segments.length === 1 ? " was" : "s were"} still kept`
+            `${failures.length} file${failures.length === 1 ? "" : "s"} could not be read, the first: ${failures[0].message}` +
+            stillKept(segments.length)
         })
     })
     return {
@@ -361,6 +363,10 @@ export const capture = Effect.fn("capture")(function* (input: {
     )
   )
   yield* fs.writeFileString(receiptsFile, receiptsText).pipe(Effect.mapError(OutboxUnwritable.fromError(receiptsFile)))
+  // A file that failed after its first piece is captured again from where it stood, so that piece goes.
+  yield* removeUnnamed({ dir: staging, kept: segments }).pipe(
+    Effect.mapError(OutboxUnwritable.fromError(segmentsFolder))
+  )
   if (A.isReadonlyArrayNonEmpty(segments)) {
     const manifest = Manifest.make({
       writer,

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f4c4bbd8ce5bf628a3edc72ee2c68898e645d4d22baadd9a5c6e0cbb6f489204",
+  "review_key": "similar-code:review:v1:c3012113cea2acbec08692dee89249204ad4f9510d53b8141e8a5c11a3547e0f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both say a session in one line from a title, a thread, the harness's own id and the model. The route's line is for finding the session to write to: it also names the part, the machine and a helper, and says in words what a missing thread means. The role's line leaves out an id that is missing. Joining them would put a switch at each part."
+}

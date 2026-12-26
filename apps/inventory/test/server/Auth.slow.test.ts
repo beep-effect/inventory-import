@@ -103,7 +103,7 @@ const head = (fileName: string) => ({
 })
 const begin = (fileName: string) => ({ key: `key-${fileName}`, head: head(fileName), rowCount: 1, chunkCount: 1 })
 
-// Starting workerd through the platform proxy took 8.8 to 10.2 s on a busy machine: past Vitest's 10 s hook default.
+// Starting workerd took 8.8 to 10.2 s on a busy machine: past Vitest's 10 s hook default.
 layer(signInApp({ ...signInStart }), { timeout: "60 seconds" })("sign-in with Better Auth", (it) => {
   it.effect(
     "claims a case-insensitive username on the same account and refuses another member the same name",

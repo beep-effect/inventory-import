@@ -155,6 +155,8 @@ export const promiseEntryPoints: R.ReadonlyRecord<string, string> = {
   "packages/drivers/better-auth/src/BetterAuth.hook.ts": "Better Auth's hooks, which it calls and awaits",
   "packages/drivers/m365/src/internal/msalCachePlugin.ts":
     "MSAL's token-cache plugin hooks, which MSAL calls and awaits",
+  "packages/drivers/d1/src/internal/localDatabase.ts":
+    "the test database's binding, whose methods the D1 clients call and await",
   "packages/drivers/better-auth/test/support/Fetch.fixture.ts":
     "the test's fetch stand-in, which Better Auth's client calls and awaits"
 }
