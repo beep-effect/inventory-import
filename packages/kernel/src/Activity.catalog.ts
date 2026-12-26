@@ -445,7 +445,7 @@ export const actions = {
     ItemEdited: "Edited an item",
     Imported: "Imported items",
     TookBack: "Took back an import",
-    FinishedTakeBack: "Finished a take-back that was interrupted",
+    FinishedTakeBack: "Finished a take-back late",
     FinishedImport: "Finished an import late"
   },
   es: {

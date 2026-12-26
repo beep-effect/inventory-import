@@ -195,7 +195,7 @@ describe("the Result step's sentences", () => {
         running: beingTakenBack(view),
         title: resultTitle(view),
         line: headerLineSentence({ view, result }),
-        late: O.isSome(finishedLateSentence(view)),
+        late: finishedLateSentence(view),
         toast: tookBackSentence(view),
         after: filterAfterTakeBack(view),
         opens: filterOf({ view, result: resultOf(["Created"]), chosen: O.none() })
@@ -206,7 +206,7 @@ describe("the Result step's sentences", () => {
       running: true,
       title: "Taking back items.csv",
       line: running,
-      late: false,
+      late: O.none(),
       toast: running,
       after: O.none(),
       opens: "All"
@@ -216,7 +216,7 @@ describe("the Result step's sentences", () => {
       running: false,
       title: "Took back items.csv",
       line: expect.stringContaining("removed 2 items"),
-      late: true,
+      late: O.some("The take-back of items.csv took longer than usual and has now finished: removed 2 items."),
       toast: "Took back 2 items from items.csv",
       after: O.some("TakenBack"),
       opens: "TakenBack"

@@ -21,8 +21,8 @@ import { catalogApi } from "../Catalog.runtime.ts"
 import type { OpenWorkbook } from "./values/OpenWorkbook.value.ts"
 
 /**
- * Take-back requests still writing this import in this tab. A GET can finish a cut-off write on the server,
- * so a status update or focus refresh must wait until the original request has finished.
+ * Take-back requests still out for this import in this tab. The items leave one by one while a request is out, so a
+ * status update or focus refresh waits until it has finished and reads the import with its numbers.
  *
  * @category constructors
  */
