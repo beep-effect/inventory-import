@@ -388,7 +388,8 @@ it.effect("a second take-back corrects only Bo's new plan after Ana's was alread
     ...correction,
     ...correctionNotice,
     ...confirmAgain({ member: taker, seen: 2, sequence: 3 }),
-    ...reverseAll({ seen: 4, since: 2, removed: 2, restored: 0 }),
+    // Two are in force, and the one the first take-back kept is not reached again.
+    ...reverseAll({ seen: 4, since: 2, removed: 1, restored: 0 }),
     Story.call(ImportMailer.send, {
       organizationId,
       organizationName,
@@ -396,7 +397,7 @@ it.effect("a second take-back corrects only Bo's new plan after Ana's was alread
       key: `ImportNoticeRecipient/${importId}/4/bo`,
       notice: ImportNotice.cases.ImportTakenBack.make({
         confirmedAt: pressedAgainAt,
-        removed: 2,
+        removed: 1,
         restored: 0,
         kept: 0,
         keptReplaced: 0

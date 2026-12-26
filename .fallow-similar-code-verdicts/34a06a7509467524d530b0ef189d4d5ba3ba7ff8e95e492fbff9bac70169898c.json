@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:34a06a7509467524d530b0ef189d4d5ba3ba7ff8e95e492fbff9bac70169898c",
+  "review_key": "similar-code:review:v1:81411a4fe6edb7be31e613208a9f2ef182849625fa0da352bb0380609931dab0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AWalkIsRecordedOnceForTheLastTakeBack requires each ItemsTakenBack event to name the last take-back, not yet walked; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced, keptEarlier+kept to be what stays in force, and keptEarlier+removed+kept to equal what was in force. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

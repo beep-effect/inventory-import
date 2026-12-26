@@ -108,6 +108,8 @@ export const evolve = ImportState.whileOpen((s, e: Event): ImportState.State =>
     tookBackAt: s.tookBackAt,
     walkedAt: s.walkedAt,
     inForce: s.inForce + e.created,
+    // With no confirm standing, all that is in force was kept by a take-back.
+    keptEarlier: s.standing === 0 ? s.inForce : s.keptEarlier,
     replaced: s.replaced + e.updated,
     standing: s.standing + 1,
     lastGroup: s.lastGroup,

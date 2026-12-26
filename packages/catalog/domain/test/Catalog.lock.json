@@ -16,7 +16,7 @@
       },
       "Import.WhatIsInForceThenIsWhatWasKept": {
         "kind": "invariant",
-        "source": "(s: State): boolean => !State.guards.TakenBack(s) || s.inForce === s.kept"
+        "source": "(s: State): boolean =>\n  !State.guards.TakenBack(s) || s.inForce === s.keptEarlier + s.kept"
       },
       "Import.NothingIsWrittenBeforeConfirm": {
         "kind": "transition",
@@ -48,7 +48,7 @@
       },
       "Import.ATakeBackIsOfEverythingInForce": {
         "kind": "transition",
-        "source": "({ before, after, command, events }) =>\n        !ImportCommand.guards.TakeBackImport(command) ||\n        ImportState.guards.Unstaged(before) ||\n        ImportState.guards.Removed(before) ||\n        ImportState.guards.Unstaged(after) ||\n        ImportState.guards.Removed(after) ||\n        (after.standing === 0 &&\n          after.replaced === 0 &&\n          after.inForce === command.kept &&\n          A.every(events, (e) => !ImportEvent.guards.ImportTakenBack(e) || e.removed + e.kept === before.inForce))"
+        "source": "({ before, after, command, events }) =>\n  !ImportCommand.guards.TakeBackImport(command)\n  || ImportState.guards.Unstaged(before)\n  || ImportState.guards.Removed(before)\n  || ImportState.guards.Unstaged(after)\n  || ImportState.guards.Removed(after)\n  || (after.standing === 0\n    && after.replaced === 0\n    && after.inForce === before.keptEarlier + command.kept\n    && A.every(\n      events,\n      (e) => !ImportEvent.guards.ImportTakenBack(e) || before.keptEarlier + e.removed + e.kept === before.inForce\n    ))"
       },
       "Import.AndOfEverythingReplaced": {
         "kind": "transition",

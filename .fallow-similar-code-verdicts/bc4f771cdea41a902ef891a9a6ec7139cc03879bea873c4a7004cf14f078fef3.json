@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bc4f771cdea41a902ef891a9a6ec7139cc03879bea873c4a7004cf14f078fef3",
+  "review_key": "similar-code:review:v1:8cbc3c9b1f23a2559f4d2eae685bf94b14d107dbbee45895685801620c927d45",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced, keptEarlier+kept to be what stays in force, and keptEarlier+removed+kept to equal what was in force. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

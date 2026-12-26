@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f29dd8f3e611764e4ab9ea9f73f04fc569ac4b18fc46ae437d655c4e2fc19497",
+  "review_key": "similar-code:review:v1:878bf49c0aa3ba515b4d43ca646da1d65e39bec4e2c2043ee032c22bad4041eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyOnePassRunsAtATime requires RecordSuggestion to start a pass only when none runs; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced, keptEarlier+kept to be what stays in force, and keptEarlier+removed+kept to equal what was in force. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}
