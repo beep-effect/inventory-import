@@ -13,11 +13,13 @@ import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { Owner } from "@beep/agent-record-model/Owner"
 import type { OwnerSigns } from "@beep/agent-record-model/Placement"
 import { Doubt } from "@beep/agent-record-model/Placement"
 
+import type { HeldVerdicts } from "./HeldVerdicts.rules.ts"
 import { LearntSession, LearntStarter } from "./Learnt.schema.ts"
 import type { WordsMatch } from "./ThreadLinks.rules.ts"
 import type { PathOwners } from "./ThreadSigns.rules.ts"
@@ -65,6 +67,14 @@ export interface Recall {
   /** The sessions without any file now. */
   readonly gone: ReadonlyArray<LearntSession>
 }
+
+/**
+ * What a session showed once, with the repositories that it opened a file of. A client can be listed for those since.
+ *
+ * @category converting
+ */
+export const shownBefore = ({ shown, openedIn }: LearntSession): Shown =>
+  Shown.make(Struct.assign(shown, { opened: A.dedupe(A.appendAll(shown.opened, openedIn)) }))
 
 /** The doubts that a session's files and its links raise. A look at the list and at the folders raises the others again. */
 const isLasting = (doubt: Doubt): boolean => doubt === Doubt.Enum.HalfMissing || doubt === Doubt.Enum.StarterUnknown
@@ -227,12 +237,17 @@ export const learntNow = (input: {
   readonly startedBy: ReadonlyArray<string>
   readonly match: O.Option<WordsMatch>
   readonly recalled: Recalled
+  /** What today's folders say of a path, and what earlier runs found that is held beside it. */
   readonly look: (at: string) => PathOwners
+  readonly verdicts: HeldVerdicts
 }): LearntSession => {
-  const { now, signs, sameThreadAs, goesOnIn, startedBy, match, recalled } = input
+  const { now, signs, sameThreadAs, goesOnIn, startedBy, match, recalled, verdicts } = input
   const all = Shown.sum(input.shown)
-  const wasPlain = A.flatMap(O.toArray(recalled.learnt), ({ plain }) => plain)
-  const look = knownPlain(wasPlain)(input.look)
+  const known = O.toArray(recalled.learnt)
+  const wasPlain = A.flatMap(known, ({ plain }) => plain)
+  const today = knownPlain(wasPlain)(input.look)
+  const wasJudged = A.flatMap(known, ({ judged }) => judged)
+  const look = verdicts.hold(wasJudged)(today)
   const isNobodys = (at: string): boolean => {
     const { owners, unread, repositories } = look(at)
     return A.isReadonlyArrayEmpty([...owners, ...unread, ...repositories])
@@ -243,8 +258,9 @@ export const learntNow = (input: {
   }
   const ran = A.map(all.ran, ({ folder }) => folder)
   const opened = A.filter(all.opened, (at) => !A.contains(ran, at))
-  // A folder that it ran in was one, so where nothing stands now something is not known.
-  const isStanding = (at: string): boolean => look(at).isPlain && (O.isNone(look(at).gone) || A.contains(opened, at))
+  // Where nothing stands now, something that nobody saw can have stood, although the folder around it stands.
+  const isStanding = (at: string): boolean => look(at).isPlain && O.isNone(look(at).gone)
+  const lost = recalled.isWhole ? [] : A.map(known, shownBefore)
   const one = LearntSession.make({
     session: now.session,
     repository: O.flatMap(recalled.learnt, ({ repository }) => repository),
@@ -268,6 +284,7 @@ export const learntNow = (input: {
     }),
     openedIn: A.dedupe(A.flatMap(all.opened, (at) => look(at).repositories)),
     plain: A.filter(A.dedupe([...wasPlain, ...A.filter([...ran, ...opened], isStanding)]), isNobodys),
+    judged: verdicts.after({ before: wasJudged, shown: Shown.sum([all, ...lost]), today }),
     matched: O.map(match, ({ starter, others }) => LearntStarter.make({ starter, others }))
   })
   return recalled.learnt.pipe(

@@ -361,12 +361,18 @@ export interface PathOwners extends FolderOwners {
   readonly gone: O.Option<GoneFolder>
   /** The repositories with a remote that it stands in, or stood in. */
   readonly repositories: ReadonlyArray<string>
+  /** The other places that it leads to, by the links of today and of earlier runs. */
+  readonly ends: ReadonlyArray<string>
+  /** Every repository that it stands in, or stood in. */
+  readonly within: ReadonlyArray<string>
+  /** Every address that the remotes of those ever had. */
+  readonly remotes: ReadonlyArray<string>
   /** Whether it is nobody's and in no repository, and the folder that tells so stands and can be looked into. */
   readonly isPlain: boolean
 }
 
 /**
- * What can be told of a path that one session used, where it was found to be nobody's while its folder stood.
+ * What can be told of a path that one session used, where it was found to be nobody's while it stood.
  *
  * **Details**
  *
@@ -411,6 +417,57 @@ const ranIn = ({ owners, lines }: { readonly owners: ReadonlyArray<Owner>; reado
   return A.isReadonlyArrayEmpty(owners) ? { ...none, elsewhere: lines } : none
 }
 
+/** The clients among the owners of some paths. */
+const clientsAmong = (found: ReadonlyArray<FolderOwners>): ReadonlyArray<ClientName> =>
+  A.filterMap(
+    A.flatMap(found, ({ owners }) => owners),
+    Filter.fromPredicateOption(clientOf)
+  )
+
+/**
+ * The paths of a session that leave its owner uncertain, each with the doubt.
+ *
+ * **Details**
+ *
+ * A place that could not be read can hide an owner. One that is gone and that nothing is known of can have had one,
+ * unless a person only typed it. A client's path that a person typed was opened by nobody.
+ *
+ * @category getters
+ */
+export const placeDoubts =
+  (look: (at: string) => PathOwners) =>
+  ({
+    ran,
+    opened,
+    named
+  }: Pick<Shown, "ran" | "opened" | "named">): ReadonlyArray<{
+    readonly at: string
+    readonly doubt: Doubt
+  }> => {
+    const doubted =
+      ({ doubt, isDoubted }: { readonly doubt: Doubt; readonly isDoubted: (found: PathOwners) => boolean }) =>
+      (paths: ReadonlyArray<string>) =>
+        A.flatMap(paths, (at) => (isDoubted(look(at)) ? [{ at, doubt }] : []))
+    const folders = A.map(ran, ({ folder }) => folder)
+    const { ClientNamed, PartUnread, FolderGone } = Doubt.Enum
+    const isNamedClients = (found: PathOwners) => A.isReadonlyArrayNonEmpty(clientsAmong([found]))
+    const isUnread = ({ unread }: PathOwners) => A.isReadonlyArrayNonEmpty(unread)
+    return [
+      ...doubted({ doubt: ClientNamed, isDoubted: isNamedClients })(named),
+      ...doubted({ doubt: PartUnread, isDoubted: isUnread })([...folders, ...opened, ...named]),
+      ...doubted({ doubt: FolderGone, isDoubted: ({ gone }) => O.isSome(gone) })(folders),
+      ...doubted({ doubt: FolderGone, isDoubted: isPlaceGone })(opened)
+    ]
+  }
+
+/**
+ * What the lines of a session alone leave uncertain, wherever its paths lead.
+ *
+ * @category getters
+ */
+export const textDoubts = ({ doubts, unread }: Pick<Shown, "doubts" | "unread">): ReadonlyArray<Doubt> =>
+  unread === 0 ? doubts : A.dedupe([...doubts, Doubt.Enum.PartUnread])
+
 /**
  * What a session shows about its owner, once each folder it ran in and each file it was given is looked up.
  *
@@ -428,26 +485,10 @@ export const signsOf =
   (look: (at: string) => PathOwners) =>
   (shown: Shown): OwnerSigns => {
     const ran = A.map(shown.ran, ({ folder, lines }) => ({ ...look(folder), lines }))
-    const opened = A.map(shown.opened, look)
-    const seen: ReadonlyArray<FolderOwners> = [...ran, ...opened]
-    const isGone = A.some(ran, ({ gone }) => O.isSome(gone)) || A.some(opened, isPlaceGone)
-    const typed = A.map(shown.named, look)
-    const isWhole =
-      shown.unread === 0 && A.every(A.appendAll(seen, typed), ({ unread }) => A.isReadonlyArrayEmpty(unread))
-    const clientsAmong = (found: ReadonlyArray<FolderOwners>) =>
-      A.filterMap(
-        A.flatMap(found, ({ owners }) => owners),
-        Filter.fromPredicateOption(clientOf)
-      )
     return OwnerSigns.sum([
       OwnerSigns.make({
-        clients: A.dedupe([...shown.clients, ...clientsAmong(seen)]),
-        doubts: [
-          ...shown.doubts,
-          ...(A.isReadonlyArrayNonEmpty(clientsAmong(typed)) ? [Doubt.Enum.ClientNamed] : []),
-          ...(isWhole ? [] : [Doubt.Enum.PartUnread]),
-          ...(isGone ? [Doubt.Enum.FolderGone] : [])
-        ]
+        clients: A.dedupe([...shown.clients, ...clientsAmong([...ran, ...A.map(shown.opened, look)])]),
+        doubts: A.dedupe([...textDoubts(shown), ...A.map(placeDoubts(look)(shown), ({ doubt }) => doubt)])
       }),
       ...A.map(ran, (one) => OwnerSigns.make({ ran: ranIn(one) }))
     ])

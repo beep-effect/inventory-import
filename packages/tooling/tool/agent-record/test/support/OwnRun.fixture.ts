@@ -88,6 +88,7 @@ export const nextRun = Effect.fnUntraced(function* (input: {
     list: O.getOrElse(O.fromUndefinedOr(input.list), () => ownedBy(input)),
     models: privateModels,
     refused: O.getOrElse(O.fromUndefinedOr(input.refused), () => ({ entries: [] })),
+    stillHeld: Effect.void,
     chosen: [input.projects, ...copies],
     mayLearnAnew
   })

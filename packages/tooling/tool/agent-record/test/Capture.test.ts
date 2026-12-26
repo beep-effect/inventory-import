@@ -38,7 +38,7 @@ import type { Segment } from "@beep/agent-record-model/Evidence"
 import { AppendOnly, Coverage, Cursor, Manifest, Receipt, Rewritten, Source } from "@beep/agent-record-model/Evidence"
 import { Redactor } from "@beep/agent-record-model/Redactor"
 import { Chunk, ReadRequest, SourceReader } from "@beep/agent-record-model/SourceReader"
-import { CaptureInvariant, LedgerUnreadable } from "@beep/agent-record/AgentRecordTool"
+import { CaptureInvariant, LedgerUnreadable, OutboxUnwritable } from "@beep/agent-record/AgentRecordTool"
 import { CaptureSummary, capture } from "@beep/agent-record/Capture"
 import { EnrolledRepository, LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 import { makeRedactor } from "@beep/agent-record/Redaction"
@@ -139,10 +139,16 @@ const run = Effect.fnUntraced(function* (where: {
   readonly data: string
   readonly machineSecrets?: ReadonlyArray<string>
   readonly refused?: Pick<RefusedSessions, "entries">
+  readonly mayKeep?: Effect.Effect<void, OutboxUnwritable>
 }): Effect.fn.Return<CaptureSummary, Fails, Needs> {
-  const { machineSecrets = [], ...at } = where
+  const { machineSecrets = [], mayKeep = Effect.void, ...at } = where
   const own = yield* planned(at)
-  const summary = yield* capture({ enrollment, data: where.data, refused: where.refused ?? { entries: [] } }).pipe(
+  const summary = yield* capture({
+    enrollment,
+    data: where.data,
+    refused: where.refused ?? { entries: [] },
+    mayKeep
+  }).pipe(
     Effect.provideService(SourceReader, own.reader),
     Effect.provideService(Redactor, makeRedactor({ machineSecrets }))
   )
@@ -264,6 +270,35 @@ layer(services)("agents capture", (it) => {
       assertTrue(!(yield* fs.exists(path.join(again.run, "manifest.json"))))
       const receipts = yield* receiptsOf(again)
       assertTrue(A.every(receipts, (receipt) => !Coverage.guards.Covered(receipt.coverage)))
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "leaves the outbox and the ledger as they were when it may not keep what it read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      yield* run(where)
+      const transcript = path.join(where.projects, projectFolder("/work/widgets"), "s1.jsonl")
+      yield* fs.writeFileString(transcript, line({ type: "assistant" }) + modelLine(), { flag: "a" })
+      const kept = Effect.all(
+        [fs.readDirectory(path.join(where.data, "outbox")), fs.readFileString(path.join(where.data, "ledger.json"))],
+        { concurrency: 1 }
+      )
+      const before = yield* kept
+      const mayKeep = Effect.fail(OutboxUnwritable.make({ file: where.data, reason: "Another run began." }))
+      const error = yield* run({ ...where, mayKeep }).pipe(
+        Effect.as(O.none<Fails>()),
+        Effect.catch((failed) => Effect.succeedSome(failed))
+      )
+      const after = yield* kept
+      expect([error, after]).toStrictEqual([
+        O.some(OutboxUnwritable.make({ file: where.data, reason: "Another run began." })),
+        before
+      ])
+      const next = yield* run(where)
+      expect(next.segments).toBe(1)
     }, Effect.scoped)
   )
 

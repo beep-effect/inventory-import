@@ -48,6 +48,7 @@ layer(services)("a plain folder that a run saw standing", (it) => {
     const own = yield* shop.clone({ folder: "own", remote: "own" })
     const plain = `${shop.code}/scratch/notes`
     yield* fs.makeDirectory(plain, { recursive: true })
+    yield* fs.writeFileString(`${plain}/a.md`, "Invented.")
     const one = { ...shop.where, folder: own }
     yield* plant({ ...one, session: "s1", ends: opened({ file: `${plain}/a.md`, session: "s1" }) })
     const first = yield* takes(one)

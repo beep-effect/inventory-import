@@ -21,7 +21,22 @@ import * as R from "effect/Record"
 
 import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 
+import type { PrivatePlace } from "./Learnt.schema.ts"
 import { PrivateSign } from "./Learnt.schema.ts"
+
+/**
+ * What the list of owners says of one path, by numbers alone
+ *
+ * @category models
+ */
+export interface ListedPlace {
+  /** A number made from the path. */
+  readonly mark: number
+  /** A number made from what the list says of it. */
+  readonly listed: number
+  /** How deep the line goes that says it. */
+  readonly depth: number
+}
 
 /**
  * A session of a private model as it stands on this machine now
@@ -34,7 +49,13 @@ export interface PrivateNow {
   readonly size: number
   /** Whether every file of it could be read. */
   readonly isRead: boolean
-  readonly signs: Pick<OwnerSigns, "clients" | "doubts">
+  readonly clients: OwnerSigns["clients"]
+  /** What its lines alone leave uncertain. */
+  readonly doubts: OwnerSigns["doubts"]
+  /** What its paths leave uncertain. */
+  readonly places: ReadonlyArray<PrivatePlace>
+  /** What the list of owners says of each of its paths, and how deep the line goes that says it. */
+  readonly listed: ReadonlyArray<ListedPlace>
 }
 
 /**
@@ -71,9 +92,10 @@ const reachedFrom = (input: {
  *
  * **Details**
  *
- * A client that one of them ever showed stays its client. Its doubts are judged anew where all of it was read, it is no
- * smaller than before, and the list or the code is another. One without any sign, or that is one thread with no ordinary
- * session, says nothing, so it is left out.
+ * A client that one of them ever showed stays its client. What its lines left uncertain is judged anew where all of it was
+ * read, it is no smaller than before, and the list or the code is another. What a path left uncertain stays until the list
+ * says something else of that path, because the folders can have changed on their own. One without any sign, or that is
+ * one thread with no ordinary session, says nothing, so it is left out.
  *
  * @category converting
  */
@@ -102,12 +124,16 @@ export const privateSignsOf = (input: {
       )
     )
   )
-  const today = A.map(now, ({ session, size, isRead, signs }) => {
+  const today = A.map(now, ({ session, size, isRead, listed, ...signs }) => {
     const mark = Hash.string(session)
     const before = HashMap.get(known, mark)
     const isJudgedAnew = isRead && !isSameJudge && !O.exists(before, (one) => size < one.size)
     // A line that was only half written then is whole once the session has grown, and was read again now.
     const isReadSince = isRead && O.exists(before, (one) => size > one.size)
+    // It names no path, so only one that its lines still hold can be found again in the list.
+    const isSettled = (place: PrivatePlace): boolean =>
+      isRead &&
+      A.some(listed, (one) => one.mark === place.mark && one.listed !== place.listed && one.depth >= place.depth)
     const reached = reachedFrom({ next, isPrivate, met: HashSet.make(session) })
     return PrivateSign.make({
       mark,
@@ -124,14 +150,21 @@ export const privateSignsOf = (input: {
           onSome: ({ doubts }) =>
             isJudgedAnew ? [] : A.filter(doubts, (doubt) => !isReadSince || doubt !== Doubt.Enum.PartUnread)
         })
+      ]),
+      places: A.dedupe([
+        ...signs.places,
+        ...A.filter(
+          A.flatMap(O.toArray(before), ({ places }) => places),
+          (place) => !isSettled(place)
+        )
       ])
     })
   })
   const marks = HashSet.fromIterable(A.map(today, ({ mark }) => mark))
   return A.filter(
     [...today, ...A.filter(learnt, ({ mark }) => !HashSet.has(marks, mark))],
-    ({ thread, clients, doubts }) =>
-      A.isReadonlyArrayNonEmpty(thread) && (A.isReadonlyArrayNonEmpty(clients) || A.isReadonlyArrayNonEmpty(doubts))
+    ({ thread, clients, doubts, places }) =>
+      A.isReadonlyArrayNonEmpty(thread) && A.isReadonlyArrayNonEmpty([...clients, ...doubts, ...places])
   )
 }
 
@@ -142,9 +175,10 @@ export const privateSignsOf = (input: {
  */
 export const signsFromPrivate = (privates: ReadonlyArray<PrivateSign>): ((session: string) => OwnerSigns) => {
   const bySession = A.groupBy(
-    A.flatMap(privates, ({ thread, clients, doubts }) =>
-      A.map(thread, (session) => ({ session, signs: OwnerSigns.make({ clients, doubts }) }))
-    ),
+    A.flatMap(privates, ({ thread, clients, doubts: ofLines, places }) => {
+      const doubts = A.dedupe([...ofLines, ...A.map(places, ({ doubt }) => doubt)])
+      return A.map(thread, (session) => ({ session, signs: OwnerSigns.make({ clients, doubts }) }))
+    }),
     ({ session }) => session
   )
   return (session) =>

@@ -8,17 +8,20 @@ import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
+import * as Struct from "effect/Struct"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
-import { OwnerList } from "@beep/agent-record-model/Owner"
+import { Owner, OwnerList } from "@beep/agent-record-model/Owner"
+import { OwnerSigns } from "@beep/agent-record-model/Placement"
 
 import { ViewStopped } from "./AgentRecordTool.errors.ts"
-import type { ReadParts } from "./ClaudeThreads.task.ts"
+import type { HeldAsNobodys, ReadParts } from "./ClaudeThreads.task.ts"
 import { readClaudeParts } from "./ClaudeThreads.task.ts"
 import type { FileReadings } from "./FileReadings.task.ts"
 import type { Learnt } from "./Learnt.schema.ts"
@@ -26,6 +29,7 @@ import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import type { TrustedThreads } from "./SameWords.rules.ts"
 import { placeTrusted } from "./SameWords.rules.ts"
 import { claudePlaces, unreadPlaces } from "./ThreadPlaces.task.ts"
+import type { PlacedThread } from "./Threads.rules.ts"
 import { ThreadPart } from "./Threads.rules.ts"
 
 /**
@@ -51,10 +55,52 @@ export const readOwners = Effect.fn("agents.readOwners")(function* (
  * @category models
  */
 export interface MachineThreads extends Omit<ReadParts, "gone">, TrustedThreads {
+  /** The sessions that would be the person's own if an earlier run had not found nobody's folder. */
+  readonly heldAsNobodys: ReadonlyArray<HeldAsNobodys>
   /** The folders of projects that were read. */
   readonly projects: ReadonlyArray<string>
   /** The places that were not read, or nothing where only chosen folders were asked for. */
   readonly others: O.Option<Effect.Success<ReturnType<typeof unreadPlaces>>>
+}
+
+/** The sessions of a thread that is kept in the person's own store. */
+const ownSessions = (threads: ReadonlyArray<PlacedThread>): HashSet.HashSet<string> =>
+  HashSet.fromIterable(
+    A.flatMap(threads, ({ parts, placement: { owner } }) =>
+      Owner.guards.Mine(owner) ? A.map(parts, ({ session }) => session) : []
+    )
+  )
+
+/**
+ * The sessions held only because an earlier run found nobody's folder, each with those folders.
+ *
+ * **Details**
+ *
+ * The threads are placed once more as if no run had found that. A session counts where its thread is kept elsewhere now
+ * and would then be the person's own.
+ */
+const heldOnlySo = (input: {
+  readonly parts: ReadonlyArray<ThreadPart>
+  readonly matches: ReadParts["matches"]
+  readonly gone: HashSet.HashSet<string>
+  readonly threads: ReadonlyArray<PlacedThread>
+  readonly held: ReadonlyArray<HeldAsNobodys>
+}): ReadonlyArray<HeldAsNobodys> => {
+  const { matches, gone, held } = input
+  if (A.isReadonlyArrayEmpty(held)) return []
+  const ranOf = HashMap.fromIterable(A.map(held, ({ session, ran }) => [session, ran] as const))
+  const asToday = (part: ThreadPart): ThreadPart =>
+    HashMap.get(ranOf, part.session).pipe(
+      O.match({
+        onNone: () => part,
+        onSome: (ran) =>
+          ThreadPart.make(Struct.assign(part, { signs: OwnerSigns.make(Struct.assign(part.signs, { ran })) }))
+      })
+    )
+  const now = ownSessions(input.threads)
+  const then = ownSessions(placeTrusted({ parts: A.map(input.parts, asToday), matches, gone }).threads)
+  const isOnlySo = ({ session }: HeldAsNobodys): boolean => HashSet.has(then, session) && !HashSet.has(now, session)
+  return A.filter(held, isOnlySo)
 }
 
 /**
@@ -94,10 +140,12 @@ export const machineThreads = Effect.fn("agents.machineThreads")(function* (inpu
     onNone: () => read.parts,
     onSome: ({ sessions }) => A.map(read.parts, ThreadPart.unreadIn(sessions))
   })
-  const { gone } = read
+  const { gone, matches } = read
+  const placed = placeTrusted({ parts, matches, gone })
   return {
     ...read,
-    ...placeTrusted({ parts, matches: read.matches, gone }),
+    ...placed,
+    heldAsNobodys: heldOnlySo({ parts, matches, gone, threads: placed.threads, held: read.heldAsNobodys }),
     parts: A.filter(parts, ({ session }) => !HashSet.has(gone, session)),
     projects,
     others

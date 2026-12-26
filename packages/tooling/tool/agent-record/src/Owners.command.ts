@@ -161,6 +161,31 @@ export const goneLines = ({
 }
 
 /**
+ * The folders that hold a session back only because an earlier run found nobody's folder there, a line for each.
+ *
+ * **Details**
+ *
+ * What a run found stays, also where the folder is the person's own by now. A line in the list that names the folder
+ * settles every session it holds. A session that ran in two such folders is counted under both.
+ *
+ * @category converting
+ */
+export const nobodysLines = (held: MachineThreads["heldAsNobodys"]): ReadonlyArray<string> => {
+  if (A.isReadonlyArrayEmpty(held)) return []
+  const folders = pipe(
+    A.flatMap(held, ({ folders: some }) => some),
+    A.groupBy((folder) => folder),
+    R.toEntries,
+    A.map(([folder, some]) => ({ folder, count: some.length })),
+    A.sort(Order.flip(Order.mapInput(Num.Order, ({ count }: { readonly count: number }) => count)))
+  )
+  return [
+    `Sessions held only because an earlier run found nobody's folder where they ran, though it would be yours today: ${held.length}. To let them in, name the folder under its owner in the list of owners.`,
+    ...A.map(folders, ({ folder, count }) => `Held as nobody's: ${folder}: ${count} sessions`)
+  ]
+}
+
+/**
  * What the search for more places says, a line for each that holds threads and was not read.
  *
  * @category converting
@@ -215,6 +240,7 @@ export const ownersCommand = Command.make(
     )
     const {
       goneFolders,
+      heldAsNobodys,
       parts,
       threads,
       matched,
@@ -231,6 +257,7 @@ export const ownersCommand = Command.make(
     yield* Console.log(`${parts.length} sessions are ${threads.length} threads. Nothing was written or sent.`)
     yield* sayAll(countLines(storeCounts({ threads, now })))
     yield* sayAll(goneLines({ threads, goneFolders }))
+    yield* sayAll(nobodysLines(heldAsNobodys))
     yield* Console.log(`Sessions of the private launcher, which go to no store: ${withheld}.`)
     yield* Console.log(`Sessions held back because one whose words they hold was not found: ${sourceGone}.`)
     yield* Console.log(`Sessions that name no model yet, so they were not looked into: ${waiting}.`)

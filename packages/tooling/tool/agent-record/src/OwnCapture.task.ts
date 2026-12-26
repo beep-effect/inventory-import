@@ -46,6 +46,7 @@ import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import type { KeptReadings } from "./FileReadings.task.ts"
 import { keepReadings, readAnew, readBy } from "./FileReadings.task.ts"
 import { Learnt, LearntSession } from "./Learnt.schema.ts"
+import type { StillHeld } from "./Learnt.task.ts"
 import { learntFiles, learntRemedy, readLearnt, saveLearnt } from "./Learnt.task.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import type { MachineThreads } from "./OwnThreads.task.ts"
@@ -177,12 +178,14 @@ export const ownCapture = Effect.fn("agents.ownCapture")(function* (input: {
   readonly chosen: ReadonlyArray<string>
   /** Whether to go on where threads were captured before and nothing is left of what was learnt about their owners. */
   readonly mayLearnAnew: boolean
+  /** The check of `holdRun`, run before anything is kept. */
+  readonly stillHeld: StillHeld
 }): Effect.fn.Return<
   OwnCapture,
   Config.ConfigError | CaptureStopped | LedgerUnreadable | OutboxUnwritable | SourceUnreadable | ViewStopped,
   FileSystem.FileSystem | Path.Path | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
 > {
-  const { home, data, enrollment, list, models, refused, chosen, mayLearnAnew } = input
+  const { home, data, enrollment, list, models, refused, chosen, mayLearnAnew, stillHeld } = input
   const path = yield* Path.Path
   const capturedFile = path.join(data, "captured.json")
   const noted = yield* readCaptured(capturedFile).pipe(Effect.mapError(stopped))
@@ -210,7 +213,7 @@ export const ownCapture = Effect.fn("agents.ownCapture")(function* (input: {
     : yield* repositoriesCaptured(data)
   const plan = yield* planCapture({ read, enrollment, list, captured, ledger, refused, under })
   // Kept before the capture too, so that a run stopped in it has not read everything for nothing.
-  yield* save.pipe(Effect.mapError(stopped))
+  yield* stillHeld.pipe(Effect.andThen(save), Effect.mapError(stopped))
   // Before the capture as well: what is captured now stays under its repository also when its folder is gone by the next
   // run.
   yield* saveLearnt({ data, learnt: withRepositories(plan.repositories)(read.learnt), before: kept }).pipe(
@@ -219,6 +222,7 @@ export const ownCapture = Effect.fn("agents.ownCapture")(function* (input: {
   const claude = yield* makeClaudeCodeReader({ plan, models, readings })
 
   const note = Effect.gen(function* () {
+    yield* stillHeld
     const held = yield* claude.heldBack
     const now = yield* DateTime.now
     const isHeld = ({ session }: CapturedSession) => HashSet.has(held, session)
@@ -297,6 +301,10 @@ export const leftLines = ({
       [
         gone,
         `Threads to sort because a folder they used is gone and nobody is listed for it: ${gone}. "agents owners" says where those folders stood.`
+      ],
+      [
+        read.heldAsNobodys.length,
+        `Sessions held only because an earlier run found nobody's folder where they ran, though it would be yours today: ${read.heldAsNobodys.length}. "agents owners" names those folders, and one line in the list of owners settles each.`
       ],
       [read.unreadFiles, `Transcripts that could not be read: ${read.unreadFiles}.`],
       [unread, `Places that hold threads and were not read: ${unread}. "agents owners" names them.`]

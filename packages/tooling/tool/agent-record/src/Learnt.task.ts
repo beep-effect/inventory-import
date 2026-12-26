@@ -17,6 +17,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Random from "effect/Random"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 
@@ -107,6 +108,13 @@ export const readLearnt = Effect.fn("agents.readLearnt")(function* (
   )
 })
 
+/**
+ * A check that a run is still the only one, which stops it where it is not
+ *
+ * @category models
+ */
+export type StillHeld = Effect.Effect<void, ViewStopped>
+
 /** How often a run shows that it still works, and how long its mark counts after it last did. */
 const beat = Duration.minutes(1)
 const longestSilence = Duration.minutes(10)
@@ -117,22 +125,26 @@ const longestSilence = Duration.minutes(10)
  * **Details**
  *
  * The run leaves a mark in the capture folder and renews it every minute. One that was not renewed for ten minutes was left
- * behind by a run that was cut short, and so was one whose time is more than ten minutes ahead.
+ * behind by a run that was cut short, and so was one whose time is more than ten minutes ahead. A machine that slept
+ * leaves such a mark too, and its run wakes up beside another. So it gives back a check that the mark is still its own.
  *
  * **Gotchas**
  *
  * Hold it from before the first file is read until all is noted. Two runs that both take the same thread would store it
- * twice, also where neither learns anything new.
+ * twice, also where neither learns anything new. Run the check before each thing that is kept.
  *
  * @category programs
  */
 export const holdRun = Effect.fn("agents.holdRun")(function* (
   data: string
-): Effect.fn.Return<void, ViewStopped, FileSystem.FileSystem | Path.Path | Scope.Scope> {
+): Effect.fn.Return<{ readonly stillHeld: StillHeld }, ViewStopped, FileSystem.FileSystem | Path.Path | Scope.Scope> {
   const fs = yield* FileSystem.FileSystem
   const { running } = yield* learntFiles(data)
   const failed = ({ message }: PlatformError.PlatformError) =>
     ViewStopped.make({ reason: `The mark of a run could not be written in the capture folder: ${message}` })
+  const [one, other] = [yield* Random.nextInt, yield* Random.nextInt]
+  const own = `${one} ${other}`
+  const isOwn = textOf(running).pipe(Effect.map(O.contains(own)), Effect.provideService(FileSystem.FileSystem, fs))
   const renew = Effect.flatMap(DateTime.now, (now) =>
     fs.utimes(running, DateTime.toDateUtc(now), DateTime.toDateUtc(now))
   )
@@ -145,7 +157,7 @@ export const holdRun = Effect.fn("agents.holdRun")(function* (
   yield* fs.makeDirectory(data, { recursive: true, mode: 0o700 }).pipe(Effect.mapError(failed))
   if (isLeftBehind) yield* fs.remove(running, { force: true }).pipe(Effect.mapError(failed))
   yield* Effect.acquireRelease(
-    fs.writeFileString(running, "", { flag: "wx", mode: 0o600 }).pipe(
+    fs.writeFileString(running, own, { flag: "wx", mode: 0o600 }).pipe(
       Effect.andThen(renew),
       Effect.catchReason("PlatformError", "AlreadyExists", () =>
         Effect.fail(
@@ -158,6 +170,7 @@ export const holdRun = Effect.fn("agents.holdRun")(function* (
     ),
     () =>
       fs.remove(running, { force: true }).pipe(
+        Effect.when(isOwn),
         Effect.ignore({
           log: "Warn",
           message: "The mark of this run could not be removed. It stops counting in ten minutes."
@@ -165,6 +178,7 @@ export const holdRun = Effect.fn("agents.holdRun")(function* (
       )
   )
   yield* renew.pipe(
+    Effect.when(isOwn),
     Effect.ignore({
       log: "Warn",
       message: "The mark of this run could not be renewed. Another run may start beside it."
@@ -173,6 +187,19 @@ export const holdRun = Effect.fn("agents.holdRun")(function* (
     Effect.forever,
     Effect.forkScoped
   )
+  const stillHeld: StillHeld = isOwn.pipe(
+    Effect.mapError(failed),
+    Effect.filterOrFail(
+      (is) => is,
+      () =>
+        ViewStopped.make({
+          reason:
+            "This run showed no sign of itself for ten minutes, as when a machine sleeps, and another one began. So this one stops and keeps nothing. Run it again once that one is done."
+        })
+    ),
+    Effect.andThen(renew.pipe(Effect.mapError(failed)))
+  )
+  return { stillHeld }
 })
 
 /**

@@ -7,58 +7,26 @@
 import { describe, it } from "@effect/vitest"
 import { deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as ByteSize from "effect/ByteSize"
-import * as DateTime from "effect/DateTime"
 import * as HashSet from "effect/HashSet"
-import * as O from "effect/Option"
 
 import { ClientName, Owner } from "@beep/agent-record-model/Owner"
 import { OwnerSigns, Placement } from "@beep/agent-record-model/Placement"
 
-import { Opening } from "../src/ClaudeLine.schema.ts"
 import { placeTrusted } from "../src/SameWords.rules.ts"
 import type { SessionStart } from "../src/ThreadLinks.rules.ts"
 import { linkThreads } from "../src/ThreadLinks.rules.ts"
-import { ThreadPart } from "../src/Threads.rules.ts"
+import { sessionStart } from "./support/SessionStart.fixture.ts"
 
-const start = DateTime.makeUnsafe("2031-01-01T00:00:00Z")
 const day = 86_400
-const after = (seconds: number) => start.pipe(DateTime.add({ seconds }), DateTime.toUtc)
 
 const mine = OwnerSigns.make({ ran: { mine: 1, listedPrivate: 0, elsewhere: 0 } })
 const acme = OwnerSigns.make({ clients: [ClientName.make("acme")] })
 
-const mark = "[T3 Code: an agent sent this message, not the user.]"
 const task = "Read every page of the handbook and list what is out of date."
 const next = "Now put the list in the order of the pages it names."
 
-/** One invented session: whose it is, what it opens with and what it gave a tool, each with its second. */
-const session = ({
-  name,
-  signs = mine,
-  says = [],
-  tells = []
-}: {
-  readonly name: string
-  readonly signs?: OwnerSigns
-  readonly says?: ReadonlyArray<readonly [words: string, at: number]>
-  /** A message whose line has no time gives none. */
-  readonly tells?: ReadonlyArray<readonly [words: string, at?: number]>
-}): SessionStart => ({
-  part: ThreadPart.make({
-    session: name,
-    sameThreadAs: [],
-    startedBy: [],
-    signs,
-    size: ByteSize.bytes(100),
-    changedAt: start
-  }),
-  opening: O.map(A.head(says), ([words, at]) =>
-    Opening.make({ words: `${mark} ${words}`, at: O.some(after(at)), isInT3: true })
-  ),
-  told: A.map(tells, ([words, at]) => ({ words, at: O.map(O.fromUndefinedOr(at), after) })),
-  hasSource: false
-})
+/** The same words as another agent sends them. */
+const sent = (words: string) => `[T3 Code: an agent sent this message, not the user.] ${words}`
 
 /** Each session with the store it goes to and whether it is to sort, then how many matches there are and are in doubt. */
 const placed = (...sessions: ReadonlyArray<SessionStart>) => {
@@ -72,12 +40,12 @@ const placed = (...sessions: ReadonlyArray<SessionStart>) => {
   }
 }
 
-const lead = session({ name: "lead", signs: acme, tells: [[task, 0]] })
-const child = session({ name: "child", says: [[task, 60]] })
+const lead = sessionStart({ name: "lead", signs: acme, tells: [{ words: task, at: 0 }] })
+const child = sessionStart({ name: "child", signs: mine, says: sent(task), at: 60 })
 
 describe("words that several threads gave", () => {
   it("sends a thread to sort when a thread of another owner gave the same words long before", () => {
-    const other = session({ name: "other", tells: [[task, -day]] })
+    const other = sessionStart({ name: "other", signs: mine, tells: [{ words: task, at: -day }] })
     deepStrictEqual(placed(lead, child, other), {
       stores: [
         ["lead", "client-acme", false],
@@ -90,16 +58,20 @@ describe("words that several threads gave", () => {
   })
 
   it("sends a thread to sort when a thread of another owner gave the same words at a time that nobody knows", () => {
-    const { stores, doubted } = placed(lead, child, session({ name: "other", tells: [[task]] }))
+    const { stores, doubted } = placed(
+      lead,
+      child,
+      sessionStart({ name: "other", signs: mine, tells: [{ words: task }] })
+    )
     deepStrictEqual([stores[1], doubted], [["child", "private", true], 1])
   })
 
   it("follows the starter past the same words in the same store, later words, other words and a thread that quotes them", () => {
     const others = [
-      session({ name: "other", signs: acme, tells: [[task, -day]] }),
-      session({ name: "other", tells: [[task, day]] }),
-      session({ name: "other", tells: [[next, -day]] }),
-      session({ name: "other", tells: [[`${task} Then stop.`, -day]] })
+      sessionStart({ name: "other", signs: acme, tells: [{ words: task, at: -day }] }),
+      sessionStart({ name: "other", signs: mine, tells: [{ words: task, at: day }] }),
+      sessionStart({ name: "other", signs: mine, tells: [{ words: next, at: -day }] }),
+      sessionStart({ name: "other", signs: mine, tells: [{ words: `${task} Then stop.`, at: -day }] })
     ]
     A.forEach(others, (other) => {
       const { stores, doubted } = placed(lead, child, other)
@@ -108,10 +80,16 @@ describe("words that several threads gave", () => {
   })
 
   it("sends the threads that a doubted one started too, and none that a client's own sign settles", () => {
-    const other = session({ name: "other", tells: [[task, -day]] })
-    const middle = session({ name: "child", says: [[task, 60]], tells: [[next, 100]] })
-    const last = session({ name: "last", says: [[next, 120]] })
-    const settled = session({ name: "child", signs: acme, says: [[task, 60]] })
+    const other = sessionStart({ name: "other", signs: mine, tells: [{ words: task, at: -day }] })
+    const middle = sessionStart({
+      name: "child",
+      signs: mine,
+      says: sent(task),
+      at: 60,
+      tells: [{ words: next, at: 100 }]
+    })
+    const last = sessionStart({ name: "last", signs: mine, says: sent(next), at: 120 })
+    const settled = sessionStart({ name: "child", signs: acme, says: sent(task), at: 60 })
     deepStrictEqual(A.take(A.drop(placed(lead, middle, last, other).stores, 1), 2), [
       ["child", "private", true],
       ["last", "private", true]
@@ -121,10 +99,16 @@ describe("words that several threads gave", () => {
 
   it("looks again when a doubt moves a thread that gave the same words as another", () => {
     // Both give `next`, and they are in one store only until the doubt about the first moves it.
-    const other = session({ name: "other", tells: [[task, -day]] })
-    const moved = session({ name: "child", says: [[task, 60]], tells: [[next, 100]] })
-    const second = session({ name: "second", signs: acme, tells: [[next, 10 * day]] })
-    const last = session({ name: "last", says: [[next, 10 * day + 60]] })
+    const other = sessionStart({ name: "other", signs: mine, tells: [{ words: task, at: -day }] })
+    const moved = sessionStart({
+      name: "child",
+      signs: mine,
+      says: sent(task),
+      at: 60,
+      tells: [{ words: next, at: 100 }]
+    })
+    const second = sessionStart({ name: "second", signs: acme, tells: [{ words: next, at: 10 * day }] })
+    const last = sessionStart({ name: "last", signs: mine, says: sent(next), at: 10 * day + 60 })
     deepStrictEqual(placed(lead, moved, second, last).stores[3], ["last", "client-acme", false])
     const { stores, doubted } = placed(lead, moved, second, last, other)
     deepStrictEqual([stores[3], doubted], [["last", "private", true], 2])

@@ -227,6 +227,8 @@ export const capture = Effect.fn("capture")(function* (input: {
   readonly data: string
   /** The store's list of erased sessions. Nothing of them is captured, and only the summary on this machine counts their files. */
   readonly refused?: Pick<RefusedSessions, "entries">
+  /** What must hold once all is read and before anything is kept. */
+  readonly mayKeep?: Effect.Effect<void, OutboxUnwritable>
 }): Effect.fn.Return<
   CaptureSummary,
   LedgerUnreadable | OutboxUnwritable | SourceUnreadable,
@@ -470,6 +472,7 @@ export const capture = Effect.fn("capture")(function* (input: {
   }
 
   yield* fs.makeDirectory(path.dirname(run), { recursive: true }).pipe(Effect.mapError(OutboxUnwritable.fromError(run)))
+  yield* input.mayKeep ?? Effect.void
   yield* fs.rename(staging, run).pipe(Effect.mapError(OutboxUnwritable.fromError(run)))
 
   // The ledger moves on last, written whole beside itself and then renamed over the old one.

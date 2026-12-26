@@ -45,12 +45,17 @@ import { machineSecrets, makeRedactor } from "@beep/redaction/Redaction"
 
 import type {
   LedgerUnreadable,
-  OutboxUnwritable,
   PrivateModelsUnreadable,
   RefusalsStopped,
   ViewStopped
 } from "./AgentRecordTool.errors.ts"
-import { CaptureStopped, EnrollmentUnreadable, RebuildStopped, TransferStopped } from "./AgentRecordTool.errors.ts"
+import {
+  CaptureStopped,
+  EnrollmentUnreadable,
+  OutboxUnwritable,
+  RebuildStopped,
+  TransferStopped
+} from "./AgentRecordTool.errors.ts"
 import { briefingReadsCommand } from "./BriefingReads.command.ts"
 import { briefingsCommand } from "./Briefings.command.ts"
 import { buildRepositoryBriefings } from "./BuildBriefings.task.ts"
@@ -176,7 +181,7 @@ export const agentsCaptureCommand = Command.make(
       O.getOrElse(() => path.join(home, ".config", "agent-record", "owners.json")),
       readOwners
     )
-    yield* holdRun(where.data)
+    const { stillHeld } = yield* holdRun(where.data)
     const own = yield* ownCapture({
       home,
       data: where.data,
@@ -185,7 +190,8 @@ export const agentsCaptureCommand = Command.make(
       models,
       refused,
       chosen: args.projects,
-      mayLearnAnew: args.learnAnew
+      mayLearnAnew: args.learnAnew,
+      stillHeld
     }).pipe(Effect.catchTag("SourceUnreadable", (error) => Effect.fail(CaptureStopped.make({ reason: error.message }))))
     const claude = own.reader
     const t3 = O.map(args.t3Database, (database) => makeT3CodeReader({ database, enrollment }))
@@ -221,7 +227,10 @@ export const agentsCaptureCommand = Command.make(
       )
       return yield* Effect.forEach(left, (line) => Console.log(line), { discard: true, concurrency: 1 })
     }
-    const summary = yield* capture({ enrollment, data: where.data, refused }).pipe(
+    // It also clears what a run that was cut short left, which must not be another run's work.
+    yield* stillHeld
+    const mayKeep = Effect.mapError(stillHeld, ({ reason }) => OutboxUnwritable.make({ file: where.data, reason }))
+    const summary = yield* capture({ enrollment, data: where.data, refused, mayKeep }).pipe(
       Effect.provideService(SourceReader, reader),
       Effect.provideService(Redactor, makeRedactor({ machineSecrets: secrets })),
       Effect.catchTag("SourceUnreadable", (error) => Effect.fail(CaptureStopped.make({ reason: error.message })))

@@ -73,7 +73,7 @@ layer(NodeServices.layer)("what was learnt of owners", (it) => {
       const fs = yield* FileSystem.FileSystem
       const data = yield* fs.makeTempDirectoryScoped()
       const { running } = yield* learntFiles(data)
-      const holding = holdRun(data).pipe(Effect.scoped, said)
+      const holding = holdRun(data).pipe(Effect.asVoid, Effect.scoped, said)
       const beside = Effect.gen(function* (): Effect.fn.Return<string, ViewStopped, Needs> {
         yield* holdRun(data)
         // It goes on for longer than a silent mark counts.
@@ -111,7 +111,7 @@ layer(NodeServices.layer)("what was learnt of owners", (it) => {
       const fs = yield* FileSystem.FileSystem
       const data = yield* fs.makeTempDirectoryScoped()
       const { running } = yield* learntFiles(data)
-      const holding = holdRun(data).pipe(Effect.scoped, said)
+      const holding = holdRun(data).pipe(Effect.asVoid, Effect.scoped, said)
       const now = yield* Clock.currentTimeMillis
       const ahead = (minutes: number) => now / 1000 + minutes * 60
       yield* fs.writeFileString(running, "")
@@ -120,6 +120,35 @@ layer(NodeServices.layer)("what was learnt of owners", (it) => {
       yield* fs.utimes(running, ahead(11), ahead(11))
       const far = yield* holding
       deepStrictEqual([Str.includes("Another run captures")(near), far], [true, ""])
+    })
+  )
+
+  it.effect(
+    "stops a run whose mark another run took meanwhile, and leaves that mark as it is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      const { running } = yield* learntFiles(data)
+      const slept = Effect.gen(function* (): Effect.fn.Return<ReadonlyArray<string>, Fails, Needs> {
+        const { stillHeld } = yield* holdRun(data)
+        const before = yield* said(stillHeld)
+        yield* fs.writeFileString(running, "another run")
+        yield* fs.utimes(running, 1000, 1000)
+        // Time enough for the first run to renew its mark, if it took this one for its own.
+        yield* Effect.forEach(
+          A.range(1, 5),
+          () => TestClock.adjust("1 minute").pipe(Effect.andThen(fs.stat(running)), Effect.orDie),
+          { discard: true, concurrency: 1 }
+        )
+        return [before, yield* said(stillHeld)]
+      })
+      const [before, after = ""] = yield* Effect.scoped(slept)
+      const { mtime } = yield* fs.stat(running)
+      const left = yield* fs.readFileString(running)
+      deepStrictEqual(
+        [before, Str.includes("another one began")(after), left, O.map(mtime, (at) => at.getTime())],
+        ["", true, "another run", O.some(1_000_000)]
+      )
     })
   )
 
