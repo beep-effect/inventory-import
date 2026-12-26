@@ -114,7 +114,7 @@ const sizeOf = (files: number) => Str.padStart(12)(ByteSize.format(ByteSize.byte
 const noStarters =
   "Starters looked for by a thread's first message: 0 sessions follow theirs. For 0 it was not found, and for 0 it is uncertain, because the same words may belong to another thread or to a person. Those are to sort unless a client's sign settles them."
 const noSameWords =
-  "The same words before: of the 0 sessions that follow theirs, 0 open with words that another thread gave a tool earlier too, and for 0 that thread is kept in another store. To sort if those 0 were doubted: 0 of your threads, 0 of clients' and 0 private ones. To sort if all 0 were doubted: 0 of your threads, 0 of clients' and 0 private ones."
+  "The same words before: of the 0 sessions that follow theirs, 0 open with words that a thread kept in another store gave a tool earlier too. Those are to sort as well."
 const legend =
   "Active: a line was added in the last twelve hours. As starter: the thread that started it changed where it is kept, or why."
 

@@ -1,5 +1,5 @@
 /**
- * What a rule against words that several threads gave would send to sort. Every session and message here is invented.
+ * Which starters are followed when several threads gave the same words. Every session and message here is invented.
  *
  * @packageDocumentation
  */
@@ -11,12 +11,11 @@ import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
-import { ClientName } from "@beep/agent-record-model/Owner"
-import { OwnerSigns } from "@beep/agent-record-model/Placement"
+import { ClientName, Owner } from "@beep/agent-record-model/Owner"
+import { OwnerSigns, Placement } from "@beep/agent-record-model/Placement"
 
 import { Opening } from "../src/ClaudeLine.schema.ts"
-import type { SameWordsCounts } from "../src/SameWords.rules.ts"
-import { sameWordsCounts } from "../src/SameWords.rules.ts"
+import { placeTrusted } from "../src/SameWords.rules.ts"
 import type { SessionStart } from "../src/ThreadLinks.rules.ts"
 import { linkThreads } from "../src/ThreadLinks.rules.ts"
 import { ThreadPart } from "../src/Threads.rules.ts"
@@ -59,70 +58,72 @@ const session = ({
   hasSource: false
 })
 
-const counted = (...sessions: ReadonlyArray<SessionStart>): SameWordsCounts => sameWordsCounts(linkThreads(sessions))
+/** Each session with the store it goes to and whether it is to sort, then how many matches there are and are in doubt. */
+const placed = (...sessions: ReadonlyArray<SessionStart>) => {
+  const { threads, matched, doubted } = placeTrusted(linkThreads(sessions))
+  return {
+    stores: A.flatMap(threads, ({ parts, placement }) =>
+      A.map(parts, ({ session: name }) => [name, Owner.storeName(placement.owner), Placement.isToSort(placement)])
+    ),
+    matched,
+    doubted
+  }
+}
 
-const none = { mine: 0, clients: 0, private: 0 }
 const lead = session({ name: "lead", signs: acme, tells: [[task, 0]] })
 const child = session({ name: "child", says: [[task, 60]] })
 
 describe("words that several threads gave", () => {
-  it("counts a match whose words a thread of another owner gave long before, and the thread it would send to sort", () => {
+  it("sends a thread to sort when a thread of another owner gave the same words long before", () => {
     const other = session({ name: "other", tells: [[task, -day]] })
-    const oneClientThread = { ...none, clients: 1 }
-    deepStrictEqual(counted(lead, child, other), {
+    deepStrictEqual(placed(lead, child, other), {
+      stores: [
+        ["lead", "client-acme", false],
+        ["child", "private", true],
+        ["other", "mine", false]
+      ],
       matched: 1,
-      repeated: 1,
-      elsewhere: 1,
-      ifElsewhereDoubted: oneClientThread,
-      ifAllDoubted: oneClientThread
+      doubted: 1
     })
   })
 
-  it("tells apart the same words in the same store, later words, other words and a thread that quotes them", () => {
+  it("follows the starter past the same words in the same store, later words, other words and a thread that quotes them", () => {
     const others = [
       session({ name: "other", signs: acme, tells: [[task, -day]] }),
       session({ name: "other", tells: [[task, day]] }),
       session({ name: "other", tells: [[next, -day]] }),
       session({ name: "other", tells: [[`${task} Then stop.`, -day]] })
     ]
-    deepStrictEqual(
-      A.map(others, (other) => {
-        const { matched, repeated, elsewhere, ifElsewhereDoubted } = counted(lead, child, other)
-        return { matched, repeated, elsewhere, ifElsewhereDoubted }
-      }),
-      [
-        { matched: 1, repeated: 1, elsewhere: 0, ifElsewhereDoubted: none },
-        { matched: 1, repeated: 0, elsewhere: 0, ifElsewhereDoubted: none },
-        { matched: 1, repeated: 0, elsewhere: 0, ifElsewhereDoubted: none },
-        { matched: 1, repeated: 0, elsewhere: 0, ifElsewhereDoubted: none }
-      ]
-    )
+    A.forEach(others, (other) => {
+      const { stores, doubted } = placed(lead, child, other)
+      deepStrictEqual([stores[1], doubted], [["child", "client-acme", false], 0])
+    })
   })
 
-  it("counts the threads that a doubted one started too, and none that a client's own sign settles", () => {
+  it("sends the threads that a doubted one started too, and none that a client's own sign settles", () => {
     const other = session({ name: "other", tells: [[task, -day]] })
     const middle = session({ name: "child", says: [[task, 60]], tells: [[next, 100]] })
     const last = session({ name: "last", says: [[next, 120]] })
     const settled = session({ name: "child", signs: acme, says: [[task, 60]] })
-    deepStrictEqual(counted(lead, middle, last, other), {
-      matched: 2,
-      repeated: 1,
-      elsewhere: 1,
-      ifElsewhereDoubted: { ...none, clients: 2 },
-      ifAllDoubted: { ...none, clients: 2 }
-    })
-    deepStrictEqual(counted(lead, settled, other).ifAllDoubted, none)
+    deepStrictEqual(placed(lead, middle, last, other).stores.slice(1, 3), [
+      ["child", "private", true],
+      ["last", "private", true]
+    ])
+    deepStrictEqual(placed(lead, settled, other).stores[1], ["child", "client-acme", false])
   })
 
-  it("counts a thread of the person's own under theirs, and nothing where no thread follows another by its words", () => {
-    const own = session({ name: "lead", tells: [[task, 0]] })
-    deepStrictEqual(counted(own, child).ifAllDoubted, { ...none, mine: 1 })
-    deepStrictEqual(counted(own), {
-      matched: 0,
-      repeated: 0,
-      elsewhere: 0,
-      ifElsewhereDoubted: none,
-      ifAllDoubted: none
-    })
+  it("looks again when a doubt moves a thread that gave the same words as another", () => {
+    // Both give `next`, and they are in one store only until the doubt about the first moves it.
+    const other = session({ name: "other", tells: [[task, -day]] })
+    const moved = session({ name: "child", says: [[task, 60]], tells: [[next, 100]] })
+    const second = session({ name: "second", signs: acme, tells: [[next, 10 * day]] })
+    const last = session({ name: "last", says: [[next, 10 * day + 60]] })
+    deepStrictEqual(placed(lead, moved, second, last).stores[3], ["last", "client-acme", false])
+    const { stores, doubted } = placed(lead, moved, second, last, other)
+    deepStrictEqual([stores[3], doubted], [["last", "private", true], 2])
+  })
+
+  it("has nothing to doubt where no thread follows another by its words", () => {
+    deepStrictEqual(placed(lead), { stores: [["lead", "client-acme", false]], matched: 0, doubted: 0 })
   })
 })

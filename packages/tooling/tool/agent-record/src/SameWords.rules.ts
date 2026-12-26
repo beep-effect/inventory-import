@@ -1,7 +1,11 @@
 /**
- * How far the starters that only a thread's first message shows can be trusted: how many of those threads begin with
- * words that a thread kept elsewhere gave a tool earlier, and how many would go to sort for it. Counts alone. The one
- * thing not to break: it changes no placement, it only says what a rule would change.
+ * Which starters that only a thread's first message shows are in doubt: those whose words a thread kept in another store
+ * gave a tool earlier, at any time. The thread may as well be that one's, so it goes to sort.
+ *
+ * **Details**
+ *
+ * The one thing not to break: a doubt can move a thread to another store, so the matches are looked at again until no
+ * further one is in doubt.
  *
  * @packageDocumentation
  */
@@ -10,43 +14,26 @@ import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import type * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
 import { Owner } from "@beep/agent-record-model/Owner"
-import { Doubt, OwnerSigns, Placement } from "@beep/agent-record-model/Placement"
+import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 
 import type { WordsMatch } from "./ThreadLinks.rules.ts"
 import type { PlacedThread } from "./Threads.rules.ts"
 import { ThreadPart, placeThreads } from "./Threads.rules.ts"
 
 /**
- * How many threads would leave each kind of store to be sorted
+ * The threads with the matches by words that can be trusted, and how many cannot
  *
  * @category models
  */
-export interface LeavingCounts {
-  readonly mine: number
-  readonly clients: number
-  readonly private: number
-}
-
-/**
- * What the matches by words alone rest on
- *
- * @category models
- */
-export interface SameWordsCounts {
+export interface TrustedThreads {
+  readonly threads: ReadonlyArray<PlacedThread>
   /** The sessions that follow a starter by their first message alone. */
   readonly matched: number
-  /** Those whose words another thread gave a tool earlier too. */
-  readonly repeated: number
-  /** Those whose words a thread kept in another store than the starter gave earlier. */
-  readonly elsewhere: number
-  /** The threads that would go to sort if the matches counted by `elsewhere` were doubted. */
-  readonly ifElsewhereDoubted: LeavingCounts
-  /** The threads that would go to sort if every match by words were doubted. */
-  readonly ifAllDoubted: LeavingCounts
+  /** Those whose words a thread kept in another store than the starter gave earlier. Their starter is not followed. */
+  readonly doubted: number
 }
 
 /** The part as it is where its starter is not known. */
@@ -58,52 +45,36 @@ const withoutStarter = (part: ThreadPart): ThreadPart =>
     })
   )
 
-/** The threads that are to sort in the second placing and were not in the first. Both hold the same threads in one order. */
-const leaving = (input: {
-  readonly before: ReadonlyArray<PlacedThread>
-  readonly after: ReadonlyArray<PlacedThread>
-}): LeavingCounts => {
-  const left = A.filter(
-    A.zip(input.before, input.after),
-    ([before, after]) => !Placement.isToSort(before.placement) && Placement.isToSort(after.placement)
-  )
-  const from = (kind: Owner["kind"]) => A.countBy(left, ([{ placement }]) => placement.owner.kind === kind)
-  return { mine: from("Mine"), clients: from("Client"), private: from("Private") }
-}
-
 /**
- * Count what the matches by words alone rest on, and what doubting them would send to sort.
+ * Place the threads, following no starter whose words a thread kept in another store gave earlier too.
  *
  * @see {@link WordsMatch} for one match and the threads that gave the same words earlier
+ * @see {@link placeThreads} for the rules by which each thread is placed
  * @category getters
  */
-export const sameWordsCounts = (input: {
+export const placeTrusted = (input: {
   readonly parts: ReadonlyArray<ThreadPart>
   readonly matches: ReadonlyArray<WordsMatch>
-}): SameWordsCounts => {
-  const { parts, matches } = input
-  const before = placeThreads(parts)
-  const stores = HashMap.fromIterable(
-    A.flatMap(before, (thread) =>
-      A.map(thread.parts, ({ session }) => [session, Owner.storeName(thread.placement.owner)] as const)
+}): TrustedThreads => {
+  const { matches } = input
+  const further = (doubted: HashSet.HashSet<string>): TrustedThreads => {
+    const threads = placeThreads(
+      A.map(input.parts, (part) => (HashSet.has(doubted, part.session) ? withoutStarter(part) : part))
     )
-  )
-  const storeOf = (thread: string): O.Option<string> => stores.pipe(HashMap.get(thread))
-  const elsewhere = A.filter(matches, ({ starter, others }) =>
-    A.some(others, (other) => !Eq.equals(storeOf(other), storeOf(starter)))
-  )
-  const ifDoubted = (some: ReadonlyArray<WordsMatch>): LeavingCounts => {
-    const doubted = HashSet.fromIterable(A.map(some, ({ session }) => session))
-    const after = placeThreads(
-      A.map(parts, (part) => (HashSet.has(doubted, part.session) ? withoutStarter(part) : part))
+    const stores = HashMap.fromIterable(
+      A.flatMap(threads, (thread) =>
+        A.map(thread.parts, ({ session }) => [session, Owner.storeName(thread.placement.owner)] as const)
+      )
     )
-    return leaving({ before, after })
+    const isKeptApart = ({ starter, others }: WordsMatch): boolean =>
+      A.some(others, (other) => !Eq.equals(HashMap.get(stores, other), HashMap.get(stores, starter)))
+    const found = HashSet.union(
+      doubted,
+      HashSet.fromIterable(A.map(A.filter(matches, isKeptApart), ({ session }) => session))
+    )
+    return HashSet.size(found) === HashSet.size(doubted)
+      ? { threads, matched: matches.length, doubted: HashSet.size(doubted) }
+      : further(found)
   }
-  return {
-    matched: matches.length,
-    repeated: A.countBy(matches, ({ others }) => A.isReadonlyArrayNonEmpty(others)),
-    elsewhere: elsewhere.length,
-    ifElsewhereDoubted: ifDoubted(elsewhere),
-    ifAllDoubted: ifDoubted(matches)
-  }
+  return further(HashSet.empty())
 }
