@@ -143,6 +143,8 @@ export declare namespace CountedPreview {
  * **Example** (Read the preview of an import nobody confirmed)
  *
  * ```ts
+ * import * as O from "effect/Option"
+ *
  * import { StoredTakeBackPreview } from "@inventory/catalog-domain/Import/values/StoredTakeBackPreview.value"
  *
  * StoredTakeBackPreview.shown(StoredTakeBackPreview.cases.NotConfirmed.make({})) // => O.none()
