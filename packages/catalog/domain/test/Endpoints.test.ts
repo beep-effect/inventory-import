@@ -14,11 +14,14 @@ import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
+import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+import * as References from "effect/References"
 import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -120,6 +123,40 @@ const queryOf = (params: ItemQueryParams): ItemQuery =>
   })
 const withCrypto = <A, E>(memory: Layer.Layer<A, E>) => Layer.mergeAll(memory, SecureRandom.layerWebCrypto)
 const App = withCrypto(catalogOverTwin)
+/** What a warning of a press says: its line and its fields, without the press's own random id. */
+type Noted = { readonly line: unknown; readonly fields: Readonly<Record<string, unknown>> }
+
+/** The warning `line` of a take-back of `view`, which failed with `type`. */
+const noted = ({
+  line,
+  type,
+  view
+}: {
+  readonly line: string
+  readonly type: string
+  readonly view: ImportView
+}): Noted => ({
+  line: [line],
+  fields: { "app.step": "imports.TakeBack", "error.type": type, "import.id": view.id }
+})
+
+/** Runs `effect`, and answers with the warnings that name the step of a press. */
+const logging = Effect.fnUntraced(function* <A, E, R>(
+  effect: Effect.Effect<A, E, R>
+): Effect.fn.Return<{ readonly answer: A; readonly lines: ReadonlyArray<Noted> }, E, R> {
+  const kept = MutableRef.make<ReadonlyArray<Noted>>([])
+  const logger = Logger.make(({ fiber, logLevel, message }) => {
+    const { "domain.correlation_id": _press, ...fields } = fiber.getRef(References.CurrentLogAnnotations)
+    if (logLevel === "Warn" && R.has(fields, "app.step"))
+      MutableRef.update(kept, (lines) => A.append(lines, { line: message, fields }))
+  })
+  const answer = yield* Layer.build(Logger.layer([logger])).pipe(
+    Effect.flatMap((built) => Effect.provideContext(effect, built)),
+    Effect.scoped
+  )
+  return { answer, lines: MutableRef.get(kept) }
+})
+
 /** Runs `effect`, which must be refused, and expects the refusal to be of `kind`. */
 const refusedAs: {
   (
@@ -1558,12 +1595,18 @@ describe("a take-back that failed on our side", () => {
       })
     )
 
-    it.effect(
-      "fails as a read, and says nothing in Activity, when nothing shows that it was taken",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, PressNeeds> {
+    it.effect.each([
+      { what: "its answer was lost", takeBack: () => Effect.fail(unanswered), type: "StorageUnavailable" },
+      { what: "it died", takeBack: () => Effect.die(new TypeError("item SHH-9574")), type: "TypeError" }
+    ])(
+      "fails as a read, says nothing in Activity and logs the type alone, when nothing shows it was taken and $what",
+      Effect.fnUntraced(function* ({ takeBack, type }): Effect.fn.Return<void, ImportView, PressNeeds> {
         const view = yield* inForce
-        const refused = yield* pressedOver({ view, takeBack: () => Effect.fail(unanswered) }).pipe(Effect.flip)
-        expect(refused).toEqual(unread)
+        const { answer, lines } = yield* logging(pressedOver({ view, takeBack }).pipe(Effect.flip))
+        expect(answer).toEqual(unread)
+        expect(lines).toEqual([
+          noted({ view, line: "A press was sent and lost its answer: nothing shows whether it was taken", type })
+        ])
         const failed = yield* said("failed")
         expect(failed).toEqual([])
       })
@@ -1636,8 +1679,12 @@ describe("a take-back that failed on our side", () => {
           Effect.provideService(ImportStore, ImportStore.of(Struct.assign(store, { find })))
         )
         const payload = TakeBackRequest.make(Struct.assign(takeBackPress(), { seen: view.change }))
-        const refused = yield* imports.takeBack({ params: { id: view.id }, payload }).pipe(as(marcus), Effect.flip)
+        const { answer: refused, lines } = yield* logging(
+          imports.takeBack({ params: { id: view.id }, payload }).pipe(as(marcus), Effect.flip)
+        )
         expect(refused).toEqual(unread)
+        const line = "A press failed before it was sent, and may have been taken before"
+        expect(lines).toEqual([noted({ view, line, type: "StorageUnavailable" })])
         const failed = yield* said("failed")
         expect(failed).toEqual([])
       })

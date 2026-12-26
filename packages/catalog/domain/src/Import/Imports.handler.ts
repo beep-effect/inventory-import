@@ -1251,28 +1251,38 @@ export const importsEndpoints = Effect.gen(function* () {
     const lookedFor = Effect.fnUntraced(function* (
       cause: Cause.Cause<E | StorageUnavailable>
     ): Effect.fn.Return<boolean, E | StorageUnavailable> {
+      const failure = cause.pipe(
+        Cause.findErrorOption,
+        O.orElse(() => cause.pipe(Cause.findDefect, Result.getSuccess))
+      )
+      // What failed, by its type alone: the answer the person gets says less than this, or nothing of it.
+      const noted = Effect.annotateLogs({
+        "import.id": press.id,
+        "domain.correlation_id": press.commandId,
+        "app.step": `imports.${press.kind}`,
+        "error.type": O.match(failure, { onNone: () => "unknown", onSome: Span.errorType })
+      })
       const left = yield* Ref.get(went)
       const held = yield* Effect.option(found)
       if (!O.contains(held, true)) {
-        if (left) return yield* unread
+        if (left) {
+          yield* noted(Effect.logWarning("A press was sent and lost its answer: nothing shows whether it was taken"))
+          return yield* unread
+        }
         // Sent again after a lost answer, a press can fail before it is sent and still stand from the first time. So
         // the failure line is written only where the rows were read and do not hold the press, and the model does not
         // stand as if it had taken it.
         if (O.isSome(held)) {
           const maybe = yield* mayBeHeld(press)
-          if (maybe) return yield* unread
+          if (maybe) {
+            yield* noted(Effect.logWarning("A press failed before it was sent, and may have been taken before"))
+            return yield* unread
+          }
           yield* sayFailed(press)
         }
         return yield* Effect.failCause(cause)
       }
-      yield* Effect.logWarning("A press that was taken lost its answer: it is answered from what is stored").pipe(
-        Effect.annotateLogs({
-          "import.id": press.id,
-          "domain.correlation_id": press.commandId,
-          "app.step": `imports.${press.kind}`,
-          "error.type": cause.pipe(Cause.findErrorOption, O.match({ onNone: () => "Defect", onSome: Span.errorType }))
-        })
-      )
+      yield* noted(Effect.logWarning("A press that was taken lost its answer: it is answered from what is stored"))
       return true
     })
     return yield* run(sent).pipe(Effect.catchCauseIf(failedOnOurSide, lookedFor))
