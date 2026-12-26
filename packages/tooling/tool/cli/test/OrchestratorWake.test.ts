@@ -327,7 +327,7 @@ const renewedOn = (at: string): O.Option<RoleRecord> =>
 describe("orchestrator sweep --deliver when nothing changed", () => {
   it.effect(
     "sends the first sweep, stays silent on the same one while the lease outlasts the next, then sends before it lapses",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const swept = yield* Ref.make(O.none<SweptEntry>())
       const [first, sentFirst] = yield* deliveredAt({
         record: renewedOn("2026-12-10T08:29:00Z"),
@@ -344,14 +344,14 @@ describe("orchestrator sweep --deliver when nothing changed", () => {
         refuse: false,
         swept
       })
-      const written: SweepDelivery.Encoded = yield* S.encodeEffect(SweepDelivery)(silent.delivery)
-      expect(written).toStrictEqual({
-        _tag: "Unchanged",
-        generation: 4,
-        threadId: "thread-holder",
-        machine: "beep-worker",
-        sentAt: "2026-12-10T08:30:00.000Z"
-      })
+      expect(silent.delivery).toStrictEqual(
+        SweepDelivery.cases.Unchanged.make({
+          generation: 4,
+          threadId: "thread-holder",
+          machine: "beep-worker",
+          sentAt: DateTime.makeUnsafe("2026-12-10T08:30:00Z")
+        })
+      )
       expect(A.isReadonlyArrayEmpty(sentSilent)).toBe(true)
       assertSome(lastStream(silent), "Out")
 
@@ -369,14 +369,16 @@ describe("orchestrator sweep --deliver when nothing changed", () => {
   it.effect(
     "wakes the holder while its lease outlasts the next sweep by five minutes or less",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
-      const tagAt = Effect.fnUntraced(function* (at: string): Effect.fn.Return<string, never, Scope.Scope> {
+      const silentAt = Effect.fnUntraced(function* (at: string): Effect.fn.Return<boolean, never, Scope.Scope> {
         const swept = yield* Ref.make(O.none<SweptEntry>())
         yield* deliveredAt({ record: O.some(reachable), at: "2026-12-10T08:01:00Z", refuse: false, swept })
         const [done] = yield* deliveredAt({ record: O.some(reachable), at, refuse: false, swept })
-        return done.delivery._tag
+        return SweepDelivery.guards.Unchanged(done.delivery)
       })
-      const tags = yield* Effect.forEach(["2026-12-10T08:24:59Z", "2026-12-10T08:25:00Z"], tagAt, { concurrency: 1 })
-      expect(tags).toStrictEqual(["Unchanged", "Sent"])
+      const silent = yield* Effect.forEach(["2026-12-10T08:24:59Z", "2026-12-10T08:25:00Z"], silentAt, {
+        concurrency: 1
+      })
+      expect(silent).toStrictEqual([true, false])
     }, Effect.scoped)
   )
 
@@ -386,7 +388,7 @@ describe("orchestrator sweep --deliver when nothing changed", () => {
       const again = Effect.fnUntraced(function* (ask: {
         readonly record: RoleRecord
         readonly offline: boolean
-      }): Effect.fn.Return<string, never, Scope.Scope> {
+      }): Effect.fn.Return<boolean, never, Scope.Scope> {
         const swept = yield* Ref.make(O.none<SweptEntry>())
         yield* deliveredAt({ record: O.some(reachable), at: "2026-12-10T08:01:00Z", refuse: false, swept })
         const [done] = yield* deliveredAt({
@@ -396,9 +398,9 @@ describe("orchestrator sweep --deliver when nothing changed", () => {
           offline: ask.offline,
           swept
         })
-        return done.delivery._tag
+        return SweepDelivery.guards.Unchanged(done.delivery)
       })
-      const tags = yield* Effect.forEach(
+      const silent = yield* Effect.forEach(
         [
           { record: reachable, offline: false },
           { record: reachable, offline: true },
@@ -408,7 +410,7 @@ describe("orchestrator sweep --deliver when nothing changed", () => {
         again,
         { concurrency: 1 }
       )
-      expect(tags).toStrictEqual(["Unchanged", "Sent", "Sent", "Sent"])
+      expect(silent).toStrictEqual([true, false, false, false])
     }, Effect.scoped)
   )
 
