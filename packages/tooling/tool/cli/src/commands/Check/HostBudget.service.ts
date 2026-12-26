@@ -244,7 +244,8 @@ const sayWaiting = Effect.fnUntraced(function* (input: {
 }): Effect.fn.Return<WaitNotice> {
   const { ahead, slots, held, elapsed, notice } = input
   if (O.isNone(ahead)) return notice
-  const first = notice.next === 0 || (O.isSome(held) && !notice.forMemory)
+  const forMemory = notice.forMemory || O.isSome(held)
+  const first = notice.next === 0 || forMemory !== notice.forMemory
   if (!first && elapsed < notice.next) return notice
   const reason = O.match(held, {
     onNone: () => `Waiting for a host slot. ${ahead.value} ahead, limit ${slots}.`,
@@ -252,7 +253,7 @@ const sayWaiting = Effect.fnUntraced(function* (input: {
   })
   const since = first ? `Will wait up to ${timeLeft(elapsed)}.` : `Waited ${Duration.format(Duration.millis(elapsed))}.`
   yield* Console.log(`${reason} ${since}`)
-  return { next: elapsed + noticeMillis, forMemory: notice.forMemory || O.isSome(held) }
+  return { next: elapsed + noticeMillis, forMemory }
 })
 
 /** Says how a wait ended, for a run that said it waits. */

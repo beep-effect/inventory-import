@@ -362,48 +362,59 @@ describe("the widths of a check run", () => {
   })
 })
 
+/**
+ * What `use` makes of the real host, with the repository `tree` as `$HOME`; `variables` names more of the environment,
+ * each `<root>` in them the repository's root.
+ */
+const onRealHost = <A, E, R2>(input: {
+  readonly tree: R.ReadonlyRecord<string, string>
+  readonly variables: R.ReadonlyRecord<string, string>
+  readonly use: (host: HostBudget["Service"]) => Effect.Effect<A, E, R2>
+}) =>
+  inTree(
+    input.tree,
+    Effect.gen(function* () {
+      const repo = yield* Repo
+      const built = yield* Layer.build(HostBudget.layer)
+      const environment = ConfigProvider.fromUnknown({
+        HOME: repo.root,
+        ...R.map(input.variables, (value) => Str.replaceAll("<root>", repo.root)(value))
+      })
+      return yield* input
+        .use(Context.get(built, HostBudget))
+        .pipe(Effect.provideService(ConfigProvider.ConfigProvider, environment))
+    })
+  )
+
 /** The real host's readings, with these variables and the repository `tree` as `$HOME`. */
 const readingsWith = (input: {
   readonly tree: R.ReadonlyRecord<string, string>
   readonly variables: R.ReadonlyRecord<string, string>
-}) =>
-  inTree(
-    input.tree,
-    Effect.gen(function* () {
-      const repo = yield* Repo
-      const built = yield* Layer.build(HostBudget.layer)
-      const host = Context.get(built, HostBudget)
-      return yield* host.readings.pipe(
-        Effect.provideService(
-          ConfigProvider.ConfigProvider,
-          ConfigProvider.fromUnknown({ HOME: repo.root, ...input.variables })
-        )
-      )
-    })
-  )
+}) => onRealHost({ ...input, use: (host) => host.readings })
 
-/**
- * How the real host counts this run with the repository `tree` as `$HOME`, and the run files while it is counted and
- * after; `variables` names more of the environment, each `<root>` in them the repository's root.
- */
 /** Turns the memory wait off, so a test of the slots does not depend on the memory free on the machine it runs on. */
 const noFloor = { BEEP_MEMORY_FLOOR_GIB: "0" }
 
+/** A run counted by the real host, with the names of the run files while it is counted and `after`. */
+interface JoinedRun {
+  readonly run: HostRun
+  readonly runs: number
+  readonly others: number
+  readonly names: ReadonlyArray<string>
+  readonly after: ReadonlyArray<string>
+  readonly root: string
+}
+
+/** How the real host counts this run, as `onRealHost` sets it up, and the run files while it is counted and after. */
 const joinedWith = (input: {
   readonly tree: R.ReadonlyRecord<string, string>
   readonly variables?: R.ReadonlyRecord<string, string>
 }) =>
-  inTree(
-    input.tree,
-    Effect.gen(function* () {
+  onRealHost({
+    tree: input.tree,
+    variables: { ...noFloor, ...input.variables },
+    use: Effect.fnUntraced(function* (host): Effect.fn.Return<JoinedRun, RepoError, Repo> {
       const repo = yield* Repo
-      const built = yield* Layer.build(HostBudget.layer)
-      const host = Context.get(built, HostBudget)
-      const home = ConfigProvider.fromUnknown({
-        HOME: repo.root,
-        ...noFloor,
-        ...R.map(input.variables ?? {}, (value) => Str.replaceAll("<root>", repo.root)(value))
-      })
       const folder = repo.join(repo.root, ".cache/beep/host-runs")
       const names = Effect.map(repo.entries(folder), (files) =>
         A.sort(
@@ -417,10 +428,10 @@ const joinedWith = (input: {
           const others = yield* host.others
           return { run, runs: run.runs, others, names: yield* names }
         })
-      ).pipe(Effect.provideService(ConfigProvider.ConfigProvider, home))
+      )
       return { ...during, after: yield* names, root: repo.root }
     })
-  )
+  })
 
 const slotBudget = ({ pool, run }: { readonly pool: number; readonly run: number }) =>
   json({

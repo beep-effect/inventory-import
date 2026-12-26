@@ -1008,6 +1008,7 @@ export declare namespace HostRun {
  */
 export class RunClaim extends S.Opaque<RunClaim, { readonly brand: unique symbol }>()(
   S.Struct({
+    // literal-case: the record's name as beep-effect writes and reads it on the same host
     schema: S.tag("beep-host-run/v1").pipe(S.annotateKey({ description: "The name and version of the shared record" })),
     light: S.Boolean.pipe(S.annotateKey({ description: "Whether the run is too small to count against the host" })),
     slot: S.Struct({
