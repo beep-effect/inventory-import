@@ -32,6 +32,7 @@ import {
   agentServerSources,
   claudeSettingsSource
 } from "./support/rootSources.ts"
+import { inTree, onMain } from "./support/tree.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
@@ -281,6 +282,22 @@ const readServers = Effect.fnUntraced(function* (
   return serversOf(file)(mcpServers)
 })
 
+/** The committed files that name an agent's servers, found by their text. */
+const serverFiles = Effect.fnUntraced(function* (): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  // Left out: a server file that is neither at the root nor at most two folders deep in a folder whose name starts
+  // with a dot, such as one inside a package. The task's inputs are these same places, so a new file runs this.
+  const found = yield* repo.run("git", [
+    "grep",
+    "-lE",
+    '^mcpServers:|"(mcpServers|mcp)" *:|^[[:space:]]*\\[?[[:space:]]*["\']?mcp_servers',
+    "--",
+    ...A.map(agentServerPlaces, (place) => `:(glob)${place}`),
+    ...A.map(agentServerExclusions, (place) => `:(exclude,glob)${place}`)
+  ])
+  return yield* readLines(found.stdout)
+})
+
 layer(here)("the MCP servers of the committed agent files", (it) => {
   it.effect(
     "start on any machine, or say what they need",
@@ -303,18 +320,7 @@ layer(here)("the MCP servers of the committed agent files", (it) => {
   it.effect(
     "are all in files this test reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
-      const repo = yield* Repo
-      // Left out: a server file that is neither at the root nor at most two folders deep in a folder whose name starts
-      // with a dot, such as one inside a package. The task's inputs are these same places, so a new file runs this.
-      const found = yield* repo.run("git", [
-        "grep",
-        "-lE",
-        '^mcpServers:|"(mcpServers|mcp)" *:|^[[:space:]]*\\[?[[:space:]]*["\']?mcp_servers',
-        "--",
-        ...A.map(agentServerPlaces, (place) => `:(glob)${place}`),
-        ...A.map(agentServerExclusions, (place) => `:(exclude,glob)${place}`)
-      ])
-      const files = yield* readLines(found.stdout)
+      const files = yield* serverFiles()
       expect(A.difference(files, agentServerSources)).toEqual([])
     })
   )
@@ -347,6 +353,27 @@ const faultsIn = Effect.fnUntraced(function* ({
 })
 
 const shell = (line: string) => ({ command: "sh", args: ["-c", line] })
+
+describe("the search for files that name an agent's servers", () => {
+  it.effect(
+    "finds each way TOML writes a table, and no comment",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const files = yield* inTree(
+        {
+          ".codex/agents/comment.toml": "# mcp_servers are named in the root's file\n",
+          ".codex/agents/dotted.toml": 'mcp_servers.one.command = "/opt/tool/mcp"\n',
+          ".codex/agents/header.toml": '[mcp_servers.one]\ncommand = "/opt/tool/mcp"\n',
+          ".codex/agents/inline.toml": 'mcp_servers = { one = { command = "/opt/tool/mcp" } }\n'
+        },
+        Effect.gen(function* () {
+          yield* onMain()
+          return yield* serverFiles()
+        })
+      )
+      expect(files).toEqual([".codex/agents/dotted.toml", ".codex/agents/header.toml", ".codex/agents/inline.toml"])
+    })
+  )
+})
 
 describe("the rule for an agent file's server", () => {
   it.effect.each<{ readonly entry: ServerEntry.Encoded }>([
