@@ -3120,6 +3120,15 @@ Original proposal before the operator-only decision:
 
 ### tests-15: The import store's in-memory twin and the endpoint tests on it are retired for stories and Api tests on the memory host
 
+- **Done**. `commit`, `takeBack`, `finishReopen` and `removePastTheModel` are gone from the port, the adapter and
+  memory, and so are the old twin's `commitStep` and `takeBackStep` (`memorySteps.ts`). The `takeBackStep` in
+  `memoryLandings.ts` is a new function: it lands in memory a take-back the model has taken. Confirm and take-back are
+  tested in stories and on the real model in memory, which the app's tests reach through `twinModel.ts`. The domain's
+  endpoint tests use `modelOverTwin.ts`, a stand-in for the model over the twins. `ImportsTwin.test.ts` holds the
+  155-item sample. `ImportLists.slow.test.ts` (host and app) and `ActivityModelLines.slow.test.ts` hold the lists and
+  kept lines ([#2434](https://github.com/beep-effect/inventory-import/pull/2434)). Uploads, reads and the landing
+  functions remain in memory.
+
 - **Block**: Story, Host in memory, Api clients, Projection, Query
 - **Where**: `packages/catalog/model/src/Catalog.memory.ts:3-10`, `packages/catalog/model/src/Catalog.memory.ts:352`, `packages/catalog/model/src/Catalog.memory.ts:578`, `packages/catalog/model/src/Catalog.memory.ts:611`, `packages/catalog/model/src/Catalog.memory.ts:935-1733`, `packages/catalog/model/src/Import/ImportStore.port.ts:458-600`, `packages/catalog/model/package.json:32`, `packages/catalog/model/test/Endpoints.test.ts:43`, `packages/catalog/model/test/Endpoints.test.ts:57-280`, `packages/catalog/model/test/Endpoints.test.ts:398-493`, `packages/catalog/model/test/WaitedRows.test.ts:33`, `packages/catalog/model/test/StaleDecisions.test.ts:41`, `packages/catalog/model/test/MatchTakeBacks.test.ts:49`, `packages/catalog/model/test/WaitedRows.property.test.ts:1-8`, `packages/catalog/model/test/support.ts:122-139`, `packages/catalog/host/src/CatalogTest.test-layer.ts:1-15`, `packages/catalog/host/package.json:21`, `apps/inventory/test/server/support/app.ts:194-250`, `apps/inventory/test/server/ImportsTwin.test.ts:33-130`
 - **Today**: `ImportStoreMemory` (Catalog.memory.ts:935-1733, about 800 of the file's 1,917 lines, with `commitStep`, `withSaved` and `takeBackStep`) imitates each D1 batch as one pure step ("a twin answers what the D1 adapter answers", check for check), so every guard a write makes is written three times: handler, adapter SQL, twin. Five test files of the model package (4,316 lines: `Endpoints` 11 cases, `WaitedRows` 26, `WaitedRows.property` 1, `StaleDecisions` 39, `MatchTakeBacks` 19) drive `importsEndpoints` over it; `CatalogTest.memory` hands it to the app's tests (`inMemoryHandlers`), `DraftServer.test.ts` in the web package runs the handler over it, and `ImportsTwin.test.ts` holds its numbers against D1's for the messy sample. `Ports.test.ts` checks `handlersOf` by types and does not use the twin.
