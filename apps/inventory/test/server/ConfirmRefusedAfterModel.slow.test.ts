@@ -537,6 +537,22 @@ const UnreadStates = Models.pipe(
 const whileDelivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.raceFirst(effect, TestClock.adjust("25 millis").pipe(Effect.andThen(stored()), Effect.orDie, Effect.forever))
 
+/**
+ * `whileDelivering`, but the clock moves ten seconds at most, and then only the reads go on. A press whose record is held
+ * back waits ten real seconds. A clock moved by every read of that time passes the minute the schedule leaves a confirm
+ * to its request, sooner the faster a read is.
+ */
+const whilePressing = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.raceFirst(
+    effect,
+    TestClock.adjust("25 millis").pipe(
+      Effect.andThen(stored()),
+      Effect.repeat({ times: 399 }),
+      Effect.andThen(Effect.forever(stored())),
+      Effect.orDie
+    )
+  )
+
 interface OnePage {
   readonly client: Pick<TestClient, "imports">
   readonly view: ImportView
@@ -589,7 +605,7 @@ const pressedUpToD1 = Effect.fn("test.confirmCutOff.pressedUpToD1")(function* ({
   yield* reached.close
   MutableRef.set(waitsBeforeD1, O.some(wait))
   const waiting = yield* Effect.forkChild(press({ client, view }))
-  yield* whileDelivering(reached.await)
+  yield* whilePressing(reached.await)
   MutableRef.set(waitsBeforeD1, O.none())
   return { page: { client, view }, waiting }
 })

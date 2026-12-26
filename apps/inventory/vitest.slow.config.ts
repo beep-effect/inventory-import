@@ -6,9 +6,9 @@
  * end of a 606-second job. Starting it early lets the remaining files run alongside it on the other workers.
  *
  * `SLOW_SET` (`first`, `second`, `third` or `fourth`) runs one set of the files: CI gives each set a runner of its own.
- * The sets are fixed in `slowSets` so timings cannot move files between runners. ConfirmRefusedAfterModel and
- * WriteLimits start the first set, Stack the second (which shares its runner with the live test), MigrateLedger the
- * third, and MigrationCommands the fourth. Unset, every file runs.
+ * The sets are fixed in `slowSets` so timings cannot move files between runners. MemberSocket,
+ * ConfirmRefusedAfterModel and WriteLimits start the first set, Stack the second (which shares its runner with the live
+ * test), MigrateLedger the third, and MigrationCommands the fourth. Unset, every file runs.
  *
  * @packageDocumentation
  */
@@ -33,21 +33,21 @@ import base from "./vitest.config.ts"
  * longest. A file named here that is gone or in another set is passed over.
  */
 const slowFirst = [
-  "cli/test/MigrateLedger.slow.test.ts", // 174 s
-  "test/stack/Stack.slow.test.ts", // 150 s, its three expiry tests one after another
-  "test/server/ConfirmRefusedAfterModel.slow.test.ts", // 139 s
-  "test/server/WriteLimits.slow.test.ts", // 130 s
-  "test/server/MigrationCommands.slow.test.ts", // 95 s
-  "test/server/MemberSocket.slow.test.ts", // 90 s
-  "test/server/TakeBack.slow.test.ts", // 86 s
-  "test/server/ActivityModelLines.slow.test.ts", // 59 s
-  "test/server/ConfirmResult.slow.test.ts", // 50 s
-  "test/server/Imports.slow.test.ts", // 50 s
-  "test/server/ConfirmRevision.slow.test.ts", // 49 s
-  "test/server/TakeBackCutOff.slow.test.ts", // 43 s
-  "test/server/ReopenOverlap.slow.test.ts", // 34 s
-  "test/server/Assistant.slow.test.ts", // 30 s
-  "test/server/Auth.slow.test.ts" // 27 s
+  "cli/test/MigrateLedger.slow.test.ts", // 155 s
+  "test/stack/Stack.slow.test.ts", // 155 s, its three expiry tests one after another
+  "test/server/MigrationCommands.slow.test.ts", // 90 s
+  "test/server/MemberSocket.slow.test.ts", // 80 s
+  "test/server/ConfirmRefusedAfterModel.slow.test.ts", // 80 s
+  "test/server/WriteLimits.slow.test.ts", // 69 s
+  "test/server/TakeBack.slow.test.ts", // 63 s
+  "test/server/ActivityModelLines.slow.test.ts", // 45 s
+  "test/server/Imports.slow.test.ts", // 44 s
+  "test/server/ConfirmResult.slow.test.ts", // 40 s
+  "test/server/ImportLists.slow.test.ts", // 28 s
+  "test/server/ConfirmRevision.slow.test.ts", // 25 s
+  "test/server/TakeBackStanding.slow.test.ts", // 25 s
+  "test/server/ReopenOverlap.slow.test.ts", // 25 s
+  "test/server/TakeBackCutOff.slow.test.ts" // 22 s
 ] as const
 
 /**

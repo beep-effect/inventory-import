@@ -28,7 +28,6 @@ import * as SqlClient from "effect/sql/SqlClient"
 
 import type { D1Database, D1PreparedStatement, D1Result } from "@cloudflare/workers-types"
 import { vi } from "vitest"
-import { getPlatformProxy } from "wrangler"
 
 import { D1, D1Binding, NoRows } from "@beep/d1/D1"
 import { D1BatchMismatch, D1Error } from "@beep/d1/D1Error"
@@ -36,8 +35,9 @@ import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
 import { throwInTest } from "@beep/test-throw"
 
 import { $I } from "../src/internal/identity.ts"
+import { openLocalDatabase } from "../src/internal/localDatabase.ts"
 
-vi.mock("wrangler", { spy: true })
+vi.mock("../src/internal/localDatabase.ts", { spy: true })
 vi.mock("@effect/platform-node/NodeFileSystem", () => ({
   get layer() {
     return nodeFileSystemLayer()
@@ -91,6 +91,13 @@ const binding = () => ({
   withSession: vi.fn<D1Database["withSession"]>(),
   dump: vi.fn<D1Database["dump"]>()
 })
+
+/** Opens `db` as the next test database, and answers what its layer calls to stop it. */
+const openingWith = (db: D1Database) => {
+  const dispose = vi.fn<() => Effect.Effect<void, Cause.UnknownError>>(constant(Effect.void))
+  vi.mocked(openLocalDatabase).mockReturnValueOnce(Effect.succeed({ database: db, dispose: Effect.suspend(dispose) }))
+  return dispose
+}
 
 const preflightBinding = binding()
 
@@ -258,13 +265,13 @@ it.effect(
 )
 
 it.effect(
-  "returns a typed error when Wrangler proxy acquisition rejects",
+  "returns a typed error when the test database does not open",
   Effect.fnUntraced(function* (): Effect.fn.Return<
     void,
     Context.Context<Layer.Success<ReturnType<typeof D1Test.layer>>>
   > {
     const cause = new Cause.UnknownError("fixture", "Startup rejected")
-    vi.mocked(getPlatformProxy).mockRejectedValueOnce(cause)
+    vi.mocked(openLocalDatabase).mockReturnValueOnce(Effect.fail(D1Error.atExecution(cause)))
     const database = D1Test.layer(D1TestOptions.make({ migrations }))
     const error = yield* Layer.build(database).pipe(Effect.scoped, Effect.flip)
     expect(D1Error.is(error)).toBe(true)
@@ -277,8 +284,7 @@ it.effect(
   "sorts a reversed migration listing and skips non-SQL entries",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error> {
     const db = binding()
-    const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockResolvedValue(undefined)
-    vi.mocked(getPlatformProxy, { partial: true }).mockResolvedValueOnce({ env: { DB: db }, dispose })
+    openingWith(db)
     const fileSystem = FileSystem.FileSystem.pipe(
       Effect.map((fs) =>
         FileSystem.FileSystem.of({
@@ -310,8 +316,7 @@ it.effect(
   "reads one migration a folder, in name order, once the folder holds drizzle-kit's folders, and skips a stray .sql",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error> {
     const db = binding()
-    const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockResolvedValue(undefined)
-    vi.mocked(getPlatformProxy, { partial: true }).mockResolvedValueOnce({ env: { DB: db }, dispose })
+    openingWith(db)
     // Each folder's migration.sql is read from the flat fixture of the same migration; the stray file is not read.
     const folders = [
       ["20260102000000_note_tag/migration.sql", "0002_note_tag.sql"],
@@ -352,15 +357,14 @@ it.effect(
 
 layer(NodePath.layer)((it) => {
   it.effect(
-    "reports a missing seed as a filesystem failure and disposes the proxy",
+    "reports a missing seed as a filesystem failure and disposes the database",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Context.Context<Layer.Success<ReturnType<typeof D1Test.layer>>> | PlatformError.BadArgument,
       Path.Path
     > {
       const db = binding()
-      const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockResolvedValue(undefined)
-      vi.mocked(getPlatformProxy, { partial: true }).mockResolvedValueOnce({ env: { DB: db }, dispose })
+      const dispose = openingWith(db)
       const missing = new URL("seeds/missing seed.sql", fixtures)
       const path = yield* Path.Path
       const expectedPath = yield* path.fromFileUrl(missing)
@@ -388,15 +392,14 @@ layer(NodePath.layer)((it) => {
 })
 
 it.effect(
-  "skips an empty fixture, stops at the first failed file and disposes the proxy",
+  "skips an empty fixture, stops at the first failed file and disposes the database",
   Effect.fnUntraced(function* (): Effect.fn.Return<
     void,
     Context.Context<Layer.Success<ReturnType<typeof D1Test.layer>>>
   > {
     const db = binding()
     db.batch.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockRejectedValueOnce("Batch failed")
-    const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockResolvedValue(undefined)
-    vi.mocked(getPlatformProxy, { partial: true }).mockResolvedValueOnce({ env: { DB: db }, dispose })
+    const dispose = openingWith(db)
     const layer = D1Test.layer(
       D1TestOptions.make({
         migrations,
@@ -420,9 +423,9 @@ it.effect(
   "disposes once at scope exit and drops a rejection by name at Warn",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, D1Error> {
     const db = binding()
-    const cause = new Cause.UnknownError("fixture", "Shutdown rejected")
-    const dispose = vi.fn<Awaited<ReturnType<typeof getPlatformProxy>>["dispose"]>().mockRejectedValue(cause)
-    vi.mocked(getPlatformProxy, { partial: true }).mockResolvedValueOnce({ env: { DB: db }, dispose })
+    const dispose = openingWith(db).mockReturnValueOnce(
+      Effect.fail(new Cause.UnknownError("fixture", "Shutdown rejected"))
+    )
     const log = vi.fn<(level: string, message: unknown) => void>()
     const layer = D1Test.layer(D1TestOptions.make({ migrations }))
     yield* Effect.gen(function* () {
@@ -430,6 +433,6 @@ it.effect(
       expect(dispose).not.toHaveBeenCalled()
     }).pipe(Effect.scoped, Effect.withLogger(Logger.make(({ logLevel, message }) => log(logLevel, message))))
     expect(dispose).toHaveBeenCalledTimes(1)
-    expect(log).toHaveBeenCalledWith("Warn", expect.arrayContaining(["The D1 test proxy could not be disposed"]))
+    expect(log).toHaveBeenCalledWith("Warn", expect.arrayContaining(["The D1 test database could not be disposed"]))
   })
 )
