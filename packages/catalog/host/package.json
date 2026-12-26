@@ -24,7 +24,6 @@
     "./DraftStoreD1": "./src/DraftStore.adapter.ts",
     "./ItemPagesD1": "./src/ItemPages.adapter.ts",
     "./PurchasingSample": "./src/PurchasingSample.adapter.ts",
-    "./ItemsBeforeTheModelD1": "./src/ItemsBeforeTheModel.adapter.ts",
     "./ItemOriginsD1": "./src/ItemOrigins.adapter.ts",
     "./VersionedItemsD1": "./src/VersionedItems.adapter.ts",
     "./CutOffConfirmsD1": "./src/CutOffConfirms.adapter.ts",

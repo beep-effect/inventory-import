@@ -23,7 +23,6 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -124,12 +123,8 @@ import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemOrigins } from "@inventory/catalog-domain/Item/ItemOrigins.port"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
-import { takeBackSeeded as removeSeeded } from "@inventory/catalog-domain/Item/TakeBackSeeded.handler"
 import { VersionedItems } from "@inventory/catalog-domain/Item/VersionedItems.port"
-import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
 import type { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
-import type { SeededTakeBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
-import { SeededRemoval, nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import type { VersionedItem } from "@inventory/catalog-domain/Item/values/VersionedItem.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import type { Decider } from "@inventory/catalog-domain/Suggestion/Decider.external"
@@ -524,8 +519,7 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
   /**
    * The models `inMemoryOn` hosts, on a memory host `platform` and the catalog's `catalogStores`: the model Worker's own
    * composition (`modelsOn`), behind the model Worker's own sessions over the one session lookup this Worker already
-   * holds. A test that sends what the model Worker itself sends (its cron's seed) builds these once and gives them to
-   * `overHosted` as well. The access and knowledge models are hosted on their stores' twins in memory.
+   * holds. A test that sends what the model Worker itself sends builds these once and gives them to `overHosted` as well. The access and knowledge models are hosted on their stores' twins in memory.
    */
   static readonly hostedInMemory = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
     modelsOn({
@@ -1169,7 +1163,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
     const drafts = yield* DraftStore
     const plans = yield* ConfirmPlanStore
     const versionedItems = yield* VersionedItems
-    const heldItems = yield* HeldItems
     const itemOrigins = yield* ItemOrigins
     const cutOffs = yield* CutOffConfirms
     const sessions = yield* SessionLookup
@@ -1449,84 +1442,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
       yield* settled({ importId, commits: receipt.commits, headers })
     }, Effect.scoped)
 
-    // As the person taking the import back. Each removal the model refuses, or keeps as changed since, is logged with
-    // the item's send id; any other fault is logged once and the run answers nothing removed. Then waits until
-    // `ItemRows` has written what was removed, so the Items page read after the take-back no longer lists it.
-    // decision: 2026-12-15-a-take-back-removes-the-seeded-items-too
-    const takeBackSeeded: ImportCommandsShape["takeBackSeeded"] = Effect.fn("ImportCommands.takeBackSeeded")(
-      function* ({ importId, organizationId, takeBack }): Effect.fn.Return<SeededTakeBack, never, Scope.Scope> {
-        const headers = yield* carriedNow
-        const server = yield* models.catalogServer
-        const member = yield* models.catalogMember
-        const removed = yield* Ref.make<ReadonlyArray<Query.AtLeast>>([])
-        const remove = ({
-          command,
-          commandId
-        }: {
-          readonly command: RemoveItem.Command
-          readonly commandId: string
-        }): Effect.Effect<SeededRemoval> =>
-          server.RemoveItem(command, { commandId, headers }).pipe(
-            Effect.tap((receipt) => Ref.update(removed, (all) => A.appendAll(all, receipt.commits))),
-            Effect.flatMap((receipt) =>
-              RemoveItem.Outcome.is.Removed(receipt.reply.outcome)
-                ? Effect.succeed(SeededRemoval.Enum.Removed)
-                : Effect.as(
-                    Effect.logWarning(
-                      "The catalog's model kept an item the take-back removed from D1: it changed since"
-                    ),
-                    SeededRemoval.Enum.Kept
-                  )
-            ),
-            Effect.catch((refused) =>
-              Effect.as(
-                Effect.logWarning("The catalog's model refused to remove an item the take-back removed from D1").pipe(
-                  Effect.annotateLogs("error.type", Span.errorType(refused))
-                ),
-                SeededRemoval.Enum.Refused
-              )
-            ),
-            Effect.annotateLogs({ "import.id": importId, "domain.correlation_id": commandId })
-          )
-        // The SKUs' keys D1 still holds after the take-back: a changed record it kept, named, stays in the model.
-        const stored = (keys: ReadonlyArray<string>) =>
-          Effect.map(imports.storedAmong(keys, organizationId), (items) => A.map(items, skuKey))
-        const totals = yield* removeSeeded({ organizationId, importId, takeBack, stored, remove }).pipe(
-          Effect.provideService(HeldItems, heldItems),
-          Effect.catchTag("StorageUnavailable", (failure) =>
-            Effect.as(
-              Effect.logWarning("The take-back could not read the items the model holds of the import").pipe(
-                Effect.annotateLogs({ "app.storage.during": failure.during })
-              ),
-              nothingTakenBack
-            )
-          )
-        )
-        const commits = yield* Ref.get(removed)
-        if (A.isReadonlyArrayNonEmpty(commits)) {
-          yield* member.ItemFacets({}, { atLeast: commits, headers }).pipe(
-            Effect.asVoid,
-            Effect.catch(() =>
-              Effect.logWarning("The Items page's rows did not catch up with the take-back's removals")
-            )
-          )
-        }
-        // Said only where a removal was sent: a take-back that found none of its items in the model logs nothing.
-        if (totals.removed + totals.kept + totals.refused > 0) {
-          yield* Effect.logInfo(
-            `The take-back removed ${totals.removed} seeded items from the catalog's model; ${totals.kept} kept, ${totals.refused} refused, ${totals.stillStored} still stored`
-          ).pipe(Effect.annotateLogs({ "import.id": importId, "domain.correlation_id": takeBack }))
-        }
-        return totals
-      },
-      Effect.scoped,
-      // D1's take-back is written: a fault here is logged, and the request answers the import as it now is.
-      Effect.catchDefect(() =>
-        Effect.as(Effect.logWarning("The take-back's removal of the seeded items failed"), nothingTakenBack)
-      ),
-      Effect.annotateLogs("app.step", "ImportCommands.takeBackSeeded")
-    )
-
     const heldTakenBack: ImportCommandsShape["heldTakenBack"] = Effect.fn("ImportCommands.heldTakenBack")(function* ({
       importId
     }): Effect.fn.Return<TakeBackHeld, StorageUnavailable, Scope.Scope> {
@@ -1642,7 +1557,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
       press,
       confirm,
       takeBack,
-      takeBackSeeded,
       heldTakenBack,
       heldConfirm,
       reopen,

@@ -185,7 +185,7 @@ const refuseStillWriting = Effect.fnUntraced(function* (input: {
  * way when one it would write is stored since, or is on another version at the same revision. Staged with the older
  * version, the model would leave that item as it is while D1, which compares its id and revision only, replaced it. A
  * person's edit moves the revision too: it goes on, and D1's write refuses it. A replacement of an item the model
- * holds no row of, stored before the model and not reached by the seed, is staged with no version: the model leaves
+ * holds no row of, stored before the model, is staged with no version: the model leaves
  * it, and D1 replaces it.
  *
  * decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written

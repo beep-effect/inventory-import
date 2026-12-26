@@ -529,7 +529,7 @@ layer(stores)("D1 confirm", (it) => {
         Effect.fnUntraced(function* (id: ItemId): Effect.fn.Return<void, StorageUnavailable> {
           const found = A.findFirst(stored, (row) => row.id === id)
           assertTrue(O.isSome(found), "the edit target must exist")
-          // A seed starts at revision one even when the legacy import has already replaced the item.
+          // The fixture creates the item in the model, so its row there starts at revision one.
           const projected = yield* items.current(found.value.sku).pipe(Effect.orDie)
           expect(projected.revision).toBe(1)
           const edited = yield* items

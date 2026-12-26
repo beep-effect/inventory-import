@@ -47,7 +47,6 @@ import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handl
 import { ConfirmTaken } from "@inventory/catalog-domain/Import/values/ConfirmTaken.value"
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
-import { nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -60,7 +59,6 @@ const press: ImportCommandsShape["press"] = () => Effect.succeedNone
 const confirm: ImportCommandsShape["confirm"] = () =>
   Effect.succeed(ConfirmTaken.make({ line: LineKept.Enum.ByTheModel, replacements: [] }))
 const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
-const takeBackSeeded: ImportCommandsShape["takeBackSeeded"] = () => Effect.succeed(nothingTakenBack)
 // Still walking, with D1's take-back written by the twins: a reopen has nothing to finish first.
 const heldTakenBack: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.NotHeld)
 // Every confirm here is written by the request that pressed it.
@@ -71,7 +69,6 @@ const stillWalking = ImportCommands.of({
   press,
   confirm,
   takeBack,
-  takeBackSeeded,
   heldTakenBack,
   heldConfirm,
   reopen,
@@ -89,7 +86,6 @@ const viewBehind = (reopens: Ref.Ref<number>) => {
     press,
     confirm,
     takeBack,
-    takeBackSeeded,
     heldTakenBack: heldWalking,
     heldConfirm,
     reopen: counted,
@@ -103,7 +99,6 @@ const stillWriting = ImportCommands.of({
   press,
   confirm,
   takeBack,
-  takeBackSeeded,
   heldTakenBack,
   heldConfirm: beingWritten,
   reopen,

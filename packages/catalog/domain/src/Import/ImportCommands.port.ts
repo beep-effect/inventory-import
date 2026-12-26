@@ -22,7 +22,6 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { ConfirmStillSaving } from "../Confirm/ConfirmStillSaving.rejection.ts"
 import type { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
-import type { SeededTakeBack } from "../Item/values/SeededTakeBack.value.ts"
 import { $I } from "../internal/identity.ts"
 import type { ImportNotFound, NotOpen, NotPermitted, ReviewMovedOn, StillBeingTakenBack } from "./Import.rejection.ts"
 import type { ConfirmPlanExpired, NotWhatWasShown, PlanBehind } from "./commands/ConfirmImport.command.ts"
@@ -131,18 +130,6 @@ export interface ImportCommandsShape {
     readonly seen: number
     readonly counts: TakeBackCounts
   }) => Effect.Effect<void, TakeBackRefused | StorageUnavailable>
-  /**
-   * Once the take-back `takeBack` of an import the model has no record of is written to D1, sends `RemoveItem` for
-   * each item the seed copied of the import into the model that D1 no longer holds (`takeBackSeeded`), as the person
-   * taking it back, and waits until `ItemRows` has written what it removed. An item D1 still holds (a changed record
-   * the take-back kept) is left. It never fails: D1's take-back is written, so a refusal, or a model that cannot be
-   * reached, is logged with what it touched, and the answer counts it refused.
-   */
-  readonly takeBackSeeded: (input: {
-    readonly importId: ImportId
-    readonly organizationId: OrganizationId
-    readonly takeBack: string
-  }) => Effect.Effect<SeededTakeBack>
   /**
    * Where the model's view of the import holds its take-back (`TakeBackHeld`): `Walked` is what a take-back cut off
    * between the model's write and D1's leaves behind once the model is done with it. `NoRecord` for an import the model

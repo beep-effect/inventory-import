@@ -43,7 +43,7 @@ export class Event extends Domain.Event(
 ) {}
 export declare namespace Event {
   /**
-   * The ItemCreated payload, with the original date and aisle when seeded.
+   * The ItemCreated payload, with the item's own date and aisle where the create gave them.
    *
    * @see {@link Event} for how the schema reads this input
    * @category models

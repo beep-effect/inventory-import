@@ -107,7 +107,6 @@ export const slowSets: R.ReadonlyRecord<"first" | "second" | "third" | "fourth",
     "test/server/TakeBackCutOff.slow.test.ts",
     "test/server/TakeBackOverlap.slow.test.ts",
     "test/server/TakeBackPreviewHosted.slow.test.ts",
-    "test/server/TakeBackSeeded.slow.test.ts",
     "test/server/TrialOrganization.slow.test.ts"
   ]
 }

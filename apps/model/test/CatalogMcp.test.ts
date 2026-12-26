@@ -5,6 +5,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
@@ -14,10 +15,9 @@ import * as InMemory from "@alchemy.run/domain/InMemory"
 
 import { JsonValue } from "@beep/schema/Wire"
 
-import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
-import { catalogMcpRequest, modelsWorker } from "@inventory/model-app/Models"
+import { createImported } from "@inventory/catalog-domain/Item/ItemEdit.memory"
+import { HostedModels, catalogMcpRequest, modelsWorker } from "@inventory/model-app/Models"
 
-import { seedItemsOnCron } from "../src/ItemSeed.host.ts"
 import { ana, hal } from "./support/binding.ts"
 import { bolt, hostedOn } from "./support/catalog.ts"
 
@@ -27,18 +27,9 @@ it.effect(
     const memory = InMemory.make()
     const services = yield* memory.layer.pipe(hostedOn, Layer.build, Effect.orDie)
     const source = yield* bolt
-    yield* seedItemsOnCron().pipe(
-      Effect.provideService(
-        ItemsBeforeTheModel,
-        ItemsBeforeTheModel.of({
-          organizations: Effect.succeed(["org_prairie"]),
-          ofOrganization: Effect.fn("ItemsBeforeTheModel.ofOrganization")(() => Effect.succeed([source])),
-          seededGone: Effect.succeed([])
-        })
-      ),
-      Effect.provideContext(services)
-    )
-    // The seed commits the item before the background delivery writes its ItemRows projection.
+    const { catalog } = Context.get(services, HostedModels)
+    yield* createImported(source).pipe(Effect.provideContext(catalog))
+    // The create commits the item before the background delivery writes its ItemRows projection.
     yield* Effect.yieldNow.pipe(Effect.andThen(memory.control.idle), Effect.repeat({ until: (idle) => idle }))
     const worker = yield* modelsWorker.pipe(Effect.provideContext(services))
     const handler = HttpEffect.toWebHandler(worker.fetch)

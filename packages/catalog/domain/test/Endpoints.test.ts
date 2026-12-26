@@ -76,11 +76,7 @@ import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/Con
 import { CutOffConfirm } from "@inventory/catalog-domain/Confirm/values/CutOffConfirm.value"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { importRows } from "@inventory/catalog-domain/Import/Import.metrics"
-import {
-  NoImportThere,
-  ReviewMovedOn,
-  ImportNotFound as UnknownToTheModel
-} from "@inventory/catalog-domain/Import/Import.rejection"
+import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportListStoreMemory } from "@inventory/catalog-domain/Import/ImportListStore.memory"
@@ -99,7 +95,6 @@ import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHe
 import type { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import type { ItemPagesShape } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
-import { nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
@@ -1249,7 +1244,6 @@ const press: ImportCommandsShape["press"] = () => Effect.succeedNone
 const taken: ImportCommandsShape["confirm"] = () =>
   Effect.succeed(ConfirmTaken.make({ line: LineKept.Enum.ByTheModel, replacements: [] }))
 const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
-const takeBackSeeded: ImportCommandsShape["takeBackSeeded"] = () => Effect.succeed(nothingTakenBack)
 const heldTakenBack: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.NotHeld)
 const noRecord: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.NoRecord)
 const noneHeld: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
@@ -1259,7 +1253,6 @@ const takingEveryPress = ImportCommands.of({
   press,
   confirm: taken,
   takeBack,
-  takeBackSeeded,
   heldTakenBack,
   heldConfirm: noneHeld,
   reopen,
@@ -1634,8 +1627,8 @@ describe("a take-back that failed on our side", () => {
   })
 
   /**
-   * Marcus's press on import `id`, which the model has no record of: today's write of it lands, `meanwhile` happens,
-   * and only then is the write's answer lost. With how often today's store wrote it, and whose copies the seed removed.
+   * Marcus's press on import `id`, which the model took: today's write of it lands, `meanwhile` happens, and only
+   * then is the write's answer lost. With how often today's store wrote it.
    */
   const answerLostAfterLanding = Effect.fnUntraced(function* ({
     id,
@@ -1643,11 +1636,7 @@ describe("a take-back that failed on our side", () => {
   }: {
     readonly id: ImportId
     readonly meanwhile: Effect.Effect<void>
-  }): Effect.fn.Return<
-    { readonly answered: ImportView; readonly written: number; readonly copies: ReadonlyArray<ImportId> },
-    PressFailure,
-    PressNeeds
-  > {
+  }): Effect.fn.Return<{ readonly answered: ImportView; readonly written: number }, PressFailure, PressNeeds> {
     const inner = yield* ImportStore
     const writes = yield* Ref.make(0)
     const landsUnanswered: ImportStoreShape["takeBack"] = (write) =>
@@ -1658,20 +1647,11 @@ describe("a take-back that failed on our side", () => {
           Effect.andThen(meanwhile),
           Effect.andThen(Effect.die(Invariant.make({ message: "The test's store loses its answer" })))
         )
-    const seeded = yield* Ref.make<ReadonlyArray<ImportId>>([])
-    const unrecorded: ImportCommandsShape["takeBack"] = () =>
-      Effect.fail(UnknownToTheModel.make({ reason: NoImportThere }))
-    const removed: ImportCommandsShape["takeBackSeeded"] = ({ importId }) =>
-      seeded.pipe(Ref.update(A.append(importId)), Effect.as(nothingTakenBack))
-    const commands = ImportCommands.of(
-      Struct.assign(takingEveryPress, { takeBack: unrecorded, takeBackSeeded: removed, heldTakenBack: noRecord })
-    )
-    const answered = yield* pressedOver({ id, commands }).pipe(
+    const answered = yield* pressedOver({ id, commands: takingEveryPress }).pipe(
       Effect.provideService(ImportStore, ImportStore.of({ ...inner, takeBack: landsUnanswered }))
     )
     const written = yield* Ref.get(writes)
-    const copies = yield* Ref.get(seeded)
-    return { answered, written, copies }
+    return { answered, written }
   })
 
   layer(App, { buildPerTest: true })("the model's answer known, today's write failed", (it) => {
@@ -1721,13 +1701,13 @@ describe("a take-back that failed on our side", () => {
     )
 
     it.effect(
-      "removes the seed's copies once when the model has no record of the import and only the write's answer was lost",
+      "is not written again when only the write's answer was lost",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, PressNeeds> {
         const { id } = yield* inForce
-        const { answered, written, copies } = yield* answerLostAfterLanding({ id, meanwhile: Effect.void })
+        const { answered, written } = yield* answerLostAfterLanding({ id, meanwhile: Effect.void })
         expect(answered.status).toBe("TakenBack")
         // It landed the first time, so today's store is not written again.
-        expect([written, copies]).toEqual([1, [id]])
+        expect(written).toBe(1)
         const back = yield* said("Took back an import")
         expect(back).toEqual(["Marcus Oyelaran: Took back an import: five.csv: removed 3 items"])
         const failed = yield* said("failed")
@@ -1747,7 +1727,7 @@ describe("a take-back that failed on our side", () => {
             as(marcus),
             Effect.orDie
           )
-        const { answered, written, copies } = yield* answerLostAfterLanding({
+        const { answered, written } = yield* answerLostAfterLanding({
           id,
           meanwhile: Effect.asVoid(confirmedAgain)
         })
@@ -1755,7 +1735,7 @@ describe("a take-back that failed on our side", () => {
         expect(answered.status).toBe("Imported")
         const stands = yield* standsAs(id)
         expect(stands).toEqual(["Imported", 3])
-        expect([written, copies]).toEqual([1, [id]])
+        expect(written).toBe(1)
         const back = yield* said("Took back an import")
         expect(back).toEqual(["Marcus Oyelaran: Took back an import: five.csv: removed 3 items"])
         const failed = yield* said("failed")

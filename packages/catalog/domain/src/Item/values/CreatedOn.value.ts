@@ -1,7 +1,7 @@
 /**
  * When an item was created, as its create says it, told by `_tag`: at the commit of the create, or on a date the create
- * carries. Only the one-time seed of the items stored before the model carries a date, so an item stored before keeps
- * the date the person already saw.
+ * carries. No confirm's create carries a date. The creates already stored for items older than the model do, so such an
+ * item keeps the date the person already saw.
  *
  * @packageDocumentation
  */
@@ -19,7 +19,7 @@ import { $I } from "../../internal/identity.ts"
  * **Details**
  *
  * - `AtCommit`: when the create was committed, as every confirm's create is.
- * - `On`: on the date the create carries: the date an item stored before the model was stored on.
+ * - `On`: on the date the create carries: the date the item was first stored on.
  *
  * @see {@link CreatedOn.Encoded} for the cases tagged `AtCommit` and `On`
  * @category models
@@ -81,7 +81,7 @@ export const createdAt: {
   /**
    * Data-first: what the create says, then the commit's time.
    *
-   * **Example** (Reading a seeded item's date)
+   * **Example** (Reading a create that carries a date)
    *
    * ```ts
    * import * as DateTime from "effect/DateTime"

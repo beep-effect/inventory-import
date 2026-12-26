@@ -95,12 +95,8 @@ import type { HeldItemsShape } from "@inventory/catalog-domain/Item/HeldItems.po
 import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemOriginsNone } from "@inventory/catalog-domain/Item/ItemOrigins.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
-import { seedItems } from "@inventory/catalog-domain/Item/SeedItems.handler"
 import { VersionedItemsMemory } from "@inventory/catalog-domain/Item/VersionedItems.memory"
-import type { SeedTotals } from "@inventory/catalog-domain/Item/values/ItemBeforeTheModel.value"
 import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
-import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
 import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
@@ -113,7 +109,7 @@ import { StorageUnavailable, storageInBackground } from "@inventory/kernel/Stora
 import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { AccessStoresD1 } from "@inventory/model-app/AccessHost"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
-import { HostedModels, departureOn, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
+import { departureOn, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
 import worker from "../../../cloudflare.config.ts"
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
@@ -260,56 +256,6 @@ const modelsWithMemberRows = (platform: typeof clockedPlatform) =>
       })
     )
   )
-
-/** The seed `ModelsSeeding` holds for the test: set when that Layer is built, none before. */
-const seeding = MutableRef.make(O.none<Effect.Effect<SeedTotals, StorageUnavailable>>())
-
-/**
- * The site's models on the fixture's D1, as `ModelsInMemory`, with the seed of the items stored before the model at
- * hand (`seedNow`): what the model Worker's cron sends, which no endpoint of the site sends. Slow: name the file
- * `*.slow.test.ts`, and give it to `testAppOn`.
- */
-export const ModelsSeeding = Layer.unwrap(
-  Effect.clockWith((clock) => {
-    const memory = InMemoryPlatform.make({ now: () => clock.currentTimeMillisUnsafe() })
-    // Every delivery the seed queued has run: `ItemRows` has written each item it created.
-    const quiet = Effect.yieldNow.pipe(Effect.andThen(memory.control.idle), Effect.repeat({ until: (idle) => idle }))
-    const kept = Layer.effectDiscard(
-      Effect.gen(function* () {
-        const { catalog } = yield* HostedModels
-        const before = yield* ItemsBeforeTheModel
-        const seed = seedItems().pipe(
-          Effect.provideContext(catalog),
-          Effect.provideService(ItemsBeforeTheModel, before),
-          Effect.tap(() => quiet)
-        )
-        yield* Effect.sync(() => MutableRef.set(seeding, O.some(seed)))
-      })
-    ).pipe(Layer.provide(ItemsBeforeTheModelD1))
-    return Effect.succeed(
-      Models.overHosted().pipe(
-        Layer.merge(kept),
-        Layer.provide(Models.hostedInMemory({ platform: memory.layer, catalogStores: CatalogStoresD1 }))
-      )
-    )
-  })
-)
-
-/**
- * Runs the model Worker's seed once over the app `ModelsSeeding` built, and waits until `ItemRows` has written what it
- * created.
- *
- * @category programs
- */
-export const seedNow: Effect.Effect<SeedTotals, StorageUnavailable> = Effect.suspend(() =>
-  seeding.pipe(
-    MutableRef.get,
-    Effect.fromOption,
-    Effect.mapError(() => Invariant.make({ message: "seedNow runs only in an app built with ModelsSeeding" })),
-    Effect.orDie,
-    Effect.flatten
-  )
-)
 
 /** The whole app on a fresh test database, as the Worker composes it, with the header identity naming the actor. */
 export const TestApp = makeApp({
