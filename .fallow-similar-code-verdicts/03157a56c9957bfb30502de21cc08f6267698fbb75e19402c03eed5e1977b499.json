@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:03157a56c9957bfb30502de21cc08f6267698fbb75e19402c03eed5e1977b499",
+  "review_key": "similar-code:review:v1:f777126e2da2ad1f5edf19d25aaff76647f663839ddead4808205d3f96862492",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "serverFaults says what is wrong with one server's entry: a home folder, a need its row does not say, a start no checkout can make, or telemetry on by default. faultsOf runs it over every server and then checks the other way, that each row names a server some file starts and only needs an entry has. They already share textOf and evidence, the part that was written twice."
+}
