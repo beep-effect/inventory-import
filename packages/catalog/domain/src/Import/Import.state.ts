@@ -582,7 +582,7 @@ export const itemsBeingTakenBack = (s: State): boolean =>
  *
  * `confirmedAt` is the change of the last confirm that stands and `writtenAt` the change of the last one marked written
  * (`ItemsWritten`), so the two differ on a confirmed import only while its items are being written. A reopen and a
- * take-back are refused then, and so is another import's confirm that would replace one of those items.
+ * take-back are refused then, and so is another import's confirm that would write one of those items.
  *
  * **Example** (An open import writes no items)
  *

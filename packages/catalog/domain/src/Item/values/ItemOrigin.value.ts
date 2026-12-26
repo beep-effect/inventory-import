@@ -1,6 +1,6 @@
 /**
  * An item the model has no row of yet, read with the import the model holds that stored it: what a confirm asks of an
- * item it would replace, to tell an item still being written from one stored before the model.
+ * item it would write, to tell an item still being written from one stored before the model.
  *
  * @packageDocumentation
  */
