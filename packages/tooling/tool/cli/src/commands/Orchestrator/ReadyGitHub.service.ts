@@ -22,6 +22,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -64,6 +65,9 @@ const PULL_FIELDS = `
   number title body closed isDraft isCrossRepository baseRefName headRefOid mergeable changedFiles
   labels(first: 20) { totalCount nodes { name } }
   mergeQueueEntry { position state }
+  timelineItems(last: 1, itemTypes: [ADDED_TO_MERGE_QUEUE_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT, PULL_REQUEST_COMMIT]) {
+    nodes { _tag: __typename ... on RemovedFromMergeQueueEvent { createdAt reason } }
+  }
   reviewThreads(first: 100) { totalCount nodes { isResolved } }
   files(first: 100) { totalCount nodes { path changeType } }
   commits(last: 1) { nodes { commit {
@@ -172,6 +176,23 @@ class ReadyHeadOnWire extends S.Opaque<ReadyHeadOnWire, { readonly brand: unique
   )
 ) {}
 
+/** The newest of a pull request's commits, its entries in the merge queue and its removals from it. */
+const ReadyTurnOnWire = S.TaggedUnion({
+  PullRequestCommit: {},
+  AddedToMergeQueueEvent: {},
+  RemovedFromMergeQueueEvent: {
+    createdAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When it left the queue" })),
+    reason: S.String.pipe(
+      S.annotateKey({ description: "Why: merged, manual, failed_checks and so on; null when GitHub does not say" }),
+      S.OptionFromNullOr
+    )
+  }
+}).pipe(
+  $I.annotate("ReadyTurnOnWire", {
+    description: "The newest commit of a pull request, or its newest entry in the merge queue or removal from it"
+  })
+)
+
 /** A pull request as both queries give it. */
 class ReadyPullOnWire extends S.Opaque<ReadyPullOnWire, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -193,6 +214,16 @@ class ReadyPullOnWire extends S.Opaque<ReadyPullOnWire, { readonly brand: unique
       position: S.Int.pipe(S.annotateKey({ description: "Its place" })),
       state: ReadyQueueState.pipe(S.annotateKey({ description: "Where the entry stands" }))
     }).pipe(S.annotateKey({ description: "Its entry in the merge queue; null when it has none" }), S.OptionFromNullOr),
+    timelineItems: S.Struct({
+      nodes: ReadyTurnOnWire.pipe(
+        S.OptionFromNullOr,
+        S.Array,
+        S.annotateKey({ description: "The newest one alone, null when GitHub could not give it" })
+      )
+    }).pipe(
+      S.annotateKey({ description: "Its commits and its turns in the merge queue, null when GitHub gives none" }),
+      S.OptionFromNullOr
+    ),
     reviewThreads: connection(
       S.Struct({ isResolved: S.Boolean.pipe(S.annotateKey({ description: "Whether the thread is resolved" })) })
     ).pipe(S.annotateKey({ description: "Its review threads" })),
@@ -258,12 +289,28 @@ const commitOf = (node: ReadyPullOnWire): O.Option<ReadyCommitOnWire> =>
     (commit) => commit.oid === node.headRefOid
   )
 
+/** The newest of its commits and its turns in the merge queue. Every pull request has a commit, so none is a gap. */
+const turnOf = (node: ReadyPullOnWire) =>
+  node.timelineItems.pipe(
+    O.flatMap((items) => A.last(items.nodes)),
+    O.flatten
+  )
+
+/** How its head left the merge queue, when that is the newest thing that happened to it and it was not a merge. */
+const leftQueueOf = (node: ReadyPullOnWire): ReadyPull["leftQueue"] =>
+  turnOf(node).pipe(
+    O.filter(ReadyTurnOnWire.guards.RemovedFromMergeQueueEvent),
+    O.map(({ createdAt, reason }) => ({ at: createdAt, reason: O.getOrElse(reason, () => "no reason given") })),
+    O.filter(({ reason }) => Str.toLowerCase(reason) !== "merged")
+  )
+
 /** What the answer holds only in part, one sentence each. */
 const unreadOf = (node: ReadyPullOnWire): ReadonlyArray<string> => {
   const commit = commitOf(node)
   const suites = O.flatMap(commit, (found) => found.checkSuites)
   return A.flatten([
     O.isNone(commit) ? A.of("GitHub did not give the checks of its head") : A.empty<string>(),
+    O.isNone(turnOf(node)) ? A.of("GitHub did not say whether its head left the merge queue") : A.empty<string>(),
     A.flatMap(A.fromOption(node.labels), (page) => shortPage({ what: "labels", page })),
     shortPage({ what: "review threads", page: node.reviewThreads }),
     A.flatMap(A.fromOption(suites), (page) => shortPage({ what: "check suites", page })),
@@ -329,6 +376,7 @@ const pullOf = (ask: {
     ),
     mergeable: node.mergeable,
     queue: node.mergeQueueEntry,
+    leftQueue: leftQueueOf(node),
     unresolved: A.length(A.filter(node.reviewThreads.nodes, (thread) => !thread.isResolved)),
     suites: commit.pipe(
       O.flatMap((found) => found.checkSuites),

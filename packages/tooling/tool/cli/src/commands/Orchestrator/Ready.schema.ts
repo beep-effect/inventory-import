@@ -30,6 +30,10 @@ const placeKey = S.Int.pipe(S.annotateKey({ description: "Its place in the merge
 const goalKey = S.String.pipe(S.annotateKey({ description: "The goal the freeze serves, as goals/<slug>" }))
 const reasonKey = S.String.pipe(S.annotateKey({ description: "Why the files must not change until then" }))
 const untilKey = S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the freeze ends" }))
+const leftAtKey = S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When it left the merge queue" }))
+const leftWhyKey = S.String.pipe(
+  S.annotateKey({ description: "Why, in GitHub's word: manual when a person took it out, failed_checks and so on" })
+)
 const saidKey = S.String.pipe(S.annotateKey({ description: "What the merge gate said, in its own words" }))
 
 /**
@@ -137,6 +141,9 @@ export declare namespace ReadySuite {
  * `unread` holds one sentence for each part GitHub did not give whole, such as the files of a pull request with more
  * of them than one page holds. One such sentence is enough to keep it from being ready.
  *
+ * `leftQueue` is there only while the head that left the merge queue is still the head: no commit and no new entry in
+ * the queue came after it.
+ *
  * @see {@link ReadyPull.Encoded} for fields such as `number` and `title`
  * @category models
  */
@@ -154,6 +161,10 @@ export class ReadyPull extends S.Opaque<ReadyPull, { readonly brand: unique symb
     mergeable: SweepMergeable.pipe(S.annotateKey({ description: "Whether GitHub can merge it" })),
     queue: S.Struct({ position: placeKey, state: queueStateKey }).pipe(
       S.annotateKey({ description: "Its entry in the merge queue; null when it has none" }),
+      S.OptionFromNullOr
+    ),
+    leftQueue: S.Struct({ at: leftAtKey, reason: leftWhyKey }).pipe(
+      S.annotateKey({ description: "How its head left the merge queue unmerged; null when it did not" }),
       S.OptionFromNullOr
     ),
     unresolved: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
@@ -185,6 +196,7 @@ export declare namespace ReadyPull {
     readonly labels: ReadonlyArray<string>
     readonly mergeable: SweepMergeable.Encoded
     readonly queue: { readonly position: number; readonly state: ReadyQueueState.Encoded } | null
+    readonly leftQueue: { readonly at: string; readonly reason: string } | null
     readonly unresolved: number
     readonly suites: ReadonlyArray<ReadySuite.Encoded>
     readonly statuses: ReadonlyArray<ReadyCheck.Encoded>
@@ -230,7 +242,8 @@ export declare namespace FrozenFiles {
  *
  * `MainRed` when `main`'s last push run or last night is red and the body does not say that it mends it. `NoCiRun` when
  * other checks are there and `ci.yml` has not started on the head, which the gate refuses too. `NotKnown` when a read
- * failed or came back in part.
+ * failed or came back in part. `LeftQueue` when the merge queue dropped the head or someone took it out: sending the
+ * same head again is for a person who has read why, so the case holds what that command needs.
  *
  * @see {@link ReadyBlocker.Encoded} for the cases tagged `Closed` and `Fork` among others
  * @category models
@@ -244,6 +257,7 @@ export const ReadyBlocker = S.TaggedUnion({
   Conflicting: {},
   MergeabilityUnknown: {},
   InQueue: { position: placeKey, state: queueStateKey },
+  LeftQueue: { number: PrNumber, head: headKey, at: leftAtKey, reason: leftWhyKey },
   ThreadsOpen: {
     count: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
       S.annotateKey({ description: "How many review threads are not resolved" })
@@ -277,6 +291,13 @@ export declare namespace ReadyBlocker {
     | { readonly _tag: "Conflicting" }
     | { readonly _tag: "MergeabilityUnknown" }
     | { readonly _tag: "InQueue"; readonly position: number; readonly state: ReadyQueueState.Encoded }
+    | {
+        readonly _tag: "LeftQueue"
+        readonly number: number
+        readonly head: string
+        readonly at: string
+        readonly reason: string
+      }
     | { readonly _tag: "ThreadsOpen"; readonly count: number }
     | { readonly _tag: "ChecksRed"; readonly names: ReadonlyArray<string> }
     | { readonly _tag: "ChecksCancelled"; readonly names: ReadonlyArray<string> }

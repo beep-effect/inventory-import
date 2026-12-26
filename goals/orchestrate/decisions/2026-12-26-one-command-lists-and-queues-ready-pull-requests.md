@@ -29,6 +29,8 @@ filled in the rest:
   [the holder keeps merging every ready pull request](2026-12-25-the-holder-keeps-merging-ready-pull-requests.md) says.
   The command also blocks a pull request into another branch than `main`, one CI has not started on, and one GitHub has
   not finished weighing for conflicts, since the gate or the merge queue would turn each down.
+- A head that left the merge queue unmerged, dropped or taken out by hand, is blocked until a newer commit. The command
+  prints when and why. Only a person who has read why sends that head again, with `bun run beep pr merge`.
 - A read that fails, or that GitHub answers only in part, makes a pull request "not known", never ready.
 - Only the session that holds the role may use `--queue`. Each pull request is read again just before it is submitted,
   and the head that read gave is the one submitted. A refusal of one does not stop the rest.

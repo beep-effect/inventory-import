@@ -94,7 +94,7 @@ const standingBlockers = ({ pull }: ReadyAsk): ReadonlyArray<ReadyBlocker> =>
     when({ holds: pull.base !== "main", blocker: ReadyBlocker.cases.OtherBase.make({ base: pull.base }) })
   ])
 
-/** What GitHub says of merging it: a conflict, not known yet, or already in the queue. */
+/** What GitHub says of merging it: a conflict, not known yet, in the queue, or out of it again at this head. */
 const mergeBlockers = ({ pull }: ReadyAsk): ReadonlyArray<ReadyBlocker> =>
   A.flatten([
     when({ holds: SweepMergeable.is.CONFLICTING(pull.mergeable), blocker: ReadyBlocker.cases.Conflicting.make({}) }),
@@ -104,6 +104,10 @@ const mergeBlockers = ({ pull }: ReadyAsk): ReadonlyArray<ReadyBlocker> =>
     }),
     pull.queue.pipe(
       O.map((place) => ReadyBlocker.cases.InQueue.make(place)),
+      A.fromOption
+    ),
+    pull.leftQueue.pipe(
+      O.map((left) => ReadyBlocker.cases.LeftQueue.make({ number: pull.number, head: pull.head, ...left })),
       A.fromOption
     )
   ])
@@ -245,6 +249,8 @@ export const blockerWords = (blocker: ReadyBlocker): string =>
     Conflicting: () => "it conflicts with main",
     MergeabilityUnknown: () => "GitHub has not worked out yet whether it conflicts: run this again",
     InQueue: ({ position, state }) => `it is in the merge queue at place ${position}, ${queueWords(state)}`,
+    LeftQueue: ({ number, head, at, reason }) =>
+      `it left the merge queue unmerged at ${DateTime.formatIso(at)} (${reason}) and has no commit since: read why, and only then send this head again with \`bun run beep pr merge ${number} --wait --head ${head}\``,
     ThreadsOpen: ({ count }) => `${count} unresolved review thread${count === 1 ? "" : "s"}`,
     ChecksRed: ({ names }) => `red: ${listed(names)}`,
     ChecksCancelled: ({ names }) => `cancelled and not run again: ${listed(names)}`,

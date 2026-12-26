@@ -98,6 +98,7 @@ const ready = ReadyPull.make({
   labels: ["repo"],
   mergeable: "MERGEABLE",
   queue: O.none(),
+  leftQueue: O.none(),
   unresolved: 0,
   suites: [passedCi],
   statuses: [passed("CodeRabbit")],
@@ -166,6 +167,11 @@ describe("orchestrator ready's rules", () => {
       "in the merge queue and unmergeable",
       but({ queue: O.some({ position: 1, state: "UNMERGEABLE" }) }),
       "it is in the merge queue at place 1, UNMERGEABLE: the queue cannot merge it, so read why and route it"
+    ],
+    [
+      "out of the merge queue again",
+      but({ leftQueue: O.some({ at: at("2026-12-26T00:54:20Z"), reason: "manual" }) }),
+      `it left the merge queue unmerged at 2026-12-26T00:54:20.000Z (manual) and has no commit since: read why, and only then send this head again with \`bun run beep pr merge 7 --wait --head ${sha("d")}\``
     ],
     ["with an open review thread", but({ unresolved: 1 }), "1 unresolved review thread"],
     [
@@ -277,6 +283,15 @@ describe("orchestrator ready's rules", () => {
 /** A check run as GraphQL writes it. */
 const wireCheck = (name: string) => ({ name, status: "COMPLETED", conclusion: "SUCCESS" })
 
+/** The newest turn of a pull request, read from the text GraphQL writes: a commit, or an entry in or out of the queue. */
+const newestTurn = (written: string) => ({
+  timelineItems: { nodes: [O.getOrNull(UnknownValue.FromJson.decodeOption(written))] }
+})
+const COMMITTED = newestTurn(`{"_tag":"PullRequestCommit"}`)
+const QUEUED_AGAIN = newestTurn(`{"_tag":"AddedToMergeQueueEvent"}`)
+const removed = (reason: string) =>
+  newestTurn(`{"_tag":"RemovedFromMergeQueueEvent","createdAt":"2026-12-26T00:54:20Z","reason":${reason}}`)
+
 /** A pull request as GraphQL writes it, ready, with the parts a test changes. */
 const wirePull = (changed: Readonly<Record<string, unknown>>) => ({
   number: 7,
@@ -291,6 +306,7 @@ const wirePull = (changed: Readonly<Record<string, unknown>>) => ({
   changedFiles: 1,
   labels: { totalCount: 1, nodes: [{ name: "repo" }] },
   mergeQueueEntry: null,
+  ...COMMITTED,
   reviewThreads: { totalCount: 2, nodes: [{ isResolved: true }, { isResolved: true }] },
   files: { totalCount: 1, nodes: [{ path: "docs/index.md", changeType: "MODIFIED" }] },
   commits: {
@@ -388,6 +404,38 @@ describe("what orchestrator ready reads of GitHub", () => {
       ])
       const short = yield* readOver({ node: wirePull({ changedFiles: 3 }), rest: { code: 0, stdout: '["a"]\n' } })
       expect(wordsFor({ pull: short })).toStrictEqual(["not known: GitHub gave 1 of its 3 changed files"])
+    })
+  )
+
+  it.effect.each([
+    { name: "taken out by hand", turn: removed(`"manual"`), reasons: ["manual"] },
+    { name: "dropped for failed checks", turn: removed(`"failed_checks"`), reasons: ["failed_checks"] },
+    { name: "out for a reason GitHub does not say", turn: removed("null"), reasons: ["no reason given"] },
+    { name: "taken out and then given a newer commit", turn: COMMITTED, reasons: [] },
+    { name: "taken out and queued again", turn: QUEUED_AGAIN, reasons: [] },
+    { name: "out because it merged", turn: removed(`"merged"`), reasons: [] }
+  ] as const)(
+    "reads whether its head left the merge queue unmerged: $name",
+    Effect.fnUntraced(function* ({ turn, reasons }): Effect.fn.Return<void, RepoError | S.SchemaError, Scope.Scope> {
+      const pull = yield* readOver({ node: wirePull(turn), rest: noRest })
+      const blockers = blockersOf({ pull, frozen: [], now, main: Result.succeed({ push: noNight, night: noNight }) })
+      expect(blockers).toStrictEqual(
+        A.map(reasons, (reason) =>
+          ReadyBlocker.cases.LeftQueue.make({ number: 7, head: sha("d"), at: at("2026-12-26T00:54:20Z"), reason })
+        )
+      )
+    })
+  )
+
+  it.effect.each([
+    { name: "no timeline", turn: { timelineItems: null } },
+    { name: "an empty one", turn: { timelineItems: { nodes: [] } } },
+    { name: "one it could not read", turn: newestTurn("null") }
+  ] as const)(
+    "calls a pull request not known when GitHub gives $name",
+    Effect.fnUntraced(function* ({ turn }): Effect.fn.Return<void, RepoError | S.SchemaError, Scope.Scope> {
+      const pull = yield* readOver({ node: wirePull(turn), rest: noRest })
+      expect(wordsFor({ pull })).toStrictEqual(["not known: GitHub did not say whether its head left the merge queue"])
     })
   )
 
@@ -625,6 +673,25 @@ describe("orchestrator ready --queue", () => {
         "#1 was not submitted, since it changed after the list was read: it carries the hold label."
       )
       expect(seen.printed).toContain("not known: HTTP 502")
+    })
+  )
+
+  it.effect(
+    "does not send a head again that left the merge queue, before the list or after it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const left = O.some({ at: now, reason: "failed_checks" })
+      const seen = yield* queued({
+        thread: "thread-holder",
+        listed: [
+          Struct.assign(numbered({ number: 1, head: sha("d") }), { leftQueue: left }),
+          numbered({ number: 2, head: sha("e") })
+        ],
+        again: (number) => Effect.succeed(Struct.assign(numbered({ number, head: sha("e") }), { leftQueue: left })),
+        turnedDown: []
+      })
+      expect(seen.calls).toStrictEqual(["list", "read #2"])
+      expect(seen.printed).toContain("#1 blocked: it left the merge queue unmerged")
+      expect(seen.printed).toContain("#2 was not submitted, since it changed after the list was read: it left")
     })
   )
 

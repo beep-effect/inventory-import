@@ -111,6 +111,9 @@ and remove one when the command says its time has ended.
    - Its branch is in this repository, not in a fork.
    - It is not a draft and has no `hold` label.
    - It has no conflict and no unresolved review thread.
+   - Its current head has not left the merge queue unmerged, dropped or taken out by hand. A newer commit clears this.
+     Read why it left. When the reason does not lie in the change, send the same head again with the command in step 3.
+     `--queue` never does that.
    - Every check on its current head has ended and none is red. Read the whole rollup, since T3's notice of the
      required checks comes first. A cancelled run that a newer run of the same workflow replaced does not count.
    - It changes no file that a decision or a goal's plan has frozen.
