@@ -71,7 +71,7 @@ import { heldRefusals, refusalsAtHand } from "./RefusedSessions.task.ts"
 import { cutLines, replayCandidates, weeklyReplayCandidates } from "./ReplayCut.task.ts"
 import { repositorySessions } from "./RepositorySessions.task.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
-import { publishSharedRebuild, sharedRebuild } from "./SharedRebuild.task.ts"
+import { publishSharedRebuild, sharedRebuild, unheldStore } from "./SharedRebuild.task.ts"
 import { makeT3CodeReader } from "./T3CodeReader.service.ts"
 import { enrollCommand, sendCommand, urlOf } from "./Transfer.command.ts"
 import { viewCommand } from "./View.command.ts"
@@ -314,10 +314,12 @@ const buildBriefingsCommand = Command.make(
     const { file, data: directory, enrollment, url } = yield* rebuildMachine(args)
     const kept = yield* keptEvidenceFolder(url)
     const refused = yield* refusalsAtHand(url)
+    const unheld = yield* unheldStore(url)
     const publication = yield* publishSharedRebuild({
       url,
       kept,
       refused,
+      unheld,
       local: { directory, repositories: A.map(enrollment.repositories, (row) => row.repository) },
       build: ({ data, unread, publish }) =>
         Effect.forEach(

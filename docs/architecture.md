@@ -591,7 +591,7 @@ prints. The erase hashes only where the checksum agrees, and the hash alone deci
 After an interrupted operation, rerun the identical command to resume its journal and finish rebuilding Witness.
 A private list in 1Password names the sessions a store refuses. `bun run beep agents refused` sets a machine up to read
 it. Then a capture and a sending on that machine leave those sessions out, and so does a rebuild from the Worker. The
-erase does not write the list yet.
+erase writes the list before it removes anything, and asks machines with the list to wait while it works.
 The same erase, with the same credential, deletes the agent loop's replay candidates under `loop/candidates/`: for a
 session erase, every candidate of that harness and session id in any repository; for a fingerprint erase, every
 candidate cut from a segment it deleted. The tombstone counts them in `candidates`. The erase leaves a mark under

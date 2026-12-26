@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:35a59f5d85fb8b7a17d3b2a7a90b6553899aeeaf9c868b55cd956da99b1a297a",
+  "review_key": "similar-code:review:v1:da6f54d51e999ce77a0b356f4458eead486e3b8988f1ce94cc404125289e5cb6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "scriptedSpawner is a thin wrapper that already calls effectfulSpawner. It takes a plain function from a command to its output, and effectfulSpawner takes one that returns an Effect, for answers that also change state. The wrapper keeps the many tests with a fixed answer free of Effect.succeed."
+}
