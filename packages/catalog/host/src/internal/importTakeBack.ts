@@ -1,9 +1,10 @@
 /**
- * Taking a confirm back, the import's history and what a take-back would do now: a part of
- * `ImportStore.adapter.ts`, whose reads of what a take-back would do `TakeBackPreviewStore.adapter.ts` runs too, all in
- * one batch (`preview`). The one thing not to break: a take-back is the only statement that deletes from `item`
- * or puts a replaced item back, one atomic batch that acts only on the confirms it names that are still in force, and
- * marks them last.
+ * Taking a confirm back, the import's history and what these tables say a take-back would do now: a part of
+ * `ImportStore.adapter.ts`. The import's view reads what a take-back would do from the model's rows
+ * (`TakeBackPreviewStore.adapter.ts`); this part answers it for an import the model holds no confirm of, and tells the
+ * acts what these tables still hold. The one thing not to break: a take-back is the only statement that deletes from
+ * `item` or puts a replaced item back, one atomic batch that acts only on the confirms it names that are still in
+ * force, and marks them last.
  *
  * @packageDocumentation
  */
@@ -36,10 +37,8 @@ import { TakeBackState, changedItemsShown } from "@inventory/catalog-contract/Im
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { takeBackCounts as sumTakeBackHistory } from "@inventory/catalog-domain/Import/TakeBackHistory.rules"
-import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
-import { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import type { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import { TookBack } from "@inventory/catalog-domain/Import/values/TookBack.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
@@ -164,8 +163,7 @@ const replacedItem = and(eq(item.organizationId, importReplaced.organizationId),
 export const takeBackOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit & Pick<ImportReads, "findBatches">
 ): Effect.fn.Return<
-  Pick<ImportStoreShape, "takeBack" | "history" | "takeBackState" | "takeBackCounts"> &
-    Pick<TakeBackPreviewStoreShape, "preview">,
+  Pick<ImportStoreShape, "takeBack" | "history" | "takeBackState" | "takeBackCounts">,
   never,
   Drizzle
 > {
@@ -680,31 +678,5 @@ export const takeBackOf = Effect.fnUntraced(function* (
     )
   )
 
-  // What `TakeBackPreview` reads: the state's five reads and the two counts, in one batch, so every number describes
-  // the same moment. Each statement is the one `takeBackState` and `takeBackCounts` run.
-  const preview: TakeBackPreviewStoreShape["preview"] = dual(
-    2,
-    Effect.fn("Imports.takeBackPreview")(
-      function* (self: string, organizationId: OrganizationId): Effect.fn.Return<TakeBackPreviewRead, D1Error> {
-        const scope = Scope.make({ org: organizationId, id: self })
-        const [confirms, removable, restorable, changed, kept, counts] = yield* batch([
-          confirmsInForce(scope),
-          removableCount(scope),
-          restorableCount(scope),
-          changedItems(scope),
-          keptItems(scope),
-          changedCounts(scope)
-        ])
-        const state = yield* stateOf({ confirms, removable, restorable, changed, kept })
-        const split = yield* O.match(A.head(counts), {
-          onNone: () => Effect.die(Invariant.make({ message: "take-back counts returned no row" })),
-          onSome: Effect.succeed
-        })
-        return TakeBackPreviewRead.fromState({ state, counts: split })
-      },
-      storageRefused({ step: "Imports.takeBackPreview", during: "Read" })
-    )
-  )
-
-  return { takeBack, history, takeBackState, takeBackCounts, preview }
+  return { takeBack, history, takeBackState, takeBackCounts }
 })

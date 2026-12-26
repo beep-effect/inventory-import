@@ -148,7 +148,8 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
           version: e.wasVersion,
           replacedBy: e.version,
           restored: false
-        })
+        }),
+        at: input.envelope.at
       }),
     ItemRestored: (e) =>
       ItemRowWrite.cases.Restored.make({ place, item, importId: e.importId, fields: e.fields, version: e.version }),
@@ -175,7 +176,9 @@ export const writeOf = (input: ItemRowsInput): ItemRowWrite => {
  *
  * Version 3: a row now holds when its item was created and how many times it has changed since (its revision), which
  * the Items page's queries read. The migration that added them emptied the store's rows, its copies and this
- * projection's markers together, so the run over the whole history writes every row again with both. Version 2 keyed
+ * projection's markers together, so the run over the whole history writes every row again with both. Who changed an
+ * item last, and when, was added at the same version: its migration filled the stored rows and copies in place from
+ * the items they mirror, so no history is run again. Version 2 keyed
  * the rows by the organization, version 1 by the item. Raise it again when what a row holds changes, after a migration
  * has emptied the store's rows and this projection's markers together: a replay over kept markers writes nothing.
  *

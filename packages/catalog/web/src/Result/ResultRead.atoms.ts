@@ -7,9 +7,10 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import type * as Context from "effect/Context"
 import * as Data from "effect/Data"
-import type * as DateTime from "effect/DateTime"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -20,6 +21,7 @@ import * as Atom from "effect/reactivity/Atom"
 import { perKey } from "@beep/browser/PerKey"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ImportPlace } from "@inventory/catalog-contract/Import/values/ImportPlace.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
@@ -234,6 +236,65 @@ const unwrittenAskedAgainOf = perKey((id: ImportId) =>
   })
 )
 
+/** The confirm the import's view was last read again for, by its moment, kept for the page: one confirm asks once. */
+const readAgainForOf = perKey((_id: ImportId) => Atom.make(O.none<DateTime.Utc>()).pipe(Atom.keepAlive))
+
+/** What the model's last answer, with nothing asked now, says a confirm wrote: when it was confirmed, and how many items. */
+const wroteItems = <E>(
+  read: AsyncResult.AsyncResult<O.Option<ResultAnswer>, E>
+): O.Option<{ readonly at: DateTime.Utc; readonly items: number }> =>
+  read.waiting
+    ? O.none()
+    : read.pipe(
+        AsyncResult.value,
+        O.flatten,
+        O.filter(ResultAnswer.$is("Counted")),
+        O.map(({ result }) => ({ at: result.importedAt, items: result.created + result.updated }))
+      )
+
+/** What the page's last read of a confirmed import says: whether it was confirmed once only, and the items reached. */
+interface ReachedOnView {
+  readonly confirmedOnce: boolean
+  readonly items: number
+}
+
+/** The items the page's last read of a confirmed import says a take-back would reach, changed ones included. */
+const itemsReached = (view: Atom.Type<ReturnType<typeof importViewOf>>): O.Option<ReachedOnView> =>
+  view.waiting
+    ? O.none()
+    : view.pipe(
+        AsyncResult.value,
+        O.filter(({ status }) => ImportStatus.is.Imported(status)),
+        O.map(({ history, takeBack }) => ({
+          confirmedOnce: A.filter(history, ImportEvent.guards.Confirmed).length <= 1,
+          items: takeBack.removable + takeBack.restorable + takeBack.changedCount
+        }))
+      )
+
+/**
+ * Reads the import's view again once the model says a confirm's items are written, as a view read before they were
+ * names too few or none, so Take back appears, with the whole count, without a reload. The view counts the items of every
+ * confirm in force and the model's answer those of the newest, so only an import confirmed once is left alone when its
+ * view names as many as were written; after a second confirm the numbers cannot tell, and the view is always read again.
+ * Once for each confirm: a view that still names fewer is not asked again, and an import the model has nothing of, or
+ * refused, is never asked for.
+ */
+const viewAfterWrittenOf = perKey((id: ImportId) =>
+  apiRuntime.atom((get) => {
+    const wrote = wroteItems(get(modelAnswerOf(id)))
+    const reached = itemsReached(get(importViewOf(id)))
+    return Effect.sync(() => {
+      const { registry } = get
+      if (O.isNone(wrote) || O.isNone(reached)) return
+      const { at, items } = wrote.value
+      if (reached.value.confirmedOnce && reached.value.items >= items) return
+      if (O.exists(registry.get(readAgainForOf(id)), (asked) => DateTime.Equivalence(asked, at))) return
+      registry.set(readAgainForOf(id), O.some(at))
+      registry.refresh(importViewOf(id))
+    })
+  })
+)
+
 /**
  * One import's Result as the step shows it: the model's answer when the model has the import, today's stored result
  * when it has none, and "Writing your items" while the model's wait ran out or neither holds the result of a confirmed
@@ -250,6 +311,7 @@ export const resultAnswerOf = perKey((id: ImportId) =>
     get.mount(read.back)
     get.mount(writingAskedAgainOf(id))
     get.mount(unwrittenAskedAgainOf(id))
+    get.mount(viewAfterWrittenOf(id))
     const model = get(read)
     // The model holds its first answer back while it writes, so the person is told of the write and not shown a skeleton.
     if (timedOut(model) || (AsyncResult.isInitial(model) && readUnwritten(get(importViewOf(id))))) {

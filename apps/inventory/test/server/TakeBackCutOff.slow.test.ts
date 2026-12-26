@@ -14,9 +14,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -24,25 +22,23 @@ import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ItemPageRow } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { ItemNotFound } from "@inventory/catalog-domain/Item/Item.rejection"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import messy from "../../public/samples/items_messy.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
-import { Models } from "../../src/server/Models.service.ts"
+import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as, logMark, loggedSince } from "./support/app.ts"
+import { cutOffTakeBack } from "./support/cutOffTakeBack.ts"
 import { stage } from "./support/files.ts"
-import { itemsTakenBack, itemsWritten } from "./support/model.ts"
+import { itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
 import { editsAsMarcus, historicalRename, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
@@ -92,24 +88,6 @@ const stored = Effect.fn("test.takeBackCutOff.stored")(function* (): Effect.fn.R
   })(undefined)
 })
 
-/**
- * The take-back recorded in the catalog's model only, as Marcus, and its walk waited for: what a take-back whose
- * request died after the model's write and before D1's leaves behind.
- */
-const cutOff = Effect.fn("test.takeBackCutOff.cutOff")(function* (
-  view: ImportView
-): Effect.fn.Return<void, never, Models | Scope.Scope> {
-  const models = yield* Models
-  const server = yield* models.catalogServer
-  yield* server
-    .TakeBackImport(
-      TakeBackImport.Command.make({ importId: view.id, seen: pressOf(view.press).seen, kept: 0, keptReplaced: 0 }),
-      { commandId: "cut-off-take-back", headers: R.singleton(actingAsHeader, "mem_marcus") }
-    )
-    .pipe(Effect.orDie)
-  yield* itemsTakenBack({ importId: view.id, memberId: "mem_marcus" })
-}, Effect.scoped)
-
 /** The messy sample imported and confirmed by Marcus, then its take-back cut off between the model and D1. */
 const importedAndCutOff = Effect.fn("test.takeBackCutOff.importedAndCutOff")(function* (): Effect.fn.Return<
   {
@@ -142,7 +120,7 @@ const importedAndCutOff = Effect.fn("test.takeBackCutOff.importedAndCutOff")(fun
     const first = yield* Effect.fromOption(A.head(rows))
     return yield* edits.current(first.sku)
   }).pipe(Effect.scoped, Effect.orDie)
-  yield* cutOff(confirmed)
+  yield* cutOffTakeBack(confirmed)
   // The split: the model's rows are gone, D1 still holds every item and the import imported.
   const split = yield* stored()
   expect(split).toEqual([

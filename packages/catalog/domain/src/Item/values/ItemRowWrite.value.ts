@@ -31,9 +31,10 @@ import { ReplacedCopy } from "./ReplacedCopy.value.ts"
  *
  * - `Created`: the item's row, as its create wrote it, and when the item was created: the date its create
  *   carries, or else its commit.
- * - `Replaced`: the new record and version on the row, and the copy of what was there (`ItemReplaced`'s `was` and
- *   `wasVersion`).
- * - `Restored`: the record and version put back on the row, and the copy that held them marked `restored`.
+ * - `Replaced`: the new record and version on the row, the copy of what was there (`ItemReplaced`'s `was` and
+ *   `wasVersion`) and the commit time. The member who made the change is the copy's `by`.
+ * - `Restored`: the record and version put back on the row, and the copy that held them marked `restored`. It names
+ *   no member and no time: the store puts back the ones it kept beside that copy.
  * - `Removed`: the row is deleted.
  * - `Edited`: the record, the aisle label and the version a person's edit made, who edited it, the commit time
  *   and any attribution for the projection to write to Activity.
@@ -58,7 +59,8 @@ export const ItemRowWrite = S.TaggedUnion({
     place: WritePlace,
     fields: Fields.pipe(S.annotateKey({ description: "The record the item holds now, as one text" })),
     version: Version.pipe(S.annotateKey({ description: "The version the replace made" })),
-    copy: ReplacedCopy
+    copy: ReplacedCopy,
+    at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When the replace was committed" }))
   },
   Restored: {
     place: WritePlace,
@@ -136,6 +138,7 @@ export declare namespace ItemRowWrite {
       readonly fields: Fields.Encoded
       readonly version: Version.Encoded
       readonly copy: ReplacedCopy.Encoded
+      readonly at: DateTime.Utc
     }
   }
   /**

@@ -25,6 +25,7 @@ import * as Struct from "effect/Struct"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { and, eq, exists, notExists, sql } from "drizzle-orm"
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
 
 import type { D1Query } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
@@ -145,31 +146,44 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
     const fresh = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: WriteAt.Encoded }) =>
       unmarked({ db, projection, at })
 
-    const record = yield* Drizzle.statement({
-      Request: S.Struct({ at: WriteAt, fields: ItemRow.fields.fields, version: ItemRow.fields.version }),
+    const author = { at: WriteAt, by: MemberId, committed: D1Instant }
+    // What a replace and an edit both write: the record and the version it made, one more revision, and who made it and
+    // when.
+    const recorded = { ...author, fields: ItemRow.fields.fields, version: ItemRow.fields.version }
+    const changedTo = (r: {
+      readonly db: DrizzleBuilders
+      readonly write: {
+        readonly at: WriteAt.Encoded
+        readonly by: string
+        readonly committed: string
+        readonly fields: string
+        readonly version: string
+      }
+      readonly label: { readonly aisle?: string }
+    }) =>
+      r.db
+        .update(itemRow)
+        .set({
+          ...r.label,
+          fields: r.write.fields,
+          version: r.write.version,
+          revision: sql`${itemRow.revision} + 1`,
+          changedById: r.write.by,
+          changedBy: memberNameOf({ db: r.db, organizationId: r.write.at.organizationId, by: r.write.by }),
+          changedAt: r.write.committed
+        })
+        .where(and(item(r.write.at), fresh({ db: r.db, at: r.write.at })))
+    const replace = yield* Drizzle.statement({
+      Request: S.Struct(recorded),
       Result: NoRows,
-      build: ({ request: { at, fields, version }, db }) =>
-        db
-          .update(itemRow)
-          .set({ fields, version, revision: sql`${itemRow.revision} + 1` })
-          .where(and(item(at), fresh({ db, at })))
+      build: ({ request, db }) => changedTo({ db, write: request, label: {} })
     })
     // A person's edit: the record, the aisle label and the version it made. A replace and a restore leave the label.
     const edit = yield* Drizzle.statement({
-      Request: S.Struct({
-        at: WriteAt,
-        fields: ItemRow.fields.fields,
-        aisle: ItemRow.fields.aisle,
-        version: ItemRow.fields.version
-      }),
+      Request: S.Struct({ ...recorded, aisle: ItemRow.fields.aisle }),
       Result: NoRows,
-      build: ({ request: { at, fields, aisle, version }, db }) =>
-        db
-          .update(itemRow)
-          .set({ fields, aisle, version, revision: sql`${itemRow.revision} + 1` })
-          .where(and(item(at), fresh({ db, at })))
+      build: ({ request, db }) => changedTo({ db, write: request, label: Struct.pick(request, ["aisle"]) })
     })
-    const author = { at: WriteAt, by: MemberId, committed: D1Instant }
     // Read from the row just updated. A missing row produces no line, whereas a missing member fails the batch.
     const editedLine = yield* Drizzle.statement({
       Request: S.Struct({ ...author, id: ActivityId, operator: S.OptionFromNullOr(DisplayName) }),
@@ -239,7 +253,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
             )
           )
     })
-    // A create starts the row at revision 1, created when the create was committed.
+    // A create starts the row at revision 1, created when the create was committed and changed by nobody since.
     const create = yield* Drizzle.statement({
       Request: S.Struct({ at: WriteAt, row: ItemRow, createdAt: D1Instant }),
       Result: NoRows,
@@ -260,7 +274,10 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
                 version: sql`${row.version}`.as("version"),
                 aisle: sql`${row.aisle}`.as("aisle"),
                 createdAt: sql`${createdAt}`.as("createdAt"),
-                revision: sql`1`.as("revision")
+                revision: sql`1`.as("revision"),
+                changedById: sql`NULL`.as("changedById"),
+                changedBy: sql`NULL`.as("changedBy"),
+                changedAt: sql`NULL`.as("changedAt")
               })
               .from(sql`(SELECT 1)`)
               .where(fresh({ db, at }))
@@ -277,15 +294,20 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
               version: sql`excluded.version`,
               aisle: sql`excluded.aisle`,
               createdAt: sql`excluded.createdAt`,
-              revision: sql`excluded.revision`
+              revision: sql`excluded.revision`,
+              changedById: sql`excluded.changedById`,
+              changedBy: sql`excluded.changedBy`,
+              changedAt: sql`excluded.changedAt`
             }
           })
     })
+    // The copy also keeps who had changed the row before the replace, read from the row, so it goes before the replace.
     const keepCopy = yield* Drizzle.statement({
       Request: S.Struct({ at: WriteAt, copy: S.Struct({ ...ReplacedCopy.fields, restored: S.BooleanFromBit }) }),
       Result: NoRows,
-      build: ({ request: { at, copy }, db }) =>
-        db
+      build: ({ request: { at, copy }, db }) => {
+        const ofRow = (column: AnySQLiteColumn) => sql`(${db.select({ was: column }).from(itemRow).where(item(at))})`
+        return db
           .insert(itemRowCopy)
           .select(
             db
@@ -300,7 +322,10 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
                 fields: sql`${copy.fields}`.as("fields"),
                 version: sql`${copy.version}`.as("version"),
                 replacedBy: sql`${copy.replacedBy}`.as("replacedBy"),
-                restored: sql`${copy.restored}`.as("restored")
+                restored: sql`${copy.restored}`.as("restored"),
+                changedById: ofRow(itemRow.changedById).as("changedById"),
+                changedBy: ofRow(itemRow.changedBy).as("changedBy"),
+                changedAt: ofRow(itemRow.changedAt).as("changedAt")
               })
               .from(sql`(SELECT 1)`)
               .where(fresh({ db, at }))
@@ -308,7 +333,22 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
           .onConflictDoNothing({
             target: [itemRowCopy.organizationId, itemRowCopy.item, itemRowCopy.stream, itemRowCopy.seq]
           })
+      }
     })
+    // The copy a restore puts back: of that item and import, whose replace made the version the row is on.
+    const copyBack = (r: {
+      readonly db: DrizzleBuilders
+      readonly at: WriteAt.Encoded
+      readonly importId: string
+      readonly restored: 0 | 1
+    }) =>
+      and(
+        eq(itemRowCopy.organizationId, r.at.organizationId),
+        eq(itemRowCopy.item, r.at.item),
+        eq(itemRowCopy.importId, r.importId),
+        eq(itemRowCopy.restored, r.restored),
+        eq(itemRowCopy.replacedBy, sql`(${r.db.select({ version: itemRow.version }).from(itemRow).where(item(r.at))})`)
+      )
     // The copy is marked against the version the row is on before the restore.
     const markRestored = yield* Drizzle.statement({
       Request: S.Struct({ at: WriteAt, importId: ItemRow.fields.importId }),
@@ -317,19 +357,37 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
         db
           .update(itemRowCopy)
           .set({ restored: 1 })
-          .where(
-            and(
-              eq(itemRowCopy.organizationId, at.organizationId),
-              eq(itemRowCopy.item, at.item),
-              eq(itemRowCopy.importId, importId),
-              eq(itemRowCopy.restored, 0),
-              eq(
-                itemRowCopy.replacedBy,
-                sql`(${db.select({ version: itemRow.version }).from(itemRow).where(item(at))})`
-              ),
-              fresh({ db, at })
-            )
-          )
+          .where(and(copyBack({ db, at, importId, restored: 0 }), fresh({ db, at })))
+    })
+    // The record goes back, and with it who had changed the item before the replace: the restore's own event names
+    // nobody. Read from the copy just marked, while the row is still on the version that copy's replace made.
+    const putBack = yield* Drizzle.statement({
+      Request: S.Struct({
+        at: WriteAt,
+        importId: ItemRow.fields.importId,
+        fields: ItemRow.fields.fields,
+        version: ItemRow.fields.version
+      }),
+      Result: NoRows,
+      build: ({ request: { at, importId, fields, version }, db }) => {
+        const ofCopy = (column: AnySQLiteColumn) =>
+          sql`(${db
+            .select({ was: column })
+            .from(itemRowCopy)
+            .where(copyBack({ db, at, importId, restored: 1 }))
+            .limit(1)})`
+        return db
+          .update(itemRow)
+          .set({
+            fields,
+            version,
+            revision: sql`${itemRow.revision} + 1`,
+            changedById: ofCopy(itemRowCopy.changedById),
+            changedBy: ofCopy(itemRowCopy.changedBy),
+            changedAt: ofCopy(itemRowCopy.changedAt)
+          })
+          .where(and(item(at), fresh({ db, at })))
+      }
     })
     const remove = yield* Drizzle.statement({
       Request: WriteAt,
@@ -351,11 +409,14 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
         const at = WriteAt.make({ organizationId, place: write.place, item: itemOfWrite(write) })
         const made = ItemRowWrite.match(write, {
           Created: ({ row, at: createdAt }) => [create({ at, row, createdAt })],
-          Replaced: ({ copy, fields, version }) => [record({ at, fields, version }), keepCopy({ at, copy })],
+          Replaced: ({ copy, fields, version, at: committed }) => [
+            keepCopy({ at, copy }),
+            replace({ at, by: MemberId.make(copy.by), committed, fields, version })
+          ],
           // The copy is marked against the version the row is on before the restore, so it goes first.
           Restored: ({ importId, fields, version }) => [
             markRestored({ at, importId }),
-            record({ at, fields, version })
+            putBack({ at, importId, fields, version })
           ],
           Removed: () => [remove(at)],
           Edited: (w) => {
@@ -365,7 +426,7 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
             // writes the row alone. An owned edit is mirrored before its line is written, and only while that line
             // is absent, so a replay after a rebuild that cleared the markers moves no revision twice.
             return [
-              edit({ at, fields, aisle, version }),
+              edit({ ...who, fields, aisle, version }),
               ...A.flatMap(O.toArray(w.audit), ({ operator }) => {
                 const id: Effect.Effect<ActivityId> = O.match(editLineId(w), {
                   onNone: () =>
