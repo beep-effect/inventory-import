@@ -51,9 +51,10 @@ import {
   PushHost,
   Width,
   ceilingsEnv,
-  runWidths
+  runWidths,
+  unmeasuredPeakKib
 } from "../src/commands/Check/HostBudget.schema.ts"
-import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import { ExpectedPeak, HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
 import { checkGreenSteps, draftVerdict } from "../src/commands/Ci/PrePush.task.ts"
 import { PushCache, pushCacheOf, pushReplayLine, stepReplayLine } from "../src/commands/Ci/PrePushCache.schema.ts"
@@ -1041,6 +1042,33 @@ describe("a push among the host's check runs", () => {
       )
       expect(seen.again).toEqual(seen.push)
       expect(seen.after).toEqual([])
+    })
+  )
+
+  it.effect(
+    "joins the host with an expected peak, though its recording starts later",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const told = yield* inTree(
+        {},
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const built = yield* Layer.build(HostBudget.layer)
+          const host = Context.get(built, HostBudget)
+          const peak = yield* Ref.make(O.none<number>())
+          const joined = Effect.service(ExpectedPeak).pipe(
+            Effect.flatMap((expected) => Ref.set(peak, expected)),
+            Effect.andThen(host.joined)
+          )
+          yield* Effect.void.pipe(
+            asPush,
+            Effect.scoped,
+            Effect.provideService(HostBudget, { ...host, joined }),
+            withEnv({ HOME: repo.root })
+          )
+          return yield* Ref.get(peak)
+        })
+      )
+      expect(told).toEqual(O.some(unmeasuredPeakKib))
     })
   )
 

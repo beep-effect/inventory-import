@@ -21,6 +21,7 @@ import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -855,7 +856,11 @@ export declare namespace HostSpan {
  */
 export class ProgramPeak extends S.Opaque<ProgramPeak, { readonly brand: unique symbol }>()(
   S.Struct({
-    program: S.String.pipe(S.annotateKey({ description: "The program, as programOf names it: bun vitest, tsrs" })),
+    program: S.String.pipe(
+      S.annotateKey({
+        description: "The program, as programOf names it: bun vitest, bun beep-cli laws schema-operations"
+      })
+    ),
     processesMost: Count0.pipe(S.annotateKey({ description: "Its most processes at one sample" })),
     largestProcess: Bytes.pipe(S.annotateKey({ description: "Its largest VmHWM of one process" })),
     threadsMost: Count0.pipe(S.annotateKey({ description: "Its most threads in one process at one sample" }))
@@ -1721,6 +1726,55 @@ export declare namespace RunStart {
       readonly commit?: string
     }
   }
+}
+
+/** What tells one kind of run from another by the memory it takes: its case, and which tier, laws or step it ran. */
+const sizeKey = RunSubject.match({
+  Tier: ({ tier }) => `Tier ${tier}`,
+  Changed: () => "Changed",
+  Laws: ({ shard }) => `Laws ${shard}`,
+  Packages: () => "Packages",
+  Types: () => "Types",
+  Proofs: ({ nightly }) => `Proofs ${nightly}`,
+  Root: ({ run }) => `Root ${run}`,
+  Command: ({ words }) => `Command ${A.join(words, " ")}`,
+  Push: () => "Push",
+  PushStep: ({ step }) => `PushStep ${step}`
+})
+
+/** How many of the newest measured runs of a kind say what the next one may hold. */
+const runsWeighed = 10
+
+/**
+ * The most private memory a run of `subject` may be expected to hold, in KiB: the most any of the last ten measured
+ * runs of its kind held; none when none was measured.
+ *
+ * **Details**
+ *
+ * The most, not the middle: a run whose laws all replay from the cache holds almost nothing, and the next one of the
+ * same kind may run them all.
+ *
+ * @category getters
+ */
+export const expectedPeakKib = (input: {
+  readonly lines: ReadonlyArray<CheckRecordLine>
+  readonly subject: RunSubject
+}): O.Option<number> => {
+  const kind = sizeKey(input.subject)
+  const peaks = A.filterMap(
+    historyRuns({ lines: input.lines, alive: () => false }),
+    Filter.fromPredicateOption((run) =>
+      HistoryRun.guards.Finished(run) && sizeKey(run.started.subject) === kind
+        ? MemoryUsage.match(run.ended.memory, {
+            Measured: ({ peakAnon }) => ByteSize.toNumber(peakAnon),
+            NotMeasured: () => O.none<number>()
+          })
+        : O.none<number>()
+    )
+  )
+  if (A.isReadonlyArrayEmpty(peaks)) return O.none()
+  const most = A.reduce(A.takeRight(peaks, runsWeighed), 0, (sofar, peak) => Math.max(sofar, peak))
+  return O.some(Math.max(1, Math.ceil(most / 1024)))
 }
 
 /** How many task words a note keeps before it counts the rest. */

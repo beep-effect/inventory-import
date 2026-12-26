@@ -10,6 +10,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -22,10 +23,12 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
@@ -49,6 +52,7 @@ import {
   HostBudgetFile,
   HostReadings,
   HostRun,
+  RunClaim,
   Width,
   callerConcurrency,
   ceilingsEnv,
@@ -57,18 +61,21 @@ import {
   derivedWidths,
   hostRunEnv,
   limitByPartition,
+  memoryBudget,
   runWidths,
   sharedWidths,
   turboWidthArgs,
   vitestWidthEnv,
   widthsSentence
 } from "../src/commands/Check/HostBudget.schema.ts"
-import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import { ExpectedPeak, HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { workRun } from "../src/commands/Ci/CiWork.rules.ts"
 import { pushHost } from "../src/commands/Ci/PrePushPlan.task.ts"
 import { toolThreadArgs } from "../src/internal/toolThreads.ts"
 import { consoleMark, linesSince, printedSince } from "./support/console.ts"
+import { meminfoText, statLine, statusText } from "./support/proc.ts"
 import { workflowsFolder } from "./support/rootSources.ts"
+import type { Tree } from "./support/tree.ts"
 import { inTree, json, testHost } from "./support/tree.ts"
 
 const gib = 1024 ** 3
@@ -1410,3 +1417,291 @@ layer(here)("CI's check", (it) => {
     })
   )
 })
+
+const kib = (gib: number): number => gib * 1024 * 1024
+
+/** Another live run as the first in line sees it: started, ahead of it, expecting `peak` and holding `held` GiB. */
+const other = (run: {
+  readonly peak?: number
+  readonly held?: number
+  readonly earlier?: boolean
+  readonly started?: boolean
+}): RunClaim.Holding => ({
+  earlier: run.earlier ?? true,
+  started: run.started ?? true,
+  peakKib: O.map(O.fromUndefinedOr(run.peak), kib),
+  heldKib: kib(run.held ?? 0)
+})
+
+const waits = (run: {
+  readonly peak: number
+  readonly available: number
+  readonly others: ReadonlyArray<RunClaim.Holding>
+}) => RunClaim.waitsFor({ peakKib: kib(run.peak), availableKib: kib(run.available), others: run.others })
+
+/** Why a run that expects 26 GiB waits when `free` GiB are left beside one other run. */
+const withFree = (free: string): string =>
+  `This run expects up to 26.0 GiB and leaves 8 GiB spare; ${free} GiB is free after what 1 other run will still take.`
+
+describe("what a run waits for before it takes memory", () => {
+  it("holds a run whose expected peak does not fit beside what a started run will still take", () => {
+    assertSome(waits({ peak: 26, available: 60, others: [other({ peak: 28 })] }), withFree("32.0"))
+  })
+
+  it("starts it once the other holds what it expected, for available memory already lacks that", () => {
+    expect(waits({ peak: 26, available: 34, others: [other({ peak: 28, held: 28 })] })).toEqual(O.none())
+    assertSome(waits({ peak: 26, available: 33.9, others: [other({ peak: 28, held: 28 })] }), withFree("33.9"))
+  })
+
+  it("gives nothing back for a run that holds more than it expected", () => {
+    assertSome(waits({ peak: 26, available: 33, others: [other({ peak: 4, held: 40 })] }), withFree("33.0"))
+  })
+
+  it("counts a started run without an expected peak at the fallback", () => {
+    const left = 26 + memoryBudget.spare.gib
+    const others = [other({})]
+    expect(waits({ peak: 26, available: left + memoryBudget.unmeasured.gib, others })).toEqual(O.none())
+    assertSome(waits({ peak: 26, available: left + memoryBudget.unmeasured.gib - 1, others }), withFree("33.0"))
+  })
+
+  it("starts a run larger than the host's memory when no other has started", () => {
+    expect(waits({ peak: 400, available: 2, others: [] })).toEqual(O.none())
+    expect(waits({ peak: 400, available: 2, others: [other({ peak: 1, started: false, earlier: false })] })).toEqual(
+      O.none()
+    )
+  })
+
+  it("keeps the order runs came in, so a small one never passes a large one that waits", () => {
+    expect(waits({ peak: 1, available: 100, others: [other({ peak: 60, started: false })] })).toEqual(
+      O.some("1 earlier run waits for memory first.")
+    )
+  })
+})
+
+describe("the claim a run's file carries", () => {
+  it.effect(
+    "is as long for a waiting run as for a started one, and reads back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const claim = (started: boolean) => RunClaim.make({ v: 1, peakKib: O.some(kib(26)), started })
+      const waiting = yield* RunClaim.textOf(claim(false))
+      const started = yield* RunClaim.textOf(claim(true))
+      expect(Str.length(started)).toBe(Str.length(waiting))
+      expect(RunClaim.FromJson.decodeOption(started)).toEqual(O.some(claim(true)))
+      expect(RunClaim.FromJson.decodeOption("")).toEqual(O.none())
+    })
+  )
+})
+
+const meminfoOf = (availableGib: number) =>
+  meminfoText({ total: kib(125), available: kib(availableGib), swapTotal: kib(48), swapFree: kib(30) })
+
+/** This test's process in a fixture `/proc`, holding `heldGib`: the process both runs' files name. */
+const holderOf = (heldGib: number) => {
+  const holder = {
+    pid: process.pid,
+    name: "bun",
+    ppid: 1,
+    memory: { anon: kib(heldGib), resident: kib(heldGib), peak: kib(heldGib) }
+  }
+  return { stat: statLine(holder), status: statusText(holder) }
+}
+
+/** A host of two slots whose first run has claimed 28 GiB and holds `heldGib` of them, with `availableGib` available. */
+const claimedHost = Effect.fnUntraced(function* (host: {
+  readonly heldGib: number
+  readonly availableGib: number
+}): Effect.fn.Return<Tree> {
+  const claim = yield* RunClaim.textOf(RunClaim.make({ v: 1, peakKib: O.some(kib(28)), started: true }))
+  const holder = holderOf(host.heldGib)
+  return {
+    ".config/beep/host-budget.json": slotBudget({ pool: 6, run: 3 }),
+    [`.cache/beep/host-runs/${firstRun}`]: claim,
+    "proc/meminfo": meminfoOf(host.availableGib),
+    [`proc/${process.pid}/stat`]: holder.stat,
+    [`proc/${process.pid}/status`]: holder.status
+  }
+})
+
+/** A run that joins the fixture host: its end, the claims beside the first run's, what it says, and what changes. */
+interface Joining {
+  readonly run: Fiber.Fiber<
+    { readonly admitted: boolean; readonly claims: ReadonlyArray<RunClaim> },
+    PlatformError.PlatformError
+  >
+  readonly claims: Effect.Effect<ReadonlyArray<RunClaim>, PlatformError.PlatformError>
+  readonly untilPrinted: (message: string) => Effect.Effect<string>
+  readonly printed: Effect.Effect<string>
+  readonly endFirst: Effect.Effect<void, PlatformError.PlatformError>
+  readonly write: (files: Tree) => Effect.Effect<void, PlatformError.PlatformError>
+}
+
+/** A run expecting `peakGib` that joins the fixture host, and what a test reads and changes while it waits. */
+const joining = Effect.fnUntraced(function* (input: {
+  readonly peakGib: number
+  readonly variables?: Readonly<Record<string, string>>
+}): Effect.fn.Return<Joining, never, Repo | FileSystem.FileSystem | Path.Path | Scope.Scope> {
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const built = yield* Layer.build(HostBudget.layerAt({ procRoot: repo.join(repo.root, "proc") }))
+  const folder = repo.join(repo.root, ".cache/beep/host-runs")
+  const mark = yield* consoleMark
+  const claims = Effect.gen(function* () {
+    const names = yield* fs.readDirectory(folder)
+    const texts = yield* Effect.forEach(
+      A.filter(names, (name) => name !== firstRun),
+      (name) => fs.readFileString(repo.join(folder, name)),
+      { concurrency: 1 }
+    )
+    return A.getSomes(A.map(texts, (text) => RunClaim.FromJson.decodeOption(text)))
+  })
+  const run = yield* Effect.scoped(
+    Effect.gen(function* () {
+      const { admitted } = yield* Context.get(built, HostBudget).joined
+      return { admitted, claims: yield* claims }
+    })
+  ).pipe(
+    Effect.provideService(ExpectedPeak, O.some(kib(input.peakGib))),
+    Effect.provideService(
+      ConfigProvider.ConfigProvider,
+      ConfigProvider.fromUnknown({ HOME: repo.root, ...input.variables })
+    ),
+    Effect.forkChild
+  )
+  const untilPrinted = Effect.fnUntraced(function* (message: string): Effect.fn.Return<string> {
+    while (true) {
+      const lines = yield* printedSince(mark)
+      if (Str.includes(message)(lines)) return lines
+      yield* Effect.yieldNow
+    }
+  })
+  return {
+    run,
+    claims,
+    untilPrinted,
+    printed: printedSince(mark),
+    endFirst: fs.remove(repo.join(folder, firstRun)),
+    write: (files) =>
+      Effect.forEach(R.toEntries(files), ([file, text]) => fs.writeFileString(repo.join(repo.root, file), text), {
+        concurrency: 1,
+        discard: true
+      })
+  }
+})
+
+const startedClaim = (peakGib: number) => [RunClaim.make({ v: 1, peakKib: O.some(kib(peakGib)), started: true })]
+
+describe("two runs whose expected peaks do not fit together", () => {
+  it.effect("are not admitted together: the second starts when the first has ended", () =>
+    Effect.flatMap(claimedHost({ heldGib: 2, availableGib: 58 }), (tree) =>
+      inTree(
+        tree,
+        Effect.gen(function* () {
+          const second = yield* joining({ peakGib: 26 })
+          const said = yield* second.untilPrinted("Waiting for memory.")
+          expect(said).toContain("32.0 GiB is free after what 1 other run will still take. Will wait up to 60 minutes.")
+          const waiting = yield* second.claims
+          expect(waiting).toEqual([RunClaim.make({ v: 1, peakKib: O.some(kib(26)), started: false })])
+          yield* TestClock.adjust("5 minutes")
+          yield* second.untilPrinted("Waited 5m")
+          const stillWaiting = yield* second.claims
+          expect(stillWaiting).toEqual([RunClaim.make({ v: 1, peakKib: O.some(kib(26)), started: false })])
+          yield* second.endFirst
+          yield* TestClock.adjust("5 seconds")
+          const ended = yield* Fiber.join(second.run)
+          expect(ended).toEqual({ admitted: true, claims: startedClaim(26) })
+          const printed = yield* second.printed
+          expect(printed).toContain("Memory for this run is free. Starting after 5m 5s.")
+        })
+      )
+    )
+  )
+
+  it.effect("run together once the first holds all it expected and enough is still available", () =>
+    Effect.flatMap(claimedHost({ heldGib: 2, availableGib: 58 }), (tree) =>
+      inTree(
+        tree,
+        Effect.gen(function* () {
+          const second = yield* joining({ peakGib: 26 })
+          yield* second.untilPrinted("Waiting for memory.")
+          yield* second.write({
+            [`proc/${process.pid}/status`]: holderOf(28).status,
+            "proc/meminfo": meminfoOf(36)
+          })
+          yield* TestClock.adjust("5 seconds")
+          const ended = yield* Fiber.join(second.run)
+          expect(ended.admitted).toBe(true)
+        })
+      )
+    )
+  )
+
+  it.effect("release a claim when its process has died: the second starts at once", () =>
+    Effect.flatMap(claimedHost({ heldGib: 2, availableGib: 58 }), (tree) =>
+      inTree(
+        {
+          ...R.remove(tree, `.cache/beep/host-runs/${firstRun}`),
+          ".cache/beep/host-runs/2147483646-dead": tree[`.cache/beep/host-runs/${firstRun}`] ?? ""
+        },
+        Effect.gen(function* () {
+          const second = yield* joining({ peakGib: 26 })
+          const ended = yield* Fiber.join(second.run)
+          expect(ended).toEqual({ admitted: true, claims: startedClaim(26) })
+          const printed = yield* second.printed
+          expect(printed).not.toContain("Waiting")
+        })
+      )
+    )
+  )
+
+  it.effect("start together after an hour, and say so", () =>
+    Effect.flatMap(claimedHost({ heldGib: 2, availableGib: 58 }), (tree) =>
+      inTree(
+        tree,
+        Effect.gen(function* () {
+          const second = yield* joining({ peakGib: 400 })
+          yield* second.untilPrinted("Waiting for memory.")
+          yield* TestClock.adjust("60 minutes")
+          const ended = yield* Fiber.join(second.run)
+          expect(ended).toEqual({ admitted: true, claims: startedClaim(400) })
+          const printed = yield* second.printed
+          expect(printed).toContain("Memory wait timed out. Starting anyway after 1h.")
+        })
+      )
+    )
+  )
+
+  it.effect("start at once on CI and where the memory floor is turned off", () =>
+    Effect.flatMap(claimedHost({ heldGib: 2, availableGib: 58 }), (tree) =>
+      inTree(
+        tree,
+        Effect.gen(function* () {
+          const onCi = yield* joining({ peakGib: 26, variables: { CI: "true" } })
+          const onCiRun = yield* Fiber.join(onCi.run)
+          expect(onCiRun.claims).toEqual([])
+          const onCiSaid = yield* onCi.printed
+          expect(onCiSaid).not.toContain("Waiting")
+          const off = yield* joining({ peakGib: 26, variables: { BEEP_MEMORY_FLOOR_GIB: "0" } })
+          const offRun = yield* Fiber.join(off.run)
+          expect(offRun.admitted).toBe(true)
+          const offSaid = yield* off.printed
+          expect(offSaid).not.toContain("Waiting")
+        })
+      )
+    )
+  )
+})
+
+it.effect("two runs that fit together start together", () =>
+  Effect.flatMap(claimedHost({ heldGib: 2, availableGib: 70 }), (tree) =>
+    inTree(
+      tree,
+      Effect.gen(function* () {
+        const second = yield* joining({ peakGib: 26 })
+        const ended = yield* Fiber.join(second.run)
+        expect(ended.admitted).toBe(true)
+        const printed = yield* second.printed
+        expect(printed).not.toContain("Waiting")
+      })
+    )
+  )
+)

@@ -21,6 +21,9 @@
  * its steps in place of exact widths, with the budget file and the push's own run named by path (`BEEP_HOST_BUDGET`,
  * `BEEP_HOST_RUN`), since its steps run with a home of their own.
  *
+ * Host admission counts memory too: a run writes the most it expects to hold in its run file, and starts beside others
+ * only when that fits in what they will leave (`RunClaim`).
+ *
  * After host admission a run waits for memory: while the host's
  * available memory is under a floor (`memoryBudget.floor`, 24 GiB on the workstation, `BEEP_MEMORY_FLOOR_GIB` to name
  * another), a run waits before it starts and says so; once it starts, turbo starts no more tasks at once than the
@@ -276,9 +279,11 @@ export declare namespace MemoryFigure {
  * **Details**
  *
  * A run starts while the host's available memory is at or above `floor`; under it, the run waits and says so. Once it
- * starts, turbo starts no more tasks at once than the memory above the floor carries at `perTask` each.
+ * starts, turbo starts no more tasks at once than the memory above the floor carries at `perTask` each. Beside other
+ * runs it starts only when what it expects to hold fits with `spare` left over, and a run that says nothing of what it
+ * expects is taken to hold `unmeasured`.
  *
- * @see {@link MemoryBudget.Encoded} for the `floor` and `perTask` fields
+ * @see {@link MemoryBudget.Encoded} for fields such as `floor` and `perTask`
  * @category models
  */
 export class MemoryBudget extends S.Opaque<MemoryBudget, { readonly brand: unique symbol }>()(
@@ -286,7 +291,13 @@ export class MemoryBudget extends S.Opaque<MemoryBudget, { readonly brand: uniqu
     floor: MemoryFigure.pipe(
       S.annotateKey({ description: "The available memory under which a run waits; BEEP_MEMORY_FLOOR_GIB overrides it" })
     ),
-    perTask: MemoryFigure.pipe(S.annotateKey({ description: "What one turbo task of a check was measured to hold" }))
+    perTask: MemoryFigure.pipe(S.annotateKey({ description: "What one turbo task of a check was measured to hold" })),
+    spare: MemoryFigure.pipe(
+      S.annotateKey({ description: "The memory left for the rest of the host when a run starts beside others" })
+    ),
+    unmeasured: MemoryFigure.pipe(
+      S.annotateKey({ description: "The most a run is taken to hold when no earlier run of its kind was measured" })
+    )
   }).pipe(
     $I.annotate("MemoryBudget", {
       description: "The memory a check run is bounded by: the floor it waits above, and what one turbo task holds"
@@ -298,17 +309,19 @@ export declare namespace MemoryBudget {
   /**
    * `MemoryBudget` as it is written.
    *
-   * @see {@link MemoryBudget} for the schema that checks the `floor` and `perTask` fields
+   * @see {@link MemoryBudget} for the schema that checks fields such as `floor` and `perTask`
    * @category models
    */
   export interface Encoded {
     readonly floor: MemoryFigure.Encoded
     readonly perTask: MemoryFigure.Encoded
+    readonly spare: MemoryFigure.Encoded
+    readonly unmeasured: MemoryFigure.Encoded
   }
 }
 
 /**
- * The memory budget of a check run on the workstation: the one place its two figures are set.
+ * The memory budget of a check run on the workstation: the one place its figures are set.
  *
  * **Details**
  *
@@ -328,6 +341,14 @@ export const memoryBudget: MemoryBudget = MemoryBudget.make({
     gib: 3,
     source:
       "the baseline's first pass: a one-file check:changed held 9.1 GiB private at the median of ten runs, 10.8 GiB at most, at three turbo tasks: about 3 GiB a task, 3.6 at most"
+  }),
+  spare: MemoryFigure.make({
+    gib: 8,
+    source: "room for the editors, agents and servers beside the checks to grow while the runs go on"
+  }),
+  unmeasured: MemoryFigure.make({
+    gib: 12,
+    source: "above the median peak of the recorded check:changed runs, 10.4 GiB over 415 runs"
   })
 })
 
@@ -967,6 +988,110 @@ export declare namespace HostRun {
 }
 
 /**
+ * What a check run's file says of its memory
+ *
+ * **Details**
+ *
+ * A run writes the most memory it expects to hold when it registers, and that it has started when it does. Another run
+ * then knows what is still to be taken from the memory it reads as available, so two runs that do not fit together
+ * never both start on the same free memory.
+ *
+ * **Gotchas**
+ *
+ * A run file may be empty: a run on a host without slots writes nothing, and so does a tool that only counts itself.
+ *
+ * @see {@link RunClaim.Encoded} for fields such as `peakKib` and `started`
+ * @category models
+ */
+export class RunClaim extends S.Opaque<RunClaim, { readonly brand: unique symbol }>()(
+  S.Struct({
+    // literal-case: the version of the run file's content, one number and no kit
+    v: S.Literal(1).pipe(S.annotateKey({ description: "The content's version" })),
+    peakKib: Count.pipe(
+      S.annotateKey({ description: "The most private memory the run expects to hold, in KiB" }),
+      S.OptionFromOptionalKey
+    ),
+    started: S.Boolean.pipe(S.annotateKey({ description: "Whether the run has started, or still waits its turn" }))
+  }).pipe($I.annotate("RunClaim", { description: "What a check run's file says of its memory" }))
+) {
+  static readonly FromJson = S.fromJsonString(RunClaim).pipe(
+    withStatics((codec) => ({
+      decodeOption: S.decodeOption(codec),
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+
+  /**
+   * The file's text, as long for a run that waits as for one that has started: the second is written over the first in
+   * place, so no reader finds a part of it.
+   */
+  static readonly textOf = Effect.fnUntraced(function* (claim: RunClaim): Effect.fn.Return<string, S.SchemaError> {
+    const waiting = yield* RunClaim.FromJson.encodeEffect(RunClaim.make({ ...claim, started: false }))
+    const text = yield* RunClaim.FromJson.encodeEffect(claim)
+    return Str.padEnd(Str.length(waiting))(text)
+  }, Effect.orDie)
+
+  /** What a started run will still take: the most it expects to hold, less what it holds. */
+  static readonly stillToTake = (run: Pick<RunClaim.Holding, "peakKib" | "heldKib">): number =>
+    Math.max(0, O.getOrElse(run.peakKib, () => unmeasuredPeakKib) - run.heldKib)
+
+  /**
+   * Why a run that expects to hold `peakKib` may not start beside `others` yet, as a sentence; none when it may.
+   *
+   * **Details**
+   *
+   * Runs start in the order they registered, so a run waits behind an earlier one that has not started. The first in
+   * line starts when what it expects fits in the available memory less what the started runs will still take, with the
+   * budget's `spare` left. With no other run started it starts at once: no check could give memory back, and the
+   * floor still holds it.
+   */
+  static readonly waitsFor = (input: {
+    readonly peakKib: number
+    readonly availableKib: number
+    readonly others: ReadonlyArray<RunClaim.Holding>
+  }): O.Option<string> => {
+    const { peakKib, availableKib, others } = input
+    const before = A.filter(others, (run) => run.earlier && !run.started).length
+    if (before > 0) return O.some(`${before} earlier ${before === 1 ? "run waits" : "runs wait"} for memory first.`)
+    const started = A.filter(others, (run) => run.started)
+    if (A.isReadonlyArrayEmpty(started)) return O.none()
+    const room = availableKib - A.reduce(started, 0, (sum, run) => sum + RunClaim.stillToTake(run))
+    if (room >= peakKib + memoryBudget.spare.gib * kibPerGib) return O.none()
+    const rest = started.length === 1 ? "1 other run" : `${started.length} other runs`
+    return O.some(
+      `This run expects up to ${gibText(peakKib)} and leaves ${memoryBudget.spare.gib} GiB spare; ${gibText(Math.max(0, room))} is free after what ${rest} will still take.`
+    )
+  }
+}
+
+export declare namespace RunClaim {
+  /**
+   * Another live run as a run in line sees it: whether it registered earlier, whether it has started, what it expects
+   * to hold and what it holds.
+   *
+   * @category models
+   */
+  export interface Holding {
+    readonly earlier: boolean
+    readonly started: boolean
+    readonly peakKib: O.Option<number>
+    readonly heldKib: number
+  }
+
+  /**
+   * `RunClaim` as it is written.
+   *
+   * @see {@link RunClaim} for the schema that checks fields such as `peakKib` and `started`
+   * @category models
+   */
+  export interface Encoded {
+    readonly v: 1
+    readonly peakKib?: number
+    readonly started: boolean
+  }
+}
+
+/**
  * A run counted by nobody: the only one, with no run file.
  *
  * @category constants
@@ -1183,6 +1308,13 @@ export const ceilingWidths = (input: { readonly widths: CheckWidths; readonly ho
 
 /** KiB in a GiB: `/proc/meminfo` writes KiB. */
 const kibPerGib = 1024 ** 2
+
+/**
+ * What a run that no record measured is taken to hold at most, in KiB: the budget's `unmeasured`.
+ *
+ * @category constants
+ */
+export const unmeasuredPeakKib = memoryBudget.unmeasured.gib * kibPerGib
 
 /** GiB as a sentence says them: 24.0 GiB. */
 const gibText = (kib: number): string => `${(kib / kibPerGib).toFixed(1)} GiB`

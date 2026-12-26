@@ -35,11 +35,13 @@ import {
   TurboNote,
   coveredPathsKept,
   coveredPathsOf,
+  expectedPeakKib,
   historyRuns,
   recordWidthOf,
   runSentence
 } from "../src/commands/Check/CheckRecord.schema.ts"
 import { Width } from "../src/commands/Check/HostBudget.schema.ts"
+import { endedLine, startedLine } from "./support/checkRecord.ts"
 import { json } from "./support/tree.ts"
 
 /** A run's id. */
@@ -371,5 +373,50 @@ describe("the line a run prints at its end", () => {
     expect(sentence(2)).toContain(
       "memory seen only at its start and end, 512 MiB private (768 MiB resident) in 1 process, since it ended before a sample fell while it ran"
     )
+  })
+})
+
+describe("the memory a run is expected to hold", () => {
+  const changed = RunSubject.cases.Changed.make({ base: O.none() })
+  const held = (gib: number) =>
+    MemoryUsage.cases.Measured.make({
+      peakAnon: ByteSize.gibibytes(gib),
+      peakResident: ByteSize.gibibytes(gib + 1),
+      largestProcess: ByteSize.gibibytes(1),
+      processesMost: 1,
+      threadsMost: 1,
+      samples: 5,
+      every: Duration.seconds(2),
+      leftRunning: 0,
+      heaviest: []
+    })
+  const runOf = (run: { readonly minute: number; readonly subject: RunSubject; readonly memory?: MemoryUsage }) => {
+    const id = `run-${run.minute}`
+    return [
+      startedLine({ id, minute: run.minute, subject: run.subject }),
+      endedLine({ id, minute: run.minute + 1, ...(run.memory === undefined ? {} : { memory: run.memory }) })
+    ]
+  }
+  const gibibytes = (gib: number) => O.some(gib * 1024 * 1024)
+
+  it("is the most the last ten measured runs of its kind held, not one before them or of another kind", () => {
+    const lines = A.flatten([
+      runOf({ minute: 0, subject: changed, memory: held(40) }),
+      ...A.makeBy(9, (index) => runOf({ minute: 10 + index * 2, subject: changed, memory: held(3) })),
+      runOf({ minute: 40, subject: changed, memory: held(26) }),
+      runOf({ minute: 50, subject: RunSubject.cases.Types.make({}), memory: held(60) }),
+      runOf({ minute: 60, subject: changed })
+    ])
+    expect(expectedPeakKib({ lines, subject: changed })).toEqual(gibibytes(26))
+    expect(expectedPeakKib({ lines, subject: RunSubject.cases.Types.make({}) })).toEqual(gibibytes(60))
+  })
+
+  it("is none when no run of its kind was measured or has ended", () => {
+    const lines = [
+      ...runOf({ minute: 0, subject: changed }),
+      ...runOf({ minute: 2, subject: RunSubject.cases.Types.make({}), memory: held(9) }),
+      startedLine({ id: "running-1", minute: 5, subject: changed })
+    ]
+    assertNone(expectedPeakKib({ lines, subject: changed }))
   })
 })
