@@ -17,7 +17,7 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import type { StoredHarness } from "@beep/agent-record-model/Common"
-import type { Coverage, Receipt, Segment } from "@beep/agent-record-model/Evidence"
+import type { CaptureMethod, Coverage, Receipt, Segment } from "@beep/agent-record-model/Evidence"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { packSegment } from "../../src/SegmentBytes.rules.ts"
@@ -32,9 +32,14 @@ const at = "2031-01-03T00:00:00.000Z"
 interface Found {
   readonly root: string
   readonly harness?: StoredHarness.Encoded
+  /** The table of a database that holds several sources. Without one the source is a folder of files. */
+  readonly table?: string
   readonly files?: ReadonlyArray<string>
   readonly reason?: string
 }
+
+const captureOf = (table: string | undefined): CaptureMethod.Encoded =>
+  table === undefined ? { kind: "AppendOnly" } : { kind: "SqliteChanges", table, column: "changed" }
 
 /** The name of the nth invented run. The outbox is sent in this order. */
 export const runNamed = (n: number): string => `2031-01-0${n}T00-00-00-000Z-00000${n}`
@@ -68,6 +73,7 @@ export const queueRun = Effect.fnUntraced(function* (input: {
     Effect.fnUntraced(function* ({
       root,
       harness,
+      table,
       files,
       reason
     }): Effect.fn.Return<
@@ -78,7 +84,7 @@ export const queueRun = Effect.fnUntraced(function* (input: {
         harness: harness ?? "ClaudeCode",
         repository: "invented/widgets",
         root,
-        capture: { kind: "AppendOnly" }
+        capture: captureOf(table)
       } as const
       const segments = yield* Effect.forEach(
         files ?? [],

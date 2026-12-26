@@ -192,17 +192,25 @@ These stop it before anything is removed from the store:
   session: that run may hold it, so the erase stops. Among several sessions, one that is already on the list stops
   nothing.
 - New evidence arrived each of the three times that the erase was planned. Wait until no machine is sending, then run
-  it again. The session may be on the list by then. If so, its next lines are left out and its copies under `sent/` go
-  at each machine's next `agents send`, while the store still holds it.
+  it again.
+- The Worker refuses the plan although no evidence arrived. Run the same command again.
+- For a session, the list of erased sessions cannot be read back from 1Password. Run the same command again. The erase
+  of a secret goes on by the copy of the list on this machine and says so.
 - Two captured ranges of one file overlap from different places. A run that was cut short and then tried again is no such
   case, but two captures at once can be, and so can a run that an older version cut short while the file was growing. A
   rebuild counts the lines they share twice. Erase the session that the message points to instead.
 - A range is missing or ambiguous, or an object cannot be opened. The message gives its key.
 
-If it stops after that, run the same command again to finish.
+The erase puts its sessions on the list right before it starts. A stop at that point leaves them there, and the message
+names them: their next lines are left out and their copies under `sent/` go at each machine's next `agents send`, while
+the store still holds them. Run the same command again to remove them.
 
-Before it starts, the erase waits 75 seconds, so that each machine that is sending sees that it has to wait. It waits as
-long again when evidence is still arriving. `AGENT_RECORD_ERASE_PAUSE` sets another time, such as `2 minutes`.
+If it stops after that, run the same command again to finish. It names the session that it was at work on. When only the
+last answer of the Worker was lost, the erase is complete, and the command finds nothing more to erase.
+
+Before it starts, the erase waits a little over two minutes, so that each machine that is sending sees that it has to
+wait: one can take a minute to read the list and goes by it for another. It waits as long again when evidence is still
+arriving. `AGENT_RECORD_ERASE_PAUSE` sets another time, such as `5 minutes`.
 
 ### Keep an erased session out
 
@@ -237,11 +245,13 @@ that rebuilds before any that captures. From then on:
 - A capture keeps nothing of a session on its machine's copy. For Claude Code that includes the session's sub-agents. A
   Codex sub-agent is a thread of its own, so erase and list each one by its own id. Capture and `agents send` go by the
   harness and session id alone, whichever sender the entry names.
-- `agents send` reads the list again first. It takes the session out of each queued run whose sending has not begun.
-- `agents send` then removes the session from the copies of what this machine sent before, also when nothing is queued,
-  and says how many segments that were. A copy that it cannot read is named in a warning and does not stop the sending.
-  Segment files that no manifest names go too, since nothing tells whose they are. The copies of all stores lie in one
-  `sent/` folder, and each sending clears it by the list of the store that it sends to.
+- `agents send` reads the list again first. It removes the session from the copies of what this machine sent before, also
+  when nothing is queued, and says how many segments that were. A copy that it cannot read is named in a warning, and so
+  is one that lost its segments while its receipts or manifest could not be rewritten. Neither stops the sending. Segment
+  files that no manifest names go too, since nothing tells whose they are. The copies of all stores lie in one `sent/`
+  folder, and each sending clears it by the list of the store that it sends to.
+- `agents send` then looks at the queue and takes the session out of each run whose sending has not begun. The copies go
+  first, so that a Worker that does not answer cannot put them off.
 - A run whose sending was tried goes first, as it was, since a part of it may already be stored. That holds even if the
   Worker answered with a failure on its first file, as it does while an erase runs. Only when the Worker refused the
   machine's token there is nothing of the run stored, and the session is still taken out. The oldest queued run also goes
@@ -257,7 +267,7 @@ within a minute counts as one that cannot be read. A rebuild then uses the machi
 finds `op` only if the PATH of your systemd user manager has its folder.
 
 An entry in `holds` keeps each machine with the list from beginning another run, and a rebuild from publishing. A machine
-sees the hold within about a minute, and finishes a run that is under way. The hold ends when the erase finishes, or after
+sees the hold within two minutes, and finishes a run that is under way. The hold ends when the erase finishes, or after
 two hours if it was cut short. On a machine where no list is set up, nothing is left out, and `agents send` says so.
 
 When an erase says that a run is only partly stored, run `agents send` on the machine it names, then erase again.

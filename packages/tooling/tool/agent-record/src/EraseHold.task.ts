@@ -15,12 +15,13 @@ import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RefusalsStopped } from "./AgentRecordTool.errors.ts"
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import type { EraseJob } from "./EraseWords.rules.ts"
-import { sessionOfJob } from "./EraseWords.rules.ts"
+import { sessionOfJob, stillStored } from "./EraseWords.rules.ts"
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 import { RefusedSession } from "./RefusedSessions.schema.ts"
 import { heldRefusals, refusalsAtHand, writeRefusals } from "./RefusedSessions.task.ts"
@@ -100,9 +101,12 @@ const holdOrStop = Effect.fnUntraced(function* (
   change: HoldChange
 ): Effect.fn.Return<AtHand, Failure | RebuildStopped, Services> {
   const list = yield* writeHold(change).pipe(
-    Effect.catchTag("RefusalsStopped", ({ reason }) =>
-      RebuildStopped.make({ reason: `${reason} No erase started. Run the same command again.` })
-    )
+    Effect.catchTag("RefusalsStopped", ({ reason }) => {
+      const left = stillStored({ jobs: change.jobs, isRead: false })
+      return RebuildStopped.make({
+        reason: `${reason} No erase started.${Str.isEmpty(left) ? " Run the same command again." : left}`
+      })
+    })
   )
   if (O.isNone(list)) return yield* RebuildStopped.make({ reason: noList })
   return list

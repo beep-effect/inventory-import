@@ -409,18 +409,19 @@ layer(services)("sending with a list of erased sessions", (it) => {
       const list = yield* refusedList({ entries: [erased] })
       const { value, lines } = yield* withLines(sending({ list: O.some(list) }))
       strictEqual(value.runs, 1)
-      yield* Effect.forEach(
-        [first, second],
-        (run) =>
-          Effect.sync(() =>
-            assertTrue(
-              A.contains(
-                lines,
-                `The copy of ${run} under ${home}/sent could not be cleared of erased sessions. It may still hold some.`
-              )
-            )
-          ),
-        { concurrency: 1, discard: true }
+      strictEqual(value.cleared, 1)
+      assertTrue(A.contains(lines, removedFromCopies("1 segment")))
+      assertTrue(
+        A.contains(
+          lines,
+          `The copy of ${first} under ${home}/sent could not be cleared of erased sessions. It may still hold some.`
+        )
+      )
+      assertTrue(
+        A.contains(
+          lines,
+          `The segments of erased sessions are gone from the copy of ${second} under ${home}/sent, but its receipts or its manifest could not be rewritten and may still name those sessions.`
+        )
       )
       // The text of the session is gone even from the run whose receipts stopped the rest.
       const left = yield* fs.readDirectory(`${home}/sent/${second}/segments`)

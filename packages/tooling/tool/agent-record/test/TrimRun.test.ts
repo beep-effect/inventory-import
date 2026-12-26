@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
@@ -24,6 +25,7 @@ import * as Digest from "effect/crypto/Digest"
 import { Manifest, Receipt } from "@beep/agent-record-model/Evidence"
 import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
 
+import type { ClearedCopy } from "../src/TrimRun.task.ts"
 import { clearCopy, trimRun } from "../src/TrimRun.task.ts"
 import { queueRun, runNamed } from "./support/Queue.fixture.ts"
 import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
@@ -40,7 +42,7 @@ const setUp = Effect.fnUntraced(function* (found: Parameters<typeof queueRun>[0]
     readonly names: ReadonlyArray<string>
     readonly trim: Effect.Effect<number, Fails, FileSystem.FileSystem | Path.Path>
     /** Clear the run as if it had been sent. */
-    readonly clear: Effect.Effect<number, Fails, FileSystem.FileSystem | Path.Path>
+    readonly clear: Effect.Effect<ClearedCopy, Fails, FileSystem.FileSystem | Path.Path>
   },
   Fails,
   Needs
@@ -150,6 +152,31 @@ layer(services)("taking an erased session out of a queued run", (it) => {
   )
 
   it.effect(
+    "counts each table of one database by itself, and leaves the receipts of a table that loses nothing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const staying = { root: "/a", table: "threads", files: ["one.jsonl", "two.jsonl", "three.jsonl"] }
+      const untouched = yield* setUp([staying, { root: "/a", table: "messages", files: ["four.jsonl", "five.jsonl"] }])
+      const before = yield* fs.readFileString(`${untouched.dir}/receipts.json`)
+      yield* untouched.clear
+      const after = yield* fs.readFileString(`${untouched.dir}/receipts.json`)
+      strictEqual(after, before)
+
+      const cut = yield* setUp([staying, { root: "/a", table: "messages", files: ["gone.jsonl"] }])
+      const receiptsAt = fs
+        .readFileString(`${cut.dir}/receipts.json`)
+        .pipe(Effect.flatMap((text) => Receipt.Collection.FromJson.decodeEffect(text)))
+      const [threads] = yield* receiptsAt
+      const cleared = yield* cut.clear
+      deepStrictEqual(cleared, { removed: 1, left: O.none(), unfinished: O.none() })
+      const left = yield* receiptsAt
+      deepStrictEqual(left[0], threads)
+      const kinds = yield* coverageAt(cut.dir)
+      deepStrictEqual(kinds, ["Covered", "Idle"])
+    })
+  )
+
+  it.effect(
     "takes the erased session's name out of the reason why a source could not be read",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
@@ -174,14 +201,15 @@ layer(services)("taking an erased session out of a queued run", (it) => {
       const manifestFile = `${half.dir}/manifest.json`
       const off = PlatformError.badArgument({ module: "FileSystem", method: "rename" })
       const stopping = FileSystem.FileSystem.of(Struct.assign(fs, { rename: () => Effect.fail(off) }))
-      const stopped = yield* half.clear.pipe(Effect.provideService(FileSystem.FileSystem, stopping), Effect.result)
-      assertFailure(stopped, off)
+      const stopped = yield* half.clear.pipe(Effect.provideService(FileSystem.FileSystem, stopping))
+      deepStrictEqual(stopped, { removed: 2, left: O.none(), unfinished: O.some(off) })
       // The erased text is gone already, and the manifest still tells the next clearing what is left to do.
       const between = yield* fs.readDirectory(`${half.dir}/segments`)
       deepStrictEqual(between, A.take(half.names, 1))
       const unfinished = yield* fs.readFileString(manifestFile)
       assertTrue(Str.includes("gone.jsonl")(unfinished))
-      yield* half.clear
+      const tidied = yield* half.clear
+      deepStrictEqual(tidied, { removed: 0, left: O.none(), unfinished: O.none() })
       const finished = yield* fs.readFileString(manifestFile)
       assertTrue(!Str.includes("gone")(finished))
       const kept = yield* fs.readDirectory(`${half.dir}/segments`)
@@ -193,14 +221,71 @@ layer(services)("taking an erased session out of a queued run", (it) => {
       ])
       const manifest = yield* fs.readFileString(`${whole.dir}/manifest.json`)
       yield* fs.writeFileString(`${whole.dir}/segments/stray.seg`, "left by a read that failed")
-      const removed = yield* whole.clear
-      strictEqual(removed, 0)
+      const cleared = yield* whole.clear
+      deepStrictEqual(cleared, { removed: 0, left: O.none(), unfinished: O.none() })
       const named = yield* fs.readDirectory(`${whole.dir}/segments`)
       deepStrictEqual(named, whole.names)
       const receipts = yield* fs.readFileString(`${whole.dir}/receipts.json`)
       assertTrue(!Str.includes("gone")(receipts))
       const same = yield* fs.readFileString(`${whole.dir}/manifest.json`)
       strictEqual(same, manifest)
+    })
+  )
+
+  it.effect(
+    "takes a file that no manifest names also from a sent run whose receipts cannot be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const { dir, names, clear } = yield* setUp([{ root: "/a", files: ["stays.jsonl"] }])
+      yield* fs.writeFileString(`${dir}/segments/stray.seg`, "left by a read that failed")
+      yield* fs.writeFileString(`${dir}/receipts.json`, "no receipts")
+      const unread = TransferStopped.make({
+        reason: "The receipts of a queued run cannot be read; the run stays in the outbox."
+      })
+      const cleared = yield* clear
+      deepStrictEqual(cleared, { removed: 0, left: O.none(), unfinished: O.some(unread) })
+      const segments = yield* fs.readDirectory(`${dir}/segments`)
+      deepStrictEqual(segments, names)
+    })
+  )
+
+  it.effect(
+    "counts what it removed from a sent run when another file cannot be removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const { names, clear } = yield* setUp([
+        { root: "/a", files: ["stays.jsonl", "gone.jsonl", "gone/subagents/agent-a.jsonl"] }
+      ])
+      const off = PlatformError.badArgument({ module: "FileSystem", method: "remove" })
+      const isStuck = Str.includes(names[1] ?? "none")
+      const remove = (file: string) => (isStuck(file) ? Effect.fail(off) : fs.remove(file))
+      const stopping = FileSystem.FileSystem.of(Struct.assign(fs, { remove }))
+      const stopped = yield* clear.pipe(Effect.provideService(FileSystem.FileSystem, stopping))
+      deepStrictEqual(stopped, { removed: 1, left: O.some(off), unfinished: O.none() })
+      const rest = yield* clear
+      deepStrictEqual(rest, { removed: 1, left: O.none(), unfinished: O.none() })
+    })
+  )
+
+  it.effect(
+    "counts a source again when a trim by another list stopped before the manifest",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const { dir, trim } = yield* setUp([{ root: "/a", files: ["stays.jsonl", "gone.jsonl"] }])
+      const receipts = yield* fs.readFileString(`${dir}/receipts.json`)
+      const off = PlatformError.badArgument({ module: "FileSystem", method: "rename" })
+      const rename: FileSystem.FileSystem["rename"] = (from, to) =>
+        Str.endsWith("manifest.json")(to) ? Effect.fail(off) : fs.rename(from, to)
+      const stopping = FileSystem.FileSystem.of(Struct.assign(fs, { rename }))
+      const stopped = yield* trim.pipe(Effect.provideService(FileSystem.FileSystem, stopping), Effect.result)
+      assertFailure(stopped, off)
+      const between = yield* fs.readFileString(`${dir}/receipts.json`)
+      assertTrue(between !== receipts)
+      const other = yield* refusedList({ entries: [refusedSession({ sessionId: "another" })] })
+      const removed = yield* trimRun({ dir, staging: dir, refused: other })
+      strictEqual(removed, 0)
+      const after = yield* fs.readFileString(`${dir}/receipts.json`)
+      strictEqual(after, receipts)
     })
   )
 })

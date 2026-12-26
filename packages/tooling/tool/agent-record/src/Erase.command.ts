@@ -37,15 +37,16 @@ import { example } from "./Door.data.ts"
 import type { EraseHold } from "./EraseHold.task.ts"
 import { askToWait, heldByUs, holdIfPossible, liftHold, sayStillHeld } from "./EraseHold.task.ts"
 import type { EraseJob, EraseTarget, FinishedErase, LastReading } from "./EraseWords.rules.ts"
-import { lastWords, sessionOfJob } from "./EraseWords.rules.ts"
+import { lastWords, nameOfJob, sessionOfJob } from "./EraseWords.rules.ts"
 import { Fingerprint, RollingChecksum } from "./Fingerprint.schema.ts"
 import { scanChunks } from "./Fingerprint.task.ts"
 import { keptEvidenceFolder, readerFolders } from "./KeptEvidence.task.ts"
+import { longestReading } from "./OnePassword.task.ts"
 import { BareSessionId } from "./RefusedSessions.schema.ts"
 import { publishSharedRebuild } from "./SharedRebuild.task.ts"
 import type { EraseRun, StartedErase } from "./StartErase.task.ts"
 import { eraseState, startNext } from "./StartErase.task.ts"
-import { urlOf } from "./Transfer.command.ts"
+import { listKeptFor, urlOf } from "./Transfer.command.ts"
 import { remote } from "./Transfer.task.ts"
 
 const stop = (reason: string) => RebuildStopped.make({ reason })
@@ -63,6 +64,12 @@ type Failure =
   | RefusalsStopped
   | PlatformError.PlatformError
   | TransferStopped
+
+/**
+ * How long another machine can go by the list as it was before the hold: a reading that has just begun, then the time that
+ * a sending keeps it, and a little for clocks and the network.
+ */
+const longestStale = A.reduce([longestReading, listKeptFor], Duration.seconds(10), Duration.sum)
 
 /** What an erase was asked for on the command line. */
 interface EraseInput {
@@ -248,7 +255,12 @@ const finishErase = Effect.fnUntraced(
       .pipe(Effect.mapError(() => stop("Could not confirm Witness cleanup. Rerun this erase to resume.")))
     return { ...started, summary: published.summary, partly: published.partly, others }
   },
-  (effect, { run }) => Effect.tapError(effect, () => sayStillHeld(run.hold))
+  (effect, { run, started }) =>
+    Effect.tapError(effect, () =>
+      Effect.logWarning(
+        `The erase of ${nameOfJob(started.job)} has begun and may not be finished. Running the same command again finishes what is left of it.`
+      ).pipe(Effect.andThen(sayStillHeld(run.hold)))
+    )
 )
 
 /** Say which sessions are gone already when a command of several stops midway. */
@@ -331,7 +343,7 @@ const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect
   const origin = O.isSome(input.worker) ? input.worker.value : yield* Config.String("AGENT_RECORD_WORKER")
   const url = yield* urlOf(origin)
   const credential = yield* Config.Redacted("AGENT_RECORD_ERASE")
-  const pause = yield* Config.Duration("AGENT_RECORD_ERASE_PAUSE").pipe(Config.withDefault(Duration.seconds(75)))
+  const pause = yield* Config.Duration("AGENT_RECORD_ERASE_PAUSE").pipe(Config.withDefault(longestStale))
   const client = (yield* remote({ url, credential })).erase
   const { request, operation } = yield* eraseState({ client, requests })
   const [resumed, starting] = A.partition(jobs, (job) =>

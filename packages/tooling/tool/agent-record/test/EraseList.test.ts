@@ -44,7 +44,7 @@ import { checksumOf } from "../src/RollingChecksum.rules.ts"
 import { sharedRebuild } from "../src/SharedRebuild.task.ts"
 import { enrollCommand, sendCommand } from "../src/Transfer.command.ts"
 import type { OnTheWay } from "./support/EraseStore.fixture.ts"
-import { eraseStore, onRoute, sessionsBuilt, turnOf, unavailable } from "./support/EraseStore.fixture.ts"
+import { conflicting, eraseStore, onRoute, sessionsBuilt, turnOf, unavailable } from "./support/EraseStore.fixture.ts"
 import { withLines } from "./support/Lines.fixture.ts"
 import { printed } from "./support/Processes.fixture.ts"
 import { editsList, listOn, opOver, refusedText } from "./support/Refused.fixture.ts"
@@ -81,6 +81,14 @@ const services = Layer.mergeAll(
 const stopped = (reason: string) => ({ tag: "RebuildStopped", reason })
 const unconfirmed = stopped("Could not confirm the erase journal. Rerun the same command to check its state.")
 const unpublished = stopped("Could not confirm publication of the Witness generation. Check the Worker and retry.")
+
+/** The stop when the list cannot be read back right before the start, which names the session still stored. */
+const unreadBefore = (session: string) =>
+  stopped(
+    "The list of erased sessions could not be read from 1Password. No erase started. Each session named here may be on " +
+      "the list of erased sessions by now, and its next lines are then left out, but it is still stored: " +
+      `${session}. Run the same command again to remove it.`
+  )
 
 /** The file of an invented session, with one turn in it. */
 const fileOf = (session: string) => ({ file: `${session}.jsonl`, text: turnOf(session) })
@@ -342,6 +350,53 @@ layer(services)("an erase and the list of erased sessions", (it) => {
   )
 
   it.effect(
+    "says that a session is on the list and still stored when the Worker refuses the plan or evidence keeps arriving",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Needs> {
+      const store = yield* eraseStore()
+      yield* store.setUp
+      yield* store.plant({ machine: "one", files: [fileOf("session"), fileOf("keep")] })
+      const left =
+        "No erase started. Each session named here is on the list of erased sessions by now, so its next lines are left " +
+        "out, but it is still stored: session. Run the same command again to remove it."
+      const refused = yield* store.erase({
+        args: erasing("session"),
+        onTheWay: atStart(({ request }) => request.pipe(conflicting, Effect.succeed))
+      })
+      assertFailure(
+        refused.value,
+        stopped(`The Worker refused the plan, although the evidence had not changed. ${left}`)
+      )
+      const landed = yield* Ref.make(1)
+      const arriving = yield* store.erase({
+        args: erasing("session"),
+        onTheWay: atStart(({ answer }) =>
+          Ref.updateAndGet(landed, Num.increment).pipe(
+            Effect.flatMap((n) =>
+              store.plant({
+                machine: "one",
+                run: `2031-01-0${n}T00-00-00-000Z-00000${n}`,
+                files: [fileOf(`other-${n}`)]
+              })
+            ),
+            Effect.andThen(answer)
+          )
+        )
+      })
+      assertFailure(
+        arriving.value,
+        stopped(
+          `New evidence arrived each time this erase was planned. Wait until no machine is sending, then run this again. ${left}`
+        )
+      )
+      const list = yield* store.list
+      deepStrictEqual(list, { ids: ["session"], holds: 0 })
+      const manifests = yield* store.manifests
+      assertTrue(Str.includes("session.jsonl")(manifests))
+    }),
+    120_000
+  )
+
+  it.effect(
     "goes on when the start was stored and only its answer was lost",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Needs> {
       const store = yield* eraseStore()
@@ -503,12 +558,7 @@ layer(services)("an erase and the list of erased sessions", (it) => {
             )
         })
       })
-      assertFailure(
-        refused.value,
-        stopped(
-          "The list of erased sessions could not be read from 1Password. No erase started. Run the same command again."
-        )
-      )
+      assertFailure(refused.value, unreadBefore("session"))
       assertTrue(says("Machines with the list of erased sessions send nothing until ")(refused.lines))
       const list = yield* store.list
       deepStrictEqual(list, { ids: [], holds: 1 })
@@ -649,13 +699,9 @@ layer(services)("an erase and the list of erased sessions", (it) => {
           Str.endsWith("/apply")(new URL(request.url).pathname) ? request.pipe(unavailable, Effect.succeed) : answer
       })
       assertFailure(interrupted.value, stopped("Could not confirm the evidence edits. Rerun this erase to resume."))
+      assertTrue(says("The erase of session first has begun and may not be finished.")(interrupted.lines))
       const again = yield* store.erase({ args: erasing("first", "second"), op: () => Effect.succeedNone })
-      assertFailure(
-        again.value,
-        stopped(
-          "The list of erased sessions could not be read from 1Password. No erase started. Run the same command again."
-        )
-      )
+      assertFailure(again.value, unreadBefore("second"))
       assertTrue(says("Erased before this command stopped: first.")(again.lines))
       const manifests = yield* store.manifests
       assertTrue(!Str.includes("first.jsonl")(manifests))

@@ -77,6 +77,13 @@ export const onRoute =
 export const unavailable = (request: HttpClientRequest.HttpClientRequest) =>
   HttpClientResponse.fromWeb(request, new Response(null, { status: 503 }))
 
+/** The answer of a Worker that refuses what it was asked. */
+export const conflicting = (request: HttpClientRequest.HttpClientRequest) =>
+  HttpClientResponse.fromWeb(
+    request,
+    new Response('{"_tag":"Conflict"}', { status: 409, headers: { "content-type": "application/json" } })
+  )
+
 interface Planted {
   readonly machine: string
   readonly files: ReadonlyArray<{ readonly file: string; readonly text: string }>

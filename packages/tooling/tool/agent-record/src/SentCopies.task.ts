@@ -9,14 +9,36 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Num from "effect/Number"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
+import type { ClearedCopy } from "./TrimRun.task.ts"
 import { clearCopy } from "./TrimRun.task.ts"
+
+/** Say what a clearing had to leave in the copy of one run. */
+const sayLeft = ({
+  copy,
+  cleared
+}: {
+  readonly copy: string
+  readonly cleared: Pick<ClearedCopy, "left" | "unfinished">
+}): Effect.Effect<void> => {
+  if (O.isSome(cleared.left))
+    return Effect.logWarning(`The copy of ${copy} could not be cleared of erased sessions. It may still hold some.`)
+  if (O.isNone(cleared.unfinished)) return Effect.void
+  return Effect.logWarning(
+    `The segments of erased sessions are gone from the copy of ${copy}, but its receipts or its manifest could not be rewritten and may still name those sessions.`
+  )
+}
 
 /**
  * Clear the sessions on a list from every run under `sent`, and give how many segments that removed.
+ *
+ * **Details**
+ *
+ * The count includes what a run lost before its clearing stopped.
  *
  * @category programs
  */
@@ -36,11 +58,9 @@ export const clearSent = Effect.fn("agents.clearSent")(function* (input: {
     runs,
     (run) =>
       clearCopy({ dir: path.join(sent, run), staging: data, refused }).pipe(
-        Effect.catch(() =>
-          Effect.logWarning(
-            `The copy of ${run} under ${sent} could not be cleared of erased sessions. It may still hold some.`
-          ).pipe(Effect.as(0))
-        )
+        Effect.catch((failure) => Effect.succeed({ removed: 0, left: O.some(failure), unfinished: O.none() })),
+        Effect.tap((cleared) => sayLeft({ copy: `${run} under ${sent}`, cleared })),
+        Effect.map(({ removed }) => removed)
       ),
     { concurrency: 1 }
   )
