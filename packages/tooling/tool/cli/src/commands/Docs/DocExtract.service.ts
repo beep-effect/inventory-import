@@ -660,9 +660,15 @@ const projectsTogether = (input: {
   }))
 }
 
-// The parsed files an inventory scan keeps for its next groups. Files parsed for a finished group are seldom read
-// again, and all of them together held more memory than any one program.
+// The parsed files an inventory scan keeps for its next groups. Most are declarations of dependencies that several
+// groups read, so dropping them costs parsing them again. All of them together held more memory than any one program.
 const parsedTogether = 6_000
+
+// A parsed file keeps the symbols a checker bound to it, so the files go before the next program is made.
+const releaseParsed = (session: CompilerSession): void => {
+  MutableHashMap.clear(session.parsedSources)
+  collectReleased()
+}
 
 /**
  * Compile git-listed inventory groups with a common source cache. A scan owns its session. Dropping
@@ -687,10 +693,7 @@ export const inventorySession = (input: { readonly root: string; readonly parsed
       })
   ).pipe(
     Effect.map((session) => ({ config, roots }: { readonly config: string; readonly roots: ReadonlyArray<string> }) => {
-      if (MutableHashMap.size(session.parsedSources) > (input.parsedFiles ?? parsedTogether)) {
-        MutableHashMap.clear(session.parsedSources)
-        collectReleased()
-      }
+      if (MutableHashMap.size(session.parsedSources) > (input.parsedFiles ?? parsedTogether)) releaseParsed(session)
       return compileConfig({ session, config, roots }).program
     })
   )
@@ -1277,12 +1280,15 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         const byConfig = HashMap.fromIterable(
           A.flatMap(A.zip(chosen, configs), ([pkg, paths]) => A.map(paths, (path) => [path, pkg] as const))
         )
-        // One program at a time: each is released with its group.
+        // One program at a time: each is released with its group, and the files parsed for it before the next.
         yield* Effect.forEach(
           groups,
           Effect.fnUntraced(function* (group): Effect.fn.Return<void, RepoError> {
             const together = yield* Effect.try({
-              try: () => group.compile(),
+              try: () => {
+                releaseParsed(session)
+                return group.compile()
+              },
               catch: (cause) => RepoError.make({ path: A.join(group.configs, ", "), message: Formatter.format(cause) })
             })
             const program = yield* programLines({ session, compiled: A.take(together, 1) })
@@ -1309,6 +1315,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
         yield* Effect.forEach(
           A.filter(A.zip(chosen, configs), ([, paths]) => !A.some(paths, (path) => HashSet.has(inGroup, path))),
           Effect.fnUntraced(function* ([pkg]): Effect.fn.Return<void, RepoError> {
+            releaseParsed(session)
             const prepared = yield* preparedFromPkg({ session, workspaceHash, pkg, signatures })
             yield* onPackage(prepared)
           }),
