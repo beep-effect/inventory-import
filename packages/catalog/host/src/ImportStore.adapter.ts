@@ -1,11 +1,13 @@
 /**
- * Storage for imports: the staged file, what each confirm did with each row, the items it created, and taking a
- * confirm back. SQL lives here only; every statement filters on the organization, and goes through a Schema both ways
- * (`SqlSchema` over `Drizzle.query` for a read, `Drizzle.statement` from the D1 package for a write). The rules not to
- * break: a confirm is the only statement that adds to `item` (and keeps a copy of each item it replaces, in
- * `importReplaced`), and a take-back the only one that deletes from it or puts a replaced item back; each is one atomic
- * batch whose every statement checks the same condition (the import is still open; the confirm is still in force), so
- * a second press, a retry or another tab writes nothing.
+ * Storage for imports: the staged file, and what is read of an import's confirms, items and changed values, all from the
+ * rows the model's projections store. SQL lives here only; every statement filters on the organization, and goes
+ * through a Schema both ways (`SqlSchema` over `Drizzle.query` for a read, `Drizzle.statement` from the D1 package for
+ * a write). The rule not to break: the app confirms and takes back through the catalog's model, never here.
+ *
+ * **Gotchas**
+ *
+ * `commit`, `takeBack` and the operations beside them still write the old tables, `item` and `importBatch` among them.
+ * The app calls none of them, and nothing it reads comes from those tables.
  *
  * @packageDocumentation
  */

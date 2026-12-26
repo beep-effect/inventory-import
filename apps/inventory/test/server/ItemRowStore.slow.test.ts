@@ -39,7 +39,7 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
-import { asFirst, asSecond, firstImport, itemOf, secondImport } from "./support/itemWrites.ts"
+import { asFirst, asSecond, itemOf, secondImport } from "./support/itemWrites.ts"
 
 const prairie = "org_prairie"
 const northline = "org_northline"
@@ -410,7 +410,7 @@ const heldInMemory = Effect.fn("ItemRowStoreTest.heldInMemory")(function* (of: {
 
 layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
   it.effect(
-    "an edit, its Activity line, search index, legacy attribution and marker commit together",
+    "an edit, who made it, its Activity line, the search index and its marker commit together",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       SqlError.SqlError | StorageUnavailable,
@@ -420,14 +420,9 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
       const sql = yield* SqlClient.SqlClient
       const bolt = itemOf({ organizationId: prairie, sku: "BLT-0042" })
       const edit = bolt.edited({ seq: 2, fields: asEdited, aisle: "A-12", version: "e1" })
-      yield* sql`INSERT INTO importDraft (id,organizationId,actorId,actorName,fileName,headJson,rowCount,status,createdAt)
-      VALUES (${firstImport},${prairie},'mem_dana','Dana Whitfield','bolt.csv','{}',1,'Imported','2026-12-15T00:00:00.000Z')`
-      yield* sql`INSERT INTO importBatch (id,organizationId,importId,confirmedById,confirmedByName,confirmedAt)
-      VALUES ('confirm-1',${prairie},${firstImport},'mem_dana','Dana Whitfield','2026-12-15T00:00:00.000Z')`
-      yield* sql`INSERT INTO item (id,organizationId,sku,skuKey,name,category,uom,unitCost,importId,batchId,sourceRow,createdById,createdBy,createdAt)
-      VALUES ('original',${prairie},'BLT-0042','BLT-0042','Steel Bolt','Components','EA','3',${firstImport},'confirm-1',2,'mem_dana','Dana Whitfield','2026-12-15T00:00:00.000Z')`
       const lines = sql`SELECT * FROM activity WHERE action = 'ItemEdited' AND organizationId = ${prairie} AND createdAt = '2026-12-19T13:00:00.000Z' ORDER BY rowid`
-      const mirror = sql`SELECT name, aisleLabel, revision, updatedById, updatedBy, updatedAt FROM item WHERE organizationId = ${prairie} AND id = 'original'`
+      const stored = sql`SELECT json_extract(fields, '$.name') AS name, aisle, revision, changedById, changedBy, changedAt
+        FROM itemRow WHERE organizationId = ${prairie} AND item = ${bolt.item}`
       yield* store.write([bolt.created(1)], prairie)
       // No matching member means a NULL actorName. The audit constraint must roll back even the search trigger.
       const invalid = ItemRowWrite.cases.Edited.make(Struct.assign(edit, { by: "mem_elena" }))
@@ -466,13 +461,10 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
         }
       ])
       expect(A.every(original, (line) => S.is(ActivityId)(line["id"]))).toBe(true)
-      const read7 = yield* mirror
+      const read7 = yield* stored
       expect(read7).toEqual([
-        { name, aisleLabel: "A-12", revision: 2, updatedById: "mem_dana", updatedBy: "Dana Whitfield", updatedAt: at }
+        { name, aisle: "A-12", revision: 2, changedById: "mem_dana", changedBy: "Dana Whitfield", changedAt: at }
       ])
-      const changed = yield* sql`SELECT changedById, changedBy, changedAt FROM itemRow
-        WHERE organizationId = ${prairie} AND item = ${bolt.item}`
-      expect(changed).toEqual([{ changedById: "mem_dana", changedBy: "Dana Whitfield", changedAt: at }])
       // The search index holds the item once, under its new name, and a search for that name finds it.
       const indexed = yield* sql`SELECT name FROM itemRowSearch
         WHERE rowid IN (SELECT rowid FROM itemRow WHERE item = ${bolt.item})`
@@ -494,9 +486,9 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
       yield* store.write([historical, edit], prairie)
       const read8 = yield* lines
       expect(read8).toEqual(original)
-      // An edit recorded before the projection owned its line was mirrored by the legacy edit: the row alone moves.
-      const read9 = yield* mirror
-      expect(read9).toMatchObject([{ name, revision: 2, aisleLabel: "A-12" }])
+      // An edit recorded before the projection owned its line moves the row and adds no line.
+      const read9 = yield* stored
+      expect(read9).toMatchObject([{ name: "Cast bolt", revision: 3, aisle: "" }])
       const again = ItemRowWrite.cases.Edited.make(
         Struct.assign(edit, {
           place: WritePlace.make({ stream: edit.place.stream, seq: 4 }),
@@ -511,15 +503,17 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
       )
       expect(A.dedupe(A.map(both, (line) => line["id"]))).toHaveLength(2)
       expect(A.map(both, (line) => line["operator"])).toEqual(["Casey", null])
-      const read10 = yield* mirror
-      expect(read10).toMatchObject([{ name, revision: 3 }])
-      // A rebuild clears the markers and replays: the lines it kept say both owned edits are mirrored already.
+      const read10 = yield* stored
+      expect(read10).toMatchObject([{ name, revision: 4 }])
+      // A rebuild empties the rows and the markers and replays: the row comes back the same, and the lines it kept
+      // are not written a second time.
+      yield* sql`DELETE FROM itemRow WHERE organizationId = ${prairie} AND item = ${bolt.item}`
       yield* sql`DELETE FROM projectionMarker WHERE projection = 'ItemRows' AND organizationId = ${prairie}`
-      yield* store.write([again, historical, edit], prairie)
+      yield* store.write([bolt.created(1), edit, historical, again], prairie)
       const read11 = yield* lines
       expect(read11).toEqual(both)
-      const read12 = yield* mirror
-      expect(read12).toMatchObject([{ name, revision: 3 }])
+      const read12 = yield* stored
+      expect(read12).toEqual(read10)
       const theirs = itemOf({ organizationId: northline, sku: "BLT-0042" })
       const otherEdit = ItemRowWrite.cases.Edited.make(
         Struct.assign(
@@ -538,8 +532,8 @@ layer(rowDatabase)("ItemRowStore on D1, against its twin", (it) => {
       expect(read4).toEqual([{ actorName: "Elena Sokolova" }])
       const read13 = yield* lines
       expect(read13).toEqual(both)
-      const read14 = yield* mirror
-      expect(read14).toMatchObject([{ name, revision: 3 }])
+      const read14 = yield* stored
+      expect(read14).toEqual(read10)
     })
   )
 

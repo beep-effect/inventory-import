@@ -31,9 +31,9 @@ there afterwards. The smaller shape, one statement per row, is below.
 A statement that needs a whole list at once (does any of these 50,000 rows differ, are all these items still as read)
 cannot bind one value per member of it: 100 values are soon passed, and one value holds at most 2 MB. Its batch first
 puts the list into `importWriteList`, a piece to a statement, the statement reads it back with `json_each` (three bound
-values however long it is), and the batch's last statement deletes it (`putListOf`, `itemsAsRead` and `dropLists` in
-`packages/catalog/host/src/internal/importLists.ts`; tested at 50,000 rows in `test/server/WriteLimits.slow.test.ts`,
-which counts what every statement binds). A piece is cut by the bytes of UTF-8 of the text bound, as D1 counts them,
+values however long it is), and the batch's last statement deletes it (`putListOf` and `dropLists` in
+`packages/catalog/host/src/internal/importLists.ts`). `test/server/WriteLimits.slow.test.ts` counts what every
+statement binds and how long each bound text is, for a decision on a whole group and for a confirm of 50,000 rows. A piece is cut by the bytes of UTF-8 of the text bound, as D1 counts them,
 never by characters: a "木" is three bytes, and a quote typed into a decision, JSON inside JSON, is escaped twice
 (`jsonPieces` in `packages/catalog/host/src/internal/pieces.ts`).
 A statement that writes rows found by a key in such a piece finds them first, in a subquery that drives from the piece
@@ -442,14 +442,13 @@ step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will
 - **What a take-back would do is worked out from what is stored**: `TakeBackState` in every import's view says which
   confirms are still in force, how many of their records are still at revision 1, and names the ones someone changed
   (at most 20, the rest counted), so the screen says exactly what the press will do.
-- **The take-back is one atomic write that marks last**: it names the confirms it takes back, and every statement acts
-  only on those of them still in force (no `takeBackId` yet). It puts replaced records back, counts what it removes,
-  restores and keeps while the records are still there, writes the audit line where the model does not keep it,
-  deletes the records at revision 1, and only then marks the confirms with the press's `takeBackId`. Marking last is
-  what makes the same write safe to send again: once it landed, none of its confirms is in force, so a second send, a
-  second press or another tab changes nothing, and the counts and the line stay as first written. A guard on the
-  write's own id would let its second send through, to count again after the records are gone. The answer is read back
-  from what is stored.
+- **The take-back is recorded once, then its records go one by one**: the press is one command on the import, sent under
+  the press's own id, so a second send, a second press or another tab adds nothing. After it the walk
+  (`TakeBackItems`) visits each record the confirms in force wrote: it removes one still as the import wrote it, puts a
+  replaced one back, and keeps one somebody changed. When the last has answered, the import records how many it
+  removed, restored and kept, and which it kept. Until then the Result step says the import is being taken back, and
+  Confirm, Open again and Remove are refused in words. A walk that is cut off goes on where it stopped, and a record it
+  already visited is not counted twice. The numbers the person reads are what the walk recorded.
 - **When nothing can be taken back** (every record changed since), the screen says so and offers no button; the
   server writes nothing.
 - **Who may**: an editor or above (`requireRole`); another organization gets 404, never 403, so it learns nothing.

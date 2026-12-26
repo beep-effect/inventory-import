@@ -45,16 +45,17 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type {
   AlreadyImported,
-  DraftBusy,
   DraftMoved,
   ImportNotFound,
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
+import { DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
@@ -277,9 +278,27 @@ layer(testAppOn(host.models))("the Result's numbers read with the confirm's rece
       const before = yield* counted(staged.id)
       expect(before).toEqual([])
 
-      // On the memory host the key's run is tried again when the import's next event comes: here, its take-back.
+      // Until the counts are stored, a take-back pressed in the app is told the import is still being written.
       const view = yield* delivering(client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus))
-      yield* delivering(client.imports.takeBack({ params: { id: staged.id }, payload: takeBackOf(view) }).pipe(marcus))
+      const payload = takeBackOf(view)
+      const busy = yield* delivering(
+        client.imports
+          .takeBack({ params: { id: staged.id }, payload })
+          .pipe(marcus, Effect.match({ onFailure: DraftBusy.is, onSuccess: () => false }))
+      )
+      expect(busy).toBe(true)
+
+      // A deployed host tries the write again by itself after some seconds. The memory host tries it when the import's
+      // next event comes, so the test sends the model one: the take-back.
+      const server = yield* models.catalogServer
+      yield* delivering(
+        server
+          .TakeBackImport(
+            TakeBackImport.Command.make({ importId: staged.id, seen: payload.seen, kept: 0, keptReplaced: 0 }),
+            { commandId: payload.commandId, headers }
+          )
+          .pipe(Effect.orDie)
+      )
       yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
       const after = yield* counted(staged.id)
       expect(after).toEqual([Counted.make({ created: 25, notImported: 0 })])

@@ -1,13 +1,12 @@
 /**
- * Which imports only the model's tables hold, and which of their confirms count. The past list, the changed values and
- * the lines kept at a removal read `importBatch` and the tables beside it while those hold any confirm of the import,
- * and the model's tables once they hold none. The one thing not to break: the choice is made for the whole import,
- * never for one press, so a confirm the model took and today's tables have not yet written shows nothing early.
+ * Which confirm of an import counts as its last, for the lists that read `importBatchRow`. The one thing not to break: a
+ * confirm whose counts are not written yet is still being written, and never stands for its import early.
  *
  * **Details**
  *
- * `importDraft.importedAt` is stamped by the batch that commits a confirm and stays through a take-back and a reopen.
- * An import without it was never confirmed, whatever the model holds of a press on it.
+ * `draftHeldByModelAlone` and `pressHeldByModelAlone` serve only the lines kept at a removal by `ImportStore`'s own
+ * `removePastTheModel`, which the app no longer calls. They ask the old tables, where `importDraft.importedAt` is
+ * stamped by the batch that commits a confirm.
  *
  * @packageDocumentation
  */

@@ -5,7 +5,7 @@
  * organization the item's instance names, so a first import's new items reach one key, not one new key each, and the
  * handler is given up to 100 of an organization's events at once: several items, each item's events in their order.
  * Delivery is at least once, so every write carries its event's place and the store writes each place once. An edit carries
- * its member, commit time and audit attribution so the store can write its line and mirror the item in that batch.
+ * its member, commit time and audit attribution so the store can write its line in that batch.
  * Older events omit audit and keep their original Activity lines.
  *
  * @packageDocumentation

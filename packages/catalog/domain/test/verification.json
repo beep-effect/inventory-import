@@ -15,13 +15,13 @@
     "inputs": ["packages/catalog/domain/src/Import/Imports.handler.ts"]
   },
   "recovery": {
-    "example": "Finishing an interrupted take-back deletes a SKU edited between writes.",
-    "test": "apps/inventory/test/server/TakeBackCutOff.slow.test.ts",
-    "title": "the read keeps the edited item, names it, and logs it by SKU",
+    "example": "Finishing a take-back deletes an item edited between its press and its walk.",
+    "test": "apps/inventory/test/server/TakeBackStanding.slow.test.ts",
+    "title": "an item edited after the press and before the walk reached it is kept, named and logged",
     "inputs": [
       "apps/inventory/src/server/Models.service.ts",
-      "packages/catalog/host/src/internal/importTakeBack.ts",
-      "apps/inventory/public/samples/items_messy.csv"
+      "packages/catalog/domain/src/Item/TakeBackItems.saga.ts",
+      "packages/catalog/host/src/ImportBatchStore.adapter.ts"
     ]
   },
   "mutant": "reopen-still-taken-back"

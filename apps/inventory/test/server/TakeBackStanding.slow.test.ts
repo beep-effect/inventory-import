@@ -14,6 +14,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -28,12 +29,13 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
-import { TypedApp, as, heldStores, testAppOn } from "./support/app.ts"
+import { TypedApp, as, heldStores, logMark, loggedSince, testAppOn } from "./support/app.ts"
 import type { ConfirmFailure } from "./support/importedItems.ts"
 import { confirmed, imported, renamed } from "./support/importedItems.ts"
 import * as Members from "./support/members.ts"
 import { itemsTakenBack } from "./support/model.ts"
 import { takeBackOf } from "./support/press.ts"
+import { itemsAs } from "./support/stored.ts"
 
 const organization = Members.marcus.organizationId
 
@@ -245,6 +247,48 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(testAppOn(host.models))), {
         yield* itemsTakenBack({ importId: id, memberId: who.id })
         const after = yield* takenBack(id)
         expect([after.confirms, after.removable, after.keptCount]).toEqual([[], 0, 0])
+      })
+    )
+
+    it.effect(
+      "an item edited after the press and before the walk reached it is kept, named and logged",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        ConfirmFailure | Cause.NoSuchElementError | Effect.Error<ReturnType<TestClient["imports"]["takeBack"]>>,
+        StandingNeeds
+      > {
+        const client = yield* HttpApiTest.groups(Api, ["imports"])
+        const who = Members.marcus
+        const { id } = yield* imported({
+          client,
+          who,
+          items: { "PIN-0001": "Steel Pin", "PIN-0002": "Brass Pin" },
+          replace: []
+        })
+        const params = { id }
+        const read = client.imports.get({ query: { row: [] }, params }).pipe(as(who.id))
+        const shown = yield* read
+        expect([shown.takeBack.removable, shown.takeBack.changedCount]).toEqual([2, 0])
+        yield* host.takeBackRead.close
+        const mark = yield* logMark
+        yield* Effect.gen(function* () {
+          yield* client.imports.takeBack({ params, payload: takeBackOf(shown) }).pipe(as(who.id))
+          yield* renamed({ sku: "PIN-0001", name: "Steel Pin, edited" })
+        }).pipe(Effect.ensuring(host.takeBackRead.open))
+        yield* itemsTakenBack({ importId: id, memberId: who.id })
+        yield* takenBack(id).pipe(Effect.orDie)
+
+        const items = yield* itemsAs(who.id)
+        const pins = A.filter(items, ({ sku }) => Str.startsWith("PIN-")(sku))
+        expect(A.map(pins, ({ sku, name }) => [sku, name])).toEqual([["PIN-0001", "Steel Pin, edited"]])
+        const { history, takeBack } = yield* read
+        const takeBacks = A.filter(history, ImportEvent.guards.TakenBack)
+        expect(A.map(takeBacks, ({ removed, kept }) => [removed, kept])).toEqual([[1, 1]])
+        expect([takeBack.keptCount, A.map(takeBack.kept, ({ sku }) => sku)]).toEqual([1, ["PIN-0001"]])
+        const logged = yield* loggedSince(mark)
+        const lines = A.filter(Str.split(logged, "\n"), Str.includes("import.take_back.kept"))
+        expect(A.map(lines, Str.includes(id))).toEqual([true])
+        expect(A.map(lines, Str.includes('"import.take_back.kept":1'))).toEqual([true])
       })
     )
   }
