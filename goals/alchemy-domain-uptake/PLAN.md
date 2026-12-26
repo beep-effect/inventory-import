@@ -893,8 +893,8 @@ their check, the old save is gone, and what is left is the Result step and Activ
 the Result step keeps the old read for an import the model has no record of (since replaced: on 2026-12-25 he chose to
 [retire those imports](../../decisions/2026-12-25-imports-the-model-has-no-record-of-are-retired.md)); Activity reads
 both tables, each import line once ([decision](../../decisions/2026-12-10-activity-reads-both-tables-without-doubles.md));
-items stored before the model are seeded into it once with `CreateItem`
-([decision](../../explorations/alchemy-domain/decisions/2026-12-10-items-stored-before-the-model-are-seeded-once.md));
+items stored before the model are seeded into it once with `CreateItem` (since replaced: on 2026-12-26 he chose to
+[stop the copying](../../decisions/2026-12-26-the-copying-of-older-items-stops.md));
 and `GET /items` leaves when the Items page is a query
 ([decision](../../explorations/alchemy-domain/decisions/2026-12-10-get-items-leaves-when-the-items-page-is-a-query.md)).
 Next: catalog-19 and catalog-23 (the Result step), then catalog-17 (Activity), then the read-again's build order.
