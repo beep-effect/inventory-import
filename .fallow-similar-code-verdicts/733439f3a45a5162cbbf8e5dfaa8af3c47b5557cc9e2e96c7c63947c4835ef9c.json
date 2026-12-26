@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:733439f3a45a5162cbbf8e5dfaa8af3c47b5557cc9e2e96c7c63947c4835ef9c",
+  "review_key": "similar-code:review:v1:af465c84de57b4f02cb6c9c8bc18c8fa357d72cc41610fd1789978110e9db8a5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a staged import that is not open to become open only by ReopenImport, from Imported or TakenBack; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced, keptEarlier+kept to be what stays in force, and keptEarlier+removed+kept to equal what was in force. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}
