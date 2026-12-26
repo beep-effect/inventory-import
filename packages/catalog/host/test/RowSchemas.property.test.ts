@@ -14,7 +14,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 
-import { Part, RowNumber, UploadInsert } from "../src/internal/importRows.ts"
+import { UploadInsert } from "../src/internal/importRows.ts"
 
 const runs = { arbitrary: { runs: 50 } }
 
@@ -35,8 +35,6 @@ const generatesOnlyValid: {
 
 describe("every row schema generates only valid values", () => {
   generatesOnlyValid(UploadInsert, "UploadInsert")
-  generatesOnlyValid(RowNumber, "RowNumber")
-  generatesOnlyValid(Part, "Part")
   generatesOnlyValid(StagedHeadJson, "StagedHeadJson")
 })
 

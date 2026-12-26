@@ -383,13 +383,6 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       yield* itemsTakenBack({ importId: first.id, memberId: "mem_marcus" })
       const storedAt403 = yield* itemsAs("mem_marcus")
       expect(storedAt403).toHaveLength(157)
-
-      // Three confirms, a replacement, an edit and a take-back, and the former tables hold nothing of them.
-      const sql = yield* SqlClient.SqlClient
-      const former = yield* sql`SELECT 'item' AS held FROM item UNION ALL SELECT 'batch' FROM importBatch
-        UNION ALL SELECT 'outcome' FROM importOutcome UNION ALL SELECT 'change' FROM importChange
-        UNION ALL SELECT 'replaced' FROM importReplaced`
-      expect(former).toEqual([])
     })
   )
 })

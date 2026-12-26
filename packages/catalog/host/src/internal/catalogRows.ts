@@ -11,16 +11,10 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Struct from "effect/Struct"
 
 import { D1Instant } from "@beep/d1/D1Instant"
-import { SourceHash } from "@beep/locale/Entry"
-import { LocaleTag } from "@beep/locale/LocaleTag"
 
 import { Change, ChangeHow } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DiscordChannelId } from "@inventory/catalog-contract/Import/values/DiscordChannelId.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
-import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
-import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
@@ -38,12 +32,9 @@ import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import { storedChange } from "./changeInsert.ts"
 import { PieceKind, piecePayloads } from "./confirmPlanPieces.ts"
 import { JournalEntry } from "./draftJournal.ts"
 import { $I } from "./identity.ts"
-import { ListName, batchReadFields, listCodecs } from "./importKit.ts"
-import { currentOutcomeFields, earlierOutcomeFields } from "./importRows.ts"
 import { itemFamilyRows } from "./itemStorageRows.ts"
 import { currentStoredOutcome, earlierStoredOutcome } from "./storedOutcome.ts"
 import { suggestionRows } from "./storedSuggestion.ts"
@@ -75,123 +66,6 @@ class ImportChunkRecord extends S.Opaque<ImportChunkRecord, { readonly brand: un
       S.annotateKey({ description: "File rows in their stored order" })
     )
   }).pipe($I.annotate("ImportChunkRecord", { description: "The stored row of importChunk" }))
-) {}
-
-/** A row of `importChange` under its stored names. */
-class ImportChangeRecord extends S.Opaque<ImportChangeRecord, { readonly brand: unique symbol }>()(
-  S.Struct({
-    organizationId: OrganizationId.pipe(S.annotateKey({ description: "Organization that owns the row" })),
-    importId: S.String.pipe(S.annotateKey({ description: "Import this row belongs to" })),
-    batchId: S.String.pipe(S.annotateKey({ description: "Confirm that wrote this row" })),
-    rowNumber: S.Int.pipe(S.annotateKey({ description: "Row number in the source file" })),
-    part: S.Int.pipe(S.annotateKey({ description: "Part within the source row" })),
-    sku: S.String.pipe(S.annotateKey({ description: "SKU read from the file" })),
-    field: storedChange.field,
-    fromValue: storedChange.from,
-    toValue: storedChange.to,
-    source: storedChange.source,
-    decidedBy: storedChange.decidedBy,
-    decidedByName: S.String.pipe(
-      S.annotateKey({ description: "Name recorded for the person who settled the change" }),
-      S.OptionFromNullOr
-    ),
-    how: storedChange.how,
-    basis: storedChange.basis,
-    basisFormat: S.NullOr(S.Literal("Case")),
-    confidence: storedChange.confidence,
-    createdAt: D1Instant.pipe(S.annotateKey({ description: "When the change was recorded" }))
-  }).pipe($I.annotate("ImportChangeRecord", { description: "The stored row of importChange" }))
-) {}
-
-/** A row of `importWriteList` under its stored names. */
-const writeListMember = <Name extends ListName>(name: Name) =>
-  S.Struct({
-    organizationId: OrganizationId.pipe(S.annotateKey({ description: "Organization that owns the row" })),
-    importId: S.String.pipe(S.annotateKey({ description: "Import this row belongs to" })),
-    writeId: S.String.pipe(S.annotateKey({ description: "Write whose batch consumes the list" })),
-    list: S.tag(name).annotateKey({ description: "Which list the batch reads" }),
-    seq: S.Int.pipe(S.annotateKey({ description: "Sequence number within the stream or list" })),
-    piece: listCodecs[name].annotateKey({ description: "Values bound together as one JSON array" })
-  })
-class ItemKeys extends S.Opaque<ItemKeys, { readonly brand: unique symbol }>()(
-  writeListMember(ListName.Enum.Keys).pipe(
-    $I.annotate("ItemKeys", { description: "A stored batch of item keys needed by an import write." })
-  )
-) {}
-class ReadItems extends S.Opaque<ReadItems, { readonly brand: unique symbol }>()(
-  writeListMember(ListName.Enum.Items).pipe(
-    $I.annotate("ReadItems", { description: "A stored batch of item records read for an import write." })
-  )
-) {}
-class CreatedRows extends S.Opaque<CreatedRows, { readonly brand: unique symbol }>()(
-  writeListMember(ListName.Enum.Created).pipe(
-    $I.annotate("CreatedRows", { description: "A stored batch of rows whose items the import created." })
-  )
-) {}
-class ReadSuggestions extends S.Opaque<ReadSuggestions, { readonly brand: unique symbol }>()(
-  writeListMember(ListName.Enum.Suggestions).pipe(
-    $I.annotate("ReadSuggestions", { description: "A stored batch of suggestions read for an import write." })
-  )
-) {}
-const listMembers = {
-  Keys: ItemKeys,
-  Items: ReadItems,
-  Created: CreatedRows,
-  Suggestions: ReadSuggestions
-} satisfies { readonly [K in ListName]: S.Top & { readonly Type: { readonly list: K } } }
-const ImportWriteListRecord = ListName.mapMembers((members) =>
-  A.map(members, (member) => listMembers[member.literal])
-).pipe(
-  $I.annotate("ImportWriteListRecord", {
-    description: "One stored piece of an import write list, distinguished by what the list holds."
-  }),
-  S.toTaggedUnion("list")
-)
-
-/** A row of `importReplaced` under its stored names. */
-class ImportReplacedRecord extends S.Opaque<ImportReplacedRecord, { readonly brand: unique symbol }>()(
-  S.Struct({
-    organizationId: OrganizationId.pipe(S.annotateKey({ description: "Organization that owns the row" })),
-    importId: S.String.pipe(S.annotateKey({ description: "Import this row belongs to" })),
-    batchId: S.String.pipe(S.annotateKey({ description: "Confirm that wrote this row" })),
-    itemId: S.String.pipe(S.annotateKey({ description: "Item whose earlier version was saved" })),
-    sourceRow: S.Int.pipe(S.annotateKey({ description: "Source row that replaced the item" })),
-    sourcePart: S.Int.pipe(S.annotateKey({ description: "Part of the source row that replaced the item" })),
-    name: ItemFields.fields.name,
-    description: ItemFields.fields.description,
-    category: ItemFields.fields.category,
-    uom: ItemFields.fields.uom,
-    unitCost: ItemFields.fields.unitCost,
-    quantityOnHand: ItemFields.fields.quantityOnHand,
-    reorderPoint: ItemFields.fields.reorderPoint,
-    isActive: S.BooleanFromBit.pipe(S.annotateKey({ description: "Whether the earlier item was active" })),
-    lotTracked: S.BooleanFromBit.pipe(S.annotateKey({ description: "Whether the earlier item was tracked by lot" })),
-    tags: ItemFields.fields.tags.pipe(S.fromJsonString),
-    firstReceivedOn: ItemFields.fields.firstReceivedOn,
-    discontinuedOn: IsoDate.pipe(
-      S.annotateKey({ description: "Recorded discontinuation date of the earlier item" }),
-      S.OptionFromNullOr
-    ),
-    dimensions: Dimensions.pipe(
-      S.fromJsonString,
-      S.OptionFromNullOr,
-      S.annotateKey({ description: "Dimensions saved before the replacement" })
-    ),
-    vendors: Vendor.pipe(
-      S.Array,
-      S.fromJsonString,
-      S.annotateKey({ description: "Vendors saved before the replacement" })
-    ),
-    revision: S.Int.pipe(S.annotateKey({ description: "Revision saved before the replacement" })),
-    updatedById: MemberId.pipe(
-      S.annotateKey({ description: "Member who last updated the earlier item" }),
-      S.OptionFromNullOr
-    ),
-    updatedBy: S.String.pipe(S.annotateKey({ description: "Name recorded for the last update" }), S.OptionFromNullOr),
-    updatedAt: D1Instant.pipe(S.annotateKey({ description: "Time of the earlier update" }), S.OptionFromNullOr),
-    revisionAfter: S.Int.pipe(S.annotateKey({ description: "Revision the replacement wrote" })),
-    restored: S.BooleanFromBit.pipe(S.annotateKey({ description: "Whether the copy has been put back" }))
-  }).pipe($I.annotate("ImportReplacedRecord", { description: "The stored row of importReplaced" }))
 ) {}
 
 /** A row of `projectionMarker` under its stored names. */
@@ -445,7 +319,6 @@ const journalPlace = {
   seq: S.Int.annotateKey({ description: "Sequence within the stream" }),
   position: S.Int.annotateKey({ description: "Position within the recorded input" })
 }
-const nullableMember = S.OptionFromNullOr(MemberId)
 
 /** All stored columns of `importUpload`, including those omitted from the reader. */
 class ImportUploadStorageRow extends S.Opaque<ImportUploadStorageRow, { readonly brand: unique symbol }>()(
@@ -462,15 +335,12 @@ class ImportUploadStorageRow extends S.Opaque<ImportUploadStorageRow, { readonly
 /** All stored columns of `importDraft`, including those omitted from the reader. */
 class ImportDraftStorageRow extends S.Opaque<ImportDraftStorageRow, { readonly brand: unique symbol }>()(
   S.Struct({
-    ...Struct.omit(Draft.fields, ["head", "moves", "takenBack", "confirmed", "modelStaged", "change"]),
+    ...Struct.omit(Draft.fields, ["head", "moves", "takenBack", "confirmed", "modelStaged", "change", "status"]),
     organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" }),
     actorId: MemberId.annotateKey({ description: "Member who staged the upload" }),
     headJson: Draft.fields.head,
     movesJson: Draft.fields.moves,
     takenBackJson: Draft.fields.takenBack,
-    importedBy: S.OptionFromNullOr(S.String).annotateKey({ description: "Name recorded at import" }),
-    importedAt: S.OptionFromNullOr(D1Instant).annotateKey({ description: "When the draft was imported" }),
-    revision: S.Int.annotateKey({ description: "Count of the draft's changes before the model kept its own" }),
     draftUploadJson: DraftStart.fields.activity.pipe(S.fromJsonString, S.OptionFromNullOr).annotateKey({
       description: "Activity recorded when the projection staged the upload"
     }),
@@ -496,15 +366,6 @@ const ImportDraftFactStorageRow = S.Union([
 ]).pipe(
   S.toTaggedUnion("kind"),
   $I.annotate("ImportDraftFactStorageRow", { description: "The complete stored row of importDraftFact" })
-)
-
-/** All stored columns of `importOutcome`, including those omitted from the reader. */
-const ImportOutcomeStorageRow = S.Union([
-  S.Struct({ ...currentOutcomeFields, ...scope }),
-  S.Struct({ ...earlierOutcomeFields, ...scope })
-]).pipe(
-  S.toTaggedUnion("reasonFormat"),
-  $I.annotate("ImportOutcomeStorageRow", { description: "The complete stored row of importOutcome" })
 )
 
 /** All stored columns of `importOutcomeRow`, including those omitted from the reader. */
@@ -533,32 +394,6 @@ const ImportSuggestionStorageRow = S.Union([
   S.toTaggedUnion("basisFormat"),
   $I.annotate("ImportSuggestionStorageRow", { description: "The complete stored row of importSuggestion" })
 )
-
-/** All stored columns of `importBatch`, including those omitted from the reader. */
-class ImportBatchStorageRow extends S.Opaque<ImportBatchStorageRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...batchReadFields,
-    locale: LocaleTag.pipe(
-      S.annotateKey({ description: "The reader language on this Confirm, absent on earlier rows" }),
-      S.OptionFromNullOr
-    ),
-    catalogHash: SourceHash.pipe(
-      S.annotateKey({ description: "The edition of the catalogs at Confirm" }),
-      S.OptionFromNullOr
-    ),
-    confirmedOperator: DisplayName.pipe(
-      S.annotateKey({ description: "Operator signed in as the member who confirmed" }),
-      S.OptionFromNullOr
-    ),
-    ...scope,
-    confirmedById: MemberId.annotateKey({ description: "Member who confirmed the import" }),
-    takenBackById: nullableMember.annotateKey({ description: "Member who took back the import" })
-  }).pipe(
-    $I.annotate("ImportBatchStorageRow", {
-      description: "The complete stored row of importBatch"
-    })
-  )
-) {}
 
 /** All stored columns of `importDecision`, including those omitted from the reader. */
 class ImportDecisionStorageRow extends S.Opaque<ImportDecisionStorageRow, { readonly brand: unique symbol }>()(
@@ -596,17 +431,11 @@ export const catalogRows = {
   importDraftFact: ImportDraftFactStorageRow,
   itemRow: itemFamilyRows.itemRow,
   itemRowCopy: itemFamilyRows.itemRowCopy,
-  importOutcome: ImportOutcomeStorageRow,
   importOutcomeRow: ImportOutcomeRowStorageRow,
   importSuggestion: ImportSuggestionStorageRow,
-  item: itemFamilyRows.item,
-  importBatch: ImportBatchStorageRow,
   importDecision: ImportDecisionStorageRow,
   importUploadChunk: ImportUploadChunkRecord,
   importChunk: ImportChunkRecord,
-  importChange: ImportChangeRecord,
-  importWriteList: ImportWriteListRecord,
-  importReplaced: ImportReplacedRecord,
   projectionMarker: ProjectionMarkerRecord,
   importDecisionHistory: ImportDecisionHistoryRecord,
   importDraftTakenBack: ImportDraftTakenBackRecord,

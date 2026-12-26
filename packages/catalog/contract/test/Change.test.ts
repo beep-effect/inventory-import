@@ -8,7 +8,7 @@ import { $I } from "../src/internal/identity.ts"
 
 describe("how a stored change came to stand", () => {
   it.effect(
-    "reads the three sentences importChange.how holds, and nothing else",
+    "reads the three sentences importChangeRow.how holds, and nothing else",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const decoding = new TestSchema.Asserts(ChangeHow).decoding()
       yield* decoding.succeedEffect("AppliedByRule")

@@ -14,7 +14,6 @@ import * as Result from "effect/Result"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
 
 import * as English from "@beep/locale/English"
 
@@ -44,28 +43,20 @@ const { organizationId } = marcusMember
 
 const importGone = ImportNotFound.make({ detail: ReviewFailure.cases.MissingImport.make({}), organizationId })
 
-/** What is stored of the import: its draft, its decisions, and what a confirm from before left in the retired tables. */
+/** What is stored of the import: its draft and its decisions. */
 const storedOf = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<
   {
     readonly draft: Effect.Success<ReturnType<ImportStoreShape["find"]>>
     readonly decisions: Effect.Success<ReturnType<ImportStoreShape["decisions"]>>
-    readonly confirms: ReadonlyArray<unknown>
-    readonly outcomes: ReadonlyArray<unknown>
-    readonly items: ReadonlyArray<unknown>
   },
-  SqlError.SqlError | StorageUnavailable,
-  ImportStore | SqlClient.SqlClient
+  StorageUnavailable,
+  ImportStore
 > {
   const imports = yield* ImportStore
-  const sql = yield* SqlClient.SqlClient
   return yield* Effect.all(
     {
       draft: imports.find(id, organizationId),
-      decisions: imports.decisions(id, organizationId),
-      confirms: sql`SELECT * FROM importBatch WHERE organizationId = ${organizationId} AND importId = ${id} ORDER BY id`,
-      outcomes: sql`SELECT * FROM importOutcome WHERE organizationId = ${organizationId} AND importId = ${id}
-        ORDER BY rowNumber, part`,
-      items: sql`SELECT * FROM item WHERE organizationId = ${organizationId} AND importId = ${id} ORDER BY skuKey`
+      decisions: imports.decisions(id, organizationId)
     },
     { concurrency: 1 }
   )
@@ -124,10 +115,10 @@ layer(TypedApp)("an import the catalog's model has no record of", (it) => {
       const imported = yield* stagedBeforeTheModel({ client, table, member: marcusMember }).pipe(marcus)
       yield* confirmedBeforeTheModel({ id: imported, member: marcusMember })
       const before = yield* Effect.all([storedOf(open), storedOf(imported)], { concurrency: 1 })
-      // The clean sample's 25 items are there to be kept, and the open import has none.
-      expect(A.map(before, (held) => [held.confirms.length, held.outcomes.length, held.items.length])).toEqual([
-        [0, 0, 0],
-        [1, 25, 25]
+      // Both drafts are there to be kept, one open and one confirmed.
+      expect(A.map(before, (held) => O.map(held.draft, (draft) => draft.status))).toEqual([
+        O.some("Open"),
+        O.some("Imported")
       ])
       const trail = yield* client.activity.recent().pipe(marcus)
 

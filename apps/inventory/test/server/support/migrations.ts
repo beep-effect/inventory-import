@@ -16,7 +16,7 @@ import type * as Scope from "effect/Scope"
 import type { D1QueryResult } from "@alchemy.run/cloudflare/D1/ApplyMigrations"
 import { makeD1MigrationExecutor } from "@alchemy.run/cloudflare/D1/ApplyMigrations"
 import type { SqlExecutor } from "@alchemy.run/sql/Migrations"
-import { ALCHEMY_DEFAULT_TABLE, applyMigrations } from "@alchemy.run/sql/Migrations"
+import { ALCHEMY_DEFAULT_TABLE, applyMigrations, readMigrationRecords } from "@alchemy.run/sql/Migrations"
 import type { D1Database } from "@cloudflare/workers-types"
 import { unstable_splitSqlQuery } from "wrangler"
 
@@ -31,6 +31,12 @@ import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
  */
 export const migrations = new URL("../../../migrations/", import.meta.url)
 
+/** What a test database gives the stores built on it. */
+type TestServices = Layer.Success<ReturnType<typeof D1Test.layer>>
+
+/** The two organizations and their members, as `TestDatabase` seeds them. */
+const organizations = new URL("../../../seeds/organizations.sql", import.meta.url)
+
 /** The D1 query surface Alchemy's executor takes, over the test database's binding: each statement in one batch. */
 const rawOn = (db: D1Database) =>
   Effect.fnUntraced(function* (sql: string): Effect.fn.Return<D1QueryResult, D1Error> {
@@ -43,6 +49,21 @@ const rawOn = (db: D1Database) =>
     return { result: A.map(results, (each) => ({ results: each.results, success: each.success, meta: each.meta })) }
   })
 
+/** A fresh database with no migration: its services, and Alchemy's D1 executor on it. */
+const freshDatabase = Effect.fnUntraced(function* (): Effect.fn.Return<
+  { readonly services: Context.Context<TestServices>; readonly executor: SqlExecutor },
+  never,
+  Scope.Scope | FileSystem.FileSystem
+> {
+  const fs = yield* FileSystem.FileSystem
+  const empty = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-migrations-none-" }).pipe(Effect.orDie)
+  const services = yield* Layer.build(
+    D1Test.layer(D1TestOptions.make({ migrations: new URL(`file://${empty}/`) }))
+  ).pipe(Effect.orDie)
+  const raw = rawOn(Context.get(services, D1Binding))
+  return { services, executor: makeD1MigrationExecutor(raw) }
+})
+
 /**
  * A fresh database with no migration, and Alchemy's D1 executor on it.
  *
@@ -53,13 +74,8 @@ export const freshExecutor = Effect.fnUntraced(function* (): Effect.fn.Return<
   never,
   Scope.Scope | FileSystem.FileSystem
 > {
-  const fs = yield* FileSystem.FileSystem
-  const empty = yield* fs.makeTempDirectoryScoped({ prefix: "inventory-migrations-none-" }).pipe(Effect.orDie)
-  const context = yield* Layer.build(
-    D1Test.layer(D1TestOptions.make({ migrations: new URL(`file://${empty}/`) }))
-  ).pipe(Effect.orDie)
-  const raw = rawOn(Context.get(context, D1Binding))
-  return makeD1MigrationExecutor(raw)
+  const { executor } = yield* freshDatabase()
+  return executor
 })
 
 /**
@@ -91,3 +107,29 @@ export const appliedFrom = (input: { readonly executor: SqlExecutor; readonly di
   applyMigrations({ resolved: { dir: input.dir, table: ALCHEMY_DEFAULT_TABLE }, executor: input.executor }).pipe(
     Effect.orDie
   )
+
+/**
+ * A database migrated to just before `name`, holding the seeded organizations: its services, and the executor
+ * `appliedFrom` goes on with.
+ *
+ * @category constructors
+ */
+export const databaseBefore = Effect.fnUntraced(function* (
+  name: string
+): Effect.fn.Return<
+  Effect.Success<ReturnType<typeof freshDatabase>>,
+  never,
+  Scope.Scope | FileSystem.FileSystem | Path.Path
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const source = yield* path.fromFileUrl(migrations).pipe(Effect.orDie)
+  const records = yield* readMigrationRecords(source).pipe(Effect.orDie)
+  const names = A.map(records, (record) => record.name)
+  const dir = yield* foldersOnly(A.takeWhile(names, (each) => each !== name))
+  const database = yield* freshDatabase()
+  yield* appliedFrom({ executor: database.executor, dir })
+  const seeds = yield* path.fromFileUrl(organizations).pipe(Effect.flatMap(fs.readFileString), Effect.orDie)
+  yield* database.executor.batch([seeds]).pipe(Effect.orDie)
+  return database
+})

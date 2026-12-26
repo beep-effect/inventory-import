@@ -183,9 +183,9 @@ export interface DraftStoreShape {
   /**
    * Writes one import's writes, in order, each at most once by its place. On D1 a reopen moves only the
    * import's place, its change number and its standing, in the same batch as its Activity line and replay marker.
-   * A removing write records Activity, then deletes the import's rows in foreign-key order. On D1 that is item,
-   * importSuggestion, importDecision, importChunk, importChange, importOutcome, importReplaced, importBatch,
-   * importDraftFact, importDecisionHistory, importDraftTakenBack, and then importDraft. Activity and the marker survive.
+   * A removing write records Activity, then deletes the import's rows in foreign-key order. On D1 that is
+   * importSuggestion, importDecision, importChunk, importDraftFact, importDecisionHistory, importDraftTakenBack, and
+   * then importDraft. Activity and the marker survive.
    * A match's "MatchedAColumn" line is kept by its own key, whatever the place: handed again, it adds nothing.
    */
   readonly write: (writes: ReadonlyArray<DraftWrite>) => Effect.Effect<void, StorageUnavailable>

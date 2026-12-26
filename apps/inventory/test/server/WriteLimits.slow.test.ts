@@ -228,8 +228,8 @@ const counted: {
 } = dual(2, <A>(n: number, each: (index: number) => A): ReadonlyArray<A> => (n === 0 ? [] : A.makeBy(n, each)))
 
 /**
- * A file of 50,000 rows staged as `id` (row 2 is `AAA-0000`), its unit cost matched by hand to "List cost" at
- * revision 1 (each row reads the same cost there). Its rows are written by SQL, so the test spends its time on the
+ * A file of 50,000 rows staged as `id` (row 2 is `AAA-0000`), its unit cost matched by hand to "List cost"
+ * (each row reads the same cost there). Its rows are written by SQL, so the test spends its time on the
  * statements it is about.
  */
 const seeded = Effect.fn("seeded")(function* (
@@ -237,10 +237,10 @@ const seeded = Effect.fn("seeded")(function* (
 ): Effect.fn.Return<void, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
   const json = yield* Stored.encodeEffect(Stored.make({ head, choices, moves }))
-  yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status,
-      createdAt, revision, choicesJson, movesJson)
-    VALUES (${id}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'large.csv', ${json.head}, ${maxStagedRows}, 'Open', ${at},
-      1, ${json.choices}, ${json.moves})`
+  yield* sql`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount,
+      createdAt, choicesJson, movesJson)
+    VALUES (${id}, ${org}, 'mem_marcus', 'Marcus Oyelaran', 'large.csv', ${json.head}, ${maxStagedRows}, ${at},
+      ${json.choices}, ${json.moves})`
   yield* sql`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i + 1 < ${maxStagedRows})
     INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
     SELECT ${org}, ${id}, i / 500, json_group_array(json_object('rowNumber', i + 2, 'cells', json_array(
@@ -250,18 +250,17 @@ const seeded = Effect.fn("seeded")(function* (
     FROM n GROUP BY i / 500`
 })
 
-/** How many of the import's decisions are stored, and how many pieces of a write's lists are left behind. */
+/** How many of the import's decisions are stored. */
 const savedFor = Effect.fn("savedFor")(function* (
   id: ImportId
-): Effect.fn.Return<Array<Array<number>>, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
+): Effect.fn.Return<Array<number>, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
   const found = yield* SqlSchema.findAll({
     Request: S.Void,
-    Result: S.Struct({ n: S.Int, left: S.Int }),
-    execute: () => sql`SELECT COUNT(*) AS n,
-      (SELECT COUNT(*) FROM importWriteList) AS left FROM importDecision WHERE importId = ${id}`
+    Result: S.Struct({ n: S.Int }),
+    execute: () => sql`SELECT COUNT(*) AS n FROM importDecision WHERE importId = ${id}`
   })(undefined)
-  return A.map(found, (row) => [row.n, row.left])
+  return A.map(found, (row) => row.n)
 })
 
 const out = RowDecision.fromFlags({ out: true })
@@ -434,8 +433,7 @@ const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 const savedOnce = (input: { readonly id: ImportId; readonly n: number }) =>
   savedFor(input.id).pipe(
     Effect.repeat({
-      until: (held) =>
-        A.isReadonlyArrayNonEmpty(MutableRef.get(most).failed) || A.some(held, ([saved]) => saved === input.n)
+      until: (held) => A.isReadonlyArrayNonEmpty(MutableRef.get(most).failed) || A.contains(held, input.n)
     })
   )
 
@@ -516,7 +514,7 @@ layer(GroupApp)("a group act over a file of 50,000 rows", (it) => {
           `${wrote.bound} values bound at most, the longest ${wrote.boundBytes} bytes, ` +
           `the longest statement ${wrote.statementBytes} bytes, written in ${saved.millis} ms`
       )
-      expect([wrote.failed, saved.answer]).toEqual([[], [[maxStagedRows, 0]]])
+      expect([wrote.failed, saved.answer]).toEqual([[], [maxStagedRows]])
       // D1's documented limits (https://developers.cloudflare.com/d1/platform/limits/): 100 bound values a statement,
       // 100,000 bytes of SQL a statement, 2,000,000 bytes a stored value.
       expect(wrote.bound).toBeLessThanOrEqual(mostBound)
