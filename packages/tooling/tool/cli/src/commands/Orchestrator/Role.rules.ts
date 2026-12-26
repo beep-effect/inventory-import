@@ -353,6 +353,22 @@ const stampWords = (me: SessionNamed): string =>
   })
 
 /**
+ * The record under which the session asking holds the orchestrator role now: its own, neither released nor lapsed.
+ *
+ * @category getters
+ */
+export const holdsRole = (ask: {
+  readonly me: SessionNamed
+  readonly current: O.Option<RoleRecord>
+  readonly now: DateTime.Utc
+}): O.Option<RoleRecord> =>
+  O.filter(
+    ask.current,
+    (record) =>
+      !record.released && !isLapsed({ record, now: ask.now }) && sameIds({ one: record.holder.session, other: ask.me })
+  )
+
+/**
  * Whether the session asking may merge a pull request it does not own: only while it holds the current generation of
  * the orchestrator role. The leave is that generation; a refusal names the pull request's owners and the role's holder.
  *
@@ -365,11 +381,7 @@ export const mergeLeave = (ask: {
   readonly current: O.Option<RoleRecord>
   readonly now: DateTime.Utc
 }): Result.Result<number, string> => {
-  const holding = O.filter(
-    ask.current,
-    (record) =>
-      !record.released && !isLapsed({ record, now: ask.now }) && sameIds({ one: record.holder.session, other: ask.me })
-  )
+  const holding = holdsRole(ask)
   if (O.isSome(holding)) return Result.succeed(holding.value.generation)
   const owners = O.match(ask.footer, {
     onNone: () => "it has no provenance footer, so it names no owner",

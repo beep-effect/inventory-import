@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c2edeaf0f4b08e528845d637c40f11928417b1d7e1ef5151c3ee892d4387f638",
+  "review_key": "similar-code:review:v1:b70ded0a9240887005f8b9cb5d299e1c090e0a17877bc40ced9ef496d4f08712",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "mergeBlockers reads what GitHub says of merging: a conflict, not known yet, its place in the merge queue, or its removal from it at this head. standingBlockers reads what the pull request itself says: closed, fork, draft, hold label, base branch. Both list blockers with the shared `when`; no condition or blocker is common."
+}

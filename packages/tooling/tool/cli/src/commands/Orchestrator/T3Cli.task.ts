@@ -27,12 +27,13 @@ import * as Str from "effect/String"
 
 import { Repo } from "../../Repo.service.ts"
 import { LookupFailed } from "../Pr/Sources.schema.ts"
-import { mountedCli, runningServerMount, serverOwnsDatabase } from "./T3Cli.rules.ts"
+import { mountedCli, runningServerMount, serverOwnsDatabase, threadIsMissing } from "./T3Cli.rules.ts"
 
 /**
  * Runs `t3 <args>` with `stdin` on its standard input and gives what it printed on standard output; a CLI that is not
  * set or cannot be started, or exits other than 0 for any reason but the running server owning the database (the call
- * then goes through that server's own CLI), fails with `failed` of its words, on one line.
+ * then goes through that server's own CLI), fails with `failed` of its words, on one line. Where the caller gives
+ * `missing`, a CLI whose words confirm that the thread is missing fails with that instead.
  *
  * **Details**
  *
@@ -45,6 +46,7 @@ export const runT3 = Effect.fn("T3Cli.run")(function* <E>(call: {
   readonly args: ReadonlyArray<string>
   readonly stdin: string
   readonly failed: (said: string) => E
+  readonly missing?: (said: string) => E
 }): Effect.fn.Return<string, E, Repo> {
   const repo = yield* Repo
   const cli = yield* Config.schema(S.NonEmptyString, "T3CODE_CLI_PATH").pipe(
@@ -55,10 +57,24 @@ export const runT3 = Effect.fn("T3Cli.run")(function* <E>(call: {
     .pipe(Effect.mapError((failure) => call.failed(LookupFailed.reasonLine(failure.message))))
   if (answer.code === 0) return answer.stdout
   const said = saidOf(answer)
-  if (!serverOwnsDatabase(said))
-    return yield* Effect.fail(call.failed(refusal({ args: call.args, code: answer.code, said })))
+  if (!serverOwnsDatabase(said)) return yield* Effect.fail(refusedBy({ call, code: answer.code, said }))
   return yield* throughServer({ call, first: { code: answer.code, said } })
 })
+
+/** The caller's failure for a CLI that ran and refused: its own for a thread confirmed missing, else that of any failure. */
+const refusedBy = <E>(run: {
+  readonly call: {
+    readonly args: ReadonlyArray<string>
+    readonly failed: (said: string) => E
+    readonly missing?: (said: string) => E
+  }
+  readonly code: number
+  readonly said: string
+}): E => {
+  const { call, code, said } = run
+  const fail = threadIsMissing(said) ? (call.missing ?? call.failed) : call.failed
+  return fail(refusal({ args: call.args, code, said }))
+}
 
 /** What a run that exited other than 0 said: its standard error, or its standard output when that is empty. */
 const saidOf = (answer: { readonly stdout: string; readonly stderr: string }): string =>
@@ -74,6 +90,7 @@ const throughServer = Effect.fn("T3Cli.throughServer")(function* <E>(retry: {
     readonly args: ReadonlyArray<string>
     readonly stdin: string
     readonly failed: (said: string) => E
+    readonly missing?: (said: string) => E
   }
   readonly first: { readonly code: number; readonly said: string }
 }): Effect.fn.Return<string, E, Repo> {
@@ -95,5 +112,5 @@ const throughServer = Effect.fn("T3Cli.throughServer")(function* <E>(retry: {
     .run(program, A.prepend(call.args, entry), { stdin: call.stdin, env: R.singleton("ELECTRON_RUN_AS_NODE", "1") })
     .pipe(Effect.mapError((failure) => call.failed(LookupFailed.reasonLine(failure.message))))
   if (answer.code === 0) return answer.stdout
-  return yield* Effect.fail(call.failed(refusal({ args: call.args, code: answer.code, said: saidOf(answer) })))
+  return yield* Effect.fail(refusedBy({ call, code: answer.code, said: saidOf(answer) }))
 })

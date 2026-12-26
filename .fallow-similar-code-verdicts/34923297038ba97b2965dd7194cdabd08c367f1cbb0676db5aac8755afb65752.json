@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:34923297038ba97b2965dd7194cdabd08c367f1cbb0676db5aac8755afb65752",
+  "review_key": "similar-code:review:v1:6af3b055d015b198c197e54a0a1d98c54ba34e2839f037e05434a0f499deb4f0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "mainLines prints two lines on main's last push and night runs, or that one could not be read; pullLines prints the count, the ready and blocked pull requests and the merge queue. Two parts of one report with no line in common."
+}

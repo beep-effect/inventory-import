@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:364da3e1e82d3eb74dbc2ad91a1edd5b9d17e76cc7939a7754a14e050658ed56",
+  "review_key": "similar-code:review:v1:f274cb191e8fc28c0df18f7bb5d3f1877a1f378af22af9131dca5f7c1488dcb8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both ask the Worker for its state and look for this command's own erase with ownJournal, which they already share. findOwn is used while planning: it also returns the evidence's revision, and it stops when the Worker is at work on another command's erase or gives no answer. afterStop is used after planning has failed: it reports that first error whatever the Worker says, warns when it goes on with another run's erase, and what it does with the shared hold depends on whether the Worker answered. Built on findOwn, it could not tell another command's erase, where the hold is lifted, from no answer, where the hold must stay."
+}

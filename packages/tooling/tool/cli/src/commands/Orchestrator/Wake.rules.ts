@@ -28,7 +28,15 @@ import { sweepLines } from "./Sweep.rules.ts"
 import type { OrchestratorSweep } from "./Sweep.schema.ts"
 import { tellService, tellUnit } from "./Tell.schema.ts"
 import type { OrchestratorDelivery, TimerSetting } from "./Wake.schema.ts"
-import { SweepDelivery, SweepTarget, TimerFileState, TimerUnitFile, timerService, timerUnit } from "./Wake.schema.ts"
+import {
+  SweepDelivery,
+  SweepTarget,
+  TimerFileState,
+  TimerName,
+  TimerUnitFile,
+  timerService,
+  timerUnit
+} from "./Wake.schema.ts"
 
 /**
  * Whom a sweep is sent to: the holder of the current generation, by its T3 thread; or why nobody is.
@@ -209,7 +217,63 @@ const tellPair: UnitPair = {
 }
 
 /**
- * The timers' systemd user unit files, a service and its timer for each: the sweep's, whose service runs
+ * What a timer's pair of unit files says, by the timer's name.
+ *
+ * @category getters
+ */
+export const pairOf: (name: TimerName) => UnitPair = TimerName.match({ sweep: () => sweepPair, tell: () => tellPair })
+
+/**
+ * The timers an install is for: the one it was asked for alone, else both.
+ *
+ * @category getters
+ */
+export const timersOf: (only: O.Option<TimerName>) => ReadonlyArray<TimerName> = O.match({
+  onNone: () => TimerName.literals,
+  onSome: (name) => A.of(name)
+})
+
+/**
+ * What install runs after writing the files: systemd reads them again, and each timer asked for is enabled and started.
+ *
+ * @category getters
+ */
+export const installCommands = (names: ReadonlyArray<TimerName>): ReadonlyArray<ReadonlyArray<string>> =>
+  A.prepend(
+    A.map(names, (name) => ["enable", "--now", pairOf(name).timer]),
+    ["daemon-reload"]
+  )
+
+/**
+ * The lines install ends with: one for each timer it was not asked for, which it leaves as it found it.
+ *
+ * @category formatting
+ */
+export const leftLines = (names: ReadonlyArray<TimerName>): ReadonlyArray<Line> =>
+  A.map(A.difference(TimerName.literals, names), (name) => out(`${pairOf(name).timer}: not asked for, left as it was.`))
+
+/**
+ * Whether a timer is on, in one plain line, from what `systemctl --user show` printed of it; none when it said nothing.
+ *
+ * @category formatting
+ */
+export const timerStateLine = (ask: {
+  readonly name: TimerName
+  readonly shown: ReadonlyArray<string>
+}): O.Option<Line> => {
+  const pair = pairOf(ask.name)
+  const lead = `${pair.timer} ActiveState=`
+  return O.map(A.findFirst(ask.shown, Str.startsWith(lead)), (line) =>
+    out(
+      Str.Equivalence(line, `${lead}active`)
+        ? `The ${ask.name} timer is on: it runs \`${pair.command}\`.`
+        : `The ${ask.name} timer is off: nothing runs \`${pair.command}\` by itself.`
+    )
+  )
+}
+
+/**
+ * The asked timers' systemd user unit files, a service and its timer for each: the sweep's, whose service runs
  * `bun run beep orchestrator sweep --deliver` once in the clone every half hour and catches up a firing missed while
  * the machine was off, then the tell's, whose service runs `bun run beep orchestrator tell` at the top of every minute.
  *
@@ -224,8 +288,11 @@ const tellPair: UnitPair = {
  *
  * @category constructors
  */
-export const timerFiles = (setting: TimerSetting): ReadonlyArray<TimerUnitFile> =>
-  A.flatMap([sweepPair, tellPair], (pair) => unitPair({ setting, pair }))
+export const timerFiles = (ask: {
+  readonly setting: TimerSetting
+  readonly names: ReadonlyArray<TimerName>
+}): ReadonlyArray<TimerUnitFile> =>
+  A.flatMap(ask.names, (name) => unitPair({ setting: ask.setting, pair: pairOf(name) }))
 
 /**
  * How a unit file on disk compares with the one install would write.

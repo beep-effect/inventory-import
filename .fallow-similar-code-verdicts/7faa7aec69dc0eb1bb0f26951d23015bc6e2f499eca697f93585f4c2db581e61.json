@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7faa7aec69dc0eb1bb0f26951d23015bc6e2f499eca697f93585f4c2db581e61",
+  "review_key": "similar-code:review:v1:9bfd4d3175c4c8b8c1dace6d621b342bc5427a403866d0d76850b01c85b1f709",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "mainLines prints main's last push and night runs for the ready list and says that nothing is ready when one could not be read; sweepLines prints the sweep's whole report, its findings to route included. Both word a run that was read with the shared `mainRunWords`; what they say of one that was not read differs on purpose."
+}

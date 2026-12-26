@@ -74,7 +74,7 @@ const terminateSelf = () => {
 }
 
 /** The groups whose commands hold clones, refs or turbo's processes, which a hangup must end through finalizers. */
-const endedOnHangup = ["ci", "check", "pr"]
+const endedOnHangup = ["ci", "check", "pr", "orchestrator"]
 
 /**
  * Whether this process ignores SIGHUP, as `nohup bun <entry>` leaves it (not `nohup bun run`, whose `bun run` clears

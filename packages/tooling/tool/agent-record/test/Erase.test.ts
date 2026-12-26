@@ -12,11 +12,13 @@ import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import type * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -28,6 +30,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 
+import { GitHubLogin, MachineName, Sha256 } from "@beep/agent-record-model/Common"
 import { ErasedSession, EvidenceSender, Manifest, Segment, Tombstone } from "@beep/agent-record-model/Evidence"
 import { RunName } from "@beep/agent-record-model/Ingest"
 import type { RefusalsStopped, TransferStopped } from "@beep/agent-record/AgentRecordTool"
@@ -35,6 +38,7 @@ import type { RefusalsStopped, TransferStopped } from "@beep/agent-record/AgentR
 import { eraseCommand } from "../src/Erase.command.ts"
 import type { SessionEraseChanges, StoredCapture } from "../src/Erase.rules.ts"
 import { SessionPlan, eraseSession, partlyStored, planSession, sessionErasePlan } from "../src/Erase.rules.ts"
+import { lastWords } from "../src/EraseWords.rules.ts"
 import { eraseStore, onRoute, plantedRun, turnOf, unavailable } from "./support/EraseStore.fixture.ts"
 import { saidFailure } from "./support/Processes.fixture.ts"
 import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
@@ -242,6 +246,73 @@ describe("what the store allows for one session", () => {
       deepStrictEqual(planned({ id: "gone" }), SessionPlan.Gone())
       deepStrictEqual(planned({ id: "never" }), SessionPlan.Absent())
       deepStrictEqual(planned({ id: "gone", sender: two }), SessionPlan.Absent())
+    })
+  )
+
+  it.effect(
+    "asks for the stored spelling of a login, and never calls a stored session gone for its case",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const hash = Str.repeat("a", 64)
+      const back = yield* segment("gone.jsonl")(hash)
+      const run = RunName.make(plantedRun)
+      const manifest = Manifest.make({
+        writer: back.writer,
+        createdAt: back.capturedAt,
+        segments: [back],
+        redactions: []
+      })
+      const sender = yield* EvidenceSender.decodeEffect({ person: "example", machine: "one" })
+      const listed = yield* refusedList({ entries: [refusedSession({ sessionId: "gone" })] })
+      const planned = Effect.fnUntraced(function* (input: {
+        readonly machine: string
+        readonly captures: ReadonlyArray<StoredCapture>
+      }): Effect.fn.Return<SessionPlan, S.SchemaError> {
+        const typed = yield* EvidenceSender.decodeEffect({ person: "Example", machine: input.machine })
+        const target = ErasedSession.make({ harness: "ClaudeCode", sessionId: "gone", sender: typed })
+        const objects = HashMap.make([`evidence/example/two/later/segments/${hash}.seg`, { digest: back.sha256 }])
+        return planSession({ target, captures: input.captures, objects, listed })
+      })
+      const stored = yield* planned({ machine: "one", captures: [{ sender, run, manifest }] })
+      deepStrictEqual(stored, SessionPlan.Several({ senders: ["example/one"] }))
+      const gone = yield* planned({ machine: "one", captures: [] })
+      deepStrictEqual(gone, SessionPlan.Gone())
+      const partly = yield* planned({ machine: "two", captures: [] })
+      deepStrictEqual(partly, SessionPlan.Partly({ senders: ["example/two"], listed: false }))
+    })
+  )
+})
+
+describe("the last words of an erase", () => {
+  const says = (text: string) => (words: string) => assertTrue(Str.includes(text)(words))
+  const jobs = A.map(["first", "second"], (sessionId) => ({
+    target: {
+      erased: ErasedSession.make({
+        harness: "ClaudeCode",
+        sessionId,
+        sender: EvidenceSender.make({ person: GitHubLogin.make("example"), machine: MachineName.make("one") })
+      }),
+      fingerprint: undefined
+    },
+    request: Sha256.make(Str.repeat("a", 64)),
+    named: O.none()
+  }))
+  const lastly = (last: Parameters<typeof lastWords>[0]["last"]) =>
+    lastWords({ kept: "/invented/kept", done: [], gone: jobs, last })
+
+  it("says what the sent copies still hold when the list cannot be read at the end", () => {
+    const words = lastly(O.none().pipe(Result.fail))
+    says("The list of erased sessions could not be checked at the end.")(words)
+    says("Each capturing machine keeps its copy of these sessions under `sent/` in its data folder until")(words)
+  })
+
+  it.effect(
+    "says it for the listed session too when another one is missing",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const list = yield* refusedList({ entries: [refusedSession({ sessionId: "first" })] })
+      const words = pipe(list, O.some, Result.succeed, lastly)
+      says("Session second is not on the list of erased sessions")(words)
+      says("The next lines of first are left out on each machine where")(words)
+      says("such a machine also removes them from its copies of what it sent, under `sent/`")(words)
     })
   )
 })
