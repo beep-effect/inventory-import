@@ -25,7 +25,7 @@ import { SuggestionStoreD1 } from "@inventory/catalog-host/SuggestionStoreD1"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, stores } from "./support/database.ts"
-import { audit, confirm, head, startDraft } from "./support/imports.ts"
+import { audit, head, startDraft } from "./support/imports.ts"
 
 layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it) => {
   it.effect(
@@ -242,12 +242,13 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
     "does not store a fresh suggestion after its draft is confirmed",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      StorageUnavailable,
-      ImportStore | SuggestionStore | SecureRandom.SecureRandom
+      SqlError.SqlError | StorageUnavailable,
+      ImportStore | SuggestionStore | SecureRandom.SecureRandom | SqlClient.SqlClient
     > {
       const store = yield* SuggestionStore
       const draft = yield* startDraft
-      yield* confirm({ draft, rows: [], itemIds: [] })
+      const sql = yield* SqlClient.SqlClient
+      yield* sql`UPDATE importDraft SET draftStanding = 'Imported' WHERE id = ${draft}`
       const late = Suggestion.cases.Name.make({
         id: SuggestionId.make("30000000-0000-4000-8000-000000000004"),
         rowId: RowId.make("row-4"),

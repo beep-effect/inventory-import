@@ -15,6 +15,8 @@ options:
 recommended: "Tie each line to its press"
 answer: "Tie each line to its press"
 decides: goals/alchemy-domain-uptake#3
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-26-confirm-and-take-back-are-answered-by-the-model-alone#a line is shown once D1 holds its press"
 ---
 
 # A model's import line is tied to its press, and shown once D1 holds that press

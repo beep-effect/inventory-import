@@ -15,8 +15,8 @@
  * still holds them (decision 22), as `ImportReview` lets them. The handler does its own check: it reads the import's
  * organization from the import itself, never from the input, and answers anybody else `ImportNotFound`.
  *
- * Registered in `Catalog` and on `CatalogMemberApi` with `ImportBatches`, which writes tables of its own on D1; the
- * Result step still reads today's tables through `ImportView` until it moves to this query, a step of its own.
+ * Registered in `Catalog` and on `CatalogMemberApi` with `ImportBatches`, which writes the rows it reads. The Result
+ * step reads the same rows through `ImportView`, not through this query.
  *
  * @packageDocumentation
  */

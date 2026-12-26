@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5bce2936648bf99eb6ea503c9b192163fea12e201cb03a69867011a1dec53d4a",
+  "review_key": "similar-code:review:v1:c0c99cdd11211dc327e217ae3f4779ef1de0e430b9d4745456564f06dfdb811f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "changesOfModel builds one select, the values the organization's imports wrote. readsOf builds all of the store's shared reads (drafts, decisions, chunks, items, uploads), and its findChanges calls changesOfModel and adds the order and the limit. The select is written once."
+}

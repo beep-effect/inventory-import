@@ -123,7 +123,7 @@ describe("taking back from the Result", () => {
     expect(takeBackAvailability({ view, status: snapshot(written) })).toBe("Ready")
   })
 
-  it("keeps the retry after the model already accepted take-back", () => {
+  it("lets a press go once its view is as new as a take-back another screen made", () => {
     const takenBack = ImportTakenBack.evolve(
       written,
       ImportTakenBack.Event.make({ change: 5, removed: 1, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })

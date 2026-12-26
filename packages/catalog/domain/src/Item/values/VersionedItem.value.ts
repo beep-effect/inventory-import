@@ -18,8 +18,8 @@ import { Version } from "../ItemText.schema.ts"
  *
  * **Details**
  *
- * The version is none when the model holds no row of the item: one of an import the model has no record of, or one
- * its import has not written yet.
+ * On D1 both come from the model's row, so the version is always there. The in-memory twin answers none for an item it
+ * was given with no version of the model's.
  *
  * @see {@link VersionedItem.Encoded} for the `stored` and `version` fields
  * @category models

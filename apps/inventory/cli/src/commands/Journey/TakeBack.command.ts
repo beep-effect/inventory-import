@@ -4,7 +4,7 @@
  * after it and the Activity line, keeps a screenshot of each and a record of what it read in the evidence folder, and
  * fails when an item the import created is still listed or the take-back is not recorded with what it removed. With
  * `--cut-off` the take-back's request is cut off mid-walk, after the catalog's model took the import back and before
- * D1's write, and the Result step is opened again: it must finish the take-back and say it was interrupted.
+ * its items are all gone, and the Result step is opened again: the model must finish the take-back by itself.
  *
  * @packageDocumentation
  */
@@ -38,6 +38,7 @@ import { baselineOn, itemsLine, step, stepLimit } from "./Sample.task.ts"
 import type { TookBackSeen } from "./TakeBack.rules.ts"
 import {
   activityWords,
+  lateNotice,
   takeBackDifferences,
   takeBackWords,
   tookBackDiffer,
@@ -51,8 +52,8 @@ import { ownRecovery, prepareSample, recoverySite } from "./TakeBackSample.task.
 const activityLimit = 15_000
 
 /**
- * How long the take-back's request runs before `--cut-off` hangs up: past the model's write (a second or so into a
- * first take-back) and before D1's, which waits for the model's walk.
+ * How long the take-back's request runs before `--cut-off` hangs up: past the model's record of it (a second or so
+ * into a first take-back) and before its walk over the items has ended.
  */
 const cutOffAfter = 3_000
 
@@ -99,7 +100,7 @@ export declare namespace PressSeen {
 
 /**
  * The take-back sent as the Result step sends it, from the signed-in page, by a client that hangs up after `limit` ms:
- * when the catalog's model has taken the import back by then and is still walking its items, D1's write never runs.
+ * the catalog's model has taken the import back by then and is still walking its items, with nobody waiting for it.
  * Both requests carry `headers`, the preview's Access token when there is one. What the request read: its failure
  * (the cut), or the status it was answered with inside the limit.
  */
@@ -136,8 +137,8 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
 
 /**
  * The take-back cut off after `cutOffAfter`, then the Result step opened again every two seconds until it reads the
- * import taken back, at most `reloadsAfterCut` times: the read that finishes a cut-off take-back finds it only once the
- * model's view of the import has caught up with its write, a few seconds on. One line a reload, as the record keeps it.
+ * import taken back, at most `reloadsAfterCut` times: until the model's walk has ended it reads that the import is
+ * being taken back. One line a reload, as the record keeps it.
  */
 const cutThenReload = Effect.fn("journey.takeBack.cutThenReload")(function* (input: {
   readonly name: string
@@ -209,11 +210,15 @@ export const activityRow = Effect.fn("journey.takeBack.activityRow")(function* (
   return O.some(spaced(words))
 })
 
-/** The Result step's notice that a take-back was interrupted and has now finished, if it shows one. */
-const interruptedNotice = Effect.fn("journey.takeBack.interruptedNotice")(function* (
-  page: Page
-): Effect.fn.Return<O.Option<string>, StepThrew> {
-  const notice = page.getByText(takeBackWords.interrupted).first()
+/** The Result step's notice that this file's take-back took longer than usual, if it shows one. */
+const lateNoticeOn = Effect.fn("journey.takeBack.lateNoticeOn")(function* ({
+  page,
+  name
+}: {
+  readonly page: Page
+  readonly name: string
+}): Effect.fn.Return<O.Option<string>, StepThrew> {
+  const notice = page.getByText(lateNotice(name)).first()
   const shown = yield* step(() => notice.count())
   if (shown === 0) return O.none()
   const words = yield* step(() => notice.innerText())
@@ -277,7 +282,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   let cuts: ReadonlyArray<string> = []
   if (input.cutOff) {
     // The dialog is closed and the take-back sent as it sends it, by a client that hangs up mid-walk: the model takes
-    // the import back and D1 still holds every item. Then the Result step is opened again, as a person reloading.
+    // the import back and goes on removing its items. Then the Result step is opened again, as a person reloading.
     yield* step(() => page.keyboard.press("Escape"))
     cuts = yield* cutThenReload({ page, origin: input.origin, headers, name: upload.name })
   } else {
@@ -288,7 +293,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
     page.getByRole("heading", { name: `Took back ${upload.name}`, exact: true }).waitFor({ timeout: stepLimit })
   ).pipe(Effect.catchTag("StepThrew", () => Effect.void))
   const after = yield* resultHeading({ page, name: upload.name })
-  const notice = yield* interruptedNotice(page)
+  const notice = yield* lateNoticeOn({ page, name: upload.name })
   yield* shot({ page, folder, name: "07-took-back.png" })
   yield* mark("Take-back result")
 
@@ -297,7 +302,7 @@ const played = Effect.fn("journey.takeBack.played")(function* (input: {
   const itemsAfter = yield* itemsLine({ page: other, expected: upload.baseline })
   yield* shot({ page: other, folder, name: "08-items-after.png" })
   yield* mark("Inventory after take-back")
-  const activity = yield* activityRow({ page: other, rowWords: activityWords(input.cutOff), name: upload.name })
+  const activity = yield* activityRow({ page: other, rowWords: activityWords(notice), name: upload.name })
   yield* shot({ page: other, folder, name: "09-activity.png" })
   yield* mark("Activity")
 
@@ -359,7 +364,7 @@ const origin = Flag.String("origin").pipe(
 
 const cutOff = Flag.Boolean("cut-off").pipe(
   Flag.withDescription(
-    "Cut the take-back's request off mid-walk, after the catalog's model took the import back and before D1's write, then open the Result step again"
+    "Cut the take-back's request off mid-walk, after the catalog's model took the import back and before its items are all gone, then open the Result step again"
   ),
   Flag.withDefault(false)
 )
@@ -389,7 +394,7 @@ export const takeBackCommand = Command.make("take-back", { origin, cutOff, evide
     },
     {
       words: "--origin http://localhost:1337 --cut-off",
-      does: "Cuts the take-back's request off mid-walk, opens the Result step again, and checks it finished the take-back and said so"
+      does: "Cuts the take-back's request off mid-walk, opens the Result step again, and checks the take-back was finished all the same"
     },
     {
       words: "--origin https://inventory-website-pr-1234-<suffix>.elpresidank.workers.dev --cut-off --preview",

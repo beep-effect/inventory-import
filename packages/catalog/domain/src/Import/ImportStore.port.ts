@@ -1338,10 +1338,10 @@ export interface ImportStoreShape {
    */
   readonly takeBack: (write: TakeBackWrite) => Effect.Effect<TookBack, StorageUnavailable>
   /**
-   * Writes the audit line of a confirm or take-back that died on our side, on its own and after it, so the rollback
-   * of the failed write cannot take the line along. One statement, written only while the import is the
-   * organization's and nothing the attempt sent is stored (none of its confirms; no confirm marked by its take-back),
-   * with the import's file name as its detail: so the line never says nothing was written of a write that landed.
+   * Writes the audit line of a confirm or take-back that died on our side before the model took it, on its own. One
+   * statement, written only while the import is the organization's and nothing the press sent is stored (none of its
+   * confirms; no confirm marked by its take-back), with the import's file name as its detail: so the line never says
+   * nothing was written of a press that landed.
    * Answers whether it wrote the line.
    */
   readonly failed: (write: FailedWrite) => Effect.Effect<boolean, StorageUnavailable>

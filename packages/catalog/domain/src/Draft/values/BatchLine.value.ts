@@ -24,10 +24,15 @@ import { $I } from "../../internal/identity.ts"
  *
  * Each {@link BatchLine} that `ImportBatches` writes carries one of these titles.
  *
- * @see {@link BatchAction.Encoded} for the input alternatives `"ImportedItems"` and `"TookBackAnImport"`
+ * @see {@link BatchAction.Encoded} for the input alternatives `"ImportedItems"` and `"FinishedACutOffImport"`
  * @category models
  */
-export const BatchAction = LiteralKit(["ImportedItems", "TookBackAnImport"]).pipe(
+export const BatchAction = LiteralKit([
+  "ImportedItems",
+  "TookBackAnImport",
+  "FinishedACutOffImport",
+  "FinishedACutOffTakeBack"
+]).pipe(
   $I.annotate("BatchAction", {
     description: "The title of a confirm's or a take-back's line in Activity"
   })
@@ -37,10 +42,10 @@ export declare namespace BatchAction {
   /**
    * The `BatchAction` shape as it is encoded.
    *
-   * @see {@link BatchAction} for the schema that distinguishes the cases `"ImportedItems"` and `"TookBackAnImport"`
+   * @see {@link BatchAction} for the schema that distinguishes the cases `"ImportedItems"` and `"FinishedACutOffImport"`
    * @category models
    */
-  export type Encoded = "ImportedItems" | "TookBackAnImport"
+  export type Encoded = "ImportedItems" | "TookBackAnImport" | "FinishedACutOffImport" | "FinishedACutOffTakeBack"
 }
 
 /**
@@ -48,18 +53,20 @@ export declare namespace BatchAction {
  *
  * **Details**
  *
- * One line of Activity a confirm or a take-back writes: today's `activity` row, with the press it says (`press`), so
- * Activity can leave out a line whose press today's tables refused.
+ * One line of Activity a confirm or a take-back writes: what an `activity` row holds, with the press it says (`press`),
+ * so one press never gives two lines of the same kind.
  *
  * @see {@link BatchLine.Encoded} for fields such as `fact` and `id`
  * @category models
  */
 export class BatchLine extends S.Opaque<BatchLine, { readonly brand: unique symbol }>()(
   S.Struct({
-    fact: S.Union([ActivityFact.cases.Imported, ActivityFact.cases.TookBack]).pipe(
-      S.OptionFromOptionalKey,
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
+    fact: S.Union([
+      ActivityFact.cases.Imported,
+      ActivityFact.cases.TookBack,
+      ActivityFact.cases.FinishedImport,
+      ActivityFact.cases.FinishedTakeBack
+    ]).pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
     id: S.String.check(S.isUUID(4)).pipe(
       S.annotateKey({ description: "The line's id, worked out from the place of the event that wrote it, as a UUID" })
     ),
@@ -72,8 +79,7 @@ export class BatchLine extends S.Opaque<BatchLine, { readonly brand: unique symb
     ),
     press: S.String.check(S.isMinLength(1)).pipe(
       S.annotateKey({
-        description:
-          "The press the line says: the confirm's batch id, or the take-back's command id; Activity shows the line once today's tables hold that press"
+        description: "The press the line says: the confirm's batch id, or the take-back's command id"
       })
     ),
     action: BatchAction.pipe(S.annotateKey({ description: "The title shown in Activity" })),
@@ -95,7 +101,10 @@ export declare namespace BatchLine {
    * @category models
    */
   export interface Encoded {
-    readonly fact?: Extract<ActivityFact.Encoded, { readonly _tag: "Imported" | "TookBack" }>
+    readonly fact?: Extract<
+      ActivityFact.Encoded,
+      { readonly _tag: "Imported" | "TookBack" | "FinishedImport" | "FinishedTakeBack" }
+    >
     readonly id: string
     readonly organizationId: string
     readonly by: string

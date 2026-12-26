@@ -31,6 +31,7 @@ import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgres
 import { catalogRuntime } from "../Catalog.runtime.ts"
 import { importTableOf } from "../Import/ImportView.atoms.ts"
 import { importReviewOf } from "../Import/Imports.atoms.ts"
+import { ConfirmHold } from "./values/ConfirmHold.value.ts"
 import { ReviewLocal } from "./values/ReviewLocal.value.ts"
 
 /**
@@ -46,6 +47,13 @@ export const reviewReader = Atom.make((get) => ({ words: get(readerWording), for
  * @category constructors
  */
 export const reviewLocalOf = perKey((_id: ImportId) => Atom.make(ReviewLocal.make({})))
+
+/**
+ * Where each import's confirm stands in this tab: kept while a confirm is out, whatever screen is drawn.
+ *
+ * @category constructors
+ */
+export const holdOf = perKey((_id: ImportId) => Atom.make(ConfirmHold.make({})).pipe(Atom.keepAlive))
 
 /** True when the two are the same object or hold the same values. */
 const sameValues: {
@@ -63,14 +71,18 @@ const sameValues: {
  * 50,000 rows again. The parts are compared by value, not by object: each read comes back decoded anew, every part a
  * new object. The staged rows never change and are compared as the object they are.
  *
+ * While this tab's confirm is out, the picture the person pressed Import on stays. The items are being written then, and
+ * a read taken meanwhile holds them as already there: the review would say the file brings nothing new.
+ *
  * @category constructors
  */
 export const reviewInputOf = perKey((id: ImportId) =>
   Atom.readable((get): O.Option<ReviewInput> => {
     const read = AsyncResult.value(get(importReviewOf(id)))
     const table = AsyncResult.value(get(importTableOf(id)))
-    if (O.isNone(read) || O.isNone(table)) return O.none()
     const held = O.flatten(get.self<O.Option<ReviewInput>>())
+    if (get(holdOf(id)).out && O.isSome(held)) return held
+    if (O.isNone(read) || O.isNone(table)) return O.none()
     const next: ReviewInput = {
       formatters: get(readerFormatters),
       table: table.value,

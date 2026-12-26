@@ -13,7 +13,7 @@ recommended: "Say it when it was finished more than a minute after the press"
 answer: "Say it when it was finished more than a minute after the press"
 decides: goals/alchemy-domain-uptake#3
 governs:
-  - packages/catalog/domain/src/Confirm/CutOffConfirms.handler.ts
+  - packages/catalog/domain/src/Draft/ImportBatches.rules.ts
 ---
 
 # A confirm that was finished late is said to the person

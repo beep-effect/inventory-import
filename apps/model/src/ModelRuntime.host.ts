@@ -1,6 +1,6 @@
 /**
  * The model Worker's runtime: every model on Cloudflare's Durable Objects, the confirm-plan sweep, the daily closing
- * of the day's model calls, the finishing of cut-off confirms, the hourly probe recheck and the Worker's `fetch`. The
+ * of the day's model calls, the hourly probe recheck and the Worker's `fetch`. The
  * Worker's entry loads this module on its first event, so Cloudflare's startup check evaluates only the entry's class
  * declarations and bindings.
  *
@@ -27,8 +27,8 @@ import {
   confirmPlanSweepLauncher,
   startScheduledConfirmPlanSweep
 } from "./ConfirmPlanSweep.host.ts"
-import { cutOffConfirmCron, finishConfirmsOnCron } from "./CutOffConfirms.host.ts"
 import { closeDaysOnCron, dayCloseCron } from "./DayClose.host.ts"
+import { DiedRunsLogged } from "./DiedRuns.layer.ts"
 import { modelServices } from "./ModelServices.layer.ts"
 import { HostedModels, modelsWorker } from "./Models.host.ts"
 import { modelRetention } from "./Retention.data.ts"
@@ -36,12 +36,12 @@ import { modelRetention } from "./Retention.data.ts"
 /**
  * The platform of every model of the Worker: Cloudflare's Durable Objects, one set of options (receipts kept for
  * ever, `Retention.data.ts`; a deploy waits up to the stated time for a new view to be filled, `BackfillWait.data.ts`), with the
- * Web Crypto random source, which `Domain.InMemory` provides itself to a test.
+ * Web Crypto random source, which `Domain.InMemory` provides itself to a test. A saga's run that died is logged.
  */
 const DurableObjects = DomainCloudflare.layerDurableObjects({
   retention: modelRetention,
   backfillTimeout: backfillWait
-}).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
+}).pipe(Layer.provide(DiedRunsLogged), Layer.provideMerge(SecureRandom.layerWebCrypto))
 
 /** The runtime's work, in the scope `modelRuntime` opens for it. */
 const runtimeIn = Effect.gen(function* () {
@@ -55,9 +55,6 @@ const runtimeIn = Effect.gen(function* () {
   yield* Cloudflare.Workers.cron(dayCloseCron, () => closeDaysOnCron().pipe(Effect.provideContext(services))).pipe(
     Effect.provideContext(cron)
   )
-  yield* Cloudflare.Workers.cron(cutOffConfirmCron, () =>
-    finishConfirmsOnCron().pipe(Effect.provideContext(services))
-  ).pipe(Effect.provideContext(cron))
   // The recheck sends its challenges to the knowledge model this Worker hosts, and reads its stores and probes.
   const recheckContext = Context.merge(services, Context.get(services, HostedModels).knowledge)
   yield* Cloudflare.Workers.cron(probeRecheckCron, () =>
@@ -68,8 +65,7 @@ const runtimeIn = Effect.gen(function* () {
 
 /**
  * Build the Worker's services, declare its Durable Object and Workflow classes, attach the hourly confirm-plan sweep
- * cron trigger, the daily day-close cron trigger, the cut-off confirms' cron trigger and
- * the hourly probe recheck's cron trigger, and answer with the models' `fetch`.
+ * cron trigger, the daily day-close cron trigger and the hourly probe recheck's cron trigger, and answer with the models' `fetch`.
  *
  * **Details**
  *

@@ -431,7 +431,7 @@ export const ItemRowStoreMemory: Layer.Layer<ItemRowStore, never, ItemRowsMemory
     const { ref } = yield* ItemRowsMemory
     const legacy = yield* Effect.serviceOption(LegacyMemory)
     // The marks and the legacy mirror are two Refs, so they commit together by running without interruption: the mirror
-    // cannot fail, and an edit is never left marked written with its mirror unmade, as D1 writes both in one batch.
+    // cannot fail, and an edit is never left marked written with its mirror unmade.
     const write: ItemRowStoreShape["write"] = dual(
       2,
       Effect.fnUntraced(function* (self: ReadonlyArray<ItemRowWrite>, organizationId: string): Effect.fn.Return<void> {

@@ -29,6 +29,11 @@ export interface ModelLineStoreShape {
     readonly organizationId: OrganizationId
     readonly most: number
   }) => Effect.Effect<ImportLines, StorageUnavailable>
+  /**
+   * How many lines Activity holds beyond the trail's own: every line `recent` may show, less the trail's lines they
+   * stand in for. Below zero where a trail line stands aside for one that is left out.
+   */
+  readonly added: (organizationId: OrganizationId) => Effect.Effect<number, StorageUnavailable>
 }
 
 /**

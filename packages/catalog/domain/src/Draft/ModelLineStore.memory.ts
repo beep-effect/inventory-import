@@ -4,9 +4,8 @@
  *
  * **Gotchas**
  *
- * It names no `activity` line as stood in for, and asks no press to be held: in memory, today's confirm writes its
- * line to the catalog's own twin, which no audit trail reads. A take-back's line is read only once `takeBackLineKept`
- * says the model keeps it and the original write did not store its own line.
+ * It names no `activity` line as stood in for: the catalog's own twin holds the former lines, which no audit trail
+ * reads. A take-back whose original line that twin holds keeps it, and the model's is left out.
  *
  * @packageDocumentation
  */
@@ -18,12 +17,12 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { ImportLine, ImportLines } from "@inventory/kernel/ImportLine"
 
-import { LineKept, takeBackLineKept } from "../Import/values/LineKept.value.ts"
 import { LegacyMemory } from "../Item/LegacyMemory.port.ts"
 import { ImportBatchesMemory } from "./ImportBatchStore.memory.ts"
 import type { ModelLineStoreShape } from "./ModelLineStore.port.ts"
@@ -32,6 +31,9 @@ import type { BatchLine } from "./values/BatchLine.value.ts"
 import { BatchAction } from "./values/BatchLine.value.ts"
 
 const newestFirst: Order.Order<BatchLine> = Order.flip(Order.mapInput(DateTime.Order, (line: BatchLine) => line.at))
+
+/** A confirm's line, or the later one that says it finished late. */
+const ofConfirm = P.or(BatchAction.is.ImportedItems, BatchAction.is.FinishedACutOffImport)
 
 /** A line as `importLineRow` stores it: beside a fact, the fact's tag and no detail, as the D1 write stores them. */
 const storedOf = (line: BatchLine): ImportLine =>
@@ -59,22 +61,29 @@ export const ModelLineStoreMemory: Layer.Layer<ModelLineStore, never, ImportBatc
   Effect.gen(function* () {
     const legacy = yield* Effect.serviceOption(LegacyMemory)
     const { ref } = yield* ImportBatchesMemory
+    const shown = Effect.fnUntraced(function* (
+      organizationId: OrganizationId
+    ): Effect.fn.Return<ReadonlyArray<BatchLine>> {
+      const state = yield* Ref.get(ref)
+      const originals = O.isSome(legacy) ? yield* legacy.value.originalLines(organizationId) : HashSet.empty<string>()
+      return A.filter(
+        state.lines,
+        (line) =>
+          line.organizationId === organizationId && (ofConfirm(line.action) || !HashSet.has(originals, line.press))
+      )
+    })
     const recent: ModelLineStoreShape["recent"] = Effect.fn("ModelLineStore.recent")(
       function* (asked): Effect.fn.Return<ImportLines> {
-        const state = yield* Ref.get(ref)
-        const originals = O.isSome(legacy)
-          ? yield* legacy.value.originalLines(asked.organizationId)
-          : HashSet.empty<string>()
-        const ours = A.filter(
-          state.lines,
-          (line) =>
-            line.organizationId === asked.organizationId &&
-            (BatchAction.is.ImportedItems(line.action) ||
-              (LineKept.is.ByTheModel(takeBackLineKept) && !HashSet.has(originals, line.press)))
-        )
+        const ours = yield* shown(asked.organizationId)
         return ImportLines.make({ lines: A.map(A.take(A.sort(ours, newestFirst), asked.most), storedOf), standIn: [] })
       }
     )
-    return ModelLineStore.of({ recent })
+    const added: ModelLineStoreShape["added"] = Effect.fn("ModelLineStore.added")(
+      function* (organizationId): Effect.fn.Return<number> {
+        const ours = yield* shown(organizationId)
+        return ours.length
+      }
+    )
+    return ModelLineStore.of({ recent, added })
   })
 )

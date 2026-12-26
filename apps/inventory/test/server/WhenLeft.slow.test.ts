@@ -212,9 +212,9 @@ it.live(
     const staged = yield* upload({ client: api, table })
     const params = { id: staged.id }
     const payload = ConfirmRequest.make(pressed(staged))
-    // The client leaves as the store begins its write: after the review, before the batch.
+    // The client leaves as the press goes to the catalog's model: after the review, before the model has it.
     const before = spans.length
-    MutableRef.set(leaveAt, O.some("Imports.commit"))
+    MutableRef.set(leaveAt, O.some("ImportCommands.confirm"))
     yield* api.imports.commit({ params, payload })
     expect(left()).toBe(true)
     MutableRef.set(leaveAt, O.none())
@@ -223,24 +223,18 @@ it.live(
     // `ImportStatus.get`, before and after the write.)
     const mine = A.drop(spans, before)
     expect(A.filter(mine, (span) => endedInterrupted(span) && !answeredLiveRead({ span, spans: mine }))).toEqual([])
-    // The write, as its own span says it, and the handler's result around it.
-    const commit = lastOf({ spans, name: "Imports.commit" })
-    assertTrue(O.isSome(commit), "no span named Imports.commit")
-    expect(commit.value).toMatchObject({
-      "import.id": staged.id,
-      "import.rows": 200,
-      "import.rows.created": 155,
-      "import.result": "Confirmed",
-      "app.outcome": "Ok"
-    })
+    // The press, as the handler's own span says it.
     const confirmChecked = lastOf({ spans, name: "imports.confirmChecked" })
     assertTrue(O.isSome(confirmChecked), "no span named imports.confirmChecked")
     expect(confirmChecked.value).toMatchObject({
       "import.id": staged.id,
+      "import.rows": 200,
+      "import.rows.ready": 155,
       "app.outcome": "Ok"
     })
     // And as the store holds it: the next visit finds the import confirmed, with a confirm to take back.
     const view = yield* api.imports.get({ query: { row: [] }, params })
+    expect(view.status).toBe("Imported")
     expect(view.takeBack.confirms.length).toBe(1)
     yield* settled(pending)
   }, Effect.scoped)

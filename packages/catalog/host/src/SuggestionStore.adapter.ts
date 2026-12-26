@@ -151,7 +151,7 @@ export const SuggestionStoreD1 = Layer.effect(
                 and(
                   eq(importDraft.organizationId, r.org),
                   eq(importDraft.id, r.importId),
-                  eq(importDraft.status, "Open")
+                  eq(importDraft.draftStanding, "Open")
                 )
               )
           )

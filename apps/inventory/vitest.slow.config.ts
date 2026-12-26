@@ -6,9 +6,9 @@
  * end of a 606-second job. Starting it early lets the remaining files run alongside it on the other workers.
  *
  * `SLOW_SET` (`first`, `second`, `third` or `fourth`) runs one set of the files: CI gives each set a runner of its own.
- * The sets are fixed in `slowSets` so timings cannot move files between runners. MemberSocket,
- * ConfirmRefusedAfterModel and WriteLimits start the first set, Stack the second (which shares its runner with the live
- * test), MigrateLedger the third, and MigrationCommands the fourth. Unset, every file runs.
+ * The sets are fixed in `slowSets` so timings cannot move files between runners. MemberSocket and WriteLimits start the
+ * first set, Stack the second (which shares its runner with the live test), MigrateLedger the third, and
+ * MigrationCommands the fourth. Unset, every file runs.
  *
  * @packageDocumentation
  */
@@ -37,7 +37,6 @@ const slowFirst = [
   "test/stack/Stack.slow.test.ts", // 155 s, its three expiry tests one after another
   "test/server/MigrationCommands.slow.test.ts", // 90 s
   "test/server/MemberSocket.slow.test.ts", // 80 s
-  "test/server/ConfirmRefusedAfterModel.slow.test.ts", // 80 s
   "test/server/WriteLimits.slow.test.ts", // 69 s
   "test/server/TakeBack.slow.test.ts", // 63 s
   "test/server/ActivityModelLines.slow.test.ts", // 45 s
@@ -46,8 +45,7 @@ const slowFirst = [
   "test/server/ImportLists.slow.test.ts", // 28 s
   "test/server/ConfirmRevision.slow.test.ts", // 25 s
   "test/server/TakeBackStanding.slow.test.ts", // 25 s
-  "test/server/ReopenOverlap.slow.test.ts", // 25 s
-  "test/server/TakeBackCutOff.slow.test.ts" // 22 s
+  "test/server/ReopenOverlap.slow.test.ts" // 25 s
 ] as const
 
 /**

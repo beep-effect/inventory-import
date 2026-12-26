@@ -2,7 +2,7 @@
 type: Decision
 title: "The take-back's D1 batch gets a slow test now"
 date: 2026-12-10
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -11,6 +11,8 @@ options:
   - "No test"
 recommended: "Yes, a slow test now in a small PR"
 answer: "Yes, a slow test now in a small PR"
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-26-confirm-and-take-back-are-answered-by-the-model-alone"
 ---
 
 # The take-back's D1 batch gets a slow test now

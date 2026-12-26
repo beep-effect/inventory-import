@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0d34aa3dce61e7a10da543c364617fdc2df08ec1847fefe69144be33f474ec15",
+  "review_key": "similar-code:review:v1:bcb856c16203571ad417f3e91fb036569fd1b0559f0842dbac6142b35876551e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "draftHeldByModelAlone tests one importDraft row: imported, with no old batch beside it. pressHeldByModelAlone tests an importBatchRow: a confirm of that draft with its counts written, and it calls draftHeldByModelAlone for the draft's half. The shared rule is already written once."
+}

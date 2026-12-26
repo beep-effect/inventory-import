@@ -1,37 +1,36 @@
 /**
- * The changed values of the imports only the model's tables hold, as the second half of the read of `importChange`. The
- * one thing not to break: its columns are that read's, under the same keys in the same order, since the two are one
- * `UNION ALL`.
+ * The changed values each import wrote, read from the rows the catalog's model keeps: `importChangeRow`, the press of
+ * each, and the items and copies that say whether a taken-back value is still stored.
  *
  * @packageDocumentation
  */
 
-import { and, eq, isNotNull, notExists, sql } from "drizzle-orm"
+import { and, eq, isNotNull, ne, notExists, sql } from "drizzle-orm"
 
 import { importBatchRow } from "../ImportBatchRow.table.ts"
 import { importChangeRow } from "../ImportChangeRow.table.ts"
 import { importDraft } from "../ImportDraft.table.ts"
-import { item } from "../Item.table.ts"
+import { itemRow } from "../ItemRow.table.ts"
 import { itemRowCopy } from "../ItemRowCopy.table.ts"
+import { isItemOfCopy } from "./itemRowReads.ts"
 import type { Selects } from "./modelAlone.ts"
-import { lastPressOfModel, pressHeldByModelAlone } from "./modelAlone.ts"
 
-// The confirm was taken back, and the item the value went into is gone with it or was put back as it was: a copy not
-// put back is a replace still in force, for as long as its item is stored. A row of `importReplaced` goes with its item
-// by its foreign key; a copy of the model's stays, so the item is asked for here.
+// A value counts as taken back when its confirm was taken back and the item it went into is gone with it, or, for a
+// replace, was put back as it was: a copy not put back is a replace still in force, for as long as its item is stored.
 const valueTakenBack = (db: Selects) =>
   and(
     isNotNull(importBatchRow.takeBackId),
     notExists(
       db
         .select({ one: sql`1` })
-        .from(item)
+        .from(itemRow)
         .where(
           and(
-            eq(item.organizationId, importChangeRow.organizationId),
-            eq(item.batchId, importChangeRow.batch),
-            eq(item.sourceRow, importChangeRow.rowNumber),
-            eq(item.sourcePart, importChangeRow.part)
+            eq(itemRow.organizationId, importChangeRow.organizationId),
+            eq(itemRow.importId, importChangeRow.importId),
+            eq(itemRow.confirm, importChangeRow.batch),
+            eq(itemRow.sourceRow, importChangeRow.rowNumber),
+            eq(itemRow.sourcePart, importChangeRow.part)
           )
         )
     ),
@@ -39,7 +38,7 @@ const valueTakenBack = (db: Selects) =>
       db
         .select({ one: sql`1` })
         .from(itemRowCopy)
-        .innerJoin(item, and(eq(item.organizationId, itemRowCopy.organizationId), eq(item.skuKey, importChangeRow.sku)))
+        .innerJoin(itemRow, isItemOfCopy)
         .where(
           and(
             eq(itemRowCopy.organizationId, importChangeRow.organizationId),
@@ -52,19 +51,12 @@ const valueTakenBack = (db: Selects) =>
   )
 
 /**
- * The values the organization's imports wrote, for every import whose confirms only the model's tables hold.
+ * The values the organization's imports wrote, for every confirm whose counts are written.
  *
  * **Details**
  *
- * A value of the last confirm is dated by the draft's stamp, as `importChange` dates it. An earlier confirm's is dated
- * by the moment the model holds for that confirm, the nearest one kept. `importChangeRow.at` is when the items were
- * written, which is later. An older change holds its basis as plain wording, which reads as a row with no
- * `basisFormat` does.
- *
- * **Gotchas**
- *
- * Every expression is named with `.as` under its own key: Drizzle refuses to build a `UNION ALL` whose second half
- * holds an unnamed one.
+ * A value is dated by its own confirm's moment. `importChangeRow.at` is when the items were written, which is later. An
+ * older change holds its basis as plain wording, which reads as a row with no `basisFormat` does.
  *
  * @category constructors
  */
@@ -90,8 +82,7 @@ export const changesOfModel = ({ db, org }: { readonly db: Selects; readonly org
         string | null
       >`CASE json_type(${importChangeRow.change}, '$.basis') WHEN 'text' THEN NULL ELSE 'Case' END`.as("basisFormat"),
       confidence: sql<string | null>`json_extract(${importChangeRow.change}, '$.confidence')`.as("confidence"),
-      createdAt: sql<string>`CASE WHEN ${lastPressOfModel(db)} THEN ${importDraft.importedAt}
-        ELSE ${importBatchRow.confirmedAt} END`.as("createdAt"),
+      createdAt: sql<string>`${importBatchRow.confirmedAt}`.as("createdAt"),
       part: sql<number>`${importChangeRow.part}`.as("part"),
       takenBack: sql<number>`(${valueTakenBack(db)})`.as("takenBack")
     })
@@ -106,7 +97,10 @@ export const changesOfModel = ({ db, org }: { readonly db: Selects; readonly org
         eq(importDraft.organizationId, org),
         eq(importChangeRow.organizationId, importDraft.organizationId),
         eq(importChangeRow.importId, importDraft.id),
+        eq(importBatchRow.organizationId, importDraft.organizationId),
+        eq(importBatchRow.importId, importDraft.id),
         eq(importBatchRow.id, importChangeRow.batch),
-        pressHeldByModelAlone(db)
+        isNotNull(importBatchRow.notImported),
+        ne(importDraft.draftStanding, "Removed")
       )
     )

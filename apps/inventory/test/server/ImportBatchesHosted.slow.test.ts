@@ -1,9 +1,8 @@
 /**
  * `ImportBatches` hosted on D1: the messy sample confirmed through the app, as a person confirms it, its items written
  * by the catalog's model, and then what the projection wrote to its own tables read back through the Result step's
- * two queries on the member's Api, against what today's confirm wrote to today's tables for the same import. The one
- * thing not to break: the counts add up to the file's 200 rows, each row's outcome is the one today's tables hold,
- * and the other organization reads none of it.
+ * two queries on the member's Api and from the tables themselves. The one thing not to break: the counts add up to the
+ * file's 200 rows, each of them has its outcome stored, and the other organization reads none of it.
  *
  * @packageDocumentation
  */
@@ -11,11 +10,9 @@
 import type * as D1Client from "@effect/sql-d1/D1Client"
 import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
-import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import type { SchemaError } from "effect/Schema"
 import * as S from "effect/Schema"
@@ -60,33 +57,23 @@ import { itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
 import { upload } from "./support/upload.ts"
 
-/** One row's outcome as either set of tables stores it: what the two are compared on. */
-class StoredRow extends S.Opaque<StoredRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    rowNumber: S.Int,
-    part: S.Int,
-    sku: S.String,
-    name: S.String,
-    outcome: S.String,
-    reason: S.String
-  }).annotate({ description: "A row's outcome as importOutcome or importOutcomeRow stores it" })
+/** How many of a confirm's rows have one outcome. */
+class OutcomeCount extends S.Opaque<OutcomeCount, { readonly brand: unique symbol }>()(
+  S.Struct({ outcome: S.String, rows: S.Int }).annotate({
+    description: "How many rows of an import importOutcomeRow stores with one outcome"
+  })
 ) {}
 
-/** A confirm's four counts as either set of tables stores them. */
+/** A confirm's four counts as they are stored. */
 class StoredCounts extends S.Opaque<StoredCounts, { readonly brand: unique symbol }>()(
   S.Struct({ created: S.Int, updated: S.Int, already: S.Int, notImported: S.Int }).annotate({
-    description: "A confirm's counts as importBatch or importBatchRow stores them"
+    description: "A confirm's counts as importBatchRow stores them"
   })
 ) {}
 
 class Asked extends S.Opaque<Asked, { readonly brand: unique symbol }>()(
   S.Struct({ importId: S.String }).annotate({ description: "The import a read names" })
 ) {}
-
-const byRow = Order.combine(
-  Order.mapInput(Order.Number, (row: StoredRow): number => row.rowNumber),
-  Order.mapInput(Order.Number, (row: StoredRow): number => row.part)
-)
 
 /** Who reads, by the member the identity header names. */
 type Reader = { readonly importId: ImportId; readonly memberId: string }
@@ -135,9 +122,9 @@ const rowsOf = Effect.fn("test.rowsOf")(function* (
     .pipe(Effect.catchIf((error) => !ImportNotFound.is(error), Effect.die))
 })
 
-layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
+layer(TypedApp)("ImportBatches hosted on D1", (it) => {
   it.effect(
-    "the messy sample confirmed: its own tables hold 200 rows whose counts add up, as today's hold them, and the other organization reads none",
+    "the messy sample confirmed: its tables hold 200 rows whose counts add up, and the other organization reads none",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | SchemaError
@@ -184,36 +171,25 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
       const page = yield* rowsOf(ours)
       expect([page.entries.length, page.cursor]).toEqual([200, null])
 
-      // The same import in today's tables and in the projection's: the counts, then every row.
+      // The same import in the projection's tables: the counts, then how many rows have each outcome.
       const asked = Asked.make({ importId: staged.id })
-      const todaysCounts = yield* SqlSchema.findAll({
-        Request: Asked,
-        Result: StoredCounts,
-        execute: ({ importId }) =>
-          sql`SELECT created, updated, already, notImported FROM importBatch WHERE importId = ${importId}`
-      })(asked)
       const ownCounts = yield* SqlSchema.findAll({
         Request: Asked,
         Result: StoredCounts,
         execute: ({ importId }) =>
           sql`SELECT created, updated, already, notImported FROM importBatchRow WHERE importId = ${importId}`
       })(asked)
-      expect(ownCounts).toEqual(todaysCounts)
-      expect(A.map(ownCounts, (one) => one.created + one.updated + one.already + one.notImported)).toEqual([200])
-      const todaysRows = yield* SqlSchema.findAll({
+      expect(ownCounts).toEqual([{ created: 155, updated: 0, already: 0, notImported: 45 }])
+      const outcomes = yield* SqlSchema.findAll({
         Request: Asked,
-        Result: StoredRow,
-        execute: ({ importId }) => sql`SELECT rowNumber, part, sku, name, outcome, reason FROM importOutcome
-          WHERE importId = ${importId}`
+        Result: OutcomeCount,
+        execute: ({ importId }) => sql`SELECT outcome, count(*) AS rows FROM importOutcomeRow
+          WHERE importId = ${importId} GROUP BY outcome ORDER BY outcome`
       })(asked)
-      const ownRows = yield* SqlSchema.findAll({
-        Request: Asked,
-        Result: StoredRow,
-        execute: ({ importId }) => sql`SELECT rowNumber, part, sku, name, outcome, reason FROM importOutcomeRow
-          WHERE importId = ${importId}`
-      })(asked)
-      expect(ownRows.length).toBe(200)
-      expect(A.sort(ownRows, byRow)).toEqual(A.sort(todaysRows, byRow))
+      expect(outcomes).toEqual([
+        { outcome: "Created", rows: 155 },
+        { outcome: "NotImported", rows: 45 }
+      ])
 
       // The other organization reads none of it: the D1 reads the two queries are served from, asked under it. (The
       // in-process member client of this harness does not take its member from the identity header, so the refusal

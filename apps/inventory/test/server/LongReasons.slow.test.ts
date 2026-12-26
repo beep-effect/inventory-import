@@ -5,8 +5,7 @@
  * `ConfirmImport`, the model writes the items, and `ImportBatches` writes each row's outcome to its own tables. The
  * Result is read through `ImportResultCounts` and `ImportOutcomes` with the receipt of the write that carries the rows
  * (`ItemsWritten`) as `atLeast`, so neither answers before that confirm's outcome rows land, and the reason is read
- * back from `importOutcomeRow` beside what today's `importOutcome` holds for the same row. On the real handlers and
- * SQL, a fresh D1.
+ * back from `importOutcomeRow`. On the real handlers and SQL, a fresh D1.
  *
  * The case of a reason a past version stored longer than the result reads is gone: nothing stored today is carried
  * into the new model (decision 37, "Start empty"), so no such reason can reach the Result.
@@ -131,7 +130,7 @@ const spanishClient = Effect.gen(function* () {
 const memberId = "mem_marcus"
 const marcus = as(memberId)
 
-/** Row 2 of one import as a set of tables stores it: its reason, and how long its SKU and name are. */
+/** Row 2 of one import as `importOutcomeRow` stores it: its reason, and how long its SKU and name are. */
 class StoredRow extends S.Opaque<StoredRow, { readonly brand: unique symbol }>()(
   S.Struct({
     reason: S.fromJsonString(OutcomeReason),
@@ -140,7 +139,7 @@ class StoredRow extends S.Opaque<StoredRow, { readonly brand: unique symbol }>()
     skuLength: S.Int,
     nameLength: S.Int
   }).annotate({
-    description: "Row 2's reason and the lengths of its SKU and name, as importOutcome or importOutcomeRow stores them"
+    description: "Row 2's reason and the lengths of its SKU and name, as importOutcomeRow stores them"
   })
 ) {}
 
@@ -148,32 +147,18 @@ class Asked extends S.Opaque<Asked, { readonly brand: unique symbol }>()(
   S.Struct({ importId: S.String }).annotate({ description: "The import a read names" })
 ) {}
 
-/** Row 2 of one import in both sets of tables: today's `importOutcome`, and `ImportBatches`' own `importOutcomeRow`. */
-interface StoredBoth {
-  readonly todays: ReadonlyArray<StoredRow>
-  readonly own: ReadonlyArray<StoredRow>
-}
-
-/** Read row 2 of the import back from what each set of tables stores. */
+/** Read row 2 of the import back from what is stored. */
 const storedRow2 = Effect.fn("test.storedRow2")(function* (
   asked: Asked
-): Effect.fn.Return<StoredBoth, SchemaError | SqlError, SqlClient.SqlClient> {
+): Effect.fn.Return<ReadonlyArray<StoredRow>, SchemaError | SqlError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
-  const todays = yield* SqlSchema.findAll({
-    Request: Asked,
-    Result: StoredRow,
-    execute: ({ importId }) =>
-      sql`SELECT reason, reasonFormat, length(CAST(reason AS blob)) AS bytes, length(sku) AS skuLength, length(name) AS nameLength FROM importOutcome
-        WHERE importId = ${importId} AND rowNumber = 2`
-  })(asked)
-  const own = yield* SqlSchema.findAll({
+  return yield* SqlSchema.findAll({
     Request: Asked,
     Result: StoredRow,
     execute: ({ importId }) =>
       sql`SELECT reason, reasonFormat, length(CAST(reason AS blob)) AS bytes, length(sku) AS skuLength, length(name) AS nameLength FROM importOutcomeRow
         WHERE importId = ${importId} AND rowNumber = 2`
   })(asked)
-  return { todays, own }
 })
 
 /** What the Result step reads through the model, after the write that carries the confirm's rows. */
@@ -396,8 +381,6 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         expect(csv).toContain("Why it was not imported")
         expect(csv).toContain(Str.replaceAll('"', '""')(reason.value))
         const sql = yield* SqlClient.SqlClient
-        const confirmed = yield* sql`SELECT locale, catalogHash FROM importBatch WHERE importId = ${read.importId}`
-        expect(confirmed).toEqual([stampFor(readerTags.spanish)])
         const receipts = yield* sql`SELECT actorId, json_extract(fact, '$.locale') AS locale,
         json_extract(fact, '$.catalogHash') AS catalogHash, json_extract(fact, '$.rows') AS rows,
         json_extract(fact, '$.change') AS change, json_extract(fact, '$.revision') AS revision,
@@ -425,13 +408,12 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         const issued = yield* sql`SELECT json_extract(fact, '$.locale') AS locale,
         json_extract(fact, '$.catalogHash') AS catalogHash FROM activity WHERE id = ${spanishPress.commandId}`
         expect(issued).toEqual([stampFor(readerTags.spanish)])
-        // What the query read is what ImportBatches stored, and what today's confirm stored for the same row.
+        // What the query read is what ImportBatches stored.
         const asked = Asked.make({ importId: read.importId })
         const stored = yield* storedRow2(asked)
-        expect(A.map(stored.own, (row) => englishOutcomeReason(row.reason))).toEqual([reason.value])
-        expect(A.map(stored.todays, (row) => englishOutcomeReason(row.reason))).toEqual([reason.value])
+        expect(A.map(stored, (row) => englishOutcomeReason(row.reason))).toEqual([reason.value])
         const literal = '{"_tag":"KeptChangedSince","sku":"as entered"}'
-        yield* sql`UPDATE importOutcome SET reason = ${literal}, reasonFormat = NULL
+        yield* sql`UPDATE importOutcomeRow SET reason = ${literal}, reasonFormat = NULL
         WHERE importId = ${read.importId} AND rowNumber = 2`
         const legacy = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus)
         const old = O.flatMap(legacy.result, (result) => A.findFirst(result.rows, (one) => one.rowNumber === 2))
@@ -442,12 +424,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
           ),
           OutcomeReason.cases.AsWritten.make({ text: literal })
         )
-        // The two tables now differ for row 2. The file is made from the rows the Result step lists, so it is unchanged.
-        const unchanged = yield* issue
-        expect(unchanged).toBe(csv)
-        // Once the listed row itself changes, the same press would give another file, and is refused.
-        yield* sql`UPDATE importOutcomeRow SET reason = ${literal}, reasonFormat = NULL
-        WHERE importId = ${read.importId} AND rowNumber = 2`
+        // The listed row itself changed, so the same press would give another file, and is refused.
         const changed = yield* Effect.result(issue)
         assertFailure(
           changed,
@@ -471,7 +448,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
           [read.importId, view.revision, "Refused", "DraftMoved"]
         )
         const corrupt = "{unreadable recorded value"
-        yield* sql`UPDATE importOutcome SET reason = ${corrupt}, reasonFormat = 'Case'
+        yield* sql`UPDATE importOutcomeRow SET reason = ${corrupt}, reasonFormat = 'Case'
         WHERE importId = ${read.importId} AND rowNumber = 2`
         const unreadableResult = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus, Effect.result)
         assertFailure(unreadableResult, StorageUnavailable.make({ during: "Read" }))
@@ -538,9 +515,8 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         ]).toEqual([true, true, true])
         const asked = Asked.make({ importId: read.importId })
         const stored = yield* storedRow2(asked)
-        expect(stored.own).toHaveLength(1)
-        expect(stored.own).toEqual(stored.todays)
-        for (const entry of stored.own) {
+        expect(stored).toHaveLength(1)
+        for (const entry of stored) {
           expect([entry.skuLength, entry.nameLength, englishOutcomeReason(entry.reason)]).toEqual([
             32_767,
             32_767,

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b475eaed08119f7882c15b08daac7c26c4c332fb1a2810598e17c9485e8ceb2b",
+  "review_key": "similar-code:review:v1:f050a74d66fb03cab91c9023e2fc6546ee53c6ec706981a575953cd91cff5322",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeApp composes the whole app: routes, identity, sign-in, database, logging and tracing. servicesWith builds only the services the handlers use, and makeApp calls it for that part. The services are wired once."
+}

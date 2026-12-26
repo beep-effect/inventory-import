@@ -454,6 +454,52 @@ describe("a press of Suggest fixes, through CatalogMemberApi", () => {
     }, Effect.scoped)
   )
 
+  it.effect.each([
+    { step: "work", what: "what the pass reads and asks" },
+    { step: "keep", what: "the write of its suggestions" }
+  ] as const)(
+    "ends as failed, and can be pressed again, when $what dies with a bare error for longer than it is tried",
+    Effect.fnUntraced(function* ({ step }): Effect.fn.Return<void, never, Scope.Scope> {
+      const tries = yield* Ref.make(0)
+      const lost = Effect.andThen(Ref.update(tries, Num.increment), Effect.die(new Error("Network connection lost.")))
+      const host = yield* hosted({
+        allowance: taken,
+        answer: step === "work" ? lost : Effect.succeed(oneColumn),
+        store: (base) => (step === "keep" ? { ...base, store: () => lost } : base)
+      })
+      yield* press(host.member)
+      yield* Deferred.succeed(host.gate, undefined)
+      // The first try and the three after it, 2, 4 and 8 seconds apart on the test's clock.
+      yield* TestClock.adjust("100 millis").pipe(
+        Effect.andThen(Effect.yieldNow),
+        Effect.andThen(Ref.get(tries)),
+        Effect.repeat({ until: (made) => made === 4, times: 2000 })
+      )
+      const state = yield* endedAfter({ member: host.member, asked: 1 })
+      const outcome = yield* lastPass(state)
+      expect(outcome).toEqual(PassOutcome.cases.Failed.make({}))
+      expect([yield* Ref.get(tries), yield* host.stored]).toEqual([4, 0])
+      // Nothing is left running: the next press is taken.
+      yield* press(host.member)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "stores its suggestions with no score when the scorer dies with a bare error",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const host = yield* hosted({
+        allowance: taken,
+        answer: Effect.succeed(oneColumn),
+        scoring: Effect.die(new Error("Network connection lost."))
+      })
+      yield* press(host.member)
+      yield* Deferred.succeed(host.gate, undefined)
+      const state = yield* endedAfter({ member: host.member, asked: 1 })
+      const outcome = yield* lastPass(state)
+      expect([PassOutcome.guards.Done(outcome) ? outcome.made : "not done", yield* host.stored]).toEqual([1, 1])
+    }, Effect.scoped)
+  )
+
   it.effect(
     "is refused while the pass runs, with no call taken, and is taken again once the pass has ended",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {

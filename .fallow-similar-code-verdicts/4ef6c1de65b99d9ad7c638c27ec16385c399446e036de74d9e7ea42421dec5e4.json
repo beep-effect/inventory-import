@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4ef6c1de65b99d9ad7c638c27ec16385c399446e036de74d9e7ea42421dec5e4",
+  "review_key": "similar-code:review:v1:75cf1e0339c6af90ee9c144d05f45cdb28032b1919d189f62efa5fbda1b8da10",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importFinishedLateSentence reads the last Confirmed event while the import stands Imported and tells the created and replaced counts. finishedLateSentence reads the last TakenBack event while the import stands taken back and no take-back is running, and tells the removed, restored and kept counts. The opening wording is alike, but the event, the conditions and the counts differ."
+}

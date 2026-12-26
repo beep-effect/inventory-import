@@ -14,7 +14,6 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
-import * as Activity from "effect/workflow/Activity"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
 import * as Domain from "@alchemy.run/domain"
@@ -39,7 +38,8 @@ import { TakeBackStep, Walked } from "../internal/catalogueSteps.ts"
 import { $I } from "../internal/identity.ts"
 import { itemSagaServices } from "../internal/itemSagaServices.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
-import { historySchedule, retriedStep, stepSchedule } from "../internal/stepRetry.ts"
+import type { ImportGone } from "../internal/stepRetry.ts"
+import { retriedStep, stepSchedule } from "../internal/stepRetry.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
@@ -56,6 +56,10 @@ import type { ItemRow } from "./values/ItemRow.value.ts"
 
 const steps = S.Array(TakeBackStep)
 const pieceResult = S.Array(Walked)
+
+/** What a run answers whose import went, with its organization, before the run had finished. */
+const nothingWalked = TakeBackWalk.make({ removed: 0, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] })
+
 const byPlace = Order.mapInput(Order.Number, ([place]: readonly [number, unknown]) => place)
 
 const pieceSize = 64
@@ -116,23 +120,35 @@ export class TakeBackItems extends Domain.Saga(
  * restore of the same item with the restore's receipt. An item that answers `Kept`, or that is not found, is counted
  * kept with its row; nothing an item answers fails the run.
  *
+ * Every step is tried again until it goes through; only our own `Invariant` raised in the run itself ends it. One raised
+ * inside an item or the import arrives as an ordinary error and is tried again. A run whose import has gone, because its
+ * organization departed, ends quietly with nothing walked.
+ *
  * @category layers
  */
 export const TakeBackItemsLive = TakeBackItems.toLayer(
   Effect.gen(function* () {
     const { gate, history, imports, items, itemRows, plans } = yield* itemSagaServices
     const held = yield* HeldItems
-    return Effect.fn("TakeBackItems.run")(function* ({
+    type Press = {
+      readonly importId: ImportKey
+      readonly organizationId: string
+      readonly change: Change
+      readonly since: Change
+      readonly by: string
+    }
+    const run = Effect.fn("TakeBackItems.run")(function* ({
       importId,
       organizationId,
       change,
       since,
       by
-    }): Effect.fn.Return<
+    }: Press): Effect.fn.Return<
       TakeBackWalk,
-      never,
+      ImportGone,
       RuntimeContext | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
     > {
+      const gone = Effect.map(imports.get(Import.ref(importId)), ImportState.guards.Unstaged)
       const actor = Actor.make({
         organizationId,
         memberId: by,
@@ -331,16 +347,18 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         return A.map(A.sort(sent, byPlace), ([, one]) => one.walked)
       })
 
-      // The read and each piece are tried again on `stepSchedule` when the store was not reached or `ItemRows` had not
-      // written a piece's rows in its patience: a piece's sends carry their command ids, so a second try sends nothing
-      // twice and waits again.
+      // Each step is tried again on `stepSchedule` until it goes through: a piece's sends carry their command ids, so
+      // a second try sends nothing twice and waits again.
       // An old command receipt can still contain the event. Remember whether the walk
       // was outstanding before we began, even if we replay after its completion.
       const pending =
         O.isSome(history) &&
-        (yield* Activity.make({
+        (yield* retriedStep({
           name: "TakeBackItems.pending",
           success: S.Boolean,
+          why: "the import taken back could not be read",
+          schedule: stepSchedule,
+          gone,
           execute: imports
             .get(Import.ref(importId))
             .pipe(
@@ -359,7 +377,8 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         success: steps,
         execute: read(),
         why: "the take-back's items could not be read",
-        schedule: stepSchedule
+        schedule: stepSchedule,
+        gone
       })
       const pieces = yield* Effect.forEach(
         A.chunksOf(toWalk, pieceSize),
@@ -369,7 +388,8 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
             success: pieceResult,
             execute: walkPiece(piece),
             why: "ItemRows had not written the piece's rows in time",
-            schedule: stepSchedule
+            schedule: stepSchedule,
+            gone
           }),
         { concurrency: 1 }
       )
@@ -396,6 +416,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           name: "TakeBackItems.finished",
           success: S.Void,
           schedule: stepSchedule,
+          gone,
           why: "the import could not be marked taken back",
           execute: finish.pipe(Effect.asVoid)
         })
@@ -405,6 +426,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
       const recorded = yield* retriedStep({
         name: "TakeBackItems.finishForHistory",
         schedule: stepSchedule,
+        gone,
         why: "the import could not be marked taken back",
         success: S.Boolean,
         execute: finish
@@ -423,10 +445,12 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           success: S.Void,
           execute: history.value.write({ entry }).pipe(Effect.asVoid),
           why: "the Git Worker did not acknowledge the take-back",
-          schedule: historySchedule
+          schedule: stepSchedule,
+          gone
         })
       }
       return done
     })
+    return (input: Press) => run(input).pipe(Effect.catchTag("ImportGone", () => Effect.succeed(nothingWalked)))
   })
 )

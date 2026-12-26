@@ -13,7 +13,6 @@ recommended: "Add one line"
 answer: "Add one line"
 decides: goals/alchemy-domain-uptake#3
 governs:
-  - packages/catalog/domain/src/Confirm/CutOffConfirms.handler.ts
   - packages/catalog/web/src/Result/ResultWords.rules.ts
   - packages/catalog/web/src/Result/ResultStep.rules.ts
 ---

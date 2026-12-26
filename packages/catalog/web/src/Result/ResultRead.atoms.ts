@@ -215,9 +215,9 @@ const readUnwritten = (view: Atom.Type<ReturnType<typeof importViewOf>>): boolea
   view.pipe(AsyncResult.value, O.exists(unwritten))
 
 /**
- * While today's tables hold no result of a confirmed import, its view is asked again after a short wait, each time it
- * answers so: a read of it writes a confirm whose own request ended before it had. The model is asked with it while it
- * has nothing to show.
+ * While no result of a confirmed import is stored, its view is asked again after a short wait, each time it answers
+ * so: the server goes on writing a confirm after the press's own request has ended. The model is asked with it while
+ * it has nothing to show.
  */
 const unwrittenAskedAgainOf = perKey((id: ImportId) =>
   apiRuntime.atom((get) => {

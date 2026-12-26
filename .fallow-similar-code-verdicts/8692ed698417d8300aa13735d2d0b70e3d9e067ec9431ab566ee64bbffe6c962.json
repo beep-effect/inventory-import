@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8692ed698417d8300aa13735d2d0b70e3d9e067ec9431ab566ee64bbffe6c962",
+  "review_key": "similar-code:review:v1:f37a8dadf0bdfd373105364462e0ef8395ac9eaed037e704f02eba2545f8d53d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "finishedLateSentence is an optional notice, present only for a take-back that finished late. headerLineSentence is the grey line that is always there: who took the import back or imported it, and when. Both find the last TakenBack event, but one filters on lateness and names the file, and the other names the person and falls back to the import's own line."
+}

@@ -296,18 +296,6 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client
       storageRefused({ step: "ImportResultStore.latest", during: "Read" })
     )
 
-    const fixed: ImportResultStoreShape["fixed"] = Effect.fn("ImportResultStore.fixed")(
-      function* (asked): Effect.fn.Return<O.Option<FixedCounts>, S.SchemaError | D1Error | Cause.NoSuchElementError> {
-        const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
-        const newest = yield* findNewest(at)
-        const written = O.exists(newest, ({ id, created }) => id === asked.confirm && O.isSome(created))
-        if (!written) return O.none()
-        const counts = yield* findFixed(InForce.make(Struct.assign(at, { batch: asked.confirm })))
-        return O.some(counts)
-      },
-      storageRefused({ step: "ImportResultStore.fixed", during: "Read" })
-    )
-
     const outcomes: ImportResultStoreShape["outcomes"] = Effect.fn("ImportResultStore.outcomes")(
       function* (
         asked
@@ -330,6 +318,6 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client
       storageRefused({ step: "ImportResultStore.history", during: "Read" })
     )
 
-    return ImportResultStore.of({ latest, fixed, outcomes, history })
+    return ImportResultStore.of({ latest, outcomes, history })
   })
 ).pipe(Layer.provide(Drizzle.layer))

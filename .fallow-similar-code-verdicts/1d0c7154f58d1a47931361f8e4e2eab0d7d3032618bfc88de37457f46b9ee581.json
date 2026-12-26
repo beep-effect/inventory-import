@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1d0c7154f58d1a47931361f8e4e2eab0d7d3032618bfc88de37457f46b9ee581",
+  "review_key": "similar-code:review:v1:13f7a50c69712c9fe0200f11f7253abbc52d3a76c5570aff75bf07f74d582d1f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tookBackSentence is the toast of the press just made: nothing when another press took the import back, else what was removed, that it is still running, or that nothing is left. finishedLateSentence is the standing notice of a take-back that finished late, and says nothing of one in time or still running. They share only the wording of the restored and kept counts. When each speaks and what it says differ."
+}

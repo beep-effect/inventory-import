@@ -2,7 +2,7 @@
 type: Decision
 title: "A take-back's Activity line stays D1's until EditItem"
 date: 2026-12-10
-state: answered
+state: superseded
 governs:
   - packages/catalog/host/src/ModelLineStore.adapter.ts
 chose: orchestrator
@@ -14,6 +14,8 @@ options:
 recommended: "D1's until EditItem"
 answer: "D1's until EditItem"
 decides: goals/alchemy-domain-uptake#3
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-26-confirm-and-take-back-are-answered-by-the-model-alone"
 ---
 
 # A take-back's Activity line stays D1's until EditItem

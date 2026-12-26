@@ -157,6 +157,9 @@ export const LogKey = LiteralKit([
   "error.kind",
   "reference",
   "app.step",
+  // A saga's run: the saga's name and the run's id, never what it carries.
+  "app.saga",
+  "app.saga.run",
   "app.storage.during",
   "app.not_signed_in.cause",
   "ai.detail",

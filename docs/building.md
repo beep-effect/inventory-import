@@ -192,8 +192,8 @@ Measured in this repo:
   another origin, no inline `<script>`. Check `bun run start` if you add anything that loads a resource.
 - A request whose payload does not match its Schema gets a `400` problem document naming every wrong field and its
   rule (`HttpApiMiddleware.ProblemDetails` on the `Api`). Bound every string in a payload (`Schema.isMaxLength`).
-  Problems in a person's data are not request errors: review every row with a pure function, write the good ones in
-  one batch, and say what happened to every row as data (the import's commit and its `ImportResult`).
+  Problems in a person's data are not request errors: review every row with a pure function, write the good ones, and
+  say what happened to every row as data (the import's confirm and its `ImportResult`).
 - Columns are camelCase, the same as the Schema fields. Dates are ISO strings.
 
 ## Identity and permissions

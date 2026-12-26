@@ -139,8 +139,7 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
         "The import's last change now, as far as the server knows: later than a press that named an older one"
     }),
     revision: S.Int.annotateKey({
-      description:
-        "The draft's revision now. The same as the screen's where only a decision or a match was made, or only a stored item changed"
+      description: "The import's revision now, the same as the screen's: `change` says how far the import has moved on"
     })
   },
   {

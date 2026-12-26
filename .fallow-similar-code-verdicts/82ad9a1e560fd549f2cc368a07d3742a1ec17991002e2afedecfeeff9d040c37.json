@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:82ad9a1e560fd549f2cc368a07d3742a1ec17991002e2afedecfeeff9d040c37",
+  "review_key": "similar-code:review:v1:e0e1145aace7a9f9c701b1e3303286c61fa8779458ac074c5028550da992bda9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "retriedStep makes an activity, so its value is kept in the run's journal and a replay reads it back. untilReady keeps its value out of the journal, so a replay runs the read again. Both already share oneTry and tried, and the journal is the difference a caller chooses between."
+}

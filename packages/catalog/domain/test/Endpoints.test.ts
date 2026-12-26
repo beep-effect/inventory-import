@@ -10,16 +10,18 @@ import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import type * as Cause from "effect/Cause"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
+import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+import * as References from "effect/References"
 import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -36,7 +38,8 @@ import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values
 import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportView, OpenImports } from "@inventory/catalog-contract/Import/Import.read"
+import type { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { pastImportsShown } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportKept, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import {
@@ -49,7 +52,6 @@ import { RemoveRequest, TakeBackRequest, pressOf } from "@inventory/catalog-cont
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
@@ -67,9 +69,8 @@ import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/As
 import { readerFor, viewReaderScripted } from "@inventory/catalog-domain/Assistant/ViewReader.memory"
 import { CatalogMemoryRef, catalogMemoryWith, decisionLanded } from "@inventory/catalog-domain/Catalog.memory"
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
-import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/ConfirmReplacement.value"
-import { CutOffConfirm } from "@inventory/catalog-domain/Confirm/values/CutOffConfirm.value"
-import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
+import type { ImportResultStoreShape } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
+import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import { importRows } from "@inventory/catalog-domain/Import/Import.metrics"
 import { ReviewMovedOn } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
@@ -79,23 +80,18 @@ import { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStor
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore, draftTries } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import { ConfirmTaken } from "@inventory/catalog-domain/Import/values/ConfirmTaken.value"
-import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+import { MoreKeptThanInForce } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
-import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
-import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
-import type { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import type { ItemPagesShape } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
-import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
 import type { CurrentActor } from "@inventory/kernel/Actor"
 import { OrganizationId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
@@ -127,6 +123,40 @@ const queryOf = (params: ItemQueryParams): ItemQuery =>
   })
 const withCrypto = <A, E>(memory: Layer.Layer<A, E>) => Layer.mergeAll(memory, SecureRandom.layerWebCrypto)
 const App = withCrypto(catalogOverTwin)
+/** What a warning of a press says: its line and its fields, without the press's own random id. */
+type Noted = { readonly line: unknown; readonly fields: Readonly<Record<string, unknown>> }
+
+/** The warning `line` of a take-back of `view`, which failed with `type`. */
+const noted = ({
+  line,
+  type,
+  view
+}: {
+  readonly line: string
+  readonly type: string
+  readonly view: ImportView
+}): Noted => ({
+  line: [line],
+  fields: { "app.step": "imports.TakeBack", "error.type": type, "import.id": view.id }
+})
+
+/** Runs `effect`, and answers with the warnings that name the step of a press. */
+const logging = Effect.fnUntraced(function* <A, E, R>(
+  effect: Effect.Effect<A, E, R>
+): Effect.fn.Return<{ readonly answer: A; readonly lines: ReadonlyArray<Noted> }, E, R> {
+  const kept = MutableRef.make<ReadonlyArray<Noted>>([])
+  const logger = Logger.make(({ fiber, logLevel, message }) => {
+    const { "domain.correlation_id": _press, ...fields } = fiber.getRef(References.CurrentLogAnnotations)
+    if (logLevel === "Warn" && R.has(fields, "app.step"))
+      MutableRef.update(kept, (lines) => A.append(lines, { line: message, fields }))
+  })
+  const answer = yield* Layer.build(Logger.layer([logger])).pipe(
+    Effect.flatMap((built) => Effect.provideContext(effect, built)),
+    Effect.scoped
+  )
+  return { answer, lines: MutableRef.get(kept) }
+})
+
 /** Runs `effect`, which must be refused, and expects the refusal to be of `kind`. */
 const refusedAs: {
   (
@@ -368,7 +398,16 @@ describe("an import, over the twins", () => {
         ])
         const got14 = yield* storedOfActor().pipe(as(marcus))
         expect(A.map(got14, (item) => item.sku)).toEqual(["AAA-0001"])
-        yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
+        const resent = yield* imports.takeBack({ params: { id }, payload }).pipe(as(marcus))
+        // Dana's page had not heard of it. The press does nothing, and the answer says that another press had done it.
+        const second = yield* imports.takeBack({ params: { id }, payload: takeBackPress() }).pipe(as(dana))
+        expect(A.map([back, resent, second], (view) => [view.status, view.alreadyTakenBack])).toEqual([
+          ["TakenBack", false],
+          ["TakenBack", false],
+          ["TakenBack", true]
+        ])
+        // The server can encode only an instance of the class: a copy of its fields answers the person with a 500.
+        expect(second).toBeInstanceOf(ImportView)
         const got3 = yield* said("Took back an import")
         expect(got3).toEqual([
           "Marcus Oyelaran: Took back an import: five.csv: removed 2 items, kept 1 that had changed since"
@@ -1128,87 +1167,21 @@ describe("the table assistant, over the twins", () => {
 /** The sentence the gateway hands on when the calls could not be counted, as the usage contract words it. */
 const uncountedWords = "The AI calls could not be counted just now, so the model was not asked. Try again in a moment."
 
-// The handler plans a confirm from the import as it reads it; another write can land between that read and the store's
-// own. The store alone checks the revision the plan was made from, in the same step as the write: this store lands one
-// at that moment, once (Dana's decision of row 2, the draft one revision on), and then hands Marcus's confirm to the twin.
-describe("a confirm another write overtakes after the handler read the import", () => {
-  layer(Layer.provideMerge(instrumentedImports, App))("the store's own check", (it) => {
-    it.effect(
-      "is DraftMoved at the revision the write left, and writes nothing",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | ImportView
-        | ImportNotFound
-        | Cause.NoSuchElementError
-        | StorageUnavailable,
-        Effect.Services<typeof importsEndpoints> | ModelAllowance | CatalogMemoryRef | InstrumentedImports
-      > {
-        const inner = yield* ImportStore
-        const memory = yield* CatalogMemoryRef
-        const fixture = yield* InstrumentedImports
-        const raced = yield* Ref.make(false)
-        const commit: ImportStoreShape["commit"] = Effect.fnUntraced(function* (
-          write: ConfirmWrite
-        ): Effect.fn.Return<Confirmed, StorageUnavailable> {
-          if (!(yield* Ref.getAndSet(raced, true))) {
-            yield* landed({ memory, id: write.draft, row: "row-2", decision: RowDecision.fromFlags({ out: true }) })
-          }
-          return yield* inner.commit(write)
-        })
-        const imports = fixture.withImportStore(ImportStore.of({ ...inner, commit }))
-        const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-        const params = { id: view.id }
-        const refused = yield* Effect.flip(
-          imports
-            .commit({
-              params,
-              payload: ConfirmRequest.make(confirmPress())
-            })
-            .pipe(as(marcus))
-        )
-        expect(DraftMoved.is(refused) ? refused.revision : refused).toBe(view.revision + 1)
-        // Nothing of the confirm: no item, the import still open with Dana's decision, no line for an import.
-        const stored = yield* storedOfActor().pipe(as(marcus))
-        const still = yield* imports.get({ query: { row: [] }, params }).pipe(as(marcus))
-        const imported = yield* said("Imported items")
-        expect([stored.length, still.status, still.revision, R.keys(still.decisions), imported]).toEqual([
-          0,
-          "Open",
-          view.revision + 1,
-          ["row-2"],
-          []
-        ])
-      })
-    )
-  })
-})
+type Endpoints = Effect.Success<typeof importsEndpoints>
+type Needs = Effect.Services<typeof importsEndpoints>
 
-// The catalog's model, which takes every press and holds none of them; a test gives its own answer where it matters.
-const press: ImportCommandsShape["press"] = () => Effect.succeedNone
-const taken: ImportCommandsShape["confirm"] = () =>
-  Effect.succeed(ConfirmTaken.make({ line: LineKept.Enum.ByTheModel, replacements: [] }))
-const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
-const heldTakenBack: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.NotHeld)
-const noRecord: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.NoRecord)
-const noneHeld: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
-const reopen: ImportCommandsShape["reopen"] = () => Effect.void
-const remove: ImportCommandsShape["remove"] = () => Effect.void
-const known: ImportCommandsShape["known"] = () => Effect.succeed(true)
-const confirmInForce: ImportCommandsShape["confirmInForce"] = () => Effect.succeedNone
-const takingEveryPress = ImportCommands.of({
-  press,
-  confirm: taken,
-  takeBack,
-  heldTakenBack,
-  heldConfirm: noneHeld,
-  reopen,
-  remove,
-  known,
-  confirmInForce
+/** The endpoints over the twin's model, with `answers` in place of its own: what a test makes the model say. */
+const endpointsWith = Effect.fnUntraced(function* (
+  answers: Partial<ImportCommandsShape>
+): Effect.fn.Return<Endpoints, never, Needs> {
+  const model = yield* ImportCommands
+  return yield* importsEndpoints.pipe(
+    Effect.provideService(ImportCommands, ImportCommands.of({ ...model, ...answers }))
+  )
 })
+const beingWritten: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(ConfirmHeld.cases.Writing.make({}))
+const unanswered = StorageUnavailable.make({ during: "Write" })
+const unread = StorageUnavailable.make({ during: "Read" })
 
 // The model refuses a press behind the import's last change at once; the stored rows can still be waiting for that
 // change. The screen waits for the change the refusal names, so it has to be one the press had not seen.
@@ -1232,11 +1205,8 @@ describe("a press the model refuses as behind the import, while the stored rows 
         Effect.Services<typeof importsEndpoints>
       > {
         const movedOn = () => Effect.fail(ReviewMovedOn.make({ last }))
-        const taking = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, takingEveryPress))
-        const model = ImportCommands.of(
-          Struct.assign(takingEveryPress, { confirm: movedOn, takeBack: movedOn, remove: movedOn })
-        )
-        const refusing = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, model))
+        const taking = yield* importsEndpoints
+        const refusing = yield* endpointsWith({ confirm: movedOn, takeBack: movedOn, remove: movedOn })
         const view = yield* stage(tableOf({ fileName: "behind.csv", lines: fiveLines })).pipe(as(marcus))
         expect(view.change).toBe(0)
         const params = { id: view.id }
@@ -1259,8 +1229,7 @@ describe("a press the model refuses as behind the import, while the stored rows 
   })
 })
 
-// The model takes the confirm, and the stored rows learn its change before today's tables hold the write: the draft is
-// one change on, and still open.
+// The model takes the confirm, and the draft's row can still read open: it learns of the confirm after the model does.
 describe("an import whose confirm the model is still writing", () => {
   layer(App, { buildPerTest: true })("read while its stored change moves", (it) => {
     it.effect(
@@ -1278,113 +1247,68 @@ describe("an import whose confirm the model is still writing", () => {
             decidedInModel({ memory, id: importId, row: "row-2", decision: RowDecision.fromFlags({ out: true }) }),
             ConfirmHeld.cases.Writing.make({})
           )
-        const model = ImportCommands.of(Struct.assign(takingEveryPress, { heldConfirm }))
-        const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, model))
+        const imports = yield* endpointsWith({ heldConfirm })
         const staged = yield* stage(tableOf({ fileName: "being-written.csv", lines: fiveLines })).pipe(as(marcus))
         const read = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
         expect([read.change, read.status, O.isNone(read.result)]).toEqual([staged.change + 1, "Imported", true])
       })
     )
+
+    it.effect(
+      "is asked about with the change the draft itself is at",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof stage>>
+        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>,
+        Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
+      > {
+        const memory = yield* CatalogMemoryRef
+        const staged = yield* stage(tableOf({ fileName: "asked-about.csv", lines: fiveLines })).pipe(as(marcus))
+        yield* decidedInModel({ memory, id: staged.id, row: "row-2", decision: RowDecision.fromFlags({ out: true }) })
+        const asked = yield* Ref.make<ReadonlyArray<number>>([])
+        const heldConfirm: ImportCommandsShape["heldConfirm"] = ({ change }) =>
+          asked.pipe(Ref.update(A.append(change)), Effect.as(ConfirmHeld.cases.NotHeld.make({})))
+        const imports = yield* endpointsWith({ heldConfirm })
+        const read = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
+        expect(read.change).toBe(staged.change + 1)
+        const changes = yield* Ref.get(asked)
+        expect(A.dedupe(changes)).toEqual([read.change])
+      })
+    )
   })
 })
 
-// The request that pressed Import can lose the model's answer, or its own write. Whether the press was taken is then
-// asked, so "nothing was written" is said only where it is true.
+// The request that pressed Import can lose the model's answer. Whether the press was taken is then looked for by its id,
+// so "nothing was written" is said only of a press that never left.
 // decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
 describe("a confirm that failed on our side", () => {
-  /** Marcus's press on a new import whose answer from the model is lost, the model then answering `heldConfirm` so. */
-  const pressedAndLost = Effect.fnUntraced(function* ({
-    heldConfirm,
-    payload
+  /** Marcus's new import, open. */
+  const opened = stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus), Effect.orDie)
+  /** What Marcus's press on import `id` answers, where the model answers as `answers` says. */
+  const pressedOver = Effect.fnUntraced(function* ({
+    id,
+    answers
   }: {
-    readonly heldConfirm: ImportCommandsShape["heldConfirm"]
-    readonly payload: ConfirmRequest
-  }): Effect.fn.Return<
-    ImportView,
-    Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["commit"]>>,
-    Effect.Services<typeof importsEndpoints>
-  > {
-    const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus), Effect.orDie)
-    const confirm: ImportCommandsShape["confirm"] = () => Effect.fail(StorageUnavailable.make({ during: "Write" }))
-    const model = ImportCommands.of(Struct.assign(takingEveryPress, { confirm, heldConfirm }))
-    const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, model))
-    return yield* imports.commit({ params: { id: view.id }, payload }).pipe(as(marcus))
+    readonly id: ImportId
+    readonly answers: Partial<ImportCommandsShape>
+  }): Effect.fn.Return<ImportView, Effect.Error<ReturnType<Endpoints["commit"]>>, Needs> {
+    const imports = yield* endpointsWith(answers)
+    return yield* imports.commit({ params: { id }, payload: ConfirmRequest.make(confirmPress()) }).pipe(as(marcus))
   })
-
-  /** Writes the press `payload` of an import as another request does, which finishes it while the press is still out. */
-  const writtenElsewhere = Effect.fnUntraced(function* (
-    payload: ConfirmRequest
-  ): Effect.fn.Return<(id: ImportId) => Effect.Effect<ImportView>, never, Effect.Services<typeof importsEndpoints>> {
-    const other = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, takingEveryPress))
-    return (id) => other.commit({ params: { id }, payload }).pipe(as(marcus), Effect.orDie)
-  })
+  /** The model's confirm, which stands, with its answer lost on the way back. */
+  const landsUnanswered = Effect.map(ImportCommands, (model): Partial<ImportCommandsShape> => ({
+    confirm: (sent) => Effect.andThen(model.confirm(sent), Effect.fail(unanswered))
+  }))
+  type PressFailure = Effect.Error<ReturnType<typeof pressedOver>>
+  const lost: ImportCommandsShape["confirm"] = () => Effect.fail(unanswered)
 
   layer(App, { buildPerTest: true })("the model's answer to the press lost", (it) => {
     it.effect(
-      "is answered as being written, and never said to have failed, when the model holds the press",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        Effect.Error<ReturnType<typeof pressedAndLost>>,
-        Effect.Services<ReturnType<typeof pressedAndLost>> | CatalogMemoryRef
-      > {
-        const answered = yield* pressedAndLost({
-          heldConfirm: () => Effect.succeed(ConfirmHeld.cases.Writing.make({})),
-          payload: ConfirmRequest.make(confirmPress())
-        })
-        expect([answered.status, O.isNone(answered.result)]).toEqual(["Imported", true])
-        const failed = yield* said("failed")
-        expect(failed).toEqual([])
-      })
-    )
-
-    it.effect(
-      "fails as nothing saved, with its line in Activity, when the model holds none",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        ImportView,
-        Effect.Services<ReturnType<typeof pressedAndLost>> | CatalogMemoryRef
-      > {
-        const refused = yield* pressedAndLost({
-          heldConfirm: noneHeld,
-          payload: ConfirmRequest.make(confirmPress())
-        }).pipe(Effect.flip)
-        expect(refused).toEqual(StorageUnavailable.make({ during: "Write" }))
-        const failed = yield* said("failed")
-        expect(failed).toEqual(["Marcus Oyelaran: Import failed, nothing was written: five.csv"])
-      })
-    )
-
-    it.effect(
-      "fails as a read, and says nothing in Activity, when the model cannot be asked",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        ImportView,
-        Effect.Services<ReturnType<typeof pressedAndLost>> | CatalogMemoryRef
-      > {
-        const refused = yield* pressedAndLost({
-          heldConfirm: () => Effect.fail(StorageUnavailable.make({ during: "Read" })),
-          payload: ConfirmRequest.make(confirmPress())
-        }).pipe(Effect.flip)
-        expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
-        const failed = yield* said("failed")
-        expect(failed).toEqual([])
-      })
-    )
-
-    it.effect(
-      "is answered as imported when another reader finishes it while this request asks",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        Effect.Error<ReturnType<typeof pressedAndLost>>,
-        Effect.Services<ReturnType<typeof pressedAndLost>> | CatalogMemoryRef
-      > {
-        const payload = ConfirmRequest.make(confirmPress())
-        const write = yield* writtenElsewhere(payload)
-        const answered = yield* pressedAndLost({
-          // Written after this request read the import as open, so nothing is held by the time the model answers.
-          heldConfirm: ({ importId }) => Effect.as(write(importId), ConfirmHeld.cases.NotHeld.make({})),
-          payload
-        })
+      "is answered as imported, with its result, when the press landed",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Needs | CatalogMemoryRef> {
+        const { id } = yield* opened
+        const answers = yield* landsUnanswered
+        const answered = yield* pressedOver({ id, answers })
         expect([answered.status, O.isSome(answered.result)]).toEqual(["Imported", true])
         const failed = yield* said("failed")
         expect(failed).toEqual([])
@@ -1392,34 +1316,119 @@ describe("a confirm that failed on our side", () => {
     )
 
     it.effect(
-      "leaves no line saying it failed when another reader finishes it right before the line is written",
+      "is answered as imported on a reopened import too, by its own press and not the one before",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        | ImportView
-        | Cause.NoSuchElementError
-        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>,
-        Effect.Services<ReturnType<typeof pressedAndLost>> | CatalogMemoryRef
+        ImportView | PressFailure | Effect.Error<ReturnType<Endpoints["reopen"]>>,
+        Needs | CatalogMemoryRef
       > {
-        const payload = ConfirmRequest.make(confirmPress())
-        const write = yield* writtenElsewhere(payload)
-        const inner = yield* ImportStore
-        const written = yield* Ref.make(O.none<ImportId>())
-        const failed: ImportStoreShape["failed"] = (line) =>
-          write(line.draft).pipe(
-            Effect.andThen(Ref.set(written, O.some(line.draft))),
-            Effect.andThen(inner.failed(line))
-          )
-        yield* pressedAndLost({ heldConfirm: noneHeld, payload }).pipe(
-          Effect.provideService(ImportStore, ImportStore.of({ ...inner, failed })),
+        const { id } = yield* opened
+        yield* pressedOver({ id, answers: {} })
+        const imports = yield* importsEndpoints
+        yield* imports.reopen({ params: { id } }).pipe(as(marcus))
+        // The press before stands, and says nothing of this one, which never arrived.
+        const refused = yield* pressedOver({ id, answers: { confirm: lost } }).pipe(Effect.flip)
+        expect(refused).toEqual(unread)
+        const answers = yield* landsUnanswered
+        const answered = yield* pressedOver({ id, answers })
+        expect([answered.status, O.isSome(answered.result)]).toEqual(["Imported", true])
+        const failed = yield* said("failed")
+        expect(failed).toEqual([])
+      })
+    )
+
+    it.effect(
+      "is answered as being written when the model names the press in force and no row holds it yet",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Needs | CatalogMemoryRef> {
+        const { id } = yield* opened
+        const named = yield* Ref.make(O.none<string>())
+        const answered = yield* pressedOver({
+          id,
+          answers: {
+            confirm: ({ commandId }) => Effect.andThen(Ref.set(named, O.some(commandId)), Effect.fail(unanswered)),
+            confirmInForce: () => Ref.get(named),
+            heldConfirm: () =>
+              Effect.map(
+                Ref.get(named),
+                O.match({
+                  onNone: () => ConfirmHeld.cases.NotHeld.make({}),
+                  onSome: () => ConfirmHeld.cases.Writing.make({})
+                })
+              )
+          }
+        })
+        expect([answered.status, O.isNone(answered.result)]).toEqual(["Imported", true])
+        const failed = yield* said("failed")
+        expect(failed).toEqual([])
+      })
+    )
+
+    it.effect.each([
+      { asked: "names no confirm", confirmInForce: () => Effect.succeedNone },
+      { asked: "cannot be asked", confirmInForce: () => Effect.fail(unread) }
+    ])(
+      "fails as a read, and says nothing in Activity, when the model $asked",
+      Effect.fnUntraced(function* ({ confirmInForce }): Effect.fn.Return<void, ImportView, Needs | CatalogMemoryRef> {
+        const { id } = yield* opened
+        const refused = yield* pressedOver({ id, answers: { confirm: lost, confirmInForce } }).pipe(Effect.flip)
+        expect(refused).toEqual(unread)
+        const failed = yield* said("failed")
+        expect(failed).toEqual([])
+      })
+    )
+  })
+
+  layer(App, { buildPerTest: true })("a press that never left", (it) => {
+    it.effect(
+      "leaves its line in Activity, that nothing was written",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, Needs | CatalogMemoryRef> {
+        const { id } = yield* opened
+        const refused = yield* pressedOver({ id, answers: { confirm: () => Effect.fail(unread) } }).pipe(Effect.flip)
+        expect(refused).toEqual(unread)
+        const failed = yield* said("failed")
+        expect(failed).toEqual(["Marcus Oyelaran: Import failed, nothing was written: five.csv"])
+      })
+    )
+  })
+
+  layer(App, { buildPerTest: true })("a press that was taken, and the import then not read", (it) => {
+    /** The results' store, which refuses the first `times` reads of a result. */
+    const failingFirst = Effect.fnUntraced(function* (
+      times: number
+    ): Effect.fn.Return<ImportResultStoreShape, never, ImportResultStore> {
+      const results = yield* ImportResultStore
+      const reads = yield* Ref.make(0)
+      const latest: ImportResultStoreShape["latest"] = (asked) =>
+        reads.pipe(
+          Ref.getAndUpdate(Num.increment),
+          Effect.flatMap((before) => (before < times ? Effect.fail(unread) : results.latest(asked)))
+        )
+      return ImportResultStore.of(Struct.assign(results, { latest }))
+    })
+
+    it.effect(
+      "is read once more, and answered as imported",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, Needs | CatalogMemoryRef> {
+        const { id } = yield* opened
+        const results = yield* failingFirst(1)
+        const answered = yield* pressedOver({ id, answers: {} }).pipe(Effect.provideService(ImportResultStore, results))
+        expect([answered.status, O.isSome(answered.result)]).toEqual(["Imported", true])
+      })
+    )
+
+    it.effect(
+      "fails as a read the second time, and is never said to have failed",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, Needs | CatalogMemoryRef> {
+        const { id } = yield* opened
+        const results = yield* failingFirst(2)
+        const refused = yield* pressedOver({ id, answers: {} }).pipe(
+          Effect.provideService(ImportResultStore, results),
           Effect.flip
         )
-        // The other write really landed: without it there would be no line either, had that write died.
-        const id = yield* written.pipe(Ref.get, Effect.flatMap(Effect.fromOption))
-        const imports = yield* importsEndpoints
-        const read = yield* imports.get({ params: { id }, query: { row: [] } }).pipe(as(marcus))
-        expect([read.status, O.isSome(read.result)]).toEqual(["Imported", true])
-        const failures = yield* said("failed")
-        expect(failures).toEqual([])
+        expect(refused).toEqual(unread)
+        const failed = yield* said("failed")
+        const imported = yield* said("Imported items")
+        expect([failed.length, imported.length]).toEqual([0, 1])
       })
     )
   })
@@ -1427,18 +1436,12 @@ describe("a confirm that failed on our side", () => {
   layer(App, { buildPerTest: true })("the list of open imports", (it) => {
     it.effect(
       "still lists every import when the model cannot be read for one of them",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        Effect.Error<ReturnType<typeof stage>>,
-        Effect.Services<typeof importsEndpoints>
-      > {
-        const unread = yield* stage(tableOf({ fileName: "unread.csv", lines: fiveLines })).pipe(as(marcus))
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Error<ReturnType<typeof stage>>, Needs> {
+        const unreadable = yield* stage(tableOf({ fileName: "unread.csv", lines: fiveLines })).pipe(as(marcus))
         yield* stage(tableOf({ fileName: "read.csv", lines: fiveLines })).pipe(as(marcus))
         const heldConfirm: ImportCommandsShape["heldConfirm"] = (asked) =>
-          asked.importId === unread.id ? Effect.fail(StorageUnavailable.make({ during: "Read" })) : noneHeld(asked)
-        const imports = yield* importsEndpoints.pipe(
-          Effect.provideService(ImportCommands, ImportCommands.of(Struct.assign(takingEveryPress, { heldConfirm })))
-        )
+          asked.importId === unreadable.id ? Effect.fail(unread) : Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
+        const imports = yield* endpointsWith({ heldConfirm })
         const listed = yield* imports.open().pipe(as(marcus))
         const names = A.map(listed.views, (view) => view.fileName)
         expect(A.sort(names, Order.String)).toEqual(["read.csv", "unread.csv"])
@@ -1446,90 +1449,36 @@ describe("a confirm that failed on our side", () => {
     )
 
     it.effect(
+      "leaves out an import whose confirm is still being written",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Needs> {
+        yield* opened
+        const imports = yield* endpointsWith({ heldConfirm: beingWritten })
+        const listed = yield* imports.open().pipe(as(marcus))
+        expect(listed.views).toEqual([])
+      })
+    )
+
+    it.effect(
       "fails when the list itself cannot be read",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, OpenImports, Effect.Services<typeof importsEndpoints>> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, OpenImports, Needs> {
         const inner = yield* ImportStore
-        const listOpen: ImportStoreShape["listOpen"] = () => Effect.fail(StorageUnavailable.make({ during: "Read" }))
+        const listOpen: ImportStoreShape["listOpen"] = () => Effect.fail(unread)
         const imports = yield* importsEndpoints.pipe(
-          Effect.provideService(ImportCommands, takingEveryPress),
           Effect.provideService(ImportStore, ImportStore.of({ ...inner, listOpen }))
         )
         const refused = yield* imports.open().pipe(as(marcus), Effect.flip)
-        expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
-      })
-    )
-  })
-
-  layer(App)("a read that finds one it cannot finish", (it) => {
-    it.effect(
-      "still opens the import, as being written, when today's write dies",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        Effect.Error<ReturnType<typeof stage>> | ImportNotFound,
-        Effect.Services<typeof importsEndpoints>
-      > {
-        const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
-        const { commandId } = confirmPress()
-        const confirmedAt = yield* DateTime.now
-        const held = ConfirmHeld.cases.CutOff.make({
-          cutOff: CutOffConfirm.make({
-            organizationId: marcus.organizationId,
-            importId: view.id,
-            confirm: commandId,
-            confirmedById: marcus.id,
-            confirmedByName: marcus.name,
-            confirmedOperator: O.none(),
-            confirmedAt,
-            fileName: "five.csv",
-            revision: view.revision
-          }),
-          staged: StagedConfirmPlan.make({
-            commandId,
-            seen: 0,
-            shown: "",
-            planAt: 0,
-            digest: "",
-            plan: ConfirmPlan.make({ draft: view.id, rows: [] }),
-            replacements: []
-          })
-        })
-        const heldConfirm: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(held)
-        const inner = yield* ImportStore
-        const tried = yield* Ref.make<ReadonlyArray<string>>([])
-        const commit: ImportStoreShape["commit"] = (write) =>
-          Effect.andThen(
-            Ref.update(tried, A.append(write.confirm)),
-            Effect.die(Invariant.make({ message: "The test's store dies" }))
-          )
-        const imports = yield* importsEndpoints.pipe(
-          Effect.provideService(ImportCommands, ImportCommands.of(Struct.assign(takingEveryPress, { heldConfirm }))),
-          Effect.provideService(ImportStore, ImportStore.of({ ...inner, commit }))
-        )
-        const read = yield* imports.get({ query: { row: [] }, params: { id: view.id } }).pipe(as(marcus))
-        expect([read.status, O.isNone(read.result)]).toEqual(["Imported", true])
-        const writes = yield* Ref.get(tried)
-        expect(writes).toEqual([commandId])
+        expect(refused).toEqual(unread)
       })
     )
   })
 })
 
-// The request that pressed Take back can lose the model's answer, or its own write. A take-back the model took is
-// finished for the person, and "nothing was changed" is said only where it is true.
-// decision: 2026-12-10-a-cut-off-take-back-is-finished-and-said
+// The request that pressed Take back can lose the model's answer. A take-back the model took is finished for the person,
+// and "nothing was changed" is said only of a press that never left.
+// decision: 2026-12-25-a-press-the-app-accepted-is-finished-for-the-person
 describe("a take-back that failed on our side", () => {
-  /** The model whose answer to a press of Take back is lost, and which then says what it holds of it as `held` does. */
-  const answerLost = (held: ImportCommandsShape["heldTakenBack"]) => {
-    const lost: ImportCommandsShape["takeBack"] = () => Effect.fail(StorageUnavailable.make({ during: "Write" }))
-    return ImportCommands.of(Struct.assign(takingEveryPress, { takeBack: lost, heldTakenBack: held }))
-  }
-
   /** An import of Marcus's in force, its three items stored. */
-  const inForce = Effect.gen(function* (): Effect.fn.Return<
-    ImportView,
-    never,
-    Effect.Services<typeof importsEndpoints>
-  > {
+  const inForce = Effect.gen(function* (): Effect.fn.Return<ImportView, never, Needs> {
     const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus), Effect.orDie)
     const imports = yield* importsEndpoints
     return yield* imports
@@ -1537,26 +1486,23 @@ describe("a take-back that failed on our side", () => {
       .pipe(as(marcus), Effect.orDie)
   })
 
-  /** Marcus's press of Take back on import `id`, where the model is `commands`. */
+  /** Marcus's press of Take back on import `id`, where the model's take-back is `takeBack`. */
   const pressedOver = Effect.fnUntraced(function* ({
-    id,
-    commands
+    view,
+    takeBack
   }: {
-    readonly id: ImportId
-    readonly commands: ImportCommandsShape
-  }): Effect.fn.Return<
-    ImportView,
-    Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["takeBack"]>>,
-    Effect.Services<typeof importsEndpoints>
-  > {
-    const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, commands))
-    return yield* imports.takeBack({ params: { id }, payload: takeBackPress() }).pipe(as(marcus))
+    readonly view: ImportView
+    readonly takeBack: ImportCommandsShape["takeBack"]
+  }): Effect.fn.Return<ImportView, Effect.Error<ReturnType<Endpoints["takeBack"]>>, Needs> {
+    const imports = yield* endpointsWith({ takeBack })
+    const payload = TakeBackRequest.make(Struct.assign(takeBackPress(), { seen: view.change }))
+    return yield* imports.takeBack({ params: { id: view.id }, payload }).pipe(as(marcus))
   })
 
-  /** The status a read with no model answers, and how many items are stored: what the import really is by now. */
+  /** The status a read answers, and how many items are stored: what the import really is by now. */
   const standsAs = Effect.fnUntraced(function* (
     id: ImportId
-  ): Effect.fn.Return<readonly [string, number], never, Effect.Services<typeof importsEndpoints>> {
+  ): Effect.fn.Return<readonly [string, number], never, Needs> {
     const imports = yield* importsEndpoints
     const read = yield* imports.get({ params: { id }, query: { row: [] } }).pipe(as(marcus), Effect.orDie)
     const stored = yield* storedOfActor().pipe(as(marcus), Effect.orDie)
@@ -1564,244 +1510,215 @@ describe("a take-back that failed on our side", () => {
   })
 
   type PressFailure = Effect.Error<ReturnType<typeof pressedOver>>
-  type PressNeeds = Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
-
-  /** A press nobody can tell the outcome of fails as a read that did not go through, and Activity says nothing of it. */
-  const expectUntold = Effect.fnUntraced(function* (
-    commands: ImportCommandsShape
-  ): Effect.fn.Return<void, ImportView, PressNeeds> {
-    const { id } = yield* inForce
-    const refused = yield* pressedOver({ id, commands }).pipe(Effect.flip)
-    expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
-    const failed = yield* said("failed")
-    expect(failed).toEqual([])
-  })
-
-  /**
-   * Marcus's press on import `id`, which the model took: today's write of it lands, `meanwhile` happens, and only
-   * then is the write's answer lost. With how often today's store wrote it.
-   */
-  const answerLostAfterLanding = Effect.fnUntraced(function* ({
-    id,
-    meanwhile
-  }: {
-    readonly id: ImportId
-    readonly meanwhile: Effect.Effect<void>
-  }): Effect.fn.Return<{ readonly answered: ImportView; readonly written: number }, PressFailure, PressNeeds> {
-    const inner = yield* ImportStore
-    const writes = yield* Ref.make(0)
-    const landsUnanswered: ImportStoreShape["takeBack"] = (write) =>
-      inner
-        .takeBack(write)
-        .pipe(
-          Effect.andThen(Ref.update(writes, Num.increment)),
-          Effect.andThen(meanwhile),
-          Effect.andThen(Effect.die(Invariant.make({ message: "The test's store loses its answer" })))
-        )
-    const answered = yield* pressedOver({ id, commands: takingEveryPress }).pipe(
-      Effect.provideService(ImportStore, ImportStore.of({ ...inner, takeBack: landsUnanswered }))
-    )
-    const written = yield* Ref.get(writes)
-    return { answered, written }
-  })
-
-  layer(App, { buildPerTest: true })("the model's answer known, today's write failed", (it) => {
-    it.effect(
-      "is written once more under the same press, and reads as any take-back",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, PressNeeds> {
-        const { id } = yield* inForce
-        const inner = yield* ImportStore
-        const writes = yield* Ref.make<ReadonlyArray<TakeBackWrite>>([])
-        const diesOnce: ImportStoreShape["takeBack"] = (write) =>
-          writes.pipe(
-            Ref.getAndUpdate(A.append(write)),
-            Effect.flatMap((before) =>
-              A.isReadonlyArrayEmpty(before)
-                ? Effect.die(Invariant.make({ message: "The test's store dies" }))
-                : inner.takeBack(write)
-            )
-          )
-        const answered = yield* pressedOver({ id, commands: takingEveryPress }).pipe(
-          Effect.provideService(ImportStore, ImportStore.of({ ...inner, takeBack: diesOnce }))
-        )
-        expect(answered.status).toBe("TakenBack")
-        const stands = yield* standsAs(id)
-        expect(stands).toEqual(["TakenBack", 0])
-        // Both writes are the press's own, whose line the model keeps: neither is a take-back finished late.
-        const sent = yield* Ref.get(writes)
-        expect(A.map(sent, (write) => [write.line, write.finishedLate])).toEqual([
-          [LineKept.Enum.ByTheModel, false],
-          [LineKept.Enum.ByTheModel, false]
-        ])
-        expect(A.dedupe(A.map(sent, (write) => write.takeBack)).length).toBe(1)
-        const failed = yield* said("failed")
-        const late = yield* said("interrupted")
-        expect([failed, late]).toEqual([[], []])
-      })
-    )
-
-    it.effect(
-      "fails as a read, and says nothing in Activity, when the second write fails too",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, PressNeeds> {
-        const inner = yield* ImportStore
-        const refusing: ImportStoreShape["takeBack"] = () => Effect.fail(StorageUnavailable.make({ during: "Write" }))
-        yield* expectUntold(takingEveryPress).pipe(
-          Effect.provideService(ImportStore, ImportStore.of({ ...inner, takeBack: refusing }))
-        )
-      })
-    )
-
-    it.effect(
-      "is not written again when only the write's answer was lost",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, PressNeeds> {
-        const { id } = yield* inForce
-        const { answered, written } = yield* answerLostAfterLanding({ id, meanwhile: Effect.void })
-        expect(answered.status).toBe("TakenBack")
-        // It landed the first time, so today's store is not written again.
-        expect(written).toBe(1)
-        // The model keeps the press's line, so today's store adds none.
-        const back = yield* said("Took back an import")
-        expect(back).toEqual([])
-        const failed = yield* said("failed")
-        expect(failed).toEqual([])
-      })
-    )
-
-    it.effect(
-      "is known to have landed when another tab confirmed the import again before the write's answer was lost",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, PressNeeds> {
-        const { id } = yield* inForce
-        const other = yield* importsEndpoints
-        const confirmedAgain = other
-          .reopen({ params: { id } })
-          .pipe(
-            Effect.andThen(other.commit({ params: { id }, payload: ConfirmRequest.make(confirmPress()) })),
-            as(marcus),
-            Effect.orDie
-          )
-        const { answered, written } = yield* answerLostAfterLanding({
-          id,
-          meanwhile: Effect.asVoid(confirmedAgain)
-        })
-        // The import is answered as it stands by then, with the other tab's items, and the press is not said to fail.
-        expect(answered.status).toBe("Imported")
-        const stands = yield* standsAs(id)
-        expect(stands).toEqual(["Imported", 3])
-        expect(written).toBe(1)
-        // The model keeps the press's line, so today's store adds none.
-        const back = yield* said("Took back an import")
-        expect(back).toEqual([])
-        const failed = yield* said("failed")
-        expect(failed).toEqual([])
-      })
-    )
-
-    it.effect(
-      "leaves its line in Activity when the changed items could not be counted, so nothing was sent to the model",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, PressNeeds> {
-        const { id } = yield* inForce
-        const inner = yield* ImportStore
-        const uncounted: ImportStoreShape["takeBackCounts"] = dual(
-          2,
-          (..._asked: Parameters<ImportStoreShape["takeBackCounts"]>) =>
-            Effect.fail(StorageUnavailable.make({ during: "Read" }))
-        )
-        const refused = yield* pressedOver({ id, commands: takingEveryPress }).pipe(
-          Effect.provideService(ImportStore, ImportStore.of({ ...inner, takeBackCounts: uncounted })),
-          Effect.flip
-        )
-        expect(refused).toEqual(StorageUnavailable.make({ during: "Read" }))
-        const failed = yield* said("failed")
-        expect(failed).toEqual(["Marcus Oyelaran: Take-back failed, nothing was changed: five.csv"])
-        const stands = yield* standsAs(id)
-        expect(stands).toEqual(["Imported", 3])
-      })
-    )
-  })
+  type PressNeeds = Needs | CatalogMemoryRef
 
   layer(App, { buildPerTest: true })("the model's answer to the press lost", (it) => {
     it.effect(
-      "is sent again under the same id, and finished from the model's own answer while its view is a step behind",
+      "is sent again under the same id with the same counts, and taken then",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, PressNeeds> {
-        const { id } = yield* inForce
+        const view = yield* inForce
+        const model = yield* ImportCommands
         const sends = yield* Ref.make<ReadonlyArray<Parameters<ImportCommandsShape["takeBack"]>[0]>>([])
-        const answersTheSecond: ImportCommandsShape["takeBack"] = (sent) =>
-          sends.pipe(
-            Ref.getAndUpdate(A.append(sent)),
-            Effect.flatMap((before) =>
-              A.isReadonlyArrayEmpty(before) ? Effect.fail(StorageUnavailable.make({ during: "Write" })) : Effect.void
-            )
-          )
-        const behind = ImportCommands.of(Struct.assign(takingEveryPress, { takeBack: answersTheSecond, heldTakenBack }))
-        const answered = yield* pressedOver({ id, commands: behind })
-        expect(answered.status).toBe("TakenBack")
-        const stands = yield* standsAs(id)
-        expect(stands).toEqual(["TakenBack", 0])
-        // Two sends, the second the first over again: another id or other counts would be another press to the model.
-        const all = yield* Ref.get(sends)
-        expect(A.drop(all, 1)).toEqual(A.take(all, 1))
-        const failed = yield* said("failed")
-        const late = yield* said("interrupted")
-        expect([failed, late]).toEqual([[], []])
-      })
-    )
-
-    it.effect("fails as a read, and says nothing in Activity, while the model's view does not show it taken back", () =>
-      expectUntold(answerLost(heldTakenBack))
-    )
-
-    it.effect(
-      "is finished late, with one line in Activity, when the model holds the take-back walked",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, PressNeeds> {
-        const { id } = yield* inForce
         const answered = yield* pressedOver({
-          id,
-          commands: answerLost(() => Effect.succeed(TakeBackHeld.Enum.Walked))
+          view,
+          takeBack: (sent) =>
+            sends.pipe(
+              Ref.getAndUpdate(A.append(sent)),
+              Effect.flatMap((before) =>
+                A.isReadonlyArrayEmpty(before) ? Effect.fail(unanswered) : model.takeBack(sent)
+              )
+            )
         })
         expect(answered.status).toBe("TakenBack")
-        const stands = yield* standsAs(id)
+        const stands = yield* standsAs(view.id)
         expect(stands).toEqual(["TakenBack", 0])
-        const late = yield* said("interrupted")
-        expect(late).toEqual(["Marcus Oyelaran: Finished a take-back that was interrupted: five.csv: removed 3 items"])
+        // Another id or other counts would be another press to the model.
+        const all = yield* Ref.get(sends)
+        expect(all.length).toBe(2)
+        expect(A.drop(all, 1)).toEqual(A.take(all, 1))
         const failed = yield* said("failed")
         expect(failed).toEqual([])
       })
     )
 
     it.effect(
-      "fails as nothing saved, with its line in Activity, when the model has no record of the import",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, PressNeeds> {
-        const { id } = yield* inForce
-        const refused = yield* pressedOver({ id, commands: answerLost(noRecord) }).pipe(Effect.flip)
-        expect(refused).toEqual(StorageUnavailable.make({ during: "Write" }))
+      "is answered as taken back, with one line in Activity, when it landed and no answer came",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, PressNeeds> {
+        const view = yield* inForce
+        const model = yield* ImportCommands
+        const answered = yield* pressedOver({
+          view,
+          takeBack: (sent) => Effect.andThen(model.takeBack(sent), Effect.fail(unanswered))
+        })
+        expect(answered.status).toBe("TakenBack")
+        const stands = yield* standsAs(view.id)
+        expect(stands).toEqual(["TakenBack", 0])
+        const back = yield* said("Took back an import")
         const failed = yield* said("failed")
-        expect(failed).toEqual(["Marcus Oyelaran: Take-back failed, nothing was changed: five.csv"])
-        const stands = yield* standsAs(id)
-        expect(stands).toEqual(["Imported", 3])
+        expect([back.length, failed.length]).toEqual([1, 0])
       })
     )
 
-    it.effect("fails as a read, and says nothing in Activity, when the model cannot be asked", () =>
-      expectUntold(answerLost(() => Effect.fail(StorageUnavailable.make({ during: "Read" }))))
+    it.effect(
+      "is answered as the import stands when another tab confirmed it again meanwhile",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, PressNeeds> {
+        const view = yield* inForce
+        const params = { id: view.id }
+        const model = yield* ImportCommands
+        const other = yield* importsEndpoints
+        const confirmedAgain = other
+          .reopen({ params })
+          .pipe(
+            Effect.andThen(other.commit({ params, payload: ConfirmRequest.make(confirmPress()) })),
+            as(marcus),
+            Effect.orDie
+          )
+        const first = yield* Ref.make(true)
+        const answered = yield* pressedOver({
+          view,
+          takeBack: (sent) =>
+            first.pipe(
+              Ref.getAndSet(false),
+              Effect.flatMap((landing) =>
+                landing
+                  ? model.takeBack(sent).pipe(Effect.andThen(confirmedAgain), Effect.andThen(Effect.fail(unanswered)))
+                  : Effect.fail(unanswered)
+              )
+            )
+        })
+        expect(answered.status).toBe("Imported")
+        const stands = yield* standsAs(view.id)
+        expect(stands).toEqual(["Imported", 3])
+        const back = yield* said("Took back an import")
+        const failed = yield* said("failed")
+        expect([back.length, failed.length]).toEqual([1, 0])
+      })
     )
 
-    it.effect("fails as a read, and says nothing in Activity, while the model still walks its items", () =>
-      expectUntold(answerLost(() => Effect.succeed(TakeBackHeld.Enum.Walking)))
+    it.effect.each([
+      { what: "its answer was lost", takeBack: () => Effect.fail(unanswered), type: "StorageUnavailable" },
+      { what: "it died", takeBack: () => Effect.die(new TypeError("item SHH-9574")), type: "TypeError" }
+    ])(
+      "fails as a read, says nothing in Activity and logs the type alone, when nothing shows it was taken and $what",
+      Effect.fnUntraced(function* ({ takeBack, type }): Effect.fn.Return<void, ImportView, PressNeeds> {
+        const view = yield* inForce
+        const { answer, lines } = yield* logging(pressedOver({ view, takeBack }).pipe(Effect.flip))
+        expect(answer).toEqual(unread)
+        expect(lines).toEqual([
+          noted({ view, line: "A press was sent and lost its answer: nothing shows whether it was taken", type })
+        ])
+        const failed = yield* said("failed")
+        expect(failed).toEqual([])
+      })
+    )
+  })
+
+  layer(App, { buildPerTest: true })("the count of changed items", (it) => {
+    it.effect(
+      "leaves the press's line in Activity when it could not be read, so nothing was sent",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, PressNeeds> {
+        const view = yield* inForce
+        const previews = yield* TakeBackPreviewStore
+        const preview: TakeBackPreviewStoreShape["preview"] = dual(
+          2,
+          (..._asked: Parameters<TakeBackPreviewStoreShape["preview"]>) => Effect.fail(unread)
+        )
+        const sends = yield* Ref.make(0)
+        const refused = yield* pressedOver({ view, takeBack: () => Ref.update(sends, Num.increment) }).pipe(
+          Effect.provideService(TakeBackPreviewStore, TakeBackPreviewStore.of(Struct.assign(previews, { preview }))),
+          Effect.flip
+        )
+        expect(refused).toEqual(unread)
+        const sent = yield* Ref.get(sends)
+        expect(sent).toBe(0)
+        const failed = yield* said("failed")
+        expect(failed).toEqual(["Marcus Oyelaran: Take-back failed, nothing was changed: five.csv"])
+      })
     )
 
     it.effect(
-      "is answered as taken back when another reader finishes it while this request asks",
+      "leaves no failure line when the press had landed before and only the read of its second sending failed",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, PressNeeds> {
+        const view = yield* inForce
+        const press = {
+          params: { id: view.id },
+          payload: TakeBackRequest.make(Struct.assign(takeBackPress(), { seen: view.change }))
+        }
+        const imports = yield* importsEndpoints
+        yield* imports.takeBack(press).pipe(as(marcus), Effect.orDie)
+        const store = yield* ImportStore
+        const reads = yield* Ref.make(0)
+        const find: ImportStoreShape["find"] = dual(2, (...asked: Parameters<ImportStoreShape["find"]>) =>
+          reads.pipe(
+            Ref.getAndUpdate(Num.increment),
+            Effect.flatMap((before) => (before === 0 ? Effect.fail(unread) : store.find(...asked)))
+          )
+        )
+        const once = yield* importsEndpoints.pipe(
+          Effect.provideService(ImportStore, ImportStore.of(Struct.assign(store, { find })))
+        )
+        const answered = yield* once.takeBack(press).pipe(as(marcus), Effect.orDie)
+        expect([answered.status, answered.alreadyTakenBack]).toEqual(["TakenBack", false])
+        const failed = yield* said("failed")
+        expect(failed).toEqual([])
+      })
+    )
+
+    it.effect.each([
+      { what: "the model holds it and its rows are behind", answer: Effect.succeedNone },
+      { what: "the model cannot be read", answer: Effect.fail(unread) }
+    ])(
+      "leaves no failure line when only the read of its second sending failed, and $what",
+      Effect.fnUntraced(function* ({ answer }): Effect.fn.Return<void, ImportView, PressNeeds> {
+        const view = yield* inForce
+        const store = yield* ImportStore
+        const find: ImportStoreShape["find"] = dual(2, (..._asked: Parameters<ImportStoreShape["find"]>) =>
+          Effect.fail(unread)
+        )
+        const imports = yield* endpointsWith({ confirmInForce: () => answer }).pipe(
+          Effect.provideService(ImportStore, ImportStore.of(Struct.assign(store, { find })))
+        )
+        const payload = TakeBackRequest.make(Struct.assign(takeBackPress(), { seen: view.change }))
+        const { answer: refused, lines } = yield* logging(
+          imports.takeBack({ params: { id: view.id }, payload }).pipe(as(marcus), Effect.flip)
+        )
+        expect(refused).toEqual(unread)
+        const line = "A press failed before it was sent, and may have been taken before"
+        expect(lines).toEqual([noted({ view, line, type: "StorageUnavailable" })])
+        const failed = yield* said("failed")
+        expect(failed).toEqual([])
+      })
+    )
+
+    it.effect(
+      "is counted once more when an item counted as changed has left the import since",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, PressFailure, PressNeeds> {
-        const { id } = yield* inForce
-        const other = yield* importsEndpoints
-        const elsewhere = other.takeBack({ params: { id }, payload: takeBackPress() }).pipe(as(marcus), Effect.orDie)
+        const view = yield* inForce
+        const model = yield* ImportCommands
+        const first = yield* Ref.make(true)
         const answered = yield* pressedOver({
-          id,
-          commands: answerLost(() => Effect.as(elsewhere, TakeBackHeld.Enum.NotHeld))
+          view,
+          takeBack: (sent) =>
+            first.pipe(
+              Ref.getAndSet(false),
+              Effect.flatMap((refusing) =>
+                refusing ? Effect.fail(MoreKeptThanInForce.make({})) : model.takeBack(sent)
+              )
+            )
         })
         expect(answered.status).toBe("TakenBack")
-        const back = yield* said("Took back an import")
-        expect(back.length).toBe(1)
+      })
+    )
+
+    it.effect(
+      "asks for another try when the second count is refused too, and leaves no failure line",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ImportView, PressNeeds> {
+        const view = yield* inForce
+        const refused = yield* pressedOver({
+          view,
+          takeBack: () => Effect.fail(MoreKeptThanInForce.make({}))
+        }).pipe(Effect.flip)
+        expect(DraftBusy.is(refused) ? refused.detail : refused).toEqual(ReviewFailure.cases.Retry.make({}))
         const failed = yield* said("failed")
         expect(failed).toEqual([])
       })
@@ -1810,96 +1727,21 @@ describe("a take-back that failed on our side", () => {
 
   layer(App)("a read of an import in force", (it) => {
     it.effect(
-      "still opens it when the model cannot be read",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>,
-        PressNeeds
-      > {
+      "still opens it, with its result, when the model cannot be read",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Effect.Error<ReturnType<Endpoints["get"]>>, PressNeeds> {
         const { id } = yield* inForce
-        const commands = answerLost(() => Effect.fail(StorageUnavailable.make({ during: "Read" })))
-        const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, commands))
+        const imports = yield* endpointsWith({ confirmInForce: () => Effect.fail(unread) })
         const read = yield* imports.get({ params: { id }, query: { row: [] } }).pipe(as(marcus))
-        expect(read.status).toBe("Imported")
+        expect([read.status, O.isSome(read.result)]).toEqual(["Imported", true])
       })
     )
   })
 })
 
-// A stored item the confirm replaces can be edited on the Items page after the model took the press: the edit stands,
-// its row is left out and says so, and the rest of the confirm is written.
-// decision: 2026-11-30-keep-the-edit-when-an-item-changed-after-confirm
-describe("a stored item edited after the press that replaces it", () => {
-  /**
-   * An import that replaces the stored AAA-0001 and brings AAA-0002, open, Dana's edit of AAA-0001, and what a press
-   * made before that edit is staged to replace.
-   */
-  const replacing = Effect.fnUntraced(function* (): Effect.fn.Return<
-    { readonly id: ImportId; readonly edit: Effect.Effect<void>; readonly replacements: ConfirmTaken["replacements"] },
-    Cause.NoSuchElementError,
-    Effect.Services<typeof importsEndpoints> | CatalogMemoryRef | Effect.Services<ReturnType<typeof editsOverTwin>>
-  > {
-    const imports = yield* importsEndpoints
-    const crate = {
-      sku: "AAA-0001",
-      name: "Oak Crate",
-      description: "Oak crate for general use.",
-      category: "packaging",
-      uom: "EA",
-      unit_cost: "12.50",
-      quantity_on_hand: "10"
-    }
-    const first = yield* stage(tableOf({ fileName: "first.csv", lines: [crate] })).pipe(as(marcus), Effect.orDie)
-    yield* imports
-      .commit({ params: { id: first.id }, payload: ConfirmRequest.make(confirmPress()) })
-      .pipe(as(marcus), Effect.orDie)
-    const second = yield* stage(
-      tableOf({
-        fileName: "second.csv",
-        lines: [
-          { ...crate, name: "Oak Crate XL" },
-          { ...crate, sku: "AAA-0002", name: "Pine Crate" }
-        ]
-      })
-    ).pipe(as(marcus), Effect.orDie)
-    const memory = yield* CatalogMemoryRef
-    yield* landed({
-      memory,
-      id: second.id,
-      row: "row-2",
-      decision: RowDecision.fromFlags({ stored: "Replace" })
-    })
-    const stored = yield* storedOfActor().pipe(as(marcus), Effect.orDie)
-    const held = yield* Effect.fromOption(A.findFirst(stored, (item) => item.sku === "AAA-0001"))
-    const items = yield* editsOverTwin({ who: dana, stored })
-    const edit = items
-      .save(ItemEdit.make(Struct.assign(held, { name: "Oak Crate, repainted" })))
-      .pipe(Effect.orDie, Effect.asVoid)
-    const replacements = [
-      ConfirmReplacement.make({ row: RowId.make("row-2"), itemId: held.id, revision: held.revision })
-    ]
-    return { id: second.id, edit, replacements }
-  })
-
-  /** The edit stands in the item, the row says why it was left out, and the new item is in. */
-  const expectEditKept = Effect.fnUntraced(function* (
-    confirmed: ImportView
-  ): Effect.fn.Return<void, Cause.NoSuchElementError | StorageUnavailable, ImportStore> {
-    const result = yield* Effect.fromOption(confirmed.result)
-    expect([result.created, result.updated, result.already, result.notImported]).toEqual([1, 0, 0, 1])
-    expect(A.map(A.filter(result.rows, RowOutcome.guards.NotImported), (row) => [row.sku, row.reason])).toEqual([
-      ["AAA-0001", OutcomeReason.cases.ChangedAfterConfirm.make({ sku: "AAA-0001" })]
-    ])
-    const stored = yield* storedOfActor().pipe(as(marcus))
-    expect(A.map(stored, (item) => [item.sku, item.name, item.revision])).toEqual([
-      ["AAA-0001", "Oak Crate, repainted", 2],
-      ["AAA-0002", "Pine Crate", 1]
-    ])
-  })
-
-  /** What the row counter holds for each outcome of the review, then for a row changed after Confirm. */
+describe("the rows a confirm counts", () => {
+  /** What the row counter holds for each outcome of the review. */
   const rowsCounted = Effect.forEach(
-    ["ready", "needs_a_decision", "cannot_import", "left_out", "already_there", "changed_after_confirm"],
+    ["ready", "needs_a_decision", "cannot_import", "left_out", "already_there"],
     (outcome) =>
       importRows.pipe(
         Meter.read({ "import.row.outcome": outcome }),
@@ -1908,84 +1750,25 @@ describe("a stored item edited after the press that replaces it", () => {
     { concurrency: 1 }
   )
 
-  /** The file's two rows are counted once each: the one written as ready, the one that kept the edit as changed. */
-  const expectRowsCounted = Effect.fnUntraced(function* (
-    before: Effect.Success<typeof rowsCounted>
-  ): Effect.fn.Return<void> {
-    const after = yield* rowsCounted
-    expect(A.zipWith(after, before, (now, then) => now - then)).toEqual([1, 0, 0, 0, 0, 1])
-  })
-
-  layer(Layer.provideMerge(instrumentedImports, App), { buildPerTest: true })("today's write", (it) => {
+  layer(App, { buildPerTest: true })("on the row counter", (it) => {
     it.effect(
-      "keeps an edit made once the model has taken the press",
+      "are the file's rows, once, when the model took the press, and none when it refused it",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        | AlreadyImported
-        | DraftBusy
-        | DraftMoved
-        | Forbidden
-        | ImportNotFound
-        | Cause.NoSuchElementError
-        | StorageUnavailable,
-        | Effect.Services<typeof importsEndpoints>
-        | CatalogMemoryRef
-        | InstrumentedImports
-        | Effect.Services<ReturnType<typeof editsOverTwin>>
+        ImportView | Effect.Error<ReturnType<typeof stage>> | Effect.Error<ReturnType<Endpoints["commit"]>>,
+        Needs
       > {
-        const { id, edit, replacements } = yield* replacing()
-        const confirm: ImportCommandsShape["confirm"] = () =>
-          Effect.as(edit, ConfirmTaken.make({ line: LineKept.Enum.ByTheModel, replacements }))
-        const model = ImportCommands.of(Struct.assign(takingEveryPress, { confirm }))
-        const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, model))
+        const { id } = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
+        const pressed = { params: { id }, payload: ConfirmRequest.make(confirmPress()) }
+        const refusing = yield* endpointsWith({ confirm: () => Effect.fail(ReviewMovedOn.make({ last: 4 })) })
         const before = yield* rowsCounted
-        const confirmed = yield* imports
-          .commit({ params: { id }, payload: ConfirmRequest.make(confirmPress()) })
-          .pipe(as(marcus))
-        yield* expectEditKept(confirmed)
-        yield* expectRowsCounted(before)
-      })
-    )
-
-    it.effect(
-      "keeps an edit that overtakes the write itself, which is compared again and then written once",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | AlreadyImported
-        | DraftBusy
-        | DraftMoved
-        | Forbidden
-        | ImportNotFound
-        | Cause.NoSuchElementError
-        | StorageUnavailable,
-        | Effect.Services<typeof importsEndpoints>
-        | CatalogMemoryRef
-        | InstrumentedImports
-        | Effect.Services<ReturnType<typeof editsOverTwin>>
-      > {
-        const { id, edit } = yield* replacing()
-        const inner = yield* ImportStore
-        const fixture = yield* InstrumentedImports
-        // One for each write, in turn: true for one the store refused because an item had changed.
-        const overtaken = yield* Ref.make(A.empty<boolean>())
-        const commit: ImportStoreShape["commit"] = Effect.fnUntraced(function* (
-          write: ConfirmWrite
-        ): Effect.fn.Return<Confirmed, StorageUnavailable> {
-          const before = yield* Ref.get(overtaken)
-          if (A.isReadonlyArrayEmpty(before)) yield* edit
-          const done = yield* inner.commit(write)
-          yield* Ref.update(overtaken, A.append(Confirmed.guards.ItemsChanged(done)))
-          return done
-        })
-        const imports = fixture.withImportStore(ImportStore.of({ ...inner, commit }))
-        const counted = yield* rowsCounted
-        const confirmed = yield* imports
-          .commit({ params: { id }, payload: ConfirmRequest.make(confirmPress()) })
-          .pipe(as(marcus))
-        yield* expectEditKept(confirmed)
-        yield* expectRowsCounted(counted)
-        const answered = yield* Ref.get(overtaken)
-        expect(answered).toEqual([true, false])
+        yield* refusing.commit(pressed).pipe(as(marcus), Effect.flip)
+        const refused = yield* rowsCounted
+        expect(refused).toEqual(before)
+        const imports = yield* importsEndpoints
+        yield* imports.commit(pressed).pipe(as(marcus))
+        const after = yield* rowsCounted
+        expect(A.zipWith(after, before, (now, then) => now - then)).toEqual([3, 0, 2, 0, 0])
       })
     )
   })

@@ -1,38 +1,28 @@
 /**
- * What the model's rows say an import created, fixed and went through, beside what the import store says of the same
- * import from its own tables: after a confirm, an edit, a second confirm, one take-back of both and a reopening. The
- * one thing not to break: the two agree at every step, a take-back of two confirms is told once with the walk's own
- * numbers, and a number or a time that is not stored yet is none.
+ * What the model's rows say an import created, fixed and went through: after a confirm, an edit, a second confirm, one
+ * take-back of both and a reopening. The one thing not to break: a take-back of two confirms is told once with the
+ * walk's own numbers, and a number or a time that is not stored yet is none.
  *
  * @packageDocumentation
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import type * as Scope from "effect/Scope"
-import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 import * as TestClock from "effect/testing/TestClock"
 
-import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
-import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
-import { TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
+import { BatchCounts, TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import { StoredEvent } from "@inventory/catalog-domain/Draft/values/StoredEvent.value"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
-import { splitPartOf } from "@inventory/catalog-domain/values/SplitPart.value"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
-import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { Api } from "../../src/api/v1/Api.contract.ts"
@@ -47,43 +37,6 @@ import { takeBackOf } from "./support/press.ts"
 
 const who = Members.marcus
 const organizationId = who.organizationId
-
-/** The items created, by row id, and what the rules fixed, of the import's last confirm. */
-type Said = {
-  readonly created: ReadonlyArray<string>
-  readonly fixed: O.Option<{ readonly rows: number; readonly cells: number }>
-}
-
-/** What the import store says of the import, from its own tables. */
-const storeSays = Effect.fn("test.storeSays")(function* (
-  id: ImportId
-): Effect.fn.Return<Said, StorageUnavailable, ImportStore> {
-  const imports = yield* ImportStore
-  const rows = yield* imports.createdRows(id, organizationId)
-  const fixed = yield* imports.fixed(id, organizationId)
-  const created = A.map(rows, ({ rowNumber, part }): string => rowId({ rowNumber, part: splitPartOf(part) }))
-  return { created: A.sort(created, Order.String), fixed: O.some(Struct.pick(fixed, ["rows", "cells"])) }
-})
-
-/** What the model's rows say of it: the items still stored that it created, and the last confirm's fixed values. */
-const modelSays = Effect.fn("test.modelSays")(function* (
-  id: ImportId
-): Effect.fn.Return<
-  Said,
-  StorageUnavailable | Cause.NoSuchElementError,
-  ImportResultStore | ImportStore | TakeBackPreviewStore
-> {
-  const asked = { importId: id, organizationId }
-  const previews = yield* TakeBackPreviewStore
-  const rows = yield* previews.created(asked)
-  const imports = yield* ImportStore
-  const history = yield* imports.history(id, organizationId)
-  const { batchId } = yield* Effect.fromOption(A.findLast(history, ImportEvent.guards.Confirmed))
-  const results = yield* ImportResultStore
-  const fixed = yield* results.fixed(Struct.assign(asked, { confirm: batchId }))
-  const created = A.map(rows, ({ rowNumber, part }): string => rowId({ rowNumber, part: splitPartOf(part) }))
-  return { created: A.sort(created, Order.String), fixed: O.map(fixed, Struct.pick(["rows", "cells"])) }
-})
 
 /** The import's history in the model's rows. */
 const told = Effect.fn("test.told")(function* (
@@ -102,82 +55,13 @@ const walked = (id: ImportId) =>
     })
   )
 
-/**
- * An event of the import store's history as the model's rows would tell it, without its time. The rows a confirm found
- * already there are left out: the two stores count them differently from the second confirm on, see `alreadyOf`.
- */
-const asTold = ImportEvent.match({
-  Confirmed: (event) => ({
-    confirm: event.batchId,
-    by: event.by,
-    counts: O.some<object>(Struct.pick(event, ["created", "updated", "notImported"]))
-  }),
-  TakenBack: (event) => ({
-    confirm: event.batchId,
-    by: event.by,
-    counts: O.some<object>(TakeBackCounts.make(Struct.pick(event, ["removed", "restored", "kept"])))
-  })
-})
+type ReadNeeds = TestApiNeeds<"imports"> | Models | ImportResultStore | Scope.Scope
 
-/** An event of the model's rows as `asTold` writes the import store's. */
-const asRead = StoredEvent.match({
-  Confirmed: ({ confirm, by, counts }) => ({
-    confirm,
-    by,
-    counts: O.map(counts, (all): object => Struct.pick(all, ["created", "updated", "notImported"]))
-  }),
-  TakenBack: ({ confirm, by, counts }) => ({ confirm, by, counts: O.map(counts, (all): object => all) })
-})
-
-/**
- * The rows each confirm found already there, by the import store and by the model's rows. A second confirm meets the
- * rows the first one created: the model counts them, the import store counts them nowhere.
- */
-const alreadyOf = Effect.fn("test.alreadyOf")(function* (
-  id: ImportId
-): Effect.fn.Return<
-  { readonly store: ReadonlyArray<number>; readonly model: ReadonlyArray<O.Option<number>> },
-  StorageUnavailable,
-  ImportStore | ImportResultStore
-> {
-  const imports = yield* ImportStore
-  const history = yield* imports.history(id, organizationId)
-  const events = yield* told(id)
-  return {
-    store: A.map(A.filter(history, ImportEvent.guards.Confirmed), ({ already }) => already),
-    model: A.map(A.filter(events, StoredEvent.guards.Confirmed), ({ counts }) =>
-      O.map(counts, ({ already }) => already)
-    )
-  }
-})
-
-/** Reads the import both ways, expects them alike, and answers what they say. */
-const bothSay = Effect.fn("test.bothSay")(function* (
-  id: ImportId
-): Effect.fn.Return<
-  Said,
-  StorageUnavailable | Cause.NoSuchElementError,
-  ImportStore | ImportResultStore | TakeBackPreviewStore
-> {
-  const stored = yield* storeSays(id)
-  const read = yield* modelSays(id)
-  expect(read).toEqual(stored)
-  const imports = yield* ImportStore
-  const history = yield* imports.history(id, organizationId)
-  const events = yield* told(id)
-  expect(A.map(events, asRead)).toEqual(A.map(history, asTold))
-  return read
-})
-
-const ModelReads = Layer.mergeAll(ImportResultStoreD1, TakeBackPreviewStoreD1)
-
-type ReadNeeds = TestApiNeeds<"imports"> | Models | ImportStore | ImportResultStore | TakeBackPreviewStore | Scope.Scope
-
-layer(ModelReads.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 seconds" })(
-  "what an import created and fixed, from the model's rows and from the import store",
+layer(ImportResultStoreD1.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 seconds" })(
+  "what an import created, fixed and went through, from the model's rows",
   (it) => {
     it.effect(
-      "the two agree after a confirm, an edit, a second confirm, one take-back of both and a reopening",
+      "names the rows created and counts each event, over two confirms, one take-back of both and a reopening",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         | ConfirmFailure
@@ -199,23 +83,24 @@ layer(ModelReads.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 seconds" })(
         })
         const params = { id }
         const read = client.imports.get({ query: { row: [] }, params }).pipe(as(who.id))
-        const once = yield* bothSay(id)
-        expect(once).toEqual({ created: ["row-3", "row-4"], fixed: O.some({ rows: 1, cells: 1 }) })
-        const first = yield* read
-        expect([first.createdIds, first.createdRows]).toEqual([once.created, [3, 4]])
+        const created = ["row-3", "row-4"]
+        const once = yield* read
+        expect([once.createdIds, once.createdRows]).toEqual([created, [3, 4]])
+        const { fixed } = yield* Effect.fromOption(once.result)
+        expect([fixed.rows, fixed.cells]).toEqual([1, 1])
 
         yield* renamed({ sku: "BLT-0003", name: "Oak Peg, edited" })
-        const edited = yield* bothSay(id)
-        expect(edited).toEqual(once)
-
         yield* client.imports.reopen({ params }).pipe(as(who.id))
         const open = yield* read
-        expect(open.createdIds).toEqual(once.created)
+        expect(open.createdIds).toEqual(created)
         yield* confirmed({ client, who, id, replace: ["row-2"], opening: 1 })
-        const twice = yield* bothSay(id)
-        expect(twice.created).toEqual(once.created)
-        const already = yield* alreadyOf(id)
-        expect(already).toEqual({ store: [0, 0], model: [O.some(0), O.some(2)] })
+        const twice = yield* told(id)
+        // The second confirm meets the two rows the first one created: they are already there.
+        const counted = A.map(A.filter(twice, StoredEvent.guards.Confirmed), ({ counts }) => counts)
+        expect(counted).toEqual([
+          O.some(BatchCounts.make({ created: 2, updated: 0, already: 0, notImported: 1 })),
+          O.some(BatchCounts.make({ created: 0, updated: 1, already: 2, notImported: 0 }))
+        ])
 
         const shown = yield* read
         yield* client.imports.takeBack({ params, payload: takeBackOf(shown) }).pipe(as(who.id))
@@ -229,35 +114,12 @@ layer(ModelReads.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 seconds" })(
         expect(A.every(backs, ({ finishedAt }) => O.isSome(finishedAt))).toBe(true)
         const confirms = A.filter(events, StoredEvent.guards.Confirmed)
         expect(A.map(confirms, ({ writtenAt }) => O.isSome(writtenAt))).toEqual([true, true])
-        const after = yield* bothSay(id)
-        expect(after.created).toEqual(["row-4"])
+        const after = yield* read
+        expect(after.createdIds).toEqual(["row-4"])
 
         yield* client.imports.reopen({ params }).pipe(as(who.id))
         const again = yield* read
         expect(again.createdIds).toEqual(["row-4"])
-      })
-    )
-
-    it.effect(
-      "an import whose confirm the model's rows do not hold yet says the rows created and leaves its result out",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        ConfirmFailure | Cause.NoSuchElementError | StorageUnavailable | SqlError.SqlError,
-        ReadNeeds | SqlClient.SqlClient
-      > {
-        const client = yield* HttpApiTest.groups(Api, ["imports"])
-        const { id } = yield* imported({ client, who, items: { "PIN-0001": " Steel Pin" }, replace: [] })
-        const read = client.imports.get({ query: { row: [] }, params: { id } }).pipe(as(who.id))
-        const before = yield* read
-        yield* Effect.fromOption(before.result)
-        const sql = yield* SqlClient.SqlClient
-        yield* sql`DELETE FROM importBatchRow WHERE organizationId = ${organizationId} AND importId = ${id}`
-        const events = yield* told(id)
-        expect(events).toEqual([])
-        const after = yield* read
-        expect(after.createdIds).toEqual(["row-2"])
-        assertNone(after.result)
-        expect(after.history).toEqual(before.history)
       })
     )
 
@@ -288,7 +150,7 @@ layer(ModelReads.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 seconds" })(
 )
 
 const host = heldStores()
-layer(ModelReads.pipe(Layer.provideMerge(testAppOn(host.models))), { timeout: "60 seconds" })(
+layer(ImportResultStoreD1.pipe(Layer.provideMerge(testAppOn(host.models))), { timeout: "60 seconds" })(
   "a take-back whose walk has not reached the items",
   (it) => {
     it.effect(

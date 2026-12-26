@@ -54,7 +54,9 @@ The research is
 - [x] Benjamin's choice is recorded as an answered decision: a product decision, delegated to the orchestrator while
       he is away ([decision](../../decisions/2026-12-10-a-cut-off-take-back-is-finished-and-said.md)).
 - [x] A slow test cuts the take-back's request off between the model's write and D1's and reads both stores; it is
-      seen failing on the code before this goal and passing after.
+      seen failing on the code before this goal and passing after. Since the model alone answers a take-back, a test
+      that stops one for twenty minutes after its first items holds that the rest is taken back and nothing is counted
+      twice.
 - [x] The change is seen on screen on a fresh stack after a real import, and the message says what was read
       ([history](history/2026-12-10-the-mend-seen-on-screen.md)).
 - [x] Every pull request of the goal names `goals/take-back-agreement` and is merged through

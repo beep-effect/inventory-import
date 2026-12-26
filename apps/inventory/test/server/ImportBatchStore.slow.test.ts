@@ -13,8 +13,8 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
@@ -44,7 +44,7 @@ import type { ImportBatchesState } from "@inventory/catalog-domain/Draft/ImportB
 import { ImportBatchesMemory, importBatchesMemory } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import type { ImportBatchStoreShape } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
-import { batchLineId, skipKeyOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+import { skipKeyOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
 import { ImportResultStoreMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
 import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import { BatchChange } from "@inventory/catalog-domain/Draft/values/BatchChange.value"
@@ -115,8 +115,11 @@ const byChange = Order.mapInput(
 )
 const byLine = Order.mapInput(Order.String, (line: BatchLine): string => line.id)
 
+/** When a confirm's items were written, and when a take-back's walk ended. */
+type Ended = { readonly written: DateTime.Utc; readonly walked: DateTime.Utc }
+
 /** The writes of one import: staged, confirmed, written, taken back and walked, each at its own place. */
-const writesOf = (of: Imported & { readonly fileName: string; readonly after: number }) => {
+const writesEnded = (ended: Ended) => (of: Imported & { readonly fileName: string; readonly after: number }) => {
   const place = (seq: number) => InputPlace.make({ stream: `Import/${of.importId}`, seq: seq + of.after })
   const staged: Write = (store) =>
     store.staged(
@@ -147,7 +150,7 @@ const writesOf = (of: Imported & { readonly fileName: string; readonly after: nu
           place: place(3),
           importId: of.importId,
           plan: ConfirmedPlan.make({ id: of.plan }),
-          at: writtenAt,
+          at: ended.written,
           done
         })
       )
@@ -173,12 +176,15 @@ const writesOf = (of: Imported & { readonly fileName: string; readonly after: nu
           change: 2,
           by: "mem_marcus",
           byName: "Marcus Lee",
-          at: walkedAt,
+          at: ended.walked,
           walk
         })
       )
-  return { staged, confirmed, written, tookBack, walked, places: A.map([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], place) }
+  return { staged, confirmed, written, tookBack, walked }
 }
+
+/** The writes of an import whose items were written, and taken back, a minute after each press. */
+const writesOf = writesEnded({ written: writtenAt, walked: walkedAt })
 
 type Case = {
   readonly name: string
@@ -224,7 +230,52 @@ const toldOf = A.map((event: StoredEvent) =>
   })
 )
 
+/** A confirm and its take-back, each ended `seconds` after its press. */
+const endedAfter = (seconds: number): Pick<Case, "writes"> => ({
+  writes: ({ ours, plan }) => {
+    const ended = {
+      written: DateTime.add(confirmedAt, { seconds }),
+      walked: DateTime.add(takenBackAt, { seconds })
+    }
+    const w = writesEnded(ended)({ ...ours, fileName: "items_messy.csv", after: 0 })
+    const walk = TakeBackWalk.make({ removed: 155, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] })
+    return [w.staged, w.confirmed, w.written(allWritten(plan)), w.tookBack, w.walked(walk)]
+  }
+})
+
+/** The titles of the lines held, in one order. */
+const titlesOf = (held: Held) =>
+  A.sort(
+    A.map(held.lines, (line) => line.action),
+    Order.String
+  )
+
+/** When each event of a history was stored, in seconds after its press. */
+const storedAfter = A.map((event: StoredEvent) =>
+  O.map(
+    StoredEvent.match(event, { Confirmed: ({ writtenAt }) => writtenAt, TakenBack: ({ finishedAt }) => finishedAt }),
+    (stored) => event.at.pipe(DateTime.distance(stored), Duration.toSeconds)
+  )
+)
+
 const cases: ReadonlyArray<Case> = [
+  {
+    name: "a confirm and a take-back that each ended 59 seconds after the press are not said to be late",
+    ...endedAfter(59),
+    holds: ({ history, prairie: ours }) => {
+      expect(titlesOf(ours)).toEqual(["ImportedItems", "TookBackAnImport"])
+      expect(storedAfter(history)).toEqual([O.some(59), O.some(59)])
+    }
+  },
+  {
+    name: "a confirm and a take-back that each ended 61 seconds after the press are said to be late, once each",
+    ...endedAfter(61),
+    holds: ({ history, prairie: ours }) => {
+      expect(titlesOf(ours)).toEqual(["FinishedACutOffImport", "FinishedACutOffTakeBack", "ImportedItems"])
+      // The late line beside the import's own never makes a second confirm of it.
+      expect(storedAfter(history)).toEqual([O.some(61), O.some(61)])
+    }
+  },
   {
     name: "a confirm whose items are being written has no counts and no time in the history",
     writes: ({ ours }) => {
@@ -454,10 +505,12 @@ class StoredLine extends S.Opaque<StoredLine, { readonly brand: unique symbol }>
     byName: S.String,
     operator: S.OptionFromNullOr(S.String),
     press: S.String,
-    fact: S.Union([ActivityFact.cases.Imported, ActivityFact.cases.TookBack]).pipe(
-      S.fromJsonString,
-      S.OptionFromNullOr
-    ),
+    fact: S.Union([
+      ActivityFact.cases.Imported,
+      ActivityFact.cases.TookBack,
+      ActivityFact.cases.FinishedImport,
+      ActivityFact.cases.FinishedTakeBack
+    ]).pipe(S.fromJsonString, S.OptionFromNullOr),
     action: S.String,
     detail: S.String,
     at: S.DateTimeUtcFromString
@@ -507,14 +560,14 @@ const storeDatabase = Layer.mergeAll(ImportBatchStoreD1, ImportResultStoreD1).pi
   Layer.provideMerge(TestDatabase)
 )
 
-/** What the D1 store holds of `imports` and the lines `lines` names, for one organization. */
+/** What the D1 store holds of `imports` and the lines of `presses`, for one organization. */
 const heldOnD1 = Effect.fn("ImportBatchStoreTest.heldOnD1")(function* (of: {
   readonly organizationId: string
   readonly imports: A.NonEmptyReadonlyArray<string>
-  readonly lines: A.NonEmptyReadonlyArray<string>
+  readonly presses: A.NonEmptyReadonlyArray<string>
 }): Effect.fn.Return<Held, SqlError.SqlError | S.SchemaError, SqlClient.SqlClient> {
   const sql = yield* SqlClient.SqlClient
-  const { organizationId, imports, lines } = of
+  const { organizationId, imports, presses } = of
   const files = yield* SqlSchema.findAll({
     Request: S.Void,
     Result: StoredFile,
@@ -546,7 +599,7 @@ const heldOnD1 = Effect.fn("ImportBatchStoreTest.heldOnD1")(function* (of: {
     execute:
       () => sql`SELECT id, organizationId, actorId AS "by", actorName AS byName, operator, pressId AS press, action,
         detail, fact, createdAt AS at
-      FROM importLineRow WHERE organizationId = ${organizationId} AND id IN ${sql.in(lines)}`
+      FROM importLineRow WHERE organizationId = ${organizationId} AND pressId IN ${sql.in(presses)}`
   })(undefined)
   const marks = yield* SqlSchema.findAll({
     Request: S.Void,
@@ -707,9 +760,6 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
           yield* write(d1)
         }
         const state = yield* Ref.get(ref)
-        const lineIds = A.flatMap([ours, theirs], (one) =>
-          A.filterMap(writesOf({ ...one, fileName: "", after: 0 }).places, Filter.fromPredicateOption(batchLineId))
-        )
         const heldBy = Effect.fnUntraced(function* ({
           organizationId,
           importId
@@ -718,7 +768,11 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
           SqlError.SqlError | S.SchemaError | StorageUnavailable,
           SqlClient.SqlClient
         > {
-          const actual = yield* heldOnD1({ organizationId, imports: [importId], lines: [importId, ...lineIds] })
+          const actual = yield* heldOnD1({
+            organizationId,
+            imports: [importId],
+            presses: [ours.plan, theirs.plan, again.plan, `take-back-of-${importId}`]
+          })
           expect(actual).toEqual(heldInMemory({ state, organizationId, imports: [importId] }))
           return actual
         })
@@ -738,14 +792,6 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
           const latestOnD1 = yield* d1Results.latest(asked)
           const latestInMemory = yield* twinResults.latest(asked)
           expect(latestOnD1).toEqual(latestInMemory)
-          // The fixed counts are asked of one confirm: the latest once written has them, and no other has any.
-          const inForce = StoredResult.guards.NotConfirmed(latestOnD1) ? "none" : latestOnD1.confirm
-          const fixedOnD1 = yield* d1Results.fixed({ ...asked, confirm: inForce })
-          const fixedInMemory = yield* twinResults.fixed({ ...asked, confirm: inForce })
-          expect(fixedOnD1).toEqual(fixedInMemory)
-          expect(fixedOnD1).toEqual(StoredResult.guards.Written(latestOnD1) ? O.some(latestOnD1.fixed) : O.none())
-          const ofAnother = yield* d1Results.fixed({ ...asked, confirm: "another" })
-          expect(ofAnother).toEqual(O.none())
           const pageOnD1 = yield* d1Results.outcomes(page)
           const pageInMemory = yield* twinResults.outcomes(page)
           expect(pageOnD1).toEqual(pageInMemory)

@@ -14,7 +14,6 @@ answer: "Remove them too"
 decides: goals/alchemy-domain-uptake#4
 governs:
   - apps/inventory/src/server/Models.service.ts#ImportCommandsOverCatalog
-  - apps/inventory/test/server/FailedWrites.slow.test.ts
   - packages/catalog/domain/src/Import/Imports.handler.ts#importsEndpoints
 superseded_by:
   - "decisions/2026-12-25-imports-the-model-has-no-record-of-are-retired"
