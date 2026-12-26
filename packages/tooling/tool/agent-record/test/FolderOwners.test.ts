@@ -13,9 +13,9 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Order from "effect/Order"
 import type * as Path from "effect/Path"
-import * as PlatformError from "effect/PlatformError"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
+import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { ClientName, ClientOwner, MineOwner, Owner, OwnerList } from "@beep/agent-record-model/Owner"
@@ -250,9 +250,8 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("a repository that
       const { where, code, clone } = yield* workshop()
       const folder = yield* clone({ folder: "one", remote: "other" })
       const asked = askedInTurn({ asked: [folder], machine: { list: where.list, home: code } })
-      const missing = ChildProcessSpawner.make(() =>
-        Effect.fail(PlatformError.systemError({ _tag: "NotFound", module: "ChildProcess", method: "spawn" }))
-      )
+      const { spawn } = yield* ChildProcessSpawner.ChildProcessSpawner
+      const missing = ChildProcessSpawner.make(() => spawn(ChildProcess.make("no-such-git", [])))
       const stopped = yield* asked.pipe(
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, missing),
         Effect.as(""),
