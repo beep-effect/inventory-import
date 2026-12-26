@@ -1,5 +1,5 @@
 /**
- * The last sweep sent to the role's holder, in `<git common dir>/beep/swept.json` beside the tell's record, so
+ * The last sweep sent to the role's holder, one file in the git common dir beside the record `ToldRecord` keeps, so
  * `sweep --deliver` can stay silent while nothing in the sweep changed.
  *
  * **Details**
@@ -40,7 +40,7 @@ export interface SweptRecordShape {
  */
 export class SweptRecord extends Context.Service<SweptRecord, SweptRecordShape>()($I.id("SweptRecord")) {
   /**
-   * The clone's record: `beep/swept.json` in the git common dir of the checkout the repository is in.
+   * The clone's record: one JSON file in the git common dir of the checkout the repository is in.
    *
    * @category layers
    */
