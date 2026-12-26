@@ -55,6 +55,8 @@ import { ThreadPart } from "./Threads.rules.ts"
  * sub-agent's beside its parent's, as `agent-<id>.jsonl`, and only its lines name the parent.
  */
 interface SessionFile {
+  /** The folder of projects that it was found under. */
+  readonly projects: string
   readonly file: string
   readonly session: string
   readonly isMain: boolean
@@ -87,6 +89,32 @@ const shownOf = ({ got }: { readonly got: O.Option<{ readonly shown: Shown }> })
 /** How large a file is, or nothing where the machine does not say. */
 const sizeOf = ({ info }: { readonly info: O.Option<FileSystem.File.Info> }): ByteSize.ByteSize =>
   O.match(info, { onNone: () => ByteSize.zero, onSome: ({ size }) => size })
+
+/** The transcript as the machine described it before it was read, or nothing where it did not. */
+const transcriptSeen = ({
+  projects,
+  file,
+  info
+}: SessionFile & { readonly info: O.Option<FileSystem.File.Info> }): ReadonlyArray<TranscriptSeen> =>
+  O.toArray(
+    info.pipe(
+      O.map(({ size, mtime }) => ({
+        projects,
+        file,
+        size: Number(ByteSize.toBigInt(size)),
+        changedAt: O.match(mtime, { onNone: () => 0, onSome: (at) => at.getTime() })
+      }))
+    )
+  )
+
+/** The folder that a session's own transcripts begin in, then all the others by how many lines ran there. */
+const foldersInOrder = (ran: { readonly began: Shown["ran"]; readonly all: Shown["ran"] }): ReadonlyArray<string> =>
+  A.dedupe(
+    A.map(
+      [...A.take(ran.began, 1), ...A.sortWith(ran.all, ({ lines }) => lines, Order.flip(Num.Order))],
+      ({ folder }) => folder
+    )
+  )
 
 /** The files of a session by what they are copies of. */
 const byCopy = <File extends SessionFile>(files: ReadonlyArray<File>): ReadonlyArray<A.NonEmptyReadonlyArray<File>> =>
@@ -392,6 +420,7 @@ const transcriptsIn = Effect.fn("ClaudeThreads.transcriptsIn")(function* (
       const isLoneChild = A.isReadonlyArrayEmpty(inner) && Str.startsWith("agent-")(first)
       const isMain = A.isReadonlyArrayEmpty(inner) && !isLoneChild
       return {
+        projects,
         file: path.join(projects, entry),
         session: Str.replace(/\.jsonl$/, "")(first),
         isMain,
@@ -441,12 +470,40 @@ export interface PlaceRead {
 }
 
 /**
+ * A transcript of a session as it was before it was read
+ *
+ * @category models
+ */
+export interface TranscriptSeen {
+  /** The folder of projects that it was found under. */
+  readonly projects: string
+  readonly file: string
+  readonly size: number
+  /** When it last changed, in milliseconds. */
+  readonly changedAt: number
+}
+
+/**
+ * Where a session stands on this machine and which folders it ran in
+ *
+ * @category models
+ */
+export interface SessionSeen {
+  readonly session: string
+  readonly transcripts: ReadonlyArray<TranscriptSeen>
+  /** The folder it began in, then the others by how many lines ran there, each with the remotes of its repository. */
+  readonly ran: ReadonlyArray<{ readonly folder: string; readonly remotes: ReadonlyArray<string> }>
+}
+
+/**
  * The sessions of Claude Code as parts of threads, and how much of them could not be read
  *
  * @category models
  */
 export interface ReadParts {
   readonly parts: ReadonlyArray<ThreadPart>
+  /** What stands on this machine of each part, in the same order. */
+  readonly sessions: ReadonlyArray<SessionSeen>
   readonly places: ReadonlyArray<PlaceRead>
   /** The sessions whose own transcript was read, and not a sub-agent's alone. */
   readonly transcripts: HashSet.HashSet<string>
@@ -627,7 +684,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     }
   })
 
-  const ownersOf = yield* makeFolderOwners({ list, home })
+  const { ownersOf, remotesOf } = yield* makeFolderOwners({ list, home })
   const asked = yield* Effect.forEach(
     HashSet.fromIterable(
       A.flatMap(sessions, ({ all }) => [...A.map(all.ran, ({ folder }) => folder), ...all.opened, ...all.named])
@@ -691,8 +748,23 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     })
   )
 
+  const seen = yield* Effect.forEach(
+    sessions,
+    ({ session, own, mains, all }) =>
+      Effect.map(
+        Effect.forEach(
+          foldersInOrder({ began: Shown.sum(A.map(mains, shownOf)).ran, all: all.ran }),
+          (folder) => Effect.map(remotesOf(folder), (remotes) => ({ folder, remotes })),
+          { concurrency: 1 }
+        ),
+        (ran): SessionSeen => ({ session, transcripts: A.flatMap(own, transcriptSeen), ran })
+      ),
+    { concurrency: 16 }
+  )
+
   return {
     parts,
+    sessions: seen,
     starters,
     matches,
     places: A.map(listings, ({ folder, listed }) => ({

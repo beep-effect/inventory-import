@@ -1226,6 +1226,48 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
   )
 
   it.effect(
+    "says where a session's transcripts stand and which repositories it ran in, its first folder first",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const path = yield* Path.Path
+      const { root, projects, plant, clone, git } = yield* makePlaces()
+      const at = (folder: string) => path.join(root, folder)
+      yield* clone({ folder: "app", remote: "git@git.example:fork/app.git" })
+      yield* git("-C", "app", "remote", "add", "a-second", "git@git.example:x/second.git")
+      yield* clone({ folder: "lib", remote: "git@git.example:x/lib.git" })
+      yield* plant({
+        file: "-a/one.jsonl",
+        records: [
+          { type: "user", cwd: at("app") },
+          { type: "user", cwd: at("lib") },
+          { type: "user", cwd: at("lib") }
+        ]
+      })
+      yield* plant({ file: "-a/one/subagents/agent-1.jsonl", records: [{ type: "user", cwd: at("lib") }] })
+      const { sessions } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
+      deepStrictEqual(
+        A.map(sessions, ({ session, transcripts, ran }) => ({
+          session,
+          files: A.sort(
+            A.map(transcripts, ({ projects: place, file }) => path.relative(place, file)),
+            Str.Order
+          ),
+          ran
+        })),
+        [
+          {
+            session: "one",
+            files: ["-a/one.jsonl", "-a/one/subagents/agent-1.jsonl"],
+            ran: [
+              { folder: at("app"), remotes: ["git@git.example:fork/app.git", "git@git.example:x/second.git"] },
+              { folder: at("lib"), remotes: ["git@git.example:x/lib.git"] }
+            ]
+          }
+        ]
+      )
+    })
+  )
+
+  it.effect(
     "reads the remotes of a worktree whose entry is gone from the repository that keeps it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem

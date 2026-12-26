@@ -24,6 +24,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
@@ -46,8 +47,8 @@ interface Around {
   readonly unread: ReadonlyArray<string>
 }
 
-/** The addresses of a repository's remotes, or none when git could not read it. */
-const remotesOf = ({ folder, settings }: Repository) =>
+/** The addresses of a repository's remotes, those of `origin` first, or none when git could not read it. */
+const readRemotes = ({ folder, settings }: Repository) =>
   runOutcomeReader({
     program: "git",
     cwd: folder,
@@ -58,7 +59,11 @@ const remotesOf = ({ folder, settings }: Repository) =>
     Effect.map((lines) =>
       A.dedupe(
         A.filterMap(
-          Str.split(lines, "\n"),
+          A.flatten(
+            A.partition(Str.split(lines, "\n"), (line) =>
+              /^origin\s/.test(line) ? Result.succeed(line) : Result.fail(line)
+            )
+          ),
           Filter.fromPredicateOption((line) => O.fromNullishOr(/^\S+\s+(.+?) \((?:fetch|push)\)/.exec(line)?.[1]))
         )
       )
@@ -213,6 +218,20 @@ export const withRealFolders = Effect.fn("withRealFolders")(function* (
 })
 
 /**
+ * What can be told of a folder that a thread ran in or opened a file of
+ *
+ * @category models
+ */
+export interface FolderReader {
+  /** Whose the folder is. */
+  readonly ownersOf: (at: string) => Effect.Effect<FolderOwners, never, ChildProcessSpawner.ChildProcessSpawner>
+  /** The addresses of the remotes of the repository it stands in, those of `origin` first. */
+  readonly remotesOf: (
+    at: string
+  ) => Effect.Effect<ReadonlyArray<string>, never, ChildProcessSpawner.ChildProcessSpawner>
+}
+
+/**
  * Make the finder of a path's owners for one list.
  *
  * **Details**
@@ -229,11 +248,7 @@ export const withRealFolders = Effect.fn("withRealFolders")(function* (
 export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: {
   readonly list: OwnerList
   readonly home: string
-}): Effect.fn.Return<
-  (at: string) => Effect.Effect<FolderOwners, never, ChildProcessSpawner.ChildProcessSpawner>,
-  never,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
-> {
+}): Effect.fn.Return<FolderReader, never, FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const folderOf = OwnerList.folderOf(input.list)
@@ -294,7 +309,7 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
   const remotes = yield* Cache.make({
     capacity: Number.POSITIVE_INFINITY,
     lookup: (settings: string) =>
-      remotesOf({ settings, folder: path.basename(settings) === ".git" ? path.dirname(settings) : settings })
+      readRemotes({ settings, folder: path.basename(settings) === ".git" ? path.dirname(settings) : settings })
   })
 
   interface Asked {
@@ -448,5 +463,21 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
           )
         )
 
-  return (at) => ofPlace({ at, met: HashSet.empty() })
+  /** The addresses of the remotes that a path's repository has, a linked worktree's from the one that keeps it. */
+  const remotesOf: FolderReader["remotesOf"] = Effect.fnUntraced(function* (at): Effect.fn.Return<
+    ReadonlyArray<string>,
+    never,
+    ChildProcessSpawner.ChildProcessSpawner
+  > {
+    if (!path.isAbsolute(at)) return []
+    const { real } = yield* leadsOf(at)
+    const { repository } = yield* around(real)
+    if (O.isNone(repository)) return []
+    const keeper = yield* keeperOf(repository.value)
+    const holder = yield* holderOf({ repository: repository.value, keeper })
+    const told = yield* Cache.get(remotes, holder.settings)
+    return O.getOrElse(told, () => A.empty<string>())
+  })
+
+  return { ownersOf: (at) => ofPlace({ at, met: HashSet.empty() }), remotesOf }
 })
