@@ -490,6 +490,7 @@ export const importsEndpoints = Effect.gen(function* () {
   // the model holds no confirm of, so its Take back button stays, and in two cases where its last event is a take-back:
   // its walk is not recorded by the model yet, though the take-back is done for the person and its items kept are named
   // at once; or it was finished late, which can keep an item changed since that the model's walk had already removed.
+  // An import never confirmed asks the model nothing.
   const takeBackShown = Effect.fn("imports.takeBackShown")(function* ({
     actor,
     draft,
@@ -499,7 +500,9 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly draft: Draft
     readonly history: ReadonlyArray<ImportEvent>
   }): Effect.fn.Return<TakeBackState, StorageUnavailable> {
-    const read = O.isSome(previews) ? yield* previews.value.preview(draft.id, actor.organizationId) : O.none()
+    const confirmed = A.some(history, ImportEvent.guards.Confirmed)
+    const read =
+      confirmed && O.isSome(previews) ? yield* previews.value.preview(draft.id, actor.organizationId) : O.none()
     const tookBack = O.filter(A.last(history), ImportEvent.guards.TakenBack)
     const behind = ({ confirms }: TakeBackPreviewRead): boolean =>
       O.exists(tookBack, ({ finishedLate }) => finishedLate || A.isReadonlyArrayNonEmpty(confirms))

@@ -20,7 +20,8 @@
  */
 
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
@@ -39,6 +40,16 @@ import { ImportNotFound, NotPermitted } from "./Import.rejection.ts"
 import { requireReader } from "./ImportReader.rules.ts"
 import { TakeBackPreviewStore } from "./TakeBackPreviewStore.port.ts"
 import { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
+
+/** What the store read of an import: with no confirm of it read, the preview of nothing. */
+class Answered extends S.Opaque<Answered, { readonly brand: unique symbol }>()(
+  S.Struct({
+    preview: TakeBackPreviewRead.pipe(
+      S.annotateKey({ description: "What a take-back would do now; nothing where the model holds no confirm" }),
+      S.withConstructorDefault(Effect.sync(TakeBackPreviewRead.nothing))
+    )
+  }).pipe($I.annotate("Answered", { description: "What the store read of an import's take-back" }))
+) {}
 
 /**
  * What taking an import back would do now: the items it removes and puts back, the changed items it keeps, named and counted, and the items earlier take-backs kept
@@ -90,7 +101,8 @@ export const TakeBackPreviewLive = TakeBackPreview.toLayer(
     }): Effect.fn.Return<TakeBackPreviewRead, ImportNotFound | StorageUnavailable, CurrentActor> {
       const actor = yield* requireReader({ state: yield* imports.get(Import.ref(importId)), sessions })
       const read = yield* store.preview(importId, OrganizationId.make(actor.organizationId))
-      return O.getOrElse(read, TakeBackPreviewRead.nothing)
+      const { preview } = Answered.make(R.getSomes({ preview: read }))
+      return TakeBackPreviewRead.make(preview)
     })
   })
 )

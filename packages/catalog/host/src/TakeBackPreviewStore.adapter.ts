@@ -103,7 +103,12 @@ export const TakeBackPreviewStoreD1: Layer.Layer<TakeBackPreviewStore, never, D1
       Result: S.Array(ReplacedInReach),
       build: ({ request: { organizationId, importId }, db }) =>
         db
-          .select({ ...reachedColumns, confirm: itemRowCopy.confirm, replacedBy: itemRowCopy.replacedBy })
+          .select({
+            ...reachedColumns,
+            confirm: itemRowCopy.confirm,
+            was: sql`${itemRowCopy.version}`.as("was"),
+            replacedBy: itemRowCopy.replacedBy
+          })
           .from(itemRowCopy)
           .innerJoin(
             itemRow,
@@ -116,6 +121,8 @@ export const TakeBackPreviewStoreD1: Layer.Layer<TakeBackPreviewStore, never, D1
               eq(itemRowCopy.restored, 0)
             )
           )
+          // The order the copies were written in: SQLite's rowid, which no column declares.
+          .orderBy(sql`${itemRowCopy}.rowid`)
     })
 
     const preview: TakeBackPreviewStoreShape["preview"] = dual(

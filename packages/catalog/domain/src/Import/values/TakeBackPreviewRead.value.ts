@@ -32,9 +32,8 @@ import type { TakeBackCounts } from "./TakeBackCounts.value.ts"
  * **Gotchas**
  *
  * The two counts are counted apart, an item a confirm created and one it replaced each once; `changedCount` counts the
- * items named in either list once. They differ only for one item that confirms of the same import both created and
- * replaced; the review counts a row an earlier confirm created as already there, so a test that sees them differ has
- * found such an item.
+ * items named in either list once. Their sum differs from it only for an item that confirms of the same import both
+ * created and replaced, or replaced twice, and that someone changed since.
  *
  * @see {@link TakeBackPreviewRead.Encoded} for fields such as `confirms` and `removable`
  * @category models

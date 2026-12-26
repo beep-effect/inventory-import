@@ -93,7 +93,11 @@ export declare namespace CreatedInReach {
  * @category models
  */
 export class ReplacedInReach extends S.Opaque<ReplacedInReach, { readonly brand: unique symbol }>()(
-  S.Struct({ ...reachedFields, replacedBy: ReplacedCopy.fields.replacedBy }).pipe(
+  S.Struct({
+    ...reachedFields,
+    was: ReplacedCopy.fields.version,
+    replacedBy: ReplacedCopy.fields.replacedBy
+  }).pipe(
     $I.annotate("ReplacedInReach", {
       description: "A stored item one of the import's confirms replaced and no take-back has put back"
     })
@@ -110,6 +114,7 @@ export declare namespace ReplacedInReach {
     readonly item: ItemInstance.Encoded
     readonly confirm: string
     readonly version: string
+    readonly was: string
     readonly replacedBy: string
   }
 }
@@ -129,7 +134,10 @@ export class TakeBackReach extends S.Opaque<TakeBackReach, { readonly brand: uni
       S.annotateKey({ description: "The items those confirms created that are still stored" })
     ),
     replaced: S.Array(ReplacedInReach).pipe(
-      S.annotateKey({ description: "The stored items those confirms replaced that no take-back has put back" })
+      S.annotateKey({
+        description:
+          "The stored items those confirms replaced that no take-back has put back, one for each replace, in the order the replaces were written"
+      })
     )
   }).pipe($I.annotate("TakeBackReach", { description: "What a take-back of one import reaches, read at one moment" }))
 ) {}

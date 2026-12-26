@@ -3,7 +3,8 @@
  * share (`CatalogMemoryRef`, the import store's tables in memory) through the very reads `ImportStoreMemory` answers
  * `takeBackState` and `takeBackCounts` with. That state holds no confirm still being written and no walk in progress, so
  * a test of those runs on D1 or on `takeBackPreviewOf`. The one thing not to break: on a finished confirm the twin
- * answers what the D1 adapter answers.
+ * answers what the D1 adapter answers, but for an item the same import created and then replaced, or replaced twice. The
+ * import store judges each of its rows alone and names such an item as changed, where the adapter follows the walk.
  *
  * @packageDocumentation
  */

@@ -1,7 +1,8 @@
 /**
  * What a take-back of an import would do now, decided from what the model's rows hold of it. The one thing not to
- * break: it says what the walk (`TakeBackItems`) would do, so an item can be removed only while it is on the version its
- * create gave it (`CreateVersion`), and put back only while it is on the version the replace gave it.
+ * break: it says what the walk (`TakeBackItems`) would do, in the walk's order. An item's replaces are put back latest
+ * first, each only while the item is on the version that replace gave it, and an item is removed only while what was put
+ * back leaves it on the version its create gave it (`CreateVersion`).
  *
  * @packageDocumentation
  */
@@ -13,6 +14,7 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 
 import { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedItem.value"
 import { changedItemsShown } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
@@ -23,12 +25,39 @@ import type { ConfirmStanding, CreatedInReach, ReplacedInReach, TakeBackReach } 
 
 type Reached = CreatedInReach | ReplacedInReach
 
-/** Whether the item is still on the version its create gave it: the version the walk names to remove it. */
-const asCreated = ({ confirm, row, part, version }: CreatedInReach): boolean =>
-  O.exists(CreateVersion.encodeUnknownOption({ confirm, row, part }), (made: string) => made === version)
+/** The version each item is on, by item: now, or as far as the walk has come. */
+type Versions = HashMap.HashMap<string, string>
 
-/** Whether the item is still on the version this replace gave it: the version the walk names to put it back. */
-const asReplaced = ({ replacedBy, version }: ReplacedInReach): boolean => replacedBy === version
+/** Whether an item is on the version named. */
+const isOn = (at: { readonly versions: Versions; readonly item: string; readonly version: string }): boolean =>
+  at.versions.pipe(
+    HashMap.get(at.item),
+    O.exists((reached) => reached === at.version)
+  )
+
+/** Whether an item is on the version its create gave it: the version the walk names to remove it. */
+const asCreated =
+  (versions: Versions) =>
+  ({ item, confirm, row, part }: CreatedInReach): boolean =>
+    O.exists(CreateVersion.encodeUnknownOption({ confirm, row, part }), (version: string) =>
+      isOn({ versions, item, version })
+    )
+
+/**
+ * The walk's restores: each item's copies latest first, each put back only while the item is on the version its replace
+ * made, which leaves the item on the version the copy held. Answers the copies kept and the version each item is left on.
+ */
+const putBack = (from: {
+  readonly versions: Versions
+  readonly replaced: ReadonlyArray<ReplacedInReach>
+}): { readonly versions: Versions; readonly kept: ReadonlyArray<ReplacedInReach> } => {
+  const [versions, kept] = A.mapAccum(A.reverse(from.replaced), from.versions, (reached, copy) =>
+    isOn({ versions: reached, item: copy.item, version: copy.replacedBy })
+      ? [HashMap.set(reached, copy.item, copy.was), O.none<ReplacedInReach>()]
+      : [reached, O.some(copy)]
+  )
+  return { versions, kept: A.getSomes(kept) }
+}
 
 /** The last change first, an item with no change recorded after every other, then by SKU. */
 const lastChangedFirst = Order.combine(
@@ -65,7 +94,9 @@ const rowsOf =
  * **Details**
  *
  * A confirm is in force until its take-back's walk has recorded its numbers. While any confirm in force is still having
- * its items written, the confirms are listed and nothing of them is counted. An item an earlier take-back kept is one its
+ * its items written, the confirms are listed and nothing of them is counted. An item two confirms in force both reached,
+ * created and then replaced or replaced twice, is judged as the walk leaves it: with nobody's change since, each replace is
+ * put back and the create removed. An item an earlier take-back kept is one its
  * confirm created that is off its create's version, or one it replaced that was not put back.
  *
  * **Example** (Count nothing while the confirm's items are being written)
@@ -94,11 +125,14 @@ export const takeBackPreviewOf = (reach: TakeBackReach): O.Option<TakeBackPrevie
   const ofTakenBack = rowsOf(A.filter(reach.confirms, ({ removed }) => O.isSome(removed)))
   const created = ofInForce(reach.created)
   const replaced = ofInForce(reach.replaced)
-  const changedCreated = A.filter(created, (row) => !asCreated(row))
-  const changedReplaced = A.filter(replaced, (row) => !asReplaced(row))
+  const now: Versions = HashMap.fromIterable(
+    A.map([...reach.created, ...reach.replaced], ({ item, version }) => [item, version] as const)
+  )
+  const { kept: changedReplaced, versions: afterRestores } = putBack({ versions: now, replaced })
+  const changedCreated = A.filter(created, P.not(asCreated(afterRestores)))
   const changed = itemsOnce([...changedCreated, ...changedReplaced])
   const kept = itemsOnce([
-    ...A.filter(ofTakenBack(reach.created), (row) => !asCreated(row)),
+    ...A.filter(ofTakenBack(reach.created), P.not(asCreated(now))),
     ...ofTakenBack(reach.replaced)
   ])
   return O.some(

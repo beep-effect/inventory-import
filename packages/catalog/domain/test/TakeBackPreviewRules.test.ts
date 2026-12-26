@@ -46,20 +46,26 @@ const item = (of: {
   confirm: of.confirm
 })
 
+/** The version a confirm's create leaves its item on. */
+const madeBy = (confirm: ConfirmId) => `${confirm}/2/0`
+const createdItem = ({ version, ...of }: Parameters<typeof item>[0] & { readonly version: string }) =>
+  CreatedInReach.make({ ...item(of), row: 2, part: 0, version })
 const untouched = (of: { readonly sku: string; readonly confirm: ConfirmId }) =>
-  CreatedInReach.make({ ...item({ ...of, changedAt: O.none() }), row: 2, part: 0, version: `${of.confirm}/2/0` })
+  createdItem({ ...of, changedAt: O.none(), version: madeBy(of.confirm) })
 const changedCreate = (of: { readonly sku: string; readonly at: DateTime.Utc }) =>
-  CreatedInReach.make({
-    ...item({ sku: of.sku, confirm: first, changedAt: O.some(of.at) }),
-    row: 2,
-    part: 0,
-    version: "an-edit"
-  })
-const replacedItem = (of: { readonly sku: string; readonly version: string; readonly confirm: ConfirmId }) =>
+  createdItem({ sku: of.sku, confirm: first, changedAt: O.some(of.at), version: "an-edit" })
+const replacedItem = (of: {
+  readonly sku: string
+  readonly version: string
+  readonly confirm: ConfirmId
+  readonly was?: string
+  readonly replacedBy?: string
+}) =>
   ReplacedInReach.make({
-    ...item({ sku: of.sku, confirm: of.confirm, changedAt: O.some(early) }),
-    version: of.version,
-    replacedBy: "the-replace"
+    was: "as-stored",
+    replacedBy: "the-replace",
+    ...of,
+    ...item({ sku: of.sku, confirm: of.confirm, changedAt: O.some(early) })
   })
 
 describe("what a take-back would do, from the model's rows", () => {
@@ -89,12 +95,7 @@ describe("what a take-back would do, from the model's rows", () => {
   })
 
   it("removes an item a later import replaced and gave back, which is on its create's version with a change behind it", () => {
-    const givenBack = CreatedInReach.make({
-      ...item({ sku: "BLT-1", confirm: first, changedAt: O.some(early) }),
-      row: 2,
-      part: 0,
-      version: `${first}/2/0`
-    })
+    const givenBack = createdItem({ sku: "BLT-1", confirm: first, changedAt: O.some(early), version: madeBy(first) })
     const read = takeBackPreviewOf(
       TakeBackReach.make({ confirms: [inForce(first)], created: [givenBack], replaced: [] })
     )
@@ -161,5 +162,60 @@ describe("what a take-back would do, from the model's rows", () => {
         one.changedReplacedCount
       ])
     ).toEqual(O.some([["BLT-2", "BLT-1", "BLT-3"], 3, 3, 1]))
+  })
+
+  it("puts back, then removes, an item a later confirm of the import replaced and nobody changed since", () => {
+    const now = "the-replace"
+    const created = createdItem({ sku: "BLT-1", confirm: first, changedAt: O.some(early), version: now })
+    const read = takeBackPreviewOf(
+      TakeBackReach.make({
+        confirms: [inForce(first), inForce(second)],
+        created: [created],
+        replaced: [replacedItem({ sku: "BLT-1", version: now, confirm: second, was: madeBy(first) })]
+      })
+    )
+    expect(O.map(read, (one) => [one.removable, one.restorable, one.changedCount])).toEqual(O.some([1, 1, 0]))
+  })
+
+  it("puts back both replaces of an item the import replaced twice, the latest first", () => {
+    const read = takeBackPreviewOf(
+      TakeBackReach.make({
+        confirms: [inForce(first), inForce(second)],
+        created: [],
+        replaced: [
+          replacedItem({ sku: "BLT-1", version: "second-replace", confirm: first, replacedBy: "first-replace" }),
+          replacedItem({
+            sku: "BLT-1",
+            version: "second-replace",
+            confirm: second,
+            was: "first-replace",
+            replacedBy: "second-replace"
+          })
+        ]
+      })
+    )
+    expect(O.map(read, (one) => [one.restorable, one.changedCount])).toEqual(O.some([2, 0]))
+  })
+
+  it("keeps an item replaced twice and edited since, named once and counted for each replace", () => {
+    const read = takeBackPreviewOf(
+      TakeBackReach.make({
+        confirms: [inForce(first), inForce(second)],
+        created: [],
+        replaced: [
+          replacedItem({ sku: "BLT-1", version: "an-edit", confirm: first, replacedBy: "first-replace" }),
+          replacedItem({
+            sku: "BLT-1",
+            version: "an-edit",
+            confirm: second,
+            was: "first-replace",
+            replacedBy: "second-replace"
+          })
+        ]
+      })
+    )
+    expect(O.map(read, (one) => [one.restorable, one.changedCount, one.changedReplacedCount])).toEqual(
+      O.some([0, 1, 2])
+    )
   })
 })
