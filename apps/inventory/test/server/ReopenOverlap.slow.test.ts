@@ -20,8 +20,7 @@ import * as R from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
-import * as SqlClient from "effect/sql/SqlClient"
-import * as TestClock from "effect/testing/TestClock"
+import type * as SqlClient from "effect/sql/SqlClient"
 
 import type { AtLeastInput } from "@alchemy.run/domain/Query"
 
@@ -42,6 +41,7 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { aroundWrites, as, heldStores, testAppAround, testAppOn } from "./support/app.ts"
+import { delivering } from "./support/delivering.ts"
 import { stage } from "./support/files.ts"
 import { marcus } from "./support/members.ts"
 import { itemsWritten, recorded } from "./support/model.ts"
@@ -190,15 +190,6 @@ const recordedReopen = Effect.fn("test.recordedReopen")(function* (
   return { stream: position.stream, version: position.seq }
 })
 
-// The retry polls DraftRows on the handler's test clock. Give the projection a database turn between polls.
-const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(SqlClient.SqlClient, (sql) =>
-    Effect.raceFirst(
-      effect,
-      TestClock.adjust("25 millis").pipe(Effect.andThen(sql`SELECT 1`.pipe(Effect.orDie)), Effect.forever)
-    )
-  )
-
 const overlap = heldReopen()
 layer(overlap.app, { timeout: "60 seconds" })("two reopens while DraftRows is behind", (it) => {
   it.effect(
@@ -227,6 +218,7 @@ layer(overlap.app, { timeout: "60 seconds" })("two reopens while DraftRows is be
       expect(pressOf(during.press).seen).toBe(pressOf(closed.press).seen)
       // The first press waits for projection on the real clock. Keep the retry's deadline frozen until then.
       const opened = yield* Fiber.join(first)
+      // The retry polls DraftRows on the handler's test clock: `delivering` gives the projection turns between polls.
       const again = yield* second.pipe(Fiber.join, delivering)
       expect(again).toEqual(opened)
       yield* expectOneReopen({ closed, opened })

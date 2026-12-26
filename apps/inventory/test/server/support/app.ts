@@ -97,6 +97,7 @@ import { ItemOriginsNone } from "@inventory/catalog-domain/Item/ItemOrigins.memo
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
 import { seedItems } from "@inventory/catalog-domain/Item/SeedItems.handler"
+import { VersionedItemsMemory } from "@inventory/catalog-domain/Item/VersionedItems.memory"
 import type { SeedTotals } from "@inventory/catalog-domain/Item/values/ItemBeforeTheModel.value"
 import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
@@ -403,6 +404,7 @@ const InMemoryStorage = Layer.mergeAll(
   McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
   KnowledgeOverModel,
   ImportCommandsOverCatalog.pipe(
+    Layer.provide(VersionedItemsMemory),
     Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone, CutOffConfirmsNone))
   ),
   // The rows the in-memory models write of a confirm, which the download of the rows not imported reads.
@@ -581,7 +583,7 @@ export const SignedInTypedApp = handlersOn({
 
 /**
  * `TypedApp` with the app's models on a platform or stores a test gives: a memory host whose deliveries the test
- * holds (`heldDeliveries`), or a store that fails when the test says. Slow: name the file `*.slow.test.ts`.
+ * holds (`heldStores`), or a store that fails when the test says. Slow: name the file `*.slow.test.ts`.
  */
 export const testAppOn = <ME, MR>(models: Layer.Layer<Models, ME, MR>) =>
   handlersOn({ ai: noAi, around: O.none(), auth: TestAuth(authStart), models })
@@ -699,6 +701,24 @@ export const modelsRemembering = <E, R>({
     )
   )
 
+/** The confirm plans of the store beneath, each read of one plan made once `before` has ended. */
+const plansReadAfter = (before: Effect.Effect<unknown>) =>
+  Layer.effect(
+    ConfirmPlanStore,
+    Effect.gen(function* () {
+      const real = yield* ConfirmPlanStore
+      const get: ConfirmPlanStoreShape["get"] = Effect.fn("ConfirmPlanStore.get")(
+        (key: Parameters<ConfirmPlanStoreShape["get"]>[0]) => Effect.andThen(before, real.get(key))
+      )
+      const stage: ConfirmPlanStoreShape["stage"] = real.stage
+      const unwritten: ConfirmPlanStoreShape["unwritten"] = real.unwritten
+      const expired: ConfirmPlanStoreShape["expired"] = real.expired
+      const keepAccepted: ConfirmPlanStoreShape["keepAccepted"] = real.keepAccepted
+      const removeExpired: ConfirmPlanStoreShape["removeExpired"] = real.removeExpired
+      return ConfirmPlanStore.of({ stage, get, unwritten, expired, keepAccepted, removeExpired })
+    })
+  )
+
 /**
  * The app's models on the fixture's D1 and clock, with three of their projections' writes behind gates the test shuts
  * and opens: `DraftRows`' (`draftRows`), the model's own record of a confirm (`batchesConfirmed`) and the counts
@@ -710,7 +730,9 @@ export const modelsRemembering = <E, R>({
  * would, so the host hands the batch again. `groupRows` holds only `DraftRows`' batches that carry an act on a group's
  * rows (`GroupDecided`, in the group's stream); `draftWrites` counts every write `DraftRows` asked for. Everything else is
  * delivered as `ModelsInMemory` delivers it. A take-back signals `readingItems` on reaching its first read and waits
- * at `takeBackRead` before reading the items to restore or remove. `catalogStores` is the gated stores by themselves,
+ * at `takeBackRead` before reading the items to restore or remove. Shut, `itemWriter` holds the walks that write a
+ * confirm's items, or take them back, where they read the confirm's plan: the import is confirmed and none of its
+ * items is written in the model. `catalogStores` is the gated stores by themselves,
  * for models a test hosts its own way. Each call makes new gates, open.
  */
 export const heldStores = () => {
@@ -720,6 +742,7 @@ export const heldStores = () => {
   const batchesWritten = Latch.makeUnsafe(true)
   const readingItems = Latch.makeUnsafe(false)
   const takeBackRead = Latch.makeUnsafe(true)
+  const itemWriter = Latch.makeUnsafe(true)
   const failures = MutableRef.make(0)
   const lostAnswers = MutableRef.make(0)
   const asked = MutableRef.make(0)
@@ -802,7 +825,9 @@ export const heldStores = () => {
       return HeldItems.of({ ofImport })
     })
   )
-  const gated = Layer.mergeAll(gatedDraftRows, gatedBatches, gatedItems).pipe(Layer.provide(CatalogStoresD1))
+  const gated = Layer.mergeAll(gatedDraftRows, gatedBatches, gatedItems, plansReadAfter(itemWriter.await)).pipe(
+    Layer.provide(CatalogStoresD1)
+  )
   const catalogStores = Layer.merge(CatalogStoresD1, gated)
   const failWritten = (n: number): Effect.Effect<void> => Effect.sync(() => MutableRef.set(failures, n))
   const failDraftAfter = (n: number): Effect.Effect<void> => Effect.sync(() => MutableRef.set(lostAnswers, n))
@@ -816,6 +841,7 @@ export const heldStores = () => {
     batchesWritten,
     readingItems,
     takeBackRead,
+    itemWriter,
     failWritten,
     failDraftAfter,
     draftWrites
@@ -864,21 +890,8 @@ export const losingAnItemsAnswer = ({ nth, times }: { readonly nth: number; read
   const sent: Effect.Effect<ReadonlyArray<string>> = Effect.sync(() => MutableRef.get(ids))
   const resent: Effect.Effect<ReadonlyArray<string>> = Effect.sync(ofTheLost)
   const reads = MutableRef.make(0)
-  const countedPlans = Layer.effect(
-    ConfirmPlanStore,
-    Effect.gen(function* () {
-      const real = yield* ConfirmPlanStore
-      const get: ConfirmPlanStoreShape["get"] = Effect.fn("ConfirmPlanStore.get")(
-        (key: Parameters<ConfirmPlanStoreShape["get"]>[0]) =>
-          Effect.sync(() => MutableRef.increment(reads)).pipe(Effect.andThen(real.get(key)))
-      )
-      const stage: ConfirmPlanStoreShape["stage"] = real.stage
-      const expired: ConfirmPlanStoreShape["expired"] = real.expired
-      const keepAccepted: ConfirmPlanStoreShape["keepAccepted"] = real.keepAccepted
-      const removeExpired: ConfirmPlanStoreShape["removeExpired"] = real.removeExpired
-      return ConfirmPlanStore.of({ stage, get, expired, keepAccepted, removeExpired })
-    })
-  ).pipe(Layer.provide(CatalogStoresD1))
+  const countRead = Effect.sync(() => MutableRef.increment(reads))
+  const countedPlans = plansReadAfter(countRead).pipe(Layer.provide(CatalogStoresD1))
   const planReads: Effect.Effect<number> = Effect.sync(() => MutableRef.get(reads))
   const catalogStores = Layer.merge(CatalogStoresD1, countedPlans)
   return { models: Models.inMemoryOn({ platform, catalogStores }), sent, resent, planReads }
