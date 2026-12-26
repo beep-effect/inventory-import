@@ -23,7 +23,7 @@ one you can run yourself, to put open decisions to him as questions.
 | When | Skill | Here |
 | --- | --- | --- |
 | Updating dependencies and the vendored Alchemy pin | `/deps-update` | Starts a dated branch in the thread’s T3 worktree, verifies the update and follows its PR through merge. See [sync commands](sync-commands.md) for the held packages. |
-| Taking over, running or handing off the orchestrator role, or when the sweep arrives in your thread | `orchestrate` | Every command is `bun run beep orchestrator`. The holder keeps merging every ready pull request through the gate, without being asked. A session reports to the thread `who` prints, never to one it remembers; `route <pr>` names a pull request's owner and the call that reaches it. T3 Code is the only route between sessions |
+| Taking over, running or handing off the orchestrator role, or when a sweep arrives in your thread | `orchestrate` | Every command is `bun run beep orchestrator`. The holder keeps merging every ready pull request through the gate, without being asked. A session reports to the thread `who` prints, never to one it remembers; `route <pr>` names a pull request's owner and the call that reaches it. T3 Code is the only route between sessions |
 | Before building, when a real decision is still open | `grilling` (or Benjamin types `/grill-me`) | Ask one question per decision whose prerequisites are settled, through the harness's ask tool. Put the recommendation first, with at most four questions per round and within the tool's call limits. Record each answer as it lands. Sub-agents and headless runs hand questions back under **Needs Benjamin** for the orchestrator to ask |
 | A bug survives one fix | `/diagnosing-bugs` | Reproduce first; no second guess without evidence |
 | Seeing the import work in the real app before calling a change to it done | `verify-import` | Runs `bun run beep app journey import-series` on its own fresh stack, or drives a stack you keep running with `bun run dev`. It keeps screenshots and a record in `.scratch/shots/verify-import/` and stops what it started. Its `features/` maps the top five features and which have a journey |
@@ -105,7 +105,9 @@ ask a shared checker about the saved bytes. The checker is off by default. A mis
 leaves the other laws in place. The optional `typeServer` field identifies one server lifetime.
 
 The orchestrator's minute timer runs `bun run beep orchestrator tell`. It sends failed job lines to
-the sessions that own the pull request. If any owner has a pending request or its count cannot be
+the sessions that own the pull request: the helper's thread when the footer names one, else the
+root thread. The message says how many checks are still running and asks for one push once the run
+has ended. If any owner has a pending request or its count cannot be
 read, the timer defers the entire pull request before reading logs. Jobs can age out untold an hour
 after they fail. Read any lines you received before requesting a log.
 
