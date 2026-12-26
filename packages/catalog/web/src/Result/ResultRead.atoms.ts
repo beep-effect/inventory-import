@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import type * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
@@ -20,6 +21,7 @@ import * as Atom from "effect/reactivity/Atom"
 import { perKey } from "@beep/browser/PerKey"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ImportPlace } from "@inventory/catalog-contract/Import/values/ImportPlace.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
@@ -250,20 +252,32 @@ const wroteItems = <E>(
         O.map(({ result }) => ({ at: result.importedAt, items: result.created + result.updated }))
       )
 
-/** How many items the page's last read of a confirmed import says a take-back would reach, changed ones included. */
-const itemsReached = (view: Atom.Type<ReturnType<typeof importViewOf>>): O.Option<number> =>
+/** What the page's last read of a confirmed import says: whether it was confirmed once only, and the items reached. */
+interface ReachedOnView {
+  readonly confirmedOnce: boolean
+  readonly items: number
+}
+
+/** The items the page's last read of a confirmed import says a take-back would reach, changed ones included. */
+const itemsReached = (view: Atom.Type<ReturnType<typeof importViewOf>>): O.Option<ReachedOnView> =>
   view.waiting
     ? O.none()
     : view.pipe(
         AsyncResult.value,
         O.filter(({ status }) => ImportStatus.is.Imported(status)),
-        O.map(({ takeBack }) => takeBack.removable + takeBack.restorable + takeBack.changedCount)
+        O.map(({ history, takeBack }) => ({
+          confirmedOnce: A.filter(history, ImportEvent.guards.Confirmed).length <= 1,
+          items: takeBack.removable + takeBack.restorable + takeBack.changedCount
+        }))
       )
 
 /**
- * Reads the import's view again once the model says the items are written and the page's view names fewer of them, as
- * one read before they were does, so Take back appears, with the whole count, without a reload. Once for each confirm: a
- * view that still names fewer is not asked again, and an import the model has nothing of, or refused, is never asked for.
+ * Reads the import's view again once the model says a confirm's items are written, as a view read before they were
+ * names too few or none, so Take back appears, with the whole count, without a reload. The view counts the items of every
+ * confirm in force and the model's answer those of the newest, so only an import confirmed once is left alone when its
+ * view names as many as were written; after a second confirm the numbers cannot tell, and the view is always read again.
+ * Once for each confirm: a view that still names fewer is not asked again, and an import the model has nothing of, or
+ * refused, is never asked for.
  */
 const viewAfterWrittenOf = perKey((id: ImportId) =>
   apiRuntime.atom((get) => {
@@ -271,8 +285,9 @@ const viewAfterWrittenOf = perKey((id: ImportId) =>
     const reached = itemsReached(get(importViewOf(id)))
     return Effect.sync(() => {
       const { registry } = get
-      if (O.isNone(wrote) || O.isNone(reached) || reached.value >= wrote.value.items) return
-      const { at } = wrote.value
+      if (O.isNone(wrote) || O.isNone(reached)) return
+      const { at, items } = wrote.value
+      if (reached.value.confirmedOnce && reached.value.items >= items) return
       if (O.exists(registry.get(readAgainForOf(id)), (asked) => DateTime.Equivalence(asked, at))) return
       registry.set(readAgainForOf(id), O.some(at))
       registry.refresh(importViewOf(id))
