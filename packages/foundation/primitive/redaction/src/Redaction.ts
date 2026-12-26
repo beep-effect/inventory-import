@@ -138,7 +138,9 @@ const isToken = (run: string): boolean => Num.between({ minimum: 32, maximum: 25
  * when what follows it reads as a secret too.
  */
 const tokenIn = (match: RegExpMatchArray): O.Option<number> =>
-  A.findFirst([match[1]?.length ?? 0, 0], (from) => isToken(Str.slice(from)(match[0])))
+  A.findFirst([...O.fromUndefinedOr(match[1]).pipe(O.map(Str.length), O.toArray), 0], (from) =>
+    isToken(Str.slice(from)(match[0]))
+  )
 
 /** An environment variable whose name says it holds a secret. */
 const secretName = /(?:TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|PRIVATE_?KEY|AUTH)/i
@@ -221,13 +223,12 @@ const replaceAll = (input: {
   readonly kind: SecretKind
   readonly startOf: StartOf
 }): Pass => {
-  const taken = A.flatMap(A.fromIterable(Str.matchAll(input.pattern)(input.text)), (match) => {
-    const at = match.index ?? 0
-    return input.startOf(match).pipe(
-      O.map((start) => ({ from: at + start, to: at + match[0].length })),
+  const taken = A.flatMap(A.fromIterable(Str.matchAll(input.pattern)(input.text)), (match) =>
+    O.all({ at: O.fromUndefinedOr(match.index), start: input.startOf(match) }).pipe(
+      O.map(({ at, start }) => ({ from: at + start, to: at + match[0].length })),
       O.toArray
     )
-  })
+  )
   const done = A.reduce(taken, { text: "", at: 0 }, (acc, { from, to }) => ({
     text: acc.text + Str.slice(acc.at, from)(input.text) + placeholder(input.kind),
     at: to
