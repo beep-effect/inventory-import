@@ -35,7 +35,8 @@ import type { ColumnCatalog } from "@inventory/catalog-contract/Assistant/values
 import { ViewCommand } from "@inventory/catalog-contract/Assistant/values/ViewCommand.value"
 import { ItemQueryParams } from "@inventory/catalog-contract/Catalog.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
-import type { ImportView, OpenImports } from "@inventory/catalog-contract/Import/Import.read"
+import type { OpenImports } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { pastImportsShown } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportKept, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import {
@@ -368,6 +369,8 @@ describe("an import, over the twins", () => {
           ["TakenBack", false],
           ["TakenBack", true]
         ])
+        // The server can encode only an instance of the class: a copy of its fields answers the person with a 500.
+        expect(second).toBeInstanceOf(ImportView)
         const got3 = yield* said("Took back an import")
         expect(got3).toEqual([
           "Marcus Oyelaran: Took back an import: five.csv: removed 2 items, kept 1 that had changed since"

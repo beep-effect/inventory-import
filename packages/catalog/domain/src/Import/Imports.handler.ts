@@ -1277,7 +1277,8 @@ export const importsEndpoints = Effect.gen(function* () {
       const draft = yield* asItStands(press.actor, after)
       if (taken) return yield* viewOf(press.actor, asPressed({ draft, kind: press.kind, seen }))
       const view = yield* viewOf(press.actor, draft)
-      return Struct.assign(view, { alreadyTakenBack: takenBackBefore(view) })
+      // Made anew: the server can encode only an instance of the class, and `assign` alone answers a plain object.
+      return ImportView.make(Struct.assign(view, { alreadyTakenBack: takenBackBefore(view) }))
     })
     return read.pipe(
       Effect.catchCauseIf(failedOnOurSide, () =>
