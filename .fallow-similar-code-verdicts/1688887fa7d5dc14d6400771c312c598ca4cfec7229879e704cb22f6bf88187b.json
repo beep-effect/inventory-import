@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1688887fa7d5dc14d6400771c312c598ca4cfec7229879e704cb22f6bf88187b",
+  "review_key": "similar-code:review:v1:78d55e550827b7e7301d04473ecd183d9bfc573c7d55312940602ae01c690069",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "askRefusalFor words one refusal of its own, a suggestion pass that still runs, and hands every other error to importRefusalFor. It is a caller of the shared wording for one press, so the shared words are already in one place."
+}
