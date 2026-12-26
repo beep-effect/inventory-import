@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6c587f6771995dd2904e3719bcb0a9b45f5ebcbebca20e27f371e979aa628406",
+  "review_key": "similar-code:review:v1:6ffd9031574a127e3b16964e42f1e628cc2bcaa0b26f78f7a918466cb0c8cf37",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two lines of an invented transcript, each built on the shared asked. answered is what the agent says: a tool use, with the tokens that it cost. resulted is what the tool gave back, with no tokens. The tests need both, one after the other, to see a call counted once with its answer."
+}

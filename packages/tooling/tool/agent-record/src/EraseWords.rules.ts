@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Eq from "effect/Equal"
 import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -77,6 +78,11 @@ export interface ListedJobs {
 /**
  * The jobs that are none of these others, by their requests.
  *
+ * **Details**
+ *
+ * One request can turn up under two senders, when the evidence changes between two plans. Both count as the same job here.
+ *
+ * @see {@link jobsUnlisted} for the jobs whose own sender is not listed
  * @category getters
  */
 export const jobsWithout = ({
@@ -86,6 +92,23 @@ export const jobsWithout = ({
   readonly jobs: ReadonlyArray<EraseJob>
   readonly others: ReadonlyArray<Pick<EraseJob, "request">>
 }): ReadonlyArray<EraseJob> => A.filter(jobs, ({ request }) => !A.some(others, (other) => other.request === request))
+
+/**
+ * The jobs that the list does not hold by these others, each under its own sender.
+ *
+ * **Details**
+ *
+ * The list has an entry for each sender of a session, so a second sender's entry says nothing of the first one's.
+ *
+ * @see {@link jobsWithout} for the jobs of other requests, whoever sent them
+ * @category getters
+ */
+export const jobsUnlisted = ({ jobs, listed }: Record<"jobs" | "listed", ReadonlyArray<EraseJob>>) =>
+  A.filter(
+    jobs,
+    (job) =>
+      !A.some(listed, (other) => other.request === job.request && Eq.equals(sessionOfJob(other), sessionOfJob(job)))
+  )
 
 /** Name the sessions of some jobs, each with the sender that the list has it from. Nothing when they erase a secret. */
 const listedWords = ({ jobs, are }: { readonly jobs: ReadonlyArray<EraseJob>; readonly are: string }) =>
@@ -124,7 +147,7 @@ export const stillListed = ({ sure, unsure }: ListedJobs): O.Option<string> =>
           are: "is on the list of erased sessions by now, so its next lines are left out"
         }),
         listedWords({
-          jobs: jobsWithout({ jobs: unsure, others: sure }),
+          jobs: jobsUnlisted({ jobs: unsure, listed: sure }),
           are: "may be on the list of erased sessions by now, and its next lines are then left out"
         })
       ]),
@@ -176,6 +199,11 @@ const stillArriving = (senders: ReadonlyArray<string>): string =>
       "`bun run beep agents send` on that machine, then run this erase again."
   })
 
+/** What becomes of the words gathered on this machine when an erase finds that the store holds nothing of it. */
+const tableRemoved =
+  " Any table of messages on this machine may be older than that and is removed too: " +
+  "`bun run beep agents build-briefings` gathers one again."
+
 /**
  * What to say when no evidence matched a secret. A wrong fingerprint looks the same as a value that is not stored.
  *
@@ -183,7 +211,7 @@ const stillArriving = (senders: ReadonlyArray<string>): string =>
  */
 export const nothingFound = (gaps: ReadonlyArray<string>): string =>
   "No matching evidence objects. No erase started. A mistyped hash, length or checksum also finds nothing." +
-  `${holesPassed(gaps)}${notYetSent}`
+  `${holesPassed(gaps)}${tableRemoved}${notYetSent}`
 
 /**
  * Why a session cannot be erased, or nothing when its plan stops nothing.
@@ -349,7 +377,7 @@ export const lastWords = ({
   )
   const list = onTheList({ sessions: [...erased, ...before], last })
   if (!A.isReadonlyArrayNonEmpty(done))
-    return `Nothing to erase. Each session named is on the list of erased sessions and is not stored.${list}`
+    return `Nothing to erase. Each session named is on the list of erased sessions and is not stored.${tableRemoved}${list}`
   const { partly, others } = A.lastNonEmpty(done)
   return A.join(
     [

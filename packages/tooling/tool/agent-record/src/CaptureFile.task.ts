@@ -11,22 +11,16 @@ import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Stream from "effect/Stream"
 
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { ByteRange, Cursor } from "@beep/agent-record-model/Evidence"
 import { Chunk } from "@beep/agent-record-model/SourceReader"
 import { UnknownValue } from "@beep/schema/Wire"
 
-const window = 16 * 1024 * 1024
-const newline = 0x0a
+import { lastNewline } from "./LineEnds.rules.ts"
 
-/** The last newline's index, if the bytes hold one. */
-const lastNewline = (bytes: Uint8Array): O.Option<number> => {
-  // A typed array, which effect/Array does not take: the last newline found by walking back from the end.
-  let at = bytes.length - 1
-  while (at >= 0 && bytes[at] !== newline) at -= 1
-  return at >= 0 ? O.some(at) : O.none()
-}
+const window = 16 * 1024 * 1024
 
 /**
  * The byte offset a read of appended evidence starts from: where the last byte cursor ended, or the file's start when
@@ -90,18 +84,8 @@ export const readLines = Effect.fn("CaptureFile.readLines")(function* (at: {
   )
 })
 
-/**
- * Read what stands after a file's last newline, if anything does.
- *
- * **When to use**
- *
- * Use it to judge a whole file, where {@link readLines} stops at its last whole line. A writer that was stopped leaves a
- * line without its end.
- *
- * @see {@link readLines} for capture, which waits until the line is whole
- * @category programs
- */
-export const readRest = Effect.fn("CaptureFile.readRest")(function* (at: {
+/** What stands after a file's last newline, if anything does: a writer that was stopped leaves a line without its end. */
+const readRest = Effect.fn("CaptureFile.readRest")(function* (at: {
   readonly file: string
   readonly from: number
 }): Effect.fn.Return<O.Option<Uint8Array>, SourceUnreadable, FileSystem.FileSystem> {
@@ -114,6 +98,68 @@ export const readRest = Effect.fn("CaptureFile.readRest")(function* (at: {
     return yield* handle.readAlloc(length, { position: BigInt(at.from) })
   }).pipe(Effect.scoped, Effect.mapError(SourceUnreadable.fromError(at.file)))
 })
+
+const decoded = (bytes: Uint8Array): string => new TextDecoder().decode(bytes)
+
+/**
+ * The whole of a file in pieces that end with a line, and at last what stands after its last newline.
+ *
+ * **When to use**
+ *
+ * Use it to judge a file by all that it holds. A line that was cut off is judged as any other.
+ *
+ * @see {@link readLines} for capture, which goes on from where it stopped
+ * @see {@link readPiecesFrom} for the rest of a file after an offset
+ * @category programs
+ */
+export const readPieces = (file: string): Stream.Stream<string, SourceUnreadable, FileSystem.FileSystem> =>
+  readPiecesFrom({ file, from: 0 }).pipe(Stream.map(({ lines }) => lines))
+
+/**
+ * Some lines of a file, and the offset right after the last one that has its end
+ *
+ * @category models
+ */
+export interface Piece {
+  readonly lines: string
+  readonly end: number
+}
+
+/**
+ * What a file holds after an offset at which a line begins, in pieces that end with a line, and at last what stands
+ * after its last newline.
+ *
+ * @see {@link readPieces} for the whole of a file
+ * @category programs
+ */
+export const readPiecesFrom = ({
+  file,
+  from: start
+}: {
+  readonly file: string
+  readonly from: number
+}): Stream.Stream<Piece, SourceUnreadable, FileSystem.FileSystem> =>
+  Stream.paginate(
+    start,
+    Effect.fnUntraced(function* (
+      from: number
+    ): Effect.fn.Return<readonly [ReadonlyArray<Piece>, O.Option<number>], SourceUnreadable, FileSystem.FileSystem> {
+      const whole = yield* readLines({ file, from })
+      if (O.isSome(whole)) {
+        const { bytes, cursor } = whole.value
+        const end = bytesCaptured(O.some(cursor))
+        return [[{ lines: decoded(bytes), end }], O.some(end)]
+      }
+      const rest = yield* readRest({ file, from })
+      return [
+        rest.pipe(
+          O.map((bytes) => ({ lines: decoded(bytes), end: from })),
+          O.toArray
+        ),
+        O.none()
+      ]
+    })
+  )
 
 /**
  * A row read from a capture's SQLite store with each named JSON column decoded to its value; a column whose text is

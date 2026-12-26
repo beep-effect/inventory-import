@@ -213,6 +213,38 @@ export declare namespace TableUnreadable {
 }
 
 /**
+ * The table of messages could not be read
+ *
+ * @see {@link MessagesUnreadable.Encoded} for the `_tag` and `reason` fields
+ * @category errors
+ */
+export class MessagesUnreadable extends S.TaggedError<MessagesUnreadable, { readonly brand: unique symbol }>(
+  $I.id("MessagesUnreadable")
+)(
+  "MessagesUnreadable",
+  { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why, in words" })) },
+  { description: "The table of messages could not be read" }
+) {
+  /** The reason, in one sentence. */
+  override get message(): string {
+    return `Could not read the messages: ${this.reason}`
+  }
+}
+
+export declare namespace MessagesUnreadable {
+  /**
+   * `MessagesUnreadable` on the wire.
+   *
+   * @see {@link MessagesUnreadable} for the schema that checks the `_tag` and `reason` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "MessagesUnreadable"
+    readonly reason: string
+  }
+}
+
+/**
  * The store of replay candidates could not be read or written
  *
  * **Details**

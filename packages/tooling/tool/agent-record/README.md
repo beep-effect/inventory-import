@@ -14,6 +14,44 @@ Each segment is redacted, compressed with zstd and then named by the hash of wha
 before compression still opens as it is. Update the checkout that rebuilds, erases and runs the weekly loop before any
 checkout that captures: an older reader takes a compressed segment for damaged text.
 
+`agents capture` leaves out every Claude Code session that one private launcher ran, with its sub-agents, and so does
+`agents owners`. It knows them by the model that Claude Code itself writes on a line, never by a name in what a tool
+answered. A line that was cut off counts too, where it still shows such a key and name. How the names of its models begin
+stands in `private-models.json`, in the folder of the enrollment for the one command and of the list of owners for the
+other, as `{"prefixes":["example/"]}`. Case does not matter, nor do spaces around a beginning, and a blank one is refused.
+The code does not say it, because
+this repository is public. Without that file neither command runs, and the daily timer then sends nothing either.
+`agents enroll` and `agents schedule` say so when it is missing. An update of the checkout does not, so write the file
+before you update a machine that captures. A machine with no private launcher needs
+`{"prefixes":[]}`. One such line in any transcript of a session leaves the whole session out. Its sub-agents' transcripts count,
+and so do its copies in another project's folder beside it. A copy under another account's home is seen by
+`agents owners` only. What was captured before an ordinary session went on under that launcher stays.
+
+A session that holds what was said under that launcher is left out too, however far back that was: its lines name the
+private one, the private one's transcript says that it goes on in it, or it begins at a compaction whose mark stands in
+that transcript. `agents capture` looks for the last two in the same project folder alone. An ordinary session that begins
+at the same mark is left out with it. Where a file that decides this cannot be read, the session waits, unless it begins
+with a message of its own and only another session's transcript beside it is unreadable. Words that a person or an agent
+carried into another session by hand cannot be recognised.
+
+Claude Code clears a transcript away after some weeks. A session that holds the words of one whose transcript is not on
+this machine is held back, because nobody can tell which model ran in that one. It holds them when its lines name that
+session, or when they say that it goes on from one and give no id. A session further along such a chain is held back as
+well. The report counts these apart from the private ones, and `agents owners` does the same. Nothing is deleted: when the
+missing transcript is back, the next run decides again. A session that only began after `/clear`, or that another one
+started, holds no words of it and is kept. One that begins with a summary, names no session and whose mark no transcript
+holds shows no source at all, so `agents capture` keeps it.
+
+`--t3-database` does not leave that launcher's threads out yet. Do not send what it captures to a store before it does.
+
+Words are typed before the model that will answer them is named. So capture holds back a session that names no model yet,
+and in every transcript whatever follows the last answer, until the next one. The closing lines of a finished session
+and the last words that nobody answered are therefore never captured. While a session's last message has no answer, its
+other new files wait too, such as what its tools found. The report always says how many sessions of that launcher were
+left out, also when there are none. If you use the launcher and it says 0, look at the list. It counts the sessions held
+back whole as well, but not held-back last lines and files. `agents owners` does not look into a session that names no model
+yet either, and counts it. Where one transcript of a session cannot be read, the session waits and the report says so.
+
 The briefing rebuild stages enrolled Witness partitions and digest-verified redacted segments under
 `~/.local/share/agent-record`. After the Worker confirms publication, a single rename switches the
 `tables` link to the complete generation. The weekly reader resolves that link once for a replay cut.
@@ -32,6 +70,47 @@ removes the copy and stops: run it again. If a run is killed, its `.run-*` folde
 session's too, until the first run more than a day later removes it. After an erase, delete such a folder by hand if no
 run is working: the erase names each one it finds. Deleting the whole folder while nothing runs is safe: the next run
 fetches everything.
+
+Claude Code and T3 Code begin some sessions with lines copied from another one. A rebuild counts such a line once, in the
+session it was copied from. Where that session is not in the evidence, the first copy counts instead. The summary of a
+rebuild says how many copied lines it left out and how many it counted for want of their source. The branch, folder,
+model and date of a session come from the lines written in it, where it has any.
+
+A line is known as a copy only where the line itself names the other session. Two kinds of copy count again: lines
+without such a name in a file that only says as a whole that it was made from another session, and lines of a session
+that one of its own sub-agents' files repeats.
+
+`agents build-briefings` also gathers what was said in every Claude Code session of the store, as one table in
+`~/.cache/agent-record/messages/<Worker host>`: each message with its author, its time, its session and its thread.
+The table stays on this machine and is never published. `agents search <words>` finds the messages that hold all the
+words given, in any case or accent, the newest first. `--by`, `--session` and `--since` narrow it, and `--whole` shows
+each message whole. The author comes with the reason it was given. Words a person typed at a prompt, a suggestion they
+only accepted and words that merely look like theirs have different reasons.
+
+In T3 Code the transcript cannot show everything. Words that an agent gives to `claude -p` there, and a suggestion that
+the person took over, read as `UnmarkedInT3`, as the person's own unmarked messages do.
+
+What a search does not find:
+
+- Codex, Grok and T3 Code's own table. Only Claude Code's transcripts are gathered.
+- What a tool answered.
+- A word with a letter that is more than another with an accent: `lodz` does not find `Łódź`, nor `file` a `ﬁle` whose
+  first two letters are joined into one.
+- Lines that could not be read. The search says how many there are.
+- Anything captured since the last `agents build-briefings`. The search says when the table was gathered.
+
+An erase on this machine removes the table before it begins, and gathers it again without what was erased once it is
+done. If the erase stops on the way, or the Worker does not take it, there is no table until the same erase runs to its
+end or `agents build-briefings` runs. Another machine's table keeps the erased words until that machine gathers again,
+which also removes what a killed build had gathered there. Until then its search leaves out every session on its own
+copy of the list of erased sessions, which `agents refused`, a send and a rebuild from the Worker refresh. A capture
+only reads it. Erasing by fingerprint puts nothing on that list.
+
+Lines that another session copied from an erased one come back at a later rebuild on a machine without the list. The
+erase itself and each rebuild with the list leave them out of every table, and the rebuild and the search say how
+many. Their bytes stay stored in the other session until it is erased too. A summary that repeats the erased words, or a
+copied line that does not itself name its source, cannot be found this way. That holds even where the file says that it
+was made from the erased session.
 
 The [weekly service](./systemd/agent-loop.service) requires Bubblewrap at `/usr/bin/bwrap`. On the
 rebuild host, keep the rebuild environment in `~/.config/agent-record/outcomes.env`. The service sees only the
@@ -84,9 +163,9 @@ client's folder or opened a client's file:
 
 T3 Code keeps its own list of which thread started which. This command does not read it yet.
 
-A session that a script started with `claude -p` holds no sign of it, so it counts as begun by a person. One that a person
-began with `/clear` names the session before it and holds nothing of it, so it is judged alone: that session's client does
-not count for it.
+This command reads no sign that a script started a session with `claude -p`, so such a session counts as begun by a
+person. One that a person began with `/clear` names the session before it and holds nothing of it, so it is judged
+alone: that session's client does not count for it.
 
 After the counts it prints each place it read, with how many sessions have a file there, and each it did not:
 
@@ -126,7 +205,7 @@ With no client's file, a thread is kept private until it is sorted for any of th
 
 - The session that started it is not known. This is also so where its transcripts begin with different messages and one of
   them has no time, because nobody can say which came first.
-- One half of it is missing: a copy or a continuation whose source was not found, or a file that begins where a longer
+- One half of it is missing: a copy or a continuation of a session that holds no message, or a file that begins where a longer
   conversation was compacted or that a sub-agent wrote, when the session it belongs to is gone or holds no message.
 - It asked a shared server, or a connector known by a number.
 - A tool was given what may be a client's folder, in a way that cannot be resolved: a wildcard or a variable
@@ -180,6 +259,12 @@ it sent in `sent/<run>` under its data folder. An erased session leaves that cop
 the machine has the list. Nothing removes a secret from it, nor a session on a machine with no list, and `agents rebuild
 --data` over that folder reads them again. The machine that builds the briefings keeps a copy of the evidence under
 `tables` in its data folder until `agents build-briefings` runs again.
+
+Another session can begin with lines copied from the erased one. They come back at a later rebuild on a machine without
+the list. The erase itself, and each rebuild on a machine with the list, leaves them
+out of every table and says how many. The copied words stay in the other session's stored transcript until that session is
+erased too. A summary that repeats the words, or a copied line that does not itself name the session it came from,
+cannot be found.
 
 When it finishes, it names each file with a hole that it passed: a place where no earlier range is stored for that machine
 and file, often because an earlier erase removed it. A part of the secret at the edge of a hole cannot be found. If the

@@ -27,6 +27,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
@@ -34,11 +35,15 @@ import { OwnerList } from "@beep/agent-record-model/Owner"
 import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 
 import type { ViewStopped } from "./AgentRecordTool.errors.ts"
-import { bytesCaptured, readLines, readRest } from "./CaptureFile.task.ts"
+import { readPieces } from "./CaptureFile.task.ts"
+import type { Beginning } from "./ClaudeLine.schema.ts"
 import { makeFolderOwners, withRealFolders } from "./FolderOwners.task.ts"
+import type { PrivateModelList } from "./PrivateModelList.schema.ts"
+import { namesPrivateModel } from "./PrivateModels.rules.ts"
+import type { Looked } from "./PrivateModels.task.ts"
+import { lookAt, nextModelIsPrivate } from "./PrivateModels.task.ts"
 import type { StarterCounts } from "./ThreadLinks.rules.ts"
 import { linkThreads } from "./ThreadLinks.rules.ts"
-import type { Beginning } from "./ThreadSigns.rules.ts"
 import { Shown, beginningOf, makeShownIn, signsOf } from "./ThreadSigns.rules.ts"
 import { ThreadPart } from "./Threads.rules.ts"
 
@@ -62,7 +67,23 @@ interface SessionFile {
 interface FileRead {
   readonly shown: Shown
   readonly beginning: O.Option<Beginning>
+  /** Whether a line names a private model. Then nothing else that the file holds is looked into. */
+  readonly isPrivate: boolean
 }
+
+/** What a file shows that is not looked into. */
+const unseen: FileRead = { shown: Shown.sum([]), beginning: O.none(), isPrivate: false }
+
+/** What a file shows that names no model yet: whose words it holds, and where they go on. */
+const linksAlone = ({ holds, hidesSource, goesOnIn, marks }: Looked): FileRead => ({
+  ...unseen,
+  shown: Struct.assign(unseen.shown, {
+    doubts: hidesSource ? [Doubt.Enum.HalfMissing] : [],
+    sameThreadAs: holds,
+    goesOnIn,
+    compactions: marks
+  })
+})
 
 /** What a file showed, or the doubt alone where it could not be read. */
 const shownOf = ({ got }: { readonly got: O.Option<{ readonly shown: Shown }> }): Shown =>
@@ -151,6 +172,122 @@ const holdersOf = (
       )
     )
   )
+
+/** That a session holds words of another one, its source. */
+interface Copy {
+  readonly session: string
+  readonly source: string
+}
+
+/** Some sessions, and those that hold words of one of them, however far back. */
+const withThoseAfter = (input: {
+  readonly copies: ReadonlyArray<Copy>
+  readonly known: HashSet.HashSet<string>
+}): HashSet.HashSet<string> => {
+  const { copies, known } = input
+  const further = HashSet.union(
+    known,
+    HashSet.fromIterable(
+      A.map(
+        A.filter(copies, ({ source }) => HashSet.has(known, source)),
+        ({ session }) => session
+      )
+    )
+  )
+  return HashSet.size(further) === HashSet.size(known) ? known : withThoseAfter({ copies, known: further })
+}
+
+/**
+ * The sessions that say they hold the words of one that has no transcript here or that they do not name, and those that
+ * hold the words of one of them, however far back.
+ */
+const withoutSource = (input: {
+  readonly files: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
+  readonly copies: ReadonlyArray<Copy>
+}): HashSet.HashSet<string> => {
+  const { files, copies } = input
+  const here = HashSet.fromIterable(
+    A.map(
+      A.filter(files, ({ isMain, isLoneChild }) => isMain || isLoneChild),
+      ({ session }) => session
+    )
+  )
+  const isCut = (one: (typeof files)[number]) => {
+    const { doubts, sameThreadAs } = shownOf(one)
+    return (
+      A.contains(doubts, Doubt.Enum.HalfMissing) ||
+      A.some(sameThreadAs, (source) => source !== one.session && !HashSet.has(here, source))
+    )
+  }
+  return withThoseAfter({
+    copies,
+    known: HashSet.fromIterable(A.map(A.filter(files, isCut), ({ session }) => session))
+  })
+}
+
+/**
+ * The sessions that are left out: those in which a private model ran, and those that hold what was said in one of them,
+ * however far back. Of the others, those whose source is gone.
+ *
+ * One file is enough: a session goes with its sub-agents, and with its copies in the other places. A session that began
+ * at a compaction holds a summary of what came before, whoever holds the mark of it. So does one that another transcript
+ * says it goes on in.
+ */
+const leftOutAmong = Effect.fn("ClaudeThreads.leftOutAmong")(function* (input: {
+  readonly files: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
+  readonly models: PrivateModelList
+}): Effect.fn.Return<
+  { readonly withheld: HashSet.HashSet<string>; readonly sourceGone: HashSet.HashSet<string> },
+  never,
+  FileSystem.FileSystem
+> {
+  const { files, models } = input
+  const isPrivate = ({ got }: { readonly got: O.Option<FileRead> }) => O.exists(got, (read) => read.isPrivate)
+  const [open, own] = A.partition(files, (one) => (isPrivate(one) ? Result.fail(one) : Result.succeed(one)))
+  const begun = A.filterMap(
+    A.filter(open, ({ isMain }) => isMain),
+    Filter.fromPredicateOption((one) => O.map(compactionOf(one), (mark) => ({ mark, session: one.session })))
+  )
+  const told = yield* Effect.forEach(
+    A.filter(own, ({ isMain }) => isMain),
+    // One that can no longer be read is private all the same, and only what follows from it is not known.
+    ({ file, session }) => lookAt({ file, from: 0, session, models }).pipe(Effect.option),
+    { concurrency: 1 }
+  ).pipe(Effect.map(A.getSomes))
+  const privateMarks = HashSet.fromIterable(A.flatMap(told, ({ marks }) => marks))
+  // Only a session with a file is counted.
+  const here = HashSet.fromIterable(A.map(files, ({ session }) => session))
+  const isHere = (session: string) => HashSet.has(here, session)
+  const holders = holdersOf(open)
+  const copies = [
+    ...A.flatMap(open, (one) => A.map(shownOf(one).sameThreadAs, (source) => ({ session: one.session, source }))),
+    ...A.flatMap(open, (one) =>
+      A.map(A.filter(shownOf(one).goesOnIn, isHere), (session) => ({ session, source: one.session }))
+    ),
+    ...A.flatMap(begun, ({ session, mark }) =>
+      A.map(holders.pipe(HashMap.get(mark), O.getOrElse(A.empty<Holder>)), (holder) => ({
+        session,
+        source: holder.session
+      }))
+    )
+  ]
+  const withheld = withThoseAfter({
+    copies,
+    known: HashSet.fromIterable([
+      ...A.map(own, ({ session }) => session),
+      ...A.flatMap(own, (one) => shownOf(one).sameThreadAs),
+      ...A.filter(
+        A.flatMap(told, ({ goesOnIn }) => goesOnIn),
+        isHere
+      ),
+      ...A.map(
+        A.filter(begun, ({ mark }) => HashSet.has(privateMarks, mark)),
+        ({ session }) => session
+      )
+    ])
+  })
+  return { withheld, sourceGone: HashSet.difference(withoutSource({ files, copies }), withheld) }
+})
 
 /** Those without a time come last. Where the times are the same, a message comes before a later half. */
 const byStart = Order.combineAll([
@@ -316,6 +453,12 @@ export interface ReadParts {
   readonly places: ReadonlyArray<PlaceRead>
   /** The sessions whose own transcript was read, and not a sub-agent's alone. */
   readonly transcripts: HashSet.HashSet<string>
+  /** How many sessions were left out because a private model ran in them. */
+  readonly withheld: number
+  /** How many sessions were left out because one whose words they hold has no transcript here. */
+  readonly sourceGone: number
+  /** How many sessions were not looked into because no line of them names a model yet. */
+  readonly waiting: number
   readonly unreadFiles: number
   readonly unreadLines: number
   readonly unreadRepositories: number
@@ -344,6 +487,7 @@ export interface ReadParts {
 export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(function* (input: {
   readonly projects: ReadonlyArray<string>
   readonly list: OwnerList
+  readonly models: PrivateModelList
   readonly home: string
 }): Effect.fn.Return<
   ReadParts,
@@ -351,7 +495,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > {
   const fs = yield* FileSystem.FileSystem
-  const { home } = input
+  const { home, models } = input
   const list = yield* withRealFolders(input.list)
   const shownIn = yield* makeShownIn({ list, home })
   const listings = yield* Effect.forEach(input.projects, transcriptsIn, { concurrency: 1 }).pipe(Effect.map(A.flatten))
@@ -360,58 +504,94 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
 
   const showFile = Effect.fn("ClaudeThreads.showFile")(function* ({
     file,
-    isMain
+    isMain,
+    isLoneChild
   }: SessionFile): Effect.fn.Return<FileRead, SourceUnreadable, FileSystem.FileSystem> {
-    const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
-    const piece = Effect.fnUntraced(function* (
-      from: number
-    ): Effect.fn.Return<readonly [ReadonlyArray<string>, O.Option<number>], SourceUnreadable, FileSystem.FileSystem> {
-      const whole = yield* readLines({ file, from })
-      if (O.isSome(whole)) {
-        const { bytes, cursor } = whole.value
-        return [[text(bytes)], O.some(cursor).pipe(bytesCaptured, O.some)]
-      }
-      // What stands after the last newline is a line that was cut off, and it is judged as any other.
-      const rest = yield* readRest({ file, from })
-      return [rest.pipe(O.map(text), O.toArray), O.none()]
-    })
     // The first message can stand in a later piece, after a long line. Once it is found, no other piece is looked at.
-    const pieces = Stream.paginate(0, piece).pipe(
+    const pieces = readPieces(file).pipe(
       Stream.mapAccum(
         () => !isMain,
-        (isSettled, lines) => {
+        (isSettled, lines): readonly [boolean, ReadonlyArray<FileRead>] => {
+          if (namesPrivateModel({ lines, models })) {
+            // Only its lines say whose a sub-agent's file beside its parent is.
+            const { sameThreadAs } = isLoneChild ? shownIn({ lines, isMain }) : unseen.shown
+            return [true, [{ ...unseen, shown: Struct.assign(unseen.shown, { sameThreadAs }), isPrivate: true }]]
+          }
           const beginning = isSettled ? O.none<Beginning>() : beginningOf(lines)
-          return [isSettled || O.isSome(beginning), [{ shown: shownIn({ lines, isMain }), beginning }]] as const
+          return [
+            isSettled || O.isSome(beginning),
+            [{ shown: shownIn({ lines, isMain }), beginning, isPrivate: false }]
+          ]
         }
-      )
+      ),
+      Stream.takeUntil(({ isPrivate }) => isPrivate)
     )
     const read = yield* Stream.runCollect(pieces)
     return {
       shown: Shown.sum(A.map(read, ({ shown }) => shown)),
-      beginning: A.findFirst(read, ({ beginning }) => beginning)
+      beginning: A.findFirst(read, ({ beginning }) => beginning),
+      isPrivate: A.some(read, ({ isPrivate }) => isPrivate)
     }
   })
 
-  const read = yield* Effect.forEach(
+  // Whose the words of a session are is only known once a line names a model. Until then nothing else is looked at.
+  const judged = yield* Effect.forEach(
     files,
     (one) =>
+      nextModelIsPrivate({ file: one.file, from: 0, models }).pipe(
+        Effect.option,
+        Effect.map((first) => ({ ...one, first }))
+      ),
+    { concurrency: 1 }
+  )
+  const sessionsWhere = (isMeant: (first: O.Option<O.Option<boolean>>) => boolean) =>
+    HashSet.fromIterable(
+      A.map(
+        A.filter(judged, ({ first }) => isMeant(first)),
+        ({ session }) => session
+      )
+    )
+  // A transcript that could not be read may name one, so its session is not among those that wait.
+  const waiting = HashSet.difference(
+    sessionsWhere(O.exists(O.isNone)),
+    sessionsWhere((first) => !O.exists(first, O.isNone))
+  )
+  const looked = yield* Effect.forEach(
+    judged,
+    (one) =>
       Effect.all(
-        { info: fs.stat(one.file).pipe(Effect.option), got: showFile(one).pipe(Effect.option) },
+        {
+          info: fs.stat(one.file).pipe(Effect.option),
+          got: HashSet.has(waiting, one.session)
+            ? lookAt({ file: one.file, from: 0, session: one.session, models }).pipe(
+                Effect.map(linksAlone),
+                Effect.option
+              )
+            : showFile(one).pipe(Effect.option)
+        },
         { concurrency: 1 }
       ).pipe(Effect.map(({ info, got }) => ({ ...one, info, got }))),
     { concurrency: 1 }
   )
+  const { withheld, sourceGone } = yield* leftOutAmong({ files: looked, models })
+  const leftOut = HashSet.union(withheld, sourceGone)
+  const open = A.filter(looked, ({ session }) => !HashSet.has(leftOut, session))
+  const heldBack = HashSet.union(waiting, sourceGone)
+  const stillWaiting = HashSet.difference(waiting, leftOut)
+  const read = A.filter(open, ({ session }) => !HashSet.has(waiting, session))
   const holders = holdersOf(read)
   const holding = (mark: string) =>
     holders.pipe(
       HashMap.get(mark),
       O.getOrElse(() => A.empty<Holder>())
     )
-  const silent = silentAmong(read)
+  // A source that names no model yet shows as little as one that holds no message.
+  const silent = silentAmong(open)
   const sessions = A.map(R.toEntries(A.groupBy(read, ({ session }) => session)), ([session, own]) => {
     const all = Shown.sum(A.map(own, shownOf))
     const sources = A.filter(all.sameThreadAs, (source) => source !== session)
-    const goesOnIn = A.filter(all.goesOnIn, (later) => later !== session)
+    // One that waits is no part yet, so what goes on in it is looked for by a later count.
+    const goesOnIn = A.filter(all.goesOnIn, (later) => later !== session && !HashSet.has(heldBack, later))
     // A session can have a transcript in two folders, and one of them may hold what the other leaves out.
     const mains = A.filter(own, ({ isMain }) => isMain)
     const starts = withoutFollowers(mains)
@@ -447,14 +627,14 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   })
 
   const ownersOf = yield* makeFolderOwners({ list, home })
-  const looked = yield* Effect.forEach(
+  const asked = yield* Effect.forEach(
     HashSet.fromIterable(
       A.flatMap(sessions, ({ all }) => [...A.map(all.ran, ({ folder }) => folder), ...all.opened, ...all.named])
     ),
     (at) => Effect.map(ownersOf(at), (found) => [at, found] as const),
     { concurrency: 16 }
   )
-  const found = HashMap.fromIterable(looked)
+  const found = HashMap.fromIterable(asked)
   const signs = signsOf((at) => HashMap.get(found, at).pipe(O.getOrElse(() => ({ owners: [], unread: [] }))))
   /**
    * A session's own transcripts can hold the same lines, so they count as copies do. Its children's are added, each once.
@@ -519,11 +699,14 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     })),
     transcripts: HashSet.fromIterable(
       A.map(
-        A.filter(read, ({ isMain, got }) => isMain && O.isSome(got)),
+        A.filter(looked, ({ isMain, got }) => isMain && O.isSome(got)),
         ({ session }) => session
       )
     ),
-    unreadFiles: A.countBy(read, ({ got }) => O.isNone(got)),
+    withheld: HashSet.size(withheld),
+    sourceGone: HashSet.size(sourceGone),
+    waiting: HashSet.size(stillWaiting),
+    unreadFiles: A.countBy(looked, ({ got }) => O.isNone(got)),
     unreadLines: Num.sumAll(
       A.flatMap(sessions, ({ own }) =>
         A.map(byCopy(own), (copies) =>
@@ -534,6 +717,6 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         )
       )
     ),
-    unreadRepositories: A.dedupe(A.flatMap(looked, ([, { unread }]) => unread)).length
+    unreadRepositories: A.dedupe(A.flatMap(asked, ([, { unread }]) => unread)).length
   }
 })

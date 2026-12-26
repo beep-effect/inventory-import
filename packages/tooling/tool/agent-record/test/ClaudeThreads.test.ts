@@ -7,7 +7,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
-import { assertNone, assertSome, deepStrictEqual } from "@effect/vitest/utils"
+import { assertNone, assertSome, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
@@ -36,12 +36,13 @@ import {
 import type { TransferStopped, ViewStopped } from "@beep/agent-record/AgentRecordTool"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import type { Beginning } from "../src/ClaudeLine.schema.ts"
 import { readClaudeParts } from "../src/ClaudeThreads.task.ts"
 import { runOutcomeReader } from "../src/Outcomes.task.ts"
 import type { Shown } from "../src/ThreadSigns.rules.ts"
-import type { Beginning } from "../src/ThreadSigns.rules.ts"
 import { beginningOf, makeShownIn, remoteName } from "../src/ThreadSigns.rules.ts"
 import { placeThreads } from "../src/Threads.rules.ts"
+import { modelLine, privateModels } from "./support/ModelLines.fixture.ts"
 
 const home = "/home/x"
 const work = `${home}/work/app`
@@ -77,7 +78,7 @@ const used = ({ name, input = {} }: { readonly name: string; readonly input?: un
 const linesOf = (records: ReadonlyArray<unknown>) =>
   Effect.map(
     Effect.forEach(records, (record) => UnknownValue.FromJson.encodeUnknownEffect(record), { concurrency: 1 }),
-    (lines) => A.join([...lines, ""], "\n")
+    (lines) => A.join([...lines, modelLine()], "\n")
   )
 /** What a session's own transcript shows when it holds these records. */
 const shownBy = Effect.fnUntraced(function* (
@@ -164,6 +165,7 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
             `[T3 Code: the agent in T3 thread "t-1" sent this message, not the user.]`,
             `[T3 Code: scheduled task "s-1" sent this prompt, not the user typing in this chat.]`,
             "[T3 Code: this message came through T3 Code's tools, not from the user typing in this chat.]",
+            "[T3 Code: a later kind of note, not from the user.]",
             "<task-notification>",
             "<local-command-stdout>",
             "<bash-stdout>",
@@ -487,7 +489,7 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
   it.effect(
     "leaves out what T3 Code brought from another service, and knows the name T3 Code had before",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const brought = `<external_issue updated_at="now">\nThe menu is broken\n</external_issue>`
+      const brought = `<external_issue updated_at="now">\nBroken\n</external_issue>\nIt says so\n</external_issue>`
       const read = Effect.fnUntraced(function* (
         entrypoint: string
       ): Effect.fn.Return<O.Option<Beginning>, S.SchemaError> {
@@ -605,7 +607,7 @@ const makePlaces = Effect.fnUntraced(function* (): Effect.fn.Return<Places, Fail
     placed: Effect.fnUntraced(function* (
       owners: OwnerList
     ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<string>>, Fails, Needs> {
-      const { parts } = yield* readClaudeParts({ projects: [projects], list: owners, home })
+      const { parts } = yield* readClaudeParts({ models: privateModels, projects: [projects], list: owners, home })
       const rows = A.map(placeThreads(parts), (thread) => [
         A.join(
           A.sort(
@@ -659,7 +661,12 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* fs.makeDirectory(path.join(projects, "-work/shut"))
       yield* fs.symlink(path.join(root, "nowhere"), path.join(projects, "-work/shut/agent-1.jsonl"))
 
-      const { parts, unreadFiles, unreadLines } = yield* readClaudeParts({ projects: [projects], list, home })
+      const { parts, unreadFiles, unreadLines } = yield* readClaudeParts({
+        models: privateModels,
+        projects: [projects],
+        list,
+        home
+      })
       const placed = A.map(placeThreads(parts), (thread) => [
         A.join(
           A.sort(
@@ -1177,7 +1184,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const owners = OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: [root] }] })
       const { parts, unreadRepositories } = yield* Effect.acquireUseRelease(
         fs.chmod(shut, 0),
-        () => readClaudeParts({ projects: [projects], list: owners, home: root }),
+        () => readClaudeParts({ models: privateModels, projects: [projects], list: owners, home: root }),
         () => Effect.ignore(fs.chmod(shut, 0o700))
       )
       deepStrictEqual(
@@ -1201,7 +1208,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const owners = OwnerList.make({ listed: [{ owner: MineOwner.make({}), remotes: ["git.example/x/own"] }] })
       const { parts, unreadRepositories } = yield* Effect.acquireUseRelease(
         fs.chmod(shut, 0),
-        () => readClaudeParts({ projects: [projects], list: owners, home: root }),
+        () => readClaudeParts({ models: privateModels, projects: [projects], list: owners, home: root }),
         () => Effect.ignore(fs.chmod(shut, 0o700))
       )
       deepStrictEqual(
@@ -1260,7 +1267,12 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const owners = OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: [root] }] })
       const found = yield* placed(owners)
       deepStrictEqual(found, [["one", "private", "PartUnread"]])
-      const { unreadRepositories } = yield* readClaudeParts({ projects: [projects], list: owners, home })
+      const { unreadRepositories } = yield* readClaudeParts({
+        models: privateModels,
+        projects: [projects],
+        list: owners,
+        home
+      })
       deepStrictEqual(unreadRepositories, 1)
     })
   )
@@ -1276,7 +1288,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* plant({ file: "-a/twice/subagents/agent-1.jsonl", records: [typed({ says: "Ask Acme Corp" })] })
       const found = yield* placed(list)
       deepStrictEqual(found, [["twice", "mine", "OwnFolder"]])
-      const { parts } = yield* readClaudeParts({ projects: [projects], list, home })
+      const { parts } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
       deepStrictEqual(
         A.map(parts, ({ signs }) => signs.ran),
         [{ mine: 3, listedPrivate: 0, elsewhere: 1 }]
@@ -1599,7 +1611,12 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* place({ file: "-a/cleaned/subagents/agent-1.jsonl", records: [opened] })
       yield* place({ file: "-a/kept.jsonl", records: [typed({ says: "go" })] })
 
-      const { parts, places } = yield* readClaudeParts({ projects: [projects, older], list, home })
+      const { parts, places } = yield* readClaudeParts({
+        models: privateModels,
+        projects: [projects, older],
+        list,
+        home
+      })
       const both = A.filter(parts, ({ session }) => session === "both")
       deepStrictEqual(
         A.map(both, ({ signs, size }) => [signs.ran.mine, size]),
@@ -1625,11 +1642,134 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
   )
 
   it.effect(
+    "leaves out each session that holds what was said under a private model, wherever that one stands",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { projects, plant } = yield* makePlaces()
+      const underPrivate = { type: "api-request", params: { model: "private/one" } }
+      const markOf = (uuid: string) => ({ type: "system", subtype: "compact_boundary", cwd: work, uuid })
+      const said = typed({ says: "go" })
+      const copied = (sessionId: string) => ({ ...said, forkedFrom: { sessionId } })
+      yield* plant({ file: "-a/hidden.jsonl", records: [said, underPrivate, markOf("one"), said] })
+      yield* plant({ file: "-b/named.jsonl", records: [copied("hidden")] })
+      yield* plant({ file: "-c/further.jsonl", records: [copied("named")] })
+      yield* plant({ file: "-b/marked.jsonl", records: [markOf("one"), said] })
+      yield* plant({ file: "-d/parent.jsonl", records: [said] })
+      yield* plant({
+        file: "-d/agent-1.jsonl",
+        records: [{ ...said, isSidechain: true, sessionId: "parent" }, underPrivate]
+      })
+      yield* plant({ file: "-e/open.jsonl", records: [said, markOf("two"), said] })
+      yield* plant({ file: "-e/after.jsonl", records: [markOf("two"), said] })
+      const { parts, withheld } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
+      const kept = A.sort(
+        A.map(parts, ({ session }) => session),
+        Str.Order
+      )
+      deepStrictEqual(kept, ["after", "open"])
+      strictEqual(withheld, 6)
+    })
+  )
+
+  it.effect(
+    "leaves out each session that a private one says it goes on in, however far on, and counts a waiting one once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { projects, plant, write } = yield* makePlaces()
+      const underPrivate = { type: "api-request", params: { model: "private/one" } }
+      const said = typed({ says: "go" })
+      const summary = { ...said, isCompactSummary: true }
+      const goesOnIn = (session: string) => ({ type: "continued-in", continuedInSessionId: session })
+      const unanswered = yield* UnknownValue.FromJson.encodeUnknownEffect(summary)
+      yield* plant({ file: "-a/first.jsonl", records: [said, underPrivate, goesOnIn("second"), goesOnIn("nowhere")] })
+      yield* plant({ file: "-b/second.jsonl", records: [summary, goesOnIn("third")] })
+      yield* write({ file: "-a/third.jsonl", lines: `${unanswered}\n` })
+      yield* plant({ file: "-a/early.jsonl", records: [said, goesOnIn("late")] })
+      yield* plant({ file: "-a/late.jsonl", records: [summary] })
+      const { parts, withheld, waiting } = yield* readClaudeParts({
+        models: privateModels,
+        projects: [projects],
+        list,
+        home
+      })
+      const kept = A.sort(
+        A.map(parts, ({ session }) => session),
+        Str.Order
+      )
+      deepStrictEqual(kept, ["early", "late"])
+      deepStrictEqual([withheld, waiting], [3, 0])
+    })
+  )
+
+  it.effect(
+    "holds back and counts apart each session whose source is not here, however far back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { projects, plant, write } = yield* makePlaces()
+      const underPrivate = { type: "api-request", params: { model: "private/one" } }
+      const said = typed({ says: "go" })
+      const copied = (sessionId: string) => ({ ...said, forkedFrom: { sessionId } })
+      const from = (one: { readonly id: string | null; readonly via: string }) => ({
+        type: "derived-from",
+        sessions: [one]
+      })
+      const unanswered = yield* UnknownValue.FromJson.encodeUnknownEffect(copied("named"))
+      yield* plant({ file: "-a/named.jsonl", records: [copied("gone")] })
+      yield* plant({ file: "-a/unnamed.jsonl", records: [from({ id: null, via: "compact" }), said] })
+      // It names no model yet, and the one after it does. Both wait for the source.
+      yield* write({ file: "-b/between.jsonl", lines: `${unanswered}\n` })
+      yield* plant({ file: "-c/further.jsonl", records: [copied("between")] })
+      yield* plant({ file: "-d/hidden.jsonl", records: [said, underPrivate] })
+      yield* plant({ file: "-d/both.jsonl", records: [copied("gone"), copied("hidden")] })
+      yield* plant({ file: "-e/cleared.jsonl", records: [from({ id: "gone", via: "clear" }), said] })
+      yield* plant({ file: "-e/started.jsonl", records: [from({ id: null, via: "launch" }), said] })
+      const { parts, withheld, sourceGone, waiting } = yield* readClaudeParts({
+        models: privateModels,
+        projects: [projects],
+        list,
+        home
+      })
+      const kept = A.sort(
+        A.map(parts, ({ session }) => session),
+        Str.Order
+      )
+      deepStrictEqual(kept, ["cleared", "started"])
+      deepStrictEqual([withheld, sourceGone, waiting], [2, 4, 0])
+    })
+  )
+
+  it.effect(
+    "places a thread whose later half names no model yet, and doubts a session that may name one in an unread file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { projects, plant, write, placed } = yield* makePlaces()
+      const goesOn = { type: "continued-in", continuedInSessionId: "later" }
+      const unanswered = yield* UnknownValue.FromJson.encodeUnknownEffect(typed({ says: "go" }))
+      yield* plant({ file: "-a/early.jsonl", records: [typed({ says: "go" }), goesOn] })
+      yield* write({ file: "-a/later.jsonl", lines: `${unanswered}\n` })
+      yield* write({ file: "-a/shut.jsonl", lines: `${unanswered}\n` })
+      const children = path.join(projects, "-a/shut/subagents")
+      yield* fs.makeDirectory(children, { recursive: true })
+      yield* fs.symlink(path.join(children, "nowhere"), path.join(children, "agent-1.jsonl"))
+      const found = yield* placed(list)
+      deepStrictEqual(found, [
+        ["early", "mine", "OwnFolder"],
+        ["shut", "private", "PartUnread"]
+      ])
+      const { waiting } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
+      strictEqual(waiting, 1)
+    })
+  )
+
+  it.effect(
     "names a folder that cannot be listed and reads the others",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const { root, projects, plant } = yield* makePlaces()
       yield* plant({ file: "-a/one.jsonl", records: [typed({ says: "go" })] })
-      const { parts, places } = yield* readClaudeParts({ projects: [`${root}/gone`, projects], list, home })
+      const { parts, places } = yield* readClaudeParts({
+        models: privateModels,
+        projects: [`${root}/gone`, projects],
+        list,
+        home
+      })
       deepStrictEqual(places, [
         { folder: `${root}/gone`, sessions: Result.fail("it could not be listed") },
         { folder: projects, sessions: Result.succeed(1) }
@@ -1655,7 +1795,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* fs.makeDirectory(path.join(backup, "claude"), { recursive: true })
       yield* fs.copy(projects, path.join(backup, "claude", "projects"))
       const further = [backup, root, path.join(projects, "-a"), path.join(projects, "-b"), inSession]
-      const { parts, places } = yield* readClaudeParts({ projects: further, list, home })
+      const { parts, places } = yield* readClaudeParts({ models: privateModels, projects: further, list, home })
       deepStrictEqual(parts, [])
       deepStrictEqual(
         places,
@@ -1675,7 +1815,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const { projects, plant } = yield* makePlaces()
       yield* plant({ file: "-a/one.jsonl", records: [typed({ says: "go" })] })
       yield* fs.symlink("/nowhere/-b", path.join(projects, "-b"))
-      const { parts, places } = yield* readClaudeParts({ projects: [projects], list, home })
+      const { parts, places } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
       deepStrictEqual(places, [
         { folder: projects, sessions: Result.succeed(1) },
         { folder: path.join(projects, "-b"), sessions: Result.fail("it leads nowhere") }
@@ -1693,9 +1833,14 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const { root, projects, write } = yield* makePlaces()
-      yield* write({ file: "-a/one.jsonl", lines: "{ cut off\n" })
+      yield* write({ file: "-a/one.jsonl", lines: `{ cut off\n${modelLine()}` })
       yield* fs.copy(projects, path.join(root, "older"))
-      const { unreadLines } = yield* readClaudeParts({ projects: [projects, path.join(root, "older")], list, home })
+      const { unreadLines } = yield* readClaudeParts({
+        models: privateModels,
+        projects: [projects, path.join(root, "older")],
+        list,
+        home
+      })
       deepStrictEqual(unreadLines, 1)
     })
   )

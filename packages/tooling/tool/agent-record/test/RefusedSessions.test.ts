@@ -36,6 +36,7 @@ import type {
   EnrollmentUnreadable,
   LedgerUnreadable,
   OutboxUnwritable,
+  PrivateModelsUnreadable,
   TransferStopped
 } from "@beep/agent-record/AgentRecordTool"
 import { RebuildStopped, RefusalsStopped } from "@beep/agent-record/AgentRecordTool"
@@ -51,6 +52,7 @@ import { RefusedSession, RefusedSessions } from "../src/RefusedSessions.schema.t
 import { heldRefusals, pullRefusals, writeRefusals } from "../src/RefusedSessions.task.ts"
 import { unheldStore } from "../src/SharedRebuild.task.ts"
 import { withLines } from "./support/Lines.fixture.ts"
+import { listPrivateModels, modelLine } from "./support/ModelLines.fixture.ts"
 import { printed as answered, effectfulSpawner, saidFailure } from "./support/Processes.fixture.ts"
 import type { OpCommand } from "./support/Refused.fixture.ts"
 import {
@@ -149,6 +151,7 @@ type Stops =
   | LedgerUnreadable
   | OutboxUnwritable
   | PlatformError.PlatformError
+  | PrivateModelsUnreadable
   | RebuildStopped
   | RefusalsStopped
   | S.SchemaError
@@ -183,6 +186,9 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
         A.map([one, typed, two], (sender) => refuses({ harness: "ClaudeCode", file: "gone.jsonl", sender })),
         [true, true, false]
       )
+      const unnamed = { entries: [{ harness: "ClaudeCode", sessionId: "gone" } as const] }
+      strictEqual(refusesFile(unnamed)({ harness: "ClaudeCode", file: "gone.jsonl" }), true)
+      strictEqual(refusesEvidence(unnamed)({ harness: "ClaudeCode", file: "gone.jsonl", sender: one }), false)
     })
   )
 
@@ -500,7 +506,11 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
       yield* fs.makeDirectory(projects, { recursive: true })
       yield* Effect.forEach(
         ["first", "stays"],
-        (session) => fs.writeFileString(`${projects}/${session}.jsonl`, '{"type":"user","cwd":"/invented/widgets"}\n'),
+        (session) =>
+          fs.writeFileString(
+            `${projects}/${session}.jsonl`,
+            '{"type":"user","cwd":"/invented/widgets"}\n' + modelLine()
+          ),
         { concurrency: 1, discard: true }
       )
       yield* machine.refused(setUpArgs)
@@ -508,8 +518,15 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
         `${machine.home}/.config/agent-record/enrollment.json`,
         `{"person":"octocat","machine":"invented","worker":"${url}","repositories":[{"repository":"invented/widgets","clones":["/invented/widgets"]}]}`
       )
-      const { lines } = yield* withLines(machine.captured)
+      const unlisted = yield* machine.captured.pipe(
+        Effect.match({ onFailure: String, onSuccess: () => "It captured." })
+      )
+      assertTrue(Str.includes("No session was looked into")(unlisted))
       const outbox = `${machine.home}/.local/share/agent-record/outbox`
+      const isQueued = yield* fs.exists(outbox)
+      assertTrue(!isQueued)
+      yield* listPrivateModels(`${machine.home}/.config/agent-record`)
+      const { lines } = yield* withLines(machine.captured)
       const runs = yield* fs.readDirectory(outbox)
       const captured = yield* Effect.forEach(
         runs,

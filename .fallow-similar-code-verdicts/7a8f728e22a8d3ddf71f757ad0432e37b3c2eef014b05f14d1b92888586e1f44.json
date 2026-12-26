@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a8f728e22a8d3ddf71f757ad0432e37b3c2eef014b05f14d1b92888586e1f44",
+  "review_key": "similar-code:review:v1:61128055fc8eb7b2011ffea00bcf3692826c74eae32049decd1a42a4d5341657",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "One calls the other. toolRows goes through the tool uses of a line and picks by the tool's name which further row each needs: a sub-agent, a skill or a question. spawnRows writes only the sub-agent rows of one such use, from its progress lines and its result."
+}

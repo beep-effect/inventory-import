@@ -6,7 +6,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
-import { deepStrictEqual } from "@effect/vitest/utils"
+import { assertInclude, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -28,6 +28,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { ownersCommand } from "../src/Owners.command.ts"
 import { withLines } from "./support/Lines.fixture.ts"
+import { listPrivateModels, modelLine } from "./support/ModelLines.fixture.ts"
 import { answerOf, scriptedSpawner } from "./support/Processes.fixture.ts"
 
 const now = DateTime.makeUnsafe("2031-01-02T00:00:00Z")
@@ -44,14 +45,17 @@ interface Home {
   /** The person's own folder of work, by the list of owners. */
   readonly work: string
   readonly at: (...parts: ReadonlyArray<string>) => string
-  /** Write a session of one size, last changed so many hours ago. */
+  /** Write a session of one size, last changed so many hours ago, in which a model ran unless it is said that none did. */
   readonly plant: (made: {
     readonly file: string
     readonly hours: number
     readonly records: ReadonlyArray<unknown>
+    readonly isUnanswered?: boolean
   }) => Effect.Effect<void, Fails>
   /** What the command prints with these words. */
   readonly run: (args: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<string>, Fails, Needs>
+  /** The file that lists the private models. */
+  readonly privateModelsFile: string
 }
 
 /** An invented home with a list of owners in its place: the person, who works in `work`, and a client, in `acme`. */
@@ -71,21 +75,25 @@ const makeHome = Effect.fnUntraced(function* (
   })
   yield* fs.makeDirectory(at(".config/agent-record"), { recursive: true })
   yield* fs.writeFileString(at(".config/agent-record/owners.json"), list)
+  const privateModelsFile = yield* listPrivateModels(at(".config/agent-record"))
   yield* now.pipe(DateTime.toEpochMillis, TestClock.setTime)
   return {
     home,
     work: at("work"),
     at,
+    privateModelsFile,
     plant: Effect.fnUntraced(function* (made: {
       readonly file: string
       readonly hours: number
       readonly records: ReadonlyArray<unknown>
+      readonly isUnanswered?: boolean
     }): Effect.fn.Return<void, Fails> {
       yield* fs.makeDirectory(path.dirname(at(made.file)), { recursive: true })
       const lines = yield* Effect.forEach(made.records, (one) => UnknownValue.FromJson.encodeUnknownEffect(one), {
         concurrency: 1
       })
-      yield* fs.writeFileString(at(made.file), Str.padEnd(size - 1)(A.join(lines, "\n")) + "\n")
+      const text = `${A.join(lines, "\n")}\n${made.isUnanswered === true ? "" : modelLine()}`
+      yield* fs.writeFileString(at(made.file), Str.padEnd(size - 1)(text) + "\n")
       yield* fs.utimes(at(made.file), hoursAgo(made.hours), hoursAgo(made.hours))
     }),
     run: Effect.fnUntraced(function* (
@@ -163,12 +171,95 @@ layer(NodeServices.layer)("agents owners", (it) => {
         `client-acme                    2${sizeOf(2)}       1            1  it ran in the client's folder or opened its files`,
         `mine                           1${sizeOf(2)}       1            0  it ran mostly in your folders`,
         `private                        1${sizeOf(1)}       0            0  to sort: the thread that started it was not found`,
+        "Sessions of the private launcher, which go to no store: 0.",
+        "Sessions held back because one whose words they hold was not found: 0.",
+        "Sessions that name no model yet, so they were not looked into: 0.",
         "Could not be read: 0 files, 0 lines and 0 repositories.",
         noStarters,
         legend,
         `Read: ${at("first")}: 4 sessions`,
         `Read: ${at("second")}: 2 sessions`,
         "Only the folders given were read, and no others were looked for."
+      ])
+    })
+  )
+
+  it.effect(
+    "leaves a session out, with its sub-agents and its copies, when any of its files names a private model",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { work, at, plant, run } = yield* makeHome()
+      const mark = { type: "api-request", params: { model: "private/one" } }
+      yield* plant({ file: "first/-a/session-one.jsonl", hours: 13, records: [ran(work)] })
+      yield* plant({ file: "first/-a/session-one/subagents/agent-a.jsonl", hours: 13, records: [ran(work), mark] })
+      yield* plant({ file: "first/-b/session-one.jsonl", hours: 13, records: [ran(at("acme"))] })
+      yield* plant({ file: "first/-a/session-two.jsonl", hours: 13, records: [ran(work)] })
+      const printed = yield* run(["--projects", at("first")])
+      deepStrictEqual(A.take(printed, 4), [
+        "1 sessions are 1 threads. Nothing was written or sent.",
+        "Store                    Threads        Size  Active   As starter  Why",
+        `mine                           1${sizeOf(1)}       0            0  it ran mostly in your folders`,
+        "Sessions of the private launcher, which go to no store: 1."
+      ])
+    })
+  )
+
+  it.effect(
+    "gives no store a session that holds the words of one that is not here, and counts it apart",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { work, at, plant, run } = yield* makeHome()
+      const copied = { ...ran(work), forkedFrom: { sessionId: "session-gone" } }
+      yield* plant({ file: "first/-a/session-one.jsonl", hours: 13, records: [ran(work)] })
+      yield* plant({ file: "first/-a/session-two.jsonl", hours: 13, records: [copied] })
+      const printed = yield* run(["--projects", at("first")])
+      deepStrictEqual(A.take(printed, 6), [
+        "1 sessions are 1 threads. Nothing was written or sent.",
+        "Store                    Threads        Size  Active   As starter  Why",
+        `mine                           1${sizeOf(1)}       0            0  it ran mostly in your folders`,
+        "Sessions of the private launcher, which go to no store: 0.",
+        "Sessions held back because one whose words they hold was not found: 1.",
+        "Sessions that name no model yet, so they were not looked into: 0."
+      ])
+    })
+  )
+
+  it.effect(
+    "stops before it looks into any session where the list of private models is missing or cannot be read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const { work, at, plant, run, privateModelsFile } = yield* makeHome()
+      yield* plant({ file: "first/-a/session-one.jsonl", hours: 13, records: [ran(work)] })
+      const attempt = run(["--projects", at("first")]).pipe(
+        Effect.match({ onFailure: String, onSuccess: () => "It ran." })
+      )
+      yield* fs.writeFileString(privateModelsFile, '{"prefixes":"secret-word"}')
+      const broken = yield* attempt
+      assertInclude(broken, `No session was looked into: ${privateModelsFile} is missing or holds no list.`)
+      assertTrue(!Str.includes("secret-word")(broken))
+      yield* fs.remove(privateModelsFile)
+      const missing = yield* attempt
+      strictEqual(missing, broken)
+    })
+  )
+
+  it.effect(
+    "looks into no session until one of its files names a model, and counts those that wait",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { work, at, plant, run } = yield* makeHome()
+      const unanswered = { hours: 13, records: [ran(at("acme"))], isUnanswered: true }
+      yield* plant({ file: "first/-a/session-one.jsonl", ...unanswered })
+      yield* plant({ file: "first/-a/session-one/subagents/agent-a.jsonl", ...unanswered })
+      // A sub-agent of this one was answered, so its own transcript shows where it belongs.
+      yield* plant({ file: "first/-a/session-two.jsonl", ...unanswered })
+      yield* plant({ file: "first/-a/session-two/subagents/agent-a.jsonl", hours: 13, records: [ran(work)] })
+      const printed = yield* run(["--projects", at("first")])
+      deepStrictEqual(A.take(printed, 7), [
+        "1 sessions are 1 threads. Nothing was written or sent.",
+        "Store                    Threads        Size  Active   As starter  Why",
+        `client-acme                    1${sizeOf(2)}       0            0  it ran in the client's folder or opened its files`,
+        "Sessions of the private launcher, which go to no store: 0.",
+        "Sessions held back because one whose words they hold was not found: 0.",
+        "Sessions that name no model yet, so they were not looked into: 1.",
+        "Could not be read: 0 files, 0 lines and 0 repositories."
       ])
     })
   )
@@ -210,6 +301,9 @@ layer(NodeServices.layer)("agents owners", (it) => {
         `mine                           3${sizeOf(3)}       0            0  it ran mostly in your folders`,
         // Another transcript of the first session stands in a place that nobody named.
         `private                        1${sizeOf(1)}       0            0  to sort: a part of it, or a place that may hold one, was not read`,
+        "Sessions of the private launcher, which go to no store: 0.",
+        "Sessions held back because one whose words they hold was not found: 0.",
+        "Sessions that name no model yet, so they were not looked into: 0.",
         "Could not be read: 0 files, 0 lines and 0 repositories.",
         noStarters,
         legend,
@@ -279,17 +373,20 @@ layer(NodeServices.layer)("agents owners", (it) => {
       yield* plant({ file: `.claude/projects/-a/${sessionFile(1)}`, hours: 13, records: [ran(work)] })
       yield* plant({ file: `.claude/projects/-a/${sessionFile(2)}`, hours: 13, records: [ran(at("acme"))] })
       const printed = yield* noIndex(run([]))
-      deepStrictEqual(A.take(printed, 8), [
+      deepStrictEqual(A.take(printed, 11), [
         "2 sessions are 2 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
         `client-acme                    1${sizeOf(1)}       0            0  it ran in the client's folder or opened its files`,
         `private                        1${sizeOf(1)}       0            0  to sort: a part of it, or a place that may hold one, was not read`,
+        "Sessions of the private launcher, which go to no store: 0.",
+        "Sessions held back because one whose words they hold was not found: 0.",
+        "Sessions that name no model yet, so they were not looked into: 0.",
         "Could not be read: 0 files, 0 lines and 0 repositories.",
         noStarters,
         legend,
         `Read: ${at(".claude/projects")}: 2 sessions`
       ])
-      deepStrictEqual(A.get(printed, 8), O.some(`Not read: ${at("gone")}: it could not be listed`))
+      deepStrictEqual(A.get(printed, 11), O.some(`Not read: ${at("gone")}: it could not be listed`))
     })
   )
 

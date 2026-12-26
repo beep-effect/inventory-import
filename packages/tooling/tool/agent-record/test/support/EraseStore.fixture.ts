@@ -129,6 +129,8 @@ const storeAt = (input: {
     hashOf,
     /** Where this machine keeps the evidence of the store. */
     kept: `${home}/.cache/agent-record/evidence/${host}`,
+    /** Where this machine keeps the messages of the store's sessions. */
+    messages: `${home}/.cache/agent-record/messages/${host}`,
     /** This machine's copy of the list. */
     copy: `${home}/.config/agent-record/refused/${host}.json`,
     /** Set the list up on this machine. */

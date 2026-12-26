@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ff1a94536c255619f4dba52c45bbb8d1c7b2c993003220c64dd25954dd68d225",
+  "review_key": "similar-code:review:v1:490e5a07928c67ebc920702a85b0f520b6192f06476ccacc23c6c6b814fb1e78",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both ask whether the session of a file is on the list of erased sessions, and only refusesEvidence asks who sent it. A file on this machine is refused under any sender, because a machine enrolled again under another name still holds the same session. A stored segment is refused only for its own sender, and an entry without a sender refuses none, so that another machine's session with the same id stays."
+}

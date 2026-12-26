@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:211dc66a45cda0cd509b4fff9a11e71f4366a84a2c45e0dd6413da67ed08b562",
+  "review_key": "similar-code:review:v1:dfd17b61bdaf9b8f1bfb5e39a4145fa55941ccfe6edfd504feefc08d241d1128",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "One calls the other. describeSession makes the one session row: when the session began, its folder, branch and settings, read from the lines written in it. witnessRows makes all rows of a transcript. It takes that session row, adds the briefings read, and goes on to the turns, tool calls and what could not be read, for which it needs the copied lines that describeSession passes over."
+}

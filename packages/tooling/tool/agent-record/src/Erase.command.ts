@@ -42,6 +42,7 @@ import { lastWords, nameOfJob, sessionOfJob } from "./EraseWords.rules.ts"
 import { Fingerprint, RollingChecksum } from "./Fingerprint.schema.ts"
 import { scanChunks } from "./Fingerprint.task.ts"
 import { keptEvidenceFolder, readerFolders } from "./KeptEvidence.task.ts"
+import { forgetMessages, messagesFolder } from "./Messages.task.ts"
 import { longestReading } from "./OnePassword.task.ts"
 import { BareSessionId } from "./RefusedSessions.schema.ts"
 import { publishSharedRebuild } from "./SharedRebuild.task.ts"
@@ -235,6 +236,16 @@ const applyAll = Effect.fnUntraced(function* ({
   }
 })
 
+/** Another build may have published first, and kept the messages that it had read before the edits. */
+const forgetAfterStop = (messages: string) =>
+  forgetMessages(messages).pipe(
+    Effect.catch(() =>
+      Effect.logWarning(
+        `Could not remove the messages kept on this machine, which may hold what this erase removes: ${messages}.`
+      )
+    )
+  )
+
 /** Finish an erase that is journaled: apply its edits, publish a build without what it removed, and clean up. */
 const finishErase = Effect.fnUntraced(
   function* ({
@@ -244,11 +255,20 @@ const finishErase = Effect.fnUntraced(
     readonly run: EraseRun
     readonly started: StartedErase
   }): Effect.fn.Return<FinishedErase, Failure, Needs> {
-    const { client, kept, hold } = run
+    const { client, kept, messages, hold } = run
     const { operation } = started
+    // A build that read the evidence before this erase loses what it gathered, so it cannot put erased words back.
+    yield* forgetMessages(messages)
     yield* applyAll({ client, operation })
-    const refused = yield* holdIfPossible({ hold, jobs: [started.job] })
-    const published = yield* publishSharedRebuild({ url: hold.url, kept, refused, erase: true }).pipe(Effect.scoped)
+    // One that read the evidence before the edits may have gathered it only now.
+    yield* forgetMessages(messages)
+    const list = yield* holdIfPossible({ hold, jobs: [started.job] })
+    const { entries } = O.getOrElse(list, () => ({ entries: [] }))
+    // The list may lack this session: this machine may have no list, and a resumed erase may not know the sender.
+    const refused = O.some({ entries: [...entries, ...O.toArray(sessionOfJob(started.job))] })
+    const published = yield* publishSharedRebuild({ url: hold.url, kept, messages, refused, erase: true }).pipe(
+      Effect.scoped
+    )
     // This erase's own folders are gone by now, so any that is left belongs to another run.
     const others = yield* readerFolders(kept)
     yield* client
@@ -260,7 +280,7 @@ const finishErase = Effect.fnUntraced(
     Effect.tapError(effect, () =>
       Effect.logWarning(
         `The erase of ${nameOfJob(started.job)} has begun and may not be finished. Running the same command again finishes what is left of it.`
-      ).pipe(Effect.andThen(sayStillHeld(run.hold)))
+      ).pipe(Effect.andThen(forgetAfterStop(run.messages)), Effect.andThen(sayStillHeld(run.hold)))
     )
 )
 
@@ -355,17 +375,21 @@ const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect
   if (A.some(starting, lacksChecksum))
     return yield* stop("Give --checksum. `bun run beep agents fingerprint` prints it with the hash and the length.")
   const kept = yield* keptEvidenceFolder(url)
+  const messages = yield* messagesFolder(url)
   const id = yield* holdName(requests)
   const listed = yield* Ref.make<ListedJobs>({ sure: [], unsure: [] })
   const hold = { id, url, pause, listed }
   // The list is read before anything is removed, so one that cannot be read never leaves an erase half done.
   yield* askToWait({ hold, resumed: A.map(resumed, ({ job }) => job), starting })
   const { done, gone } = yield* eraseEach({
-    run: { client, kept, reason: input.reason, hold },
+    run: { client, kept, messages, reason: input.reason, hold },
     resumed,
     starting
   }).pipe(Effect.tapError(() => sayListed(hold)))
   const last = yield* lastReading({ hold, jobs: A.map(done, ({ job }) => job) })
+  // Another machine may have erased them. An erase that this command finished has gathered the messages again already.
+  // This comes last, so a table that cannot be removed leaves no sender waiting.
+  if (A.isReadonlyArrayEmpty(done)) yield* forgetMessages(messages)
   return lastWords({ kept, done, gone, last })
 })
 

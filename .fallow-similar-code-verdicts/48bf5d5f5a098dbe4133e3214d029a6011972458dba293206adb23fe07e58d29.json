@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:48bf5d5f5a098dbe4133e3214d029a6011972458dba293206adb23fe07e58d29",
+  "review_key": "similar-code:review:v1:68ea727c3ad67df785d8b2cd79d78ddf9bba102dd7dfbb9d7ad67656be032132",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "They differ in what an entry or a question without a sender means. namesSession takes a session, and with no sender given it answers for anybody's. refusesEvidence takes a stored file, finds the session in its name, always goes by its sender, and passes over entries that have none. With one rule for both, an entry without a sender would refuse every machine's evidence, or a session would seem not to be listed."
+}

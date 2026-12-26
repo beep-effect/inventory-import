@@ -37,6 +37,7 @@ import { eraseSnapshot } from "./EraseSnapshot.task.ts"
 import type { EraseJob } from "./EraseWords.rules.ts"
 import { nameOfJob, nothingFound, planRefusal, sessionOfJob } from "./EraseWords.rules.ts"
 import { fingerprintEdits } from "./FingerprintErase.task.ts"
+import { forgetMessages } from "./Messages.task.ts"
 import { heldRefusals } from "./RefusedSessions.task.ts"
 import type { remote } from "./Transfer.task.ts"
 
@@ -61,6 +62,8 @@ const unauthorized = "Could not authorize erase. Check the dedicated erase crede
 export interface EraseRun {
   readonly client: Client
   readonly kept: string
+  /** This machine's folder for the messages of the store's sessions. */
+  readonly messages: string
   readonly reason: string
   readonly hold: EraseHold
 }
@@ -154,7 +157,11 @@ const planJob = Effect.fnUntraced(function* ({
   const { fingerprint } = job.target
   if (fingerprint !== undefined) {
     const { edits, gaps } = yield* fingerprintEdits({ snapshot, target: fingerprint })
-    if (!A.isReadonlyArrayNonEmpty(edits)) return yield* stop(nothingFound(gaps))
+    if (!A.isReadonlyArrayNonEmpty(edits)) {
+      // The secret may have left the store in another machine's erase, and still stand in what was gathered here before.
+      yield* forgetMessages(run.messages)
+      return yield* stop(nothingFound(gaps))
+    }
     return Result.succeed({ job, edits, gaps })
   }
   const target = yield* Effect.fromOption(sessionOfJob(job), () => stop("A session target is required."))
@@ -321,6 +328,8 @@ const attemptStart = Effect.fnUntraced(function* ({
   }
   // On the list before anything is removed, so that a command killed after this lets no line back in.
   yield* holdBeforeStart({ hold: run.hold, jobs: left })
+  // Gone before the erase is journaled, so that a command killed after this leaves no erased word on this machine.
+  yield* forgetMessages(run.messages)
   return yield* journal({
     run,
     planned: A.headNonEmpty(ready),

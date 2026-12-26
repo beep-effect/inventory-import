@@ -71,7 +71,14 @@ export class CaptureSummary extends S.Opaque<CaptureSummary, { readonly brand: u
     segments: $Natural.pipe(S.annotateKey({ description: "Segments written" })),
     size: S.ByteSizeFromNumber.pipe(S.annotateKey({ description: "Bytes captured in segments, before compression" })),
     unjudged: $Natural.pipe(S.annotateKey({ description: "Sessions left out: their repository could not be told" })),
-    refused: $Natural.pipe(S.annotateKey({ description: "Files left out: their session was erased from the store" }))
+    refused: $Natural.pipe(S.annotateKey({ description: "Files left out: their session was erased from the store" })),
+    withheld: $Natural.pipe(
+      S.annotateKey({ description: "Sessions left out: a launcher ran them whose words are kept nowhere" })
+    ),
+    sourceGone: $Natural.pipe(
+      S.annotateKey({ description: "Sessions held back: one whose words they hold is not on this machine" })
+    ),
+    waiting: $Natural.pipe(S.annotateKey({ description: "Sessions held back: no line of them names a model yet" }))
   }).pipe($I.annotate("CaptureSummary", { description: "What a capture run did" }))
 ) {
   /** Counts what the run captured and reports the sources it could not judge. */
@@ -80,6 +87,12 @@ export class CaptureSummary extends S.Opaque<CaptureSummary, { readonly brand: u
     `Sources: ${self.covered} covered, ${self.idle} idle, ${self.unparsed} could not be read, ${self.absent} absent. ` +
     `Sessions left out because their repository could not be told: ${self.unjudged}. ` +
     (self.refused === 0 ? "" : `Files of erased sessions left out: ${self.refused}. `) +
+    // Also when there are none, so that a list that fits no name is seen.
+    `Sessions of the private launcher left out: ${self.withheld}. ` +
+    (self.sourceGone === 0
+      ? ""
+      : `Sessions held back because one whose words they hold is not here: ${self.sourceGone}. `) +
+    (self.waiting === 0 ? "" : `Sessions held back until a line names their model: ${self.waiting}. `) +
     "Nothing left the machine."
 }
 
@@ -100,16 +113,18 @@ export declare namespace CaptureSummary {
     readonly size: number
     readonly unjudged: number
     readonly refused: number
+    readonly withheld: number
+    readonly sourceGone: number
+    readonly waiting: number
   }
 }
 
-/** What capturing one source gave: its receipt, segments, redaction counts, ledger entries, unjudged sessions and refused files. */
-interface SourceCapture {
+/** What capturing one source gave, and how much of it was left out by each reason. The receipt is sent; those counts are not. */
+interface SourceCapture extends Pick<SourceFiles, "unjudged" | "withheld" | "sourceGone" | "waiting"> {
   readonly receipt: Receipt
   readonly segments: ReadonlyArray<Segment>
   readonly redactions: ReadonlyArray<RedactionCount>
   readonly entries: ReadonlyArray<LedgerEntry>
-  readonly unjudged: number
   readonly refused: number
 }
 
@@ -261,19 +276,19 @@ export const capture = Effect.fn("capture")(function* (input: {
     const nothing = {
       segments: A.empty<Segment>(),
       redactions: A.empty<RedactionCount>(),
-      entries: A.empty<LedgerEntry>()
+      entries: A.empty<LedgerEntry>(),
+      unjudged: 0,
+      refused: 0,
+      withheld: 0,
+      sourceGone: 0,
+      waiting: 0
     }
     if (!(yield* fs.exists(source.root).pipe(Effect.orElseSucceed(() => false)))) {
-      return { ...nothing, receipt: receipt(Absent.make({})), unjudged: 0, refused: 0 }
+      return { ...nothing, receipt: receipt(Absent.make({})) }
     }
     const listed: Result.Result<SourceFiles, SourceUnreadable> = yield* Effect.result(reader.files(source))
     if (Result.isFailure(listed)) {
-      return {
-        ...nothing,
-        receipt: receipt(Unparsed.make({ reason: listed.failure.message })),
-        unjudged: 0,
-        refused: 0
-      }
+      return { ...nothing, receipt: receipt(Unparsed.make({ reason: listed.failure.message })) }
     }
     const allowed = A.filter(listed.success.files, (file) => !refuses({ harness: source.harness, file }))
     const results = yield* Effect.forEach(
@@ -287,7 +302,7 @@ export const capture = Effect.fn("capture")(function* (input: {
       { concurrency: 1 }
     )
     const captured = A.getSuccesses(results)
-    const failed = A.getFailures(results)
+    const failed = [...listed.success.unread, ...A.getFailures(results)]
     const segments = A.flatMap(captured, (one) => one.segments)
     const redactions = A.flatMap(captured, (one) => one.redactions)
     const entries = A.filterMap(
@@ -313,6 +328,9 @@ export const capture = Effect.fn("capture")(function* (input: {
       entries,
       receipt: receipt(coverage),
       unjudged: listed.success.unjudged,
+      withheld: listed.success.withheld,
+      sourceGone: listed.success.sourceGone,
+      waiting: listed.success.waiting,
       refused: listed.success.files.length - allowed.length
     }
   })
@@ -388,6 +406,9 @@ export const capture = Effect.fn("capture")(function* (input: {
     segments: segments.length,
     size: ByteSize.bytes(A.reduce(segments, 0, (total, segment) => total + Number(ByteSize.toBigInt(segment.size)))),
     unjudged: A.reduce(bySource, 0, (total, one) => total + one.unjudged),
-    refused: A.reduce(bySource, 0, (total, one) => total + one.refused)
+    refused: A.reduce(bySource, 0, (total, one) => total + one.refused),
+    withheld: A.reduce(bySource, 0, (total, one) => total + one.withheld),
+    sourceGone: A.reduce(bySource, 0, (total, one) => total + one.sourceGone),
+    waiting: A.reduce(bySource, 0, (total, one) => total + one.waiting)
   })
 })

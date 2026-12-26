@@ -7,11 +7,11 @@
  */
 
 import * as Context from "effect/Context"
-import type * as Effect from "effect/Effect"
+import * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type { SourceUnreadable } from "./AgentRecord.errors.ts"
+import { SourceUnreadable } from "./AgentRecord.errors.ts"
 import type { Enrollment } from "./Evidence.schema.ts"
 import { Cursor, Source } from "./Evidence.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -92,9 +92,11 @@ export declare namespace Chunk {
  * **Details**
  *
  * The files of a source that belong to an enrolled repository, and how many sessions it could not tell the
- * repository of. Those are left out and counted, never guessed.
+ * repository of. Those are left out and counted, never guessed. So are the sessions of a launcher whose words are kept
+ * nowhere, those that hold the words of a session that is gone, and those that do not show yet which model runs them. One that cannot be read to tell is left out too, with
+ * the reason, and the others are still listed.
  *
- * @see {@link SourceFiles.Encoded} for the `files` and `unjudged` fields
+ * @see {@link SourceFiles.Encoded} for fields such as `files` and `unjudged`
  * @category models
  */
 export class SourceFiles extends S.Opaque<SourceFiles, { readonly brand: unique symbol }>()(
@@ -106,6 +108,24 @@ export class SourceFiles extends S.Opaque<SourceFiles, { readonly brand: unique 
     ),
     unjudged: S.Natural.pipe(
       S.annotateKey({ description: "Sessions left out because the reader could not tell their repository" })
+    ),
+    withheld: S.Natural.pipe(
+      S.annotateKey({ description: "Sessions left out because a launcher ran them whose words are kept nowhere" }),
+      S.withConstructorDefault(Effect.succeed(0))
+    ),
+    sourceGone: S.Natural.pipe(
+      S.annotateKey({ description: "Sessions held back because one whose words they hold is not on the machine" }),
+      S.withConstructorDefault(Effect.succeed(0))
+    ),
+    waiting: S.Natural.pipe(
+      S.annotateKey({ description: "Sessions held back because no line of them names a model yet" }),
+      S.withConstructorDefault(Effect.succeed(0))
+    ),
+    unread: S.Array(SourceUnreadable).pipe(
+      S.annotateKey({
+        description: "Why each session was held back that could not be read to tell which model runs it"
+      }),
+      S.withConstructorDefault(Effect.succeed([]))
     )
   }).pipe($I.annotate("SourceFiles", { description: "The files of a source that belong to an enrolled repository" }))
 ) {}
@@ -114,12 +134,16 @@ export declare namespace SourceFiles {
   /**
    * `SourceFiles` on the wire.
    *
-   * @see {@link SourceFiles} for the schema that checks the `files` and `unjudged` fields
+   * @see {@link SourceFiles} for the schema that checks fields such as `files` and `unjudged`
    * @category models
    */
   export interface Encoded {
     readonly files: ReadonlyArray<string>
     readonly unjudged: number
+    readonly withheld: number
+    readonly sourceGone: number
+    readonly waiting: number
+    readonly unread: ReadonlyArray<SourceUnreadable.Encoded>
   }
 }
 

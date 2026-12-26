@@ -25,10 +25,12 @@ import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { OwnerList } from "@beep/agent-record-model/Owner"
 import { PlacementRule } from "@beep/agent-record-model/Placement"
 
+import type { PrivateModelsUnreadable } from "./AgentRecordTool.errors.ts"
 import { ViewStopped } from "./AgentRecordTool.errors.ts"
 import type { PlaceRead } from "./ClaudeThreads.task.ts"
 import { readClaudeParts } from "./ClaudeThreads.task.ts"
 import { examples } from "./Door.data.ts"
+import { readPrivateModels } from "./PrivateModels.task.ts"
 import { claudePlaces, unreadPlaces } from "./ThreadPlaces.task.ts"
 import type { StoreCount } from "./Threads.rules.ts"
 import { ThreadPart, placeThreads, storeCounts } from "./Threads.rules.ts"
@@ -138,7 +140,7 @@ export const ownersCommand = Command.make(
   },
   Effect.fnUntraced(function* (args): Effect.fn.Return<
     void,
-    Config.ConfigError | ViewStopped | SourceUnreadable,
+    Config.ConfigError | ViewStopped | PrivateModelsUnreadable | SourceUnreadable,
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
   > {
     const fs = yield* FileSystem.FileSystem
@@ -151,9 +153,15 @@ export const ownersCommand = Command.make(
         ViewStopped.make({ reason: `The list of owners at ${file} could not be read: ${error.message}` })
       )
     )
+    const models = yield* readPrivateModels(file)
     const isChosen = A.isReadonlyArrayNonEmpty(args.projects)
     const projects = isChosen ? args.projects : yield* claudePlaces({ home, listed: list.otherProjects })
-    const { parts, places, transcripts, starters, ...unread } = yield* readClaudeParts({ projects, list, home })
+    const { parts, places, transcripts, starters, withheld, sourceGone, waiting, ...unread } = yield* readClaudeParts({
+      projects,
+      list,
+      models,
+      home
+    })
     const others = isChosen
       ? O.none()
       : yield* unreadPlaces({ home, projects, sessions: transcripts }).pipe(Effect.asSome)
@@ -164,6 +172,9 @@ export const ownersCommand = Command.make(
     const now = yield* DateTime.now
     yield* Console.log(`${parts.length} sessions are ${threads.length} threads. Nothing was written or sent.`)
     yield* sayAll(countLines(storeCounts({ threads, now })))
+    yield* Console.log(`Sessions of the private launcher, which go to no store: ${withheld}.`)
+    yield* Console.log(`Sessions held back because one whose words they hold was not found: ${sourceGone}.`)
+    yield* Console.log(`Sessions that name no model yet, so they were not looked into: ${waiting}.`)
     yield* Console.log(
       `Could not be read: ${unread.unreadFiles} files, ${unread.unreadLines} lines and ${unread.unreadRepositories} repositories.`
     )

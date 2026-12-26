@@ -6,7 +6,15 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
-import { assertFailure, assertNone, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import {
+  assertFailure,
+  assertNone,
+  assertSome,
+  assertSuccess,
+  assertTrue,
+  deepStrictEqual,
+  strictEqual
+} from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -48,6 +56,7 @@ import { RebuildStopped, TransferStopped } from "@beep/agent-record/AgentRecordT
 import { LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { forgetMessages, messagesTable } from "../src/Messages.task.ts"
 import { localSegments } from "../src/ReplayCut.task.ts"
 import { publishSharedRebuild } from "../src/SharedRebuild.task.ts"
 import { enrollCommand, sendCommand, urlOf } from "../src/Transfer.command.ts"
@@ -244,7 +253,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
             writer,
             capturedAt,
             sha256,
-            file: "sample.jsonl",
+            file: "invented.jsonl",
             size: bytes.length,
             cursor: { kind: "Bytes", from: 0, to: bytes.length },
             source: {
@@ -317,10 +326,13 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       const directory = path.join(root, "weekly")
       const local = { directory, repositories: [stamp.repository] }
       const shelf = path.join(root, "evidence")
+      const said = path.join(root, "messages")
+      const table = yield* messagesTable(said)
       const tables = path.join(directory, "tables")
       const publication = yield* publishSharedRebuild({
         url,
         kept: shelf,
+        messages: said,
         refused: O.none(),
         local,
         build: ({ publish, unread }) =>
@@ -341,6 +353,13 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       strictEqual(path.basename(pinned), `.loop-${publication.generation}`)
       const segments = yield* fs.readDirectory(path.join(pinned, "segments"))
       deepStrictEqual(segments, [`${sha256}.seg`])
+      const gathered = yield* fs.stat(table)
+      strictEqual(gathered.mode & 0o777, 0o600)
+      const uploaded = yield* Effect.promise(() => bucket.list({ prefix: "witness/" }))
+      deepStrictEqual(
+        A.filter(uploaded.objects, ({ key }) => Str.includes("message")(key)),
+        []
+      )
       const read = yield* localSegments({ data: directory, tables: pinned })
       const digestOfSample = yield* Sha256.decodeEffect(sha256)
       const kept = yield* read(digestOfSample)
@@ -353,6 +372,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         publishSharedRebuild({
           url,
           kept: shelf,
+          messages: said,
           refused: O.none(),
           local,
           build: () => Effect.fail(failedBuild)
@@ -425,7 +445,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           const identities = yield* Effect.promise(() =>
             connection.runAndReadAll("SELECT writer.person, writer.machine, parsedBy FROM read_parquet(?)", [physical])
           )
-          deepStrictEqual(identities.getRows(), [["octocat", "studio", "claude-code@2"]])
+          deepStrictEqual(identities.getRows(), [["octocat", "studio", "claude-code@3"]])
         }
       })
       yield* assertSessionPartition()
@@ -568,6 +588,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           const refreshed = yield* publishSharedRebuild({
             url,
             kept: shelf,
+            messages: said,
             refused: O.none(),
             local: { directory, repositories: [] }
           }).pipe(
@@ -610,7 +631,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       const generations = Effect.promise(() => bucket.list({ prefix: "witness/" })).pipe(
         Effect.map((page) => A.dedupe(A.map(page.objects, ({ key }) => A.join(A.take(Str.split("/")(key), 2), "/"))))
       )
-      const plain = { url, kept: shelf, refused: O.none() }
+      const plain = { url, kept: shelf, messages: said, refused: O.none() }
       /** Rebuild, with something that happens once the evidence was read and before anything is uploaded. */
       const rebuildWhile = Effect.fnUntraced(function* (
         meanwhile: NonNullable<Parameters<typeof publishSharedRebuild>[0]["unheld"]>
@@ -631,11 +652,14 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         )
       })
       const beforehand = yield* generations
+      const beforeHeld = yield* fs.stat(table)
       const running = RebuildStopped.make({ reason: "Synthetic erase at work" })
       const held = yield* running.pipe(Effect.fail, rebuildWhile)
       assertFailure(held, running)
       const whileHeld = yield* generations
       deepStrictEqual(whileHeld, beforehand)
+      const afterHeld = yield* fs.stat(table)
+      deepStrictEqual(afterHeld.ino, beforeHeld.ino)
       const overtaken = yield* rebuildWhile(publishSharedRebuild(plain).pipe(Effect.asVoid))
       assertFailure(
         overtaken,
@@ -643,7 +667,17 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       )
       const afterOther = yield* generations
       strictEqual(afterOther.length, beforehand.length + 1)
-      const erased = yield* publishSharedRebuild({ url, kept: shelf, refused: O.none(), erase: true }).pipe(
+      const forgotten = yield* rebuildWhile(forgetMessages(said))
+      assertSuccess(forgotten, undefined)
+      const isBack = yield* fs.exists(said)
+      assertTrue(!isBack)
+      const erased = yield* publishSharedRebuild({
+        url,
+        kept: shelf,
+        messages: said,
+        refused: O.none(),
+        erase: true
+      }).pipe(
         Effect.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto]),
         Effect.provideService(ConfigProvider.ConfigProvider, rebuildConfig)
       )

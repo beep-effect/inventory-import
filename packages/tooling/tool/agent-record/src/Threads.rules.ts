@@ -132,8 +132,10 @@ const doubted = (doubt: Doubt) => OwnerSigns.make({ doubts: [doubt] })
  *
  * @category getters
  */
-export const grouped = (parts: ReadonlyArray<ThreadPart>): ReadonlyArray<A.NonEmptyReadonlyArray<ThreadPart>> => {
-  const graph = Graph.undirected<ThreadPart, null>((mutable) => {
+export const grouped = <Part extends Pick<ThreadPart, "session" | "sameThreadAs">>(
+  parts: ReadonlyArray<Part>
+): ReadonlyArray<A.NonEmptyReadonlyArray<Part>> => {
+  const graph = Graph.undirected<Part, null>((mutable) => {
     const nodes = HashMap.fromIterable(A.map(parts, (part) => [part.session, Graph.addNode(mutable, part)] as const))
     const copies = A.flatMap(parts, (part) => A.map(part.sameThreadAs, (source) => [part.session, source] as const))
     A.forEach(copies, ([copy, source]) => {

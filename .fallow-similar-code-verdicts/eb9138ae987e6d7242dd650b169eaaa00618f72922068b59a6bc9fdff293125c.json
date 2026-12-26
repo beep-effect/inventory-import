@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eb9138ae987e6d7242dd650b169eaaa00618f72922068b59a6bc9fdff293125c",
+  "review_key": "similar-code:review:v1:98d0a095377840aa285f3473f02756da89a9cbace2e40fe72cc5f13dd83aa2aa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both pick lines by their text and decode those. They look in opposite directions: goesOnIn gives the ids of the sessions that this one goes on in, from the lines with that one key. linking gives the whole lines that name another session or say that this one was made from another, from which its caller reads the sources and whether one is hidden. What they share is the call of two decoders."
+}

@@ -78,22 +78,40 @@ const columns = {
   spawn: { ...event, child: string, agentType: setting },
   wait: { ...event, waited: number },
   compaction: event,
-  unread: { ...common, harness: string, file: string, reason: string }
-} satisfies Record<WitnessTable | "claim", object>
+  unread: { ...common, harness: string, file: string, reason: string },
+  message: {
+    session,
+    writer: { person: string, machine: string, account: setting },
+    repository: string,
+    file: string,
+    place: number,
+    at: string,
+    author: { kind: string, sign: string },
+    text: string,
+    segment: string,
+    bytes: { from: number, length: number },
+    line: string,
+    copiedFrom: { session: string, line: string },
+    behind: [string],
+    parsedBy: string
+  }
+} satisfies Record<WitnessTable | "claim" | "message", object>
 
 /**
- * Open a private connection for reading or writing local Witness tables.
+ * Open a private connection for reading or writing local tables, with settings of DuckDB's own where the work needs
+ * them.
  *
  * @category layers
  */
-export const openParquet = Effect.fn("Witness.openParquet")(function* (): Effect.fn.Return<
-  DuckDBConnection,
-  RebuildStopped,
-  Scope.Scope
-> {
+export const openParquet = Effect.fn("Witness.openParquet")(function* (
+  settings?: Readonly<Record<string, string>>
+): Effect.fn.Return<DuckDBConnection, RebuildStopped, Scope.Scope> {
   const unavailable = RebuildStopped.fromError("the Witness tables")
   const db = yield* Effect.acquireRelease(
-    Effect.tryPromise({ try: () => DuckDBInstance.create(":memory:", { threads: "1" }), catch: unavailable }),
+    Effect.tryPromise({
+      try: () => DuckDBInstance.create(":memory:", { ...settings, threads: "1" }),
+      catch: unavailable
+    }),
     (db) => Effect.sync(() => db.closeSync())
   )
   return yield* Effect.acquireRelease(
@@ -126,10 +144,16 @@ export const writePartition = (args: {
     Effect.asVoid
   )
 
-const witnessGlob = ({ tables, table }: { readonly tables: string; readonly table: WitnessTable }) => {
-  const directory = pipe(tables, Str.replace(/\[/g, "[[]"), Str.replace(/\?/g, "[?]"), Str.replace(/\*/g, "[*]"))
-  return `${directory}/${table}/date=*/*.parquet`
-}
+/**
+ * A path as part of a file pattern, in which nothing of it is read as a wildcard.
+ *
+ * @category converting
+ */
+export const inGlob = (path: string): string =>
+  pipe(path, Str.replace(/\[/g, "[[]"), Str.replace(/\?/g, "[?]"), Str.replace(/\*/g, "[*]"))
+
+const witnessGlob = ({ tables, table }: { readonly tables: string; readonly table: WitnessTable }) =>
+  `${inGlob(tables)}/${table}/date=*/*.parquet`
 
 const queryWitness = (input: {
   readonly connection: DuckDBConnection

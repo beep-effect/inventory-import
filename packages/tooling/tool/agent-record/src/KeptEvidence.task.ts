@@ -75,7 +75,24 @@ const working = ".run-"
 export const storeName = (url: string): string => Str.replaceAll(":", "_")(new URL(url).host)
 
 /**
- * The folder that keeps one Worker's evidence, in the private cache that the weekly loop cannot see.
+ * One Worker's folder of the given name, in the private cache that the weekly loop cannot see.
+ *
+ * @category getters
+ */
+export const storeCache = Effect.fnUntraced(function* ({
+  name,
+  url
+}: {
+  readonly name: string
+  readonly url: string
+}): Effect.fn.Return<string, Config.ConfigError, Path.Path> {
+  const path = yield* Path.Path
+  const home = yield* Config.String("HOME")
+  return path.join(home, ".cache", "agent-record", name, storeName(url))
+})
+
+/**
+ * The folder that keeps one Worker's evidence.
  *
  * **Details**
  *
@@ -84,13 +101,7 @@ export const storeName = (url: string): string => Str.replaceAll(":", "_")(new U
  * @see {@link fetchEvidence} for the fetch that reads and fills it
  * @category getters
  */
-export const keptEvidenceFolder = Effect.fn("agents.keptEvidenceFolder")(function* (
-  url: string
-): Effect.fn.Return<string, Config.ConfigError, Path.Path> {
-  const path = yield* Path.Path
-  const home = yield* Config.String("HOME")
-  return path.join(home, ".cache", "agent-record", "evidence", storeName(url))
-})
+export const keptEvidenceFolder = (url: string) => storeCache({ name: "evidence", url })
 
 /**
  * The names of the folders that readers have in the kept evidence now, in order: those at work and those left by a
@@ -151,8 +162,12 @@ const namesIn = Effect.fnUntraced(function* (
     .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(A.empty<string>())))
 })
 
-/** Whether a reader's own folder is left from one that was killed: it is a day old, and no reader takes that long. */
-const isLeftOver = Effect.fnUntraced(function* (
+/**
+ * Whether a reader's or build's own folder is left from one that was killed: it is a day old, and none takes that long.
+ *
+ * @category predicates
+ */
+export const isLeftOver = Effect.fnUntraced(function* (
   folder: string
 ): Effect.fn.Return<boolean, never, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem

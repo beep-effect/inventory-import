@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d13a98f409f033915518060877b9d383916bb5932d5338340bad54708dcd806c",
+  "review_key": "similar-code:review:v1:9ebacb87f5eaa8781b90475cf9e27c958a9b1039385d9a34c37824902fc0051c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "They go in opposite directions for different ends. afterFirstNewlineOrEnd skips the broken first line of a window, from the front. settledLength starts at the end and goes back over whole lines, reading each, until one shows under which model the lines before it were written."
+}
