@@ -592,9 +592,10 @@ describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
         ["TakenBack", ""],
         ["Updated", OutcomeReason.cases.KeptChangedSince.make({ sku: run.replaced })]
       ])
+      // The test's clock is moved on by more than a minute while the walk goes, so it is said to be late.
       const line = O.getOrThrow(A.last(run.batches.lines))
       expect([line.action, line.byName, line.detail]).toEqual([
-        "TookBackAnImport",
+        "FinishedACutOffTakeBack",
         "Member ana",
         `${confirmTable.fileName}: removed 1 item, kept 1 that had changed since`
       ])

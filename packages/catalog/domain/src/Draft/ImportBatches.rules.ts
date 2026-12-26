@@ -8,7 +8,7 @@
  */
 
 import * as A from "effect/Array"
-import type * as DateTime from "effect/DateTime"
+import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -33,6 +33,7 @@ import { PlannedRow } from "../values/PlannedRow.value.ts"
 import type { RowKey } from "../values/RowKey.id.ts"
 import { splitPartOf } from "../values/SplitPart.value.ts"
 import { BatchChange } from "./values/BatchChange.value.ts"
+import type { BatchLine } from "./values/BatchLine.value.ts"
 import { BatchOutcome } from "./values/BatchOutcome.value.ts"
 import { BatchCounts } from "./values/ImportBatch.value.ts"
 
@@ -279,84 +280,39 @@ export const countsOf: {
   })
 })
 
-/**
- * The words of a confirm's line, from its stored counts: today's words.
- *
- * **Example** (Name creates and replacements in Activity)
- *
- * ```ts
- * import { importedLine } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
- *
- * importedLine({ created: 2, updated: 1, fileName: "items.csv" }).detail
- * // => "Created 2 items and replaced 1 from items.csv"
- * ```
- *
- * @category constructors
- */
-export const importedLine = (input: {
-  readonly created: number
-  readonly updated: number
-  readonly fileName: string
-}) => ({
-  fact: O.some(ActivityFact.cases.Imported.make(input)),
-  action: "ImportedItems" as const,
-  detail: `Created ${input.created} items${input.updated === 0 ? "" : ` and replaced ${input.updated}`} from ${input.fileName}`
-})
+/** How long after its press a confirm or a take-back may finish before it is said to have finished late. */
+const inTime = { minutes: 1 } as const
+
+/** When a press was made and when what it asked for was stored. */
+type Finished = { readonly pressedAt: DateTime.Utc; readonly at: DateTime.Utc }
 
 /**
- * The reason a row whose item a take-back kept carries: its SKU, and that the item had changed since, in the words of
- * today's take-back line ("kept 1 that had changed since"). Its outcome stays what the confirm wrote, as today.
+ * Whether what a press asked for was finished late: more than a minute after the press, whatever the cause. After a
+ * minute the person has probably left the page, so Activity and the Result step tell them when their items changed.
  *
- * **Example** (Explaining why take-back kept a changed item)
+ * **Example** (A minute is in time, a second more is late)
  *
  * ```ts
- * import { keptChangedSince } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+ * import * as DateTime from "effect/DateTime"
+ * import { finishedLate } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
  *
- * keptChangedSince("HB-8")
- * // => "HB-8 had changed since, so it was kept"
+ * const pressedAt = DateTime.makeUnsafe("2026-01-05T09:00:00.000Z")
+ *
+ * finishedLate({ pressedAt, at: DateTime.add(pressedAt, { seconds: 60 }) }) // => false
+ * finishedLate({ pressedAt, at: DateTime.add(pressedAt, { seconds: 61 }) }) // => true
  * ```
  *
- * @category formatting
+ * @category predicates
  */
-export const keptChangedSince = (sku: string): string =>
-  englishFailure(ReviewFailure.cases.KeptChangedSince.make({ sku }))
+// decision: 2026-12-25-finished-late-means-over-a-minute-after-the-press
+export const finishedLate = ({ pressedAt, at }: Finished): boolean =>
+  DateTime.isGreaterThan(at, DateTime.add(pressedAt, inTime))
 
-/**
- * The words of a take-back's line, from what its walk did: today's words. `kept` counts every item kept, created or
- * replaced.
- *
- * **Example** (Describe what taking back the import did)
- *
- * ```ts
- * import { takenBackLine } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
- *
- * takenBackLine({ removed: 2, restored: 1, kept: 1, fileName: "items.csv" }).detail
- * // => "items.csv: removed 2 items, restored 1 item it had replaced, kept 1 that had changed since"
- * ```
- *
- * @category constructors
- */
-export const takenBackLine = (input: {
-  readonly removed: number
-  readonly restored: number
-  readonly kept: number
-  readonly fileName: string
-}) => ({
-  fact: O.some(ActivityFact.cases.TookBack.make(input)),
-  action: "TookBackAnImport" as const,
-  detail:
-    `${input.fileName}: removed ${input.removed} ${input.removed === 1 ? "item" : "items"}`
-    + (input.restored === 0
-      ? ""
-      : input.restored === 1
-        ? ", restored 1 item it had replaced"
-        : `, restored ${input.restored} items it had replaced`)
-    + (input.kept === 0
-      ? ""
-      : input.kept === 1
-        ? ", kept 1 that had changed since"
-        : `, kept ${input.kept} that had changed since`)
-})
+/** Where the event that writes a line is recorded. */
+type LinePlace = { readonly stream: string; readonly seq: number }
+
+/** What one line of a press holds beside who pressed and when. */
+type LineWords = Pick<BatchLine, "id" | "fact" | "action" | "detail">
 
 /**
  * The id of the line a confirm's or a take-back's batch writes: worked out from the place of the event that wrote it,
@@ -381,8 +337,152 @@ export const takenBackLine = (input: {
  *
  * @category converting
  */
-export const batchLineId = (place: { readonly stream: string; readonly seq: number }): O.Option<string> =>
+export const batchLineId = (place: LinePlace): O.Option<string> =>
   nameUuidOf(`ImportBatches:${place.stream}:${place.seq}`)
+
+// The id of the second line of one event, which says its confirm finished late. It is not the first line's.
+const lateLineId = (place: LinePlace): O.Option<string> => nameUuidOf(`ImportBatches:${place.stream}:${place.seq}:late`)
+
+/**
+ * The lines a confirm writes once its items are stored, from its stored counts: the line that says what it imported
+ * and, where it finished late, a second one that says so under an id of its own.
+ *
+ * **Example** (Name creates and replacements in Activity)
+ *
+ * ```ts
+ * import * as A from "effect/Array"
+ * import * as DateTime from "effect/DateTime"
+ * import { confirmLines } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+ *
+ * const pressedAt = DateTime.makeUnsafe("2026-01-05T09:00:00.000Z")
+ * const lines = confirmLines({
+ *   place: { stream: "Import/0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55", seq: 4 },
+ *   created: 2,
+ *   updated: 1,
+ *   fileName: "items.csv",
+ *   pressedAt,
+ *   at: DateTime.add(pressedAt, { seconds: 61 })
+ * })
+ *
+ * A.map(lines, (line) => line.action) // => ["ImportedItems", "FinishedACutOffImport"]
+ * A.map(lines, (line) => line.detail)[0] // => "Created 2 items and replaced 1 from items.csv"
+ * ```
+ *
+ * @category constructors
+ */
+export const confirmLines = (
+  input: Finished & {
+    readonly place: LinePlace
+    readonly created: number
+    readonly updated: number
+    readonly fileName: string
+  }
+): ReadonlyArray<LineWords> => {
+  const { created, updated, fileName } = input
+  const counted = { created, updated, fileName }
+  const detail = `Created ${created} items${updated === 0 ? "" : ` and replaced ${updated}`} from ${fileName}`
+  // The installed Effect always gives the digest the ids are worked out by; with none, no line is written.
+  const imported = O.map(batchLineId(input.place), (id): LineWords => ({
+    id,
+    fact: O.some(ActivityFact.cases.Imported.make(counted)),
+    action: "ImportedItems",
+    detail
+  }))
+  const late = lateLineId(input.place).pipe(
+    O.filter(() => finishedLate(input)),
+    O.map((id): LineWords => ({
+      id,
+      fact: O.some(ActivityFact.cases.FinishedImport.make(counted)),
+      action: "FinishedACutOffImport",
+      detail
+    }))
+  )
+  return A.getSomes([imported, late])
+}
+
+/**
+ * The reason a row whose item a take-back kept carries: its SKU, and that the item had changed since, in the words of
+ * today's take-back line ("kept 1 that had changed since"). Its outcome stays what the confirm wrote, as today.
+ *
+ * **Example** (Explaining why take-back kept a changed item)
+ *
+ * ```ts
+ * import { keptChangedSince } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+ *
+ * keptChangedSince("HB-8")
+ * // => "HB-8 had changed since, so it was kept"
+ * ```
+ *
+ * @category formatting
+ */
+export const keptChangedSince = (sku: string): string =>
+  englishFailure(ReviewFailure.cases.KeptChangedSince.make({ sku }))
+
+const takenBackDetail = (input: {
+  readonly removed: number
+  readonly restored: number
+  readonly kept: number
+  readonly fileName: string
+}): string =>
+  `${input.fileName}: removed ${input.removed} ${input.removed === 1 ? "item" : "items"}`
+  + (input.restored === 0
+    ? ""
+    : input.restored === 1
+      ? ", restored 1 item it had replaced"
+      : `, restored ${input.restored} items it had replaced`)
+  + (input.kept === 0
+    ? ""
+    : input.kept === 1
+      ? ", kept 1 that had changed since"
+      : `, kept ${input.kept} that had changed since`)
+
+/**
+ * The line a take-back writes once its walk is done, from what the walk did. `kept` counts every item kept, created or
+ * replaced. A take-back finished late says so in this one line.
+ *
+ * **Example** (Describe what taking back the import did)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ * import * as O from "effect/Option"
+ * import { takeBackLine } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+ *
+ * const pressedAt = DateTime.makeUnsafe("2026-01-05T09:00:00.000Z")
+ * const line = takeBackLine({
+ *   place: { stream: "Import/0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55", seq: 6 },
+ *   removed: 2,
+ *   restored: 1,
+ *   kept: 1,
+ *   fileName: "items.csv",
+ *   pressedAt,
+ *   at: pressedAt
+ * })
+ *
+ * O.isSome(line) && line.value.detail
+ * // => "items.csv: removed 2 items, restored 1 item it had replaced, kept 1 that had changed since"
+ * ```
+ *
+ * @category constructors
+ */
+export const takeBackLine = (
+  input: Finished & {
+    readonly place: LinePlace
+    readonly removed: number
+    readonly restored: number
+    readonly kept: number
+    readonly fileName: string
+  }
+): O.Option<LineWords> => {
+  const { removed, restored, kept, fileName } = input
+  const counted = { removed, restored, kept, fileName }
+  const said = finishedLate(input)
+    ? ({
+        fact: O.some(ActivityFact.cases.FinishedTakeBack.make(counted)),
+        action: "FinishedACutOffTakeBack"
+      } as const)
+    : ({ fact: O.some(ActivityFact.cases.TookBack.make(counted)), action: "TookBackAnImport" } as const)
+  return O.map(batchLineId(input.place), (id): LineWords => ({ id, ...said, detail: takenBackDetail(counted) }))
+}
 
 /** A row of a plan that writes an item: a ready row or an update row. */
 type PlannedItem = Extract<PlannedRow, { readonly status: "Ready" | "Update" }>

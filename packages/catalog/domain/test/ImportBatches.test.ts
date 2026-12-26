@@ -47,7 +47,13 @@ import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/Stag
 import type { ImportBatchesState } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import { ImportBatchesMemory, importBatchesMemory } from "@inventory/catalog-domain/Draft/ImportBatchStore.memory"
 import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
-import { formerMember, keptChangedSince, skipKeyOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
+import {
+  confirmLines,
+  formerMember,
+  keptChangedSince,
+  skipKeyOf,
+  takeBackLine
+} from "@inventory/catalog-domain/Draft/ImportBatches.rules"
 import { BatchChange } from "@inventory/catalog-domain/Draft/values/BatchChange.value"
 import { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
 import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
@@ -483,6 +489,59 @@ describe("ImportBatchStore, from what the saga reports it did", () => {
   it("reads an event's plan id as a confirm's when it is a confirm id, else as a story's own", () => {
     expect(BatchWritten.planOf(planId)).toEqual(ConfirmedPlan.make({ id: planId }))
     expect(BatchWritten.planOf("plan-of-a-story")).toEqual(StoryPlan.make({ id: "plan-of-a-story" }))
+  })
+})
+
+/** A press and the moment `seconds` after it. */
+const finishedAfter = (seconds: number) => ({ pressedAt: storeAt, at: DateTime.add(storeAt, { seconds }) })
+
+describe("finished late", () => {
+  const titlesOf = (seconds: number): ReadonlyArray<string> =>
+    A.map(
+      confirmLines({ place: placeOf(3), created: 2, updated: 1, fileName: "items.csv", ...finishedAfter(seconds) }),
+      (line) => line.action
+    )
+  const undoOf = (seconds: number) =>
+    O.getOrThrow(
+      takeBackLine({
+        place: placeOf(5),
+        removed: 2,
+        restored: 0,
+        kept: 1,
+        fileName: "items.csv",
+        ...finishedAfter(seconds)
+      })
+    )
+
+  it("a confirm more than a minute after its press writes a second line that says so; up to a minute, one", () => {
+    expect(titlesOf(59)).toEqual(["ImportedItems"])
+    expect(titlesOf(60)).toEqual(["ImportedItems"])
+    expect(titlesOf(61)).toEqual(["ImportedItems", "FinishedACutOffImport"])
+  })
+
+  it("a late confirm's two lines hold the same counts under ids of their own", () => {
+    const lines = confirmLines({
+      place: placeOf(3),
+      created: 2,
+      updated: 1,
+      fileName: "items.csv",
+      ...finishedAfter(61)
+    })
+    expect(A.dedupe(A.map(lines, (line) => line.id))).toHaveLength(2)
+    expect(A.map(lines, (line) => line.fact)).toEqual([
+      O.some(ActivityFact.cases.Imported.make({ created: 2, updated: 1, fileName: "items.csv" })),
+      O.some(ActivityFact.cases.FinishedImport.make({ created: 2, updated: 1, fileName: "items.csv" }))
+    ])
+  })
+
+  it("a take-back writes one line, which says it finished late from the second after the minute", () => {
+    expect(undoOf(59).action).toBe("TookBackAnImport")
+    expect(undoOf(60).action).toBe("TookBackAnImport")
+    expect(undoOf(61).action).toBe("FinishedACutOffTakeBack")
+    expect(undoOf(61).fact).toEqual(
+      O.some(ActivityFact.cases.FinishedTakeBack.make({ removed: 2, restored: 0, kept: 1, fileName: "items.csv" }))
+    )
+    expect(undoOf(61).id).toBe(undoOf(59).id)
   })
 })
 

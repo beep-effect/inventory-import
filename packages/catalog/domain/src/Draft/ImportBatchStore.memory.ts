@@ -32,7 +32,7 @@ import { $I } from "../internal/identity.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import type { ImportBatchStoreShape } from "./ImportBatchStore.port.ts"
 import { ImportBatchStore } from "./ImportBatchStore.port.ts"
-import { afterWalk, batchLineId, confirmWrote, importedLine, takenBackLine } from "./ImportBatches.rules.ts"
+import { afterWalk, confirmLines, confirmWrote, takeBackLine } from "./ImportBatches.rules.ts"
 import { BatchChange } from "./values/BatchChange.value.ts"
 import type { BatchConfirmed } from "./values/BatchConfirmed.value.ts"
 import { BatchLine } from "./values/BatchLine.value.ts"
@@ -370,18 +370,25 @@ export const writtenOnce: {
                 )
           )
           const { counts } = wrote
-          // The installed Effect always gives the digest the id is worked out by; with none, no line is written.
-          const line = O.map(batchLineId(write.place), (id) =>
-            BatchLine.make({
-              id,
-              organizationId: batch.organizationId,
-              by: batch.confirmedBy,
-              byName: batch.confirmedByName,
-              press: batch.id,
-              ...importedLine({ created: counts.created, updated: counts.updated, fileName: file.fileName }),
-              at: write.at,
-              operator: batch.confirmedOperator
-            })
+          const lines = A.map(
+            confirmLines({
+              place: write.place,
+              created: counts.created,
+              updated: counts.updated,
+              fileName: file.fileName,
+              pressedAt: batch.confirmedAt,
+              at: write.at
+            }),
+            (words) =>
+              BatchLine.make({
+                ...words,
+                organizationId: batch.organizationId,
+                by: batch.confirmedBy,
+                byName: batch.confirmedByName,
+                press: batch.id,
+                at: write.at,
+                operator: batch.confirmedOperator
+              })
           )
           return {
             ...now,
@@ -392,7 +399,7 @@ export const writtenOnce: {
             ),
             outcomes: HashMap.set(now.outcomes, write.importId, outcomes),
             changes,
-            lines: A.appendAll(now.lines, A.fromOption(line))
+            lines: A.appendAll(now.lines, lines)
           }
         }
       })
@@ -609,22 +616,26 @@ export const walkedOnce: {
     // The take-back's command id, which every confirm it reversed holds: the press its line says.
     const takeBack = O.flatMap(A.head(reversed), (batch) => batch.takeBack)
     const line = O.flatMap(takeBack, (undo) =>
-      O.map(batchLineId(write.place), (id) =>
-        BatchLine.make({
-          id,
-          organizationId: reversed[0].organizationId,
-          by: write.by,
-          byName: write.byName,
-          press: undo.id,
-          ...takenBackLine({
-            removed: counts.removed,
-            restored: counts.restored,
-            kept: counts.kept,
-            fileName: file.value.fileName
-          }),
-          at: write.at,
-          operator: undo.operator
-        })
+      O.map(
+        takeBackLine({
+          place: write.place,
+          removed: counts.removed,
+          restored: counts.restored,
+          kept: counts.kept,
+          fileName: file.value.fileName,
+          pressedAt: undo.at,
+          at: write.at
+        }),
+        (words) =>
+          BatchLine.make({
+            ...words,
+            organizationId: reversed[0].organizationId,
+            by: write.by,
+            byName: write.byName,
+            press: undo.id,
+            at: write.at,
+            operator: undo.operator
+          })
       )
     )
     return {

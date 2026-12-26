@@ -9,8 +9,8 @@
  *
  * **Gotchas**
  *
- * A take-back finished late is told only in `activity`: the check on `importLineRow.action` takes the first two of each
- * list and refuses the rest.
+ * The check on `importLineRow.action` takes every action listed here and the two of an import finished late. An action
+ * added to a list needs a migration that widens the check.
  *
  * @packageDocumentation
  */

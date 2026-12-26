@@ -17,6 +17,7 @@ import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
@@ -42,6 +43,15 @@ import type { ImportBatch } from "./values/ImportBatch.value.ts"
 import { StoredEvent } from "./values/StoredEvent.value.ts"
 import type { StoredResult } from "./values/StoredResult.value.ts"
 import { FixedCounts, NotConfirmedResult, WritingResult, WrittenResult } from "./values/StoredResult.value.ts"
+
+/** Which line of a press is asked for: the press, and the titles that tell of it. */
+type LineOf = Pick<BatchLine, "press"> & { readonly told: P.Predicate<BatchAction> }
+
+/** A take-back has one line, whether it was finished late or not. */
+const ofTakeBack: P.Predicate<BatchAction> = P.or(
+  BatchAction.is.TookBackAnImport,
+  BatchAction.is.FinishedACutOffTakeBack
+)
 
 /** The newest confirm last. Two at one moment keep the order they were recorded in, as the D1 rows' own order does. */
 const byConfirm: Order.Order<ImportBatch> = Order.mapInput(DateTime.Order, (batch: ImportBatch) => batch.confirmedAt)
@@ -159,11 +169,11 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
     )
     // When the line a press's confirm or take-back wrote was stored, if it is: the lines are the organization's.
     const lineAt: {
-      (of: Pick<BatchLine, "press" | "action">): (lines: ReadonlyArray<BatchLine>) => O.Option<DateTime.Utc>
-      (lines: ReadonlyArray<BatchLine>, of: Pick<BatchLine, "press" | "action">): O.Option<DateTime.Utc>
-    } = dual(2, (lines: ReadonlyArray<BatchLine>, of: Pick<BatchLine, "press" | "action">): O.Option<DateTime.Utc> =>
+      (of: LineOf): (lines: ReadonlyArray<BatchLine>) => O.Option<DateTime.Utc>
+      (lines: ReadonlyArray<BatchLine>, of: LineOf): O.Option<DateTime.Utc>
+    } = dual(2, (lines: ReadonlyArray<BatchLine>, of: LineOf): O.Option<DateTime.Utc> =>
       O.map(
-        A.findFirst(lines, (line) => line.press === of.press && line.action === of.action),
+        A.findFirst(lines, (line) => line.press === of.press && of.told(line.action)),
         ({ at }) => at
       )
     )
@@ -178,7 +188,7 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
               by: batch.confirmedByName,
               at: batch.confirmedAt,
               counts: batch.counts,
-              writtenAt: lineAt(lines, { press: batch.id, action: BatchAction.Enum.ImportedItems })
+              writtenAt: lineAt(lines, { press: batch.id, told: BatchAction.is.ImportedItems })
             }),
             takenBack: O.map(batch.takeBack, (back) =>
               StoredEvent.cases.TakenBack.make({
@@ -187,7 +197,7 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
                 by: back.byName,
                 at: back.at,
                 counts: back.counts,
-                finishedAt: lineAt(lines, { press: back.id, action: BatchAction.Enum.TookBackAnImport })
+                finishedAt: lineAt(lines, { press: back.id, told: ofTakeBack })
               })
             )
           }))

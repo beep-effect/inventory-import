@@ -1,8 +1,8 @@
 /**
  * Writes each ImportBatches event as one atomic D1 batch. Each statement checks for the event marker before
  * writing, and the batch inserts the marker last so replaying the event writes its rows just once. The projection
- * owns `importFileRow`, `importBatchRow`, `importOutcomeRow`, `importChangeRow` and `importLineRow`. Confirm and
- * take-back maintain their own legacy tables. Each statement scopes its rows to the import's organization.
+ * owns `importFileRow`, `importBatchRow`, `importOutcomeRow`, `importChangeRow` and `importLineRow`, the
+ * tables every screen reads an import's confirms and take-backs from. Each statement scopes its rows to the import's organization.
  * The D1 and memory stores share the rules for outcomes, activity text and line identifiers.
  *
  * **Details**
@@ -37,10 +37,9 @@ import type { ImportBatchStoreShape } from "@inventory/catalog-domain/Draft/Impo
 import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import {
   afterWalk,
-  batchLineId,
+  confirmLines,
   confirmWrote,
-  importedLine,
-  takenBackLine
+  takeBackLine
 } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
 import { BatchChange } from "@inventory/catalog-domain/Draft/values/BatchChange.value"
 import type { BatchConfirmed } from "@inventory/catalog-domain/Draft/values/BatchConfirmed.value"
@@ -132,7 +131,8 @@ class Reversed extends S.Opaque<Reversed, { readonly brand: unique symbol }>()(
     takenBackOperator: DisplayName.pipe(
       S.annotateKey({ description: "The operator signed in as the member who took the import back" }),
       S.OptionFromNullOr
-    )
+    ),
+    takenBackAt: D1Instant.pipe(S.annotateKey({ description: "When Take back was pressed" }))
   }).pipe($I.annotate("Reversed", { description: "A confirm a take-back reversed, by the take-back's command id" }))
 ) {}
 
@@ -328,7 +328,8 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
             db
               .select({
                 takeBackId: importBatchRow.takeBackId,
-                takenBackOperator: importBatchRow.takenBackOperator
+                takenBackOperator: importBatchRow.takenBackOperator,
+                takenBackAt: importBatchRow.takenBackAt
               })
               .from(importBatchRow)
               .where(
@@ -528,15 +529,12 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
             .onConflictDoNothing({ target: [importLineRow.organizationId, importLineRow.id] })
       })
 
-      /** A confirm's or a take-back's line; one already kept under its id adds nothing. */
-      const lineRow = (input: {
+      /** The lines a confirm or a take-back writes; one already kept under its id adds nothing. */
+      const lineRows = (input: {
         readonly at: MarkedAt
-        readonly line: O.Option<BatchLine>
+        readonly lines: ReadonlyArray<BatchLine>
       }): ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>> =>
-        input.line.pipe(
-          A.fromOption,
-          A.map((line) => lineInsert({ marked: input.at, line: Struct.assign(line, auditColumns(line)) }))
-        )
+        A.map(input.lines, (line) => lineInsert({ marked: input.at, line: Struct.assign(line, auditColumns(line)) }))
 
       const fileInsert = yield* Drizzle.statement({
         Request: S.Struct({ marked: MarkedAt, fileName: S.String }),
@@ -717,17 +715,25 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
             at: write.at
           })
           const { counts } = wrote
-          const line = O.map(batchLineId(place), (id) =>
-            BatchLine.make({
-              id,
-              organizationId,
-              by: confirmer.value.confirmedById,
-              byName: confirmer.value.confirmedByName,
-              press: plan.id,
-              ...importedLine({ created: counts.created, updated: counts.updated, fileName: file.value.fileName }),
-              at: write.at,
-              operator: confirmer.value.confirmedOperator
-            })
+          const lines = A.map(
+            confirmLines({
+              place,
+              created: counts.created,
+              updated: counts.updated,
+              fileName: file.value.fileName,
+              pressedAt: confirmer.value.confirmedAt,
+              at: write.at
+            }),
+            (words) =>
+              BatchLine.make({
+                ...words,
+                organizationId,
+                by: confirmer.value.confirmedById,
+                byName: confirmer.value.confirmedByName,
+                press: plan.id,
+                at: write.at,
+                operator: confirmer.value.confirmedOperator
+              })
           )
           const outcomes = yield* outcomeRows({ at, outcomes: wrote.outcomes })
           const changes = yield* changeRows({ at, batch: plan.id, when: write.at, changes: wrote.changes })
@@ -738,7 +744,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
                 ...outcomes,
                 ...changes,
                 countsUpdate(Struct.assign(counts, { marked: at, plan: plan.id })),
-                ...lineRow({ at, line })
+                ...lineRows({ at, lines })
               ]
             })
           )
@@ -790,18 +796,27 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
           const stored = yield* decodeOutcomes(findOutcomes(Asked.make({ organizationId, importId })))
           const after = A.map(stored, (row) => afterWalk(BatchOutcome.make({ ...row }), walk))
           // Every confirm the take-back reversed holds its command id: the press its line says.
-          const line = O.flatMap(A.head(reversed), ({ takeBackId, takenBackOperator }) =>
-            O.map(batchLineId(place), (id) =>
-              BatchLine.make({
-                id,
-                organizationId,
-                by: write.by,
-                byName: write.byName,
-                press: takeBackId,
-                ...takenBackLine(Struct.assign(counts, { fileName: file.value.fileName })),
-                at: write.at,
-                operator: takenBackOperator
-              })
+          const line = O.flatMap(A.head(reversed), ({ takeBackId, takenBackOperator, takenBackAt }) =>
+            O.map(
+              takeBackLine({
+                place,
+                removed: counts.removed,
+                restored: counts.restored,
+                kept: counts.kept,
+                fileName: file.value.fileName,
+                pressedAt: takenBackAt,
+                at: write.at
+              }),
+              (words) =>
+                BatchLine.make({
+                  ...words,
+                  organizationId,
+                  by: write.by,
+                  byName: write.byName,
+                  press: takeBackId,
+                  at: write.at,
+                  operator: takenBackOperator
+                })
             )
           )
           const outcomes = yield* outcomeRows({ at, outcomes: after })
@@ -811,7 +826,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
               made: [
                 walkUpdate(Struct.assign(counts, { marked: at, change: write.change })),
                 ...outcomes,
-                ...lineRow({ at, line })
+                ...lineRows({ at, lines: A.fromOption(line) })
               ]
             })
           )

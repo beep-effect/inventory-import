@@ -424,7 +424,10 @@ class ImportLineRowRecord extends S.Opaque<ImportLineRowRecord, { readonly brand
       S.annotateKey({ description: "Operator signed in as the member who acted" }),
       S.OptionFromNullOr
     ),
-    action: S.Union([BatchLine.fields.action, S.Literals(["Imported", "TookBack"])]),
+    action: S.Union([
+      BatchLine.fields.action,
+      S.Literals(["Imported", "TookBack", "FinishedImport", "FinishedTakeBack"])
+    ]),
     fact: ActivityFact.pipe(S.fromJsonString, S.NullOr),
     detail: BatchLine.fields.detail,
     createdAt: D1Instant.pipe(S.annotateKey({ description: "When the change was recorded" })),

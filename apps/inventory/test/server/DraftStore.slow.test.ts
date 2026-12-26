@@ -64,6 +64,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import confirmsUnwritten from "../../migrations/20261226081102_confirms_unwritten/migration.sql?raw"
+import lateImportLines from "../../migrations/20261226103618_late_import_lines/migration.sql?raw"
 import { TestDatabase } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 
@@ -660,6 +661,76 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         { draftStanding: "Open" },
         { draftStanding: "Removed" }
       ])
+    })
+  )
+  it.effect(
+    "the migration of late lines loses no line, and gives each line of the trail that has none the press it tells of",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+      const sql = yield* SqlClient.SqlClient
+      const pressed = "2026-10-05T09:00:00.000Z"
+      const backAt = "2026-10-05T10:00:00.000Z"
+      const counts = `'fileName', 'late.csv', 'created', 2, 'updated', 0`
+      const undone = `'fileName', 'late.csv', 'removed', 2, 'restored', 0, 'kept', 0`
+      yield* sql`INSERT INTO importDraft
+        (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt)
+        VALUES (${org}, 'late-kept', ${dana}, 'Dana Whitfield', 'late.csv', '{}', 2, 'TakenBack', ${pressed})`
+      // One import whose confirm today's table still holds, and one removed: only the model's tables hold its press.
+      yield* sql`INSERT INTO importBatch
+        (organizationId, id, importId, confirmedById, confirmedByName, confirmedAt, takeBackId, takenBackById,
+          takenBackByName, takenBackAt)
+        VALUES (${org}, 'late-press', 'late-kept', ${dana}, 'Dana Whitfield', ${pressed}, 'late-back-d1', ${marcus},
+          'Marcus Lee', ${backAt})`
+      yield* sql`INSERT INTO importBatchRow
+        (organizationId, id, importId, confirmedById, confirmedByName, confirmedAt, takeBackId, takeBackChange,
+          takenBackById, takenBackByName, takenBackAt)
+        VALUES (${org}, 'late-press', 'late-kept', ${dana}, 'Dana Whitfield', ${pressed}, 'late-back-model', 2,
+          ${marcus}, 'Marcus Lee', ${backAt}),
+          (${org}, 'late-gone-press', 'late-gone', ${dana}, 'Dana Whitfield', '2026-10-06T09:00:00.000Z',
+          'late-gone-back', 2, ${marcus}, 'Marcus Lee', '2026-10-06T10:00:00.000Z')`
+      yield* sql.unsafe(`INSERT INTO importLineRow
+        (organizationId, id, actorId, actorName, action, detail, createdAt, fact, pressId, operator)
+        VALUES ('${org}', 'late-line-1', '${dana}', 'Dana Whitfield', 'Imported', '', '2026-10-06T09:00:04.000Z',
+          json_object('_tag', 'Imported', ${counts}), 'late-gone-press', 'Olu Support'),
+          ('${org}', 'late-line-2', '${marcus}', 'Marcus Lee', 'TookBack', '', '2026-10-06T10:00:04.000Z',
+          json_object('_tag', 'TookBack', ${undone}), 'late-gone-back', NULL)`)
+      yield* sql.unsafe(`INSERT INTO activity
+        (organizationId, id, actorId, actorName, action, detail, createdAt, fact, pressId) VALUES
+        ('${org}', 'late-1-confirm', '${dana}', 'Dana Whitfield', 'Imported', '', '${pressed}', NULL, NULL),
+        ('${org}', 'late-2-back', '${marcus}', 'Marcus Lee', 'TookBack', '', '${backAt}', NULL, NULL),
+        ('${org}', 'late-3-has-one', '${dana}', 'Dana Whitfield', 'Imported', '', '${pressed}', NULL, 'its-own'),
+        ('${org}', 'late-4-gone', '${dana}', 'Dana Whitfield', 'Imported', '', '2026-10-06T09:00:01.500Z',
+          json_object('_tag', 'Imported', ${counts}), NULL),
+        ('${org}', 'late-5-gone-back', '${marcus}', 'Marcus Lee', 'TookBack', '', '2026-10-06T10:00:01.500Z',
+          json_object('_tag', 'TookBack', ${undone}), NULL),
+        ('${org}', 'late-6-other-file', '${dana}', 'Dana Whitfield', 'Imported', '', '2026-10-06T09:00:01.500Z',
+          json_object('_tag', 'Imported', 'fileName', 'other.csv', 'created', 2, 'updated', 0), NULL),
+        ('${org}', 'late-7-upload', '${dana}', 'Dana Whitfield', 'UploadedAFile', 'late.csv', '${pressed}', NULL, NULL)`)
+      const lines = sql`SELECT * FROM importLineRow WHERE organizationId = ${org} ORDER BY id`
+      const before = yield* lines
+      const run = Effect.forEach(
+        Str.split(lateImportLines, "--> statement-breakpoint"),
+        (statement) => sql.unsafe(statement),
+        { concurrency: 1, discard: true }
+      )
+      const presses = sql`SELECT id, pressId FROM activity
+        WHERE organizationId = ${org} AND id LIKE 'late-%' ORDER BY id`
+      const told = [
+        { id: "late-1-confirm", pressId: "late-press" },
+        { id: "late-2-back", pressId: "late-back-model" },
+        { id: "late-3-has-one", pressId: "its-own" },
+        { id: "late-4-gone", pressId: "late-gone-press" },
+        { id: "late-5-gone-back", pressId: "late-gone-back" },
+        { id: "late-6-other-file", pressId: null },
+        { id: "late-7-upload", pressId: null }
+      ]
+      // Run a second time, it changes nothing.
+      for (const _ of ["first", "second"]) {
+        yield* run
+        const linesAfter = yield* lines
+        const pressesAfter = yield* presses
+        expect(linesAfter).toEqual(before)
+        expect(pressesAfter).toEqual(told)
+      }
     })
   )
 })
