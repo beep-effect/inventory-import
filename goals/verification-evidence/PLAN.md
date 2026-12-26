@@ -25,7 +25,7 @@ compare service implementations. Each remaining step records its evidence as it 
 Start with [the workflow suite](../../packages/foundation/modeling/workflow/test/WorkflowAgreement.test.ts),
 [the engine journal tests](../../packages/foundation/modeling/workflow/test/EngineRunner.test.ts),
 [the import proof](../../packages/catalog/domain/test/Import.prove.test.ts) and
-[the interrupted write](../../apps/inventory/test/server/TakeBackCutOff.slow.test.ts).
+[the interrupted write](https://github.com/beep-effect/inventory-import/blob/d9c6a65e7974b68b7f2b43ec08a0ab5944e4464b/apps/inventory/test/server/TakeBackCutOff.slow.test.ts).
 A passing suite on one adapter says nothing about another until the same cases run there.
 
 The evidence reader and completion gate are in place. A passing job can still be stale on a later
