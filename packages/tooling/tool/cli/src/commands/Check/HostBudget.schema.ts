@@ -48,6 +48,7 @@ import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { Unencodable } from "../../Cli.errors.ts"
 import { $I } from "../../internal/identity.ts"
 import { HostMemory } from "./ProcessTable.schema.ts"
 
@@ -988,31 +989,46 @@ export declare namespace HostRun {
 }
 
 /**
- * What a check run's file says of its memory
+ * What a check run's file says of the run
  *
  * **Details**
  *
- * A run writes the most memory it expects to hold when it registers, and that it has started when it does. Another run
- * then knows what is still to be taken from the memory it reads as available, so two runs that do not fit together
- * never both start on the same free memory.
+ * The run files of a host are shared by every tool that counts its runs there, and this is the record they share. A run
+ * of this repository adds to it the most memory it expects to hold when it registers, and that it has started when it
+ * does. Another run then knows what is still to be taken from the memory it reads as available, so two runs that do not
+ * fit together never both start on the same free memory. Another tool passes over the two added keys, as this one
+ * passes over the keys it does not name.
  *
  * **Gotchas**
  *
- * A run file may be empty: a run on a host without slots writes nothing, and so does a tool that only counts itself.
+ * A run file is empty for a moment while it is being written, and stays empty for a run on a host without slots.
  *
- * @see {@link RunClaim.Encoded} for fields such as `peakKib` and `started`
+ * @see {@link RunClaim.Encoded} for fields such as `slot`, `peakKib` and `started`
  * @category models
  */
 export class RunClaim extends S.Opaque<RunClaim, { readonly brand: unique symbol }>()(
   S.Struct({
-    // literal-case: the version of the run file's content, one number and no kit
-    v: S.Literal(1).pipe(S.annotateKey({ description: "The content's version" })),
+    schema: S.tag("beep-host-run/v1").pipe(S.annotateKey({ description: "The name and version of the shared record" })),
+    light: S.Boolean.pipe(S.annotateKey({ description: "Whether the run is too small to count against the host" })),
+    slot: S.Struct({
+      holder: S.String.pipe(S.annotateKey({ description: "The run file that holds the slot, its own or another's" }))
+    }).pipe(
+      S.annotateKey({
+        description: "The slot another tool's run was given; none while it waits, and for a run of ours"
+      }),
+      S.OptionFromOptionalKey
+    ),
     peakKib: Count.pipe(
       S.annotateKey({ description: "The most private memory the run expects to hold, in KiB" }),
       S.OptionFromOptionalKey
     ),
-    started: S.Boolean.pipe(S.annotateKey({ description: "Whether the run has started, or still waits its turn" }))
-  }).pipe($I.annotate("RunClaim", { description: "What a check run's file says of its memory" }))
+    started: S.Boolean.pipe(
+      S.annotateKey({
+        description: "Whether the run has started, or still waits its turn; none when its tool says neither"
+      }),
+      S.OptionFromOptionalKey
+    )
+  }).pipe($I.annotate("RunClaim", { description: "What a check run's file says of the run" }))
 ) {
   static readonly FromJson = S.fromJsonString(RunClaim).pipe(
     withStatics((codec) => ({
@@ -1021,15 +1037,63 @@ export class RunClaim extends S.Opaque<RunClaim, { readonly brand: unique symbol
     }))
   )
 
+  /** The record a run of this repository writes. */
+  static readonly own = (input: { readonly peakKib: number; readonly started: boolean }): RunClaim =>
+    RunClaim.make({
+      light: false,
+      slot: O.none(),
+      peakKib: O.some(input.peakKib),
+      started: O.some(input.started)
+    })
+
   /**
-   * The file's text, as long for a run that waits as for one that has started: the second is written over the first in
-   * place, so no reader finds a part of it.
+   * The text of the file of a run of this repository, as long for one that waits as for one that has started: the
+   * second is written over the first in place, so no reader finds a part of it.
    */
-  static readonly textOf = Effect.fnUntraced(function* (claim: RunClaim): Effect.fn.Return<string, S.SchemaError> {
-    const waiting = yield* RunClaim.FromJson.encodeEffect(RunClaim.make({ ...claim, started: false }))
-    const text = yield* RunClaim.FromJson.encodeEffect(claim)
-    return Str.padEnd(Str.length(waiting))(text)
-  }, Effect.orDie)
+  static readonly textOf = Effect.fnUntraced(
+    function* (input: {
+      readonly peakKib: number
+      readonly started: boolean
+    }): Effect.fn.Return<string, S.SchemaError> {
+      const { peakKib, started } = input
+      const waiting = yield* RunClaim.FromJson.encodeEffect(RunClaim.own({ peakKib, started: false }))
+      const text = yield* RunClaim.FromJson.encodeEffect(RunClaim.own({ peakKib, started }))
+      return Str.padEnd(Str.length(waiting))(text)
+    },
+    Effect.catchTag("SchemaError", () =>
+      Effect.die(Unencodable.make({ message: "the record of this run among the host's did not encode" }))
+    )
+  )
+
+  /**
+   * What another live run's file says of it: whether it has started, and the most it expects to hold; none for a run
+   * that takes no memory of its own.
+   *
+   * **Details**
+   *
+   * A light run takes next to nothing, and a run whose slot another live run holds is a part of that run, whose
+   * processes already count its memory. A run that does not say whether it started has when it was given a slot or is
+   * among the oldest that may hold one. An empty file is still being written while it is `fresh`, and a run with a file
+   * that says nothing known is taken as one that no record measured.
+   */
+  static readonly seen = (input: {
+    readonly name: string
+    readonly text: O.Option<string>
+    readonly live: ReadonlyArray<string>
+    readonly inSlots: boolean
+    readonly fresh: boolean
+  }): O.Option<Pick<RunClaim.Holding, "started" | "peakKib">> => {
+    const { name, text, live, inSlots, fresh } = input
+    const claim = O.flatMap(text, RunClaim.FromJson.decodeOption)
+    if (O.isNone(claim)) {
+      const writing = fresh && O.exists(text, Str.isEmpty)
+      return O.some({ started: inSlots && !writing, peakKib: O.none() })
+    }
+    const { light, slot, peakKib, started } = claim.value
+    const inAnother = O.exists(slot, ({ holder }) => holder !== name && A.contains(live, holder))
+    if (light || inAnother) return O.none()
+    return O.some({ started: O.getOrElse(started, () => O.isSome(slot) || inSlots), peakKib })
+  }
 
   /** What a started run will still take: the most it expects to hold, less what it holds. */
   static readonly stillToTake = (run: Pick<RunClaim.Holding, "peakKib" | "heldKib">): number =>
@@ -1081,13 +1145,15 @@ export declare namespace RunClaim {
   /**
    * `RunClaim` as it is written.
    *
-   * @see {@link RunClaim} for the schema that checks fields such as `peakKib` and `started`
+   * @see {@link RunClaim} for the schema that checks fields such as `slot`, `peakKib` and `started`
    * @category models
    */
   export interface Encoded {
-    readonly v: 1
+    readonly schema: "beep-host-run/v1"
+    readonly light: boolean
+    readonly slot?: { readonly holder: string }
     readonly peakKib?: number
-    readonly started: boolean
+    readonly started?: boolean
   }
 }
 

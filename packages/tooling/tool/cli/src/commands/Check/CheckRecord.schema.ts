@@ -1742,17 +1742,23 @@ const sizeKey = RunSubject.match({
   PushStep: ({ step }) => `PushStep ${step}`
 })
 
-/** How many of the newest measured runs of a kind say what the next one may hold. */
-const runsWeighed = 10
+/** How many of the newest runs of a kind that did its work say what the next one may hold. */
+const runsWeighed = 20
+
+/** Whether turbo ran at least one task of a run itself, and did not only replay the cache or stop before any. */
+const ranATask = (notes: ReadonlyArray<TurboNote>): boolean =>
+  A.some(notes, (note) => O.exists(note.counts, ({ attempted, cached }) => attempted > cached))
 
 /**
- * The most private memory a run of `subject` may be expected to hold, in KiB: the most any of the last ten measured
- * runs of its kind held; none when none was measured.
+ * The most private memory a run of `subject` may be expected to hold, in KiB: the most any of the last twenty measured
+ * runs of its kind held that did its work; none when there is none.
  *
  * **Details**
  *
- * The most, not the middle: a run whose laws all replay from the cache holds almost nothing, and the next one of the
- * same kind may run them all.
+ * For a kind that runs turbo, a run did its work when turbo ran at least one task itself. One that only replayed the
+ * cache, or was stopped or refused before any task, holds almost nothing and says nothing of the next one. For a kind
+ * that never ran turbo every measured run counts. It takes the most and not the middle, since a run of the same kind
+ * may replay most of its tasks and the next one run them all.
  *
  * @category getters
  */
@@ -1761,19 +1767,22 @@ export const expectedPeakKib = (input: {
   readonly subject: RunSubject
 }): O.Option<number> => {
   const kind = sizeKey(input.subject)
-  const peaks = A.filterMap(
+  const measured = A.filterMap(
     historyRuns({ lines: input.lines, alive: () => false }),
     Filter.fromPredicateOption((run) =>
       HistoryRun.guards.Finished(run) && sizeKey(run.started.subject) === kind
         ? MemoryUsage.match(run.ended.memory, {
-            Measured: ({ peakAnon }) => ByteSize.toNumber(peakAnon),
-            NotMeasured: () => O.none<number>()
+            Measured: ({ peakAnon }) =>
+              O.map(ByteSize.toNumber(peakAnon), (peak) => ({ peak, turbo: run.ended.turbo })),
+            NotMeasured: () => O.none()
           })
-        : O.none<number>()
+        : O.none()
     )
   )
-  if (A.isReadonlyArrayEmpty(peaks)) return O.none()
-  const most = A.reduce(A.takeRight(peaks, runsWeighed), 0, (sofar, peak) => Math.max(sofar, peak))
+  const runsTurbo = A.some(measured, ({ turbo }) => A.isReadonlyArrayNonEmpty(turbo))
+  const worked = runsTurbo ? A.filter(measured, ({ turbo }) => ranATask(turbo)) : measured
+  if (A.isReadonlyArrayEmpty(worked)) return O.none()
+  const most = A.reduce(A.takeRight(worked, runsWeighed), 0, (sofar, { peak }) => Math.max(sofar, peak))
   return O.some(Math.max(1, Math.ceil(most / 1024)))
 }
 

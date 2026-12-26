@@ -19,7 +19,8 @@
  * On a host with slots the run file also holds the most memory the run expects to hold (`ExpectedPeak`), and whether it
  * has started (`RunClaim`). A run with a slot starts beside others only when that fits in what they will leave, and
  * writes that it has started before it does, so two runs never count the same free memory. A reservation ends with its
- * file, which counts only while its process is alive. The wait has the slot's hour as its limit.
+ * file, which counts only while its process is alive. The wait for a slot and the one for memory end after an hour
+ * together, and the run then goes ahead beside the others; the runner's own memory floor may still hold it.
  *
  * It reads the host's memory too, from `/proc/meminfo` (`MemTotal`, `MemAvailable`, `SwapFree`), anew each time it
  * is asked, so a run waiting for memory sees it return; and `BEEP_MEMORY_FLOOR_GIB` and `CI`, from which the runner
@@ -67,7 +68,8 @@ import {
   WorkerCountText,
   hostVariables,
   runsFolderName,
-  uncountedRun
+  uncountedRun,
+  unmeasuredPeakKib
 } from "./HostBudget.schema.ts"
 import type { HostMemory, ProcStat } from "./ProcessTable.schema.ts"
 import { hostMemoryOf, treeOf } from "./ProcessTable.schema.ts"
@@ -115,7 +117,7 @@ const unreadBorn = 0
 /** How many readings in a row a waiting run may miss, five seconds apart, before it starts on shared widths. */
 const missedLimit = 12
 
-/** How long a run file without a claim is taken for one still being written. */
+/** How long an empty run file is taken for one still being written. */
 const claimWrittenWithin = Duration.toMillis(Duration.seconds(10))
 
 /** How long a run waits for a slot before it starts on shared widths. */
@@ -169,7 +171,11 @@ const registryUnavailable: WaitEnd = {
 }
 const slotFree: WaitEnd = { admitted: true, why: "Host slot available. Starting", how: "." }
 const memoryFree: WaitEnd = { admitted: true, why: "Memory for this run is free. Starting", how: "." }
-const memoryTimedOut: WaitEnd = { admitted: true, why: "Memory wait timed out. Starting anyway", how: "." }
+const memoryTimedOut: WaitEnd = {
+  admitted: true,
+  why: "Memory wait timed out. Going ahead beside the other runs",
+  how: ", once the memory floor allows it."
+}
 const slotTimedOut: WaitEnd = {
   admitted: false,
   why: "Host slot wait timed out. Starting anyway with shared widths",
@@ -180,72 +186,89 @@ const slotTimedOut: WaitEnd = {
 const endUnread = (input: { readonly missed: number; readonly elapsed: number }): O.Option<WaitEnd> =>
   input.missed < missedLimit && input.elapsed < slotWaitMillis ? O.none() : O.some(registryUnavailable)
 
-/** The end of a wait with `ahead` runs before this one: a free slot, or the longest wait. */
-const endBehind = (input: {
+/**
+ * The end of a wait with `ahead` runs before this one: a free slot with nothing to hold the run back, or the longest
+ * wait. A run that waited for memory says so when it ends.
+ */
+const endInLine = (input: {
   readonly ahead: number
   readonly slots: number
+  readonly held: O.Option<string>
   readonly elapsed: number
+  readonly forMemory: boolean
 }): O.Option<WaitEnd> => {
-  if (input.ahead < input.slots) return O.some(slotFree)
-  return input.elapsed >= slotWaitMillis ? O.some(slotTimedOut) : O.none()
+  const { ahead, slots, held, elapsed, forMemory } = input
+  if (ahead < slots && O.isNone(held)) return O.some(forMemory ? memoryFree : slotFree)
+  if (elapsed < slotWaitMillis) return O.none()
+  return O.some(ahead < slots ? memoryTimedOut : slotTimedOut)
 }
 
 /** Whether a wait ends on this reading, and how; none while the run goes on waiting. */
 const waitEnd = (input: {
   readonly reading: QueueReading
   readonly slots: number
+  readonly held: O.Option<string>
   readonly elapsed: number
+  readonly forMemory: boolean
 }): O.Option<WaitEnd> => {
-  const { reading, slots, elapsed } = input
+  const { reading, slots, held, elapsed, forMemory } = input
   if (reading.missed > 0) return endUnread({ missed: reading.missed, elapsed })
   return O.match(reading.ahead, {
     onNone: () => O.some(registryUnavailable),
-    onSome: (ahead) => endBehind({ ahead, slots, elapsed })
+    onSome: (ahead) => endInLine({ ahead, slots, held, elapsed, forMemory })
   })
 }
 
-/** The end of a wait once memory is counted: a run with a slot that is held back goes on waiting, to the same limit. */
-const memoryEnd = (input: {
-  readonly slot: O.Option<WaitEnd>
-  readonly held: O.Option<string>
-  readonly elapsed: number
-  readonly short: boolean
-}): O.Option<WaitEnd> => {
-  if (O.isNone(input.held))
-    return input.short ? O.map(input.slot, (end) => (end === slotFree ? memoryFree : end)) : input.slot
-  return input.elapsed >= slotWaitMillis ? O.some(memoryTimedOut) : O.none()
+/** What a waiting run has said: when it speaks next, 0 before the first sentence, and whether one was about memory. */
+interface WaitNotice {
+  readonly next: number
+  readonly forMemory: boolean
 }
 
-/** Says that the run still waits, first at once and then every five minutes; how often it has been said. */
+/** The time a wait of `elapsed` may still take. */
+const timeLeft = (elapsed: number): string => {
+  const minutes = Math.ceil((slotWaitMillis - elapsed) / Duration.toMillis(Duration.minutes(1)))
+  return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`
+}
+
+/**
+ * Says what the run waits for: at once when it starts to wait for a slot or for memory, with the time that is left, and
+ * then every five minutes. It says nothing on a reading that missed the queue. What has been said by then.
+ */
 const sayWaiting = Effect.fnUntraced(function* (input: {
   readonly ahead: O.Option<number>
   readonly slots: number
+  readonly held: O.Option<string>
   readonly elapsed: number
-  readonly notices: number
-}): Effect.fn.Return<number> {
-  const { ahead, slots, elapsed, notices } = input
-  if (O.isNone(ahead) || elapsed < notices * noticeMillis) return notices
-  const since = notices === 0 ? "Will wait up to 60 minutes." : `Waited ${Duration.format(Duration.millis(elapsed))}.`
-  yield* Console.log(`Waiting for a host slot. ${ahead.value} ahead, limit ${slots}. ${since}`)
-  return notices + 1
+  readonly notice: WaitNotice
+}): Effect.fn.Return<WaitNotice> {
+  const { ahead, slots, held, elapsed, notice } = input
+  if (O.isNone(ahead)) return notice
+  const first = notice.next === 0 || (O.isSome(held) && !notice.forMemory)
+  if (!first && elapsed < notice.next) return notice
+  const reason = O.match(held, {
+    onNone: () => `Waiting for a host slot. ${ahead.value} ahead, limit ${slots}.`,
+    onSome: (why) => `Waiting for memory. ${why}`
+  })
+  const since = first ? `Will wait up to ${timeLeft(elapsed)}.` : `Waited ${Duration.format(Duration.millis(elapsed))}.`
+  yield* Console.log(`${reason} ${since}`)
+  return { next: elapsed + noticeMillis, forMemory: notice.forMemory || O.isSome(held) }
 })
 
-/** Says that the run has a slot and waits for memory, first at once and then every five minutes; how often it was said. */
-const sayHeld = Effect.fnUntraced(function* (input: {
-  readonly held: string
+/** Says how a wait ended, for a run that said it waits. */
+const sayEnd = (input: {
+  readonly end: WaitEnd
   readonly elapsed: number
-  readonly notices: number
-}): Effect.fn.Return<number> {
-  const { held, elapsed, notices } = input
-  if (elapsed < notices * noticeMillis) return notices
-  const since = notices === 0 ? "Will wait up to 60 minutes." : `Waited ${Duration.format(Duration.millis(elapsed))}.`
-  yield* Console.log(`Waiting for memory. ${held} ${since}`)
-  return notices + 1
-})
+  readonly notice: WaitNotice
+}): Effect.Effect<void> => {
+  const { end, elapsed, notice } = input
+  if (notice.next === 0) return Effect.void
+  return Console.log(`${end.why} after ${Duration.format(Duration.millis(elapsed))}${end.how}`)
+}
 
 /**
- * The most private memory the run about to start is expected to hold, in KiB; none, and the run waits for no memory
- * beside others, unless the recorder names it from earlier runs of its kind.
+ * The most private memory the run about to start is expected to hold, in KiB, which the recorder names from earlier
+ * runs of its kind; none where no record measured one, and the run then counts as `unmeasuredPeakKib`.
  *
  * @category services
  */
@@ -565,8 +588,8 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
         })
 
         /**
-         * The other live runs with what each claims and holds. A file without a claim is a run that only counts itself: it
-         * has started when it is among the oldest `slots`, unless it is so new that its claim may still be on its way.
+         * The other live runs with what each claims and holds, without those that take no memory of their own
+         * (`RunClaim.seen`).
          */
         const holdings = Effect.fnUntraced(function* (line: {
           readonly folder: string
@@ -580,30 +603,32 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
             A.findFirst(live, (entry) => entry.name === name),
             { onNone: () => A.length(live), onSome: (entry) => HostRun.ahead({ live, own: entry }) }
           )
-          return yield* Effect.forEach(
+          const names = A.map(live, (entry) => entry.name)
+          const seen = yield* Effect.forEach(
             A.filter(live, (entry) => entry.name !== name),
-            Effect.fnUntraced(function* (entry): Effect.fn.Return<RunClaim.Holding> {
-              const text = yield* Effect.option(fs.readFileString(path.join(folder, entry.name)))
-              const claim = O.flatMap(text, RunClaim.FromJson.decodeOption)
+            Effect.fnUntraced(function* (entry): Effect.fn.Return<O.Option<RunClaim.Holding>> {
               const place = HostRun.ahead({ live, own: entry })
-              const started = O.match(claim, {
-                onNone: () => place < slots && now - entry.born >= claimWrittenWithin,
-                onSome: (said) => said.started
+              const text = yield* Effect.option(fs.readFileString(path.join(folder, entry.name)))
+              const run = RunClaim.seen({
+                name: entry.name,
+                text,
+                live: names,
+                inSlots: place < slots,
+                fresh: now - entry.born < claimWrittenWithin
               })
-              return {
-                earlier: place < own,
-                started,
-                peakKib: O.flatMap(claim, (said) => said.peakKib),
-                heldKib: started ? yield* heldBy(entry.name) : 0
-              }
+              if (O.isNone(run)) return O.none()
+              const { started, peakKib } = run.value
+              const heldKib = started ? yield* heldBy(entry.name) : 0
+              return O.some({ earlier: place < own, started, peakKib, heldKib })
             }),
             { concurrency: 1 }
           )
+          return A.getSomes(seen)
         })
 
         /**
-         * Why a run with a slot must still wait for memory; none for a run that expects nothing, where the floor is turned
-         * off and where the host's memory cannot be read. The available memory is read before and after what the others
+         * Why a run with a slot must still wait for memory; none where it is the only run, where the floor is turned off
+         * and where the host's memory cannot be read. The available memory is read before and after what the others
          * hold, and the lower reading counts: memory a run takes or frees in between is then never counted as free twice.
          */
         const heldBack = Effect.fnUntraced(function* (line: {
@@ -611,9 +636,9 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           readonly name: string
           readonly slots: number
           readonly live: ReadonlyArray<HostRun.Registration>
+          readonly peakKib: number
         }): Effect.fn.Return<O.Option<string>> {
-          const peakKib = yield* ExpectedPeak
-          if (O.isNone(peakKib) || A.length(line.live) < 2) return O.none()
+          if (A.length(line.live) < 2) return O.none()
           const floor = yield* setVariable(hostVariables.memoryFloor)
           const off = floor.pipe(
             O.flatMap(S.decodeOption(S.FiniteFromString)),
@@ -626,13 +651,16 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           const after = yield* memory
           if (O.isNone(after)) return O.none()
           const availableKib = Math.min(before.value.availableKib, after.value.availableKib)
-          return RunClaim.waitsFor({ peakKib: peakKib.value, availableKib, others })
+          return RunClaim.waitsFor({ peakKib: line.peakKib, availableKib, others })
         })
 
         /** Writes that this run has started, over the claim it registered with: in place, so its birth time stays. */
-        const claimStarted = Effect.fnUntraced(function* (file: string): Effect.fn.Return<void> {
-          const peakKib = yield* ExpectedPeak
-          const text = yield* RunClaim.textOf(RunClaim.make({ v: 1, peakKib, started: true }))
+        const claimStarted = Effect.fnUntraced(function* (own: {
+          readonly file: string
+          readonly peakKib: number
+        }): Effect.fn.Return<void> {
+          const { file, peakKib } = own
+          const text = yield* RunClaim.textOf({ peakKib, started: true })
           yield* fs
             .writeFileString(file, text, { flag: "r+" })
             .pipe(Effect.ignore({ log: "Debug", message: "Could not write that this run has started" }))
@@ -647,36 +675,29 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           readonly file: string
           readonly slots: number
           readonly started: number
+          readonly peakKib: number
         }): Effect.fn.Return<HostRun> {
-          const { folder, file, slots, started } = input
+          const { folder, file, slots, started, peakKib } = input
           const name = path.basename(file)
-          let notices = 0
+          let notice: WaitNotice = { next: 0, forMemory: false }
           let missed = 0
           let runs = 1
-          let short = false
           while (true) {
             const reading = yield* readQueue({ folder, name, missed })
             const now = yield* Clock.currentTimeMillis
             const elapsed = now - started
             missed = reading.missed
             runs = O.getOrElse(reading.runs, () => runs)
-            const slot = waitEnd({ reading, slots, elapsed })
-            const held = O.contains(slot, slotFree)
-              ? yield* heldBack({ folder, name, slots, live: reading.live })
+            const held = O.exists(reading.ahead, (ahead) => ahead < slots)
+              ? yield* heldBack({ folder, name, slots, live: reading.live, peakKib })
               : O.none<string>()
-            const end = memoryEnd({ slot, held, elapsed, short })
+            const end = waitEnd({ reading, slots, held, elapsed, forMemory: notice.forMemory })
             if (O.isSome(end)) {
-              const { admitted, why, how } = end.value
-              yield* claimStarted(file)
-              if (notices > 0) yield* Console.log(`${why} after ${Duration.format(Duration.millis(elapsed))}${how}`)
-              return HostRun.make({ runs, file: O.some(file), admitted })
+              yield* claimStarted({ file, peakKib })
+              yield* sayEnd({ end: end.value, elapsed, notice })
+              return HostRun.make({ runs, file: O.some(file), admitted: end.value.admitted })
             }
-            // The first sentence about memory is said at once, also after sentences about the slot.
-            if (O.isSome(held) && !short) notices = 0
-            short = O.isSome(held)
-            notices = O.isSome(held)
-              ? yield* sayHeld({ held: held.value, elapsed, notices })
-              : yield* sayWaiting({ ahead: reading.ahead, slots, elapsed, notices })
+            notice = yield* sayWaiting({ ahead: reading.ahead, slots, held, elapsed, notice })
             yield* Effect.sleep(Duration.millis(Math.min(5000, slotWaitMillis - elapsed)))
           }
         })
@@ -687,6 +708,7 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           readonly file: string
           readonly started: number
           readonly slots: O.Option<number>
+          readonly peakKib: number
         }): Effect.fn.Return<HostRun> {
           const { slots } = input
           if (O.isSome(slots)) return yield* waitForSlot({ ...input, slots: slots.value })
@@ -702,12 +724,13 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
           const inherited = yield* inheritedRun({ parent, now: started })
           if (O.isSome(inherited)) return inherited.value
           const slots = yield* hostSlots()
-          const peakKib = yield* ExpectedPeak
-          const text = O.isSome(slots) ? yield* RunClaim.textOf(RunClaim.make({ v: 1, peakKib, started: false })) : ""
+          const expected = yield* ExpectedPeak
+          const peakKib = O.getOrElse(expected, () => unmeasuredPeakKib)
+          const text = O.isSome(slots) ? yield* RunClaim.textOf({ peakKib, started: false }) : ""
           const file = yield* ownRun({ folder: where.value, text })
           if (O.isNone(file)) return uncountedRun
           yield* refresh(file.value).pipe(Effect.delay(Duration.minutes(5)), Effect.forever, Effect.forkScoped)
-          return yield* admittedRun({ folder: where.value, file: file.value, started, slots })
+          return yield* admittedRun({ folder: where.value, file: file.value, started, slots, peakKib })
         }).pipe(Effect.withSpan("HostBudget.joined"))
 
         const others: HostBudgetShape["others"] = Effect.gen(function* () {

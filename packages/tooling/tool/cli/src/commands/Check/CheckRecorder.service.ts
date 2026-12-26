@@ -636,7 +636,7 @@ export const expectingPeakOf: {
    * import { ExpectedPeak } from "./HostBudget.service.ts"
    *
    * const expected = Effect.service(ExpectedPeak).pipe(expectingPeakOf(RunSubject.cases.Types.make({})), Effect.runSync)
-   * O.isSome(expected)
+   * expected.pipe(O.isSome)
    * // => true
    * ```
    */

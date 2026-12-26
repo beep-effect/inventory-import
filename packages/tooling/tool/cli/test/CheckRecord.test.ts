@@ -390,25 +390,63 @@ describe("the memory a run is expected to hold", () => {
       leftRunning: 0,
       heaviest: []
     })
-  const runOf = (run: { readonly minute: number; readonly subject: RunSubject; readonly memory?: MemoryUsage }) => {
+  const runOf = (run: {
+    readonly minute: number
+    readonly subject: RunSubject
+    readonly memory?: MemoryUsage
+    readonly turbo?: ReadonlyArray<TurboNote>
+  }) => {
     const id = `run-${run.minute}`
     return [
       startedLine({ id, minute: run.minute, subject: run.subject }),
-      endedLine({ id, minute: run.minute + 1, ...(run.memory === undefined ? {} : { memory: run.memory }) })
+      endedLine({
+        id,
+        minute: run.minute + 1,
+        ...(run.memory === undefined ? {} : { memory: run.memory }),
+        ...(run.turbo === undefined ? {} : { turbo: run.turbo })
+      })
     ]
   }
   const gibibytes = (gib: number) => O.some(gib * 1024 * 1024)
 
-  it("is the most the last ten measured runs of its kind held, not one before them or of another kind", () => {
+  it("is the most the last twenty measured runs of its kind held, not one before them or of another kind", () => {
     const lines = A.flatten([
       runOf({ minute: 0, subject: changed, memory: held(40) }),
-      ...A.makeBy(9, (index) => runOf({ minute: 10 + index * 2, subject: changed, memory: held(3) })),
+      ...A.makeBy(19, (index) => runOf({ minute: 2 + index * 2, subject: changed, memory: held(3) })),
       runOf({ minute: 40, subject: changed, memory: held(26) }),
       runOf({ minute: 50, subject: RunSubject.cases.Types.make({}), memory: held(60) }),
       runOf({ minute: 60, subject: changed })
     ])
     expect(expectedPeakKib({ lines, subject: changed })).toEqual(gibibytes(26))
     expect(expectedPeakKib({ lines, subject: RunSubject.cases.Types.make({}) })).toEqual(gibibytes(60))
+  })
+
+  /** What turbo noted of a run: how many tasks it attempted and took from the cache; none when it stopped before. */
+  const turboNote = (counts: O.Option<{ readonly attempted: number; readonly cached: number }>) =>
+    TurboNote.make({
+      words: ["check"],
+      turbo: O.none(),
+      vitest: O.none(),
+      runs: O.none(),
+      counts: O.map(counts, ({ attempted, cached }) => TurboCounts.make({ attempted, cached, failed: 0 }))
+    })
+  const idle = [[], [turboNote(O.none())], [turboNote(O.some({ attempted: 700, cached: 700 }))]]
+  const idleRuns = A.flatMap(A.range(1, 10), (index) =>
+    A.flatMap(idle, (turbo, kind) => runOf({ minute: index * 10 + kind * 2, subject: changed, memory: held(1), turbo }))
+  )
+
+  it("passes over runs that stopped before any task or only replayed the cache", () => {
+    const heavy = runOf({ minute: 0, subject: changed, memory: held(26) })
+    expect(expectedPeakKib({ lines: [...heavy, ...idleRuns], subject: changed })).toEqual(gibibytes(26))
+  })
+
+  it("is none when every run of its kind only replayed the cache or stopped before any task", () => {
+    assertNone(expectedPeakKib({ lines: idleRuns, subject: changed }))
+  })
+
+  it("counts every measured run of a kind that never ran turbo", () => {
+    const lines = runOf({ minute: 0, subject: changed, memory: held(2), turbo: [] })
+    expect(expectedPeakKib({ lines, subject: changed })).toEqual(gibibytes(2))
   })
 
   it("is none when no run of its kind was measured or has ended", () => {
