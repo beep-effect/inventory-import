@@ -2,7 +2,8 @@
  * The orchestrator's wake: a sweep is sent to the T3 thread of the generation held now, with a first line naming it,
  * and to nobody when the record is empty, released or lapsed or names no thread; a send the CLI refuses is said on
  * standard error; a lapsed lease starts one successor thread, recorded in the register before it is started, and none
- * while a successor younger than one sweep is on its way or when another session wrote the record first; the timer's
+ * while a successor younger than one sweep is on its way or when another session wrote the record first; a sweep that
+ * says what the last one sent said is not sent while the lease outlasts the next sweep; the timer's
  * unit files run the sweep in the clone every half hour, and a file on disk is compared
  * with them.
  *
@@ -35,6 +36,8 @@ import type { RoleStoreShape } from "../src/commands/Orchestrator/RoleStore.serv
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { SuccessorAccount, SuccessorOutcome, ThreadOpening } from "../src/commands/Orchestrator/Successor.schema.ts"
 import { SweepGitHub } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
+import type { SweptRecordShape } from "../src/commands/Orchestrator/SweptRecord.service.ts"
+import { SweptRecord } from "../src/commands/Orchestrator/SweptRecord.service.ts"
 import type { ThreadSendShape } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import type { ThreadStartShape } from "../src/commands/Orchestrator/ThreadStart.service.ts"
@@ -55,6 +58,7 @@ import {
   OrchestratorDelivery,
   SweepDelivery,
   SweepTarget,
+  SweptEntry,
   ThreadPost,
   TimerName,
   TimerSetting,
@@ -110,6 +114,7 @@ type Fakes = {
   readonly write: RoleStoreShape["write"]
   readonly send: ThreadSendShape["send"]
   readonly start: ThreadStartShape["start"]
+  readonly swept?: Ref.Ref<O.Option<SweptEntry>> | undefined
 }
 
 /** `sweep --deliver` at `at`, on the account the timer uses, over a GitHub with no open pull request. */
@@ -121,8 +126,14 @@ const deliverAt = Effect.fnUntraced(function* (ask: {
   const offline = Effect.fail(RepoError.make({ path: "gh", message: "HTTP 502" }))
   const noRun = ask.fakes.offline === true ? offline : Effect.succeed(MainRun.cases.None.make({}))
   const empty = ask.fakes.offline === true ? offline : Effect.succeed([])
+  const swept = ask.fakes.swept ?? (yield* Ref.make(O.none<SweptEntry>()))
   const built = yield* Layer.build(
     Layer.mergeAll(
+      Layer.sync(SweptRecord, () => {
+        const read: SweptRecordShape["read"] = Ref.get(swept)
+        const write: SweptRecordShape["write"] = (entry) => Ref.set(swept, O.some(entry))
+        return SweptRecord.of({ read, write })
+      }),
       Layer.mock(SweepGitHub)({ openPulls: empty, pullThreads: empty }),
       Layer.mock(MergeGitHub)({ mainRun: noRun, nightRun: noRun }),
       Layer.sync(RoleStore, () => {
@@ -161,6 +172,7 @@ const deliveredAt = Effect.fnUntraced(function* (ask: {
   readonly at: string
   readonly offline?: boolean
   readonly refuse: boolean
+  readonly swept?: Ref.Ref<O.Option<SweptEntry>>
 }): Effect.fn.Return<readonly [OrchestratorDelivery, ReadonlyArray<ThreadPost>], never, Scope.Scope> {
   const posts = yield* Ref.make(A.empty<ThreadPost>())
   const send: ThreadSendShape["send"] = (post) =>
@@ -169,6 +181,7 @@ const deliveredAt = Effect.fnUntraced(function* (ask: {
     at: ask.at,
     fakes: {
       offline: ask.offline,
+      swept: ask.swept,
       read: Effect.succeed(RoleTip.make({ commit: O.none(), record: ask.record })),
       write: () => Effect.void,
       send,
@@ -304,6 +317,144 @@ describe("orchestrator sweep --deliver", () => {
       expect(A.some(deliveryLines(done), (line) => Str.includes("thread not found")(line.text))).toBe(true)
       assertSome(lastStream(done), "Err")
     }, Effect.scoped)
+  )
+})
+
+/** The holder's record, renewed at the instant given. */
+const renewedOn = (at: string): O.Option<RoleRecord> =>
+  O.some(RoleRecord.make(Struct.assign(reachable, { renewedAt: DateTime.makeUnsafe(at) })))
+
+describe("orchestrator sweep --deliver when nothing changed", () => {
+  it.effect(
+    "sends the first sweep, stays silent on the same one while the lease outlasts the next, then sends before it lapses",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const swept = yield* Ref.make(O.none<SweptEntry>())
+      const [first, sentFirst] = yield* deliveredAt({
+        record: renewedOn("2026-12-10T08:29:00Z"),
+        at: "2026-12-10T08:30:00Z",
+        refuse: false,
+        swept
+      })
+      expect(SweepDelivery.guards.Sent(first.delivery)).toBe(true)
+      expect(A.length(sentFirst)).toBe(1)
+
+      const [silent, sentSilent] = yield* deliveredAt({
+        record: renewedOn("2026-12-10T08:40:00Z"),
+        at: "2026-12-10T09:00:00Z",
+        refuse: false,
+        swept
+      })
+      const written: SweepDelivery.Encoded = yield* S.encodeEffect(SweepDelivery)(silent.delivery)
+      expect(written).toStrictEqual({
+        _tag: "Unchanged",
+        generation: 4,
+        threadId: "thread-holder",
+        machine: "beep-worker",
+        sentAt: "2026-12-10T08:30:00.000Z"
+      })
+      expect(A.isReadonlyArrayEmpty(sentSilent)).toBe(true)
+      assertSome(lastStream(silent), "Out")
+
+      const [woken, sentWoken] = yield* deliveredAt({
+        record: renewedOn("2026-12-10T08:40:00Z"),
+        at: "2026-12-10T09:30:00Z",
+        refuse: false,
+        swept
+      })
+      expect(SweepDelivery.guards.Sent(woken.delivery)).toBe(true)
+      expect(A.length(sentWoken)).toBe(1)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "wakes the holder while its lease outlasts the next sweep by five minutes or less",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const tagAt = Effect.fnUntraced(function* (at: string): Effect.fn.Return<string, never, Scope.Scope> {
+        const swept = yield* Ref.make(O.none<SweptEntry>())
+        yield* deliveredAt({ record: O.some(reachable), at: "2026-12-10T08:01:00Z", refuse: false, swept })
+        const [done] = yield* deliveredAt({ record: O.some(reachable), at, refuse: false, swept })
+        return done.delivery._tag
+      })
+      const tags = yield* Effect.forEach(["2026-12-10T08:24:59Z", "2026-12-10T08:25:00Z"], tagAt, { concurrency: 1 })
+      expect(tags).toStrictEqual(["Unchanged", "Sent"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "sends when what the sweep says changed, and when another thread or generation holds the role",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const again = Effect.fnUntraced(function* (ask: {
+        readonly record: RoleRecord
+        readonly offline: boolean
+      }): Effect.fn.Return<string, never, Scope.Scope> {
+        const swept = yield* Ref.make(O.none<SweptEntry>())
+        yield* deliveredAt({ record: O.some(reachable), at: "2026-12-10T08:01:00Z", refuse: false, swept })
+        const [done] = yield* deliveredAt({
+          record: O.some(ask.record),
+          at: "2026-12-10T08:02:00Z",
+          refuse: false,
+          offline: ask.offline,
+          swept
+        })
+        return done.delivery._tag
+      })
+      const tags = yield* Effect.forEach(
+        [
+          { record: reachable, offline: false },
+          { record: reachable, offline: true },
+          { record: heldBy({ holder: holderOn(O.some("thread-next")), released: false }), offline: false },
+          { record: RoleRecord.make(Struct.assign(reachable, { generation: 5 })), offline: false }
+        ],
+        again,
+        { concurrency: 1 }
+      )
+      expect(tags).toStrictEqual(["Unchanged", "Sent", "Sent", "Sent"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "sends again after a send the T3 CLI refused",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const swept = yield* Ref.make(O.none<SweptEntry>())
+      yield* deliveredAt({ record: O.some(reachable), at: "2026-12-10T08:01:00Z", refuse: true, swept })
+      const kept = yield* Ref.get(swept)
+      assertNone(kept)
+      const [done] = yield* deliveredAt({
+        record: O.some(reachable),
+        at: "2026-12-10T08:02:00Z",
+        refuse: false,
+        swept
+      })
+      expect(SweepDelivery.guards.Sent(done.delivery)).toBe(true)
+    }, Effect.scoped)
+  )
+})
+
+describe("the record of the last sweep sent", () => {
+  it.effect("keeps one delivery in the git common dir, and reads a file it cannot decode as none", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("git", ["init", "-q"], { cwd: repo.root })
+        const context = yield* Layer.build(SweptRecord.layer)
+        const { read, write } = yield* SweptRecord.pipe(Effect.provideContext(context))
+        const before = yield* read
+        assertNone(before)
+        const entry = SweptEntry.make({
+          generation: 4,
+          threadId: "thread-holder",
+          sentAt: renewedAt,
+          said: "0 open pull requests"
+        })
+        yield* write(entry)
+        const kept = yield* read
+        assertSome(kept, entry)
+        yield* repo.write(repo.join(repo.root, ".git", "beep", "swept.json"), "{")
+        const broken = yield* read
+        assertNone(broken)
+      }).pipe(Effect.scoped)
+    )
   )
 })
 

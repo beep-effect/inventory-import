@@ -6,7 +6,7 @@
  * **Details**
  *
  * Must not break: a delivery reads the record when it sends, so a handover needs nothing rebound, and it renews
- * nothing. A lapsed lease starts at most one successor thread a sweep's interval, however many timers find it. Install writes a unit file only when its text differs from what is there, and a dry run writes nothing and
+ * nothing. It is recorded only once it was sent, so a refused send is tried again by the next sweep. A lapsed lease starts at most one successor thread a sweep's interval, however many timers find it. Install writes a unit file only when its text differs from what is there, and a dry run writes nothing and
  * runs nothing.
  *
  * @packageDocumentation
@@ -34,10 +34,12 @@ import { orchestratorSuccessor } from "./Successor.task.ts"
 import type { OrchestratorSweep } from "./Sweep.schema.ts"
 import { orchestratorSweep } from "./Sweep.task.ts"
 import type { SweepGitHub } from "./SweepGitHub.service.ts"
+import { SweptRecord } from "./SweptRecord.service.ts"
 import type { ThreadSendShape } from "./ThreadSend.service.ts"
 import { ThreadSend } from "./ThreadSend.service.ts"
 import type { ThreadStart } from "./ThreadStart.service.ts"
 import {
+  alreadySaid,
   deliveryMessage,
   deliveryOf,
   fileStateLine,
@@ -45,6 +47,7 @@ import {
   installCommands,
   leftLines,
   pairOf,
+  sweptOf,
   timerFiles,
   timerStateLine,
   timersOf
@@ -85,7 +88,8 @@ const sendTo = (ask: {
 
 /**
  * `orchestrator sweep --deliver`: the sweep, then the record read again and the sweep sent to the thread of the
- * generation held now; an empty, released or lapsed record, or a holder with no thread, is said instead. A lapsed
+ * generation held now, unless it says what the last one sent said and the holder's lease outlasts the next sweep; an
+ * empty, released or lapsed record, or a holder with no thread, is said instead. A lapsed
  * lease is then filled: one successor thread is started on the account given, unless one started less than a sweep
  * ago.
  *
@@ -96,11 +100,12 @@ export const orchestratorDeliver = Effect.fn("Orchestrator.deliver")(function* <
 }): Effect.fn.Return<
   OrchestratorDelivery,
   RepoError,
-  SweepGitHub | MergeGitHub | RoleStore | ThreadSend | ThreadStart | R
+  SweepGitHub | MergeGitHub | RoleStore | SweptRecord | ThreadSend | ThreadStart | R
 > {
   const report = yield* orchestratorSweep()
   const store = yield* RoleStore
   const threads = yield* ThreadSend
+  const sweptRecord = yield* SweptRecord
   const now = yield* DateTime.now
   const tip = yield* Effect.result(store.read)
   const target = tip.pipe(
@@ -110,7 +115,26 @@ export const orchestratorDeliver = Effect.fn("Orchestrator.deliver")(function* <
   const delivery = yield* target.pipe(
     Result.match({
       onFailure: (unsent) => Effect.succeed(unsent),
-      onSuccess: (found) => sendTo({ threads, report, target: found })
+      onSuccess: Effect.fnUntraced(function* (found): Effect.fn.Return<SweepDelivery, RepoError> {
+        const swept = sweptOf({ report, target: found, now })
+        const last = yield* sweptRecord.read
+        const record = tip.pipe(
+          Result.getSuccess,
+          O.flatMap((read) => read.record)
+        )
+        const said = alreadySaid({ last, swept, record })
+        if (O.isSome(said)) {
+          return SweepDelivery.cases.Unchanged.make({
+            generation: found.generation,
+            threadId: found.threadId,
+            machine: found.machine,
+            sentAt: said.value.sentAt
+          })
+        }
+        const sent = yield* sendTo({ threads, report, target: found })
+        if (SweepDelivery.guards.Sent(sent)) yield* sweptRecord.write(swept)
+        return sent
+      })
     })
   )
   const successor = yield* tip.pipe(

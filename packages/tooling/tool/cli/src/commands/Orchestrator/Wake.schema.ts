@@ -5,7 +5,8 @@
  * **Details**
  *
  * Must not break: a delivery goes only to the thread the record names for a generation that is held, neither released
- * nor lapsed, and it renews nothing; only the holder renews. A lapsed lease is filled by a successor thread instead. The timer's files are built from the clone and the T3 CLI
+ * nor lapsed, and it renews nothing; only the holder renews. A sweep that says what the last one said is not sent
+ * while the holder's lease outlasts the next sweep. A lapsed lease is filled by a successor thread instead. The timer's files are built from the clone and the T3 CLI
  * alone, so the same clone always writes the same files.
  *
  * @packageDocumentation
@@ -142,6 +143,49 @@ export declare namespace SweepTarget {
   }
 }
 
+/**
+ * The last sweep sent to the role's holder: which generation and thread it went to, when, and what it said
+ *
+ * **Details**
+ *
+ * `said` is the sweep's lines without the instant it was read at, so two sweeps that found the same are equal.
+ *
+ * @see {@link SweptEntry.Encoded} for fields such as `generation` and `said`
+ * @category models
+ */
+export class SweptEntry extends S.Opaque<SweptEntry, { readonly brand: unique symbol }>()(
+  S.Struct({
+    generation: Generation.pipe(S.annotateKey({ description: "The generation it was sent to" })),
+    threadId: SessionKey.pipe(S.annotateKey({ description: "The holder's T3 thread it was sent to" })),
+    sentAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When it was sent" })),
+    said: S.String.pipe(S.annotateKey({ description: "The sweep's lines, without the instant it was read at" }))
+  }).pipe(
+    $I.annotate("SweptEntry", {
+      description:
+        "The last sweep sent to the role's holder: which generation and thread it went to, when, and what it said"
+    })
+  )
+) {
+  static readonly FromJson = S.fromJsonString(SweptEntry).pipe(
+    withStatics((codec) => ({ decodeOption: S.decodeOption(codec), encodeEffect: S.encodeEffect(codec) }))
+  )
+}
+
+export declare namespace SweptEntry {
+  /**
+   * The encoded form accepted by the `SweptEntry` schema.
+   *
+   * @see {@link SweptEntry} for the schema that checks fields such as `generation` and `said`
+   * @category models
+   */
+  export interface Encoded {
+    readonly generation: number
+    readonly threadId: string
+    readonly sentAt: string
+    readonly said: string
+  }
+}
+
 const generationKey = Generation.pipe(S.annotateKey({ description: "The generation the record holds" }))
 const threadKey = SessionKey.pipe(S.annotateKey({ description: "The T3 thread the sweep was sent to" }))
 const machineKey = MachineName.pipe(S.annotateKey({ description: "The machine the thread runs on" }))
@@ -152,7 +196,8 @@ const saidKey = S.String.pipe(S.annotateKey({ description: "What the T3 CLI or g
  *
  * **Details**
  *
- * `Sent` when the T3 CLI took the message for the holder's thread; `NoHolder` when the record is empty; `Released`
+ * `Sent` when the T3 CLI took the message for the holder's thread; `Unchanged` when the sweep says what the last one
+ * sent said and the lease outlasts the next sweep, so the holder is not woken; `NoHolder` when the record is empty; `Released`
  * and `Lapsed` when nobody holds the current generation; `NoThread` when the holder's record names no T3 thread;
  * `RecordUnread` when the record could not be read; `SendFailed` when the T3 CLI could not deliver it.
  *
@@ -161,6 +206,12 @@ const saidKey = S.String.pipe(S.annotateKey({ description: "What the T3 CLI or g
  */
 export const SweepDelivery = S.TaggedUnion({
   Sent: { generation: generationKey, threadId: threadKey, machine: machineKey },
+  Unchanged: {
+    generation: generationKey,
+    threadId: SessionKey.pipe(S.annotateKey({ description: "The T3 thread the last sweep was sent to" })),
+    machine: machineKey,
+    sentAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the last sweep was sent" }))
+  },
   NoHolder: {},
   Released: { generation: generationKey, holder: RoleHolder },
   Lapsed: {
@@ -184,6 +235,13 @@ export declare namespace SweepDelivery {
    */
   export type Encoded =
     | { readonly _tag: "Sent"; readonly generation: number; readonly threadId: string; readonly machine: string }
+    | {
+        readonly _tag: "Unchanged"
+        readonly generation: number
+        readonly threadId: string
+        readonly machine: string
+        readonly sentAt: string
+      }
     | { readonly _tag: "NoHolder" }
     | { readonly _tag: "Released"; readonly generation: number; readonly holder: RoleHolder.Encoded }
     | {

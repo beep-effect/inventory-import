@@ -7,7 +7,9 @@
  *
  * Must not break: a sweep is sent only to the T3 thread of a generation that is held now, neither released nor lapsed;
  * a record that names no thread is said, never guessed. The message's first line names what it is, so the holder
- * knows a timer sent it, and it says the send renewed nothing.
+ * knows a timer sent it, and it says the send renewed nothing. A sweep is kept back only while it says what the last
+ * one sent said and the lease outlasts the next sweep: the holder renews when it is woken, so a silence that ran into
+ * the lapse would start a successor beside a holder that is still there.
  *
  * @packageDocumentation
  */
@@ -18,6 +20,7 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
@@ -25,12 +28,13 @@ import { isLapsed, lapsesAt, titleOf } from "./Role.rules.ts"
 import type { RoleHolder, RoleRecord } from "./Role.schema.ts"
 import { successorLine } from "./Successor.rules.ts"
 import { sweepLines } from "./Sweep.rules.ts"
-import type { OrchestratorSweep } from "./Sweep.schema.ts"
+import { OrchestratorSweep } from "./Sweep.schema.ts"
 import { tellService, tellUnit } from "./Tell.schema.ts"
 import type { OrchestratorDelivery, TimerSetting } from "./Wake.schema.ts"
 import {
   SweepDelivery,
   SweepTarget,
+  SweptEntry,
   TimerFileState,
   TimerName,
   TimerUnitFile,
@@ -96,6 +100,59 @@ export const deliveryMessage = (ask: { readonly report: OrchestratorSweep; reado
     "\n"
   )
 
+/** Minutes the lease must outlast the next sweep by, since a timer fires late and a woken holder needs time to renew. */
+const wakeMarginMinutes = 5
+
+/** Any instant, the same for every sweep: what a sweep says is compared without when it was read. */
+const noInstant = DateTime.makeUnsafe(0)
+
+/**
+ * A sweep as the record of the last one sent keeps it: whom it goes to, when, and its lines without their instant.
+ *
+ * @category constructors
+ */
+export const sweptOf = (ask: {
+  readonly report: OrchestratorSweep
+  readonly target: SweepTarget
+  readonly now: DateTime.Utc
+}): SweptEntry =>
+  SweptEntry.make({
+    generation: ask.target.generation,
+    threadId: ask.target.threadId,
+    sentAt: ask.now,
+    said: A.join(
+      A.map(sweepLines(OrchestratorSweep.make(Struct.assign(ask.report, { at: noInstant }))), (line) => line.text),
+      "\n"
+    )
+  })
+
+/** Whether the holder's lease still stands at the next sweep, with time left to renew. */
+const outlastsNextSweep = (ask: { readonly record: RoleRecord; readonly now: DateTime.Utc }): boolean =>
+  DateTime.isGreaterThan(
+    lapsesAt(ask.record),
+    DateTime.add(ask.now, { minutes: ask.record.sweepMinutes + wakeMarginMinutes })
+  )
+
+/**
+ * The last delivery, when it already told this holder what this sweep says and the holder need not be woken to renew;
+ * none when the sweep is to be sent.
+ *
+ * @category getters
+ */
+export const alreadySaid = (ask: {
+  readonly last: O.Option<SweptEntry>
+  readonly swept: SweptEntry
+  readonly record: O.Option<RoleRecord>
+}): O.Option<SweptEntry> =>
+  O.filter(
+    ask.last,
+    (last) =>
+      last.generation === ask.swept.generation &&
+      Str.Equivalence(last.threadId, ask.swept.threadId) &&
+      Str.Equivalence(last.said, ask.swept.said) &&
+      O.exists(ask.record, (record) => outlastsNextSweep({ record, now: ask.swept.sentAt }))
+  )
+
 /** A holder in a few words: its session's title and its machine. */
 const holderWords = (holder: RoleHolder): string => `"${titleOf(holder.session)}" on ${holder.machine}`
 
@@ -109,6 +166,10 @@ export const deliveryLine = (delivery: SweepDelivery): Line =>
     Sent: (sent) =>
       out(
         `Sent the sweep to thread ${sent.threadId} on ${sent.machine}, the holder of generation ${sent.generation}. Nothing was renewed.`
+      ),
+    Unchanged: (same) =>
+      out(
+        `Not sent: nothing changed since the sweep of ${DateTime.formatIso(same.sentAt)}, which thread ${same.threadId} on ${same.machine}, the holder of generation ${same.generation}, was sent; its lease outlasts the next sweep.`
       ),
     NoHolder: () => out("Not sent: the record is empty, so no session holds the orchestrator role."),
     Released: (released) =>

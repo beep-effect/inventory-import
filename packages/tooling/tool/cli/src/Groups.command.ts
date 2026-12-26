@@ -92,13 +92,14 @@ const pullRequestLayers = (loaded: {
     loaded.checkedOut.CheckedOutLive
   ] as const
 
-/** The orchestrator's services: the role's record, what its sweep, its ready list and its tell ask GitHub, the tell's record, and the T3 CLI. */
+/** The orchestrator's services: the role's record, what its sweep, its ready list and its tell ask GitHub, the tell's record, the last sweep sent, and the T3 CLI. */
 const orchestratorModules = {
   roleStore: Effect.promise(() => import("./commands/Orchestrator/RoleStore.service.ts")),
   sweepGitHub: Effect.promise(() => import("./commands/Orchestrator/SweepGitHub.service.ts")),
   readyGitHub: Effect.promise(() => import("./commands/Orchestrator/ReadyGitHub.service.ts")),
   tellGitHub: Effect.promise(() => import("./commands/Orchestrator/TellGitHub.service.ts")),
   toldRecord: Effect.promise(() => import("./commands/Orchestrator/ToldRecord.service.ts")),
+  sweptRecord: Effect.promise(() => import("./commands/Orchestrator/SweptRecord.service.ts")),
   threadSend: Effect.promise(() => import("./commands/Orchestrator/ThreadSend.service.ts")),
   threadStart: Effect.promise(() => import("./commands/Orchestrator/ThreadStart.service.ts"))
 }
@@ -113,6 +114,7 @@ const orchestratorLayers = (loaded: {
     loaded.readyGitHub.ReadyGitHubLive,
     loaded.tellGitHub.TellGitHubLive,
     loaded.toldRecord.ToldRecord.layer,
+    loaded.sweptRecord.SweptRecord.layer,
     loaded.threadSend.ThreadSend.layer,
     loaded.threadStart.ThreadStart.layer
   ] as const
