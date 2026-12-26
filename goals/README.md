@@ -76,6 +76,10 @@ run does on the way:
   ([decision](../explorations/ideal-architecture/decisions/2026-12-04-launching-a-goal-authorizes-its-merges.md)).
 - **It waits inside the turn.** A turn that ends is read as finished. Run the merge gate with `--wait` in the
   background and wait on it; do not end the turn to wait for a check, a review or a merge.
+- **It considers one proposal when a step's wait changes.** When a step starts to wait on something outside the run, or
+  a published wait ends, and a commit, pull request, check or plan row says so, follow
+  [Proposing what a goal step waits on](../docs/knowledge-proposals.md). Most status changes need none. A proposal never
+  holds up the goal, and nothing is read from the knowledge site at the start of a run.
 - **It asks and holds the turn at a step that is Benjamin's** (a product or architecture decision, a production release or
   data export, or a hard stop in [How we work](../CLAUDE.md#how-we-work)). A plan names every such step as his. The run asks with the harness's ask tool, names the step and what
   it unblocks, and carries on when he answers; the goal stays active and the thread reads as waiting on him. The

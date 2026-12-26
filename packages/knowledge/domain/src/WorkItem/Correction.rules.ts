@@ -6,16 +6,20 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Eq from "effect/Equal"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 
 import { BlockerState } from "@inventory/knowledge-contract/values/BlockerState.value"
 import { Correction } from "@inventory/knowledge-contract/values/Correction.value"
+import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 
 import { matchesDependency } from "./Dependency.rules.ts"
 import type { Published } from "./WorkItem.state.ts"
+import { WorkItemState } from "./WorkItem.state.ts"
 import type { Proposal } from "./values/Proposal.value.ts"
+import { Proposer } from "./values/Proposer.value.ts"
 
 type Recorded = Published["versions"][number]
 
@@ -42,13 +46,15 @@ export const unrefuted = (versions: ReadonlyArray<Recorded>) => {
   return A.filter(versions, (v) => !HashSet.has(targets, v.revision))
 }
 
+const latest = (live: ReadonlyArray<Recorded>) =>
+  A.match(live, { onEmpty: () => O.none<Recorded>(), onNonEmpty: (live) => O.some(latestClaim(live)) })
+
 /**
  * Resolve the current dependency once per published history, including histories with no live claims.
  *
  * @category getters
  */
-export const currentClaim = (versions: Published["versions"]) =>
-  A.match(unrefuted(versions), { onEmpty: () => O.none<Recorded>(), onNonEmpty: (live) => O.some(latestClaim(live)) })
+export const currentClaim = (versions: Published["versions"]) => latest(unrefuted(versions))
 
 /**
  * A probe must address the current blocker when one exists.
@@ -65,6 +71,49 @@ export const targetsBlocker = ({
   O.isNone(current)
   || current.value.state !== BlockerState.Enum.Blocked
   || A.some(probes, (p) => matchesDependency(current.value.reason)(p.probe))
+
+const reserved = Reason.isAnyOf(["WaitsOnStep", "WaitsOnBenjamin"])
+
+/**
+ * Check a clearance at submission and again before publishing a pending claim.
+ *
+ * **Details**
+ *
+ * A refutation affects the named revision, the wait at its effective start and the current history. A probe must witness the proposed
+ * reason and the blocker it replaces in each. A reserved wait requires the reviewer's own proposal.
+ *
+ * @category predicates
+ */
+export const eligibleClearance = ({
+  state,
+  claim,
+  reviewer
+}: {
+  readonly state: WorkItemState
+  readonly claim: Pick<Proposal, "reason" | "probes" | "state" | "correction" | "proposer" | "validFrom">
+  readonly reviewer: O.Option<string>
+}): boolean => {
+  if (claim.state !== BlockerState.Enum.Cleared) return true
+  const live = WorkItemState.guards.Published(state) ? unrefuted(state.versions) : A.empty<Recorded>()
+  const atStart = A.filter(live, (v) => DateTime.isLessThanOrEqualTo(v.validFrom, claim.validFrom))
+  const target = claim.correction.pipe(
+    O.filter(Correction.guards.Refuted),
+    O.flatMap((change) => A.findFirst(live, (v) => v.revision === change.refutes))
+  )
+  const blockers = A.filter(
+    A.getSomes([latest(live), latest(atStart), target]),
+    (v) => v.state === BlockerState.Enum.Blocked
+  )
+  const who = claim.proposer
+  if (Proposer.guards.Person(who))
+    return (
+      O.contains(reviewer, who.memberId) || (!reserved(claim.reason) && !A.some(blockers, (v) => reserved(v.reason)))
+    )
+  return (
+    A.some(claim.probes, (p) => matchesDependency(claim.reason)(p.probe))
+    && A.every(blockers, (v) => Eq.equals(v.reason, claim.reason))
+  )
+}
 
 /**
  * Distinguish an absent witness from a failed observation.
