@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import type * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -53,8 +54,40 @@ import { pressed } from "./support/press.ts"
 import { endedInterrupted, recordingTracer } from "./support/spans.ts"
 import { upload } from "./support/upload.ts"
 
-/** A span of the model's live read of an import's rows, which its caller closes once it has answered. */
-const answeredLiveRead = (span: Tracer.NativeSpan): boolean => span.attributes.get("rpc.method") === "ImportReview"
+/** The model's live reads a Confirm makes: of an import's rows, and of its state. */
+const liveReads: ReadonlyArray<unknown> = ["ImportReview", "ImportStatus.get"]
+
+/** When a span ended with an answer, and none while it runs or when it failed or was stopped. */
+const answeredAt = (span: Tracer.NativeSpan): O.Option<bigint> =>
+  Match.valueTags(span.status, {
+    Started: () => O.none(),
+    Ended: ({ endTime, exit }) => O.as(Exit.getSuccess(exit), endTime)
+  })
+
+/**
+ * Whether a span is the model's side of a live read that had answered before it was closed. Such a read stays open for
+ * later values, and its caller closes it once it has the first one, so the span ends as interrupted. The caller's own
+ * span of the call, its parent, tells the two apart: it ended with the answer first. A read stopped before its answer
+ * has no such parent, and is not one of these.
+ */
+const answeredLiveRead = ({
+  span,
+  spans
+}: {
+  readonly span: Tracer.NativeSpan
+  readonly spans: ReadonlyArray<Tracer.NativeSpan>
+}): boolean =>
+  A.contains(liveReads, span.attributes.get("rpc.method")) &&
+  Match.valueTags(span.status, {
+    Started: () => false,
+    Ended: ({ endTime: closed }) =>
+      span.parent.pipe(
+        O.flatMap((parent) => A.findFirst(spans, (call) => call.spanId === parent.spanId)),
+        O.filter((call) => call.kind === "client"),
+        O.flatMap(answeredAt),
+        O.exists((answered) => answered <= closed)
+      )
+  })
 
 /** The Worker's per-request tracing, with `collector` standing in for the exporters. */
 const telemetryInto = (collector: O.Option<() => Effect.Effect<RequestExports>>) =>
@@ -185,9 +218,11 @@ it.live(
     yield* api.imports.commit({ params, payload })
     expect(left()).toBe(true)
     MutableRef.set(leaveAt, O.none())
-    // Nothing of the Confirm was stopped. (The upload before it ends a live read of its own once it has answered, and
-    // so does the confirm's wait for the model's rows, `ImportReview`, host-18: its caller closes it once answered.)
-    expect(A.filter(A.drop(spans, before), (span) => endedInterrupted(span) && !answeredLiveRead(span))).toEqual([])
+    // Nothing of the Confirm was stopped. (The model's side of a live read ends as interrupted when its caller closes
+    // it after the answer: the wait for the model's rows, `ImportReview`, host-18, and the reads of the import's state,
+    // `ImportStatus.get`, before and after the write.)
+    const mine = A.drop(spans, before)
+    expect(A.filter(mine, (span) => endedInterrupted(span) && !answeredLiveRead({ span, spans: mine }))).toEqual([])
     // The write, as its own span says it, and the handler's result around it.
     const commit = lastOf({ spans, name: "Imports.commit" })
     assertTrue(O.isSome(commit), "no span named Imports.commit")
