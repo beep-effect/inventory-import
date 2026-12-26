@@ -107,8 +107,9 @@ export class CreateItems extends Domain.Saga(
  *
  * **Details**
  *
- * Every step is tried again until it goes through; only our own `Invariant` ends the run. A run whose import has gone,
- * because its organization departed, ends quietly with nothing written.
+ * Every step is tried again until it goes through; only our own `Invariant` raised in the run itself ends it. One raised
+ * inside an item or the import arrives as an ordinary error and is tried again. A run whose import has gone, because its
+ * organization departed, ends quietly with nothing written.
  *
  * @category layers
  */

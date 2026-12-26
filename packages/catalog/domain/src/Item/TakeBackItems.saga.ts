@@ -120,8 +120,9 @@ export class TakeBackItems extends Domain.Saga(
  * restore of the same item with the restore's receipt. An item that answers `Kept`, or that is not found, is counted
  * kept with its row; nothing an item answers fails the run.
  *
- * Every step is tried again until it goes through; only our own `Invariant` ends the run. A run whose import has gone,
- * because its organization departed, ends quietly with nothing walked.
+ * Every step is tried again until it goes through; only our own `Invariant` raised in the run itself ends it. One raised
+ * inside an item or the import arrives as an ordinary error and is tried again. A run whose import has gone, because its
+ * organization departed, ends quietly with nothing walked.
  *
  * @category layers
  */

@@ -2,10 +2,14 @@
  * The retry of a saga's step that did not go through: the store not reached (`StorageUnavailable`), `ItemRows` not
  * caught up within a piece's patience (`ConsistencyTimeout`), or a defect nobody meant (`UnexpectedDefect`). Each try is
  * its own journaled attempt (`Activity.retry` keys an attempt by the step's name and number), so a replay does not run
- * a finished try again and a run that stops between tries goes on from the try it reached. Our own `Invariant`, a
- * refusal among them, is never retried: it ends the run at once.
+ * a finished try again and a run that stops between tries goes on from the try it reached. Our own `Invariant` raised in
+ * the run itself, a refusal among them, is never retried: it ends the run at once.
  *
  * **Gotchas**
+ *
+ * An `Invariant` raised inside an object the step calls, an item or an import, reaches the run as an ordinary error,
+ * because the call between them keeps no class. It is waited out like any other defect, on `stepSchedule` every hour in
+ * the end.
  *
  * The steps that finish a press the app accepted must never give up. The engine keeps the result
  * of a run that died and starts it for nothing again, so an import would read "being written" for ever. An object that
@@ -163,6 +167,14 @@ export const stepSchedule: Schedule.Schedule<unknown> = Schedule.concat(
 /** The try `stepSchedule` makes 400 s after the first: a platform still away then is an error to look at. */
 const lateTry = 5
 
+/**
+ * The type of what a step waited for, as the log may say it: never its text.
+ *
+ * @category getters
+ */
+export const notReadyType = (failed: NotReady): string =>
+  NotReady.guards.UnexpectedDefect(failed) ? failed.type : Span.errorType(failed)
+
 /** One error in the log for a step's late try, as an activity of its own, so a replay does not say it again. */
 const sayLate = Effect.fnUntraced(function* (step: {
   readonly name: string
@@ -177,7 +189,7 @@ const sayLate = Effect.fnUntraced(function* (step: {
       Effect.annotateLogs({
         "app.saga.run": executionId,
         "app.step": step.name,
-        "error.type": NotReady.guards.UnexpectedDefect(step.failed) ? step.failed.type : Span.errorType(step.failed)
+        "error.type": notReadyType(step.failed)
       })
     )
   })
@@ -185,9 +197,19 @@ const sayLate = Effect.fnUntraced(function* (step: {
 
 /**
  * A cause read as a step's failure: a defect that is not our own `Invariant` becomes the `NotReady` to try again for.
- * An interrupt stays as it is, alone or with others, because the engine suspends a run by interrupting it.
+ *
+ * **Details**
+ *
+ * A storage failure among the defects is kept as itself. Of any other defect only the type is kept.
+ *
+ * **Gotchas**
+ *
+ * An interrupt stays as it is, alone or with others, because the engine suspends a run by interrupting it. So a defect
+ * beside an interrupt keeps its text.
+ *
+ * @category combinators
  */
-const waitedOut = <E>(cause: Cause.Cause<E>): Effect.Effect<never, E | NotReady> => {
+export const waitedOut = <E>(cause: Cause.Cause<E>): Effect.Effect<never, E | NotReady> => {
   const defects = A.map(A.filter(cause.reasons, Cause.isDieReason), ({ defect }) => defect)
   if (Cause.hasInterrupts(cause) || A.some(defects, Invariant.is)) return Effect.failCause(cause)
   return O.match(A.head(defects), {
@@ -258,7 +280,8 @@ const tried =
  *
  * **Details**
  *
- * `name` names the retry, so it must be unique in the saga's run. An `Invariant` ends the run at the first try. After
+ * `name` names the retry, so it must be unique in the saga's run. An `Invariant` raised in the run itself ends it at the
+ * first try. One raised inside an object the step calls arrives as an ordinary error, and is tried again. After
  * any other try that did not go through, and after an `Invariant` too, `gone` is asked: once the import is gone the
  * effect fails `ImportGone`, which the run turns into its quiet end. On `stepSchedule` it never gives up. On a schedule
  * that ends, an effect whose tries are spent dies with `Invariant`, as `stepDefect` says it, and the engine keeps that
@@ -300,6 +323,7 @@ export const retriedStep = <Success extends S.Constraint, R, R2>(
     name: options.name,
     success: options.success,
     error: TryFailure,
-    // Inside the activity, so that a defect's text never enters the run's journal.
+    // Inside the activity, so that the run's journal holds a waited-out defect's type and not its text. A defect that
+    // stays as it is, our own `Invariant` or one beside an interrupt, can bring its text there.
     execute: options.execute.pipe(oneTry(options.gone))
   }).pipe(tried(options))

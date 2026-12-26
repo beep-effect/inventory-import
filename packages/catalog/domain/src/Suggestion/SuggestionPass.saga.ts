@@ -47,7 +47,7 @@ import * as ImportState from "../Import/Import.state.ts"
 import * as EndSuggestionPass from "../Import/commands/EndSuggestionPass.command.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
-import { NotReady, retriedStep } from "../internal/stepRetry.ts"
+import { NotReady, notReadyType, retriedStep, waitedOut } from "../internal/stepRetry.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { ModelAvailability } from "../values/ModelAvailability.value.ts"
 import { Decider } from "./Decider.external.ts"
@@ -59,8 +59,9 @@ import { proposeWith, suggestionsWrite } from "./Suggestions.handler.ts"
 import { PassOutcome, PassOutcomeText } from "./values/PassOutcome.value.ts"
 import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 
-// A step that did not reach the store is tried three times more, 2 s, 4 s and 8 s apart: the person is watching
-// "Suggesting fixes", so the pass gives up and says so well before a confirm's item writes would.
+// A step that did not reach the store, or died of an error nobody meant, is tried three times more, 2 s, 4 s and 8 s
+// apart: the person is watching "Suggesting fixes", so the pass gives up and says so, where a confirm's item writes
+// never give up.
 const passSchedule: Schedule.Schedule<unknown> = Schedule.max([Schedule.exponential("2 seconds"), Schedule.recurs(3)])
 
 /** What a pass worked out, before it is stored: the suggestions with their ids, and the line's id and time. */
@@ -132,10 +133,11 @@ type Steps = WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
  *
  * The work, scoring availability, each scoring take and answer, the write and the end on the import are recorded
  * activities. Scoring uses the suggestion IDs from the work activity, so a replay reads the same recorded results.
- * Each take also has a stable receipt key. A refused or failed score leaves the guarded suggestion intact, and a
- * used-up day leaves the remaining fixes unscored. With no suggestion model, no questions, a used-up suggestion
- * allowance or a failed suggestion answer, the rules answer and the lines say why. If the store cannot be reached
- * after retries, the pass ends as `Failed` so the person can ask again.
+ * Each take also has a stable receipt key. A refused or failed score leaves the guarded suggestion intact, a scorer
+ * that dies leaves every suggestion unscored, and a used-up day leaves the remaining fixes unscored. With no suggestion
+ * model, no questions, a used-up suggestion allowance or a failed suggestion answer, the rules answer and the lines say
+ * why. If the store cannot be reached, or the work or the write dies of an unexpected error, after retries, the pass
+ * ends as `Failed` so the person can ask again.
  *
  * @see {@link Decider} for the scorer's question
  * @category layers
@@ -292,23 +294,37 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
         name: "SuggestionPass.work",
         success: Worked,
         error: NotReady,
-        execute: work()
+        execute: work().pipe(Effect.catchCause(waitedOut<StorageUnavailable>))
       }).pipe(Activity.retry({ name: "SuggestionPass.work", schedule: passSchedule }))
       const kept = (found: Worked): Effect.Effect<PassOutcome, NotReady, Steps> =>
         Activity.make({
           name: "SuggestionPass.keep",
           success: S.Natural,
           error: NotReady,
-          execute: keep(found)
+          execute: keep(found).pipe(Effect.catchCause(waitedOut<StorageUnavailable>))
         }).pipe(
           Activity.retry({ name: "SuggestionPass.keep", schedule: passSchedule }),
           Effect.map((made) => PassOutcome.cases.Done.make({ made, answeredBy: found.answeredBy, lines: found.lines }))
         )
-      const outcome = yield* worked.pipe(
-        Effect.flatMap(scoreSuggestions),
-        Effect.flatMap(kept),
-        Effect.orElseSucceed(() => PassOutcome.cases.Failed.make({}))
-      )
+      // A score is an extra: a scorer that dies leaves the suggestions as the work made them.
+      const scored = (found: Worked): Effect.Effect<Worked, never, RuntimeContext | Steps> =>
+        scoreSuggestions(found).pipe(
+          Effect.catchCause(waitedOut<never>),
+          Effect.orElseSucceed(() => found)
+        )
+      // An activity of its own, so a replay does not say it again.
+      const gaveUp = (failed: NotReady): Effect.Effect<PassOutcome, never, Steps> =>
+        Activity.make({
+          name: "SuggestionPass.gaveUp",
+          execute: Effect.logError("A suggestion pass gave up after its tries: the person can ask again").pipe(
+            Effect.annotateLogs({
+              "app.step": "SuggestionPass",
+              "import.id": importId,
+              "error.type": notReadyType(failed)
+            })
+          )
+        }).pipe(Effect.as(PassOutcome.cases.Failed.make({})))
+      const outcome = yield* worked.pipe(Effect.flatMap(scored), Effect.flatMap(kept), Effect.catch(gaveUp))
       yield* retriedStep({
         name: "SuggestionPass.ended",
         success: S.Void,
