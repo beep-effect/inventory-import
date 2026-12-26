@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:5d2788438ec347a616d6b82256f94ddcb737e92dd8c99b4d4f4e077151210097",
-  "review_key": "similar-code:review:v1:152f53dbf26fdeb1ec5e9493d81869baefb3d7787c04281e81a1406b71f9acdb",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "makeApp calls servicesWith and adds what surrounds the handlers: routes, sign-in, the database, observability, the address limit and tracing. servicesWith composes only the services the handlers use, and the tests build it without the routes. One contains the other, so there is no shared body to extract."
-}

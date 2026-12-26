@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:1fb71c5ac5b4a65e780275423d3a1f87f1c71a47797736a7412b7dfce654c14d",
-  "review_key": "similar-code:review:v1:7c62582ed1f8df4efcdaffe51a292033e9f8853891a8761ea2a76215cb364d3c",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "servicesWith takes a models layer as input and wires the request handlers' services to it: access, catalog, import commands and knowledge. modelsOn builds the hosted models themselves on a platform. One consumes what the other makes, and over a service binding the two run in different Workers."
-}
