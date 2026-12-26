@@ -52,6 +52,35 @@ and `rows_written`. Messages and causes are the same.
   test sends 20 at once.
 - `exec`, `withSession` and `dump` are still the proxy's.
 
+## What the first hosted run showed
+
+Run 51952530995. The fourth set's tests took 138 seconds, against 249 and 267 in the two merge groups before. The first
+set's took 110 against 136 and 143. The second's and third's hardly moved: 197 against 167 and 182, and 200 against 186
+and 228. Their machines were about 20% slower by the files that use no database, and each set waits for one file that
+gains little: `Stack` (185 seconds there) and `MigrateLedger` (174).
+
+So two files move to the first set, which had the least work: `ActivityModelLines` from the second and `MemberSocket`
+from the third. The sums of the files' times, with the slow machines' times brought down to an ordinary one's:
+
+| Set | Before the move, seconds of tests | After |
+| --- | ---: | ---: |
+| First | 214 | 338 |
+| Second | 361 | 317 |
+| Third | 405 | 325 |
+| Fourth | 334 | 334 |
+
+## A test that counted on slow reads
+
+One test failed in that run, in `ConfirmRefusedAfterModel.slow.test.ts`. It checks that the schedule leaves a cut-off
+confirm to its request for a minute. While the test waits, it moves its clock 25 ms for each read of the database. The
+model's record of that press is held back on purpose, and the press waits about ten real seconds for it. In that time
+the clock moved 65 seconds with the new database, past the minute. In the longest such waits of the file it moved 35 to
+38 seconds with the old one, and 55 to 59 with the new one.
+
+The product was right, so only the test changed: during a press the clock moves ten seconds at most. The confirm is then
+ten seconds old when the test looks, and both of its assertions stay as they were. The other tests that move the clock
+this way were measured too. Where rows must catch up within the server's ten seconds, the clock moved 4 seconds at most.
+
 ## Found on the way
 
 - `make-migrations --check` runs `D1Test` in Bun. Miniflare's `dispatchFetch` depends on undici, which Bun replaces, so
