@@ -90,7 +90,7 @@ const isHeldBy =
  * in the first place. Nothing is taken of a file when a capture holds as much of a copy that stood in another place, so a
  * file that was cleared away where it was read first is not captured again from its copy.
  *
- * @category filtering
+ * @category getters
  */
 export const oneCopyOfEach = (input: {
   /** In the order of the places. */

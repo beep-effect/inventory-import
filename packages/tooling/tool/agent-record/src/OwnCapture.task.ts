@@ -1,6 +1,8 @@
 /**
  * What one run captures of the person's own Claude Code threads, from reading every session to noting what was taken.
  *
+ * **Gotchas**
+ *
  * The one thing not to break: a session is noted as captured only after its files are in the outbox, so a run that stops
  * takes it again.
  *

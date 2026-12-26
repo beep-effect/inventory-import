@@ -276,10 +276,13 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
   })
 
   /** The other sessions of a project folder that a transcript goes on from: one says so, or holds the mark it begins at. */
-  const cameBefore = Effect.fn("PrivateSessions.cameBefore")(function* (
-    begun: Pick<Looked, "beginsAt" | "isLaterHalf"> & { readonly file: string; readonly session: string }
-  ): Effect.fn.Return<ReadonlyArray<string>, SourceUnreadable> {
-    const { file, session, beginsAt, isLaterHalf } = begun
+  const cameBefore = Effect.fn("PrivateSessions.cameBefore")(function* (begun: {
+    readonly shown: Pick<Looked, "beginsAt" | "isLaterHalf">
+    readonly file: string
+    readonly session: string
+  }): Effect.fn.Return<ReadonlyArray<string>, SourceUnreadable> {
+    const { file, session } = begun
+    const { beginsAt, isLaterHalf } = begun.shown
     const root = path.dirname(file)
     const around = yield* transcriptsIn(root)
     const before = yield* Effect.filter(
@@ -307,22 +310,20 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
     readonly session: string
   }): Effect.fn.Return<{ readonly standing: Standing; readonly sources: ReadonlyArray<string> }, SourceUnreadable> {
     const files = yield* transcriptsOf(of)
-    const seen = yield* Effect.forEach(
-      files,
-      (file) => lookedAt(file).pipe(Effect.map((shown) => ({ file, ...shown }))),
-      { concurrency: 1 }
-    )
-    if (A.some(seen, ({ isPrivate }) => O.contains(isPrivate, true)))
+    const seen = yield* Effect.forEach(files, (file) => lookedAt(file).pipe(Effect.map((shown) => ({ file, shown }))), {
+      concurrency: 1
+    })
+    if (A.some(seen, ({ shown }) => O.contains(shown.isPrivate, true)))
       return { standing: Standing.Enum.Private, sources: [] }
     const own = A.filter(seen, ({ file }) => path.basename(file) === `${of.session}.jsonl`)
-    const before = yield* Effect.forEach(own, (shown) => cameBefore({ ...shown, session: of.session }), {
+    const before = yield* Effect.forEach(own, ({ file, shown }) => cameBefore({ file, shown, session: of.session }), {
       concurrency: 1
     })
     // The files of its sub-agents alone do not show which model ran in it.
-    const isGone = A.isReadonlyArrayEmpty(own) || A.some(seen, ({ hidesSource }) => hidesSource)
+    const isGone = A.isReadonlyArrayEmpty(own) || A.some(seen, ({ shown }) => shown.hidesSource)
     return {
       standing: isGone ? Standing.Enum.SourceGone : Standing.Enum.Ordinary,
-      sources: [...A.flatMap(seen, ({ holds }) => holds), ...A.flatten(before)]
+      sources: [...A.flatMap(seen, ({ shown }) => shown.holds), ...A.flatten(before)]
     }
   })
 

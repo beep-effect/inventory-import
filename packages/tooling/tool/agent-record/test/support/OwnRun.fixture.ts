@@ -38,8 +38,13 @@ import { privateModels } from "./ModelLines.fixture.ts"
 /** The name Claude Code gives the folder of a working directory: a hyphen for all but a letter or a digit. */
 export const projectFolder = (directory: string): string => Str.replace(/[^A-Za-z0-9]/g, "-")(directory)
 
-const ownedBy = (mine: ReadonlyArray<string>, repositories: ReadonlyArray<EnrolledRepository> = []): OwnerList =>
-  OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: mine }], repositories })
+const ownedBy = ({
+  mine,
+  repositories = []
+}: {
+  readonly mine: ReadonlyArray<string>
+  readonly repositories?: ReadonlyArray<EnrolledRepository>
+}): OwnerList => OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: mine }], repositories })
 
 /** What planning a run may fail with. */
 export type RunFails =
@@ -74,7 +79,7 @@ export const nextRun = Effect.fnUntraced(function* (input: {
     home: "/work",
     data: input.data,
     enrollment: input.enrollment,
-    list: ownedBy(input.mine, input.repositories),
+    list: ownedBy(input),
     models: privateModels,
     refused: O.getOrElse(O.fromUndefinedOr(input.refused), () => ({ entries: [] })),
     chosen: [input.projects, ...copies]
@@ -88,7 +93,7 @@ export const listOwners = Effect.fnUntraced(function* (at: {
 }): Effect.fn.Return<string, PlatformError.PlatformError | S.SchemaError, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const file = `${at.folder}/owners.json`
-  const text = yield* OwnerList.FromJson.encodeEffect(ownedBy(at.mine))
+  const text = yield* OwnerList.FromJson.encodeEffect(ownedBy({ mine: at.mine }))
   yield* fs.writeFileString(file, text)
   return file
 })

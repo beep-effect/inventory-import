@@ -199,7 +199,9 @@ export const planCapture = Effect.fn("agents.planCapture")(function* (input: {
       return { root, file: path.relative(root, file), size, changedAt }
     })
     const around = yield* Effect.forEach(
-      R.get(folders, one.session).pipe(O.getOrElse(() => A.empty<{ root: string; session: string }>())),
+      R.get(folders, one.session).pipe(
+        O.getOrElse(() => A.empty<{ readonly root: string; readonly session: string }>())
+      ),
       filesUnder,
       { concurrency: 1 }
     )

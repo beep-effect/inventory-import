@@ -105,7 +105,7 @@ describe("words that several threads gave", () => {
     const middle = session({ name: "child", says: [[task, 60]], tells: [[next, 100]] })
     const last = session({ name: "last", says: [[next, 120]] })
     const settled = session({ name: "child", signs: acme, says: [[task, 60]] })
-    deepStrictEqual(placed(lead, middle, last, other).stores.slice(1, 3), [
+    deepStrictEqual(A.take(A.drop(placed(lead, middle, last, other).stores, 1), 2), [
       ["child", "private", true],
       ["last", "private", true]
     ])

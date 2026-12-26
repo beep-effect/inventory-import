@@ -42,29 +42,40 @@ import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
 type Fails = PlatformError.PlatformError | S.SchemaError | RunFails
 type Needs = FileSystem.FileSystem | Path.Path | Scope.Scope | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
 
-const named = (repository: string, folder: string) =>
+const named = ({ repository, folder }: { readonly repository: string; readonly folder: string }) =>
   EnrolledRepository.make({ repository: RepositoryName.make(repository), clones: [folder] })
 
 describe("the repository of a session", () => {
   const nameOf = repositoryAmong({
-    enrolled: [named("example/widgets", "/work/widgets")],
-    listed: [named("example/renamed", "/work/widgets"), named("example/notes", "/work/notes")]
+    enrolled: [named({ repository: "example/widgets", folder: "/work/widgets" })],
+    listed: [
+      named({ repository: "example/renamed", folder: "/work/widgets" }),
+      named({ repository: "example/notes", folder: "/work/notes" })
+    ]
   })
-  const ran = (folder: string, ...remotes: ReadonlyArray<string>) => ({ folder, remotes })
+  const ran = ({ folder, remotes = [] }: { readonly folder: string; readonly remotes?: ReadonlyArray<string> }) => ({
+    folder,
+    remotes
+  })
 
   it("is what the enrollment says, then the list, then a remote on a host", () => {
     const remote = "https://github.com/example/remote.git"
-    assertSome(nameOf([ran("/work/widgets/src", remote)]), RepositoryName.make("example/widgets"))
-    assertSome(nameOf([ran("/work/notes", remote)]), RepositoryName.make("example/notes"))
-    assertSome(nameOf([ran("/work/other", remote)]), RepositoryName.make("example/remote"))
+    assertSome(
+      nameOf([ran({ folder: "/work/widgets/src", remotes: [remote] })]),
+      RepositoryName.make("example/widgets")
+    )
+    assertSome(nameOf([ran({ folder: "/work/notes", remotes: [remote] })]), RepositoryName.make("example/notes"))
+    assertSome(nameOf([ran({ folder: "/work/other", remotes: [remote] })]), RepositoryName.make("example/remote"))
   })
 
   it("is that of the first folder that has one, and none where only a folder of this machine is the remote", () => {
     assertSome(
-      nameOf([ran("/tmp/scratch"), ran("/work/notes"), ran("/work/widgets")]),
+      nameOf([ran({ folder: "/tmp/scratch" }), ran({ folder: "/work/notes" }), ran({ folder: "/work/widgets" })]),
       RepositoryName.make("example/notes")
     )
-    assertNone(nameOf([ran("/work/copy", "/srv/git/example/copy.git"), ran("/work/bare")]))
+    assertNone(
+      nameOf([ran({ folder: "/work/copy", remotes: ["/srv/git/example/copy.git"] }), ran({ folder: "/work/bare" })])
+    )
   })
 })
 
@@ -76,7 +87,13 @@ describe("one copy of each file", () => {
     changedAt: 0
   })
   const read = Sha256.make(Str.repeat(64)("a"))
-  const chosen = (files: ReadonlyArray<StandingFile>, entries: ReadonlyArray<LedgerEntry> = []) =>
+  const chosen = ({
+    files,
+    entries = []
+  }: {
+    readonly files: ReadonlyArray<StandingFile>
+    readonly entries?: ReadonlyArray<LedgerEntry>
+  }) =>
     pipe(
       oneCopyOfEach({
         files,
@@ -87,12 +104,14 @@ describe("one copy of each file", () => {
     )
 
   it("is the largest transcript, and the first of any other file", () => {
-    deepStrictEqual(chosen([file({ place: "/now", size: 10 }), file({ place: "/older", size: 30 })]), [
+    deepStrictEqual(chosen({ files: [file({ place: "/now", size: 10 }), file({ place: "/older", size: 30 })] }), [
       ["/older/-work-widgets", 30]
     ])
     const beside = "s1/workflows/wf_x.json"
     deepStrictEqual(
-      chosen([file({ place: "/now", file: beside, size: 10 }), file({ place: "/older", file: beside, size: 30 })]),
+      chosen({
+        files: [file({ place: "/now", file: beside, size: 10 }), file({ place: "/older", file: beside, size: 30 })]
+      }),
       [["/now/-work-widgets", 10]]
     )
   })
@@ -107,10 +126,13 @@ describe("one copy of each file", () => {
       })
     ]
     const older = file({ place: "/older", size: 30 })
-    deepStrictEqual(chosen([older], captured(30)), [])
-    deepStrictEqual(chosen([older], captured(20)), [["/older/-work-widgets", 30]])
+    deepStrictEqual(chosen({ files: [older], entries: captured(30) }), [])
+    deepStrictEqual(chosen({ files: [older], entries: captured(20) }), [["/older/-work-widgets", 30]])
     const whole = { root: "/now/-work-widgets", file: "s1/a.json", cursor: WholeFile.make({}), read }
-    deepStrictEqual(chosen([file({ place: "/older", file: "s1/a.json", size: 30 })], [LedgerEntry.make(whole)]), [])
+    deepStrictEqual(
+      chosen({ files: [file({ place: "/older", file: "s1/a.json", size: 30 })], entries: [LedgerEntry.make(whole)] }),
+      []
+    )
   })
 })
 
@@ -152,7 +174,7 @@ const plant = Effect.fnUntraced(function* (
 const enrollment = LocalEnrollment.make({
   person: GitHubLogin.make("octocat"),
   machine: MachineName.make("test-machine"),
-  repositories: [named("example/widgets", "/work/widgets")]
+  repositories: [named({ repository: "example/widgets", folder: "/work/widgets" })]
 })
 
 /** A machine with one folder of projects, an older copy of it and a folder for what is captured. */
@@ -295,7 +317,10 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the plan of one r
       const unnamed = yield* plannedAt(where)
       deepStrictEqual(taken(unnamed), [])
       deepStrictEqual(leftLines(unnamed), ["No name for the repository of: /work/notes"])
-      const given = yield* plannedAt({ ...where, repositories: [named("example/notes", "/work/notes")] })
+      const given = yield* plannedAt({
+        ...where,
+        repositories: [named({ repository: "example/notes", folder: "/work/notes" })]
+      })
       deepStrictEqual(
         A.map(given.plan.sources, ({ repository }) => repository),
         [RepositoryName.make("example/notes")]
