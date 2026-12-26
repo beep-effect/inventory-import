@@ -28,6 +28,7 @@ import { ItemQuery } from "@inventory/catalog-contract/Item/values/ItemQuery.val
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant, ownValue } from "@inventory/kernel/Invariant"
 import type { SessionLookup } from "@inventory/kernel/SessionLookup"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
@@ -149,6 +150,7 @@ export const createImported = Effect.fn("test.createImported")(function* ({
     },
     { concurrency: 1 }
   ).pipe(
+    ownValue("createImported: the item could not be encoded"),
     Effect.flatMap((encoded) =>
       items.send(
         CreateItem.Command.make({
@@ -165,7 +167,10 @@ export const createImported = Effect.fn("test.createImported")(function* ({
       )
     ),
     Effect.provideService(CurrentActor, actor),
-    Effect.orDie
+    // A fixture's own command refused is a broken fixture, never a refusal a test asks about.
+    Effect.catchTag(["CommandIdReused", "ItemNotFound", "NotPermitted"], () =>
+      Effect.die(Invariant.make({ message: "createImported: the model refused the item" }))
+    )
   )
 })
 
@@ -214,7 +219,12 @@ export const importedEdits = Effect.fn("test.importedEdits")(function* ({
       .send(RemoveItem.Command.make({ organizationId, sku: skuKey(row), after: row.version, importId }), {
         commandId: `fixture-removal/${row.id}`
       })
-      .pipe(Effect.provideService(CurrentActor, actor), Effect.orDie)
+      .pipe(
+        Effect.provideService(CurrentActor, actor),
+        Effect.catchTag(["CommandIdReused", "ItemNotFound", "NotPermitted"], () =>
+          Effect.die(Invariant.make({ message: "importedEdits: the model refused the removal" }))
+        )
+      )
     yield* written
   })
   yield* create(imported)
