@@ -10,6 +10,7 @@ import type * as Config from "effect/Config"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
@@ -30,7 +31,7 @@ import type { RefusalsStopped } from "./AgentRecordTool.errors.ts"
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { SessionPlan, partlyStored, planSession } from "./Erase.rules.ts"
 import type { EraseHold } from "./EraseHold.task.ts"
-import { holdFor, liftAfterStop, pauseFor, sayStillHeld } from "./EraseHold.task.ts"
+import { holdBeforeStart, liftAfterStop, pauseFor, sayStillHeld } from "./EraseHold.task.ts"
 import type { EraseSnapshot } from "./EraseSnapshot.task.ts"
 import { eraseSnapshot } from "./EraseSnapshot.task.ts"
 import type { EraseJob } from "./EraseWords.rules.ts"
@@ -97,6 +98,12 @@ interface PlannedErase {
   readonly gaps: ReadonlyArray<string>
 }
 
+/** A session that has nothing to erase, with the plan that says why. */
+interface UnplannedErase {
+  readonly job: EraseJob
+  readonly plan: SessionPlan
+}
+
 /** How one attempt to start ended. `Again` asks for a new plan, and `Unconfirmed` cannot say whether a journal exists. */
 type Attempt = Data.TaggedEnum<{
   readonly Done: { readonly next: NextErase }
@@ -131,7 +138,7 @@ export const eraseState = (input: {
     Effect.flatMap((state) => ownState({ state, requests: input.requests }))
   )
 
-/** Plan one job, or give nothing when its session was erased before. */
+/** Plan one job. A session with nothing to erase gives the reason, for the whole command to judge. */
 const planJob = Effect.fnUntraced(function* ({
   run,
   snapshot,
@@ -140,23 +147,21 @@ const planJob = Effect.fnUntraced(function* ({
   readonly run: EraseRun
   readonly snapshot: EraseSnapshot
   readonly job: EraseJob
-}): Effect.fn.Return<O.Option<PlannedErase>, Failure, Services> {
+}): Effect.fn.Return<Result.Result<PlannedErase, UnplannedErase>, Failure, Services> {
   const { fingerprint } = job.target
   if (fingerprint !== undefined) {
     const { edits, gaps } = yield* fingerprintEdits({ snapshot, target: fingerprint })
     if (!A.isReadonlyArrayNonEmpty(edits)) return yield* stop(nothingFound(gaps))
-    return O.some({ job, edits, gaps })
+    return Result.succeed({ job, edits, gaps })
   }
   const target = yield* Effect.fromOption(sessionOfJob(job), () => stop("A session target is required."))
   const copy = yield* heldRefusals(run.hold.url)
   const listed = O.match(copy, { onNone: () => ({ entries: [] }), onSome: ({ list }) => list })
   const plan = planSession({ target, captures: snapshot.captures, objects: snapshot.objects, listed })
-  const refusal = planRefusal({ plan, named: job.named })
-  if (O.isSome(refusal)) return yield* stop(refusal.value)
-  if (!SessionPlan.$is("Ready")(plan)) return O.none()
+  if (!SessionPlan.$is("Ready")(plan)) return Result.fail({ job, plan })
   // The request stays the one of the flags as typed, so that the same command finds the journal again.
   const chosen = Struct.assign(job, { target: { erased: plan.erased, fingerprint: undefined } })
-  return O.some({ job: chosen, edits: plan.edits, gaps: [] })
+  return Result.succeed({ job: chosen, edits: plan.edits, gaps: [] })
 })
 
 /** What the Worker says after a start that failed, or nothing when it gives no answer. */
@@ -188,14 +193,25 @@ const afterFailedStart = Effect.fnUntraced(function* (input: {
   readonly next: NextErase
 }): Effect.fn.Return<Attempt, RebuildStopped> {
   const { run, batch, conflict, next } = input
-  const stored = (state: O.Option<EraseStatus>) => O.exists(state, ({ operation }) => operation === batch.operation)
+  // Another run of this same command can have journaled the request under its own operation.
+  const journaled = O.flatMap((state: EraseStatus) =>
+    O.map(O.fromUndefinedOr(state.operation), (operation) =>
+      Attempt.Done({
+        next: { ...next, started: O.map(next.started, (started) => Struct.assign(started, { operation })) }
+      })
+    )
+  )
   const state = yield* askAfter({ run, batch })
-  if (stored(state)) return Attempt.Done({ next })
+  const now = journaled(state)
+  if (O.isSome(now)) return now.value
   if (conflict && O.isSome(state)) return yield* afterConflict({ state: state.value, batch })
   // The Worker may still be at work on the request whose answer was lost.
   yield* pauseFor(run.hold)
   const later = yield* askAfter({ run, batch })
-  return stored(later) ? Attempt.Done({ next }) : Attempt.Unconfirmed()
+  return later.pipe(
+    journaled,
+    O.getOrElse(() => Attempt.Unconfirmed())
+  )
 })
 
 /** Send one planned erase to the Worker's journal. */
@@ -214,11 +230,18 @@ const journal = Effect.fnUntraced(function* (input: {
   const { erased } = job.target
   const batch = EraseBatch.make({ operation, request: job.request, revision, erased, reason: run.reason, edits })
   const next = { ...rest, started: O.some({ job, operation, gaps }) }
-  const answer = yield* run.client.start({ payload: batch }).pipe(Effect.result)
-  if (Result.isSuccess(answer)) return Attempt.Done({ next })
-  // The Worker checks the credential before anything else, so nothing was stored.
-  if (answer.failure._tag === "Unauthorized") return yield* stop(unauthorized)
-  return yield* afterFailedStart({ run, batch, conflict: answer.failure._tag === "Conflict", next })
+  const failed = (conflict: boolean) => afterFailedStart({ run, batch, conflict, next })
+  return yield* run.client.start({ payload: batch }).pipe(
+    Effect.as(Attempt.Done({ next })),
+    Effect.catchTags(
+      {
+        // The Worker checks the credential before anything else, so nothing was stored.
+        Unauthorized: () => Effect.fail(stop(unauthorized)),
+        Conflict: () => failed(true)
+      },
+      () => failed(false)
+    )
+  )
 })
 
 interface AttemptInput {
@@ -226,29 +249,54 @@ interface AttemptInput {
   readonly jobs: ReadonlyArray<EraseJob>
   /** Whether a run that is only partly stored is a reason to plan again. */
   readonly patient: boolean
+  /** Whether the command has erased something already. */
+  readonly begun: boolean
 }
+
+/** The erase that an earlier run of this command journaled after this one had looked for it. */
+const ownJournal = ({
+  jobs,
+  state
+}: {
+  readonly jobs: ReadonlyArray<EraseJob>
+  readonly state: EraseStatus
+}): O.Option<NextErase> =>
+  O.map(O.fromUndefinedOr(state.operation), (operation) => {
+    const [mine, left] = A.partition(jobs, (job) =>
+      job.request === state.request ? Result.succeed({ job, operation, gaps: A.empty<string>() }) : Result.fail(job)
+    )
+    return { started: A.head(mine), left, gone: [] }
+  })
 
 /** Read the evidence, plan every job, and journal the first. */
 const attemptStart = Effect.fnUntraced(function* ({
   run,
   jobs,
-  patient
+  patient,
+  begun
 }: AttemptInput): Effect.fn.Return<Attempt, Failure, Services | Scope.Scope> {
-  const { revision } = yield* eraseState({ client: run.client, requests: [] })
+  const state = yield* eraseState({ client: run.client, requests: A.map(jobs, ({ request }) => request) })
+  const own = ownJournal({ jobs, state })
+  if (O.isSome(own)) return Attempt.Done({ next: own.value })
+  const { revision } = state
   if (revision === undefined) return yield* stop("The Worker did not supply an evidence revision. No erase started.")
   const snapshot = yield* eraseSnapshot({ url: run.hold.url, kept: run.kept })
   const partly = snapshot.objects.pipe(HashMap.keys, partlyStored)
   if (patient && A.isReadonlyArrayNonEmpty(partly)) return Attempt.Again()
-  const plans = yield* Effect.forEach(
-    jobs,
-    (job) => planJob({ run, snapshot, job }).pipe(Effect.map(Result.fromOption(() => job))),
-    { concurrency: 1 }
+  const plans = yield* Effect.forEach(jobs, (job) => planJob({ run, snapshot, job }), { concurrency: 1 })
+  const [ready, unplanned] = A.separate(plans)
+  const refusals = A.filterMap(
+    unplanned,
+    Filter.fromPredicateOption(({ job, plan }) =>
+      planRefusal({ plan, named: job.named, begun: begun || A.isReadonlyArrayNonEmpty(ready) })
+    )
   )
-  const [ready, gone] = A.separate(plans)
+  if (A.isReadonlyArrayNonEmpty(refusals)) return yield* stop(A.headNonEmpty(refusals))
+  const gone = A.map(unplanned, ({ job }) => job)
   const left = A.map(ready, ({ job }) => job)
   if (!A.isReadonlyArrayNonEmpty(ready)) return Attempt.Done({ next: { started: O.none(), left, gone } })
   // On the list before anything is removed, so that a command killed after this lets no line back in.
-  yield* holdFor({ hold: run.hold, jobs: left, starting: left })
+  yield* holdBeforeStart({ hold: run.hold, jobs: left })
   return yield* journal({ run, planned: A.headNonEmpty(ready), revision, rest: { left: A.drop(left, 1), gone } })
 })
 

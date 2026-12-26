@@ -235,9 +235,9 @@ describe("what the store allows for one session", () => {
       const three = yield* EvidenceSender.decodeEffect({ person: "example", machine: "three" })
       deepStrictEqual(planned({ id: "sample", captures: both, sender: three }), several)
 
-      const partly = SessionPlan.Partly({ senders: ["example/two"] })
-      deepStrictEqual(planned({ id: "gone", keys: half }), partly)
-      deepStrictEqual(planned({ id: "never", keys: half, sender: two }), partly)
+      const partly = (named: boolean) => SessionPlan.Partly({ senders: ["example/two"], listed: named })
+      deepStrictEqual(planned({ id: "gone", keys: half }), partly(true))
+      deepStrictEqual(planned({ id: "never", keys: half, sender: two }), partly(false))
       deepStrictEqual(planned({ id: "gone", keys: half, sender: one }), SessionPlan.Gone())
       deepStrictEqual(planned({ id: "gone" }), SessionPlan.Gone())
       deepStrictEqual(planned({ id: "never" }), SessionPlan.Absent())

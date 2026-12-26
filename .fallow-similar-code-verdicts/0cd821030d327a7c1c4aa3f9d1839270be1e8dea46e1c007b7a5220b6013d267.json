@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0cd821030d327a7c1c4aa3f9d1839270be1e8dea46e1c007b7a5220b6013d267",
+  "review_key": "similar-code:review:v1:81595abf7ec7b2d433298f8b1646a857f65d69ae1a11df6b4b87ffccd093a3ff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both stand in for a process spawner in tests. countingSpawner records what was started and gives every command one fixed answer. effectfulSpawner asks the test for an answer to each command, passes it the standard input and fails a command the test does not know. They belong to the tests of two packages that do not depend on each other."
+}

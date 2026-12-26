@@ -289,7 +289,9 @@ const eraseEach = Effect.fnUntraced(function* (input: {
   // Only the first plan waits for runs that are still arriving. The later ones follow within the same hold.
   let patient = true
   while (A.isReadonlyArrayNonEmpty(left)) {
-    const next = yield* startNext({ run, jobs: left, patient }).pipe(Effect.tapError(() => sayErased(done)))
+    const next = yield* startNext({ run, jobs: left, patient, begun: A.isReadonlyArrayNonEmpty(done) }).pipe(
+      Effect.tapError(() => sayErased(done))
+    )
     patient = false
     gone = A.appendAll(gone, next.gone)
     left = next.left

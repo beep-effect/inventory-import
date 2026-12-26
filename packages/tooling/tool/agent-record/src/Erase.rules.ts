@@ -105,7 +105,7 @@ const senderName = ({ person, machine }: EvidenceSender): string => `${person}/$
  *
  * A run's manifest arrives last. Until then nothing in the store says which session its segments belong to.
  *
- * @category filtering
+ * @category getters
  */
 export const partlyStored = (keys: Iterable<string>): ReadonlyArray<string> => {
   const parts = A.filter(A.map(A.fromIterable(keys), Str.split("/")), ([root]) => root === "evidence")
@@ -120,31 +120,27 @@ export const partlyStored = (keys: Iterable<string>): ReadonlyArray<string> => {
   return A.dedupe(A.map(partly, ([, person, machine]) => `${person}/${machine}`))
 }
 
-/**
- * What the store allows for one session that is to be erased.
- *
- * **Details**
- *
- * `Ready` has the edits, and the session with its sender. `Several` needs the sender chosen. `Partly` means that no
- * manifest names the session while a run of one of the `senders` is only partly stored. `Gone` is on the list of
- * erased sessions and not stored, and `Absent` is neither. `Unscanned` means that the evidence read is not complete.
- *
- * @category models
- */
 export type SessionPlan = Data.TaggedEnum<{
   readonly Ready: { readonly erased: ErasedSession; readonly edits: A.NonEmptyReadonlyArray<EraseEdit> }
   readonly Several: { readonly senders: ReadonlyArray<string> }
-  readonly Partly: { readonly senders: ReadonlyArray<string> }
+  readonly Partly: { readonly senders: ReadonlyArray<string>; readonly listed: boolean }
   readonly Gone: {}
   readonly Absent: {}
   readonly Unscanned: {}
 }>
 
 /**
- * The constructors and the matcher of a session's plan.
+ * What the store allows for one session that is to be erased.
+ *
+ * **Details**
+ *
+ * `Ready` has the edits, and the session with its sender. `Several` needs the sender chosen. `Partly` means that no
+ * manifest names the session while a run of one of the `senders` is only partly stored, and `listed` tells whether the
+ * session is on the list of erased sessions. `Gone` is on that list and not stored, and `Absent` is neither.
+ * `Unscanned` means that the evidence read is not complete.
  *
  * @see {@link planSession} for what makes one
- * @category constructors
+ * @category models
  */
 export const SessionPlan = Data.taggedEnum<SessionPlan>()
 
@@ -179,7 +175,7 @@ const readyPlan = ({
     ])
   )
   return edits.pipe(
-    O.filter(A.isReadonlyArrayNonEmpty),
+    O.filter(A.isArrayNonEmpty),
     O.match({
       onNone: () => SessionPlan.Unscanned(),
       onSome: (found) => SessionPlan.Ready({ erased: selected.erased, edits: found })
@@ -216,8 +212,9 @@ export const planSession = (input: {
     partlyStored,
     A.filter((name) => O.isNone(wanted) || wanted.value === name)
   )
-  if (A.isReadonlyArrayNonEmpty(partly)) return SessionPlan.Partly({ senders: partly })
-  if (namesSession(input.listed)(target)) return SessionPlan.Gone()
+  const listed = namesSession(input.listed)(target)
+  if (A.isReadonlyArrayNonEmpty(partly)) return SessionPlan.Partly({ senders: partly, listed })
+  if (listed) return SessionPlan.Gone()
   return several ? SessionPlan.Several({ senders }) : SessionPlan.Absent()
 }
 

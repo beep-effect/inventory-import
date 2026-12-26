@@ -13,6 +13,7 @@ import * as Str from "effect/String"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { StoredHarness } from "@beep/agent-record-model/Common"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import type { RefusedSession } from "../../src/RefusedSessions.schema.ts"
@@ -70,7 +71,9 @@ const EditedItem = S.fromJsonString(
       })
     ).pipe(S.annotateKey({ description: "The item's fields" }))
   })
-).annotate({ description: "The parts of an edited item that the stand-in stores" })
+)
+  .annotate({ description: "The parts of an edited item that the stand-in stores" })
+  .pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
 
 const isEdit = (args: ReadonlyArray<string>) => Str.endsWith("sh item edit refused --vault Invented")(A.join(args, " "))
 
@@ -97,7 +100,7 @@ export const opOver =
         Effect.map(O.flatMap(printed))
       )
     if (!editsList(command)) return Effect.succeedNone
-    return S.decodeEffect(EditedItem)(command.stdin).pipe(
+    return EditedItem.decodeEffect(command.stdin).pipe(
       Effect.orDie,
       Effect.map(({ fields }) => A.findFirst(fields, ({ id }) => id === "list")),
       Effect.tap((list) =>

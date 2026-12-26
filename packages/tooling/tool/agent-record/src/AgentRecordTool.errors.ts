@@ -280,7 +280,7 @@ export declare namespace TransferStopped {
 }
 
 /**
- * The list of erased sessions could not be read
+ * The list of erased sessions could not be read or written
  *
  * **Details**
  *

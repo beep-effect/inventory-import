@@ -93,8 +93,10 @@ const uploadWitnessTables = Effect.fn("agents.uploadWitnessTables")(function* (i
 /** The name of the generation that is current now, or nothing before the first one. */
 const currentGeneration = (client: Client) =>
   client.current().pipe(
-    Effect.mapError(stopped("Could not read the current Witness generation. Check the Worker and rebuild credential.")),
-    Effect.map(({ generation }) => generation)
+    Effect.mapBoth({
+      onFailure: stopped("Could not read the current Witness generation. Check the Worker and rebuild credential."),
+      onSuccess: ({ generation }) => generation
+    })
   )
 
 /**

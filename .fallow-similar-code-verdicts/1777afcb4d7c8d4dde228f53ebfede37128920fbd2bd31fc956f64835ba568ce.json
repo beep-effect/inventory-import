@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1777afcb4d7c8d4dde228f53ebfede37128920fbd2bd31fc956f64835ba568ce",
+  "review_key": "similar-code:review:v1:8d2269160a6ea34165c67b5403edfd2cd8af9db88139bec76da45991b60f18a6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both look a session up on the list of erased sessions. refusesEvidence starts from a stored file, finds the session in its path and always compares the sender the store verified. namesSession starts from a session a person typed, which may have no sender and then matches any. A shared function would need the sender to be optional everywhere, and a missing sender for a stored file would then hide another machine's session."
+}

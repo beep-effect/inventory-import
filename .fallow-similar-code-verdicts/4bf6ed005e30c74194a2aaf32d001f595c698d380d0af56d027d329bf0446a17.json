@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4bf6ed005e30c74194a2aaf32d001f595c698d380d0af56d027d329bf0446a17",
+  "review_key": "similar-code:review:v1:18b1dc8a462f9a34df339a151cf2a34c981ba1f166946e1e58119a15603a6c6a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two unrelated test fixtures that encode a literal as JSON. foundingBody is the body of a request to the app's server, and itemText is a 1Password item as its command prints it. They share no field and no reason to change together."
+}

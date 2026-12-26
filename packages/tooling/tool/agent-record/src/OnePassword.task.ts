@@ -78,10 +78,10 @@ const StoredItem = S.StructWithRest(
     ).pipe(S.annotateKey({ description: "The item's fields" }))
   }),
   [kept]
-).pipe(
-  $I.annotate("StoredItem", { description: "A 1Password item as its command prints it" }),
-  S.fromJsonString,
-  withStatics((schema) => ({ decodeOption: S.decodeOption(schema), encodeEffect: S.encodeEffect(schema) }))
+).pipe($I.annotate("StoredItem", { description: "A 1Password item as its command prints it" }))
+
+const StoredItemText = S.fromJsonString(StoredItem).pipe(
+  withStatics((codec) => ({ decodeOption: S.decodeOption(codec), encodeEffect: S.encodeEffect(codec) }))
 )
 
 /**
@@ -112,14 +112,14 @@ export const replaceReference = Effect.fn("agents.replaceReference")(function* (
       stdin: "ignore"
     })
   )
-  const found = O.flatMap(printed, StoredItem.decodeOption)
+  const found = O.flatMap(printed, StoredItemText.decodeOption)
   if (O.isNone(found)) return
   const holds = (field: { readonly value?: string }) => field.value === input.from
   if (A.length(A.filter(found.value.fields, holds)) !== 1) return
   const fields = A.map(found.value.fields, (field) =>
     holds(field) ? Struct.assign(field, { value: input.to }) : field
   )
-  const text = yield* StoredItem.encodeEffect(Struct.assign(found.value, { fields }))
+  const text = yield* StoredItemText.encodeEffect(Struct.assign(found.value, { fields }))
   // `op` reads an item only from a real pipe, and the one a process gets here is a socket. `cat` makes the pipe.
   yield* answerOf(
     ChildProcess.make("sh", ["-c", 'cat | exec op "$@"', "sh", "item", "edit", item, "--vault", vault], {

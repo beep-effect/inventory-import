@@ -103,14 +103,21 @@ export const nothingFound = (gaps: ReadonlyArray<string>): string =>
 /**
  * Why a session cannot be erased, or nothing when its plan stops nothing.
  *
+ * **Details**
+ *
+ * `begun` tells that the command has another session to erase or has erased one. A session on the list then stops
+ * nothing while a run that may hold it is only partly stored: the last words name that run's machine.
+ *
  * @category formatting
  */
 export const planRefusal = ({
   plan,
-  named
+  named,
+  begun
 }: {
   readonly plan: SessionPlan
   readonly named: O.Option<string>
+  readonly begun: boolean
 }): O.Option<string> => {
   const alone = O.isNone(named)
   const about = O.match(named, { onNone: () => "", onSome: (id) => `${id}: ` })
@@ -122,11 +129,13 @@ export const planRefusal = ({
         `${about}Choose --person and --machine from ${A.join(senders, ", ")}. No objects changed.` +
           (alone ? "" : " Erase that session in its own command.")
       ),
-    Partly: ({ senders }) =>
-      O.some(
-        `${about}A run from ${A.join(senders, ", ")} is only partly stored, and no stored manifest names this ` +
-          "session. Run `bun run beep agents send` on that machine, then run this again. No erase started."
-      ),
+    Partly: ({ senders, listed }) =>
+      listed && begun
+        ? O.none()
+        : O.some(
+            `${about}A run from ${A.join(senders, ", ")} is only partly stored, and no stored manifest names this ` +
+              "session. Run `bun run beep agents send` on that machine, then run this again. No erase started."
+          ),
     Absent: () => O.some(`${about}No matching session in the captured manifests.${alone ? "" : " No erase started."}`),
     Unscanned: () => O.some(`${about}A selected object was not scanned. No erase started.`)
   })

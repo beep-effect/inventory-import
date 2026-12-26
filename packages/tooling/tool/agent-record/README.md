@@ -187,7 +187,9 @@ last range of a file was removed, nothing shows that it is gone.
 These stop it before anything changes:
 
 - For a secret, a stored segment has no manifest. A run may still be on its way: run `agents send` on that machine, then
-  try again. A session erase goes on without that run and names the machine.
+  try again. A session erase goes on without that run and names the machine, unless no stored manifest names the
+  session: that run may hold it, so the erase stops. Among several sessions, one that is already on the list stops
+  nothing.
 - New evidence arrived each of the three times that the erase was planned. Wait until no machine is sending.
 - Two captured ranges of one file overlap from different places. A run that was cut short and then tried again is no such
   case, but two captures at once can be, and so can a run that an older version cut short while the file was growing. A

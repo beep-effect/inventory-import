@@ -108,13 +108,8 @@ const holdOrStop = Effect.fnUntraced(function* (
   return list
 })
 
-/**
- * Hold the store before the jobs are started. A session needs the list, and a secret does not.
- *
- * @see {@link holdIfPossible} for the secret's way
- * @category programs
- */
-export const holdFor = (input: HoldChange & { readonly starting: ReadonlyArray<EraseJob> }) =>
+/** Hold the store before the jobs are started. A session needs the list, and a secret does not. */
+const holdFor = (input: HoldChange & { readonly starting: ReadonlyArray<EraseJob> }) =>
   A.some(input.starting, (job) => O.isSome(sessionOfJob(job))) ? holdOrStop(input) : holdIfPossible(input)
 
 /**
@@ -126,25 +121,6 @@ export const pauseFor = ({ pause }: Pick<EraseHold, "pause">): Effect.Effect<voi
   Duration.isZero(pause) ? Effect.void : Effect.sleep(pause)
 
 /**
- * Ask the other machines to wait, and give them the time to notice when a job is still to start.
- *
- * @category programs
- */
-export const askToWait = Effect.fn("agents.askToWait")(function* (input: {
-  readonly hold: EraseHold
-  readonly resumed: ReadonlyArray<EraseJob>
-  readonly starting: ReadonlyArray<EraseJob>
-}): Effect.fn.Return<void, Failure | RebuildStopped, Services> {
-  const { hold, resumed, starting } = input
-  const list = yield* holdFor({ hold, jobs: resumed, starting })
-  if (!O.exists(list, ({ holds }) => A.some(holds, ({ id }) => id === hold.id)))
-    return yield* Effect.logWarning(
-      "No machine was asked to wait, because the list of erased sessions is not set up here or could not be written."
-    )
-  if (A.isReadonlyArrayNonEmpty(starting)) yield* pauseFor(hold)
-})
-
-/**
  * When this command's hold ends by itself, or nothing when this machine knows of none.
  *
  * @category getters
@@ -154,10 +130,11 @@ export const heldByUs = Effect.fn("agents.heldByUs")(function* (
 ): Effect.fn.Return<O.Option<DateTime.Utc>, never, Services> {
   const now = yield* DateTime.now
   const copy = yield* heldRefusals(hold.url).pipe(
-    Effect.catch((error) =>
-      Effect.logWarning(`This machine's list of erased sessions could not be read: ${error.message}`).pipe(
-        Effect.andThen(Effect.succeedNone)
-      )
+    Effect.catch(() =>
+      Effect.logWarning(
+        "This machine's copy of the list of erased sessions could not be read. `bun run beep agents refused` with " +
+          "--reference sets it up again."
+      ).pipe(Effect.andThen(Effect.succeedNone))
     )
   )
   const holds = O.match(copy, { onNone: () => [], onSome: ({ list }) => list.holds })
@@ -200,13 +177,69 @@ export const liftHold = Effect.fn("agents.liftHold")(function* ({
 })
 
 /**
- * Lift the hold of a command that stopped before it erased anything. Its own reason to stop is the one to report, so a
- * hold that cannot be lifted is only a warning.
+ * Lift the hold of a command that stopped with no erase of its own under way.
+ *
+ * **Details**
+ *
+ * The command's own reason to stop is the one to report, so a hold that cannot be lifted is only a warning. This
+ * machine's copy is not asked then: a hold that was written and never read back is not in it.
  *
  * @category programs
  */
 export const liftAfterStop = (hold: EraseHold): Effect.Effect<void, never, Services> =>
   liftHold({ hold, jobs: [] }).pipe(
     Effect.asVoid,
-    Effect.catch(() => sayStillHeld(hold))
+    Effect.catch(() =>
+      Effect.logWarning(
+        "This erase may still hold the store. If it does, machines with the list of erased sessions send nothing for " +
+          "up to two hours. Running the same command again takes the hold over and lifts it at the end."
+      )
+    )
   )
+
+/**
+ * Ask the other machines to wait, and give them the time to notice when a job is still to start.
+ *
+ * **Details**
+ *
+ * An erase that is under way goes on when the list cannot be written, since the Worker takes no evidence until it is
+ * finished. {@link holdBeforeStart} is strict again before the next one starts.
+ *
+ * @category programs
+ */
+export const askToWait = Effect.fn("agents.askToWait")(function* (input: {
+  readonly hold: EraseHold
+  readonly resumed: ReadonlyArray<EraseJob>
+  readonly starting: ReadonlyArray<EraseJob>
+}): Effect.fn.Return<void, Failure | RebuildStopped, Services> {
+  const { hold, resumed, starting } = input
+  yield* A.isReadonlyArrayNonEmpty(resumed)
+    ? holdIfPossible({ hold, jobs: resumed })
+    : holdFor({ hold, jobs: [], starting }).pipe(Effect.tapError(() => liftAfterStop(hold)))
+  const held = yield* heldByUs(hold)
+  if (O.isNone(held))
+    return yield* Effect.logWarning(
+      "No machine was asked to wait, because the list of erased sessions is not set up here or could not be written."
+    )
+  if (A.isReadonlyArrayNonEmpty(starting)) yield* pauseFor(hold)
+})
+
+/**
+ * Put the jobs' sessions on the list and hold the store, right before the first of them is journaled.
+ *
+ * **Details**
+ *
+ * It waits as {@link askToWait} does when the store was not held until now.
+ *
+ * @category programs
+ */
+export const holdBeforeStart = Effect.fn("agents.holdBeforeStart")(function* (input: {
+  readonly hold: EraseHold
+  readonly jobs: ReadonlyArray<EraseJob>
+}): Effect.fn.Return<void, Failure | RebuildStopped, Services> {
+  const { hold, jobs } = input
+  const before = yield* heldByUs(hold)
+  yield* holdFor({ hold, jobs, starting: jobs })
+  const after = yield* heldByUs(hold)
+  if (O.isNone(before) && O.isSome(after)) yield* pauseFor(hold)
+})
