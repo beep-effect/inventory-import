@@ -26,6 +26,7 @@ import { copiesNotice } from "../src/CopiedLines.rules.ts"
 import { openParquet } from "../src/Parquet.task.ts"
 import { rebuild } from "../src/Rebuild.task.ts"
 import { packSegment } from "../src/SegmentBytes.rules.ts"
+import { typed } from "./support/Messages.fixture.ts"
 import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
 import { part, store } from "./support/Stored.fixture.ts"
 
@@ -40,23 +41,13 @@ interface Transcript {
   readonly machine?: string
 }
 
+type Said = Omit<Parameters<typeof typed>[0], "says">
+
 /** A person's words. The session is the one that the line names, which a copy may have kept from its source. */
-const asked = (input: { readonly uuid: string; readonly session: string; readonly from?: object }) => ({
-  type: "user",
-  uuid: input.uuid,
-  sessionId: input.session,
-  timestamp: "2031-01-01T10:00:00Z",
-  message: { content: "invented" },
-  ...(input.from === undefined ? {} : { forkedFrom: input.from })
-})
+const asked = (input: Said) => typed({ ...input, says: "invented" })
 
 /** An answer that costs tokens, or none where a copy had them set to zero. */
-const answered = (input: {
-  readonly uuid: string
-  readonly session: string
-  readonly tokens: number
-  readonly from?: object
-}) => ({
+const answered = (input: Said & { readonly tokens: number }) => ({
   ...asked(input),
   type: "assistant",
   message: {
@@ -72,7 +63,7 @@ const answered = (input: {
   }
 })
 
-const resulted = (input: { readonly uuid: string; readonly session: string; readonly from?: object }) => ({
+const resulted = (input: Said) => ({
   ...asked(input),
   message: { content: [{ type: "tool_result", tool_use_id: "use", is_error: false }] }
 })
@@ -402,7 +393,7 @@ layer(services)("Copied lines in a rebuild", (it) => {
   it.effect(
     "says that the progress of a sub-agent has no call here where the call counts in the source",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
-      const spawned = (input: { readonly uuid: string; readonly session: string; readonly from?: object }) => ({
+      const spawned = (input: Said) => ({
         ...answered({ ...input, tokens: 5 }),
         message: { content: [{ type: "tool_use", name: "Agent", id: "use" }] }
       })

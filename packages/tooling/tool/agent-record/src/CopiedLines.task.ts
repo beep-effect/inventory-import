@@ -93,12 +93,13 @@ export const makeCopyReader = Effect.fnUntraced(function* <E>({
 }: {
   /** The parts of a transcript, from every machine that sent it, without those of an erased session. */
   readonly open: (file: string) => Effect.Effect<ReadonlyArray<TranscriptPart>, E>
-  readonly refused: Pick<RefusedSessions, "entries">
+  /** The store's list of erased sessions, or none where it has no list. */
+  readonly refused: O.Option<Pick<RefusedSessions, "entries">>
 }): Effect.fn.Return<
   (input: { readonly segment: Segment; readonly lines: ReadonlyArray<ReadLine> }) => Effect.Effect<Copies, E>
 > {
   const seen = MutableHashSet.empty<string>()
-  const refuses = refusesFile(refused)
+  const refuses = refusesFile(O.getOrElse(refused, () => ({ entries: [] })))
   const isErasedBeside =
     (file: string): IsErased =>
     (session) =>

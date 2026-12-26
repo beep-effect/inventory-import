@@ -25,6 +25,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { makeCopyReader } from "../src/CopiedLines.task.ts"
 import type { FileMessages, SessionPlace } from "../src/MessageRows.rules.ts"
 import { messagesIn, placeSession, threadsOf } from "../src/MessageRows.rules.ts"
+import { typed } from "./support/Messages.fixture.ts"
 import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
 import { part } from "./support/Stored.fixture.ts"
 
@@ -34,28 +35,6 @@ interface Transcript {
   readonly file: string
   readonly lines: ReadonlyArray<object | string>
 }
-
-interface Copied {
-  readonly sessionId: string
-  readonly messageUuid: string
-}
-
-/** What a person typed at the prompt. */
-const typed = (input: {
-  readonly session: string
-  readonly uuid?: string
-  readonly says: string
-  readonly at?: string
-  readonly from?: Copied
-}) => ({
-  type: "user",
-  sessionId: input.session,
-  entrypoint: "cli",
-  message: { role: "user", content: input.says },
-  ...(input.uuid === undefined ? {} : { uuid: input.uuid }),
-  ...(input.at === undefined ? {} : { timestamp: input.at }),
-  ...(input.from === undefined ? {} : { forkedFrom: input.from })
-})
 
 interface Stored extends TranscriptPart {
   readonly opened: Uint8Array
@@ -88,7 +67,7 @@ const readAll = Effect.fnUntraced(function* (input: {
     entries: input.erased === undefined ? [] : [refusedSession({ sessionId: input.erased })]
   })
   const readCopies = yield* makeCopyReader({
-    refused,
+    refused: O.some(refused),
     open: (file) => Effect.succeed(A.filter(files, ({ segment }) => segment.file === file))
   })
   return yield* Effect.forEach(

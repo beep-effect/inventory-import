@@ -557,7 +557,7 @@ export const witnessRows = ({
     const tools = toolRows({ entry, uses, base, results, children, unread })
     const compaction = line.subtype === "compact_boundary" ? [WitnessCompaction.make(base)] : []
     const model = (): ReadonlyArray<WitnessRow> => {
-      if (!entry.isPaid || !isAssistant(line)) return []
+      if (!isAssistant(line)) return []
       const msg = line.message
       const usage = readUsage(msg?.usage)
       if (msg === undefined || O.isNone(usage)) return [unread(`turn ${turn}: model usage missing`)]
@@ -577,7 +577,7 @@ export const witnessRows = ({
       ]
     }
     const itself = entry.isOwn ? [WitnessTurn.make({ ...base, role: roleOf(line) }), ...compaction] : []
-    return [...itself, ...model(), ...tools]
+    return [...itself, ...(entry.isPaid ? model() : []), ...tools]
   })
   return {
     day: DateTime.formatIsoDateUtc(startedAt),

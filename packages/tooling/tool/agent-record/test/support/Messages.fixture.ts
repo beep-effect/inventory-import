@@ -61,20 +61,20 @@ interface Copied {
   readonly messageUuid: string
 }
 
-/** What a person typed at the prompt. */
+/** What a person typed at the prompt. The line has no id where none is given, as in some old transcripts. */
 export const typed = (input: {
   readonly session: string
-  readonly uuid: string
+  readonly uuid?: string
   readonly says: string
   readonly from?: Copied
   readonly at?: string
 }) => ({
   type: "user",
   sessionId: input.session,
-  uuid: input.uuid,
   entrypoint: "cli",
   timestamp: input.at ?? "2031-01-01T00:00:00Z",
   message: { role: "user", content: input.says },
+  ...(input.uuid === undefined ? {} : { uuid: input.uuid }),
   ...(input.from === undefined ? {} : { forkedFrom: input.from })
 })
 

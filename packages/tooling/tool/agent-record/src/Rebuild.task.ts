@@ -454,7 +454,8 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
 ): Effect.fn.Return<string, Failure, Needs | Scope.Scope> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const { data, publishRepositoryPartition, observeUnread, messages } = input
+  const { data, publishRepositoryPartition, observeUnread } = input
+  const stage = O.fromUndefinedOr(input.messages)
   const digest = yield* Digest.Digest
   const hash = (bytes: Uint8Array) => digest.digestHex(Digest.sha256, bytes)
   const { segments: stored, notices } = yield* collectEvidence(input)
@@ -571,7 +572,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     ({ segment }) => segment.file
   )
   const readCopies = yield* makeCopyReader({
-    refused: input.refused ?? { entries: [] },
+    refused: O.fromUndefinedOr(input.refused),
     open: (file) =>
       Effect.map(
         Effect.forEach(R.values(A.groupBy(transcripts[file] ?? [], fileKey)), (group) => openFile({ group }), {
@@ -586,8 +587,10 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
   ): Effect.fn.Return<{ readonly batch: DatedRows; readonly copies: CopyCounts }, Failure> {
     const lines = readTranscript(parts)
     const copies = yield* readCopies({ segment: A.headNonEmpty(parts).segment, lines })
-    const said = messages === undefined ? O.none() : messagesIn({ lines, copies })
-    if (messages !== undefined && O.isSome(said)) yield* messages.take(said.value)
+    yield* stage.pipe(
+      O.flatMap(({ take }) => O.map(messagesIn({ lines, copies }), take)),
+      Effect.transposeOption
+    )
     return { batch: witnessRows({ parts, lines, copies }), copies: countCopies(copies) }
   })
   const rebuilt = yield* Effect.reduce(
@@ -632,7 +635,10 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
       return { ...state, stats, copies, observations, sessionDays: HashMap.set(state.sessionDays, key, batch.day) }
     })
   )
-  if (messages !== undefined) yield* messages.fold(rebuilt.copies)
+  yield* stage.pipe(
+    O.map(({ fold }) => fold(rebuilt.copies)),
+    Effect.transposeOption
+  )
   const { counts, unreadByHarness, witnessedHarnesses } = yield* Effect.reduce(
     rebuilt.unreadFiles,
     () => rebuilt.stats,
