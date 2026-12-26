@@ -1,8 +1,7 @@
 /**
- * What a confirm stores for each item of the file, and what the result reads back from it. Every plan the review can
- * make is written: a row that is left out or already there with its reason, only a left-out row saying who left it
- * out, and a row whose item was written with no reason and nobody. What is stored is read back as any version of the
- * app wrote it, so a past import's result and its download of left-out rows still open.
+ * What a confirm stores for each item of the file, and what the result reads back from it: its outcome, its reason and,
+ * for a row left out, who left it out. A row of the table the app wrote before is read as any version of the app wrote
+ * it, and a reason longer than the result reads is cut to it.
  *
  * @packageDocumentation
  */
@@ -19,25 +18,18 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { RowOutcome, maxReason, outcomeReasonOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { maxSaid } from "@inventory/catalog-domain/Review/CellReading.rules"
-import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { optionalPart } from "@inventory/catalog-domain/values/SplitPart.value"
+import { StoredOutcome } from "@inventory/catalog-host/ImportBatchStoreD1"
 import { DisplayName } from "@inventory/kernel/Text"
 
-import {
-  OutcomeInsert,
-  OutcomeRead,
-  OutcomeReason,
-  OutcomeRow,
-  Part,
-  RowNumber,
-  StoredReason,
-  outcomeInsertOf
-} from "../src/internal/importRows.ts"
+import { catalogRows } from "../src/internal/catalogRows.ts"
+import { Part, RowNumber, StoredReason } from "../src/internal/importRows.ts"
 import { cutByHand, firstUnits } from "./support/clipping.ts"
 
 const runs = { arbitrary: { runs: 300 } }
@@ -64,12 +56,6 @@ class StoredByAnyVersion extends S.Opaque<StoredByAnyVersion, { readonly brand: 
   static readonly encodeEffect = S.encodeEffect(this)
 }
 
-/**
- * A name a person can read, as the result shows one: some character that is not a space, and at most 200. Written by
- * hand on purpose: it is the oracle for `DisplayName`, which the read under test uses, so it does not call it.
- */
-const readable = (name: string): boolean => /\S/.test(name) && name.length <= 200
-
 describe("the SQL part sentinel", () => {
   const part = optionalPart(Part)
   const asserts = new TestSchema.Asserts(part)
@@ -88,92 +74,51 @@ describe("the SQL part sentinel", () => {
 })
 
 describe("the outcome rows a confirm stores", () => {
-  const outcome = new TestSchema.Asserts(OutcomeInsert)
-  const columns = {
-    status: "NotImported",
+  const outcome = new TestSchema.Asserts(StoredOutcome)
+  const at = {
+    importId: "import-1",
     rowNumber: 2,
     part: 0,
     sku: "ABC-1234",
     name: "Bracket",
-    reason: "Left out"
+    outcome: "NotImported",
+    reason: "Left out",
+    reasonFormat: null
   } as const
 
   it.effect.each([
     {
       decidedBy: DecidedBy.cases.Person.make({ name: DisplayName.makeOption("Dana Whitfield") }),
-      attribution: { decidedBy: "Person", decidedByName: "Dana Whitfield" }
+      stored: '{"kind":"Person","name":"Dana Whitfield"}'
     },
-    {
-      decidedBy: DecidedBy.cases.Person.make({ name: O.none() }),
-      attribution: { decidedBy: "Person", decidedByName: null }
-    },
-    { decidedBy: DecidedBy.cases.Nobody.make({}), attribution: { decidedBy: "Nobody", decidedByName: null } }
+    // A person with no recorded name is stored as a person and no name: never as someone else's.
+    { decidedBy: DecidedBy.cases.Person.make({ name: O.none() }), stored: '{"kind":"Person"}' },
+    { decidedBy: DecidedBy.cases.Nobody.make({}), stored: '{"kind":"Nobody"}' }
   ] as const)(
-    "preserves flat attribution for $attribution.decidedBy / $attribution.decidedByName",
-    ({ decidedBy, attribution }) =>
-      outcome.encoding().succeedEffect(outcomeInsertOf(PlannedRow.cases.NotImported.make({ ...columns, decidedBy })), {
-        ...columns,
-        ...attribution
-      })
+    "keeps who left the row out as $stored",
+    Effect.fnUntraced(function* ({ decidedBy, stored }): Effect.fn.Return<void, S.SchemaError> {
+      const read = yield* S.decodeEffect(StoredOutcome)({ ...at, decidedBy: stored })
+      expect(read.decidedBy).toStrictEqual(decidedBy)
+      yield* outcome.encoding().succeedEffect(read, { ...at, decidedBy: stored })
+    })
   )
 
-  it.effect("refuses a name when nobody decided", () =>
-    OutcomeInsert.decodeUnknownEffect({ ...columns, decidedBy: "Nobody", decidedByName: "Dana Whitfield" }).pipe(
-      Effect.flip,
-      Effect.asVoid
-    )
+  it.effect("writes and reads back every outcome, with its reason and who decided it", () =>
+    outcome.verifyRoundTripEffect(runs.arbitrary)
   )
 
   it.effect.prop(
-    "every planned row is written, with a reason exactly when its item is not, and a name exactly when a person left it out",
-    [Arbitrary.schema(PlannedRow)],
-    Effect.fnUntraced(function* ([plan]): Effect.fn.Return<void, S.SchemaError> {
-      const row = yield* OutcomeInsert.encodeEffect(outcomeInsertOf(plan))
-      expect([row.rowNumber, row.part, row.sku, row.name]).toEqual([plan.rowNumber, plan.part, plan.sku, plan.name])
-      const reason =
-        PlannedRow.guards.Already(plan) || PlannedRow.guards.NotImported(plan)
-          ? yield* S.encodeEffect(OutcomeReason)(plan.reason)
-          : ""
-      PlannedRow.match(plan, {
-        Ready: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["Ready", "", null]),
-        Update: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["Update", "", null]),
-        Already: () => expect([row.status, row.reason, row.decidedBy]).toEqual(["Already", reason, null]),
-        NotImported: (out) => {
-          expect([row.status, row.reason, row.decidedBy]).toEqual(["NotImported", reason, out.decidedBy.kind])
-          // A person with no recorded name is stored as a person and no name: never as someone else's.
-          expect(O.fromNullOr(row.decidedByName)).toEqual(
-            DecidedBy.guards.Person(out.decidedBy) ? out.decidedBy.name : O.none()
-          )
-        }
-      })
-    }),
-    runs
-  )
-
-  it.effect.prop(
-    "a stored row of any version is read: its outcome and reason as stored, and a person named only by a name one can read",
+    "a row of the old table is read as any version wrote it: its outcome, its reason and who decided, as stored",
     [Arbitrary.schema(StoredByAnyVersion)],
     Effect.fnUntraced(function* ([stored]): Effect.fn.Return<void, S.SchemaError> {
       const columns = yield* StoredByAnyVersion.encodeEffect(stored)
-      const read = yield* OutcomeRow.decodeEffect(columns)
-      const shown = yield* OutcomeRead.decodeEffect(columns)
-      expect(read.part).toEqual(stored.part === 0 ? O.none() : O.some(stored.part))
-      expect([shown.outcome, shown.rowNumber, shown.sku, shown.name]).toEqual([
-        stored.outcome,
-        stored.rowNumber,
-        stored.sku,
-        stored.name
-      ])
-      expect(shown.part).toEqual(stored.part === 0 ? O.none() : O.some(stored.part))
-      const hasReason = stored.outcome === "Already" || stored.outcome === "NotImported"
-      expect(outcomeReasonOf(shown)).toEqual(hasReason ? O.some(stored.reason) : O.none())
-      if (RowOutcome.guards.NotImported(shown)) {
-        const named = DecidedBy.guards.Person(shown.decidedBy) ? shown.decidedBy.name : O.none()
-        const byAPerson = O.filter(stored.decidedBy, (who) => who === "Person")
-        // A row a person left out stays a person's, with or without a name: it never reads as nobody's.
-        expect(DecidedBy.guards.Person(shown.decidedBy)).toBe(O.isSome(byAPerson))
-        expect(named).toEqual(O.flatMap(byAPerson, () => O.filter(stored.decidedByName, readable)))
-      }
+      const read = yield* S.decodeEffect(catalogRows.importOutcome)({
+        ...columns,
+        organizationId: "organization-1",
+        importId: "3f2b8c1e-5d64-4a7b-9c30-1e2f3a4b5c6d",
+        reasonFormat: null
+      })
+      expect(read).toMatchObject(Struct.assign(stored, { part: stored.part === 0 ? O.none() : O.some(stored.part) }))
     }),
     runs
   )

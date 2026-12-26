@@ -1,5 +1,5 @@
 /**
- * Canonical draft journal and import change writes round-trip through the D1 columns.
+ * Canonical draft journal and import change rows round-trip through the D1 columns.
  *
  * @packageDocumentation
  */
@@ -12,16 +12,17 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { Change, changeFromStored, changeToStored } from "@inventory/catalog-contract/Import/values/Change.value"
+import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DraftFact } from "@inventory/catalog-domain/Draft/values/DraftFact.value"
 import { ActionNotice } from "@inventory/catalog-domain/Review/values/ActionNotice.value"
 
-import { ChangeInsert } from "../src/internal/changeInsert.ts"
+import { catalogRows } from "../src/internal/catalogRows.ts"
 import { JournalEntry } from "../src/internal/draftJournal.ts"
 
 const fact = new TestSchema.Asserts(JournalEntry.cases.Fact)
 const act = new TestSchema.Asserts(JournalEntry.cases.Act)
-const change = new TestSchema.Asserts(ChangeInsert)
+const ChangeRow = catalogRows.importChangeRow
+const change = new TestSchema.Asserts(ChangeRow)
 
 it("generates valid fact, act and change writes", () => {
   fact.arbitrary().verifyGeneration()
@@ -93,21 +94,14 @@ it.effect.each(["Typed", "AcceptedProposal", "AppliedByRule"] as const)(
     Effect.forEach(
       [true, false],
       (hasName) => {
-        const values = ChangeInsert.check(
+        const values = ChangeRow.check(
           S.makeFilter(({ change, decidedByName }) => Change.guards[how](change) && O.isSome(decidedByName) === hasName)
         )
+        const same = S.toEquivalence(values)
         return Arbitrary.checkEffect(Arbitrary.schema(values), (value) =>
-          ChangeInsert.encodeEffect(ChangeInsert.make(value)).pipe(
-            Effect.flatMap(ChangeInsert.decodeEffect),
-            Effect.map((decoded) =>
-              ChangeInsert.equivalence(
-                decoded,
-                ChangeInsert.make({
-                  ...value,
-                  change: changeFromStored(changeToStored(value.change))
-                })
-              )
-            )
+          S.encodeEffect(values)(value).pipe(
+            Effect.flatMap(S.decodeEffect(values)),
+            Effect.map((decoded) => same(decoded, value))
           )
         ).pipe(Effect.tap((result) => Effect.sync(() => expect(Arbitrary.formatCheckFailure(result)).toBeUndefined())))
       },

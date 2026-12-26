@@ -104,21 +104,11 @@ const BreakingStore = Layer.effect(
     const find: ImportStoreShape["find"] = inner.find
     const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
     const listPast: ImportStoreShape["listPast"] = inner.listPast
-    const removePastTheModel: ImportStoreShape["removePastTheModel"] = inner.removePastTheModel
     const decisions: ImportStoreShape["decisions"] = inner.decisions
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
-    const finishReopen: ImportStoreShape["finishReopen"] = inner.finishReopen
     const table: ImportStoreShape["table"] = inner.table
     const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
-    const fixed: ImportStoreShape["fixed"] = inner.fixed
-    const history: ImportStoreShape["history"] = inner.history
-    const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
-    const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
-    const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
     const items: ImportStoreShape["items"] = inner.items
-    const commit: ImportStoreShape["commit"] = inner.commit
-    const takeBack: ImportStoreShape["takeBack"] = inner.takeBack
-    const confirmFailed: ImportStoreShape["confirmFailed"] = inner.confirmFailed
     return ImportStore.of({
       recordDownload,
       startedUpload,
@@ -131,22 +121,12 @@ const BreakingStore = Layer.effect(
       find,
       listOpen,
       listPast,
-      removePastTheModel,
       decisions,
       choices,
       createdRows,
-      finishReopen,
       table,
       storedAmong,
-      fixed,
-      history,
-      takeBackState,
-      takeBackCounts,
-      outcomes,
       items,
-      commit,
-      takeBack,
-      confirmFailed,
       failed
     })
   })

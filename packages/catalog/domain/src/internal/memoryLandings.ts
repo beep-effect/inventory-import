@@ -432,7 +432,6 @@ export const takeBackStep = (input: Landing): CatalogState => {
         const removed = A.countBy(items, goes(taking))
         const restored = A.countBy(copies, (copy) => copy.restored)
         return MemTakeBack.make({
-          withLine: true,
           id: press,
           byName: actor.name,
           at,

@@ -38,7 +38,6 @@ import { catalogRows } from "../src/internal/catalogRows.ts"
 import { JournalEntry } from "../src/internal/draftJournal.ts"
 import { heldItemRows } from "../src/internal/heldItemRows.ts"
 import { importStoreKit } from "../src/internal/importKit.ts"
-import { OutcomeRow } from "../src/internal/importRows.ts"
 import { ItemRow } from "../src/internal/itemRow.ts"
 import { suggestionRows } from "../src/internal/storedSuggestion.ts"
 import { catalogFixtures as rows, catalogTables as tables } from "./support/catalogTables.ts"
@@ -83,9 +82,6 @@ const roundTripOpenDraft = roundTripWith((row) => {
     change: row.draftChange
   }
 })
-
-/** Whether a confirm was finished late is no column: the read of the history computes it from the Activity lines. */
-const roundTripBatch = roundTripWith((row) => ({ ...row, confirmedLate: 0 }))
 
 layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D1", (it) => {
   it.effect(
@@ -209,8 +205,8 @@ layer(databaseServices, { timeout: "60 seconds" })("catalog tables on migrated D
         row: rows.importSuggestion,
         schema: suggestionRows.stored
       })
-      yield* roundTripBatch({ table: tables.importBatch, row: rows.importBatch, schema: kit.BatchRow })
-      yield* roundTrip({ table: tables.importOutcome, row: rows.importOutcome, schema: OutcomeRow })
+      yield* roundTrip({ table: tables.importBatch, row: rows.importBatch, schema: catalogRows.importBatch })
+      yield* roundTrip({ table: tables.importOutcome, row: rows.importOutcome, schema: catalogRows.importOutcome })
       yield* roundTrip({ table: tables.importChange, row: rows.importChange, schema: catalogRows.importChange })
       yield* roundTrip({
         table: tables.importWriteList,

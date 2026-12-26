@@ -1,6 +1,5 @@
 {
   "packages/catalog/host/test/DraftStore.slow.test.ts": 2,
-  "packages/catalog/host/test/ItemRows.property.test.ts": 2,
   "packages/catalog/host/test/Rows.test.ts": 1,
   "packages/catalog/host/test/Suggestions.slow.test.ts": 1,
   "packages/catalog/host/test/UploadTiming.slow.test.ts": 3,

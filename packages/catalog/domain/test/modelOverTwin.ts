@@ -69,7 +69,6 @@ import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackI
 import { ConfirmTaken } from "@inventory/catalog-domain/Import/values/ConfirmTaken.value"
 import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
-import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { ItemsOfRow } from "@inventory/catalog-domain/Review/ItemsOfRow.reference"
 import { carryDecisions, needsAtStart, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
@@ -116,7 +115,7 @@ const commandsOverTwin = Effect.gen(function* () {
       })
     )
   const changedOnce = (importId: ImportId) => onDraft({ importId, moved: identity })
-  const taken = ConfirmTaken.make({ line: LineKept.Enum.WithTheWrite, replacements: [] })
+  const taken = ConfirmTaken.make({ replacements: [] })
   // A line of the import in Activity, in the words the model's own lines use.
   const lineOf = Effect.fnUntraced(function* (input: {
     readonly actor: Member
@@ -176,7 +175,6 @@ const commandsOverTwin = Effect.gen(function* () {
       yield* confirmLanded({ memory, actor, importId, press: ConfirmId.make(commandId), plan })
       yield* changedOnce(importId)
       return ConfirmTaken.make({
-        line: LineKept.Enum.WithTheWrite,
         replacements: A.filterMap(
           A.filter(plan.rows, PlannedRow.guards.Update),
           Filter.fromPredicateOption((row) =>

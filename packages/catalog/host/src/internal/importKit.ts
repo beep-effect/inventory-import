@@ -21,7 +21,6 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { D1Shape } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
-import { D1Instant } from "@beep/d1/D1Instant"
 import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
@@ -31,44 +30,35 @@ import {
   changeHowWords
 } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ChangeRecord } from "@inventory/catalog-contract/Import/values/ChangeRecord.value"
-import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { chunkRows } from "@inventory/catalog-contract/Staging/Upload.payload"
 import { StagedRow } from "@inventory/catalog-contract/Staging/values/StagedRow.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import { MovesJson } from "@inventory/catalog-domain/Import/values/MovesJson.value"
-import { TakenBackJson } from "@inventory/catalog-domain/Import/values/TakenBackJson.value"
 import { optionalPart } from "@inventory/catalog-domain/values/SplitPart.value"
-import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Instant } from "@inventory/kernel/Text"
 
-import { ChangeInsert, currentChange, previousChange } from "./changeInsert.ts"
+import { currentChange, previousChange } from "./changeInsert.ts"
 import { $I } from "./identity.ts"
-import { Acting, ItemInsert, OutcomeInsert } from "./importRows.ts"
 import { jsonPieces, piece } from "./pieces.ts"
 
 const RowsJson = StagedRow.Collection.FromJson
 const DecisionJson = S.fromJsonString(RowDecision)
 const ChoicesJson = MappingChoice.Collection.FromJson
-// One stored item a question to the review read, at its revision.
+// One stored item a save read, at its revision, as a past write listed it.
 class ItemRead extends S.Opaque<ItemRead, { readonly brand: unique symbol }>()(
   S.Struct({ id: ItemId, revision: S.Int }).pipe(
     $I.annotate("ItemRead", { description: "The stored item ID and revision read for a write." })
   )
 ) {}
-// One of the import's created rows a question to the review read, by row and part.
+// One of the import's created rows a save read, by row and part, as a past write listed it.
 class CreatedRead extends S.Opaque<CreatedRead, { readonly brand: unique symbol }>()(
   S.Struct({ rowNumber: S.Int, part: S.Int }).pipe(
     $I.annotate("CreatedRead", { description: "The row number and part of an item created by an import." })
   )
 ) {}
-const IdList = S.String.pipe(S.Array, S.fromJsonString).annotate({
-  description: "Ids or keys bound as one JSON parameter and read with json_each"
-})
 
 /**
  * One row of one organization, by id
@@ -100,17 +90,16 @@ export declare namespace Scope {
   }
 }
 const Ids = S.Array(S.Struct({ id: S.String })).annotate({ description: "The ids a write returned" })
-const Count = S.Array(S.Struct({ n: S.Int })).annotate({ description: "One COUNT(*)" })
 
 /**
- * Which list of values a save, match or confirm stages for its batch
+ * Which list of values a save, match or confirm once staged for its batch
  *
  * @see {@link ListName.Encoded} for the input alternatives including `"Keys"` and `"Items"`
  * @category models
  */
 export const ListName = LiteralKit(["Keys", "Items", "Created", "Suggestions"]).pipe(
   $I.annotate("ListName", {
-    description: "Which list of values a save, match or confirm stages for its batch"
+    description: "Which list of values a save, match or confirm once staged for its batch"
   })
 )
 export type ListName = typeof ListName.Type
@@ -139,11 +128,6 @@ export const listCodecs = {
 // The pieces the long lists travel in (`pieces.ts`): as many values as a statement reads well, and never more
 // bytes than a bound value may have.
 const textPieces = jsonPieces({ of: S.String, most: 5000 })
-const itemReadPieces = jsonPieces({ of: ItemRead, most: 5000 })
-const createdReadPieces = jsonPieces({ of: CreatedRead, most: 5000 })
-const itemPieces = jsonPieces({ of: ItemInsert, most: chunkRows })
-const outcomePieces = jsonPieces({ of: OutcomeInsert, most: chunkRows })
-const changePieces = jsonPieces({ of: ChangeInsert, most: chunkRows })
 
 const changeReadFields = {
   importId: ImportId,
@@ -220,6 +204,7 @@ const batchColumns = {
     })
   )
 }
+
 /**
  * The stored columns selected for confirm history.
  *
@@ -236,48 +221,6 @@ export const batchReadFields = {
     $I.annotate("TakenBackAt", { description: "The recorded time the confirm was taken back, when available." })
   )
 }
-class BatchRow extends S.Opaque<BatchRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...batchReadFields,
-    // Read from the confirm's second Activity line, so it is no column of the stored row.
-    confirmedLate: S.BooleanFromBit.pipe(
-      $I.annotate("ConfirmedLate", {
-        description: "Whether the server finished this confirm more than a minute after its press."
-      })
-    )
-  }).pipe(
-    S.decodeTo(
-      S.toType(
-        S.Struct({
-          ...batchColumns,
-          attribution: S.Option(S.Struct({ by: S.String, at: Instant })),
-          confirmed: ImportEvent.cases.Confirmed
-        })
-      ),
-      {
-        decode: SchemaGetter.transform(({ takenBackByName, takenBackAt, confirmedLate, ...row }) => ({
-          ...row,
-          attribution: O.all({ by: takenBackByName, at: takenBackAt }),
-          // The history's event of this confirm, made with its checks.
-          confirmed: ImportEvent.cases.Confirmed.make({
-            batchId: row.id,
-            by: row.confirmedByName,
-            at: row.confirmedAt,
-            created: row.created,
-            updated: row.updated,
-            already: row.already,
-            notImported: row.notImported,
-            finishedLate: confirmedLate
-          })
-        })),
-        encode: SchemaGetter.forbiddenEncoding
-      }
-    ),
-    $I.annotate("BatchRow", {
-      description: "One confirm of an import, its event in the history, and its take-back when there was one"
-    })
-  )
-) {}
 
 const now = DateTime.now
 
@@ -287,108 +230,18 @@ class UploadScope extends S.Opaque<UploadScope, { readonly brand: unique symbol 
   )
 ) {}
 
-// What a judgement of the decisions read (a match's, a save's, a confirm's), counted; the keys it looked up, the
-// items it found (each with its revision), the import's created rows and its suggestions are the write's lists.
-// `asked` 0 when the file's review was not asked: nothing was read, nothing is checked, no list is put.
-/**
- * The write marker and counts checked against the items and suggestions a draft save read.
- *
- * @see {@link ItemsGuard.Encoded} for fields such as `write` and `asked`
- * @category models
- */
-export class ItemsGuard extends S.Opaque<ItemsGuard, { readonly brand: unique symbol }>()(
-  S.Struct({
-    write: S.String,
-    asked: S.BooleanFromBit,
-    found: S.Int,
-    createdCount: S.Int,
-    suggestionCount: S.Int
-  }).pipe(
-    $I.annotate("ItemsGuard", {
-      description: "The write marker and counts checked against the items and suggestions a draft save read."
-    })
-  )
-) {}
-export declare namespace ItemsGuard {
-  /**
-   * The write marker and row counts compared when saving a draft.
-   *
-   * @see {@link ItemsGuard} for the schema that checks fields such as `write` and `asked`
-   * @category models
-   */
-  export interface Encoded {
-    readonly write: string
-    readonly asked: 0 | 1
-    readonly found: number
-    readonly createdCount: number
-    readonly suggestionCount: number
-  }
-}
-
-class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...Acting.fields,
-    id: S.String,
-    activity: S.String,
-    fact: S.fromJsonString(ActivityFact),
-    at: D1Instant,
-    operator: S.OptionFromNullOr(S.String)
-  }).pipe(
-    $I.annotate("RemoveRequest", {
-      description: "The import to remove and the actor, activity and fact recorded with it."
-    })
-  )
-) {}
-
-class CommitScope extends S.Opaque<CommitScope, { readonly brand: unique symbol }>()(
-  S.Struct({ ...Acting.fields, id: S.String, batch: S.String, expected: S.Int, at: D1Instant }).pipe(
-    $I.annotate("CommitScope", {
-      description: "The import, the revision it is confirmed at and the confirm's own id, with the actor and time."
-    })
-  )
-) {}
-
-class TakeBackScope extends S.Opaque<TakeBackScope, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...Acting.fields,
-    id: S.String,
-    takeBack: S.String,
-    confirms: IdList,
-    at: D1Instant,
-    late: S.BooleanFromBit
-  }).pipe(
-    $I.annotate("TakeBackScope", { description: "The import and confirms to take back, with the actor and time." })
-  )
-) {}
-
 // What every part of the store in `internal/` is handed: the schemas above and
 // what cuts a list into pieces.
 const shared = {
   RowsJson,
   DecisionJson,
   ChoicesJson,
-  MovesJson,
-  TakenBackJson,
-  ItemRead,
-  CreatedRead,
   Scope,
   Ids,
-  Count,
-  ChangeInsert,
   textPieces,
-  itemReadPieces,
-  createdReadPieces,
-  itemPieces,
-  outcomePieces,
-  changePieces,
   ChangeRow,
-  BatchRow,
   now,
-  UploadScope,
-  ItemsGuard,
-  RemoveRequest,
-  CommitScope,
-  TakeBackScope
+  UploadScope
 }
 
 /**

@@ -38,7 +38,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
   FallowGroup.make({
     id: "catalog-01",
     root: catalog,
-    files: ["src/internal/memoryLandings.ts", "src/internal/memorySteps.ts"]
+    files: ["src/internal/memoryLandings.ts"]
   }),
   FallowGroup.make({
     id: "catalog-02",
@@ -75,8 +75,6 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Import/values/StoredTakeBackPreview.value.ts",
       "src/Import/values/TakeBackPreviewRead.value.ts",
       "src/Import/values/TakeBackReach.value.ts",
-      "src/Import/values/TakeBackWrite.value.ts",
-      "src/Import/values/TookBack.value.ts",
       "src/Import/values/Upload.value.ts",
       "src/Review/Review.rules.ts",
       "src/values/ActStanding.value.ts",
@@ -95,7 +93,6 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Draft/values/DraftActivityLine.value.ts",
       "src/Draft/values/ImportBatch.value.ts",
       "src/Import/values/ColumnsAt.value.ts",
-      "src/Import/values/ConfirmWrite.value.ts",
       "src/Import/values/DecisionsMade.value.ts",
       "src/Import/values/Digest.value.ts",
       "src/Import/values/DraftStamp.value.ts",
@@ -290,7 +287,6 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
     root: catalog,
     files: [
       "src/Confirm/Confirm.rules.ts",
-      "src/Confirm/CutOffConfirms.memory.ts",
       "src/Confirm/StillWriting.rules.ts",
       "src/Item/CatalogueCapture.rules.ts",
       "src/Item/ForgetItem.rewrite.ts",
@@ -300,8 +296,6 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Item/Item.rejection.ts",
       "src/Item/Item.transition.ts",
       "src/Item/ItemFacets.query.ts",
-      "src/Item/ItemOrigins.memory.ts",
-      "src/Item/ItemOrigins.port.ts",
       "src/Item/ItemPages.port.ts",
       "src/Item/ItemReply.rules.ts",
       "src/Item/ItemRowStore.port.ts",
@@ -422,15 +416,12 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Import/values/Columns.value.ts",
       "src/Import/values/ConfirmPlanHistory.value.ts",
       "src/Import/values/ConfirmTaken.value.ts",
-      "src/Import/values/Confirmed.value.ts",
       "src/Import/values/Draft.value.ts",
       "src/Import/values/DraftStatus.value.ts",
       "src/Import/values/FailedWrite.value.ts",
       "src/Import/values/FieldColumns.value.ts",
       "src/Import/values/ImportListQuery.value.ts",
       "src/Import/values/ImportNotice.value.ts",
-      "src/Import/values/ItemsAsRead.value.ts",
-      "src/Import/values/LineKept.value.ts",
       "src/Import/values/MovesJson.value.ts",
       "src/Import/values/PastImportListQuery.value.ts",
       "src/Suggestion/Suggestions.handler.ts"
@@ -444,7 +435,6 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Confirm/ConfirmPlanStore.port.ts",
       "src/Confirm/ConfirmPress.rules.ts",
       "src/Confirm/ConfirmStillSaving.rejection.ts",
-      "src/Confirm/CutOffConfirms.port.ts",
       "src/Draft/DraftAccess.rules.ts",
       "src/Draft/ImportBatchStore.memory.ts",
       "src/Draft/ImportReview.query.ts",

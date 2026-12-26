@@ -2,7 +2,7 @@
  * The catalog's ports in memory: the twins a test runs the handlers on. One state holds what the tables hold, and
  * each write is one pure step from a state to the next, as each write on D1 is one atomic batch. The one thing not
  * to break: a twin answers what the D1 adapter answers. Where the adapter guards a write ("the import is still
- * open", "this confirm is in force", "the item is at revision 1"), the twin checks the same thing in the same order.
+ * open"), the twin checks the same thing.
  *
  * **Details**
  *
@@ -280,8 +280,8 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const ref = yield* CatalogMemoryRef
     const random = yield* SecureRandom.SecureRandom
     const uploads = memoryUploads({ ref, random })
-    const drafts = memoryDrafts({ ref, random })
-    const confirms = memoryConfirms({ ref, random })
+    const drafts = memoryDrafts({ ref })
+    const confirms = memoryConfirms({ ref })
     const startedUpload: ImportStoreShape["startedUpload"] = uploads.startedUpload
     const beginUpload: ImportStoreShape["beginUpload"] = uploads.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = uploads.findUpload
@@ -292,22 +292,12 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const find: ImportStoreShape["find"] = drafts.find
     const listOpen: ImportStoreShape["listOpen"] = drafts.listOpen
     const listPast: ImportStoreShape["listPast"] = confirms.listPast
-    const removePastTheModel: ImportStoreShape["removePastTheModel"] = drafts.removePastTheModel
     const decisions: ImportStoreShape["decisions"] = drafts.decisions
     const choices: ImportStoreShape["choices"] = drafts.choices
     const createdRows: ImportStoreShape["createdRows"] = confirms.createdRows
-    const finishReopen: ImportStoreShape["finishReopen"] = drafts.finishReopen
     const table: ImportStoreShape["table"] = drafts.table
     const storedAmong: ImportStoreShape["storedAmong"] = confirms.storedAmong
-    const fixed: ImportStoreShape["fixed"] = confirms.fixed
-    const commit: ImportStoreShape["commit"] = confirms.commit
-    const takeBack: ImportStoreShape["takeBack"] = confirms.takeBack
     const failed: ImportStoreShape["failed"] = confirms.failed
-    const confirmFailed: ImportStoreShape["confirmFailed"] = confirms.confirmFailed
-    const history: ImportStoreShape["history"] = confirms.history
-    const takeBackState: ImportStoreShape["takeBackState"] = confirms.takeBackState
-    const takeBackCounts: ImportStoreShape["takeBackCounts"] = confirms.takeBackCounts
-    const outcomes: ImportStoreShape["outcomes"] = confirms.outcomes
     const items: ImportStoreShape["items"] = confirms.items
     const recordDownload: ImportStoreShape["recordDownload"] = Effect.fn("Imports.recordDownload")(
       ({ audit, fact }: Parameters<ImportStoreShape["recordDownload"]>[0]) =>
@@ -365,22 +355,12 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
       find,
       listOpen,
       listPast,
-      removePastTheModel,
       decisions,
       choices,
       createdRows,
-      finishReopen,
       table,
       storedAmong,
-      fixed,
-      commit,
-      takeBack,
       failed,
-      confirmFailed,
-      history,
-      takeBackState,
-      takeBackCounts,
-      outcomes,
       items
     })
   })
@@ -526,7 +506,6 @@ const legacyMemory = Layer.effect(
               confirm.organizationId === organizationId
                 ? confirm.takeBack.pipe(
                     O.toArray,
-                    A.filter((taken) => taken.withLine),
                     A.map((taken) => taken.id)
                   )
                 : []

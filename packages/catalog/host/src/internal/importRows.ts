@@ -12,26 +12,15 @@ import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 
 import { D1Instant } from "@beep/d1/D1Instant"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { DecidedBy, DecidedByKind } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { DecidedByKind } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
-import {
-  OutcomeReason as RecordedReason,
-  RowOutcome,
-  maxReason,
-  outcomeOf
-} from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { ItemFields, onePreferredAtMost } from "@inventory/catalog-contract/Item/values/ItemFields.value"
-import { stockingOf } from "@inventory/catalog-contract/Item/values/Stocking.value"
+import { OutcomeReason as RecordedReason, maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { StagedHeadJson } from "@inventory/catalog-contract/Staging/values/StagedHeadJson.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RowNumber as ContractRowNumber } from "@inventory/catalog-contract/values/RowNumber.value"
@@ -41,11 +30,8 @@ import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { optionalPart } from "@inventory/catalog-domain/values/SplitPart.value"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
-import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "./identity.ts"
-import { piece } from "./pieces.ts"
-import { stockingColumns, stockingToColumns } from "./stockingColumns.ts"
 import { storedFormat } from "./storedFormat.ts"
 
 /**
@@ -183,103 +169,6 @@ export declare namespace Part {
    * @category models
    */
   export type Encoded = number
-}
-
-const { stocking, ...otherItemFields } = ItemFields.fields
-const itemInsertFields = {
-  ...otherItemFields,
-  // A replace names its stored item by key, so its rows travel with no id of their own (""): an `ItemId` would
-  // refuse them.
-  id: S.String,
-  rowNumber: RowNumber,
-  part: Part
-}
-
-/**
- * An item a confirm writes, with the key its SKU is unique by
- *
- * **Details**
- *
- * An item a confirm writes, as the JSON one statement reads with json_each. Its `skuKey` is never given: it is
- * worked out from the SKU as the row is written, so the unique index compares the key the import compared.
- *
- * @see {@link ItemInsert.Encoded} for fields such as `sku` and `name`
- * @category models
- */
-export class ItemInsert extends S.Opaque<ItemInsert, { readonly brand: unique symbol }>()(
-  S.Struct({ ...itemInsertFields, ...stockingColumns, skuKey: S.String }).pipe(
-    S.decodeTo(
-      // At most one preferred vendor is checked as the item is written (`onePreferredAtMost`), as its tags are.
-      S.toType(S.Struct({ ...itemInsertFields, stocking }).check(onePreferredAtMost)),
-      SchemaTransformation.transform({
-        decode: (row) => ({
-          ...Struct.omit(row, ["skuKey", "isActive", "discontinuedOn"]),
-          stocking: stockingOf(row)
-        }),
-        encode: ({ stocking, ...item }) => ({ ...item, ...stockingToColumns(stocking), skuKey: skuKey(item) })
-      })
-    ),
-    $I.annotate("ItemInsert", { description: "An item a confirm writes, with the key its SKU is unique by" })
-  )
-) {
-  static readonly decodeEffect = S.decodeEffect(this)
-  static readonly encodeEffect = S.encodeEffect(this)
-  static readonly equivalence = S.toEquivalence(this)
-}
-
-export declare namespace ItemInsert {
-  /**
-   * The item fields and SKU key bound when a confirmation writes an item.
-   *
-   * @see {@link ItemInsert} for the schema that checks fields such as `sku` and `name`
-   * @category models
-   */
-  export interface Encoded {
-    readonly sku: string
-    readonly name: string
-    readonly description: string | null
-    readonly category: ItemFields.Encoded["category"]
-    readonly uom: ItemFields.Encoded["uom"]
-    readonly unitCost: string
-    readonly quantityOnHand: number
-    readonly reorderPoint: number | null
-    readonly isActive: 0 | 1
-    readonly discontinuedOn: string | null
-    readonly lotTracked: boolean
-    readonly tags: ReadonlyArray<string>
-    readonly firstReceivedOn: string | null
-    readonly dimensions: ItemFields.Encoded["dimensions"]
-    readonly vendors: ItemFields.Encoded["vendors"]
-    readonly id: string
-    readonly rowNumber: RowNumber.Encoded
-    readonly part: Part.Encoded
-    readonly skuKey: string
-  }
-}
-
-/**
- * Items a confirm writes, as one bound value
- *
- * **Details**
- *
- * The items one confirm statement writes: a JSON array of one or more {@link ItemInsert} records, each with its key.
- *
- * @see {@link ItemsPiece.Encoded} for the items piece supplied as a string
- * @category models
- */
-export const ItemsPiece = piece(ItemInsert).pipe(
-  $I.annotate("ItemsPiece", { description: "Items a confirm writes, as one bound value" })
-)
-
-export type ItemsPiece = typeof ItemsPiece.Type
-export declare namespace ItemsPiece {
-  /**
-   * The JSON text storing a piece of the confirmed item list.
-   *
-   * @see {@link ItemsPiece} for the schema that checks the items piece supplied as a string
-   * @category models
-   */
-  export type Encoded = string
 }
 
 /**
@@ -527,210 +416,6 @@ const outcomePlace = {
   sku: S.String.pipe($I.annotate("Sku", { description: "The SKU recorded for an import outcome." })),
   name: S.String.pipe($I.annotate("Name", { description: "The item name recorded for an import outcome." }))
 }
-// A row whose item was written: no reason, and nobody who decided it.
-const noReason = { reason: S.Literal(""), decidedBy: S.Null, decidedByName: S.Null }
-// A row that was already there: its reason, and nobody who decided it.
-const alreadyReason = { reason: OutcomeReason, decidedBy: S.Null, decidedByName: S.Null }
-const outcomeStatuses = LiteralKit(["Ready", "Update", "Already", "NotImported"])
-const noDecider = { decidedBy: null, decidedByName: null } as const
-
-class ReadyOutcome extends S.Opaque<ReadyOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({ ...outcomePlace, status: S.tag("Ready") }).pipe(
-    $I.annotate("ReadyOutcome", { description: "A new item to write" })
-  )
-) {}
-class UpdateOutcome extends S.Opaque<UpdateOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({ ...outcomePlace, status: S.tag("Update") }).pipe(
-    $I.annotate("UpdateOutcome", { description: "A stored item to replace" })
-  )
-) {}
-class AlreadyOutcome extends S.Opaque<AlreadyOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({ ...outcomePlace, status: S.tag("Already"), reason: OutcomeReason }).pipe(
-    $I.annotate("AlreadyOutcome", {
-      description: "An item already in storage and the reason it was left alone"
-    })
-  )
-) {}
-class NotImportedOutcome extends S.Opaque<NotImportedOutcome, { readonly brand: unique symbol }>()(
-  S.Struct({ ...outcomePlace, status: S.tag("NotImported"), reason: OutcomeReason, decidedBy: DecidedBy }).pipe(
-    $I.annotate("NotImportedOutcome", {
-      description: "An item left out, why, and who decided"
-    })
-  )
-) {}
-
-const notImportedPlace = { ...outcomePlace, status: S.tag(outcomeStatuses.Enum.NotImported), reason: OutcomeReason }
-const notImportedColumns = S.Union([
-  S.Struct({
-    ...notImportedPlace,
-    decidedBy: S.tag(DecidedByKind.Enum.Person),
-    decidedByName: S.OptionFromNullOr(DisplayName)
-  }),
-  S.Struct({ ...notImportedPlace, decidedBy: S.tag(DecidedByKind.Enum.Nobody), decidedByName: S.Null })
-]).pipe(S.toTaggedUnion("decidedBy"))
-
-/**
- * The review's verdict on one row, before the confirm knows whether its item landed
- *
- * **Details**
- *
- * The review's verdict before the confirm knows whether the item landed. Its write codec supplies the flat columns
- * for each status, including the empty reason and null attribution on items the confirm will write.
- *
- * @see {@link OutcomeInsert.Encoded} for input fields such as `rowNumber` and `part`
- * @category models
- */
-export const OutcomeInsert = outcomeStatuses
-  .mapMembers(([ready, update, already]) => [
-    S.Struct({ ...outcomePlace, status: ready, ...noReason }).pipe(
-      S.decodeTo(
-        S.toType(ReadyOutcome),
-        SchemaTransformation.transform({
-          decode: (row) => ReadyOutcome.make(row),
-          encode: (row) => Struct.assign(row, { reason: "", ...noDecider } as const)
-        })
-      )
-    ),
-    S.Struct({ ...outcomePlace, status: update, ...noReason }).pipe(
-      S.decodeTo(
-        S.toType(UpdateOutcome),
-        SchemaTransformation.transform({
-          decode: (row) => UpdateOutcome.make(row),
-          encode: (row) => Struct.assign(row, { reason: "", ...noDecider } as const)
-        })
-      )
-    ),
-    S.Struct({ ...outcomePlace, status: already, ...alreadyReason }).pipe(
-      S.decodeTo(
-        S.toType(AlreadyOutcome),
-        SchemaTransformation.transform({
-          decode: (row) => AlreadyOutcome.make(row),
-          encode: (row) => Struct.assign(row, noDecider)
-        })
-      )
-    ),
-    notImportedColumns.pipe(
-      S.decodeTo(
-        S.toType(NotImportedOutcome),
-        SchemaTransformation.transform({
-          decode: (row) =>
-            NotImportedOutcome.make({
-              ...row,
-              decidedBy: notImportedColumns.match(row, {
-                Person: ({ decidedByName }): DecidedBy => DecidedBy.cases.Person.make({ name: decidedByName }),
-                Nobody: (): DecidedBy => DecidedBy.cases.Nobody.make({})
-              })
-            }),
-          encode: ({ decidedBy, ...row }) =>
-            DecidedBy.match(decidedBy, {
-              Person: ({ name }) => ({ ...row, decidedBy: DecidedByKind.Enum.Person, decidedByName: name }),
-              Nobody: () => ({ ...row, decidedBy: DecidedByKind.Enum.Nobody, decidedByName: null })
-            })
-        })
-      )
-    )
-  ])
-  .pipe(
-    $I.annotate("OutcomeInsert", {
-      description: "The review's verdict on one row, before the confirm knows whether its item landed"
-    }),
-    S.toTaggedUnion("status"),
-    withStatics((schema) => ({
-      decodeUnknownEffect: S.decodeUnknownEffect(schema),
-      encodeEffect: S.encodeEffect(schema)
-    }))
-  )
-
-export type OutcomeInsert = typeof OutcomeInsert.Type
-export declare namespace OutcomeInsert {
-  /**
-   * The outcome fields bound when recording what happened to an import row.
-   *
-   * @see {@link OutcomeInsert} for the schema that checks input fields such as `rowNumber` and `part`
-   * @category models
-   */
-  export type Encoded =
-    | {
-        readonly rowNumber: RowNumber.Encoded
-        readonly part: Part.Encoded
-        readonly sku: string
-        readonly name: string
-        readonly status: "Ready"
-        readonly reason: ""
-        readonly decidedBy: null
-        readonly decidedByName: null
-      }
-    | {
-        readonly rowNumber: RowNumber.Encoded
-        readonly part: Part.Encoded
-        readonly sku: string
-        readonly name: string
-        readonly status: "Update"
-        readonly reason: ""
-        readonly decidedBy: null
-        readonly decidedByName: null
-      }
-    | {
-        readonly rowNumber: RowNumber.Encoded
-        readonly part: Part.Encoded
-        readonly sku: string
-        readonly name: string
-        readonly status: "Already"
-        readonly reason: OutcomeReason.Encoded
-        readonly decidedBy: null
-        readonly decidedByName: null
-      }
-    | {
-        readonly rowNumber: RowNumber.Encoded
-        readonly part: Part.Encoded
-        readonly sku: string
-        readonly name: string
-        readonly status: "NotImported"
-        readonly reason: OutcomeReason.Encoded
-        readonly decidedBy: "Person"
-        readonly decidedByName: DisplayName.Encoded | null
-      }
-    | {
-        readonly rowNumber: RowNumber.Encoded
-        readonly part: Part.Encoded
-        readonly sku: string
-        readonly name: string
-        readonly status: "NotImported"
-        readonly reason: OutcomeReason.Encoded
-        readonly decidedBy: "Nobody"
-        readonly decidedByName: null
-      }
-}
-
-/**
- * What the outcome rows store for a planned row: the reason of a row that is not written, and who left it out.
- *
- * **Example** (Keeping the reason an existing SKU was skipped)
- *
- * ```ts
- * import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
- * import { outcomeInsertOf } from "./importRows.ts"
- *
- * const row = PlannedRow.cases.Already.make({
- *   rowNumber: 2, part: 0, sku: "RJS-3545", name: "Bracket", reason: "SKU RJS-3545 is already there."
- * })
- * const stored = outcomeInsertOf(row)
- * stored.status === "Already" && stored.reason
- * // => "SKU RJS-3545 is already there."
- * ```
- *
- * @category converting
- */
-export const outcomeInsertOf = (row: PlannedRow): OutcomeInsert => {
-  const at = { rowNumber: row.rowNumber, part: row.part, sku: row.sku, name: row.name }
-  return PlannedRow.match(row, {
-    Ready: () => ReadyOutcome.make(at),
-    Update: () => UpdateOutcome.make(at),
-    Already: ({ reason }) => AlreadyOutcome.make({ ...at, reason }),
-    NotImported: ({ reason, decidedBy }) => NotImportedOutcome.make({ ...at, reason, decidedBy })
-  })
-}
-
 const OutcomePart = optionalPart(Part)
 
 /**
@@ -738,7 +423,7 @@ const OutcomePart = optionalPart(Part)
  * it: the stored row is a boundary. A created, replaced or taken-back row holds no reason (`''`) and nobody; a reason
  * written before a rule on its form existed reads as it was written, a blank one too; and who decided is read as an
  * Option, so a row a person left out whose name is missing, or is not one a person can read (from before names had a
- * rule), says a person did and names no one; a reason longer than the result reads is cut to it. The strict rules are on what is written (`OutcomeInsert`).
+ * rule), says a person did and names no one; a reason longer than the result reads is cut to it.
  */
 const outcomeFields = {
   ...outcomePlace,
@@ -774,96 +459,4 @@ export const currentOutcomeFields = {
   reason: S.fromJsonString(RecordedReason).pipe(
     $I.annotate("Reason", { description: "The recorded reason for an outcome, read from its stored JSON." })
   )
-}
-/**
- * A D1 outcome distinguished by the storage format of its reason.
- *
- * @see {@link OutcomeRow.Encoded} for input fields such as `rowNumber` and `part`
- * @category models
- */
-export const OutcomeRow = S.Union([S.Struct(currentOutcomeFields), S.Struct(earlierOutcomeFields)]).pipe(
-  $I.annotate("OutcomeRow", { description: "A D1 outcome distinguished by the storage format of its reason." }),
-  S.toTaggedUnion("reasonFormat"),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema)
-  }))
-)
-export type OutcomeRow = typeof OutcomeRow.Type
-export declare namespace OutcomeRow {
-  /**
-   * The stored representation of an outcome for one row or split part.
-   *
-   * @see {@link OutcomeRow} for the schema that checks input fields such as `rowNumber` and `part`
-   * @category models
-   */
-  export type Encoded =
-    | {
-        readonly rowNumber: RowNumber.Encoded
-        readonly part: Part.Encoded
-        readonly sku: string
-        readonly name: string
-        readonly outcome: OutcomeKind.Encoded
-        readonly reason: StoredReason.Encoded
-        readonly decidedBy: DecidedByKind.Encoded | null
-        readonly decidedByName: string | null
-        readonly reasonFormat: "Case"
-      }
-    | {
-        readonly rowNumber: RowNumber.Encoded
-        readonly part: Part.Encoded
-        readonly sku: string
-        readonly name: string
-        readonly outcome: OutcomeKind.Encoded
-        readonly reason: StoredReason.Encoded
-        readonly decidedBy: DecidedByKind.Encoded | null
-        readonly decidedByName: string | null
-        readonly reasonFormat?: null
-      }
-}
-
-const outcomeWithPart = (row: OutcomeRow): RowOutcome =>
-  outcomeOf({
-    rowNumber: row.rowNumber,
-    part: row.part,
-    sku: row.sku,
-    name: row.name,
-    outcome: row.outcome,
-    reason: row.reason,
-    decidedBy: O.contains(row.decidedBy, DecidedByKind.Enum.Person)
-      ? DecidedBy.cases.Person.make({ name: O.flatMap(row.decidedByName, DisplayName.decodeOption) })
-      : DecidedBy.cases.Nobody.make({})
-  })
-
-/**
- * An outcome as the result and download read it
- *
- * **Details**
- *
- * The outcome projection used by SQL, from the same permissive columns as {@link OutcomeRow}.
- *
- * @see {@link OutcomeRead.Encoded} for the `OutcomeRow.Encoded` input for OutcomeRead
- * @category models
- */
-export const OutcomeRead = OutcomeRow.pipe(
-  S.decodeTo(S.toType(RowOutcome), {
-    decode: SchemaGetter.transform(outcomeWithPart),
-    encode: SchemaGetter.forbiddenEncoding
-  }),
-  $I.annotate("OutcomeRead", { description: "An outcome as the result and download read it" }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema)
-  }))
-)
-
-export type OutcomeRead = typeof OutcomeRead.Type
-
-export declare namespace OutcomeRead {
-  /**
-   * The outcome columns used by the result screen and download.
-   *
-   * @see {@link OutcomeRead} for the schema that checks the `OutcomeRow.Encoded` input for OutcomeRead
-   * @see {@link OutcomeRow.Encoded} for the stored outcome columns this alias reuses
-   * @category models
-   */
-  export type Encoded = OutcomeRow.Encoded
 }

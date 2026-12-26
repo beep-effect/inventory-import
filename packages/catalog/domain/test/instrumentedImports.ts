@@ -57,21 +57,11 @@ export const instrumentedImports = Layer.effect(
         const find: ImportStoreShape["find"] = imports.find
         const listOpen: ImportStoreShape["listOpen"] = imports.listOpen
         const listPast: ImportStoreShape["listPast"] = imports.listPast
-        const removePastTheModel: ImportStoreShape["removePastTheModel"] = imports.removePastTheModel
         const choices: ImportStoreShape["choices"] = imports.choices
         const createdRows: ImportStoreShape["createdRows"] = imports.createdRows
-        const finishReopen: ImportStoreShape["finishReopen"] = imports.finishReopen
         const table: ImportStoreShape["table"] = imports.table
         const storedAmong: ImportStoreShape["storedAmong"] = imports.storedAmong
-        const fixed: ImportStoreShape["fixed"] = imports.fixed
-        const history: ImportStoreShape["history"] = imports.history
-        const takeBackState: ImportStoreShape["takeBackState"] = imports.takeBackState
-        const takeBackCounts: ImportStoreShape["takeBackCounts"] = imports.takeBackCounts
-        const outcomes: ImportStoreShape["outcomes"] = imports.outcomes
         const items: ImportStoreShape["items"] = imports.items
-        const commit: ImportStoreShape["commit"] = imports.commit
-        const takeBack: ImportStoreShape["takeBack"] = imports.takeBack
-        const confirmFailed: ImportStoreShape["confirmFailed"] = imports.confirmFailed
         const failed: ImportStoreShape["failed"] = imports.failed
         return ImportStore.of({
           recordDownload,
@@ -85,23 +75,13 @@ export const instrumentedImports = Layer.effect(
           find,
           listOpen,
           listPast,
-          removePastTheModel,
           decisions,
           choices,
           createdRows,
-          finishReopen,
           table,
           storedAmong,
-          fixed,
-          commit,
-          takeBack,
-          failed,
-          confirmFailed,
-          history,
-          takeBackState,
-          takeBackCounts,
-          outcomes,
-          items
+          items,
+          failed
         })
       }),
       Layer.sync(SuggestionStore, () => {
