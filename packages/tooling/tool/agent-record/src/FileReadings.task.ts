@@ -32,6 +32,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { OwnerList } from "@beep/agent-record-model/Owner"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { ViewStopped } from "./AgentRecordTool.errors.ts"
 import type { FileRead, Looked } from "./FileReadings.schema.ts"
@@ -212,7 +213,7 @@ const PackageNeeds = S.fromJsonString(
   S.Struct({ dependencies: S.optionalKey(S.Record(S.String, S.String)) }).annotate({
     description: "The packages that a package needs"
   })
-)
+).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
 
 /** The folder of a package and those of every package of the workspace that it needs, itself or through another. */
 const workspaceFolders = Effect.fn("FileReadings.workspaceFolders")(function* (at: {
@@ -236,7 +237,7 @@ const workspaceFolders = Effect.fn("FileReadings.workspaceFolders")(function* (a
       S.SchemaError | PlatformError.PlatformError
     > {
       const text = yield* fs.readFileString(path.join(folder, "package.json"))
-      const { dependencies = {} } = yield* S.decodeEffect(PackageNeeds)(text)
+      const { dependencies = {} } = yield* PackageNeeds.decodeEffect(text)
       const names = R.keys(R.filter(dependencies, Str.startsWith("workspace:")))
       return yield* Effect.forEach(names, (name) => fs.realPath(path.join(linked, name)), { concurrency: 8 })
     }),

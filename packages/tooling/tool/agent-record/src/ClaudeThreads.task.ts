@@ -44,7 +44,7 @@ import type { FileReadings } from "./FileReadings.task.ts"
 import { readAnew } from "./FileReadings.task.ts"
 import { makeFolderOwners, withRealFolders } from "./FolderOwners.task.ts"
 import type { LearntSession } from "./Learnt.schema.ts"
-import { Learnt } from "./Learnt.schema.ts"
+import { Learnt, LearntFile } from "./Learnt.schema.ts"
 import type { SessionNow } from "./LearntSessions.rules.ts"
 import type { Recalled } from "./LearntSessions.rules.ts"
 import { learntNow, matchWith, recallAmong } from "./LearntSessions.rules.ts"
@@ -185,10 +185,12 @@ const sessionNow = ({
   readonly own: ReadonlyArray<SessionFile & Parameters<typeof sizeOf>[0] & { readonly got: O.Option<FileRead> }>
 }): SessionNow => ({
   session,
-  files: A.map(byCopy(own), (copies) => ({
-    name: copies[0].copyOf,
-    size: Number(ByteSize.toBigInt(A.max(A.map(copies, sizeOf), ByteSize.Order)))
-  })),
+  files: A.map(byCopy(own), (copies) =>
+    LearntFile.make({
+      name: copies[0].copyOf,
+      size: Number(ByteSize.toBigInt(A.max(A.map(copies, sizeOf), ByteSize.Order)))
+    })
+  ),
   isRead: A.every(own, ({ got }) => O.isSome(got))
 })
 
@@ -556,7 +558,7 @@ const transcriptsIn = Effect.fn("ClaudeThreads.transcriptsIn")(function* (
     A.filter(others, (entry) => partsOf(entry).length > 2),
     (entry) =>
       Effect.map(fs.stat(path.join(projects, entry)).pipe(Effect.option), (info) => {
-        const [project = "", session = ""] = partsOf(entry)
+        const [project, session = ""] = partsOf(entry)
         const isFolder = O.exists(info, ({ type }) => !FileType.is.File(type))
         return {
           isFolder,

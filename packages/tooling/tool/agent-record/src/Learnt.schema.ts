@@ -106,11 +106,35 @@ export declare namespace LearntStarter {
   }
 }
 
-/** One transcript of a session, by what its copies have in common, and the largest it was. */
-const LearntFile = S.Struct({
-  name: S.String.pipe(S.annotateKey({ description: "What every copy of it is called" })),
-  size: S.Natural.pipe(S.annotateKey({ description: "How many bytes the largest copy held" }))
-}).pipe($I.annotate("LearntFile", { description: "One transcript of a session, and the largest it was" }))
+/**
+ * One transcript of a session by the name that its copies share, and the largest it was
+ *
+ * @see {@link LearntFile.Encoded} for the `name` and `size` fields
+ * @category models
+ */
+export class LearntFile extends S.Opaque<LearntFile, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: S.String.pipe(S.annotateKey({ description: "What every copy of it is called" })),
+    size: S.Natural.pipe(S.annotateKey({ description: "How many bytes the largest copy held" }))
+  }).pipe(
+    $I.annotate("LearntFile", {
+      description: "One transcript of a session by the name that its copies share, and the largest it was"
+    })
+  )
+) {}
+
+export declare namespace LearntFile {
+  /**
+   * A transcript's name and its size in bytes.
+   *
+   * @see {@link LearntFile} for the schema that checks the `name` and `size` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly name: string
+    readonly size: number
+  }
+}
 
 /**
  * What a session showed when its files were last read
@@ -153,13 +177,15 @@ export class LearntSession extends S.Opaque<LearntSession, { readonly brand: uni
         files: pipe(
           A.groupBy(A.appendAll(before.files, now.files), ({ name }) => name),
           R.toEntries,
-          A.map(([name, same]) => ({
-            name,
-            size: A.max(
-              A.map(same, ({ size }) => size),
-              Num.Order
-            )
-          }))
+          A.map(([name, same]) =>
+            LearntFile.make({
+              name,
+              size: A.max(
+                A.map(same, ({ size }) => size),
+                Num.Order
+              )
+            })
+          )
         ),
         shown: Shown.ofCopies([before.shown, now.shown]),
         matched: O.firstSomeOf([now.matched, before.matched])
@@ -176,7 +202,7 @@ export declare namespace LearntSession {
   export interface Encoded {
     readonly session: string
     readonly repository: RepositoryName.Encoded | null
-    readonly files: ReadonlyArray<{ readonly name: string; readonly size: number }>
+    readonly files: ReadonlyArray<LearntFile.Encoded>
     readonly shown: Shown.Encoded
     readonly matched: LearntStarter.Encoded | null
   }
