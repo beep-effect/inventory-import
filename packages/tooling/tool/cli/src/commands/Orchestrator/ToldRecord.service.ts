@@ -24,7 +24,7 @@ import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
-import { commonDirFile } from "../Hook/EditRecords.service.ts"
+import { commonDirFile, replaceCommonDirFile } from "../Hook/EditRecords.service.ts"
 import { ToldEntry } from "./Tell.schema.ts"
 
 /**
@@ -82,17 +82,14 @@ export class ToldRecord extends Context.Service<ToldRecord, ToldRecordShape>()($
           ),
         { concurrency: 1 }
       )
-      const beside = `${file}.writing`
-      yield* repo.write(
-        beside,
-        A.join(
-          A.map(lines, (line) => `${line}\n`),
-          ""
-        )
+      const text = A.join(
+        A.map(lines, (line) => `${line}\n`),
+        ""
       )
-      yield* fs
-        .rename(beside, file)
-        .pipe(Effect.mapError((failure) => RepoError.make({ path: file, message: failure.message })))
+      yield* replaceCommonDirFile({ file, text }).pipe(
+        Effect.provideService(Repo, repo),
+        Effect.provideService(FileSystem.FileSystem, fs)
+      )
     })
     return ToldRecord.of({ read, write })
   }).pipe(Layer.effect(ToldRecord))

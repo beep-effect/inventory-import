@@ -5,20 +5,22 @@
  * **Details**
  *
  * Must not break: a file that is missing, cannot be read or does not decode is no record, so the next sweep is sent
- * rather than kept back. It holds one delivery, written over the one before.
+ * rather than kept back. It holds one delivery, which replaces the one before, and the new text is never staged in the
+ * checkout, since that can lie on another file system.
  *
  * @packageDocumentation
  */
 
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
-import { commonDirFile } from "../Hook/EditRecords.service.ts"
+import { commonDirFile, replaceCommonDirFile } from "../Hook/EditRecords.service.ts"
 import { SweptEntry } from "./Wake.schema.ts"
 
 /**
@@ -44,8 +46,9 @@ export class SweptRecord extends Context.Service<SweptRecord, SweptRecordShape>(
    *
    * @category layers
    */
-  static readonly layer: Layer.Layer<SweptRecord, never, Repo> = Effect.gen(function* () {
+  static readonly layer: Layer.Layer<SweptRecord, never, Repo | FileSystem.FileSystem> = Effect.gen(function* () {
     const repo = yield* Repo
+    const fs = yield* FileSystem.FileSystem
     const place = commonDirFile("swept.json").pipe(
       Effect.provideService(Repo, repo),
       Effect.flatMap(
@@ -69,7 +72,10 @@ export class SweptRecord extends Context.Service<SweptRecord, SweptRecordShape>(
       const text = yield* SweptEntry.FromJson.encodeEffect(entry).pipe(
         Effect.mapError((failure) => RepoError.make({ path: file, message: failure.message }))
       )
-      yield* repo.replace({ path: file, text: `${text}\n` })
+      yield* replaceCommonDirFile({ file, text: `${text}\n` }).pipe(
+        Effect.provideService(Repo, repo),
+        Effect.provideService(FileSystem.FileSystem, fs)
+      )
     })
     return SweptRecord.of({ read, write })
   }).pipe(Layer.effect(SweptRecord))

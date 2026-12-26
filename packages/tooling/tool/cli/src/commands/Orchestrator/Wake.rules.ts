@@ -8,8 +8,8 @@
  * Must not break: a sweep is sent only to the T3 thread of a generation that is held now, neither released nor lapsed;
  * a record that names no thread is said, never guessed. The message's first line names what it is, so the holder
  * knows a timer sent it, and it says the send renewed nothing. A sweep is kept back only while it says what the last
- * one sent said and the lease outlasts the next sweep: the holder renews when it is woken, so a silence that ran into
- * the lapse would start a successor beside a holder that is still there.
+ * one sent said and the lease outlasts the timer's next firing: the holder renews when it is woken, so a silence that
+ * ran into the lapse would start a successor beside a holder that is still there.
  *
  * @packageDocumentation
  */
@@ -103,6 +103,9 @@ export const deliveryMessage = (ask: { readonly report: OrchestratorSweep; reado
 /** Minutes the lease must outlast the next sweep by, since a timer fires late and a woken holder needs time to renew. */
 const wakeMarginMinutes = 5
 
+/** Minutes between two firings of the sweep's timer: the installed unit's own, whatever interval a record names. */
+const sweepTimerMinutes = 30
+
 /** Any instant, the same for every sweep: what a sweep says is compared without when it was read. */
 const noInstant = DateTime.makeUnsafe(0)
 
@@ -126,11 +129,11 @@ export const sweptOf = (ask: {
     )
   })
 
-/** Whether the holder's lease still stands at the next sweep, with time left to renew. */
+/** Whether the holder's lease still stands when the timer next fires, with time left to renew. */
 const outlastsNextSweep = (ask: { readonly record: RoleRecord; readonly now: DateTime.Utc }): boolean =>
   DateTime.isGreaterThan(
     lapsesAt(ask.record),
-    DateTime.add(ask.now, { minutes: ask.record.sweepMinutes + wakeMarginMinutes })
+    DateTime.add(ask.now, { minutes: sweepTimerMinutes + wakeMarginMinutes })
   )
 
 /**
@@ -263,7 +266,7 @@ const sweepPair: UnitPair = {
   command: "orchestrator sweep --deliver",
   timer: timerUnit,
   timerDescription: "Every half hour, send the orchestrator sweep to the role's holder",
-  timerLines: ["OnCalendar=*:00/30", "Persistent=true"]
+  timerLines: [`OnCalendar=*:00/${sweepTimerMinutes}`, "Persistent=true"]
 }
 
 /** The tell's pair: `orchestrator tell` at the top of every minute, to the second, a pass stopped after three minutes. */

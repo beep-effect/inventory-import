@@ -383,6 +383,17 @@ describe("orchestrator sweep --deliver when nothing changed", () => {
   )
 
   it.effect(
+    "wakes the holder of a record with a shorter interval when its lease lapses before the timer fires again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const record = O.some(RoleRecord.make(Struct.assign(reachable, { sweepMinutes: 20 })))
+      const swept = yield* Ref.make(O.none<SweptEntry>())
+      yield* deliveredAt({ record, at: "2026-12-10T08:00:00Z", refuse: false, swept })
+      const [done] = yield* deliveredAt({ record, at: "2026-12-10T08:12:00Z", refuse: false, swept })
+      expect(SweepDelivery.guards.Sent(done.delivery)).toBe(true)
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "sends when what the sweep says changed, and when another thread or generation holds the role",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const again = Effect.fnUntraced(function* (ask: {
@@ -455,6 +466,21 @@ describe("the record of the last sweep sent", () => {
         yield* repo.write(repo.join(repo.root, ".git", "beep", "swept.json"), "{")
         const broken = yield* read
         assertNone(broken)
+      }).pipe(Effect.scoped)
+    )
+  )
+
+  it.effect("is written when nothing can be staged in the checkout, and leaves no other file beside it", () =>
+    inTree(
+      { ".turbo": "A file where the checkout's staging folder would be." },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("git", ["init", "-q"], { cwd: repo.root })
+        const context = yield* Layer.build(SweptRecord.layer)
+        const { write } = yield* SweptRecord.pipe(Effect.provideContext(context))
+        yield* write(SweptEntry.make({ generation: 4, threadId: "thread-holder", sentAt: renewedAt, said: "" }))
+        const kept = yield* repo.entries(repo.join(repo.root, ".git", "beep"))
+        expect(A.map(kept, (entry) => entry.name)).toStrictEqual(["swept.json"])
       }).pipe(Effect.scoped)
     )
   )
