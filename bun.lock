@@ -658,15 +658,18 @@
         "@effect/platform-node": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
+        "miniflare": "5.20261217.1",
         "vitest": "catalog:",
         "wrangler": "catalog:",
       },
       "peerDependencies": {
         "@effect/platform-node": "catalog:",
+        "miniflare": "5.20261217.1",
         "wrangler": "catalog:",
       },
       "optionalPeers": [
         "@effect/platform-node",
+        "miniflare",
         "wrangler",
       ],
     },

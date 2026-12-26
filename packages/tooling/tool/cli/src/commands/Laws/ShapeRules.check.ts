@@ -58,11 +58,6 @@ export const serviceShapeExceptions: ReadonlyArray<ListedException> = [
     reason: "the layer passes the platform's D1 binding through; rebuilding it with X.of would lose each method's this"
   },
   {
-    file: "packages/drivers/d1/src/D1.test-layer.ts",
-    places: 1,
-    reason: "the twin passes a D1 binding through; rebuilding it with X.of would lose each method's this"
-  },
-  {
     file: "packages/client/test/Counting.fixture.ts",
     places: 2,
     reason: "the Judged and Signed layers build RpcMiddleware services, whose value is a function with no members"

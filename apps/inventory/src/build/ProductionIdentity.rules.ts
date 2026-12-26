@@ -18,7 +18,7 @@ export const testUtilsMarker = "phone-verification-otp-"
 
 /**
  * The strings that must not appear in the Worker's production bundle. The test identity's own refusal sentence, and
- * the header it reads; the drivers' test layers (`@beep/d1/D1Test` starts wrangler's platform proxy,
+ * the header it reads; the drivers' test layers (`@beep/d1/D1Test` starts a local database through Miniflare,
  * `@beep/openrouter/OpenRouterTest` plays scripted replies); and the models' test sessions: the log annotation of a
  * session given outright (the catalog model's `sessionAs` and the usage model's `sessionOf`, in their tests' support)
  * and the header the usage model's `SessionTest` reads; and Better Auth's
@@ -33,6 +33,7 @@ export const markers: ReadonlyArray<string> = [
   "x-acting-as",
   "getPlatformProxy",
   "wrangler.d1-test.jsonc",
+  "The D1 test database could not be reached",
   "The script has no replies",
   "session given by a test, with no sign-in",
   "x-test-person",
