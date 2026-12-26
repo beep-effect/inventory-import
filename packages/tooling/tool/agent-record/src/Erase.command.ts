@@ -17,6 +17,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -35,8 +36,8 @@ import type { RefusalsStopped, TransferStopped } from "./AgentRecordTool.errors.
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import { example } from "./Door.data.ts"
 import type { EraseHold } from "./EraseHold.task.ts"
-import { askToWait, heldByUs, holdIfPossible, liftHold, sayStillHeld } from "./EraseHold.task.ts"
-import type { EraseJob, EraseTarget, FinishedErase, LastReading } from "./EraseWords.rules.ts"
+import { askToWait, heldByUs, holdIfPossible, liftHold, sayListed, sayStillHeld } from "./EraseHold.task.ts"
+import type { EraseJob, EraseTarget, FinishedErase, LastReading, ListedJobs } from "./EraseWords.rules.ts"
 import { lastWords, nameOfJob, sessionOfJob } from "./EraseWords.rules.ts"
 import { Fingerprint, RollingChecksum } from "./Fingerprint.schema.ts"
 import { scanChunks } from "./Fingerprint.task.ts"
@@ -355,10 +356,15 @@ const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect
     return yield* stop("Give --checksum. `bun run beep agents fingerprint` prints it with the hash and the length.")
   const kept = yield* keptEvidenceFolder(url)
   const id = yield* holdName(requests)
-  const hold = { id, url, pause }
+  const listed = yield* Ref.make<ListedJobs>({ sure: [], unsure: [] })
+  const hold = { id, url, pause, listed }
   // The list is read before anything is removed, so one that cannot be read never leaves an erase half done.
   yield* askToWait({ hold, resumed: A.map(resumed, ({ job }) => job), starting })
-  const { done, gone } = yield* eraseEach({ run: { client, kept, reason: input.reason, hold }, resumed, starting })
+  const { done, gone } = yield* eraseEach({
+    run: { client, kept, reason: input.reason, hold },
+    resumed,
+    starting
+  }).pipe(Effect.tapError(() => sayListed(hold)))
   const last = yield* lastReading({ hold, jobs: A.map(done, ({ job }) => job) })
   return lastWords({ kept, done, gone, last })
 })

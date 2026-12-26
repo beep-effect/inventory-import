@@ -54,17 +54,20 @@ const coverageOf = (segments: ReadonlyArray<Segment>): Coverage =>
  * The receipts of a run as they read once the refused sessions are gone from it.
  *
  * A source is counted again from what the manifest names, since a trim that stopped may have rewritten its receipt
- * without the manifest. One of which the manifest names nothing keeps its own.
+ * without the manifest. One that counts segments although the manifest names none of them is `Idle`, unless the run
+ * `isLost`, which means it has segment files and no manifest. Any other with nothing in the manifest keeps its own.
  */
 const receiptsWithout = ({
   receipts,
   segments,
   kept,
+  isLost,
   refused
 }: {
   readonly receipts: ReadonlyArray<Receipt>
   readonly segments: ReadonlyArray<Segment>
   readonly kept: ReadonlyArray<Segment>
+  readonly isLost: boolean
   readonly refused: Refused
 }): ReadonlyArray<Receipt> => {
   const bySource = A.groupBy(({ source }: Segment) => sourceKey(source))
@@ -75,7 +78,7 @@ const receiptsWithout = ({
     const found = receipt.coverage
     if (Coverage.guards.Unparsed(found)) return Unparsed.make({ reason: reasonOf(found.reason) })
     const key = sourceKey(receipt.source)
-    return held[key] === undefined ? found : coverageOf(left[key] ?? [])
+    return held[key] === undefined && (isLost || !Coverage.guards.Covered(found)) ? found : coverageOf(left[key] ?? [])
   }
   return A.map(receipts, (receipt) => Receipt.make(Struct.assign(receipt, { coverage: coverage(receipt) })))
 }
@@ -127,23 +130,43 @@ export const countRefused = Effect.fn("agents.countRefused")(function* (input: {
   return segments.length - keptOf({ segments, refused: input.refused }).length
 })
 
+/** The names of a run's segment files. A run that captured nothing may have no folder for them. */
+const storedIn = Effect.fn("agents.queuedSegments")(function* (
+  dir: string
+): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  return yield* fs
+    .readDirectory(path.join(dir, "segments"))
+    .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(A.empty<string>())))
+})
+
+const receiptsUnread = () => stop("The receipts of a queued run cannot be read; the run stays in the outbox.")
+
+/** What the receipts file of a run says of each source. */
+const receiptsOf = Effect.fn("agents.queuedReceipts")(function* (
+  file: string
+): Effect.fn.Return<ReadonlyArray<Receipt>, Failure, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const text = yield* fs.readFileString(file)
+  return yield* Receipt.Collection.FromJson.decodeEffect(text).pipe(Effect.mapError(receiptsUnread))
+})
+
 /** Rewrite the run's receipts when the refused sessions change what they say. */
 const trimReceipts = Effect.fn("agents.trimReceipts")(function* (input: {
   readonly file: string
   readonly staging: string
   readonly segments: ReadonlyArray<Segment>
   readonly kept: ReadonlyArray<Segment>
+  readonly isLost: boolean
   readonly refused: Refused
 }): Effect.fn.Return<void, Failure, FileSystem.FileSystem | Path.Path> {
-  const fs = yield* FileSystem.FileSystem
-  const { file, staging, segments, kept, refused } = input
-  const unread = stop("The receipts of a queued run cannot be read; the run stays in the outbox.")
-  const text = yield* fs.readFileString(file)
-  const receipts = yield* Receipt.Collection.FromJson.decodeEffect(text).pipe(Effect.mapError(() => unread))
+  const { file, staging, segments, kept, isLost, refused } = input
+  const receipts = yield* receiptsOf(file)
   const encode = (values: ReadonlyArray<Receipt>) =>
-    Receipt.Collection.FromJson.encodeEffect(values).pipe(Effect.mapError(() => unread))
+    Receipt.Collection.FromJson.encodeEffect(values).pipe(Effect.mapError(receiptsUnread))
   const before = yield* encode(receipts)
-  const after = yield* encode(receiptsWithout({ receipts, segments, kept, refused }))
+  const after = yield* encode(receiptsWithout({ receipts, segments, kept, isLost, refused }))
   if (after !== before) yield* savePrivateFile({ file, text: after, staging })
 })
 
@@ -191,6 +214,31 @@ const removeSegments = Effect.fn("agents.removeSegments")(function* (input: {
   })
 })
 
+/** Trim a run around the segment files in `stuck`, which could not be removed and which its manifest does not name. */
+const trimAround = Effect.fn("agents.trimAround")(function* (input: {
+  readonly dir: string
+  readonly staging: string
+  readonly refused: Refused
+  readonly stuck: ReadonlyArray<string>
+}): Effect.fn.Return<number, Failure, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const { dir, staging, refused, stuck } = input
+  const file = path.join(dir, "manifest.json")
+  const manifest = yield* manifestOf(file)
+  const segments = segmentsIn(manifest)
+  const kept = keptOf({ segments, refused })
+  const stored = yield* storedIn(dir)
+  const isLost = O.isNone(manifest) && A.isReadonlyArrayNonEmpty(stored)
+  yield* trimReceipts({ file: path.join(dir, "receipts.json"), staging, segments, kept, isLost, refused })
+  // Segments with no manifest at all are for the sender to stop on.
+  if (O.isNone(manifest)) return 0
+  if (A.isReadonlyArrayNonEmpty(kept)) yield* trimManifest({ file, staging, manifest: manifest.value, kept, stored })
+  yield* removeSegments({ dir, names: A.difference(unnamed({ stored, kept }), stuck) })
+  if (A.isReadonlyArrayEmpty(kept)) yield* fs.remove(file)
+  return segments.length - kept.length
+})
+
 /**
  * Take the refused sessions out of one queued run, and give how many of its segments that removed.
  *
@@ -208,27 +256,11 @@ const removeSegments = Effect.fn("agents.removeSegments")(function* (input: {
  *
  * @category programs
  */
-export const trimRun = Effect.fn("agents.trimRun")(function* (input: {
+export const trimRun = (input: {
   readonly dir: string
   readonly staging: string
   readonly refused: Refused
-}): Effect.fn.Return<number, Failure, FileSystem.FileSystem | Path.Path> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const { dir, staging, refused } = input
-  const file = path.join(dir, "manifest.json")
-  const manifest = yield* manifestOf(file)
-  const segments = segmentsIn(manifest)
-  const kept = keptOf({ segments, refused })
-  yield* trimReceipts({ file: path.join(dir, "receipts.json"), staging, segments, kept, refused })
-  // Segments with no manifest at all are for the sender to stop on.
-  if (O.isNone(manifest)) return 0
-  const stored = yield* fs.readDirectory(path.join(dir, "segments"))
-  if (A.isReadonlyArrayNonEmpty(kept)) yield* trimManifest({ file, staging, manifest: manifest.value, kept, stored })
-  yield* removeSegments({ dir, names: unnamed({ stored, kept }) })
-  if (A.isReadonlyArrayEmpty(kept)) yield* fs.remove(file)
-  return segments.length - kept.length
-})
+}): Effect.Effect<number, Failure, FileSystem.FileSystem | Path.Path> => trimAround({ ...input, stuck: [] })
 
 /**
  * What a clearing did to the copy of one sent run.
@@ -237,7 +269,7 @@ export const trimRun = Effect.fn("agents.trimRun")(function* (input: {
  *
  * `removed` counts the segments of refused sessions that it took away. `left` is why a segment file could not be
  * removed, and then the copy may still hold their text. `unfinished` is why the receipts or the manifest could not be
- * rewritten once all the text was gone, and they may still name those sessions.
+ * rewritten once the files of those sessions were gone, and they may still name them.
  *
  * @category models
  */
@@ -246,6 +278,17 @@ export interface ClearedCopy {
   readonly left: O.Option<Failure>
   readonly unfinished: O.Option<Failure>
 }
+
+/** The segment files of a run without a manifest, when its receipts say that it holds none. */
+const leftOver = Effect.fn("agents.leftOverSegments")(function* (
+  dir: string
+): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
+  const path = yield* Path.Path
+  const receipts = yield* Effect.result(receiptsOf(path.join(dir, "receipts.json")))
+  const isEmpty =
+    Result.isSuccess(receipts) && !A.some(receipts.success, ({ coverage }) => Coverage.guards.Covered(coverage))
+  return isEmpty ? yield* storedIn(dir) : []
+})
 
 /**
  * Take the refused sessions out of this machine's copy of one sent run.
@@ -257,11 +300,13 @@ export interface ClearedCopy {
  * **Details**
  *
  * The refused segments go first and the manifest that names them last. A clearing that stops is seen by the next one,
- * and a run whose receipts cannot be read has lost their text all the same. It fails when it cannot tell what the copy
- * holds, before it removed anything.
+ * and a run whose receipts cannot be read has lost their text all the same. So a refused segment that cannot be removed
+ * stops it before the manifest. It fails when it cannot tell what the copy holds, before it removed anything.
  *
  * A read that failed can leave a segment file that no manifest names, and nothing tells whose it is. A list with any
- * session on it takes such files too, also from a run that names none of its sessions.
+ * session on it takes such files too, also from a run that names none of its sessions. One that cannot be removed does
+ * not keep the manifest from being rewritten or removed, and the next clearing takes it. A run without a manifest whose
+ * receipts count segments has lost it, and keeps its files.
  *
  * @category programs
  */
@@ -271,21 +316,26 @@ export const clearCopy = Effect.fn("agents.clearCopy")(function* (input: {
   readonly refused: Refused
 }): Effect.fn.Return<ClearedCopy, Failure, FileSystem.FileSystem | Path.Path> {
   const { dir, refused } = input
-  const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   if (A.isReadonlyArrayEmpty(refused.entries)) return { removed: 0, left: O.none(), unfinished: O.none() }
   const manifest = yield* manifestOf(path.join(dir, "manifest.json"))
   const segments = segmentsIn(manifest)
-  const stored = O.isNone(manifest) ? [] : yield* fs.readDirectory(path.join(dir, "segments"))
+  const stored = O.isNone(manifest) ? yield* leftOver(dir) : yield* storedIn(dir)
   // Only files that are there are counted: a copy whose receipts stay broken comes back at each sending.
   const [gone, failed] = yield* Effect.partition(
     unnamed({ stored, kept: keptOf({ segments, refused }) }),
-    (name) => removeSegments({ dir, names: [name] }).pipe(Effect.as(name)),
+    (name) =>
+      removeSegments({ dir, names: [name] }).pipe(
+        Effect.mapBoth({ onSuccess: () => name, onFailure: (failure) => ({ name, failure }) })
+      ),
     { concurrency: 1 }
   )
-  const named = HashSet.fromIterable(A.map(segments, segmentFile))
-  const removed = A.filter(gone, (name) => HashSet.has(named, name)).length
-  if (A.isArrayNonEmpty(failed)) return { removed, left: A.head(failed), unfinished: O.none() }
-  const trimmed = yield* Effect.result(trimRun(input))
-  return { removed, left: O.none(), unfinished: Result.getFailure(trimmed) }
+  const taken = HashSet.fromIterable(gone)
+  const removed = A.filter(segments, (segment) => HashSet.has(taken, segmentFile(segment))).length
+  const left = O.map(A.head(failed), ({ failure }) => failure)
+  const stuck = A.map(failed, ({ name }) => name)
+  if (A.isReadonlyArrayNonEmpty(A.intersection(stuck, A.map(segments, segmentFile))))
+    return { removed, left, unfinished: O.none() }
+  const trimmed = yield* Effect.result(trimAround({ ...input, stuck }))
+  return { removed, left, unfinished: Result.getFailure(trimmed) }
 })

@@ -15,13 +15,13 @@ import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import * as Str from "effect/String"
+import * as Ref from "effect/Ref"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { RefusalsStopped } from "./AgentRecordTool.errors.ts"
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
-import type { EraseJob } from "./EraseWords.rules.ts"
-import { sessionOfJob, stillStored } from "./EraseWords.rules.ts"
+import type { EraseJob, ListedJobs } from "./EraseWords.rules.ts"
+import { jobsWithout, sessionOfJob, stillListed } from "./EraseWords.rules.ts"
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 import { RefusedSession } from "./RefusedSessions.schema.ts"
 import { heldRefusals, refusalsAtHand, writeRefusals } from "./RefusedSessions.task.ts"
@@ -32,7 +32,8 @@ import { heldRefusals, refusalsAtHand, writeRefusals } from "./RefusedSessions.t
  * **Details**
  *
  * `id` is the same each time the same command runs, so that a second run takes over the hold of one that was killed.
- * `pause` is how long a machine that has just read the list may still go by it.
+ * `pause` is how long a machine that has just read the list may still go by it. `listed` follows the sessions that the
+ * command puts on the list, so that a stop of any kind can name those it leaves there.
  *
  * @category models
  */
@@ -40,6 +41,7 @@ export interface EraseHold {
   readonly id: string
   readonly url: string
   readonly pause: Duration.Duration
+  readonly listed: Ref.Ref<ListedJobs>
 }
 
 type Failure = Config.ConfigError | PlatformError.PlatformError | RefusalsStopped
@@ -101,12 +103,9 @@ const holdOrStop = Effect.fnUntraced(function* (
   change: HoldChange
 ): Effect.fn.Return<AtHand, Failure | RebuildStopped, Services> {
   const list = yield* writeHold(change).pipe(
-    Effect.catchTag("RefusalsStopped", ({ reason }) => {
-      const left = stillStored({ jobs: change.jobs, isRead: false })
-      return RebuildStopped.make({
-        reason: `${reason} No erase started.${Str.isEmpty(left) ? " Run the same command again." : left}`
-      })
-    })
+    Effect.catchTag("RefusalsStopped", ({ reason }) =>
+      RebuildStopped.make({ reason: `${reason} No erase started. Run the same command again.` })
+    )
   )
   if (O.isNone(list)) return yield* RebuildStopped.make({ reason: noList })
   return list
@@ -164,6 +163,36 @@ export const sayStillHeld = (hold: EraseHold): Effect.Effect<void, never, Servic
       })
     )
   )
+
+/**
+ * Name the sessions that a command which stopped has put on the list and not begun to erase.
+ *
+ * @category programs
+ */
+export const sayListed = ({ listed }: Pick<EraseHold, "listed">): Effect.Effect<void> =>
+  listed.pipe(
+    Ref.get,
+    Effect.flatMap((jobs) =>
+      O.match(stillListed(jobs), { onNone: () => Effect.void, onSome: (words) => Effect.logWarning(words) })
+    )
+  )
+
+/**
+ * Leave these jobs out of what a stop names: their erase has begun, or their sessions are gone.
+ *
+ * @category programs
+ */
+export const passListed = ({
+  hold,
+  jobs
+}: {
+  readonly hold: Pick<EraseHold, "listed">
+  readonly jobs: ReadonlyArray<EraseJob>
+}): Effect.Effect<void> =>
+  Ref.update(hold.listed, ({ sure, unsure }) => ({
+    sure: jobsWithout({ jobs: sure, others: jobs }),
+    unsure: jobsWithout({ jobs: unsure, others: jobs })
+  }))
 
 /**
  * Lift this command's hold, and read back that the jobs' sessions are on the list.
@@ -240,7 +269,13 @@ export const holdBeforeStart = Effect.fn("agents.holdBeforeStart")(function* (in
 }): Effect.fn.Return<void, Failure | RebuildStopped, Services> {
   const { hold, jobs } = input
   const before = yield* heldByUs(hold)
+  // Noted before the writing, since 1Password can take the entries and the command stop all the same.
+  yield* Ref.update(hold.listed, ({ sure }) => ({ sure, unsure: jobs }))
   yield* holdFor({ hold, jobs, starting: jobs })
+  yield* Ref.update(hold.listed, ({ sure }) => ({
+    sure: A.appendAll(jobsWithout({ jobs: sure, others: jobs }), jobs),
+    unsure: []
+  }))
   const after = yield* heldByUs(hold)
   if (O.isNone(before) && O.isSome(after)) yield* pauseFor(hold)
 })

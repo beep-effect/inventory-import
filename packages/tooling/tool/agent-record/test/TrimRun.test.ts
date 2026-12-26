@@ -13,6 +13,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
@@ -22,7 +23,7 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
-import { Manifest, Receipt } from "@beep/agent-record-model/Evidence"
+import { Manifest, Receipt, Segment } from "@beep/agent-record-model/Evidence"
 import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
 
 import type { ClearedCopy } from "../src/TrimRun.task.ts"
@@ -264,6 +265,104 @@ layer(services)("taking an erased session out of a queued run", (it) => {
       deepStrictEqual(stopped, { removed: 1, left: O.some(off), unfinished: O.none() })
       const rest = yield* clear
       deepStrictEqual(rest, { removed: 1, left: O.none(), unfinished: O.none() })
+    })
+  )
+
+  it.effect(
+    "rewrites the manifest of a sent run around a file that no manifest names and that cannot be removed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const off = PlatformError.badArgument({ module: "FileSystem", method: "remove" })
+      const remove = (file: string) => (Str.endsWith("stray.seg")(file) ? Effect.fail(off) : fs.remove(file))
+      const stopping = FileSystem.FileSystem.of(Struct.assign(fs, { remove }))
+      for (const { files, kinds } of [
+        { files: ["stays.jsonl", "gone.jsonl"], kinds: ["Covered"] as const },
+        { files: ["gone.jsonl"], kinds: ["Idle"] as const }
+      ]) {
+        const { dir, names, clear } = yield* setUp([{ root: "/a", files }])
+        const kept = A.take(names, files.length - 1)
+        yield* fs.writeFileString(`${dir}/segments/stray.seg`, "left by a read that failed")
+        const cleared = yield* clear.pipe(Effect.provideService(FileSystem.FileSystem, stopping))
+        deepStrictEqual(cleared, { removed: 1, left: O.some(off), unfinished: O.none() })
+        const between = yield* fs.readDirectory(`${dir}/segments`)
+        deepStrictEqual(A.sort(between, Order.String), A.sort([...kept, "stray.seg"], Order.String))
+        const seen = yield* coverageAt(dir)
+        deepStrictEqual(seen, kinds)
+        const hasManifest = yield* fs.exists(`${dir}/manifest.json`)
+        strictEqual(hasManifest, A.isReadonlyArrayNonEmpty(kept))
+        const manifest = hasManifest ? yield* fs.readFileString(`${dir}/manifest.json`) : ""
+        assertTrue(!Str.includes("gone")(manifest))
+        const rest = yield* clear
+        deepStrictEqual(rest, { removed: 0, left: O.none(), unfinished: O.none() })
+        const after = yield* fs.readDirectory(`${dir}/segments`)
+        deepStrictEqual(after, kept)
+      }
+    })
+  )
+
+  it.effect(
+    "keeps the files and the receipts of a sent run that has lost its manifest",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const { dir, names, clear } = yield* setUp([{ root: "/a", files: ["stays.jsonl"] }])
+      yield* fs.remove(`${dir}/manifest.json`)
+      const receipts = yield* fs.readFileString(`${dir}/receipts.json`)
+      const cleared = yield* clear
+      deepStrictEqual(cleared, { removed: 0, left: O.none(), unfinished: O.none() })
+      const segments = yield* fs.readDirectory(`${dir}/segments`)
+      deepStrictEqual(segments, names)
+      const after = yield* fs.readFileString(`${dir}/receipts.json`)
+      strictEqual(after, receipts)
+    })
+  )
+
+  it.effect(
+    "corrects a receipt that counts segments of which the manifest names none, and leaves the other kinds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const counted = yield* setUp([
+        { root: "/a", files: ["stays.jsonl"] },
+        { root: "/b", files: ["later.jsonl"] }
+      ])
+      const wrong = yield* fs.readFileString(`${counted.dir}/receipts.json`)
+      const { dir, clear } = yield* setUp([
+        { root: "/a", files: ["stays.jsonl"] },
+        { root: "/b" },
+        { root: "/c", reason: "Could not read /c" }
+      ])
+      const right = yield* fs.readFileString(`${dir}/receipts.json`)
+      const own = yield* Receipt.Collection.FromJson.decodeEffect(right)
+      const others = yield* Receipt.Collection.FromJson.decodeEffect(wrong)
+      const mixed = yield* Receipt.Collection.FromJson.encodeEffect([...others, ...A.drop(own, 2)])
+      yield* fs.writeFileString(`${dir}/receipts.json`, mixed)
+      yield* clear
+      const kinds = yield* coverageAt(dir)
+      deepStrictEqual(kinds, ["Covered", "Idle", "Unparsed"])
+      yield* clear
+      const again = yield* coverageAt(dir)
+      deepStrictEqual(again, kinds)
+    })
+  )
+
+  it.effect(
+    "counts two erased segments that are stored as one file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const { dir, names, clear } = yield* setUp([{ root: "/a", files: ["stays.jsonl", "gone.jsonl"] }])
+      const file = `${dir}/manifest.json`
+      const text = yield* fs.readFileString(file)
+      const manifest = yield* Manifest.FromJson.decodeEffect(text)
+      const twice = A.flatMap(manifest.segments, (segment) =>
+        segment.file === "gone.jsonl"
+          ? A.make(segment, Segment.make(Struct.assign(segment, { file: "gone/subagents/agent-a.jsonl" })))
+          : A.make(segment)
+      )
+      const changed = yield* Manifest.FromJson.encodeEffect(Manifest.make(Struct.assign(manifest, { segments: twice })))
+      yield* fs.writeFileString(file, changed)
+      const cleared = yield* clear
+      deepStrictEqual(cleared, { removed: 2, left: O.none(), unfinished: O.none() })
+      const segments = yield* fs.readDirectory(`${dir}/segments`)
+      deepStrictEqual(segments, A.take(names, 1))
     })
   )
 
