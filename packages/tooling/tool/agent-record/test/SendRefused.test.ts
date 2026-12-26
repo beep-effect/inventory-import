@@ -102,6 +102,13 @@ const wentWith = ({ run, segments }: { readonly run: string; readonly segments: 
 const removedFromCopies = (segments: string): string =>
   `Removed ${segments} of erased sessions from the copies of what was sent before.`
 
+/** The end of a capture's own words on a source of which nothing was kept. */
+const noneKept = "1 file could not be read; 0 segments were still kept"
+
+/** What a sending says of a run that holds only what a failed read left behind. */
+const passedOver = (run: string): string =>
+  `Passed over ${run}: it holds pieces of a file that could not be read to its end, and no manifest names them. It stays in the outbox. The next capture reads that file again.`
+
 const segmentsOf = (names: ReadonlyArray<string>) => A.map(A.sort(names, Str.Order), (name) => `segments/${name}`)
 
 const services = Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)
@@ -140,6 +147,70 @@ layer(services)("sending with a list of erased sessions", (it) => {
       assertTrue(Str.includes("Read 2 sessions (session 2,")(said))
       assertTrue(Str.includes("with 0 unread rows.")(said))
     })
+  )
+
+  it.effect(
+    "passes over a run that holds only what a failed read left behind, at each sending, and sends the ones after it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const { home, taken, sending } = yield* setUp()
+      yield* queueRun({
+        data: home,
+        run: first,
+        found: [
+          { root: "/a", reason: noneKept },
+          { root: "/b", reason: "Could not list it" }
+        ]
+      })
+      const piece = `${home}/outbox/${first}/segments/${Str.repeat(64)("a")}.seg`
+      yield* fs.writeFileString(piece, "a piece")
+      const list = yield* refusedList({ entries: [erased] })
+      yield* Effect.forEach(
+        [second, third],
+        Effect.fnUntraced(function* (run): Effect.fn.Return<void, Fails, Needs> {
+          const names = yield* queueRun({ data: home, run, found: [{ root: "/a", files: ["stays.jsonl"] }] })
+          const { value, lines } = yield* sending({ list: O.some(list) }).pipe(withLines)
+          strictEqual(value.runs, 1)
+          assertTrue(A.contains(lines, passedOver(first)))
+          const went = yield* takenOf({ taken, run })
+          deepStrictEqual(went, [...segmentsOf(names), "receipts.json", "manifest.json"])
+        }),
+        { concurrency: 1 }
+      )
+      const none = yield* takenOf({ taken, run: first })
+      deepStrictEqual(none, [])
+      const waiting = yield* fs.readDirectory(`${home}/outbox`)
+      deepStrictEqual(waiting, [first])
+      const isThere = yield* fs.exists(piece)
+      assertTrue(isThere)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "stops at a run that lost the manifest of what it kept, since those lines are not captured again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      for (const found of [
+        [{ root: "/a", files: ["stays.jsonl"] }],
+        [{ root: "/a", reason: "1 file could not be read; 1 segment was still kept" }],
+        [{ root: "/a", reason: "1 file could not be read; 10 segments were still kept" }],
+        [
+          { root: "/a", reason: noneKept },
+          { root: "/b", files: ["stays.jsonl"] }
+        ]
+      ]) {
+        const { home, taken, sending } = yield* setUp()
+        yield* queueRun({ data: home, run: first, found })
+        yield* queueRun({ data: home, run: second, found: [{ root: "/a", files: ["later.jsonl"] }] })
+        const dir = `${home}/outbox/${first}`
+        yield* fs.writeFileString(`${dir}/segments/${Str.repeat(64)("a")}.seg`, "a piece")
+        yield* fs.remove(`${dir}/manifest.json`, { force: true })
+        const cut = yield* Effect.result(sending({ list: O.none() }))
+        assertFailure(cut, TransferStopped.make({ reason: "A capture with segments is missing its manifest." }))
+        const sent = yield* Ref.get(taken)
+        deepStrictEqual(sent, [])
+      }
+    }, Effect.scoped)
   )
 
   it.effect(

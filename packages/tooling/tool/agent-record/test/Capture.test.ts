@@ -23,18 +23,19 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
-import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
+import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { GitHubLogin, MachineName, RepositoryName } from "@beep/agent-record-model/Common"
 import type { Segment } from "@beep/agent-record-model/Evidence"
 import { AppendOnly, Coverage, Cursor, Manifest, Receipt, Rewritten, Source } from "@beep/agent-record-model/Evidence"
 import { Redactor } from "@beep/agent-record-model/Redactor"
-import type { Chunk } from "@beep/agent-record-model/SourceReader"
-import { ReadRequest, SourceReader } from "@beep/agent-record-model/SourceReader"
+import { Chunk, ReadRequest, SourceReader } from "@beep/agent-record-model/SourceReader"
 import type { OutboxUnwritable } from "@beep/agent-record/AgentRecordTool"
 import { CaptureInvariant, LedgerUnreadable } from "@beep/agent-record/AgentRecordTool"
 import { CaptureSummary, capture } from "@beep/agent-record/Capture"
@@ -125,6 +126,46 @@ const run = (where: {
       Effect.provideService(SourceReader, reader),
       Effect.provideService(Redactor, makeRedactor({ machineSecrets: where.machineSecrets ?? [] }))
     )
+  )
+
+/** A run in which `s1.jsonl` gives its first piece and then cannot be read any more. */
+const runThatLosesOne = Effect.fnUntraced(function* (where: {
+  readonly projects: string
+  readonly data: string
+}): Effect.fn.Return<CaptureSummary, Fails, Needs> {
+  const reader = yield* makeClaudeCodeReader({ projects: where.projects, enrollment, models: privateModels })
+  const isLost = yield* Ref.make(false)
+  const losing = SourceReader.of({
+    sources: reader.sources,
+    files: reader.files,
+    read: Effect.fnUntraced(function* (request): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
+      if (request.file !== "s1.jsonl") return yield* reader.read(request)
+      if (yield* Ref.getAndSet(isLost, true))
+        return yield* SourceUnreadable.make({ file: request.file, reason: "it went away" })
+      const chunk = yield* reader.read(request)
+      return O.map(chunk, (piece) => Chunk.make(Struct.assign(piece, { isLast: false })))
+    })
+  })
+  return yield* capture({ enrollment, data: where.data }).pipe(
+    Effect.provideService(SourceReader, losing),
+    Effect.provideService(Redactor, makeRedactor({ machineSecrets: [] }))
+  )
+})
+
+/** The names of the segment files in a run's folder. */
+const storedBy = Effect.fnUntraced(function* (
+  summary: CaptureSummary
+): Effect.fn.Return<ReadonlyArray<string>, Fails, Needs> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const names = yield* fs.readDirectory(path.join(summary.run, "segments"))
+  return A.sort(names, Str.Order)
+})
+
+/** The names of the segment files that a run's manifest lists, each once. */
+const namedBy = (summary: CaptureSummary) =>
+  Effect.map(manifestOf(summary), ({ segments }) =>
+    A.sort(A.dedupe(A.map(segments, ({ sha256 }) => `${sha256}.seg`)), Str.Order)
   )
 
 const receiptsOf = Effect.fnUntraced(function* (
@@ -293,6 +334,67 @@ layer(services)("agents capture", (it) => {
         [expect.objectContaining({ kind: "Bytes", from: 0, to: text.length })],
         [expect.objectContaining({ kind: "Bytes", from: 0, to: text.length + added.length })]
       ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "leaves no piece of a file that could not be read to its end, and captures its lines again",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      const transcript = path.join(where.projects, projectFolder("/work/widgets"), "s1.jsonl")
+      const text = yield* fs.readFileString(transcript)
+      const added = line({ type: "assistant" }) + modelLine()
+      yield* run(where)
+      yield* fs.writeFileString(transcript, `${text}${added}`)
+      const lost = yield* runThatLosesOne(where)
+      const left = yield* storedBy(lost)
+      expect(left).toStrictEqual([])
+      const hasManifest = yield* fs.exists(path.join(lost.run, "manifest.json"))
+      assertTrue(!hasManifest)
+      const reasons = yield* unparsedIn(lost)
+      expect(reasons).toStrictEqual([
+        "1 file could not be read, the first: Could not read s1.jsonl: it went away; 0 segments were still kept"
+      ])
+      const again = yield* run(where)
+      const next = yield* manifestOf(again)
+      expect(A.map(next.segments, ({ file, cursor }) => [file, cursor])).toStrictEqual([
+        ["s1.jsonl", expect.objectContaining({ kind: "Bytes", from: text.length, to: text.length + added.length })]
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "queues the other files of a run beside the one that failed, and no segment that its manifest does not name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const where = yield* setUp()
+      const lost = yield* runThatLosesOne(where)
+      const files = yield* filesOf(lost)
+      expect(files).toStrictEqual([
+        "s1/subagents/agent-a.jsonl",
+        "s1/subagents/agent-a.meta.json",
+        "s1/subagents/workflows/wf_x/agent-b.jsonl",
+        "s1/workflows/wf_x.json",
+        "s2.jsonl"
+      ])
+      const [stored, named] = yield* Effect.all([storedBy(lost), namedBy(lost)], { concurrency: 1 })
+      expect(stored).toStrictEqual(named)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "keeps a segment whose bytes a file that failed held too",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      const folder = path.join(where.projects, projectFolder("/work/widgets"))
+      yield* fs.copyFile(path.join(folder, "s1/subagents/agent-a.jsonl"), path.join(folder, "s1.jsonl"))
+      const lost = yield* runThatLosesOne(where)
+      const [stored, named] = yield* Effect.all([storedBy(lost), namedBy(lost)], { concurrency: 1 })
+      expect(stored).toStrictEqual(named)
+      expect(stored.length).toBe(5)
     }, Effect.scoped)
   )
 

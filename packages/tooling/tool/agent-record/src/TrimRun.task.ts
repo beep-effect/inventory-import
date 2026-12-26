@@ -23,6 +23,7 @@ import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { savePrivateFile } from "./PrivateFile.task.ts"
 import { refusesFile, withoutRefusedName } from "./RefusedSessions.rules.ts"
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
+import { saysSomeKept } from "./StillKept.rules.ts"
 
 const stop = (reason: string) => TransferStopped.make({ reason })
 
@@ -205,13 +206,56 @@ const unnamed = ({
 const removeSegments = Effect.fn("agents.removeSegments")(function* (input: {
   readonly dir: string
   readonly names: ReadonlyArray<string>
-}): Effect.fn.Return<void, Failure, FileSystem.FileSystem | Path.Path> {
+}): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   yield* Effect.forEach(input.names, (name) => fs.remove(path.join(input.dir, "segments", name), { force: true }), {
     concurrency: 1,
     discard: true
   })
+})
+
+/**
+ * Remove the segment files of a capture that belong to none of the segments it kept.
+ *
+ * **When to use**
+ *
+ * Before the run is queued. A file that could not be read to its end leaves the pieces written until then, and they
+ * are captured again with the rest of it.
+ *
+ * @category programs
+ */
+export const removeUnnamed = Effect.fn("agents.removeUnnamed")(function* (input: {
+  readonly dir: string
+  readonly kept: ReadonlyArray<Segment>
+}): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
+  const { dir, kept } = input
+  const stored = yield* storedIn(dir)
+  yield* removeSegments({ dir, names: unnamed({ stored, kept }) })
+})
+
+/**
+ * Whether all that a queued run holds is what a failed read left behind: segment files, no manifest, and no receipt
+ * that says a segment of its source was kept.
+ *
+ * **Details**
+ *
+ * With such a receipt the run did have a manifest and lost it, and the capture does not read those lines again.
+ *
+ * @category predicates
+ */
+export const isLeftBehind = Effect.fn("agents.isLeftBehind")(function* (
+  dir: string
+): Effect.fn.Return<boolean, Failure, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  if (yield* fs.exists(path.join(dir, "manifest.json"))) return false
+  const stored = yield* storedIn(dir)
+  if (A.isReadonlyArrayEmpty(stored)) return false
+  const receipts = yield* receiptsOf(path.join(dir, "receipts.json"))
+  return !A.some(receipts, ({ coverage }) =>
+    Coverage.guards.Unparsed(coverage) ? saysSomeKept(coverage.reason) : Coverage.guards.Covered(coverage)
+  )
 })
 
 /** Trim a run around the segment files in `stuck`, which could not be removed and which its manifest does not name. */
