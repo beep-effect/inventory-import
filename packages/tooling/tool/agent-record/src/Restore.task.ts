@@ -34,7 +34,8 @@ import { RestoreStopped } from "./AgentRecordTool.errors.ts"
 import type { LoadedPart, Located, Sender } from "./Rebuild.task.ts"
 import { collectEvidence, makeFileOpener, withoutRefused } from "./Rebuild.task.ts"
 import type { LeftOut } from "./RefusedSessions.rules.ts"
-import type { Compared, LaidOut, NotCompared, RestoredFile, Stretch } from "./RestoredFile.rules.ts"
+import { nothingFound, problemOfFile, problemsOfRuns } from "./RestoreProblem.rules.ts"
+import type { Compared, LaidOut, NotCompared, Restored, RestoredFile, Stretch } from "./RestoredFile.rules.ts"
 import { layOut } from "./RestoredFile.rules.ts"
 import { isBesideParent, sessionOf } from "./SessionFile.rules.ts"
 
@@ -80,8 +81,10 @@ const compareWith = Effect.fn("agents.compareWith")(function* (input: {
   })
   const same = yield* Effect.forEach(laid.stretches, isSame, { concurrency: 1 })
   const different = A.countBy(same, (one) => !one)
-  // A file that is stored whole changes all at once, so one written to since then says nothing of what was stored.
-  const isRewritten = O.exists(O.all({ written: info.mtime, read: laid.wholeAt }), ({ written, read }) =>
+  // A file that is stored whole changes all at once, so one written to since then says nothing of what was stored. The
+  // time is read after the bytes, so that a write between the two is seen.
+  const { mtime } = yield* fs.stat(original)
+  const isRewritten = O.exists(O.all({ written: mtime, read: laid.wholeAt }), ({ written, read }) =>
     DateTime.isGreaterThan(DateTime.fromDateUnsafe(written), read)
   )
   if (different > 0 && isRewritten) return Result.fail("Rewritten")
@@ -119,6 +122,13 @@ const makeOwnFolder = Effect.fn("agents.makeOwnFolder")(function* (
     )
 })
 
+/** One stored file, and whether it is of the session, which nothing says of a file that cannot be opened. */
+interface Opened {
+  readonly first: Located["segment"]
+  readonly parts: ReadonlyArray<LoadedPart>
+  readonly belongs: "Yes" | "No" | "Unknown"
+}
+
 /**
  * Write every stored file of one Claude Code session into a new folder, and compare each with its original.
  *
@@ -126,7 +136,7 @@ const makeOwnFolder = Effect.fn("agents.makeOwnFolder")(function* (
  *
  * A file goes under the person and the machine that captured it and then its own path there. Should two files still have
  * one place, the second stops the restore. A sub-agent's file that older versions kept beside its session's is found by
- * the session that its lines name.
+ * the session that its lines name. What could not be read of the store comes back beside the files.
  *
  * **Gotchas**
  *
@@ -145,15 +155,15 @@ export const restoreSession = Effect.fn("agents.restoreSession")(function* (inpu
   readonly refused?: LeftOut
   /** The name this machine captures under, or nothing when it has none. Only its own captures are compared. */
   readonly own: O.Option<Sender>
-}): Effect.fn.Return<
-  ReadonlyArray<RestoredFile>,
-  Failure,
-  FileSystem.FileSystem | Path.Path | Digest.Digest | Redactor
-> {
+}): Effect.fn.Return<Restored, Failure, FileSystem.FileSystem | Path.Path | Digest.Digest | Redactor> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const { data, own, refused, senders, sessionId, to } = input
-  const { segments: stored } = yield* collectEvidence({ data, ...(senders === undefined ? {} : { senders }) })
+  const { segments: stored, ...runs } = yield* collectEvidence({
+    data,
+    ...(senders === undefined ? {} : { senders }),
+    ...(refused === undefined ? {} : { refused })
+  })
   const { segments } = withoutRefused({ segments: stored, refused })
   const claude = A.filter(segments, ({ segment }) => Harness.is.ClaudeCode(segment.source.harness))
   const openFile = yield* makeFileOpener(data)
@@ -168,24 +178,27 @@ export const restoreSession = Effect.fn("agents.restoreSession")(function* (inpu
   const namesIt = (text: string) => Str.includes(`"sessionId":"${sessionId}"`)(text)
   const opened = yield* Effect.forEach(
     R.values(A.groupBy([...named, ...beside], placeOf)),
-    Effect.fnUntraced(function* (group): Effect.fn.Return<
-      O.Option<{ readonly first: Located["segment"]; readonly parts: ReadonlyArray<LoadedPart> }>,
-      PlatformError.PlatformError
-    > {
+    Effect.fnUntraced(function* (group): Effect.fn.Return<Opened, PlatformError.PlatformError> {
       const first = A.headNonEmpty(group)
       const parts = yield* openFile({ group: A.sort(group, newestFirst) })
       const isOfSession =
         isNamed(first) ||
         A.some(parts, ({ bytes }) => O.exists(bytes, (given) => namesIt(new TextDecoder().decode(given))))
-      return isOfSession ? O.some({ first: first.segment, parts }) : O.none()
+      const opened = { first: first.segment, parts }
+      if (isOfSession) return { ...opened, belongs: "Yes" }
+      return { ...opened, belongs: A.some(parts, ({ bytes }) => O.isSome(bytes)) ? "No" : "Unknown" }
     }),
     { concurrency: 1 }
   )
-  const found = A.getSomes(opened)
-  if (!A.isReadonlyArrayNonEmpty(found))
-    return yield* RestoreStopped.make({ reason: "No file of that session is in the store. Nothing was written." })
+  const found = A.filter(opened, ({ belongs }) => belongs === "Yes")
+  const hidden = A.filter(opened, ({ belongs }) => belongs === "Unknown")
+  const problems = [
+    ...problemsOfRuns(runs),
+    ...A.map(hidden, ({ first }) => problemOfFile(path.join(first.source.root, first.file)))
+  ]
+  if (!A.isReadonlyArrayNonEmpty(found)) return yield* RestoreStopped.make({ reason: nothingFound(problems) })
   yield* makeOwnFolder(to)
-  return yield* Effect.forEach(
+  const files = yield* Effect.forEach(
     found,
     Effect.fnUntraced(function* ({
       first,
@@ -214,4 +227,5 @@ export const restoreSession = Effect.fn("agents.restoreSession")(function* (inpu
     }),
     { concurrency: 1 }
   )
+  return { files, problems }
 })

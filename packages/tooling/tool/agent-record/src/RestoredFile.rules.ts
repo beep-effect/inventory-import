@@ -20,6 +20,8 @@ import type { Segment } from "@beep/agent-record-model/Evidence"
 import { Cursor } from "@beep/agent-record-model/Evidence"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import type { RestoreProblem } from "./RestoreProblem.rules.ts"
+
 /** One opened range of a file. */
 interface Opened {
   readonly segment: Segment
@@ -89,6 +91,16 @@ export interface RestoredFile extends Omit<LaidOut, "stretches" | "reach" | "who
   readonly written: string
   /** What the comparison found, or why there was none. */
   readonly compared: Result.Result<Compared, NotCompared>
+}
+
+/**
+ * What came back of a session, and what could not be read of the store meanwhile
+ *
+ * @category models
+ */
+export interface Restored {
+  readonly files: ReadonlyArray<RestoredFile>
+  readonly problems: ReadonlyArray<RestoreProblem>
 }
 
 /** The newest reading of a file that was stored whole each time it changed. */
@@ -209,15 +221,15 @@ const notesOn = (file: RestoredFile): ReadonlyArray<string> => [
 
 /**
  * What a person is told of a restored session: one line with the counts, which add up, then one for each file with
- * something to say about it.
+ * something to say about it, then one for each thing that could not be read of the store.
  *
  * @category formatting
  */
 export const restoredLines = ({
   files,
+  problems,
   to
-}: {
-  readonly files: ReadonlyArray<RestoredFile>
+}: Restored & {
   readonly to: string
 }): ReadonlyArray<string> => {
   const same = A.countBy(files, isSame)
@@ -230,19 +242,21 @@ export const restoredLines = ({
         onEmpty: () => [],
         onNonEmpty: (notes) => [`${file.written}: ${A.join(notes, "; ")}`]
       })
-    )
+    ),
+    ...A.map(problems, ({ words }) => words)
   ]
 }
 
 /**
- * Whether anything of a restored session is missing, repeated or not what the original says.
+ * Whether anything of a restored session is missing, repeated or not what the original says, or may be missing.
  *
  * **Details**
  *
- * A file that could not be compared is no fault. The lines say why.
+ * A file that could not be compared is no fault. The lines say why. What could not be read of the store is one only where
+ * it may hold more of the session.
  *
  * @see {@link restoredLines} for what is said of each
  * @category predicates
  */
-export const hasFault = (files: ReadonlyArray<RestoredFile>): boolean =>
-  A.some(files, (file) => !isSame(file) && !isUncompared(file))
+export const hasFault = ({ files, problems }: Restored): boolean =>
+  A.some(files, (file) => !isSame(file) && !isUncompared(file)) || A.some(problems, ({ mayHoldMore }) => mayHoldMore)

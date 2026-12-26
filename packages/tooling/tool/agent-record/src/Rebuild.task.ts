@@ -308,17 +308,22 @@ const runProblems = ({
       : O.none()
   ])
 
+/** What was read of one run. */
+interface RunRead {
+  readonly run: string
+  readonly segments: ReadonlyArray<Located>
+  readonly notice: DatedRows
+  /** Whether it should have a manifest and none can be read, so that nothing says what it holds. */
+  readonly isUnlisted: boolean
+}
+
 const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   readonly folder: string
   readonly run: string
   readonly sender: O.Option<{ readonly person: GitHubLogin; readonly machine: MachineName }>
   readonly observeUnread: ObserveUnread | undefined
   readonly refused: RebuildInput["refused"]
-}): Effect.fn.Return<
-  { readonly segments: ReadonlyArray<Located>; readonly notice: DatedRows },
-  PlatformError.PlatformError,
-  FileSystem.FileSystem | Path.Path
-> {
+}): Effect.fn.Return<RunRead, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const { folder, run } = input
@@ -355,7 +360,9 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
     ]
   })
   return {
+    run,
     segments,
+    isUnlisted: O.isNone(manifest) && expectsManifest({ names, entries, receipts }),
     notice: { day: captureDay({ manifest, receipts, run }), rows: [...receiptRows, ...problems, ...unknownSegments] }
   }
 })
@@ -428,7 +435,12 @@ export const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
   observeUnread,
   refused
 }: RebuildInput): Effect.fn.Return<
-  { readonly segments: ReadonlyArray<Located>; readonly notices: ReadonlyArray<DatedRows> },
+  {
+    readonly segments: ReadonlyArray<Located>
+    readonly notices: ReadonlyArray<DatedRows>
+    /** The runs of which nothing says what they hold. */
+    readonly unlisted: ReadonlyArray<string>
+  },
   PlatformError.PlatformError,
   FileSystem.FileSystem | Path.Path
 > {
@@ -445,7 +457,7 @@ export const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
   const runs = yield* Effect.forEach(
     A.sort(A.dedupe(A.flatten(queues)), Str.Order),
     Effect.fnUntraced(function* (run): Effect.fn.Return<
-      { readonly segments: ReadonlyArray<Located>; readonly notice: DatedRows },
+      RunRead,
       PlatformError.PlatformError,
       FileSystem.FileSystem | Path.Path
     > {
@@ -473,7 +485,8 @@ export const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
   )
   return {
     segments: A.flatMap(runs, (evidence) => evidence.segments),
-    notices: A.flatMap(runs, ({ notice }) => (A.isReadonlyArrayNonEmpty(notice.rows) ? [notice] : []))
+    notices: A.flatMap(runs, ({ notice }) => (A.isReadonlyArrayNonEmpty(notice.rows) ? [notice] : [])),
+    unlisted: A.flatMap(runs, ({ run, isUnlisted }) => (isUnlisted ? [run] : []))
   }
 })
 

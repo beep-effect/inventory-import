@@ -33,7 +33,7 @@ import { folders, readEnrollment } from "./MachineRecord.command.ts"
 import type { Sender } from "./Rebuild.task.ts"
 import type { LeftOut } from "./RefusedSessions.rules.ts"
 import { namesSession } from "./RefusedSessions.rules.ts"
-import { everyHeldRefusal, heldRefusals, refusalsAtHand } from "./RefusedSessions.task.ts"
+import { everyHeldRefusal, pullRefusals } from "./RefusedSessions.task.ts"
 import { restoreSession } from "./Restore.task.ts"
 import { hasFault, restoredLines } from "./RestoredFile.rules.ts"
 import { unheldStore } from "./SharedRebuild.task.ts"
@@ -85,6 +85,19 @@ const ownName = Effect.fn("agents.ownName")(function* (
   return yield* readEnrollment(where.enrollment).pipe(Effect.option)
 })
 
+/** The store's list of erased sessions as it is now. A session that an older list lacks would come back in plain text. */
+const newestRefusals = Effect.fn("agents.newestRefusals")(function* (
+  url: string
+): Effect.fn.Return<LeftOut, Failure, FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner> {
+  const list = yield* pullRefusals(url).pipe(
+    Effect.catchTag("RefusalsStopped", ({ reason }) =>
+      Effect.fail(RefusalsStopped.make({ reason: `${reason} Nothing was written.` }))
+    )
+  )
+  if (O.isNone(list)) return yield* noList
+  return list.value
+})
+
 /** Fetch what the Worker's store holds, but none of it while an erase is at work there. */
 const fetched = Effect.fn("agents.restoreEvidence")(function* (
   worker: O.Option<string>
@@ -100,20 +113,17 @@ const fetched = Effect.fn("agents.restoreEvidence")(function* (
 > {
   const origin = O.isSome(worker) ? worker.value : yield* Config.String("AGENT_RECORD_WORKER")
   const url = yield* urlOf(origin)
+  // Asked before the long fetch, which is of no use without the list, and again after it, since an erase can come between.
+  yield* newestRefusals(url)
   const unheld = yield* unheldStore(url)
   yield* unheld
-  // What comes back is plain text, so without any list of what was erased nothing does. It is asked before the long fetch.
-  const held = yield* heldRefusals(url)
-  if (O.isNone(held)) return yield* noList
   const credential = yield* Config.Redacted("AGENT_RECORD_REBUILD")
   const store = yield* remote({ url, credential }).pipe(
     Effect.updateService(HttpClient.HttpClient, HttpClient.retryTransient({ times: 3 }))
   )
   const kept = yield* keptEvidenceFolder(url)
   const { directory, objects } = yield* fetchEvidence({ client: store.rebuild, kept, stopped: unreadAt })
-  const refused = yield* refusalsAtHand(url).pipe(
-    Effect.flatMap(O.match({ onNone: () => Effect.fail(noList), onSome: Effect.succeed }))
-  )
+  const refused = yield* newestRefusals(url)
   return {
     data: directory,
     senders: HashMap.fromIterable(
@@ -128,7 +138,8 @@ const fetched = Effect.fn("agents.restoreEvidence")(function* (
  *
  * **Details**
  *
- * It fails after it has said what it found when a file is not whole or differs, so that a script notices.
+ * It fails after it has said what it found when a file is not whole or differs, or when the store holds something that
+ * nobody can read and that may be of the session, so that a script notices.
  *
  * **Gotchas**
  *
@@ -143,7 +154,7 @@ export const restoreCommand = Command.make(
     to: Flag.String("to").pipe(Flag.withDescription("The folder to make for its files. It must not exist yet")),
     data: Flag.String("data").pipe(
       Flag.withDescription(
-        "Read a local capture directory and not the Worker's store. A session on a list of erased ones that this machine holds is refused"
+        "Read a local capture directory and not the Worker's store. A session on a list of erased ones that this machine holds is refused. Without any list here, none is"
       ),
       Flag.optional
     ),
@@ -180,12 +191,17 @@ export const restoreCommand = Command.make(
     const own = yield* ownName(enrollment)
     const secrets = yield* machineSecrets
     const redactor = makeRedactor({ machineSecrets: secrets })
-    const files = yield* restoreSession({ ...evidence, own, sessionId: session, to }).pipe(
+    const restored = yield* restoreSession({ ...evidence, own, sessionId: session, to }).pipe(
       Effect.provideService(Redactor, redactor)
     )
-    yield* Effect.forEach(restoredLines({ files, to }), (line) => Console.log(line), { discard: true, concurrency: 1 })
-    if (hasFault(files))
-      return yield* RestoreStopped.make({ reason: "The session did not come back whole. The lines above say where." })
+    yield* Effect.forEach(restoredLines({ ...restored, to }), (line) => Console.log(line), {
+      discard: true,
+      concurrency: 1
+    })
+    if (hasFault(restored))
+      return yield* RestoreStopped.make({
+        reason: "The session did not come back whole, or nobody can tell. The lines above say where."
+      })
   }, Effect.scoped)
 ).pipe(
   Command.withDescription(

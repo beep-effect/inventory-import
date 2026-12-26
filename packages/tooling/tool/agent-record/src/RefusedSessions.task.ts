@@ -221,7 +221,9 @@ export const refusalsAtHand = Effect.fn("agents.refusalsAtHand")(function* (
   const held = yield* heldRefusals(url)
   return yield* pullRefusals(url).pipe(
     Effect.catchTag("RefusalsStopped", ({ reason }) =>
-      Effect.logWarning(`${reason} The copy on this machine is used.`).pipe(Effect.as(O.map(held, (copy) => copy.list)))
+      Effect.logWarning(`${reason} This rebuild uses the copy on this machine.`).pipe(
+        Effect.as(O.map(held, (copy) => copy.list))
+      )
     )
   )
 })
