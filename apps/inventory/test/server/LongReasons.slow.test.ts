@@ -281,6 +281,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         const payload = ReviewDownloadRequest.make(
           Struct.assign(
             {
+              change: uploaded.change,
               revision: uploaded.revision,
               commandId: "00000000-0000-4000-8000-000000002007",
               rows: 1,
@@ -306,8 +307,8 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         const sql = yield* SqlClient.SqlClient
         const receipts = yield* sql`SELECT action, actorId, detail, json_extract(fact, '$.locale') AS locale,
           json_extract(fact, '$.catalogHash') AS catalogHash, json_extract(fact, '$.rows') AS rows,
-          json_extract(fact, '$.revision') AS revision, json_extract(fact, '$.csvHash') AS csvHash,
-          json_extract(fact, '$.importId') AS importId
+          json_extract(fact, '$.change') AS change, json_extract(fact, '$.revision') AS revision,
+          json_extract(fact, '$.csvHash') AS csvHash, json_extract(fact, '$.importId') AS importId
         FROM activity WHERE id = ${payload.commandId}`
         expect(receipts).toEqual([
           Struct.assign(
@@ -321,6 +322,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
             ),
             {
               rows: 1,
+              change: uploaded.change,
               revision: uploaded.revision,
               csvHash,
               importId: uploaded.id
@@ -370,6 +372,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         const params = { id: read.importId }
         const view = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus)
         const payload = DownloadRequest.make({
+          change: view.change,
           revision: view.revision,
           commandId: "00000000-0000-4000-8000-000000002004"
         })
@@ -397,15 +400,23 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         expect(confirmed).toEqual([stampFor(readerTags.spanish)])
         const receipts = yield* sql`SELECT actorId, json_extract(fact, '$.locale') AS locale,
         json_extract(fact, '$.catalogHash') AS catalogHash, json_extract(fact, '$.rows') AS rows,
-        json_extract(fact, '$.revision') AS revision, json_extract(fact, '$.csvHash') AS csvHash
+        json_extract(fact, '$.change') AS change, json_extract(fact, '$.revision') AS revision,
+        json_extract(fact, '$.csvHash') AS csvHash
         FROM activity WHERE id = ${payload.commandId}`
         const bytes = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(csv)))
         const csvHash = yield* S.encodeEffect(S.Uint8ArrayFromHex)(new Uint8Array(bytes))
         expect(receipts).toEqual([
-          Struct.assign(stampFor(English.words.tag), { actorId: memberId, rows: 1, revision: view.revision, csvHash })
+          Struct.assign(stampFor(English.words.tag), {
+            actorId: memberId,
+            rows: 1,
+            change: view.change,
+            revision: view.revision,
+            csvHash
+          })
         ])
         const spanish = yield* spanishClient
         const spanishPress = DownloadRequest.make({
+          change: view.change,
           revision: view.revision,
           commandId: "00000000-0000-4000-8000-000000002005"
         })
@@ -431,6 +442,12 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
           ),
           OutcomeReason.cases.AsWritten.make({ text: literal })
         )
+        // The two tables now differ for row 2. The file is made from the rows the Result step lists, so it is unchanged.
+        const unchanged = yield* issue
+        expect(unchanged).toBe(csv)
+        // Once the listed row itself changes, the same press would give another file, and is refused.
+        yield* sql`UPDATE importOutcomeRow SET reason = ${literal}, reasonFormat = NULL
+        WHERE importId = ${read.importId} AND rowNumber = 2`
         const changed = yield* Effect.result(issue)
         assertFailure(
           changed,

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:584236f2180ba23613bd19cf12346234ff084adf7fc39c3d0081e952cd41eaba",
+  "review_key": "similar-code:review:v1:de106aea3ca6abb8414661d2021a08349226b722b87bb179f6d50b12b66da6dc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both look a session up on the list of erased sessions. refusesFile judges a file on the capturing machine by harness and session alone, whoever sent it, since a queued file has no verified sender. namesSession judges a session a person typed and compares the sender when one is given. Merging them would let a caller drop the sender comparison by leaving a field out."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e9b9af18e7b7d850708fa9d563f270d894e7d6e665cfeefb786e51f0de79538a",
+  "review_key": "similar-code:review:v1:b7bf40b2e0a28037c29b355cc7e9352e08a8079a4224b88e60cbbceece82c51a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "servicesWith builds the layers the request handlers need from access, AI, the models and the sessions. makeApp calls it, then adds the database, identity, sign-in, observability and HTTP layers and assembles the routes. One is a part of the other, not a second copy of it."
+}

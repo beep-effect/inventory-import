@@ -103,8 +103,9 @@ layer(stores)("D1 confirm", (it) => {
       const importId = yield* startDraft
       const draft = yield* imports.find(importId, editor.organizationId)
       assertSome(
-        O.map(draft, ({ revision, fileName }) => ({ revision, fileName })),
+        O.map(draft, ({ change, revision, fileName }) => ({ change, revision, fileName })),
         {
+          change: 0,
           revision: 0,
           fileName: head.fileName
         }
@@ -113,7 +114,8 @@ layer(stores)("D1 confirm", (it) => {
       const stamp = stampFor(readerTags.english)
       const evidence = Struct.assign(stamp, {
         importId,
-        revision: 0,
+        change: O.some(0),
+        revision: O.some(0),
         fileName: head.fileName,
         rows: 0,
         csvHash: stamp.catalogHash
@@ -130,9 +132,24 @@ layer(stores)("D1 confirm", (it) => {
       })
       const stale = yield* imports.recordDownload({
         audit: line,
-        fact: ActivityFact.cases.ReviewDownload.make({ ...evidence, revision: evidence.revision + 1 })
+        fact: ActivityFact.cases.ReviewDownload.make({ ...evidence, revision: O.some(1) })
       })
       expect([wrote, retried, conflicting, stale]).toEqual([true, true, false, false])
+      // Each number the fact names is compared, on a press of its own; one it leaves out is not, and naming neither
+      // proves nothing.
+      const recordedAt = Effect.fnUntraced(function* (named: {
+        readonly change: O.Option<number>
+        readonly revision: O.Option<number>
+      }): Effect.fn.Return<boolean, StorageUnavailable, SecureRandom.SecureRandom> {
+        const press = yield* audit("Downloaded")
+        const at = ActivityFact.cases.ReviewDownload.make({ ...evidence, ...named })
+        return yield* imports.recordDownload({ audit: press, fact: at })
+      })
+      const behind = yield* recordedAt({ change: O.some(1), revision: O.some(0) })
+      const revisionOnly = yield* recordedAt({ change: O.none(), revision: O.some(0) })
+      const changeOnly = yield* recordedAt({ change: O.some(0), revision: O.none() })
+      const neither = yield* recordedAt({ change: O.none(), revision: O.none() })
+      expect([behind, revisionOnly, changeOnly, neither]).toEqual([false, true, true, false])
       const receipts = yield* sql`SELECT id, action FROM activity
         WHERE organizationId = ${line.organizationId} AND id = ${line.id}`
       expect(receipts).toEqual([{ id: line.id, action: "ReviewDownload" }])

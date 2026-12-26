@@ -50,7 +50,7 @@ import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import type { UntickedRows } from "../SavedProgress/values/UntickedRows.value.ts"
 import { $I } from "../internal/identity.ts"
 import { AtomContext } from "./AtomContext.rules.ts"
-import type { DeliverHeldCsv } from "./HeldDownload.browser.ts"
+import type { HeldDelivery } from "./HeldDownload.browser.ts"
 import { loadHeldWriter, saveHeldRows } from "./HeldDownload.browser.ts"
 import type { Wanted } from "./Moves.rules.ts"
 import { preloadPhoneDrawer } from "./PhoneDrawer.browser.ts"
@@ -265,12 +265,13 @@ export interface Region {
   readonly change: (update: (before: RegionUi) => Partial<RegionUi>) => void
   /**
    * Saves the rows that will not be imported as a CSV with a reason on each line, under the name given: the rows as
-   * they stand at the press. The writer is fetched then, so the page never carries it; a toast says when it fails.
+   * they stand at the press, or once the caller's `delivery` is ready. The writer is fetched then, so the page never
+   * carries it; a toast says when it fails.
    */
   readonly saveNotImported: (input: {
     readonly fileName: string
     readonly reader: WordsShape
-    readonly deliver?: DeliverHeldCsv | undefined
+    readonly delivery?: HeldDelivery | undefined
     readonly headings?: readonly [row: string, reason: string] | undefined
   }) => void
 }
@@ -701,25 +702,37 @@ export const makeRegion: {
         const same = A.every(R.toEntries<string, unknown>(patch), ([key, value]) => Object.is(fields[key], value))
         return same ? before : { ...now, ...patch }
       }),
-    saveNotImported: ({ fileName, reader, deliver, headings }) => {
+    saveNotImported: ({ fileName, reader, delivery, headings }) => {
       if (registry.get(downloading)) return
       registry.set(downloading, true)
-      const held = {
+      const heldNow = () => ({
         views: registry.get(views),
         columns: registry.get(input.columns),
         problemKinds: registry.get(problemKinds),
         words: registry.get(words),
         headings
-      }
+      })
+      // The rows and who delivers them are taken in one step, so a caller that records what the file holds reads it of
+      // the same moment. Without a delivery there is nothing to wait for and the rows are the press's own.
+      const ready = O.match(O.fromUndefinedOr(delivery), {
+        onNone: () => Effect.void,
+        onSome: (caller) => caller.ready
+      })
+      const taken = Effect.map(ready, () => ({ held: heldNow(), deliver: delivery?.take() }))
       // The writer brings the CSV reader with it: its own chunk, fetched at the press, as the reader is at the upload.
       pageRuntime().runFork(
-        saveHeldRows({
-          fileName,
-          held,
-          reader,
-          writer: loadHeldWriter(() => import("../Draft/HeldCsv.rules.ts")),
-          deliver
-        }).pipe(Effect.ensuring(Effect.sync(() => registry.set(downloading, false))))
+        taken.pipe(
+          Effect.flatMap(({ held, deliver }) =>
+            saveHeldRows({
+              fileName,
+              held,
+              reader,
+              writer: loadHeldWriter(() => import("../Draft/HeldCsv.rules.ts")),
+              deliver
+            })
+          ),
+          Effect.ensuring(Effect.sync(() => registry.set(downloading, false)))
+        )
       )
     }
   }

@@ -62,6 +62,7 @@ export const reviewFailures = {
     Retry: "Try again in a moment.",
     StillWriting:
       "The items of {$fileName} are still being written, so nothing was taken back. Take it back again in a moment.",
+    StillWritingDownload: "The items of {$fileName} are still being written. Download the rows again in a moment.",
     StillTakingBack: "This import is still being taken back. Reopen it once that finishes.",
     MovedTakeBack:
       "{$fileName} changed since your screen read it, so nothing was taken back. Look at it again, then take it back.",
@@ -143,6 +144,13 @@ export const reviewFailures = {
       sourceHash: "f89d47aaefc7daffde53ea610827607357c97dba6f4b6cf0ea1d8ee5fac8e5e6",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
+      reviewed: false
+    }),
+    StillWritingDownload: modelEntry({
+      text: "Los artículos de {$fileName} todavía se están escribiendo. Vuelve a descargar las filas en un momento.",
+      sourceHash: "67a40041d9d0ef4622056df9c4cc663ea780baed93a4cccd808e179ede44afb6",
+      model: "anthropic/claude-opus-5-6",
+      on: "2026-12-25",
       reviewed: false
     }),
     StillTakingBack: modelEntry({

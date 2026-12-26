@@ -581,7 +581,8 @@ describe("the review region's atoms", () => {
         const deliver = vi.fn(() =>
           Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(delivered)))
         )
-        const request = { fileName: "not-imported.csv", reader: English.words, deliver }
+        const delivery = { ready: Effect.void, take: () => deliver }
+        const request = { fileName: "not-imported.csv", reader: English.words, delivery }
         const stop = at.registry.subscribe(at.region.downloading, (pending) => {
           if (!pending) Deferred.doneUnsafe(cleared, Effect.void)
         })
@@ -605,13 +606,53 @@ describe("the review region's atoms", () => {
             if (!pending) Deferred.doneUnsafe(settledAgain, Effect.void)
           })
         )
-        at.region.saveNotImported({ ...request, deliver: () => Deferred.succeed(again, undefined).pipe(Effect.asVoid) })
+        at.region.saveNotImported({
+          ...request,
+          delivery: { ready: Effect.void, take: () => () => Deferred.succeed(again, undefined).pipe(Effect.asVoid) }
+        })
         yield* Deferred.await(again)
         yield* Deferred.await(settledAgain)
         expect(at.registry.get(at.region.downloading)).toBe(false)
       })
     )
   }
+
+  it.effect(
+    "takes the held rows once the delivery is ready, in the step it asks who delivers them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const at = onPage(startWorld)
+      const ready = yield* Deferred.make<void>()
+      const file = yield* Deferred.make<{ readonly csv: string; readonly rows: number }>()
+      const heldRows = () => A.countBy(at.registry.get(at.region.views), (view) => !RowView.guards.Ready(view))
+      const take = vi.fn(() => {
+        const heldThen = heldRows()
+        // A decision made once the rows are taken is not in the file.
+        at.regionTable.run(Action.cases.Undo.make({}), O.none())
+        return ({ csv, rows }: { readonly csv: string; readonly rows: number }) => {
+          expect(rows).toBe(heldThen)
+          return Deferred.succeed(file, { csv, rows }).pipe(Effect.asVoid)
+        }
+      })
+      const before = heldRows()
+      const left = yield* Effect.fromOption(A.findFirst(at.registry.get(at.region.views), RowView.guards.Ready)).pipe(
+        Effect.orDie
+      )
+      at.region.saveNotImported({
+        fileName: "not-imported.csv",
+        reader: English.words,
+        delivery: { ready: Deferred.await(ready), take }
+      })
+      at.regionTable.actions.leaveOut(left.row.id)
+      expect(heldRows()).toBe(before + 1)
+      expect(take).not.toHaveBeenCalled()
+      yield* Deferred.succeed(ready, undefined)
+      const { csv, rows } = yield* Deferred.await(file)
+      expect(take).toHaveBeenCalledOnce()
+      expect(rows).toBe(before + 1)
+      expect(csv).toContain(`\n${left.row.line},`)
+      expect(heldRows()).toBe(before)
+    })
+  )
 
   it("undoes the latest bulk decision from its toast and restores the rows", () => {
     const at = onPage(startWorld)

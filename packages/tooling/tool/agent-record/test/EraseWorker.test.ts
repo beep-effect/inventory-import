@@ -10,6 +10,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
 import { assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
@@ -32,6 +33,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { checksumOf } from "../src/RollingChecksum.rules.ts"
 import { packSegment } from "../src/SegmentBytes.rules.ts"
+import { listReference, refusedText } from "./support/Refused.fixture.ts"
 import { workerScript } from "./support/Worker.fixture.ts"
 
 const bytesOf = (text: string) => new TextEncoder().encode(text)
@@ -42,13 +44,22 @@ const digest = (bytes: Uint8Array<ArrayBuffer>) =>
 /** The checksum of a text as the command line takes it. */
 const checksumFlag = (text: string) => pipe(checksumOf(bytesOf(text)).toString(16), Str.padStart(4, "0"))
 const fake = () => Hex.encode(crypto.getRandomValues(new Uint8Array(32)))
+/** A stand-in for the `op` command, which keeps one item with one field in a file of the home folder. */
+const opProgram = `#!/usr/bin/env bun
+const item = Bun.file(Bun.env.HOME + "/item.json")
+const asked = Bun.argv.slice(2, 4).join(" ")
+if (asked === "item edit") await Bun.write(item, await Bun.stdin.text())
+else if (asked === "item get") await Bun.write(Bun.stdout, await item.text())
+else if (asked === "read --no-newline") await Bun.write(Bun.stdout, (await item.json()).fields[0].value)
+else process.exit(1)
+`
 
 layer(NodeServices.layer)("erase on private local R2", (it) => {
   it.effect(
     "erases a chosen sender and a split UTF-8 secret through the CLI and rebuilds the surviving session",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      S.SchemaError | PlatformError.PlatformError,
+      Config.ConfigError | S.SchemaError | PlatformError.PlatformError,
       FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner
     > {
       const script = yield* workerScript
@@ -161,11 +172,22 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       const path = yield* Path.Path
       const home = yield* fs.makeTempDirectoryScoped()
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+      const programs = yield* Config.String("PATH")
+      yield* fs.makeDirectory(`${home}/bin`)
+      yield* fs.writeFileString(`${home}/bin/op`, opProgram)
+      yield* fs.chmod(`${home}/bin/op`, 0o755)
       const cmd = (args: ReadonlyArray<string>) =>
         ChildProcess.make("bun", ["run", "beep", "agents", ...args], {
           cwd: path.resolve(import.meta.dirname, "../../../../.."),
           extendEnv: true,
-          env: { HOME: home, AGENT_RECORD_WORKER: url, AGENT_RECORD_REBUILD: rebuild, AGENT_RECORD_ERASE: erase }
+          env: {
+            HOME: home,
+            PATH: `${home}/bin:${programs}`,
+            AGENT_RECORD_WORKER: url,
+            AGENT_RECORD_REBUILD: rebuild,
+            AGENT_RECORD_ERASE: erase,
+            AGENT_RECORD_ERASE_PAUSE: "0 millis"
+          }
         })
       const db = yield* Effect.acquireRelease(
         Effect.promise(() => DuckDBInstance.create(":memory:")),
@@ -323,12 +345,19 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       const secretKey = yield* plantCase(secretCase)
       const keptKey = yield* plantCase(keptCase)
       const before = yield* keys("evidence/")
+      const emptyList = yield* refusedText({ entries: [] })
+      const item = yield* UnknownValue.FromJson.encodeEffect({ fields: [{ id: "list", value: emptyList }] })
+      yield* fs.writeFileString(`${home}/item.json`, item)
+      const setUp = yield* spawner.exitCode(cmd(["refused", "--worker", url, "--reference", listReference]))
+      strictEqual(setUp, 0)
       const ambiguous = yield* spawner.exitCode(cmd(["erase", "--session", "session", "--reason", "fixture cleanup"]))
       assertTrue(ambiguous !== 0)
       const stillThere = yield* keys("evidence/")
       deepStrictEqual(stillThere, before)
       const noWrites = yield* keys("erase/")
       deepStrictEqual(noWrites, [])
+      const stillEmpty = yield* fs.readFileString(`${home}/item.json`)
+      assertTrue(!Str.includes("sessionId")(stillEmpty))
       const chosen = cmd([
         "erase",
         "--session",
@@ -347,6 +376,11 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       strictEqual(pendingProof.length, 1)
       const summary = yield* spawner.string(chosen)
       assertTrue(Str.includes("Erase complete")(summary))
+      assertTrue(Str.includes("Their next lines are left out on each machine")(summary))
+      const listed = yield* fs.readFileString(`${home}/item.json`)
+      assertTrue(Str.includes("sessionId")(listed))
+      // The rest erases a secret, which needs no list.
+      yield* fs.remove(`${home}/.config/agent-record/refused`, { recursive: true })
       const afterEraseClaims = yield* claimRows()
       deepStrictEqual(afterEraseClaims, [])
       const removed = yield* digest(common.bytes)
@@ -467,6 +501,6 @@ layer(NodeServices.layer)("erase on private local R2", (it) => {
       assertTrue(A.contains(afterSecond, `evidence/example/two/${run}/segments/${beginning}.seg`))
       assertTrue(!A.contains(afterSecond, `evidence/example/two/${run}/segments/${ending}.seg`))
     }),
-    120_000
+    180_000
   )
 })

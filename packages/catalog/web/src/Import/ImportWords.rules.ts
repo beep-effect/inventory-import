@@ -15,15 +15,19 @@ import type { RefusalWords } from "@inventory/client/SayError.runtime"
 
 import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
 
+/** Refused because the import's items are still being written, whichever press it was. */
+const isStillWriting = reviewFailures.cases.isAnyOf(["StillWriting", "StillWritingDownload"])
+
 /**
- * Render a missing import, changed draft or unfinished take-back refusal in the reader's language.
+ * Render the refusal of a missing import, of a changed draft, or of a take-back or a download made while the import's
+ * items are still being written, in the reader's language.
  *
  * @category formatting
  */
 export const importRefusalFor =
   (reader: WordsShape) =>
   (error: unknown): O.Option<RefusalWords> => {
-    const stillWriting = DraftBusy.is(error) && reviewFailures.cases.guards.StillWriting(error.detail)
+    const stillWriting = DraftBusy.is(error) && isStillWriting(error.detail)
     if (!DraftMoved.is(error) && !ImportNotFound.is(error) && !stillWriting) return O.none()
     return O.some({
       title: reader.say(ReviewScreen.cases.ImportRefused.make({}), reviewScreen),

@@ -82,8 +82,13 @@ const askedOnce = (registry: AtomRegistry.AtomRegistry): void => {
 export const provideWhoIsSignedInAsked = (from: Atom.Atom<boolean>): readonly [Atom.Atom<unknown>, unknown] =>
   Atom.initialValue(whoIsSignedInAskedSource, from)
 
-/** Check at execution time. An already known session lets a write start in the same turn. */
-const waitUntil = <A>({
+/**
+ * Done once the atom's value is ready. It is checked when the Effect runs, so a value that is ready already lets a
+ * write start in the same turn.
+ *
+ * @category programs
+ */
+export const waitUntil = <A>({
   registry,
   atom,
   ready

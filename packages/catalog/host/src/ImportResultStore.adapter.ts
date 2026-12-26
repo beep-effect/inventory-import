@@ -174,7 +174,8 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client
         const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
         const newest = yield* findNewest(at)
         if (O.isNone(newest)) return NotConfirmedResult.make({})
-        const { created, id, ...stamp } = newest.value
+        const { created, id, importedBy, importedAt } = newest.value
+        const stamp = { confirm: id, importedBy, importedAt }
         if (O.isNone(created)) return WritingResult.make(stamp)
         const outcomes = yield* rowsOf(at)
         const fixed = yield* findFixed(InForce.make(Struct.assign(at, { batch: id })))
