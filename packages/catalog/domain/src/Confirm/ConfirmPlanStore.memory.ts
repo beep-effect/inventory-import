@@ -119,7 +119,7 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
         return [saved, HashMap.set(stored, organizationId, staged)]
       })
     })
-    // This store holds no count of the items written, so the import of every plan the sweep has not kept is answered.
+    // This store holds no count of the items written, so the import of every plan it holds is answered, kept or not.
     const unwritten: ConfirmPlanStoreShape["unwritten"] = ({ organizationId, except }) =>
       plans.pipe(
         Ref.get,
@@ -128,8 +128,8 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
             HashMap.get(organizationId),
             O.toArray,
             A.flatMap((organization) => pipe(organization, HashMap.values, A.fromIterable)),
-            A.filter(({ kept, key }) => !kept && key.importId !== except),
             A.map(({ key }) => key.importId),
+            A.filter((importId) => importId !== except),
             A.dedupe
           )
         )

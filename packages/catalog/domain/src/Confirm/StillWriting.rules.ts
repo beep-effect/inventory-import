@@ -47,7 +47,7 @@ const plansOneOf = Effect.fnUntraced(function* (input: {
  * press. What ends the answer is the import's own state: its items are written, or its confirm is taken back.
  * An import whose confirm was refused never says it is writing, and one `readState` answers none of (the model holds no
  * record of it, or the person cannot read it) is not waited for. A confirm that was cut off is still written by the
- * model, which ends it the same way; from about a day after its staging only its items without a row count.
+ * model, which ends it the same way.
  *
  * decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
  * decision: 2026-12-26-a-confirm-waits-for-new-items-still-being-written-too

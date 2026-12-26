@@ -6,6 +6,7 @@
 
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -17,6 +18,7 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -61,6 +63,7 @@ import { DraftStoreD1 } from "@inventory/catalog-host/DraftStoreD1"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import confirmsUnwritten from "../../migrations/20261226081102_confirms_unwritten/migration.sql?raw"
 import { TestDatabase } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 
@@ -616,6 +619,42 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       ).toEqual([
         { id: recorded.id, actorId: dana, actorName: "Dana at the press", detail },
         { id: nameless.id, actorId: marcus, actorName: "A former member", detail: nameless.detail }
+      ])
+    })
+  )
+  it.effect(
+    "the migration closes a draft closed before the model kept its standing, and leaves one the model has moved",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | Cause.NoSuchElementError,
+      SqlClient.SqlClient
+    > {
+      const sql = yield* SqlClient.SqlClient
+      const drafts = [
+        { id: "migrated-1-open", status: "Open", draftChange: 0 },
+        { id: "migrated-2-imported", status: "Imported", draftChange: 0 },
+        { id: "migrated-3-taken-back", status: "TakenBack", draftChange: 0 },
+        // The model reopened it, and D1's status has not followed.
+        { id: "migrated-4-moved", status: "TakenBack", draftChange: 3 }
+      ]
+      for (const draft of drafts) {
+        yield* sql`INSERT INTO importDraft
+          (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt, draftChange)
+          VALUES (${org}, ${draft.id}, ${dana}, 'Dana Whitfield', ${fileName}, '{}', 0, ${draft.status}, ${at},
+            ${draft.draftChange})`
+      }
+      // The database already holds the migration's index: only the statement that writes rows is run again.
+      const update = yield* Effect.fromOption(
+        A.findFirst(Str.split(confirmsUnwritten, "--> statement-breakpoint"), Str.includes("UPDATE"))
+      )
+      yield* sql.unsafe(update)
+      const standing = yield* sql`SELECT draftStanding FROM importDraft
+        WHERE organizationId = ${org} AND id LIKE 'migrated-%' ORDER BY id`
+      expect(standing).toEqual([
+        { draftStanding: "Open" },
+        { draftStanding: "Imported" },
+        { draftStanding: "TakenBack" },
+        { draftStanding: "Open" }
       ])
     })
   )
