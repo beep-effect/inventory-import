@@ -27,6 +27,7 @@ import { JsonValue } from "@beep/schema/Wire"
 
 import { deviceGrantType } from "@inventory/access-host/DeviceGrant"
 import { itemsReadScope, mcpResourceOf } from "@inventory/access-host/McpIssuer"
+import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
@@ -189,6 +190,11 @@ const listItemsCall = ({
     jsonBody: call(id)
   })
 
+// The caller reads an id it was given and never makes one. The saved reply holds the ids the item table drew; the
+// candidate names the same item by an id made from its organization and SKU, so only the ids are laid over it.
+const listed = (tenant: keyof typeof rows) =>
+  A.map(rows[tenant], (row) => ({ ...row, id: itemIdOf(`org_${tenant}/${row.sku}`) }))
+
 const checkList = ({
   body,
   fixture,
@@ -198,7 +204,7 @@ const checkList = ({
   readonly fixture: "empty" | keyof typeof rows
   readonly label: string
 }) => {
-  const expected = fixture === "empty" ? [] : rows[fixture]
+  const expected = fixture === "empty" ? [] : listed(fixture)
   const items = McpListResult.decode(body).pipe(
     O.flatMap((reply) => A.head(reply.result.content)),
     O.flatMap((block) => JsonArray.decodeOption(block.text))
@@ -328,14 +334,14 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
           }
         }
         for (const tenant of ["prairie", "northline"] as const) {
-          const [{ sku, name, category, unitCost, createdAt }] = rows[tenant]
+          const [{ sku, name, unitCost, createdAt }] = rows[tenant]
           yield* itemRowStored({
             organizationId: `org_${tenant}`,
             importId: `imp_${tenant}`,
             member: tenant === "prairie" ? "mem_dana" : "mem_dana_northline",
             sku,
             name,
-            category,
+            category: "Supplies",
             unitCost,
             version: "v1",
             sourcePart: 0,
