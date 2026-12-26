@@ -238,7 +238,7 @@ describe("the Items page after a confirm made in this tab", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* itemsOnScreen()
       yield* t.told(6)
-      putConfirmed({ registry: t.registry, view: viewAt({ id: importNo(81), revision: 11, status: "Imported" }) })
+      putConfirmed({ registry: t.registry, view: viewAt({ id: importNo(81), change: 11, status: "Imported" }) })
       yield* settle
       expect(t.reads()).toBe(2)
       yield* t.told(7)
@@ -250,7 +250,7 @@ describe("the Items page after a confirm made in this tab", () => {
     "is asked once more at the first count it is told, which may hold that import already",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const t = yield* itemsOnScreen()
-      putConfirmed({ registry: t.registry, view: viewAt({ id: importNo(82), revision: 11, status: "Imported" }) })
+      putConfirmed({ registry: t.registry, view: viewAt({ id: importNo(82), change: 11, status: "Imported" }) })
       yield* settle
       expect(t.reads()).toBe(2)
       yield* t.told(1)

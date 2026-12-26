@@ -267,7 +267,6 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
           Struct.assign(
             {
               change: uploaded.change,
-              revision: uploaded.revision,
               commandId: "00000000-0000-4000-8000-000000002007",
               rows: 1,
               csvHash
@@ -285,7 +284,6 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
           conflict,
           DraftMoved.make({
             change: uploaded.change,
-            revision: uploaded.revision,
             detail: ReviewFailure.cases.MovedReviewDownload.make({})
           })
         )
@@ -308,14 +306,14 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
             {
               rows: 1,
               change: uploaded.change,
-              revision: uploaded.revision,
+              revision: null,
               csvHash,
               importId: uploaded.id
             }
           )
         ])
         const open = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus)
-        expect(open.revision).toBe(uploaded.revision)
+        expect(open.change).toBe(uploaded.change)
         expect(open.status).toBe("Open")
       })
     )
@@ -358,7 +356,6 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
         const view = yield* client.imports.get({ params, query: { row: [] } }).pipe(marcus)
         const payload = DownloadRequest.make({
           change: view.change,
-          revision: view.revision,
           commandId: "00000000-0000-4000-8000-000000002004"
         })
         const issue = client.imports.download({ params, payload }).pipe(marcus)
@@ -369,12 +366,12 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
             const attributes = R.fromEntries(span.attributes)
             return [
               attributes["import.id"],
-              attributes["import.revision"],
+              attributes["import.change"],
               attributes["import.rows"],
               attributes["app.outcome"]
             ]
           }),
-          [read.importId, view.revision, 1, "Ok"]
+          [read.importId, view.change, 1, "Ok"]
         )
         const retried = yield* issue
         expect(retried).toBe(csv)
@@ -393,14 +390,13 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
             actorId: memberId,
             rows: 1,
             change: view.change,
-            revision: view.revision,
+            revision: null,
             csvHash
           })
         ])
         const spanish = yield* spanishClient
         const spanishPress = DownloadRequest.make({
           change: view.change,
-          revision: view.revision,
           commandId: "00000000-0000-4000-8000-000000002005"
         })
         const spanishCsv = yield* spanish.imports.download({ params, payload: spanishPress }).pipe(marcus)
@@ -430,7 +426,6 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
           changed,
           DraftMoved.make({
             change: view.change,
-            revision: view.revision,
             detail: ReviewFailure.cases.MovedDownload.make({})
           })
         )
@@ -440,12 +435,12 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer)))(
             const attributes = R.fromEntries(span.attributes)
             return [
               attributes["import.id"],
-              attributes["import.revision"],
+              attributes["import.change"],
               attributes["app.outcome"],
               attributes["error.type"]
             ]
           }),
-          [read.importId, view.revision, "Refused", "DraftMoved"]
+          [read.importId, view.change, "Refused", "DraftMoved"]
         )
         const corrupt = "{unreadable recorded value"
         yield* sql`UPDATE importOutcomeRow SET reason = ${corrupt}, reasonFormat = 'Case'

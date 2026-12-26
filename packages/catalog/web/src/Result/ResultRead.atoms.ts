@@ -149,7 +149,7 @@ const modelAnswerOf = perKey((id: ImportId) =>
 
 /** One import as the page read it last, kept for the page: what tells a change it has not seen. */
 const lastReadOf = perKey((_id: ImportId) =>
-  Atom.make(O.none<Pick<ImportView, "change" | "revision" | "status">>()).pipe(Atom.keepAlive)
+  Atom.make(O.none<Pick<ImportView, "change" | "status">>()).pipe(Atom.keepAlive)
 )
 
 /**

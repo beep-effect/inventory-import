@@ -56,7 +56,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, RenderFailed | RenderBodyFailed, Scope.Scope> {
     const registry = yield* registryOnTestClock({ ...registryStart, endpoints: {} })
     const view = viewAt({
-      revision: 1,
+      change: 1,
       mapping: [
         ColumnMatch.cases.Heading.make({
           field: "sku",

@@ -183,7 +183,7 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
         expect(details.status).toBe(200)
         const detailedBody = yield* details.json
         expect(detailedBody).toMatchObject({
-          revision: staged.revision,
+          change: staged.change,
           rowDetails: [
             { id: "row-3", reasons: [], proposals: [] },
             {

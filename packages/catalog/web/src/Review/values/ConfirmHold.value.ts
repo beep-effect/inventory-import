@@ -16,7 +16,7 @@ import { MemberRef } from "../../Draft/values/MemberRef.value.ts"
 import { $I } from "../../internal/identity.ts"
 
 /** Before the first press: earlier than any picture a screen reads. */
-const nowhere = ImportPlace.make({ change: 0, revision: 0 })
+const nowhere = ImportPlace.make({ change: 0 })
 
 /**
  * Where one import's confirm stands in this tab

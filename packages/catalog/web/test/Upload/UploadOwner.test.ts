@@ -421,7 +421,7 @@ describe("an upload", () => {
       t.registry.set(startUpload, { sheet: O.none(), onEnd: () => {}, file: new File(["b"], "more.csv") })
       yield* settle
       expect(browser.said).toEqual(["items.csv is still being prepared for the organization you chose it in"])
-      yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ revision: 1, fileName: "items.csv", mapping: [] })))
+      yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ change: 1, fileName: "items.csv", mapping: [] })))
       yield* settle
       expect(A.last(browser.said)).toEqual(
         A.last(["items.csv was uploaded for the organization you were in when you chose it. It is listed there."])
@@ -527,7 +527,7 @@ describe("an upload, when the person presses another organization", () => {
       yield* settle
       const switching = yield* Effect.forkChild(settledBeforeOwnSwitch(t.registry))
       yield* settle
-      yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ revision: 1, fileName: "items.csv", mapping: [] })))
+      yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ change: 1, fileName: "items.csv", mapping: [] })))
       yield* settle
       expect([ended(switching), browser.said]).toEqual([
         true,
@@ -721,7 +721,7 @@ describe("Cancel upload", () => {
       yield* settle
       expect(UploadState.State.guards.Preparing(t.state())).toBe(true)
       expect(t.discarded).toEqual([])
-      yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ revision: 1 })))
+      yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ change: 1 })))
       yield* settle
       expect(A.map(t.ended, UploadEnd.guards.Arrived)).toEqual([true])
     })
@@ -770,7 +770,7 @@ it.effect(
     t.says(ReadMessage.Chunk({ seq: 0, rows: firstWire }))
     t.says(ReadMessage.Done())
     yield* settle
-    yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ revision: 1 })))
+    yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ change: 1 })))
     yield* settle
     const staged = AsyncResult.value(t.registry.get(importTableOf(uploadId)))
     expect(O.map(staged, (table) => table.rows)).toEqual(O.some([first, last]))
@@ -796,7 +796,7 @@ it.effect(
     t.chunk(0)
     t.says(ReadMessage.Done())
     yield* settle
-    yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ revision: 1 })))
+    yield* Deferred.succeed(t.finished, Result.succeed(viewAt({ change: 1 })))
     yield* settle
     const held = t.registry.get(openWorkbookOf(uploadId))
     assertTrue(O.isSome(held), "Expected the uploaded workbook")

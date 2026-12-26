@@ -259,9 +259,8 @@ const attributedActivity = (action: string) => ({
   operator: "Trial operator"
 })
 
-const operatorImportView =
-  (input: { readonly revision: number; readonly seen: number; readonly shown: string }) => () =>
-    Response.json({ revision: input.revision, press: { seen: input.seen, shown: input.shown } })
+const operatorImportView = (input: { readonly change: number; readonly seen: number; readonly shown: string }) => () =>
+  Response.json({ change: input.change, press: { seen: input.seen, shown: input.shown } })
 
 const unattributedActivity = () =>
   Response.json([
@@ -275,7 +274,7 @@ const unattributedActivity = () =>
 
 const bannedSignIn = () =>
   Response.json({ code: "BANNED_USER", message: "You have been banned from this application." }, { status: 403 })
-const takenBack = operatorImportView({ revision: 2, seen: 2, shown: "digest-3" })
+const takenBack = operatorImportView({ change: 2, seen: 2, shown: "digest-3" })
 
 const operators = [
   session("admin"),
@@ -329,11 +328,11 @@ const operators = [
   membershipForbidden,
   () => Response.json({ _tag: "Success", success: { id: "imp_audit" } }),
   () => Response.json({ _tag: "Success", success: { seq: 0, rows: 1 } }),
-  () => Response.json({ _tag: "Success", success: { revision: 0, press: { seen: 0, shown: "digest-1" } } }),
-  operatorImportView({ revision: 1, seen: 1, shown: "digest-2" }),
+  () => Response.json({ _tag: "Success", success: { change: 0, press: { seen: 0, shown: "digest-1" } } }),
+  operatorImportView({ change: 1, seen: 1, shown: "digest-2" }),
   () => Response.json([attributedActivity("UploadedAFile"), attributedActivity("ImportedItems")]),
   takenBack,
-  operatorImportView({ revision: 3, seen: 3, shown: "digest-4" }),
+  operatorImportView({ change: 3, seen: 3, shown: "digest-4" }),
   () => new Response(null, { status: 204 }),
   () =>
     Response.json([
@@ -532,7 +531,7 @@ it.effect(
       answers: [
         ...A.take(operators, takeBack),
         () => new Response(null, { status: 409 }),
-        operatorImportView({ revision: 1, seen: 7, shown: "digest-refreshed" }),
+        operatorImportView({ change: 1, seen: 7, shown: "digest-refreshed" }),
         ...A.drop(operators, takeBack)
       ]
     })

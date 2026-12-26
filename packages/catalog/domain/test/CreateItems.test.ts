@@ -809,4 +809,31 @@ layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("a confirm land
       ])
     })
   )
+
+  it.effect(
+    "lands one of two different presses judged on the same open import, and leaves the other out",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<ReturnType<typeof stage>>,
+      Exclude<Effect.Services<ReturnType<typeof stage>>, KernelCurrentActor> | CatalogMemoryRef
+    > {
+      const staged = yield* stage(confirmTable).pipe(as(marcus))
+      const memory = yield* CatalogMemoryRef
+      const plan = confirmPlan({ draft: staged.id, review: unstocked, authors: {} })
+      const presses = [
+        ConfirmId.make("00000000-0000-4000-8000-000000000095"),
+        ConfirmId.make("00000000-0000-4000-8000-000000000096")
+      ] as const
+      yield* Effect.forEach(
+        presses,
+        (press) => confirmLanded({ memory, actor: marcus, importId: staged.id, press, plan }),
+        { concurrency: 2 }
+      )
+      const { confirms, drafts } = yield* Ref.get(memory)
+      const landed = A.filter(confirms, (one) => one.importId === staged.id)
+      expect(A.map(landed, (one) => one.id)).toEqual([presses[0]])
+      const held = A.filter(drafts, (one) => one.draft.id === staged.id)
+      expect(A.map(held, (one) => [one.draft.status, one.draft.change])).toEqual([["Imported", staged.change + 1]])
+    })
+  )
 })

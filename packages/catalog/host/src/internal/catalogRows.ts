@@ -470,6 +470,7 @@ class ImportDraftStorageRow extends S.Opaque<ImportDraftStorageRow, { readonly b
     takenBackJson: Draft.fields.takenBack,
     importedBy: S.OptionFromNullOr(S.String).annotateKey({ description: "Name recorded at import" }),
     importedAt: S.OptionFromNullOr(D1Instant).annotateKey({ description: "When the draft was imported" }),
+    revision: S.Int.annotateKey({ description: "Count of the draft's changes before the model kept its own" }),
     draftUploadJson: DraftStart.fields.activity.pipe(S.fromJsonString, S.OptionFromNullOr).annotateKey({
       description: "Activity recorded when the projection staged the upload"
     }),

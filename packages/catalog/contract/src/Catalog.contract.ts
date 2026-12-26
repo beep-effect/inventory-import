@@ -245,7 +245,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       .annotate(OpenApi.Summary, "Record a browser-generated Review CSV")
       .annotate(
         OpenApi.Description,
-        "Records the browser's digest, display language, catalog edition and row count for a preview of the open draft. The file stays in the browser. A matching retry at the same change and revision of the draft writes one receipt."
+        "Records the browser's digest, display language, catalog edition and row count for a preview of the open draft. The file stays in the browser. A matching retry at the same change of the draft writes one receipt."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("table", "/:id/table", {

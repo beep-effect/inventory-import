@@ -77,7 +77,7 @@ const answersFor = Effect.fn("answersFor")((input: { readonly client: TestClient
   const params = { id: input.id }
   // The screen has no view of it to press from: the presses name what a screen left open from before would.
   const seen = { press: O.none() }
-  const shown = { commandId: SecureRandom.uuidV4Unsafe(), change: 0, revision: 1 }
+  const shown = { commandId: SecureRandom.uuidV4Unsafe(), change: 0 }
   const stamp = stampFor(English.words.tag)
   return Effect.all(
     {

@@ -131,7 +131,7 @@ const downloadFields = {
     description: "The import's last change the file was made at; left out of a line stored before downloads named it"
   }),
   revision: S.OptionFromOptionalKey(S.Natural).annotateKey({
-    description: "The import's revision the file was made at"
+    description: "The import's revision the file was made at: only in a line stored before imports stopped having one"
   }),
   locale: LocaleTag,
   catalogHash: SourceHash,

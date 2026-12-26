@@ -51,11 +51,11 @@ const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<
   const { remove, time } = options
   const first = viewAt({
     id: importNo(21),
-    revision: 1,
+    change: 1,
     fileName: "a.csv",
     press: O.some(PressPicture.make({ seen: 4, shown: "" }))
   })
-  const second = viewAt({ id: importNo(22), revision: 1, fileName: "b.csv" })
+  const second = viewAt({ id: importNo(22), change: 1, fileName: "b.csv" })
   // An import removed, or found already gone, is no longer in the list the server answers (`gone`).
   const asked = { open: 0, table: 0, gone: MutableHashSet.empty<ImportId>() }
   return registryOnTime({
@@ -187,8 +187,7 @@ describe("removing an open import", () => {
       assertSome(t.listed(), ["b.csv"])
       const moved = DraftMoved.make({
         detail: ReviewFailure.cases.MovedRemove.make({ fileName: t.first.fileName }),
-        change: 5,
-        revision: 2
+        change: 5
       })
       yield* Deferred.fail(answer, moved)
       yield* settle
