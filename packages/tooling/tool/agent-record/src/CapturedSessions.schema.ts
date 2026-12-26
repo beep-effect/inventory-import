@@ -13,7 +13,7 @@ import * as A from "effect/Array"
 import type * as DateTime from "effect/DateTime"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
-import type * as O from "effect/Option"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -96,6 +96,9 @@ export class CapturedSessions extends S.Opaque<CapturedSessions, { readonly bran
     })
   )
 ) {
+  /** What is noted before the first run. */
+  static readonly nothing: CapturedSessions = CapturedSessions.make({ dailyAt: O.none(), sessions: [] })
+
   /** The file's text. */
   static readonly FromJson = S.fromJsonString(CapturedSessions).pipe(
     $I.annotate("CapturedSessionsFromJson", { description: "The text of the file of captured sessions" }),

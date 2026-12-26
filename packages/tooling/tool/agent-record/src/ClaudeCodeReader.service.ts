@@ -1,16 +1,15 @@
 /**
- * The reader of Claude Code's own store, `~/.claude/projects`. Claude Code keeps a folder for each working directory a
- * session started in, named by that directory with every character but a letter or a digit written as a hyphen; in it,
- * each session's transcript `<session>.jsonl` and a folder `<session>/` of its sub-agents, workflow children, workflow
- * state and tool results. A session belongs to an enrolled repository when the working directory its own lines record
- * is a clone of it or a folder under one; a session whose lines record none is left out and counted.
+ * The reader of Claude Code's store, which gives a capture what the run's plan names. Claude Code keeps a folder for each
+ * working directory a session started in; in it, each session's transcript `<session>.jsonl` and a folder `<session>/` of
+ * its sub-agents, workflow children, workflow state and tool results.
  *
  * **Details**
  *
- * Each project folder is two sources: its `.jsonl` files, appended to and captured by byte offset, and its other
- * files, rewritten whole. The one thing not to break: no session is read past its first lines unless the working
- * directory they record is under an enrolled clone, and nothing of a session in which a private model ran is given out.
+ * Each project folder is two sources: its `.jsonl` files, appended to and captured by byte offset, and its other files,
+ * rewritten whole. The one thing not to break: nothing is given out that was not there when the thread was judged to be
+ * the person's own, and nothing of a session in which a private model ran. What was added since waits for the next run.
  *
+ * @see {@link CapturePlan} for what decides which files these are
  * @packageDocumentation
  */
 
@@ -18,164 +17,125 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
-import * as S from "effect/Schema"
+import * as R from "effect/Record"
+import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
 
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
-import type { RepositoryName } from "@beep/agent-record-model/Common"
-import type { Enrollment } from "@beep/agent-record-model/Evidence"
 import { AppendOnly, ByteRange, CaptureMethod, Rewritten, Source, WholeFile } from "@beep/agent-record-model/Evidence"
 import type { ReadRequest, SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles, SourceReader } from "@beep/agent-record-model/SourceReader"
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { bytesCaptured, readLines } from "./CaptureFile.task.ts"
-import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
+import type { StandingFile } from "./CapturePlan.rules.ts"
+import { isTranscript } from "./CapturePlan.rules.ts"
+import type { CapturePlan } from "./CapturePlan.task.ts"
+import type { FileReadings } from "./FileReadings.task.ts"
+import { lastNewline } from "./LineEnds.rules.ts"
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { namesPrivateModel, settledLength } from "./PrivateModels.rules.ts"
 import { nextModelIsPrivate } from "./PrivateModels.task.ts"
 import { Standing, makePrivateSessions } from "./PrivateSessions.task.ts"
 
-/** How far into a transcript the reader looks for the working directory before it counts the session unjudged. */
-const headWindow = 1024 * 1024
-
-/**
- * The name Claude Code gives the folder of a working directory: every character but a letter or a digit written as a
- * hyphen.
- *
- * @category converting
- */
-export const projectFolder = (directory: string): string => Str.replace(/[^A-Za-z0-9]/g, "-")(directory)
-
-/** A line that records the working directory; every other key is read past. */
-const CwdLine = S.fromJsonString(S.Struct({ cwd: S.NonEmptyString })).pipe(
-  withStatics((schema) => ({
-    decodeUnknownOption: S.decodeUnknownOption(schema)
-  }))
-)
-
-/**
- * The working directory a transcript's first lines record, if one does within the window read.
- *
- * @category getters
- */
-export const recordedCwd = (text: string): O.Option<string> =>
-  A.findFirst(Str.split(text, "\n"), (line) => O.map(CwdLine.decodeUnknownOption(line), (decoded) => decoded.cwd))
-
-/**
- * Whether a working directory is a clone or a folder under one.
- *
- * @category predicates
- */
-export const isUnder =
-  (clones: ReadonlyArray<string>) =>
-  (directory: string): boolean =>
-    A.some(clones, (clone) => directory === clone || Str.startsWith(`${clone}/`)(directory))
-
-/** Whether a project folder may hold sessions of a clone: its name, or its name and a hyphen, begins the folder's. */
-const mayHold =
-  (clones: ReadonlyArray<string>) =>
-  (folder: string): boolean =>
-    A.some(clones, (clone) => folder === projectFolder(clone) || Str.startsWith(`${projectFolder(clone)}-`)(folder))
-
-const isTranscript = Str.endsWith(".jsonl")
-
 /** Whether a file holds what a model was asked and answered. A workflow's journal ends the same way and names no model. */
 const isConversation = (file: string): boolean => /^[^/]+\.jsonl$|\/agent-[^/]+\.jsonl$/.test(file)
 
+/** The bytes up to a length, cut after their last whole line, or nothing where no line ends in them. */
+const wholeLinesWithin =
+  (length: number) =>
+  (chunk: Chunk): O.Option<Chunk> => {
+    if (chunk.bytes.length <= length) return O.some(chunk)
+    const from = bytesCaptured(O.some(chunk.cursor)) - chunk.bytes.length
+    return lastNewline(chunk.bytes.subarray(0, Num.max(0, length))).pipe(
+      O.map((at) =>
+        Chunk.make({
+          cursor: ByteRange.make({ from, to: from + at + 1 }),
+          bytes: chunk.bytes.subarray(0, at + 1),
+          isLast: true
+        })
+      )
+    )
+  }
+
 /**
- * The reader of Claude Code's store for the repositories the machine enrolled, made for one enrollment.
+ * The reader of Claude Code's store for one run, and which sessions it could not give whole
+ *
+ * @category models
+ */
+export interface ClaudeCodeReader {
+  readonly reader: SourceReaderShape
+  /** The planned sessions that were held back or could not be read, for the next run to look at again. */
+  readonly heldBack: Effect.Effect<HashSet.HashSet<string>>
+}
+
+/**
+ * The reader of Claude Code's store for one run's plan.
  *
  * @category constructors
  */
 export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* (options: {
-  /** Claude Code's projects folder, `~/.claude/projects`. */
-  readonly projects: string
-  /** The machine's enrollment, with each repository's clones. */
-  readonly enrollment: LocalEnrollment
+  readonly plan: Pick<CapturePlan, "places" | "sources">
   /** The private models, whose sessions it gives nothing of. */
   readonly models: PrivateModelList
-}): Effect.fn.Return<SourceReaderShape, never, FileSystem.FileSystem | Path.Path> {
+  /** What earlier runs read. Without it every transcript asked for is read. */
+  readonly readings?: FileReadings
+}): Effect.fn.Return<ClaudeCodeReader, never, FileSystem.FileSystem | Path.Path> {
+  const { plan, ...reading } = options
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const sessionsJudged = yield* makePrivateSessions(options)
+  const sessionsJudged = yield* makePrivateSessions({ ...reading, projects: plan.places })
+  const held = yield* Ref.make(HashSet.empty<string>())
+  const holdBack = (session: string) => Ref.update(held, HashSet.add(session))
+  const planned = HashMap.fromIterable(
+    A.flatMap(plan.sources, ({ root, files }) => A.map(files, (one) => [path.join(root, one.file), one] as const))
+  )
 
-  const clonesOf = (repository: RepositoryName): ReadonlyArray<string> =>
-    pipe(
-      A.findFirst(options.enrollment.repositories, (enrolled) => enrolled.repository === repository),
-      O.match({ onNone: () => A.empty<string>(), onSome: (enrolled) => enrolled.clones })
-    )
-
-  const exists = (file: string) => fs.exists(file).pipe(Effect.orElseSucceed(() => false))
-
-  const sources: SourceReaderShape["sources"] = Effect.fn("ClaudeCodeReader.sources")(function* (
-    enrollment: Enrollment
-  ): Effect.fn.Return<ReadonlyArray<Source>, SourceUnreadable> {
-    const folders = (yield* exists(options.projects))
-      ? yield* fs.readDirectory(options.projects).pipe(Effect.mapError(SourceUnreadable.fromError(options.projects)))
-      : A.empty<string>()
-    return A.flatMap(enrollment.repositories, (repository) => {
-      const clones = clonesOf(repository)
-      const held = A.filter(A.sort(folders, Str.Order), mayHold(clones))
-      const roots = A.isReadonlyArrayNonEmpty(held)
-        ? A.map(held, (folder) => path.join(options.projects, folder))
-        : A.map(A.take(clones, 1), (clone) => path.join(options.projects, projectFolder(clone)))
-      return A.flatMap(roots, (root) => [
+  const sources: SourceReaderShape["sources"] = () =>
+    Effect.succeed(
+      A.flatMap(plan.sources, ({ root, repository }) => [
         Source.make({ harness: "ClaudeCode", repository, root, capture: AppendOnly.make({}) }),
         Source.make({ harness: "ClaudeCode", repository, root, capture: Rewritten.make({}) })
       ])
-    })
-  })
-
-  /** The working directory that a transcript's first lines record. */
-  const cwdOf = Effect.fn("ClaudeCodeReader.cwdOf")(function* (
-    file: string
-  ): Effect.fn.Return<O.Option<string>, SourceUnreadable> {
-    const head = yield* fs.open(file).pipe(
-      Effect.flatMap((handle) => handle.readAlloc(headWindow, { position: BigInt(0) })),
-      Effect.scoped,
-      Effect.mapError(SourceUnreadable.fromError(file))
     )
-    return O.flatMap(head, (bytes) => recordedCwd(new TextDecoder().decode(bytes)))
-  })
 
   const files: SourceReaderShape["files"] = Effect.fn("ClaudeCodeReader.files")(function* (
     source: Source
   ): Effect.fn.Return<SourceFiles, SourceUnreadable> {
-    const clones = clonesOf(source.repository)
-    const entries = yield* fs.readDirectory(source.root).pipe(Effect.mapError(SourceUnreadable.fromError(source.root)))
-    const transcripts = A.sort(A.filter(entries, isTranscript), Str.Order)
-    const opened = yield* Effect.forEach(
-      transcripts,
-      (transcript) =>
-        cwdOf(path.join(source.root, transcript)).pipe(
-          Effect.map((cwd) => ({ transcript, cwd })),
+    const own = pipe(
+      A.filter(plan.sources, ({ root, repository }) => root === source.root && repository === source.repository),
+      A.flatMap((one) => one.files)
+    )
+    // The entry of the project folder that a file is of: a transcript, or the folder of a session's other files.
+    const entries = A.groupBy(own, ({ file }) => Str.replace(/(?:\.jsonl)?(?:\/.*)?$/, "")(file))
+    const looked = yield* Effect.forEach(
+      R.toEntries(entries),
+      ([entry, [{ session }]]) =>
+        sessionsJudged.judge({ root: source.root, transcript: `${entry}.jsonl` }).pipe(
+          Effect.tapError(() => holdBack(session)),
+          Effect.tap(({ standing }) => (standing === Standing.Enum.Ordinary ? Effect.void : holdBack(session))),
           Effect.result
         ),
       { concurrency: 1 }
     )
-    const judged = A.getSuccesses(opened)
-    const ours = A.filter(judged, ({ cwd }) => O.exists(cwd, isUnder(clones)))
-    const unjudged = A.filter(judged, ({ cwd }) => O.isNone(cwd)).length
-    const looked = yield* Effect.forEach(
-      ours,
-      ({ transcript }) => Effect.result(sessionsJudged.judge({ root: source.root, transcript })),
-      { concurrency: 1 }
-    )
     // Nobody can say whose a session is while a transcript of it cannot be read, so all of it waits.
     const sessions = A.getSuccesses(looked)
-    // A session goes with everything in its folder. One that waits has none here, and the next run looks at it again.
-    const all = A.flatMap(sessions, ({ held }) => held)
+    const all = HashSet.fromIterable(A.flatMap(sessions, (one) => one.held))
     const transcriptsOnly = CaptureMethod.guards.AppendOnly(source.capture)
-    const kept = A.filter(all, (file) => (transcriptsOnly ? isTranscript(file) : !isTranscript(file)))
+    const kept = pipe(
+      A.map(own, ({ file }) => file),
+      A.filter((file) => HashSet.has(all, file) && isTranscript(file) === transcriptsOnly)
+    )
     // What is left out is counted once, by the source of the transcripts.
     if (!transcriptsOnly) return SourceFiles.make({ files: kept, unjudged: 0 })
     return SourceFiles.make({
       files: kept,
-      unread: [...A.getFailures(opened), ...A.getFailures(looked)],
-      unjudged,
+      unread: A.getFailures(looked),
+      unjudged: 0,
       withheld: A.countBy(sessions, ({ standing }) => standing === Standing.Enum.Private),
       sourceGone: A.countBy(sessions, ({ standing }) => standing === Standing.Enum.SourceGone),
       waiting: A.countBy(sessions, ({ standing }) => standing === Standing.Enum.ModelUnknown)
@@ -226,31 +186,55 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
     })
   }
 
-  /** The whole lines of a transcript past an offset, or none when no new line has ended that can be kept. */
+  /** The whole lines that a transcript held when it was planned, past an offset, or none when none can be kept. */
+  const readTranscript = Effect.fn("ClaudeCodeReader.readTranscript")(function* (given: {
+    readonly request: ReadRequest
+    readonly size: number
+  }): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
+    const { request, size } = given
+    const file = path.join(request.source.root, request.file)
+    const from = bytesCaptured(request.after)
+    const chunk = yield* readLines({ file, from }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
+    // The session can have gone on since its files were judged.
+    const ordinary = chunk.pipe(
+      O.flatMap(wholeLinesWithin(size - from)),
+      O.filter(({ bytes }) => !namesPrivateModel({ lines: new TextDecoder().decode(bytes), models: options.models }))
+    )
+    if (!isConversation(request.file)) return yield* stillOrdinary({ request, chunk: ordinary })
+    const settled = yield* ordinary.pipe(
+      O.map((whole) => settledIn({ file, from, whole })),
+      Effect.transposeOption,
+      Effect.map(O.flatten)
+    )
+    return yield* stillOrdinary({ request, chunk: settled })
+  })
+
+  /** A file that is written whole, or nothing where it was written again since it was planned. */
+  const readRewritten = Effect.fn("ClaudeCodeReader.readRewritten")(function* (given: {
+    readonly request: ReadRequest
+    readonly planned: StandingFile
+  }): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
+    const { request, planned: before } = given
+    const file = path.join(request.source.root, request.file)
+    const [bytes, { mtime }] = yield* fs
+      .readFile(file)
+      .pipe(Effect.zip(fs.stat(file)), Effect.mapError(SourceUnreadable.fromError(file)))
+    const isSame = bytes.length === before.size && O.exists(mtime, (at) => at.getTime() === before.changedAt)
+    const chunk = Chunk.make({ cursor: WholeFile.make({}), bytes, isLast: true })
+    return yield* stillOrdinary({ request, chunk: isSame ? O.some(chunk) : O.none() })
+  })
+
+  /** What a planned file held when its session was judged, past the last capture of it. */
   const read: SourceReaderShape["read"] = Effect.fn("ClaudeCodeReader.read")(function* (
     request: ReadRequest
   ): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
-    const file = path.join(request.source.root, request.file)
-    if (CaptureMethod.guards.AppendOnly(request.source.capture)) {
-      const from = bytesCaptured(request.after)
-      const chunk = yield* readLines({ file, from }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
-      // The session can have gone on since its files were listed.
-      const ordinary = O.filter(
-        chunk,
-        ({ bytes }) => !namesPrivateModel({ lines: new TextDecoder().decode(bytes), models: options.models })
-      )
-      if (!isConversation(request.file)) return yield* stillOrdinary({ request, chunk: ordinary })
-      const settled = yield* ordinary.pipe(
-        O.map((whole) => settledIn({ file, from, whole })),
-        Effect.transposeOption,
-        Effect.map(O.flatten)
-      )
-      return yield* stillOrdinary({ request, chunk: settled })
-    }
-    const bytes = yield* fs.readFile(file).pipe(Effect.mapError(SourceUnreadable.fromError(file)))
-    const chunk = Chunk.make({ cursor: WholeFile.make({}), bytes, isLast: true })
-    return yield* stillOrdinary({ request, chunk: O.some(chunk) })
+    const one = HashMap.get(planned, path.join(request.source.root, request.file))
+    if (O.isNone(one)) return O.none()
+    const given = CaptureMethod.guards.AppendOnly(request.source.capture)
+      ? readTranscript({ request, size: one.value.size })
+      : readRewritten({ request, planned: one.value })
+    return yield* given.pipe(Effect.tapError(() => holdBack(one.value.session)))
   })
 
-  return SourceReader.of({ sources, files, read })
+  return { reader: SourceReader.of({ sources, files, read }), heldBack: Ref.get(held) }
 })

@@ -22,19 +22,17 @@ import * as Flag from "effect/cli/Flag"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
-import { OwnerList } from "@beep/agent-record-model/Owner"
 import { PlacementRule } from "@beep/agent-record-model/Placement"
 
 import type { PrivateModelsUnreadable } from "./AgentRecordTool.errors.ts"
-import { ViewStopped } from "./AgentRecordTool.errors.ts"
+import type { ViewStopped } from "./AgentRecordTool.errors.ts"
 import type { PlaceRead } from "./ClaudeThreads.task.ts"
-import { readClaudeParts } from "./ClaudeThreads.task.ts"
 import { examples } from "./Door.data.ts"
+import { machineThreads, readOwners } from "./OwnThreads.task.ts"
 import { readPrivateModels } from "./PrivateModels.task.ts"
-import { placeTrusted } from "./SameWords.rules.ts"
-import { claudePlaces, unreadPlaces } from "./ThreadPlaces.task.ts"
+import type { unreadPlaces } from "./ThreadPlaces.task.ts"
 import type { StoreCount } from "./Threads.rules.ts"
-import { ThreadPart, storeCounts } from "./Threads.rules.ts"
+import { storeCounts } from "./Threads.rules.ts"
 
 const why = PlacementRule.match({
   TwoClients: () => "to sort: it opened files of two clients",
@@ -144,34 +142,13 @@ export const ownersCommand = Command.make(
     Config.ConfigError | ViewStopped | PrivateModelsUnreadable | SourceUnreadable,
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
   > {
-    const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const home = yield* Config.String("HOME")
     const file = O.getOrElse(args.owners, () => path.join(home, ".config", "agent-record", "owners.json"))
-    const list = yield* fs.readFileString(file).pipe(
-      Effect.flatMap(OwnerList.FromJson.decodeEffect),
-      Effect.mapError((error) =>
-        ViewStopped.make({ reason: `The list of owners at ${file} could not be read: ${error.message}` })
-      )
-    )
+    const list = yield* readOwners(file)
     const models = yield* readPrivateModels(file)
-    const isChosen = A.isReadonlyArrayNonEmpty(args.projects)
-    const projects = isChosen ? args.projects : yield* claudePlaces({ home, listed: list.otherProjects })
-    const { parts, places, transcripts, starters, matches, withheld, sourceGone, waiting, ...unread } =
-      yield* readClaudeParts({
-        projects,
-        list,
-        models,
-        home
-      })
-    const others = isChosen
-      ? O.none()
-      : yield* unreadPlaces({ home, projects, sessions: transcripts }).pipe(Effect.asSome)
-    const judged = O.match(others, {
-      onNone: () => parts,
-      onSome: ({ sessions }) => A.map(parts, ThreadPart.unreadIn(sessions))
-    })
-    const { threads, matched, doubted } = placeTrusted({ parts: judged, matches })
+    const { parts, threads, matched, doubted, places, starters, withheld, sourceGone, waiting, others, ...unread } =
+      yield* machineThreads({ home, list, models, chosen: args.projects })
     const now = yield* DateTime.now
     yield* Console.log(`${parts.length} sessions are ${threads.length} threads. Nothing was written or sent.`)
     yield* sayAll(countLines(storeCounts({ threads, now })))

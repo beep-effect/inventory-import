@@ -1,7 +1,7 @@
 /**
  * `agents capture`: the coding-agent record on the machine, as commands of the repository's CLI. The one thing not to
- * break: capture reads only the enrolled repositories' sessions and writes only to the local outbox; nothing it does
- * leaves the machine.
+ * break: capture takes only the threads that the list of owners gives to the person's own store and writes only to the
+ * local outbox; nothing it does leaves the machine.
  *
  * @packageDocumentation
  */
@@ -55,7 +55,6 @@ import { briefingReadsCommand } from "./BriefingReads.command.ts"
 import { briefingsCommand } from "./Briefings.command.ts"
 import { buildRepositoryBriefings } from "./BuildBriefings.task.ts"
 import { CaptureSummary, capture } from "./Capture.task.ts"
-import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import { makeCodexReader } from "./CodexReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
 import { eraseCommand } from "./Erase.command.ts"
@@ -72,6 +71,8 @@ import { mergeLinks } from "./MergeLinks.task.ts"
 import { messagesFolder } from "./Messages.task.ts"
 import { outcomeRates } from "./OutcomeRates.task.ts"
 import { sweep } from "./Outcomes.task.ts"
+import { countingAll, leftLines, ownCapture } from "./OwnCapture.task.ts"
+import { readOwners } from "./OwnThreads.task.ts"
 import { ownersCommand } from "./Owners.command.ts"
 import { readPrivateModels } from "./PrivateModels.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
@@ -107,9 +108,17 @@ export const agentsCaptureCommand = Command.make(
       ),
       Flag.optional
     ),
-    projects: Flag.String("projects").pipe(
-      Flag.withDescription("Claude Code's projects folder, an absolute path (default ~/.claude/projects)"),
+    owners: Flag.String("owners").pipe(
+      Flag.withDescription(
+        "The list of owners, an absolute path: only threads that it gives to you are captured (default ~/.config/agent-record/owners.json)"
+      ),
       Flag.optional
+    ),
+    projects: Flag.String("projects").pipe(
+      Flag.withDescription(
+        "A Claude Code projects folder, an absolute path, to read in the place of every one on this machine; give it once for each"
+      ),
+      Flag.atLeast(0)
     ),
     t3Database: Flag.String("t3-database").pipe(
       Flag.withDescription(
@@ -136,10 +145,11 @@ export const agentsCaptureCommand = Command.make(
     | LedgerUnreadable
     | OutboxUnwritable
     | RefusalsStopped
+    | ViewStopped
     | PlatformError.PlatformError,
-    FileSystem.FileSystem | Path.Path | Digest.Digest
+    FileSystem.FileSystem | Path.Path | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
   > {
-    const where = yield* folders(args)
+    const where = yield* folders({ ...args, projects: O.none() })
     const enrollment = yield* readEnrollment(where.enrollment)
     const models = yield* readPrivateModels(where.enrollment)
     const path = yield* Path.Path
@@ -149,7 +159,23 @@ export const agentsCaptureCommand = Command.make(
       return yield* CaptureStopped.make({ reason: "Give an absolute --codex-home path." })
     if (O.exists(args.grokSessions, (directory) => !path.isAbsolute(directory)))
       return yield* CaptureStopped.make({ reason: "Give an absolute --grok-sessions path." })
-    const claude = yield* makeClaudeCodeReader({ projects: where.projects, enrollment, models })
+    const held = yield* pipe(O.fromUndefinedOr(enrollment.worker), O.map(heldRefusals), Effect.transposeOption)
+    const refused = held.pipe(O.flatten, O.match({ onNone: () => ({ entries: [] }), onSome: (copy) => copy.list }))
+    const home = yield* Config.String("HOME")
+    const list = yield* args.owners.pipe(
+      O.getOrElse(() => path.join(home, ".config", "agent-record", "owners.json")),
+      readOwners
+    )
+    const own = yield* ownCapture({
+      home,
+      data: where.data,
+      enrollment,
+      list,
+      models,
+      refused,
+      chosen: args.projects
+    }).pipe(Effect.catchTag("SourceUnreadable", (error) => Effect.fail(CaptureStopped.make({ reason: error.message }))))
+    const claude = own.reader
     const t3 = O.map(args.t3Database, (database) => makeT3CodeReader({ database, enrollment }))
     const codex = yield* O.match(args.codexHome, {
       onNone: () => Effect.succeedNone,
@@ -174,18 +200,24 @@ export const agentsCaptureCommand = Command.make(
     const read: SourceReaderShape["read"] = (request) => readerFor(request.source.harness).read(request)
     const reader = SourceReader.of({ sources, files, read })
     const secrets = yield* machineSecrets
-    const held = yield* pipe(O.fromUndefinedOr(enrollment.worker), O.map(heldRefusals), Effect.transposeOption)
-    const refused = held.pipe(O.flatten, O.match({ onNone: () => ({ entries: [] }), onSome: (copy) => copy.list }))
+    const left = leftLines(own)
+    const isIdle = A.isReadonlyArrayEmpty(own.plan.sources) && readers.length === 1
+    if (isIdle) {
+      yield* Console.log("No thread of yours is due, so nothing was captured.")
+      return yield* Effect.forEach(left, (line) => Console.log(line), { discard: true, concurrency: 1 })
+    }
     const summary = yield* capture({ enrollment, data: where.data, refused }).pipe(
       Effect.provideService(SourceReader, reader),
       Effect.provideService(Redactor, makeRedactor({ machineSecrets: secrets })),
       Effect.catchTag("SourceUnreadable", (error) => Effect.fail(CaptureStopped.make({ reason: error.message })))
     )
-    yield* Console.log(CaptureSummary.sentence(summary))
+    yield* own.note
+    yield* Console.log(CaptureSummary.sentence(countingAll(own)(summary)))
+    yield* Effect.forEach(left, (line) => Console.log(line), { discard: true, concurrency: 1 })
   })
 ).pipe(
   Command.withDescription(
-    "Capture the enrolled repositories' Claude Code sessions and optional T3 Code, Codex and Grok Build records into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine"
+    "Capture your own Claude Code threads that are due, by the list of owners, and optional T3 Code, Codex and Grok Build records into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine"
   ),
   examples([
     { does: "Captures what is new since the last run into ~/.local/share/agent-record/outbox" },

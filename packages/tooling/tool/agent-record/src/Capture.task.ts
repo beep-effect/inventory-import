@@ -130,6 +130,25 @@ interface SourceCapture extends Pick<SourceFiles, "unjudged" | "withheld" | "sou
   readonly refused: number
 }
 
+const ledgerIn = (at: { readonly data: string; readonly path: Path.Path }) => at.path.join(at.data, "ledger.json")
+
+/**
+ * What was captured before of each file, by the ledger in the capture folder, or an empty ledger before the first run.
+ *
+ * @category programs
+ */
+export const readLedger = Effect.fn("agents.readLedger")(function* (
+  data: string
+): Effect.fn.Return<CaptureLedger, LedgerUnreadable | OutboxUnwritable, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const file = ledgerIn({ data, path: yield* Path.Path })
+  const isThere = yield* fs.exists(file).pipe(Effect.mapError(OutboxUnwritable.fromError(file)))
+  if (!isThere) return CaptureLedger.make({ entries: [] })
+  return yield* fs
+    .readFileString(file)
+    .pipe(Effect.flatMap(CaptureLedger.FromJson.decodeEffect), Effect.mapError(LedgerUnreadable.fromError(file)))
+})
+
 /** What capturing one file gave: its segments, their redaction counts, and its ledger entry when it moved on. */
 interface FileCapture {
   readonly segments: ReadonlyArray<Segment>
@@ -171,15 +190,8 @@ export const capture = Effect.fn("capture")(function* (input: {
       )
     )
 
-  const ledgerFile = path.join(input.data, "ledger.json")
-  const ledger = (yield* fs.exists(ledgerFile).pipe(Effect.mapError(OutboxUnwritable.fromError(ledgerFile))))
-    ? yield* fs
-        .readFileString(ledgerFile)
-        .pipe(
-          Effect.flatMap(CaptureLedger.FromJson.decodeEffect),
-          Effect.mapError(LedgerUnreadable.fromError(ledgerFile))
-        )
-    : CaptureLedger.make({ entries: [] })
+  const ledgerFile = ledgerIn({ data: input.data, path })
+  const ledger = yield* readLedger(input.data)
   const index = CaptureLedger.byFile(ledger)
   const lastOf = lastCapture(index)
 
