@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:85615ba9e56a5b163d69eca6d659cc3bbc66f1615bf085262d9beebaad937132",
+  "review_key": "similar-code:review:v1:d88a314e30508a9987f94cced0349c0f77edb020fdc56be2e0b2e49628759ae5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both build a measured memory reading for a test. `measured` takes the own and the resident gibibytes apart, in mebibytes, and stands for one long run with 63 processes and 160 samples; `heldMemory` takes one whole number, adds one gibibyte for the resident figure and stands for a small run. The history's cases need the two figures to differ freely, which the shared helper does not offer."
+}
