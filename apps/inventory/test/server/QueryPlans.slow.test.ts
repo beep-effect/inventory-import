@@ -1,13 +1,10 @@
 import { expect, layer } from "@effect/vitest"
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
-import * as Statement from "effect/sql/Statement"
 
 import { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStore.port"
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
@@ -16,7 +13,7 @@ import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
-import { planOf } from "./support/plan.ts"
+import { planOf, plansOf } from "./support/plan.ts"
 
 // The statements whose speed depends on an index, asked of SQLite's own planner on the real migrations, in D1 itself.
 // A page of items in its default order is read off `item_org_sku` in both directions, with no sort; removing an
@@ -26,32 +23,6 @@ import { planOf } from "./support/plan.ts"
 // import, never by reading every row the organization has there.
 
 const columns = "id, sku, name, category, uom, unitCost, quantityOnHand, createdAt, createdBy, revision"
-
-/** The plan of each statement `read` sends to D1, asked after it ran with the values it bound. */
-const plansOf = Effect.fnUntraced(function* (
-  read: Effect.Effect<unknown, StorageUnavailable>
-): Effect.fn.Return<
-  ReadonlyArray<string>,
-  StorageUnavailable | S.SchemaError | SqlError.SqlError,
-  SqlClient.SqlClient
-> {
-  // The test database has a transformer of its own, which keeps its socket alive: it still runs.
-  const installed = yield* Statement.CurrentTransformer
-  const before = O.fromUndefinedOr(installed)
-  const sent = yield* Ref.make<ReadonlyArray<ReturnType<Statement.Statement<unknown>["compile"]>>>([])
-  const recorded: Statement.Transformer = (statement, sql, fiber, span) =>
-    Ref.update(sent, A.append(statement.compile())).pipe(
-      Effect.andThen(
-        O.match(before, {
-          onNone: () => Effect.succeed(statement),
-          onSome: (transform) => transform(statement, sql, fiber, span)
-        })
-      )
-    )
-  yield* read.pipe(Effect.provideService(Statement.CurrentTransformer, recorded))
-  const statements = yield* Ref.get(sent)
-  return yield* Effect.forEach(statements, ([query, params]) => planOf(query, params), { concurrency: 1 })
-})
 
 const listed = ImportListStoreD1.pipe(Layer.provideMerge(TestDatabase))
 
@@ -115,6 +86,11 @@ layer(listed, { timeout: "60 seconds" })("the planner on the migrations", (it) =
         "imp"
       ])
       expect(created).toContain("itemRow USING INDEX itemRow_import (organizationId=? AND importId=?)")
+      const rows = yield* planOf(
+        "SELECT sourceRow, sourcePart FROM itemRow WHERE organizationId = ? AND importId = ? ORDER BY sourceRow, sourcePart",
+        ["org", "imp"]
+      )
+      expect(rows).toContain("itemRow USING INDEX itemRow_import (organizationId=? AND importId=?)")
       const replaced = yield* planOf(
         "SELECT itemRow.item, itemRowCopy.version FROM itemRowCopy INNER JOIN itemRow ON itemRow.organizationId = itemRowCopy.organizationId AND itemRow.item = itemRowCopy.item WHERE itemRowCopy.organizationId = ? AND itemRowCopy.importId = ? AND itemRowCopy.restored = ? ORDER BY itemRowCopy.rowid",
         ["org", "imp", 0]

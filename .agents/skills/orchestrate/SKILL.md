@@ -93,6 +93,17 @@ Merging is the holder's standing work, not a favour to an owner who has finished
 ([decided](../../../goals/orchestrate/decisions/2026-12-25-the-holder-keeps-merging-ready-pull-requests.md)). Do it at every
 wake: the sweep, a pull request's watch, a child's hand-back, an owner's message, the end of a merge.
 
+One command carries out the list below
+([decided](../../../goals/orchestrate/decisions/2026-12-26-one-command-lists-and-queues-ready-pull-requests.md)). Run
+`bun run beep orchestrator ready` at every wake: it prints each open pull request as ready or with everything that
+blocks it and its owner, then the merge queue and `main`'s last runs. `bun run beep orchestrator ready --queue` submits
+every ready one through the gate, each at the head it has just read, and prints what the gate refused. It does not wait
+for the queue. "Not known" means GitHub did not answer in full, so run it again. A review can still end after a pull
+request was queued: read a late finding, and when it is right, take the pull request out of the queue and route the
+finding to its owner. Files frozen for a time are listed in
+`packages/tooling/tool/cli/src/commands/Orchestrator/FrozenFiles.data.ts`. Add an entry when a goal's plan freezes some,
+and remove one when the command says its time has ended.
+
 1. List the open pull requests. Call `watch_pull_request` with `until: "merged"` once for each one not watched yet.
    A check that ends or a conflict then wakes this thread at once, and nothing waits for the next sweep. T3 keeps the
    watch across pushes. Where T3's tools are missing, the sweep is the wake.
@@ -100,6 +111,9 @@ wake: the sweep, a pull request's watch, a child's hand-back, an owner's message
    - Its branch is in this repository, not in a fork.
    - It is not a draft and has no `hold` label.
    - It has no conflict and no unresolved review thread.
+   - Its current head has not left the merge queue unmerged, dropped or taken out by hand. A newer commit clears this.
+     Read why it left. When the reason does not lie in the change, send the same head again with the command in step 3.
+     `--queue` never does that.
    - Every check on its current head has ended and none is red. Read the whole rollup, since T3's notice of the
      required checks comes first. A cancelled run that a newer run of the same workflow replaced does not count.
    - It changes no file that a decision or a goal's plan has frozen.

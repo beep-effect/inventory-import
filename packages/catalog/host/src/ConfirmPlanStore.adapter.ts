@@ -14,13 +14,14 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
+import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { and, asc, eq, lt, notExists, sql } from "drizzle-orm"
+import { and, asc, eq, gte, isNotNull, lt, ne, notExists, sql } from "drizzle-orm"
 
 import type { Pending } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -37,6 +38,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { confirmPlan } from "./ConfirmPlan.table.ts"
 import { confirmPlanPiece } from "./ConfirmPlanPiece.table.ts"
+import { importBatchRow } from "./ImportBatchRow.table.ts"
 import type { PieceSchemas } from "./internal/confirmPlanPieces.ts"
 import { PieceKind, piecePayloads, pieceSchemas } from "./internal/confirmPlanPieces.ts"
 import { $I } from "./internal/identity.ts"
@@ -63,6 +65,13 @@ class PlanHeader extends S.Opaque<PlanHeader, { readonly brand: unique symbol }>
   )
 ) {}
 
+class UnwrittenAsked extends S.Opaque<UnwrittenAsked, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: PlanKey.fields.organizationId,
+    except: ImportId.annotateKey({ description: "The import whose own plans are not read" })
+  }).pipe($I.annotate("UnwrittenAsked", { description: "One organization and the import that asks about the others" }))
+) {}
+
 /**
  * First-write-wins confirm plans over the D1 binding.
  *
@@ -72,6 +81,7 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
   ConfirmPlanStore,
   Effect.gen(function* () {
     const { batch } = yield* D1
+    const query = yield* drizzleReads
 
     // One plan's row, both keys named.
     const isPlan = ({ organizationId, commandId }: { readonly organizationId: string; readonly commandId: string }) =>
@@ -182,6 +192,41 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
           .onConflictDoNothing({ target: [confirmPlan.organizationId, confirmPlan.commandId] })
     })
 
+    // A plan is kept by the sweep a day after its staging, so the partial index of the plans not kept holds these. The
+    // bound on `stagedAt` is true of every plan: it has SQLite read that index and not the primary key, which also
+    // starts with the organization and holds every plan it ever staged.
+    const findUnwritten = SqlSchema.findAll({
+      Request: UnwrittenAsked,
+      Result: S.Struct({ importId: ImportId }),
+      execute: ({ organizationId, except }) =>
+        query((db) =>
+          db
+            .selectDistinct({ importId: confirmPlan.importId })
+            .from(confirmPlan)
+            .where(
+              and(
+                eq(confirmPlan.organizationId, organizationId),
+                // Written out, not bound: SQLite uses a partial index only for its own condition.
+                sql`${confirmPlan.kept} = 0`,
+                gte(confirmPlan.stagedAt, 0),
+                ne(confirmPlan.importId, except),
+                notExists(
+                  db
+                    .select({ one: sql`1` })
+                    .from(importBatchRow)
+                    .where(
+                      and(
+                        eq(importBatchRow.organizationId, confirmPlan.organizationId),
+                        eq(importBatchRow.id, confirmPlan.commandId),
+                        isNotNull(importBatchRow.created)
+                      )
+                    )
+                )
+              )
+            )
+            .orderBy(asc(confirmPlan.importId))
+        )
+    })
     const listOld = yield* Drizzle.statement({
       Request: ConfirmPlanExpiryPage,
       Result: S.Array(ExpiringConfirmPlan),
@@ -278,6 +323,14 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
       storageRefused({ step: "ConfirmPlanStore.stage", during: "Write" })
     )
 
+    const unwritten: ConfirmPlanStoreShape["unwritten"] = Effect.fn("ConfirmPlanStore.unwritten")(
+      function* ({ organizationId, except }): Effect.fn.Return<ReadonlyArray<ImportId>, D1Error | S.SchemaError> {
+        const rows = yield* findUnwritten(UnwrittenAsked.make({ organizationId, except }))
+        return A.map(rows, (row) => row.importId)
+      },
+      storageRefused({ step: "ConfirmPlanStore.unwritten", during: "Read" })
+    )
+
     const expired: ConfirmPlanStoreShape["expired"] = Effect.fn("ConfirmPlanStore.expired")(
       function* (page): Effect.fn.Return<ReadonlyArray<ExpiringConfirmPlan>, D1Error> {
         const [rows] = yield* batch([listOld(page)])
@@ -297,6 +350,6 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
       },
       storageRefused({ step: "ConfirmPlanStore.removeExpired", during: "Write" })
     )
-    return ConfirmPlanStore.of({ stage, get, expired, keepAccepted, removeExpired })
+    return ConfirmPlanStore.of({ stage, get, unwritten, expired, keepAccepted, removeExpired })
   })
 ).pipe(Layer.provide(Drizzle.layer))

@@ -100,6 +100,7 @@ import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory
 import { facetsOf, pageOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
+import { withVersions } from "@inventory/catalog-domain/Item/VersionedItems.memory"
 import { EditAudit } from "@inventory/catalog-domain/Item/values/EditAudit.value"
 import { ItemRow } from "@inventory/catalog-domain/Item/values/ItemRow.value"
 import { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
@@ -501,7 +502,9 @@ it.effect(
         seen: input.read.place.change,
         shown,
         readLastChange: changesOf(input.importId),
-        readStoredItems: Effect.succeed(input.storedItems),
+        readStoredItems: withVersions({ organizationId, items: input.storedItems }).pipe(
+          Effect.provideContext(services)
+        ),
         // The twin's items are all of imports the model does not hold.
         readWriting: () => Effect.succeed(false),
         readAuthor: () => Effect.succeedSome(marcus.name)

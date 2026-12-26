@@ -1,6 +1,6 @@
 /**
- * Reads import results from the ImportBatches projection's `importBatchRow`, `importOutcomeRow` and
- * `importChangeRow` tables. The memory store reads the corresponding in-memory projection.
+ * Reads import results from the ImportBatches projection's `importBatchRow`, `importOutcomeRow`,
+ * `importChangeRow` and `importLineRow` tables. The memory store reads the corresponding in-memory projection.
  *
  * **Details**
  *
@@ -26,6 +26,7 @@ import * as Struct from "effect/Struct"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm"
+import { alias } from "drizzle-orm/sqlite-core"
 
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
@@ -35,7 +36,11 @@ import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOu
 import { outcomesPageOf, rowOutcomeOf } from "@inventory/catalog-domain/Draft/ImportResult.rules"
 import type { ImportResultStoreShape } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
+import type { ConfirmRead } from "@inventory/catalog-domain/Draft/StoredHistory.rules"
+import { storedHistoryOf } from "@inventory/catalog-domain/Draft/StoredHistory.rules"
 import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
+import { BatchCounts, TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
+import { StoredEvent } from "@inventory/catalog-domain/Draft/values/StoredEvent.value"
 import type { StoredResult } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
 import {
   FixedCounts,
@@ -48,6 +53,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { importBatchRow } from "./ImportBatchRow.table.ts"
 import { StoredOutcome } from "./ImportBatchStore.adapter.ts"
 import { importChangeRow } from "./ImportChangeRow.table.ts"
+import { importLineRow } from "./ImportLineRow.table.ts"
 import { importOutcomeRow } from "./ImportOutcomeRow.table.ts"
 import { $I } from "./internal/identity.ts"
 import { outcomeRowsOf } from "./internal/outcomeRows.ts"
@@ -83,6 +89,62 @@ class InForce extends S.Opaque<InForce, { readonly brand: unique symbol }>()(
     })
   )
 ) {}
+
+// A confirm with what is stored of its take-back, and the times of the two lines: null where nothing is stored yet.
+class ConfirmRow extends S.Opaque<ConfirmRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String,
+    confirmedByName: S.String,
+    confirmedAt: D1Instant,
+    created: S.OptionFromNullOr(BatchCounts.fields.created),
+    updated: S.OptionFromNullOr(BatchCounts.fields.updated),
+    already: S.OptionFromNullOr(BatchCounts.fields.already),
+    notImported: S.OptionFromNullOr(BatchCounts.fields.notImported),
+    writtenAt: S.OptionFromNullOr(D1Instant),
+    takeBackId: S.OptionFromNullOr(S.String),
+    takenBackByName: S.OptionFromNullOr(S.String),
+    takenBackAt: S.OptionFromNullOr(D1Instant),
+    removed: S.OptionFromNullOr(TakeBackCounts.fields.removed),
+    restored: S.OptionFromNullOr(TakeBackCounts.fields.restored),
+    kept: S.OptionFromNullOr(TakeBackCounts.fields.kept),
+    finishedAt: S.OptionFromNullOr(D1Instant)
+  }).pipe(
+    $I.annotate("ConfirmRow", {
+      description: "A confirm of an import with its take-back and the times of their Activity lines"
+    })
+  )
+) {}
+
+const writtenLine = alias(importLineRow, "writtenLine")
+const walkedLine = alias(importLineRow, "walkedLine")
+
+/** A confirm's row as the rule reads it: counts and a take-back are there only when every column of theirs is. */
+const confirmReadOf = (row: ConfirmRow): ConfirmRead => ({
+  confirmed: StoredEvent.cases.Confirmed.make({
+    confirm: row.id,
+    by: row.confirmedByName,
+    at: row.confirmedAt,
+    counts: O.map(
+      O.all({ created: row.created, updated: row.updated, already: row.already, notImported: row.notImported }),
+      (counts) => BatchCounts.make(counts)
+    ),
+    writtenAt: row.writtenAt
+  }),
+  takenBack: O.map(
+    O.all({ takeBack: row.takeBackId, by: row.takenBackByName, at: row.takenBackAt }),
+    ({ takeBack, by, at }) =>
+      StoredEvent.cases.TakenBack.make({
+        takeBack,
+        confirm: row.id,
+        by,
+        at,
+        counts: O.map(O.all({ removed: row.removed, restored: row.restored, kept: row.kept }), (counts) =>
+          TakeBackCounts.make(counts)
+        ),
+        finishedAt: row.finishedAt
+      })
+  )
+})
 
 /**
  * `ImportResultStore` over the tables `ImportBatches` writes on D1.
@@ -160,6 +222,50 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client
         )
     })
 
+    // Every confirm of the import with its own Activity line and its take-back's, in one statement, so the counts and
+    // the times are of one moment. A line belongs to its press, and a confirm not taken back has no second one.
+    const findConfirms = SqlSchema.findAll({
+      Request: Asked,
+      Result: ConfirmRow,
+      execute: ({ organizationId, importId }) =>
+        query((db) =>
+          db
+            .select({
+              id: importBatchRow.id,
+              confirmedByName: importBatchRow.confirmedByName,
+              confirmedAt: importBatchRow.confirmedAt,
+              created: importBatchRow.created,
+              updated: importBatchRow.updated,
+              already: importBatchRow.already,
+              notImported: importBatchRow.notImported,
+              writtenAt: sql<string | null>`${writtenLine.createdAt}`.as("writtenAt"),
+              takeBackId: importBatchRow.takeBackId,
+              takenBackByName: importBatchRow.takenBackByName,
+              takenBackAt: importBatchRow.takenBackAt,
+              removed: importBatchRow.removed,
+              restored: importBatchRow.restored,
+              kept: importBatchRow.kept,
+              finishedAt: sql<string | null>`${walkedLine.createdAt}`.as("finishedAt")
+            })
+            .from(importBatchRow)
+            .leftJoin(
+              writtenLine,
+              and(
+                eq(writtenLine.organizationId, importBatchRow.organizationId),
+                eq(writtenLine.pressId, importBatchRow.id)
+              )
+            )
+            .leftJoin(
+              walkedLine,
+              and(
+                eq(walkedLine.organizationId, importBatchRow.organizationId),
+                eq(walkedLine.pressId, importBatchRow.takeBackId)
+              )
+            )
+            .where(and(eq(importBatchRow.organizationId, organizationId), eq(importBatchRow.importId, importId)))
+        )
+    })
+
     const rowsOf = Effect.fn("ImportResultStore.rowsOf")(function* (
       asked: Asked
     ): Effect.fn.Return<ReadonlyArray<RowOutcome>, S.SchemaError | D1Error | StorageUnavailable> {
@@ -178,10 +284,22 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client
         const stamp = { confirm: id, importedBy, importedAt }
         if (O.isNone(created)) return WritingResult.make(stamp)
         const outcomes = yield* rowsOf(at)
-        const fixed = yield* findFixed(InForce.make(Struct.assign(at, { batch: id })))
-        return WrittenResult.make({ ...stamp, outcomes, fixed })
+        const counts = yield* findFixed(InForce.make(Struct.assign(at, { batch: id })))
+        return WrittenResult.make({ ...stamp, outcomes, fixed: counts })
       },
       storageRefused({ step: "ImportResultStore.latest", during: "Read" })
+    )
+
+    const fixed: ImportResultStoreShape["fixed"] = Effect.fn("ImportResultStore.fixed")(
+      function* (asked): Effect.fn.Return<O.Option<FixedCounts>, S.SchemaError | D1Error | Cause.NoSuchElementError> {
+        const at = Asked.make({ organizationId: asked.organizationId, importId: asked.importId })
+        const newest = yield* findNewest(at)
+        const written = O.exists(newest, ({ id, created }) => id === asked.confirm && O.isSome(created))
+        if (!written) return O.none()
+        const counts = yield* findFixed(InForce.make(Struct.assign(at, { batch: asked.confirm })))
+        return O.some(counts)
+      },
+      storageRefused({ step: "ImportResultStore.fixed", during: "Read" })
     )
 
     const outcomes: ImportResultStoreShape["outcomes"] = Effect.fn("ImportResultStore.outcomes")(
@@ -198,6 +316,14 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client
       storageRefused({ step: "ImportResultStore.outcomes", during: "Read" })
     )
 
-    return ImportResultStore.of({ latest, outcomes })
+    const history: ImportResultStoreShape["history"] = Effect.fn("ImportResultStore.history")(
+      function* (asked): Effect.fn.Return<ReadonlyArray<StoredEvent>, S.SchemaError | D1Error> {
+        const rows = yield* findConfirms(Asked.make({ organizationId: asked.organizationId, importId: asked.importId }))
+        return storedHistoryOf(A.map(rows, confirmReadOf))
+      },
+      storageRefused({ step: "ImportResultStore.history", during: "Read" })
+    )
+
+    return ImportResultStore.of({ latest, fixed, outcomes, history })
   })
 ).pipe(Layer.provide(Drizzle.layer))

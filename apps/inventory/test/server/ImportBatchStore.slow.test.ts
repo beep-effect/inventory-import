@@ -62,6 +62,7 @@ import {
   TakeBackCounts
 } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import { InputPlace } from "@inventory/catalog-domain/Draft/values/InputPlace.value"
+import { StoredEvent } from "@inventory/catalog-domain/Draft/values/StoredEvent.value"
 import { NotConfirmedResult, StoredResult } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
 import { ItemWriteSkip, ItemWriteTotals } from "@inventory/catalog-domain/Import/values/ItemWriteTotals.value"
 import { ItemKept, TakeBackWalk } from "@inventory/catalog-domain/Import/values/TakeBackWalk.value"
@@ -191,13 +192,15 @@ type Case = {
   }) => ReadonlyArray<Write>
   /**
    * What is checked beyond the twin's answer, on the D1 store's holdings and what the Result step reads of our import
-   * as fixed by a rule (none before its items are written).
+   * as fixed by a rule (none before its items are written), and its history.
    */
   readonly holds: (held: {
     readonly prairie: Held
     readonly northline: Held
     readonly rows: number
     readonly fixed: O.Option<{ readonly rows: number; readonly cells: number }>
+    /** Our import's confirms and take-backs, as the D1 store tells them. */
+    readonly history: ReadonlyArray<StoredEvent>
   }) => void
 }
 
@@ -213,7 +216,69 @@ const allWritten = (plan: StagedConfirmPlan) =>
 const readyAt = (at: { readonly plan: StagedConfirmPlan; readonly n: number }) =>
   O.getOrThrow(A.get(A.filter(at.plan.plan.rows, PlannedRow.guards.Ready), at.n))
 
+/** Each event of a history as its counts and the time they were stored. */
+const toldOf = A.map((event: StoredEvent) =>
+  StoredEvent.match(event, {
+    Confirmed: ({ counts, writtenAt }) => ({ counts, stored: writtenAt }),
+    TakenBack: ({ counts, finishedAt }) => ({ counts, stored: finishedAt })
+  })
+)
+
 const cases: ReadonlyArray<Case> = [
+  {
+    name: "a confirm whose items are being written has no counts and no time in the history",
+    writes: ({ ours }) => {
+      const w = writesOf({ ...ours, fileName: "items_messy.csv", after: 0 })
+      return [w.staged, w.confirmed]
+    },
+    holds: ({ history }) => {
+      expect(toldOf(history)).toEqual([{ counts: O.none(), stored: O.none() }])
+    }
+  },
+  {
+    name: "a take-back whose walk is not done has no numbers and no time in the history, beside its confirm's own",
+    writes: ({ ours, plan }) => {
+      const w = writesOf({ ...ours, fileName: "items_messy.csv", after: 0 })
+      return [w.staged, w.confirmed, w.written(allWritten(plan)), w.tookBack]
+    },
+    holds: ({ history }) => {
+      expect(toldOf(history)).toEqual([
+        {
+          counts: O.some(BatchCounts.make({ created: 155, updated: 0, already: 0, notImported: 45 })),
+          stored: O.some(writtenAt)
+        },
+        { counts: O.none(), stored: O.none() }
+      ])
+    }
+  },
+  {
+    name: "one take-back of two confirms is one event of the history, with the walk's numbers once",
+    writes: ({ ours, again, plan }) => {
+      const first = writesOf({ ...ours, fileName: "items_messy.csv", after: 0 })
+      const second = writesOf({ ...again, fileName: "items_messy.csv", after: 3 })
+      const back = writesOf({ ...ours, fileName: "items_messy.csv", after: 5 })
+      const walk = TakeBackWalk.make({ removed: 155, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] })
+      return [
+        first.staged,
+        first.confirmed,
+        first.written(allWritten(plan)),
+        second.confirmed,
+        second.written(ItemWriteTotals.make({ created: 0, updated: 0, skipped: [] })),
+        back.tookBack,
+        back.walked(walk)
+      ]
+    },
+    holds: ({ history, prairie: ours }) => {
+      const whole = TakeBackCounts.make({ removed: 155, restored: 0, kept: 0 })
+      // Both confirms hold the walk's whole totals.
+      expect(A.map(ours.batches, ({ takeBack }) => O.flatMap(takeBack, ({ counts }) => counts))).toEqual([
+        O.some(whole),
+        O.some(whole)
+      ])
+      expect(A.map(history, StoredEvent.guards.TakenBack)).toEqual([false, false, true])
+      expect(O.toArray(A.last(toldOf(history)))).toEqual([{ counts: O.some(whole), stored: O.some(walkedAt) }])
+    }
+  },
   {
     name: "a confirm and its items written, each handed twice, write one batch, one outcome a row and one line",
     writes: ({ ours, plan }) => {
@@ -663,7 +728,8 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
         }
         const oursLatest = yield* d1Results.latest({ importId: ours.importId, organizationId: ours.organizationId })
         const fixed = StoredResult.guards.Written(oursLatest) ? O.some(oursLatest.fixed) : O.none()
-        testCase.holds({ ...held, rows: plan.plan.rows.length, fixed })
+        const history = yield* d1Results.history({ importId: ours.importId, organizationId: ours.organizationId })
+        testCase.holds({ ...held, rows: plan.plan.rows.length, fixed, history })
         // The Result step's reads over each store's tables, for each import and for a member of the other organization.
         const asks = [ours, theirs, { ...ours, organizationId: northline }, { ...theirs, organizationId: prairie }]
         for (const one of asks) {
@@ -672,9 +738,20 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
           const latestOnD1 = yield* d1Results.latest(asked)
           const latestInMemory = yield* twinResults.latest(asked)
           expect(latestOnD1).toEqual(latestInMemory)
+          // The fixed counts are asked of one confirm: the latest once written has them, and no other has any.
+          const inForce = StoredResult.guards.NotConfirmed(latestOnD1) ? "none" : latestOnD1.confirm
+          const fixedOnD1 = yield* d1Results.fixed({ ...asked, confirm: inForce })
+          const fixedInMemory = yield* twinResults.fixed({ ...asked, confirm: inForce })
+          expect(fixedOnD1).toEqual(fixedInMemory)
+          expect(fixedOnD1).toEqual(StoredResult.guards.Written(latestOnD1) ? O.some(latestOnD1.fixed) : O.none())
+          const ofAnother = yield* d1Results.fixed({ ...asked, confirm: "another" })
+          expect(ofAnother).toEqual(O.none())
           const pageOnD1 = yield* d1Results.outcomes(page)
           const pageInMemory = yield* twinResults.outcomes(page)
           expect(pageOnD1).toEqual(pageInMemory)
+          const historyOnD1 = yield* d1Results.history(asked)
+          const historyInMemory = yield* twinResults.history(asked)
+          expect(historyOnD1).toEqual(historyInMemory)
         }
         const crossLatest = yield* d1Results.latest({ importId: ours.importId, organizationId: northline })
         const crossPage = yield* d1Results.outcomes({
@@ -685,6 +762,8 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
         })
         expect(crossLatest).toEqual(NotConfirmedResult.make({}))
         expect(crossPage.entries).toEqual([])
+        const crossHistory = yield* d1Results.history({ importId: ours.importId, organizationId: northline })
+        expect(crossHistory).toEqual([])
       })
     )
   }

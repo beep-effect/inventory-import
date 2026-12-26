@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6ef986a60727d721f1150808aeb2d3d239b4317d63d0470e25261f218005a4e8",
+  "review_key": "similar-code:review:v1:58c6bdf1d9abb3c6d1f9591fbb72e6d1d59b9c13f3c77e20848043b6f5dc004d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Each lists the services its own command group needs: orchestratorLayers those of `orchestrator`, pullRequestLayers those of `pr`. Only the role record's store is in both lists."
+}
