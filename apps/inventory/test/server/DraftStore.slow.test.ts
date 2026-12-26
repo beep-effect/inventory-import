@@ -623,7 +623,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
     })
   )
   it.effect(
-    "the migration closes a draft closed before the model kept its standing, and leaves one the model has moved",
+    "the migration closes a draft closed before the model kept its standing, and leaves one the model has closed or moved",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       SqlError.SqlError | Cause.NoSuchElementError,
@@ -631,17 +631,20 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
     > {
       const sql = yield* SqlClient.SqlClient
       const drafts = [
-        { id: "migrated-1-open", status: "Open", draftChange: 0 },
-        { id: "migrated-2-imported", status: "Imported", draftChange: 0 },
-        { id: "migrated-3-taken-back", status: "TakenBack", draftChange: 0 },
+        { id: "migrated-1-open", status: "Open", standing: "Open", draftChange: 0 },
+        { id: "migrated-2-imported", status: "Imported", standing: "Open", draftChange: 0 },
+        { id: "migrated-3-taken-back", status: "TakenBack", standing: "Open", draftChange: 0 },
         // The model reopened it, and D1's status has not followed.
-        { id: "migrated-4-moved", status: "TakenBack", draftChange: 3 }
+        { id: "migrated-4-moved", status: "TakenBack", standing: "Open", draftChange: 3 },
+        // Already removed: it must not come back as an import taken back.
+        { id: "migrated-5-removed", status: "TakenBack", standing: "Removed", draftChange: 0 }
       ]
       for (const draft of drafts) {
         yield* sql`INSERT INTO importDraft
-          (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt, draftChange)
+          (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt, draftStanding,
+            draftChange)
           VALUES (${org}, ${draft.id}, ${dana}, 'Dana Whitfield', ${fileName}, '{}', 0, ${draft.status}, ${at},
-            ${draft.draftChange})`
+            ${draft.standing}, ${draft.draftChange})`
       }
       // The database already holds the migration's index: only the statement that writes rows is run again.
       const update = yield* Effect.fromOption(
@@ -654,7 +657,8 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         { draftStanding: "Open" },
         { draftStanding: "Imported" },
         { draftStanding: "TakenBack" },
-        { draftStanding: "Open" }
+        { draftStanding: "Open" },
+        { draftStanding: "Removed" }
       ])
     })
   )
