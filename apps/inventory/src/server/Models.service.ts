@@ -1164,11 +1164,11 @@ const RemoveRefusal = S.Union([
 )
 /**
  * Sends import commands as the person making the request. Confirm, Take back and Remove run on the server Api, and reopen runs on the member API.
- * Each send is answered only once `DraftRows` has handled what it recorded (`ImportReview` with the receipt), so the
- * view the endpoint then answers names the import's new last change. A refusal the endpoint says in words comes back
- * typed; anything else (a model that cannot be reached, a count the model finds not adding up) is a defect, said as a
- * 500 with nothing written in D1. The one thing not to break: every send carries the press's own command id, so a
- * press sent again is answered with the first receipt.
+ * Each send is answered only once `DraftRows` and `ImportBatches` have handled what it recorded (`ImportReview` and
+ * `ImportResultCounts` with the receipt), so the view the endpoint then answers names the import's new last change. A
+ * refusal the endpoint says in words comes back typed; anything else (a model that cannot be reached, a count the model
+ * finds not adding up) is a defect, said as a 500 with nothing written in D1. The one thing not to break: every send
+ * carries the press's own command id, so a press sent again is answered with the first receipt.
  *
  * @category layers
  */
@@ -1203,8 +1203,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
           versionedItems.among({ organizationId, keys: A.dedupe(A.map(compared.storedItems, skuKey)) })
         )
     )
-    // Waits until `DraftRows` has handled what the receipt recorded. A read that is refused or times out is logged:
-    // the command is recorded either way, and the endpoint answers from what D1 holds.
+    // Waits until `DraftRows` and `ImportBatches` have handled what the receipt recorded. A read that is refused or
+    // times out is logged: the command is recorded either way, and the endpoint answers from what D1 holds.
     const settled = Effect.fnUntraced(function* ({
       importId,
       commits,
@@ -1215,10 +1215,14 @@ export const ImportCommandsOverCatalog = Layer.effect(
       readonly headers: Headers.Headers
     }): Effect.fn.Return<void, never, Scope.Scope> {
       const member = yield* models.catalogMember
-      yield* member.ImportReview({ importId }, { atLeast: commits, headers }).pipe(
-        Effect.asVoid,
-        Effect.catch(() => Effect.logWarning("The import's rows did not catch up with its command"))
-      )
+      const asked = { atLeast: commits, headers }
+      const rows = member
+        .ImportReview({ importId }, asked)
+        .pipe(Effect.catch(() => Effect.logWarning("The import's rows did not catch up with its command")))
+      const presses = member
+        .ImportResultCounts({ importId }, asked)
+        .pipe(Effect.catch(() => Effect.logWarning("The import's presses did not catch up with its command")))
+      yield* Effect.all([rows, presses], { concurrency: 2, discard: true })
     })
     // The import's last change as the model holds it, for confirm and reopen; an import it has no record of is not found.
     const lastChange = Effect.fnUntraced(function* ({
