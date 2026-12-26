@@ -13,6 +13,48 @@ import { SCHEMA_INDEX_DIRECTORY } from "../../src/commands/SchemaIdioms/SchemaId
 /** Claude Code's settings, where each hook is registered. */
 export const claudeSettingsSource = ".claude/settings.json"
 
+/** Every committed file that names MCP servers for an agent. Agent profiles are here only where they name one. */
+export const agentServerSources = [
+  ".mcp.json",
+  ".codex/config.toml",
+  ".codex/agents/qa.toml",
+  ".claude/agents/qa.md",
+  ".cursor/mcp.json",
+  ".grok/config.toml",
+  ".junie/mcp/mcp.json",
+  ".gemini/settings.json",
+  ".agents/mcp_config.json",
+  "opencode.jsonc"
+] as const
+
+/**
+ * Where a committed file may name an agent's servers: the root, and at most two folders deep in a folder whose name
+ * starts with a dot. The agent servers' test searches these places and the CLI's test tasks declare them, so a new
+ * file there runs the test.
+ */
+export const agentServerPlaces = [
+  "*.json",
+  "*.jsonc",
+  "*.toml",
+  ".*/*.json",
+  ".*/*.jsonc",
+  ".*/*.toml",
+  ".*/*/*.json",
+  ".*/*/*.jsonc",
+  ".*/*/*.toml",
+  ".claude/agents/*.md"
+] as const
+
+/**
+ * What is no agent's file in those places: a machine's own settings, Fallow's verdicts, and what tools write. Only turbo
+ * reads the braces of the last one; the test's search is of tracked files, and none of those folders is tracked.
+ */
+export const agentServerExclusions = [
+  ".claude/settings.local.json",
+  ".fallow-similar-code-verdicts/**",
+  "{.alchemy,.data,.fallow,.git,.idea,.scratch,.session,.taste-skill,.turbo,.wrangler}/**"
+] as const
+
 /** The compiler profile copied by the Effect project and scratch integration suites. */
 export const compilerProfileSource = "tsconfig.base.json"
 

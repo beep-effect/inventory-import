@@ -21,6 +21,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 import * as Toml from "effect/encoding/Toml"
 
@@ -163,6 +164,9 @@ layer(here)("project Grafana registrations", (it) => {
               const matches = Result.getSuccess(Toml.parse(text)).pipe(
                 O.flatMap(readField("mcp_servers")),
                 O.flatMap(readField("grafana")),
+                // Codex's file also holds the switch that keeps the server off by default.
+                O.filter(P.isObject),
+                O.map(Struct.omit(["enabled"])),
                 O.exists(matchesStdio)
               )
               assertTrue(matches, file)

@@ -29,7 +29,7 @@
     },
     "fallow": {
       "command": "sh",
-      "args": ["-c", "cd \"$(git rev-parse --show-toplevel)\" && exec node_modules/.bin/fallow-mcp"],
+      "args": ["-c", "cd \"$(git rev-parse --show-toplevel)\" && exec bunx --package fallow@4.0.1 fallow-mcp"],
       "env": {
         "FALLOW_TELEMETRY_DISABLED": "1",
         "FALLOW_UPDATE_CHECK": "off"
