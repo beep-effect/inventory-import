@@ -17,7 +17,6 @@ import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as TestClock from "effect/testing/TestClock"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
@@ -35,6 +34,7 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { StageUploadShape } from "@inventory/catalog-domain/Import/StageUpload.port"
 import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
 import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
+import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
@@ -45,6 +45,7 @@ import { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { ActivityId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
+import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { ImportCommandsOverCatalog, Models, StageUploadOverCatalog } from "../../../src/server/Models.service.ts"
 import { itemsTakenBack, takeBackCounted } from "./model.ts"
@@ -100,32 +101,37 @@ export const ImportCommandsOverTwins = Layer.effect(
     const memory = yield* CatalogMemoryRef
     const plans = yield* ConfirmPlanStore
     const models = yield* Models
-    const random = yield* SecureRandom.SecureRandom
     // Who presses, and the store twin's draft of the import they press on.
-    const pressedOn = Effect.fnUntraced(function* (importId: ImportId) {
+    const pressedOn = Effect.fnUntraced(function* (importId: ImportId): Effect.fn.Return<
+      {
+        readonly actor: Member
+        readonly draft: Draft
+      },
+      StorageUnavailable
+    > {
       const actor = yield* Effect.serviceOption(CurrentActor).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
       const found = yield* imports.find(importId, actor.organizationId)
       const draft = yield* Effect.fromOption(found).pipe(Effect.orDie)
       return { actor, draft }
     })
-    const lineOf = Effect.fnUntraced(function* (input: {
-      readonly actor: Member
+    // The line the store twin keeps with a press, under the press's own id.
+    const lineOf = (input: {
+      readonly by: Member
+      readonly press: string
       readonly action: string
-    }): Effect.fn.Return<Activity> {
-      const { action, actor } = input
-      const id = yield* random.uuidV4()
-      const createdAt = yield* DateTime.now
-      return Activity.make({
-        id: ActivityId.make(id),
-        organizationId: actor.organizationId,
-        actorId: actor.id,
-        actorName: actor.name,
-        action,
-        detail: "",
-        agent: O.none(),
-        createdAt
-      })
-    })
+    }): Effect.Effect<Activity> =>
+      Effect.map(DateTime.now, (createdAt) =>
+        Activity.make({
+          action: input.action,
+          actorId: input.by.id,
+          actorName: input.by.name,
+          agent: O.none(),
+          createdAt,
+          detail: "",
+          id: ActivityId.make(input.press),
+          organizationId: input.by.organizationId
+        })
+      )
     const confirm: ImportCommandsShape["confirm"] = Effect.fnUntraced(function* (input): Effect.fn.Return<
       Effect.Success<ReturnType<ImportCommandsShape["confirm"]>>,
       Effect.Error<ReturnType<ImportCommandsShape["confirm"]>>
@@ -135,7 +141,7 @@ export const ImportCommandsOverTwins = Layer.effect(
       const { draft } = yield* pressedOn(importId)
       const kept = yield* plans.get({ organizationId: actor.organizationId, commandId })
       const { plan } = yield* Effect.fromOption(kept).pipe(Effect.orDie)
-      const audit = yield* lineOf({ actor, action: "ImportedItems" })
+      const audit = yield* lineOf({ by: actor, press: commandId, action: "ImportedItems" })
       yield* imports.commit(
         ConfirmWrite.make({
           draft: importId,
@@ -166,7 +172,7 @@ export const ImportCommandsOverTwins = Layer.effect(
         takeBackCounted({ importId, memberId: actor.id }).pipe(Effect.provideService(Models, models), Effect.scoped)
       )
       const { confirms } = yield* Ref.get(memory)
-      const audit = yield* lineOf({ actor, action: "TookBackAnImport" })
+      const audit = yield* lineOf({ by: actor, press: commandId, action: "TookBackAnImport" })
       yield* imports.takeBack(
         TakeBackWrite.make({
           draft: importId,
@@ -192,9 +198,14 @@ export const ImportCommandsOverTwins = Layer.effect(
       yield* hosted.reopen(input).pipe(Effect.tapErrorTag("NotClosed", () => opened))
       yield* opened
     })
-    return ImportCommands.of(Struct.assign(hosted, { confirm, takeBack, reopen }))
+    const known: ImportCommandsShape["known"] = hosted.known
+    const confirmInForce: ImportCommandsShape["confirmInForce"] = hosted.confirmInForce
+    const press: ImportCommandsShape["press"] = hosted.press
+    const heldConfirm: ImportCommandsShape["heldConfirm"] = hosted.heldConfirm
+    const remove: ImportCommandsShape["remove"] = hosted.remove
+    return ImportCommands.of({ known, confirmInForce, press, confirm, takeBack, heldConfirm, reopen, remove })
   })
-).pipe(Layer.provide(ImportCommandsOverCatalog), Layer.provide(SecureRandom.layerWebCrypto))
+).pipe(Layer.provide(ImportCommandsOverCatalog))
 
 /**
  * Opens a taken back import again in the model, once its take-back is finished, and waits until its review reads it.
