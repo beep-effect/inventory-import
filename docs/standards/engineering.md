@@ -267,7 +267,8 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   A slot also reserves memory. Each run file states the most memory its run expects to hold, taken from the check
   records: the largest peak of the last ten runs of the same kind, or 12 GiB where none was measured. A run starts
   beside others only when the memory available, less what the started runs have yet to take, covers its own expected
-  peak and leaves 8 GiB spare. Runs start in the order they arrived, so a small run never overtakes a large one that is
+  peak and leaves 8 GiB spare. The memory available is read before and after what those runs hold, and the lower
+  reading counts. Runs start in the order they arrived, so a small run never overtakes a large one that is
   waiting. With no other run started a run goes ahead whatever its peak, so one larger than the host still starts. The
   wait counts toward the same hour, after which the run says so and starts. A run whose process has died gives its
   reservation back at the next reading.

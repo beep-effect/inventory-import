@@ -1616,6 +1616,38 @@ describe("two runs whose expected peaks do not fit together", () => {
     )
   )
 
+  for (const { change, heldGib, availableGib, thenGib } of [
+    { change: "takes", heldGib: 2, availableGib: 60, thenGib: 34 },
+    { change: "frees", heldGib: 28, availableGib: 33, thenGib: 60 }
+  ]) {
+    it.effect(`are not admitted together where the first ${change} memory while the second reads what it holds`, () =>
+      Effect.flatMap(claimedHost({ heldGib, availableGib }), (tree) =>
+        inTree(
+          tree,
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            const fs = yield* FileSystem.FileSystem
+            const held = repo.join(repo.root, `proc/${process.pid}/status`)
+            const meminfo = repo.join(repo.root, "proc/meminfo")
+            const changing = FileSystem.make({
+              ...fs,
+              readFile: (file) =>
+                fs
+                  .readFile(file)
+                  .pipe(
+                    Effect.tap(() => (file === held ? fs.writeFileString(meminfo, meminfoOf(thenGib)) : Effect.void))
+                  )
+            })
+            const second = yield* joining({ peakGib: 26 }).pipe(Effect.provideService(FileSystem.FileSystem, changing))
+            yield* second.untilPrinted("Waiting for memory.")
+            const waiting = yield* second.claims
+            expect(waiting).toEqual([RunClaim.make({ v: 1, peakKib: O.some(kib(26)), started: false })])
+          })
+        )
+      )
+    )
+  }
+
   it.effect("run together once the first holds all it expected and enough is still available", () =>
     Effect.flatMap(claimedHost({ heldGib: 2, availableGib: 58 }), (tree) =>
       inTree(

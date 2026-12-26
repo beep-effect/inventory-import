@@ -603,7 +603,8 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
 
         /**
          * Why a run with a slot must still wait for memory; none for a run that expects nothing, where the floor is turned
-         * off and where the host's memory cannot be read.
+         * off and where the host's memory cannot be read. The available memory is read before and after what the others
+         * hold, and the lower reading counts: memory a run takes or frees in between is then never counted as free twice.
          */
         const heldBack = Effect.fnUntraced(function* (line: {
           readonly folder: string
@@ -619,10 +620,13 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
             O.exists((gib) => gib === 0)
           )
           if (off) return O.none()
-          const read = yield* memory
-          if (O.isNone(read)) return O.none()
+          const before = yield* memory
+          if (O.isNone(before)) return O.none()
           const others = yield* holdings(line)
-          return RunClaim.waitsFor({ peakKib: peakKib.value, availableKib: read.value.availableKib, others })
+          const after = yield* memory
+          if (O.isNone(after)) return O.none()
+          const availableKib = Math.min(before.value.availableKib, after.value.availableKib)
+          return RunClaim.waitsFor({ peakKib: peakKib.value, availableKib, others })
         })
 
         /** Writes that this run has started, over the claim it registered with: in place, so its birth time stays. */
