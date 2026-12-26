@@ -23,6 +23,14 @@ const firstFolder = (file: string): O.Option<string> =>
 const transcriptName = (file: string): O.Option<string> =>
   pipe(file, O.liftPredicate(Str.endsWith(".jsonl")), O.map(Str.replace(/\.jsonl$/, "")))
 
+/**
+ * Whether a file is a sub-agent's transcript beside its session's, where older versions of the harness kept it. Its path
+ * does not name its session. Its lines do.
+ *
+ * @category predicates
+ */
+export const isBesideParent = (file: string): boolean => /^agent-[^/]+\.jsonl$/.test(file)
+
 /** Whether a name can be a session's: `.` and `..` are places, not sessions. */
 const namesSession = (name: string): boolean => Str.isNonEmpty(name) && name !== "." && name !== ".."
 

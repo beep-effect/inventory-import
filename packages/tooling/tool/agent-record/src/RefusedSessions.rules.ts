@@ -102,10 +102,24 @@ export const refusesEvidence = (
  * slash between them.
  *
  * @see {@link refusesEvidence} for the same rule on one segment
+ * @see {@link refusedSources} for the sessions that a line was copied from
  * @category getters
  */
 export const refusedKeys = (list: Pick<RefusedSessions, "entries">): ReadonlyArray<string> =>
   A.map(list.entries, senderKey)
+
+/**
+ * Each refused session as one text, whoever sent it: its harness and its id, with a slash between them.
+ *
+ * **When to use**
+ *
+ * Use it for the session that a line was copied from. A copy names no sender.
+ *
+ * @see {@link refusedKeys} for a session's own lines
+ * @category getters
+ */
+export const refusedSources = (list: Pick<RefusedSessions, "entries">): ReadonlyArray<string> =>
+  A.map(list.entries, sessionKey)
 
 /**
  * The reason why a source could not be read, in general words when the given one names a refused session.

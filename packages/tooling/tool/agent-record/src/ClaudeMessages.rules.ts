@@ -25,8 +25,15 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
-import type { MessageAuthor } from "@beep/agent-record-model/Message"
-import { ByAgent, ByHarness, ByOtherAgent, ByPerson, ByUnknown, MessageText } from "@beep/agent-record-model/Message"
+import {
+  ByAgent,
+  ByHarness,
+  ByOtherAgent,
+  ByPerson,
+  ByUnknown,
+  MessageAuthor,
+  MessageText
+} from "@beep/agent-record-model/Message"
 
 import { SignLine } from "./ClaudeLine.schema.ts"
 import {
@@ -38,6 +45,7 @@ import {
   isSender,
   markOf,
   marksSince,
+  perhapsPlan,
   personSays
 } from "./HarnessWords.rules.ts"
 
@@ -52,6 +60,7 @@ export interface Said {
 }
 
 const notice = ByHarness.make({ sign: "Notice" })
+const plan = ByOtherAgent.make({ sign: "Plan" })
 const subAgentTask = ByOtherAgent.make({ sign: "SubAgentTask" })
 const otherProgram = ByUnknown.make({ sign: "OtherProgram" })
 
@@ -112,6 +121,9 @@ interface Place {
   readonly at: number
 }
 
+/** Whether the message is known to come from another agent, or from who T3 Code named. */
+const isSent = (author: MessageAuthor): boolean => MessageAuthor.guards.OtherAgent(author) || isSender(author)
+
 /** Give each piece of a block its author. `before` is who spoke last in the message. */
 const authored = ({
   words,
@@ -137,12 +149,12 @@ const authored = ({
 
   const spoken = (place: Place): readonly [Speaker, Authored] => {
     const { from, said } = opened(place)
-    const marked = markOf(said)
-    const author = pipe(
-      marked,
-      O.orElse(() => from.author),
-      O.getOrElse(() => (!from.isApart && isContext(place.at) ? notice : usual({ words: said, isApart: from.isApart })))
+    const unmarked = O.getOrElse(from.author, () =>
+      !from.isApart && isContext(place.at) ? notice : usual({ words: said, isApart: from.isApart })
     )
+    // Only a person approves a plan, so what somebody else sent stays theirs where it opens as one.
+    const marked = O.filter(markOf(said), (mark) => !(Eq.equals(mark, perhapsPlan) && isSent(unmarked)))
+    const author = O.getOrElse(marked, () => unmarked)
     // A blank piece names nobody: the words after what was put in here are still to come.
     const after = Str.hasNonWhitespace(said) ? { author: O.some(author), isApart: false } : from
     return [after, { words: said, author, goesOn: !from.isApart && O.isNone(marked) }]
@@ -207,6 +219,12 @@ const byProgram = (line: SignLine): Reading["usual"] => {
   })
 }
 
+/** The author of a part, where the line itself tells whether it is a plan that a person approved. */
+const settled =
+  (line: SignLine) =>
+  (said: Said): Said =>
+    O.isSome(line.planContent) && Eq.equals(said.author, perhapsPlan) ? { ...said, author: plan } : said
+
 /** The one author of a whole line, where the line itself names them. */
 const byLine = (line: SignLine): O.Option<MessageAuthor> => {
   if (line.isCompactSummary) return O.some(ByHarness.make({ sign: "Summary" }))
@@ -253,5 +271,5 @@ export const saidIn = ({
     // A sender's mark holds for the later blocks of the message. Anybody else is found again in each.
     return [O.exists(after.author, isSender) ? after : nobody, joined(found)]
   })
-  return A.flatten(parts)
+  return A.map(A.flatten(parts), settled(line))
 }

@@ -6,14 +6,15 @@
  */
 
 import { describe, it } from "@effect/vitest"
-import { assertFalse, assertNone, assertSome, assertTrue, strictEqual } from "@effect/vitest/utils"
+import { assertFalse, assertNone, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { Message, MessageAuthor, MessageText } from "@beep/agent-record-model/Message"
-import { MessageCoverage } from "@beep/agent-record-model/MessageSearch"
+import { MessageCoverage, SearchPhrase } from "@beep/agent-record-model/MessageSearch"
 
 const row = {
   session: { harness: "ClaudeCode", sessionId: "session-1" },
@@ -28,6 +29,7 @@ const row = {
   bytes: { from: 0, length: 120 },
   line: null,
   copiedFrom: null,
+  behind: [],
   parsedBy: "claude-code@3"
 } as const satisfies Message.Encoded
 
@@ -70,6 +72,14 @@ describe("MessageText", () => {
 
   it("has nothing for blank words", () => {
     assertNone(MessageText.ofWords(" \n\t"))
+  })
+})
+
+describe("SearchPhrase", () => {
+  it("refuses what the search compares as nothing or as a space", () => {
+    const isPhrase = S.is(SearchPhrase)
+    deepStrictEqual(A.map(["gate", " gate", "%", "e\u0301"], isPhrase), [true, true, true, true])
+    deepStrictEqual(A.map(["", " \n", "\u0301", " \u0301 "], isPhrase), [false, false, false, false])
   })
 })
 

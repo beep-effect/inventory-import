@@ -293,7 +293,7 @@ export const capture = Effect.fn("capture")(function* (input: {
       { concurrency: 1 }
     )
     const captured = A.getSuccesses(results)
-    const failed = A.getFailures(results)
+    const failed = [...listed.success.unread, ...A.getFailures(results)]
     const segments = A.flatMap(captured, (one) => one.segments)
     const redactions = A.flatMap(captured, (one) => one.redactions)
     const entries = A.filterMap(

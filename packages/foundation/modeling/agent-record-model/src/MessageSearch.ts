@@ -21,21 +21,17 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * A blank one is refused, since every message holds a space.
+ * One of only spaces and accents is refused, since the search leaves accents out and nearly every message holds a space.
  *
  * @see {@link MessageQuery} for the search it is part of
- * @category schemas
- */
-export const SearchPhrase = S.NonEmptyString.check(
-  S.isPattern(/\S/u, { expected: "a word or phrase that is not blank" })
-).pipe($I.annotate("SearchPhrase", { description: "One word or phrase to find" }))
-
-/**
- * One word or phrase to find
- *
- * @see {@link SearchPhrase} for the schema that checks it
  * @category models
  */
+export const SearchPhrase = S.NonEmptyString.check(
+  S.makeFilter((phrase: string) =>
+    /[^\s\p{M}]/u.test(phrase) ? undefined : "Expected a word or phrase that is not blank."
+  )
+).pipe($I.annotate("SearchPhrase", { description: "One word or phrase to find" }))
+
 export type SearchPhrase = typeof SearchPhrase.Type
 export declare namespace SearchPhrase {
   /**

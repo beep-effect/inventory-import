@@ -236,6 +236,9 @@ export class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol
     origin: origin.pipe(S.annotateKey({ description: "Who sent a message, where the harness says so" })),
     promptSource: S.OptionFromOptionalKey(S.Unknown).pipe(S.annotateKey({ description: "What a prompt came through" })),
     content: S.OptionFromOptionalKey(S.Unknown).pipe(S.annotateKey({ description: "The words of a system line" })),
+    planContent: S.OptionFromOptionalKey(S.Unknown).pipe(
+      S.annotateKey({ description: "The approved plan that the message holds" })
+    ),
     planFeedback: S.OptionFromOptionalKey(S.Unknown).pipe(
       S.annotateKey({ description: "What a person said when they approved the plan that the message holds" })
     ),
@@ -378,14 +381,19 @@ export class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol
   static readonly starters = ({ sessions }: SignLine): SignLine["sessions"] =>
     A.filter(sessions, ({ via }) => via !== cleared && !SameThread.is(via))
 
-  /** Every session that the line says is in one thread with this one. */
-  static readonly joins = (self: SignLine): ReadonlyArray<string> => [
+  /** Every session whose words the line says are in this one, as a copy or as what came before, its own among them. */
+  static readonly holds = (self: SignLine): ReadonlyArray<string> => [
     ...A.filterMap(
       SignLine.sameThread(self),
       Filter.fromPredicateOption(({ id }) => id)
     ),
-    ...O.toArray(self.continuedInSessionId),
     ...SignLine.copyOf(self)
+  ]
+
+  /** Every session that the line says is in one thread with this one. */
+  static readonly joins = (self: SignLine): ReadonlyArray<string> => [
+    ...SignLine.holds(self),
+    ...O.toArray(self.continuedInSessionId)
   ]
 
   /** The sessions that it says it was written in, its own among them. */
@@ -477,6 +485,7 @@ export declare namespace SignLine {
     readonly origin?: unknown
     readonly promptSource?: unknown
     readonly content?: unknown
+    readonly planContent?: unknown
     readonly planFeedback?: unknown
     readonly forkedFrom?: { readonly sessionId: string }
     readonly sessions?: ReadonlyArray<{ readonly id: string | null; readonly via: string }>

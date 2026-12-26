@@ -22,7 +22,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { messagesTable } from "./Messages.task.ts"
 import { openParquet } from "./Parquet.task.ts"
-import { refusedKeys } from "./RefusedSessions.rules.ts"
+import { refusedKeys, refusedSources } from "./RefusedSessions.rules.ts"
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 
 const again = "Run `bun run beep agents build-briefings` to gather them again."
@@ -42,10 +42,13 @@ interface Condition {
   readonly values: ReadonlyArray<DuckDBValue>
 }
 
+/** A text as the search compares it: letters without case or accent, and any space or line break as one space. */
+const plain = (text: string) => String.raw`regexp_replace(strip_accents(lower(${text})), '[\s\p{Z}]+', ' ', 'g')`
+
 /** The conditions a message has to meet. Every value is bound, so no character of a word acts as a pattern. */
 const conditions = (query: MessageQuery): ReadonlyArray<Condition> => [
   ...A.map(query.words, (word) => ({
-    sql: "contains(strip_accents(lower(p.message.text)), strip_accents(lower(?)))",
+    sql: `contains(${plain("p.message.text")}, ${plain("?")})`,
     values: [word]
   })),
   ...A.getSomes([
@@ -57,6 +60,11 @@ const conditions = (query: MessageQuery): ReadonlyArray<Condition> => [
 
 const senderKey =
   "concat_ws('/', lower(p.message.writer.person), p.message.writer.machine, p.message.session.harness, p.message.session.sessionId)"
+
+/** Every other session that a message has behind it, by the harness of its own. */
+const behindKeys = "list_transform(p.message.behind, lambda other: concat_ws('/', p.message.session.harness, other))"
+
+const listed = `from_json(?::JSON, '["VARCHAR"]')`
 
 /** The search as one statement, so that the total and the messages come from one reading of the table. */
 const statement = (wanted: ReadonlyArray<Condition>): string =>
@@ -73,8 +81,9 @@ const statement = (wanted: ReadonlyArray<Condition>): string =>
  *
  * **Details**
  *
- * A message of a session that the list refuses is neither given nor counted. The list matters where another machine
- * erased the session, since an erase on this one removes the table.
+ * A message of a session that the list refuses is neither given nor counted, and neither is one that names it or came
+ * through it. The list matters where another machine erased the session, since an erase on this one removes the
+ * table.
  *
  * @category constructors
  */
@@ -95,13 +104,15 @@ export const makeMessageSearch = Effect.fn("agents.makeMessageSearch")(function*
         try: () => connection.runAndReadAll(sql, A.copy(values)),
         catch: unreadable
       }).pipe(Effect.map((reader) => reader.getRowObjects()))
-    const refused = yield* UnknownValue.FromJson.encodeEffect(refusedKeys(input.refused)).pipe(
-      Effect.mapError(unreadable)
-    )
-    const wanted = A.append(conditions(query), {
-      sql: `NOT list_contains(from_json(?::JSON, '["VARCHAR"]'), ${senderKey})`,
-      values: [refused]
-    })
+    const listing = ({ keys, sql }: { readonly keys: ReadonlyArray<string>; readonly sql: string }) =>
+      UnknownValue.FromJson.encodeEffect(keys).pipe(
+        Effect.mapBoth({ onFailure: unreadable, onSuccess: (list): Condition => ({ sql, values: [list] }) })
+      )
+    const wanted = [
+      ...conditions(query),
+      yield* listing({ keys: refusedKeys(input.refused), sql: `NOT list_contains(${listed}, ${senderKey})` }),
+      yield* listing({ keys: refusedSources(input.refused), sql: `NOT list_has_any(${listed}, ${behindKeys})` })
+    ]
     const notes = yield* rowsOf({
       sql: "SELECT decode(value) AS coverage FROM parquet_kv_metadata(?) WHERE decode(key) = 'coverage'",
       values: [table]

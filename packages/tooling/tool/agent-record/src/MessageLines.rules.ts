@@ -34,20 +34,38 @@ const before = 100
 /** Characters that could move the cursor, colour the terminal or turn the reading order. */
 const unprintable = /[\p{Cc}\p{Cs}\u2028\u2029\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu
 
-const oneLine = flow(Str.replace(/\s+/gu, " "), Str.replace(unprintable, ""), Str.trim)
+const inOneLine = flow(Str.normalize("NFC"), Str.replace(/\s+/gu, " "), Str.replace(unprintable, ""))
+const oneLine = flow(inOneLine, Str.trim)
 
-/** Letters without case or accent, as the search compares them. A composed letter stays one letter. */
-const plain = flow(Str.normalize("NFD"), Str.replace(/\p{M}/gu, ""), Str.toLowerCase)
+/** One letter without case or accent, as the search compares it. A few letters become several, and a lone mark none. */
+const plainLetter = flow(Str.normalize("NFD"), Str.replace(/\p{M}/gu, ""), Str.normalize("NFC"), Str.toLowerCase)
+
+/** Each letter by itself, since the case of some depends on where they stand in a word. */
+const plain = (text: string): string => A.join(A.map(A.fromIterable(text), plainLetter), "")
+
+/** Where a text's own letter stands, of which the plain text holds a part at some place. */
+const placeIn = ({ text, plainAt }: { readonly text: string; readonly plainAt: number }): number => {
+  const starts = A.scan(A.fromIterable(text), { at: 0, plainAt: 0 }, (start, letter) => ({
+    at: start.at + letter.length,
+    plainAt: start.plainAt + plainLetter(letter).length
+  }))
+  return A.findLast(starts, (start) => start.plainAt <= plainAt).pipe(
+    O.match({ onNone: () => 0, onSome: ({ at }) => at })
+  )
+}
 
 /** The part of a message around the first of the words it holds. */
 const excerpt = ({ text, words }: { readonly text: string; readonly words: ReadonlyArray<string> }): string => {
-  const whole = Str.normalize("NFC")(text)
-  if (whole.length <= shown) return oneLine(whole)
+  const whole = oneLine(text)
+  if (whole.length <= shown) return whole
   const folded = plain(whole)
-  const places = A.getSomes(A.map(words, (word) => Str.indexOf(plain(word))(folded)))
-  const first = A.reduce(places, whole.length, Num.min)
-  const from = first === whole.length ? 0 : Num.max(0, first - before)
-  const part = oneLine(Str.slice(from, from + shown)(whole))
+  // A space at either end of a word counts, as it does in the search.
+  const places = A.getSomes(A.map(words, (word) => Str.indexOf(plain(inOneLine(word)))(folded)))
+  const from = A.match(places, {
+    onEmpty: () => 0,
+    onNonEmpty: (some) => Num.max(0, placeIn({ text: whole, plainAt: A.min(some, Num.Order) }) - before)
+  })
+  const part = pipe(whole, Str.slice(from, from + shown), Str.replace(unprintable, ""), Str.trim)
   return `${from > 0 ? "…" : ""}${part}${from + shown < whole.length ? "…" : ""}`
 }
 

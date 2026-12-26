@@ -59,7 +59,10 @@ const machineWords: ReadonlyArray<Mark> = [
   },
   { form: /^Update on pull request #\d+ \([^)]*\), which T3 Code is watching for you:/, author: notice },
   { form: /^Context handoff \([^)]*\)(?::\s|\. \d+ handoff records;)/, author: summary },
-  { form: /^Pull request #\d+ \([^)]*\) was (?:merged into |closed without merging)/, author: notice },
+  {
+    form: /^Pull request #\d+ \([^)]*\) was (?:merged into \S+(?: by \S+)?(?: as [0-9a-f]{7})?|closed without merging), so T3 Code stopped watching it\./,
+    author: notice
+  },
   { form: /^Background task completed\.$/, author: notice },
   { form: /^The user linked .+ with \S+ access\. Pass environmentId /, author: notice },
   { form: /^The user declined to link .+\.$/, author: notice },
@@ -186,15 +189,21 @@ const insertions: ReadonlyArray<Mark> = [
 export const insertedBy = (words: string): MessageAuthor =>
   O.getOrElse(authorBy({ marks: insertions, words }), () => ByHarness.make({ sign: "Attached" }))
 
+/**
+ * Who wrote a message that opens as Claude Code's own for an approved plan, as far as its words tell.
+ *
+ * @category constants
+ */
+export const perhapsPlan = ByUnknown.make({ sign: "PerhapsPlan" })
+
 /** Forms that only the reader of messages needs. A sign of whose thread it is comes from no such words. */
 const messageMarks: ReadonlyArray<Mark> = [
   ...machineWords,
   { form: /^<bash-stderr>/, author: ByHarness.make({ sign: "CommandOutput" }) },
   { form: /^<(?:teammate|cross-session)-message[\s>]/, author: sentByThread },
-  {
-    form: /^(?:Implement the following plan:|PLEASE IMPLEMENT THIS PLAN:)\n/,
-    author: ByOtherAgent.make({ sign: "Plan" })
-  },
+  { form: /^PLEASE IMPLEMENT THIS PLAN:\n/, author: ByOtherAgent.make({ sign: "Plan" }) },
+  // A person can write these words as well. The line of a plan that they approved holds the plan once more.
+  { form: /^Implement the following plan:\n/, author: perhapsPlan },
   { form: role, author: ByOtherAgent.make({ sign: "SubAgentTask" }) },
   { form: moved, author: notice },
   { form: /^\[Request interrupted by user/, author: notice },

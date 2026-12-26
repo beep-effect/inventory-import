@@ -28,6 +28,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { ownersCommand } from "../src/Owners.command.ts"
 import { withLines } from "./support/Lines.fixture.ts"
+import { modelLine } from "./support/ModelLines.fixture.ts"
 import { answerOf, scriptedSpawner } from "./support/Processes.fixture.ts"
 
 const now = DateTime.makeUnsafe("2031-01-02T00:00:00Z")
@@ -44,11 +45,12 @@ interface Home {
   /** The person's own folder of work, by the list of owners. */
   readonly work: string
   readonly at: (...parts: ReadonlyArray<string>) => string
-  /** Write a session of one size, last changed so many hours ago. */
+  /** Write a session of one size, last changed so many hours ago, in which a model ran unless it is said that none did. */
   readonly plant: (made: {
     readonly file: string
     readonly hours: number
     readonly records: ReadonlyArray<unknown>
+    readonly isUnanswered?: boolean
   }) => Effect.Effect<void, Fails>
   /** What the command prints with these words. */
   readonly run: (args: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<string>, Fails, Needs>
@@ -80,12 +82,14 @@ const makeHome = Effect.fnUntraced(function* (
       readonly file: string
       readonly hours: number
       readonly records: ReadonlyArray<unknown>
+      readonly isUnanswered?: boolean
     }): Effect.fn.Return<void, Fails> {
       yield* fs.makeDirectory(path.dirname(at(made.file)), { recursive: true })
       const lines = yield* Effect.forEach(made.records, (one) => UnknownValue.FromJson.encodeUnknownEffect(one), {
         concurrency: 1
       })
-      yield* fs.writeFileString(at(made.file), Str.padEnd(size - 1)(A.join(lines, "\n")) + "\n")
+      const text = `${A.join(lines, "\n")}\n${made.isUnanswered === true ? "" : modelLine()}`
+      yield* fs.writeFileString(at(made.file), Str.padEnd(size - 1)(text) + "\n")
       yield* fs.utimes(at(made.file), hoursAgo(made.hours), hoursAgo(made.hours))
     }),
     run: Effect.fnUntraced(function* (
@@ -164,6 +168,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
         `mine                           1${sizeOf(2)}       1            0  it ran mostly in your folders`,
         `private                        1${sizeOf(1)}       0            0  to sort: the thread that started it was not found`,
         "Sessions of the private launcher, which go to no store: 0.",
+        "Sessions that name no model yet, so they were not looked into: 0.",
         "Could not be read: 0 files, 0 lines and 0 repositories.",
         noStarters,
         legend,
@@ -189,6 +194,28 @@ layer(NodeServices.layer)("agents owners", (it) => {
         "Store                    Threads        Size  Active   As starter  Why",
         `mine                           1${sizeOf(1)}       0            0  it ran mostly in your folders`,
         "Sessions of the private launcher, which go to no store: 1."
+      ])
+    })
+  )
+
+  it.effect(
+    "looks into no session until one of its files names a model, and counts those that wait",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { work, at, plant, run } = yield* makeHome()
+      const unanswered = { hours: 13, records: [ran(at("acme"))], isUnanswered: true }
+      yield* plant({ file: "first/-a/session-one.jsonl", ...unanswered })
+      yield* plant({ file: "first/-a/session-one/subagents/agent-a.jsonl", ...unanswered })
+      // A sub-agent of this one was answered, so its own transcript shows where it belongs.
+      yield* plant({ file: "first/-a/session-two.jsonl", ...unanswered })
+      yield* plant({ file: "first/-a/session-two/subagents/agent-a.jsonl", hours: 13, records: [ran(work)] })
+      const printed = yield* run(["--projects", at("first")])
+      deepStrictEqual(A.take(printed, 6), [
+        "1 sessions are 1 threads. Nothing was written or sent.",
+        "Store                    Threads        Size  Active   As starter  Why",
+        `client-acme                    1${sizeOf(2)}       0            0  it ran in the client's folder or opened its files`,
+        "Sessions of the private launcher, which go to no store: 0.",
+        "Sessions that name no model yet, so they were not looked into: 1.",
+        "Could not be read: 0 files, 0 lines and 0 repositories."
       ])
     })
   )
@@ -231,6 +258,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
         // Another transcript of the first session stands in a place that nobody named.
         `private                        1${sizeOf(1)}       0            0  to sort: a part of it, or a place that may hold one, was not read`,
         "Sessions of the private launcher, which go to no store: 0.",
+        "Sessions that name no model yet, so they were not looked into: 0.",
         "Could not be read: 0 files, 0 lines and 0 repositories.",
         noStarters,
         legend,
@@ -300,18 +328,19 @@ layer(NodeServices.layer)("agents owners", (it) => {
       yield* plant({ file: `.claude/projects/-a/${sessionFile(1)}`, hours: 13, records: [ran(work)] })
       yield* plant({ file: `.claude/projects/-a/${sessionFile(2)}`, hours: 13, records: [ran(at("acme"))] })
       const printed = yield* noIndex(run([]))
-      deepStrictEqual(A.take(printed, 9), [
+      deepStrictEqual(A.take(printed, 10), [
         "2 sessions are 2 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
         `client-acme                    1${sizeOf(1)}       0            0  it ran in the client's folder or opened its files`,
         `private                        1${sizeOf(1)}       0            0  to sort: a part of it, or a place that may hold one, was not read`,
         "Sessions of the private launcher, which go to no store: 0.",
+        "Sessions that name no model yet, so they were not looked into: 0.",
         "Could not be read: 0 files, 0 lines and 0 repositories.",
         noStarters,
         legend,
         `Read: ${at(".claude/projects")}: 2 sessions`
       ])
-      deepStrictEqual(A.get(printed, 9), O.some(`Not read: ${at("gone")}: it could not be listed`))
+      deepStrictEqual(A.get(printed, 10), O.some(`Not read: ${at("gone")}: it could not be listed`))
     })
   )
 

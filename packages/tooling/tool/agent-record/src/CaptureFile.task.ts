@@ -116,21 +116,55 @@ const decoded = (bytes: Uint8Array): string => new TextDecoder().decode(bytes)
  * Use it to judge a file by all that it holds. A line that was cut off is judged as any other.
  *
  * @see {@link readLines} for capture, which goes on from where it stopped
+ * @see {@link readPiecesFrom} for the rest of a file after an offset
  * @category programs
  */
 export const readPieces = (file: string): Stream.Stream<string, SourceUnreadable, FileSystem.FileSystem> =>
+  readPiecesFrom({ file, from: 0 }).pipe(Stream.map(({ lines }) => lines))
+
+/**
+ * Some lines of a file, and the offset right after the last one that has its end
+ *
+ * @category models
+ */
+export interface Piece {
+  readonly lines: string
+  readonly end: number
+}
+
+/**
+ * What a file holds after an offset at which a line begins, in pieces that end with a line, and at last what stands
+ * after its last newline.
+ *
+ * @see {@link readPieces} for the whole of a file
+ * @category programs
+ */
+export const readPiecesFrom = ({
+  file,
+  from: start
+}: {
+  readonly file: string
+  readonly from: number
+}): Stream.Stream<Piece, SourceUnreadable, FileSystem.FileSystem> =>
   Stream.paginate(
-    0,
+    start,
     Effect.fnUntraced(function* (
       from: number
-    ): Effect.fn.Return<readonly [ReadonlyArray<string>, O.Option<number>], SourceUnreadable, FileSystem.FileSystem> {
+    ): Effect.fn.Return<readonly [ReadonlyArray<Piece>, O.Option<number>], SourceUnreadable, FileSystem.FileSystem> {
       const whole = yield* readLines({ file, from })
       if (O.isSome(whole)) {
         const { bytes, cursor } = whole.value
-        return [[decoded(bytes)], O.some(cursor).pipe(bytesCaptured, O.some)]
+        const end = bytesCaptured(O.some(cursor))
+        return [[{ lines: decoded(bytes), end }], O.some(end)]
       }
       const rest = yield* readRest({ file, from })
-      return [rest.pipe(O.map(decoded), O.toArray), O.none()]
+      return [
+        rest.pipe(
+          O.map((bytes) => ({ lines: decoded(bytes), end: from })),
+          O.toArray
+        ),
+        O.none()
+      ]
     })
   )
 

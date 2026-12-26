@@ -37,6 +37,7 @@ import { eraseSnapshot } from "./EraseSnapshot.task.ts"
 import type { EraseJob } from "./EraseWords.rules.ts"
 import { nameOfJob, nothingFound, planRefusal, sessionOfJob } from "./EraseWords.rules.ts"
 import { fingerprintEdits } from "./FingerprintErase.task.ts"
+import { forgetMessages } from "./Messages.task.ts"
 import { heldRefusals } from "./RefusedSessions.task.ts"
 import type { remote } from "./Transfer.task.ts"
 
@@ -156,7 +157,11 @@ const planJob = Effect.fnUntraced(function* ({
   const { fingerprint } = job.target
   if (fingerprint !== undefined) {
     const { edits, gaps } = yield* fingerprintEdits({ snapshot, target: fingerprint })
-    if (!A.isReadonlyArrayNonEmpty(edits)) return yield* stop(nothingFound(gaps))
+    if (!A.isReadonlyArrayNonEmpty(edits)) {
+      // The secret may have left the store in another machine's erase, and still stand in what was gathered here before.
+      yield* forgetMessages(run.messages)
+      return yield* stop(nothingFound(gaps))
+    }
     return Result.succeed({ job, edits, gaps })
   }
   const target = yield* Effect.fromOption(sessionOfJob(job), () => stop("A session target is required."))

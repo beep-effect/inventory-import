@@ -31,7 +31,7 @@ import { saidIn } from "./ClaudeMessages.rules.ts"
 import type { ReadLine } from "./ClaudeWitness.task.ts"
 import type { Copies } from "./CopiedLines.rules.ts"
 import { CopyFate } from "./CopiedLines.rules.ts"
-import { sessionOf } from "./SessionFile.rules.ts"
+import { isBesideParent, sessionOf } from "./SessionFile.rules.ts"
 import { grouped } from "./Threads.rules.ts"
 
 const parsedBy = ParserVersion.make("claude-messages@1")
@@ -63,13 +63,28 @@ export interface FileMessages {
 const isMain = (file: string): boolean => !/\/|^agent-/.test(file)
 
 /** Two captures of one file, or two copies of one missing line, give the same name. */
-const nameOf = ({ session, copiedFrom, line, place }: Message): string =>
+const nameOf = ({ session, copiedFrom, line, file, place }: Message): string =>
   pipe(
     copiedFrom,
     O.map((source) => [source.session, source.line]),
     O.orElse(() => O.map(line, (id) => [session.sessionId, id])),
-    O.getOrElse(() => [session.sessionId, "at", String(place)]),
+    O.getOrElse(() => [session.sessionId, file, "at", String(place)]),
     A.join("\n")
+  )
+
+/** The session that a transcript belongs to: the one its path names, or its lines where the path names none. */
+const sessionIn = (lines: ReadonlyArray<ReadLine>): O.Option<string> =>
+  O.flatMap(A.head(lines), ({ segment: { source, file } }) => {
+    const byPath = sessionOf({ harness: source.harness, file })
+    if (!isBesideParent(file)) return byPath
+    const byLines = A.findFirst(lines, ({ name }) => O.flatMap(name, ({ sessionId }) => sessionId))
+    return O.orElse(byLines, () => byPath)
+  })
+
+/** The sessions that a line itself names: the one it was written in, and the one it was copied from. */
+const namedBy = ({ name }: Pick<ReadLine, "name">): ReadonlyArray<string> =>
+  A.flatMap(O.toArray(name), ({ sessionId, forkedFrom }) =>
+    A.getSomes([sessionId, O.map(forkedFrom, (source) => source.sessionId)])
   )
 
 /**
@@ -94,7 +109,7 @@ export const messagesIn = ({
     const { segment } = yield* A.head(lines)
     const { source, file, writer } = segment
     yield* O.liftPredicate(file, Str.endsWith(".jsonl"))
-    const session = yield* sessionOf({ harness: source.harness, file })
+    const session = yield* sessionIn(lines)
     const read = A.map(lines, (line) => ({ ...line, sign: O.flatMap(line.record, SignLine.decodeUnknownOption) }))
     const signs = A.filterMap(
       read,
@@ -103,11 +118,16 @@ export const messagesIn = ({
     const [, said] = A.mapAccum(read, 0, (place, line, at) => {
       const fate = copies.fates.pipe(
         HashMap.get(at),
-        O.getOrElse(() => CopyFate.Kept({ copied: O.none() }))
+        O.getOrElse(() => CopyFate.Kept({ copied: O.none(), through: [] }))
       )
       const written = O.all({ sign: line.sign, bytes: line.bytes })
       if (O.isNone(written) || !CopyFate.$is("Kept")(fate)) return [place, O.none<SaidLine>()]
       const { sign, bytes } = written.value
+      const behind = pipe(
+        [...namedBy(line), ...O.toArray(sessionOf({ harness: source.harness, file })), ...fate.through],
+        A.filter((other) => other !== session),
+        A.dedupe
+      )
       const messages = A.map(saidIn({ line: sign, isMain: isMain(file) }), ({ author, text }, index) =>
         Message.make({
           session: SessionKey.make({ harness: source.harness, sessionId: session }),
@@ -122,6 +142,7 @@ export const messagesIn = ({
           bytes: LineBytes.make(bytes),
           line: O.filter(sign.uuid, Str.isNonEmpty),
           copiedFrom: fate.copied,
+          behind,
           parsedBy
         })
       )

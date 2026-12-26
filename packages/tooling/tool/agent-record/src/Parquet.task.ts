@@ -92,6 +92,7 @@ const columns = {
     bytes: { from: number, length: number },
     line: string,
     copiedFrom: { session: string, line: string },
+    behind: [string],
     parsedBy: string
   }
 } satisfies Record<WitnessTable | "claim" | "message", object>

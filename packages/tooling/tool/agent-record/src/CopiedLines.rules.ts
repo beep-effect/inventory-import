@@ -23,7 +23,7 @@ import * as Str from "effect/String"
 import { CopiedLine } from "@beep/agent-record-model/Message"
 
 import type { LineName } from "./ClaudeTranscript.schema.ts"
-import { sessionOf } from "./SessionFile.rules.ts"
+import { isBesideParent, sessionOf } from "./SessionFile.rules.ts"
 
 /**
  * The line that a copy repeats, as the copy names it
@@ -35,9 +35,6 @@ export interface Source {
   /** Nothing where the copy names only the session. */
   readonly line: O.Option<string>
 }
-
-/** Whether a file is a sub-agent's transcript beside its session's, where older versions of the harness kept it. */
-const isBesideParent = Str.match(/^agent-[^/]+\.jsonl$/)
 
 /**
  * The line that a line of a file was copied from, or nothing where it was written there.
@@ -60,7 +57,7 @@ export const sourceOf = ({
   /** Whether the session was erased, whoever sent it. */
   readonly isErased: (session: string) => boolean
 }): O.Option<Source> => {
-  const isWrittenHere = (session: string): boolean => O.isSome(isBesideParent(file)) && !isErased(session)
+  const isWrittenHere = (session: string): boolean => isBesideParent(file) && !isErased(session)
   return O.flatMap(sessionOf({ harness: "ClaudeCode", file }), (own) =>
     name.forkedFrom.pipe(
       O.map(({ sessionId, messageUuid }) => ({ session: sessionId, line: O.orElse(messageUuid, () => name.uuid) })),
@@ -106,7 +103,7 @@ export interface HeldFile {
  * @category models
  */
 export type CopyFate = Data.TaggedEnum<{
-  readonly Kept: { readonly copied: O.Option<CopiedLine> }
+  readonly Kept: { readonly copied: O.Option<CopiedLine>; readonly through: ReadonlyArray<string> }
   readonly Repeated: {}
   readonly OfErased: {}
 }>
@@ -116,8 +113,8 @@ export type CopyFate = Data.TaggedEnum<{
  *
  * **Details**
  *
- * `Kept` counts here, for want of its source, and says what it repeats where the copy names it. `Repeated` counts in
- * another transcript. `OfErased` was copied from an erased session and counts nowhere.
+ * `Kept` counts here, for want of its source, and says what it repeats where the copy names it, and through which
+ * sessions it came. `Repeated` counts in another transcript. `OfErased` was copied from an erased session and counts nowhere.
  *
  * @see {@link sortCopies} for what decides it
  * @category models
@@ -209,7 +206,7 @@ export const addCounts = ({ left, right }: { readonly left: CopyCounts; readonly
 type Origin = Data.TaggedEnum<{
   readonly Written: {}
   readonly Erased: {}
-  readonly Lost: { readonly key: string }
+  readonly Lost: { readonly key: string; readonly through: ReadonlyArray<string> }
 }>
 const Origin = Data.taggedEnum<Origin>()
 
@@ -224,17 +221,19 @@ const originOf = (input: {
   readonly heldBy: HeldBySession
   readonly isErased: (session: string) => boolean
 }): Origin => {
-  const follow = ({ at, passed }: { readonly at: CopiedLine; readonly passed: ReadonlyArray<string> }): Origin => {
-    const key = `${at.session}/${at.line}`
-    const ring = A.dropWhile(passed, (one) => one !== key)
-    if (A.isReadonlyArrayNonEmpty(ring)) return Origin.Lost({ key: A.min(ring, Order.String) })
+  const nameOf = ({ session, line }: CopiedLine): string => `${session}/${line}`
+  const follow = ({ at, passed }: { readonly at: CopiedLine; readonly passed: ReadonlyArray<CopiedLine> }): Origin => {
+    const key = nameOf(at)
+    const through = A.dedupe(A.map(A.append(passed, at), ({ session }) => session))
+    const ring = A.dropWhile(A.map(passed, nameOf), (one) => one !== key)
+    if (A.isReadonlyArrayNonEmpty(ring)) return Origin.Lost({ key: A.min(ring, Order.String), through })
     return HashMap.get(input.heldBy, at.session).pipe(
       O.flatMap(({ lines }) => HashMap.get(lines, at.line)),
       O.match({
-        onNone: () => (input.isErased(at.session) ? Origin.Erased() : Origin.Lost({ key })),
+        onNone: () => (input.isErased(at.session) ? Origin.Erased() : Origin.Lost({ key, through })),
         onSome: O.match({
           onNone: () => Origin.Written(),
-          onSome: (next) => follow({ at: next, passed: A.append(passed, key) })
+          onSome: (next) => follow({ at: next, passed: A.append(passed, at) })
         })
       })
     )
@@ -300,13 +299,15 @@ export const sortCopies = ({
   readonly seen: MutableHashSet.MutableHashSet<string>
 }): Copies => {
   const fateOf = ({ session, line }: Source): CopyFate => {
-    if (O.isNone(line)) return isErased(session) ? CopyFate.OfErased() : CopyFate.Kept({ copied: O.none() })
+    if (O.isNone(line)) {
+      return isErased(session) ? CopyFate.OfErased() : CopyFate.Kept({ copied: O.none(), through: [session] })
+    }
     const copied = CopiedLine.make({ session, line: line.value })
     return Origin.$match(originOf({ copied, heldBy, isErased }), {
       Written: () => CopyFate.Repeated(),
       Erased: () => CopyFate.OfErased(),
-      Lost: ({ key }) =>
-        isFirst({ seen, key: `line ${key}` }) ? CopyFate.Kept({ copied: O.some(copied) }) : CopyFate.Repeated()
+      Lost: ({ key, through }) =>
+        isFirst({ seen, key: `line ${key}` }) ? CopyFate.Kept({ copied: O.some(copied), through }) : CopyFate.Repeated()
     })
   }
   const fates = HashMap.fromIterable(A.map(found, ({ place, source }) => [place, fateOf(source)] as const))

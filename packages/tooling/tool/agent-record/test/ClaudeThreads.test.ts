@@ -7,7 +7,7 @@
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
-import { assertNone, assertSome, deepStrictEqual } from "@effect/vitest/utils"
+import { assertNone, assertSome, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
@@ -42,6 +42,7 @@ import { runOutcomeReader } from "../src/Outcomes.task.ts"
 import type { Shown } from "../src/ThreadSigns.rules.ts"
 import { beginningOf, makeShownIn, remoteName } from "../src/ThreadSigns.rules.ts"
 import { placeThreads } from "../src/Threads.rules.ts"
+import { modelLine } from "./support/ModelLines.fixture.ts"
 
 const home = "/home/x"
 const work = `${home}/work/app`
@@ -77,7 +78,7 @@ const used = ({ name, input = {} }: { readonly name: string; readonly input?: un
 const linesOf = (records: ReadonlyArray<unknown>) =>
   Effect.map(
     Effect.forEach(records, (record) => UnknownValue.FromJson.encodeUnknownEffect(record), { concurrency: 1 }),
-    (lines) => A.join([...lines, ""], "\n")
+    (lines) => A.join([...lines, modelLine()], "\n")
   )
 /** What a session's own transcript shows when it holds these records. */
 const shownBy = Effect.fnUntraced(function* (
@@ -1625,6 +1626,59 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
   )
 
   it.effect(
+    "leaves out each session that holds what was said under a private model, wherever that one stands",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { projects, plant } = yield* makePlaces()
+      const underPrivate = { type: "api-request", params: { model: "private/one" } }
+      const markOf = (uuid: string) => ({ type: "system", subtype: "compact_boundary", cwd: work, uuid })
+      const said = typed({ says: "go" })
+      const copied = (sessionId: string) => ({ ...said, forkedFrom: { sessionId } })
+      yield* plant({ file: "-a/hidden.jsonl", records: [said, underPrivate, markOf("one"), said] })
+      yield* plant({ file: "-b/named.jsonl", records: [copied("hidden")] })
+      yield* plant({ file: "-c/further.jsonl", records: [copied("named")] })
+      yield* plant({ file: "-b/marked.jsonl", records: [markOf("one"), said] })
+      yield* plant({ file: "-d/parent.jsonl", records: [said] })
+      yield* plant({
+        file: "-d/agent-1.jsonl",
+        records: [{ ...said, isSidechain: true, sessionId: "parent" }, underPrivate]
+      })
+      yield* plant({ file: "-e/open.jsonl", records: [said, markOf("two"), said] })
+      yield* plant({ file: "-e/after.jsonl", records: [markOf("two"), said] })
+      const { parts, withheld } = yield* readClaudeParts({ projects: [projects], list, home })
+      const kept = A.sort(
+        A.map(parts, ({ session }) => session),
+        Str.Order
+      )
+      deepStrictEqual(kept, ["after", "open"])
+      strictEqual(withheld, 6)
+    })
+  )
+
+  it.effect(
+    "places a thread whose later half names no model yet, and doubts a session that may name one in an unread file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const { projects, plant, write, placed } = yield* makePlaces()
+      const goesOn = { type: "continued-in", continuedInSessionId: "later" }
+      const unanswered = yield* UnknownValue.FromJson.encodeUnknownEffect(typed({ says: "go" }))
+      yield* plant({ file: "-a/early.jsonl", records: [typed({ says: "go" }), goesOn] })
+      yield* write({ file: "-a/later.jsonl", lines: `${unanswered}\n` })
+      yield* write({ file: "-a/shut.jsonl", lines: `${unanswered}\n` })
+      const children = path.join(projects, "-a/shut/subagents")
+      yield* fs.makeDirectory(children, { recursive: true })
+      yield* fs.symlink(path.join(children, "nowhere"), path.join(children, "agent-1.jsonl"))
+      const found = yield* placed(list)
+      deepStrictEqual(found, [
+        ["early", "mine", "OwnFolder"],
+        ["shut", "private", "PartUnread"]
+      ])
+      const { waiting } = yield* readClaudeParts({ projects: [projects], list, home })
+      strictEqual(waiting, 1)
+    })
+  )
+
+  it.effect(
     "names a folder that cannot be listed and reads the others",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const { root, projects, plant } = yield* makePlaces()
@@ -1693,7 +1747,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const { root, projects, write } = yield* makePlaces()
-      yield* write({ file: "-a/one.jsonl", lines: "{ cut off\n" })
+      yield* write({ file: "-a/one.jsonl", lines: `{ cut off\n${modelLine()}` })
       yield* fs.copy(projects, path.join(root, "older"))
       const { unreadLines } = yield* readClaudeParts({ projects: [projects, path.join(root, "older")], list, home })
       deepStrictEqual(unreadLines, 1)

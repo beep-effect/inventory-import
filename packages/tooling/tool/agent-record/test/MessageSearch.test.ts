@@ -30,7 +30,8 @@ import type {
   EnrollmentUnreadable,
   RebuildStopped,
   RefusalsStopped,
-  TransferStopped
+  TransferStopped,
+  ViewStopped
 } from "@beep/agent-record/AgentRecordTool"
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -55,6 +56,7 @@ type Fails =
   | RefusalsStopped
   | S.SchemaError
   | TransferStopped
+  | ViewStopped
 
 /** A home folder whose store has the messages of the transcripts given, or has none gathered. */
 const machineWith = Effect.fnUntraced(function* (
@@ -203,6 +205,161 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("agents search"
   )
 
   it.effect(
+    "finds words that stand together across the end of a line or two spaces",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const says = "Leave the\n  gate  alone"
+      const { search } = yield* machineWith(
+        O.some([{ file: "wrapped.jsonl", lines: [typed({ session: "wrapped", uuid: "a", says })] }])
+      )
+      const found = yield* search(["the gate alone"])
+      assertTrue(has(found)("1 message found."))
+    })
+  )
+
+  it.effect(
+    "shows the part around the word also in a script that is written with composed characters",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const says = `${Str.repeat(200)("\uc0c1\uc790 ")}\uc5f4\uc1e0 ${Str.repeat(200)("\uc0c1\uc790 ")}`
+      const { search } = yield* machineWith(
+        O.some([{ file: "boxes.jsonl", lines: [typed({ session: "boxes", uuid: "a", says })] }])
+      )
+      const found = yield* search(["\uc5f4\uc1e0"])
+      assertTrue(A.some(said(found), Str.includes("\uc5f4\uc1e0")))
+    })
+  )
+
+  it.effect(
+    "cuts to the word that was found, not to letters or a space that only look alike",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const partOf = Effect.fnUntraced(function* (long: {
+        readonly filler: string
+        readonly holds: string
+        readonly word: string
+      }): Effect.fn.Return<string, Fails, Needs> {
+        const says = `${Str.repeat(200)(long.filler)}${long.holds} ${Str.repeat(200)("tail ")}`
+        const { search } = yield* machineWith(
+          O.some([{ file: "long.jsonl", lines: [typed({ session: "long", uuid: "a", says })] }])
+        )
+        const found = yield* search([long.word])
+        return A.join(said(found), "\n")
+      })
+      // The first syllable is a part of the filler's, once each is taken apart into its letters.
+      const syllable = yield* partOf({ filler: "\uc0c1\uc790 ", holds: "\uc0ac\uacfc", word: "\uc0ac" })
+      assertTrue(Str.includes("\uc0ac\uacfc")(syllable))
+      const spaced = yield* partOf({ filler: "navigate ", holds: "the gate", word: " gate" })
+      assertTrue(Str.includes("the gate")(spaced))
+      const lastLetter = yield* partOf({
+        filler: "word ",
+        holds: "\u039f\u0394\u039f\u03a3",
+        word: "\u03bf\u03b4\u03bf\u03c3"
+      })
+      assertTrue(Str.includes("\u039f\u0394\u039f\u03a3")(lastLetter))
+    })
+  )
+
+  it.effect(
+    "neither shows nor counts a line whose session the list refuses, though another file holds it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { folder } = yield* machineWith(
+        O.some([
+          {
+            file: "copy.jsonl",
+            lines: [
+              typed({
+                session: "copy",
+                uuid: "b",
+                says: "open the copied box",
+                from: { sessionId: "gone", messageUuid: "a" }
+              }),
+              typed({ session: "copy", uuid: "c", says: "open my own box" })
+            ]
+          },
+          // An older version wrote a sub-agent's transcript beside its parent's.
+          { file: "agent-1.jsonl", lines: [typed({ session: "gone", uuid: "d", says: "open the inner box" })] }
+        ])
+      )
+      const refused = yield* refusedList({
+        entries: [{ ...refusedSession({ sessionId: "gone" }), sender: { person: "Invented", machine: "one" } }]
+      })
+      const { find } = yield* makeMessageSearch({ folder, refused })
+      const { total, messages } = yield* find(
+        MessageQuery.make({ words: ["open"], by: O.none(), session: O.none(), since: O.none(), limit: 20 })
+      )
+      deepStrictEqual([total, A.map(messages, ({ message }) => message.text)], [1, ["open my own box"]])
+    })
+  )
+
+  it.effect(
+    "leaves out a line that came through a refused session or names it, however it got here",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const passedOn = [
+        {
+          file: "a-last.jsonl",
+          lines: [
+            typed({
+              session: "a-last",
+              uuid: "c1",
+              says: "open twice",
+              from: { sessionId: "between", messageUuid: "b1" }
+            })
+          ]
+        },
+        {
+          file: "between.jsonl",
+          lines: [
+            typed({
+              session: "between",
+              uuid: "b1",
+              says: "open twice",
+              from: { sessionId: "gone", messageUuid: "a1" }
+            })
+          ]
+        }
+      ]
+      const unnamed =
+        '{"type":"user","sessionId":"plain","entrypoint":"cli","forkedFrom":{"sessionId":"gone"},"message":{"content":"open unnamed"}}'
+      const { folder } = yield* machineWith(
+        O.some([
+          ...passedOn,
+          { file: "plain.jsonl", lines: [unnamed, typed({ session: "plain", uuid: "p", says: "open here" })] },
+          // The file is refused by the name in its path, though its lines name the session that started it.
+          { file: "agent-gone.jsonl", lines: [typed({ session: "plain", uuid: "q", says: "open beside" })] },
+          {
+            file: "agent-2.jsonl",
+            lines: [
+              typed({ session: "plain", uuid: "r", says: "open inside" }),
+              typed({ session: "gone", uuid: "s", says: "open elsewhere" })
+            ]
+          }
+        ])
+      )
+      const query = MessageQuery.make({ words: ["open"], by: O.none(), session: O.none(), since: O.none(), limit: 20 })
+      const textsWithout = Effect.fnUntraced(function* (
+        sessions: ReadonlyArray<string>
+      ): Effect.fn.Return<ReadonlyArray<string>, Fails, Needs> {
+        const refused = yield* refusedList({
+          entries: A.map(sessions, (sessionId) => ({
+            ...refusedSession({ sessionId }),
+            sender: { person: "Invented", machine: "one" }
+          }))
+        })
+        const { find } = yield* makeMessageSearch({ folder, refused })
+        const { messages } = yield* find(query)
+        return A.sort(
+          A.map(messages, ({ message }) => message.text),
+          Str.Order
+        )
+      })
+      const all = yield* textsWithout([])
+      deepStrictEqual(all, ["open beside", "open elsewhere", "open here", "open inside", "open twice", "open unnamed"])
+      const without = yield* textsWithout(["gone"])
+      deepStrictEqual(without, ["open beside", "open here", "open inside"])
+      const withoutFile = yield* textsWithout(["agent-gone"])
+      deepStrictEqual(A.contains(withoutFile, "open beside"), false)
+    })
+  )
+
+  it.effect(
     "neither shows nor counts a session that the list refuses, of that sender only",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const { folder } = yield* machineWith(
@@ -237,13 +394,13 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("agents search"
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const bare = yield* machineWith(O.none())
       const none = yield* bare.search(["open"]).pipe(Effect.result, Effect.map(saidFailure))
-      assertFailure(none, { tag: "MessagesUnreadable", reason: noMessages })
+      assertFailure(none, { tag: "ViewStopped", reason: `Could not read the messages: ${noMessages}` })
       const damaged = yield* machineWith(O.some([gate]))
       const fs = yield* FileSystem.FileSystem
       const table = yield* messagesTable(damaged.folder)
       yield* fs.writeFileString(table, "no table")
       const unread = yield* damaged.search(["open"]).pipe(Effect.result, Effect.map(saidFailure))
-      assertFailure(unread, { tag: "MessagesUnreadable", reason: damagedMessages })
+      assertFailure(unread, { tag: "ViewStopped", reason: `Could not read the messages: ${damagedMessages}` })
       const broken = yield* machineWith(O.some([{ file: "bad.jsonl", lines: ["{broken"] }]))
       const lines = yield* broken.search(["open"])
       assertTrue(has(lines)("No message holds all of these words."))

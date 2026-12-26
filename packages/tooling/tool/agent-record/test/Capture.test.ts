@@ -12,12 +12,13 @@ import * as NodeZlib from "node:zlib"
 
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { expect, layer } from "@effect/vitest"
-import { assertEquals, assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertEquals, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -30,10 +31,10 @@ import * as Digest from "effect/crypto/Digest"
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { GitHubLogin, MachineName, RepositoryName } from "@beep/agent-record-model/Common"
 import type { Segment } from "@beep/agent-record-model/Evidence"
-import { Coverage, Cursor, Manifest, Receipt } from "@beep/agent-record-model/Evidence"
+import { Coverage, Cursor, Manifest, Receipt, Rewritten, Source } from "@beep/agent-record-model/Evidence"
 import { Redactor } from "@beep/agent-record-model/Redactor"
 import type { Chunk } from "@beep/agent-record-model/SourceReader"
-import { SourceReader } from "@beep/agent-record-model/SourceReader"
+import { ReadRequest, SourceReader } from "@beep/agent-record-model/SourceReader"
 import type { OutboxUnwritable } from "@beep/agent-record/AgentRecordTool"
 import { CaptureInvariant, LedgerUnreadable } from "@beep/agent-record/AgentRecordTool"
 import { CaptureSummary, capture } from "@beep/agent-record/Capture"
@@ -148,6 +149,17 @@ const filesOf = (summary: CaptureSummary) =>
     A.sort(
       A.map(segments, ({ file }) => file),
       Str.Order
+    )
+  )
+
+/** Why a run could not read something, a reason for each receipt that says so. */
+const unparsedIn = (summary: CaptureSummary) =>
+  Effect.map(
+    receiptsOf(summary),
+    A.filterMap(
+      Filter.fromPredicateOption(({ coverage }: Receipt) =>
+        Coverage.guards.Unparsed(coverage) ? O.some(coverage.reason) : O.none()
+      )
     )
   )
 
@@ -436,6 +448,225 @@ layer(services)("agents capture", (it) => {
       const underOrdinary = yield* goOn(modelLine())
       expect(underPrivate).toStrictEqual([0, 0])
       expect(underOrdinary).toStrictEqual([0, 2])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "holds back unanswered words also where more follows than one read takes, and keeps them with the answer",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const long = `{"type":"user","text":"${Str.repeat(9 * 1024 * 1024)("x")}"}\n`
+      const answered = line({ type: "user", cwd: "/work/widgets" }) + modelLine()
+      const keptOf = Effect.fnUntraced(function* (
+        answer: string
+      ): Effect.fn.Return<ReadonlyArray<readonly [from: number, to: number]>, Fails, Needs> {
+        const where = yield* setUp()
+        const transcript = path.join(where.projects, projectFolder("/work/widgets"), "s1.jsonl")
+        yield* fs.writeFileString(transcript, answered + long + long)
+        const early = yield* run(where)
+        yield* fs.writeFileString(transcript, answer, { flag: "a" })
+        const later = yield* run(where)
+        const manifests = yield* Effect.forEach([early, ...(later.segments > 0 ? [later] : [])], manifestOf, {
+          concurrency: 1
+        })
+        return A.filterMap(
+          A.flatMap(manifests, ({ segments }) => segments),
+          Filter.fromPredicateOption(({ file, cursor }) =>
+            file === "s1.jsonl" && Cursor.guards.Bytes(cursor) ? O.some([cursor.from, cursor.to] as const) : O.none()
+          )
+        )
+      })
+      const underPrivate = yield* keptOf(modelLine("private/one"))
+      expect(underPrivate).toStrictEqual([[0, answered.length]])
+      const underOrdinary = yield* keptOf(modelLine())
+      const first = answered.length + long.length
+      expect(underOrdinary).toStrictEqual([
+        [0, answered.length],
+        [answered.length, first],
+        [first, first + long.length + modelLine().length]
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "keeps nothing of a session that went on under a private model in another project's folder",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      yield* Effect.forEach(
+        ["s1.jsonl", "s1/subagents/agent-z.jsonl"],
+        Effect.fnUntraced(function* (elsewhere): Effect.fn.Return<void, Fails, Needs> {
+          const where = yield* setUp()
+          const other = path.join(where.projects, projectFolder("/work/other"), elsewhere)
+          yield* fs.makeDirectory(path.dirname(other), { recursive: true })
+          yield* fs.writeFileString(other, line({ type: "user", cwd: "/work/other" }) + modelLine("private/one"))
+          const summary = yield* run(where)
+          const files = yield* filesOf(summary)
+          expect(files).toStrictEqual(["s2.jsonl"])
+          expect(summary.withheld).toBe(1)
+        }),
+        { concurrency: 1, discard: true }
+      )
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "leaves out a session with a transcript that cannot be read, says so, and keeps the others of its folder",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      const folder = path.join(where.projects, projectFolder("/work/widgets"))
+      yield* fs.writeFileString(
+        path.join(folder, "s6.jsonl"),
+        line({ type: "user", cwd: "/work/widgets" }) + modelLine()
+      )
+      yield* fs.symlink(path.join(folder, "nowhere"), path.join(folder, "s1/subagents/agent-y.jsonl"))
+      const summary = yield* run(where)
+      const files = yield* filesOf(summary)
+      expect(files).toStrictEqual(["s2.jsonl", "s6.jsonl"])
+      const unparsed = yield* unparsedIn(summary)
+      expect(unparsed).toStrictEqual([
+        expect.stringMatching(/^1 file could not be read, .*; 1 segment was still kept$/s)
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "keeps nothing of a session that holds what was said under a private model, however far back that was",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      const folder = path.join(where.projects, projectFolder("/work/widgets"))
+      const typed = line({ type: "user", cwd: "/work/widgets" })
+      const mark = (uuid: string) =>
+        `{"type":"system","subtype":"compact_boundary","uuid":"${uuid}","cwd":"/work/widgets"}\n`
+      const copied = (session: string) =>
+        `{"type":"user","cwd":"/work/widgets","forkedFrom":{"sessionId":"${session}","messageUuid":"u"}}\n`
+      yield* Effect.forEach(
+        [
+          // The mark stands after the line that names the model.
+          { file: "p1.jsonl", text: typed + modelLine("private/one") + mark("b1") + typed },
+          { file: "p2.jsonl", text: copied("p1") + modelLine() },
+          { file: "p3.jsonl", text: copied("p2") + modelLine() },
+          { file: "p4.jsonl", text: mark("b1") + typed + modelLine() },
+          // The same two ways to go on from an ordinary session.
+          { file: "q1.jsonl", text: typed + modelLine() + mark("b2") + typed + modelLine() },
+          { file: "q2.jsonl", text: copied("q1") + modelLine() },
+          { file: "q3.jsonl", text: mark("b2") + typed + modelLine() }
+        ],
+        ({ file, text }) => fs.writeFileString(path.join(folder, file), text),
+        { concurrency: 1, discard: true }
+      )
+      yield* fs.remove(path.join(folder, "s1"), { recursive: true })
+      const summary = yield* run(where)
+      const files = yield* filesOf(summary)
+      expect(files).toStrictEqual(["q1.jsonl", "q2.jsonl", "q3.jsonl", "s1.jsonl", "s2.jsonl"])
+      expect([summary.withheld, summary.waiting]).toStrictEqual([4, 0])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "takes an older version's sub-agent transcript, which stands beside its session's, for a part of that session",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const asked = `{"type":"user","isSidechain":true,"sessionId":"s1","cwd":"/work/widgets"}\n`
+      const keptWith = Effect.fnUntraced(function* (models: {
+        readonly own: string
+        readonly child: string
+      }): Effect.fn.Return<ReadonlyArray<string>, Fails, Needs> {
+        const where = yield* setUp()
+        const folder = path.join(where.projects, projectFolder("/work/widgets"))
+        yield* fs.remove(path.join(folder, "s1"), { recursive: true })
+        yield* fs.writeFileString(
+          path.join(folder, "s1.jsonl"),
+          line({ type: "user", cwd: "/work/widgets" }) + modelLine(models.own)
+        )
+        yield* fs.writeFileString(path.join(folder, "agent-x.jsonl"), asked + modelLine(models.child))
+        const summary = yield* run(where)
+        return yield* filesOf(summary)
+      })
+      const underPrivateChild = yield* keptWith({ own: "example-model", child: "private/one" })
+      expect(underPrivateChild).toStrictEqual(["s2.jsonl"])
+      const besidePrivate = yield* keptWith({ own: "private/one", child: "example-model" })
+      expect(besidePrivate).toStrictEqual(["s2.jsonl"])
+      const ordinary = yield* keptWith({ own: "example-model", child: "example-model" })
+      expect(ordinary).toStrictEqual(["agent-x.jsonl", "s1.jsonl", "s2.jsonl"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "keeps the other sessions of a folder when one of its transcripts cannot be opened",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      const folder = path.join(where.projects, projectFolder("/work/widgets"))
+      yield* fs.symlink(path.join(folder, "nowhere"), path.join(folder, "s0.jsonl"))
+      const summary = yield* run(where)
+      const files = yield* filesOf(summary)
+      assertTrue(A.contains(files, "s1.jsonl"))
+      const reasons = yield* unparsedIn(summary)
+      expect(reasons).toStrictEqual([expect.stringMatching(/^1 file could not be read, .*s0\.jsonl/s)])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "holds a session back while what may show a private model elsewhere cannot be read, and names nothing of it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const general = expect.stringContaining(
+        "something outside it that shows whether it may be kept could not be read"
+      )
+      // A link to itself is there and cannot be read.
+      const keptBeside = Effect.fnUntraced(function* (loop: string): Effect.fn.Return<CaptureSummary, Fails, Needs> {
+        const where = yield* setUp()
+        const at = path.join(where.projects, loop)
+        yield* fs.symlink(at, at)
+        const summary = yield* run(where)
+        const reasons = yield* unparsedIn(summary)
+        assertTrue(A.isReadonlyArrayNonEmpty(reasons))
+        expect(reasons).toStrictEqual(A.map(reasons, () => general))
+        assertTrue(!A.some(reasons, Str.includes(loop)))
+        return summary
+      })
+      const transcript = yield* keptBeside(`${projectFolder("/work/other")}/s1.jsonl`)
+      const files = yield* filesOf(transcript)
+      expect(files).toStrictEqual(["s2.jsonl"])
+      // Any session may have gone on in a project's folder that cannot be listed.
+      const project = yield* keptBeside("-loop")
+      expect(project.segments).toBe(0)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "gives out no other file of a session that went on under a private model since its files were listed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      const root = path.join(where.projects, projectFolder("/work/widgets"))
+      const reader = yield* makeClaudeCodeReader({ projects: where.projects, enrollment })
+      const source = Source.make({
+        harness: "ClaudeCode",
+        repository: RepositoryName.make("example/widgets"),
+        root,
+        capture: Rewritten.make({})
+      })
+      const { files } = yield* reader.files(source)
+      const file = "s1/subagents/agent-a.meta.json"
+      assertTrue(A.contains(files, file))
+      const request = ReadRequest.make({ source, file, after: O.none() })
+      const before = yield* reader.read(request)
+      const isWhole = O.map(before, ({ isLast }) => isLast)
+      assertSome(isWhole, true)
+      yield* fs.writeFileString(path.join(root, "s1.jsonl"), modelLine("private/one"), { flag: "a" })
+      const after = yield* reader.read(request)
+      assertNone(after)
     }, Effect.scoped)
   )
 

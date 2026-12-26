@@ -171,6 +171,39 @@ layer(Digest.layerWebCrypto)("the messages of a transcript", (it) => {
   )
 
   it.effect(
+    "belong to the session that their lines name where a sub-agent's file stands beside its parent",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Needs> {
+      const read = yield* readAll({
+        transcripts: [{ file: "agent-x.jsonl", lines: [typed({ session: "one", uuid: "a", says: "Look here" })] }]
+      })
+      deepStrictEqual(
+        A.map(
+          A.flatMap(read, ({ read }) => messagesOf(read)),
+          ({ session }) => session.sessionId
+        ),
+        ["one"]
+      )
+    })
+  )
+
+  it.effect(
+    "have names of their own where a session's files hold lines without an id at the same place",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Needs> {
+      const read = yield* readAll({
+        transcripts: A.map(["one.jsonl", "one/subagents/agent-x.jsonl"], (file) => ({
+          file,
+          lines: [typed({ session: "one", says: "Look here" })]
+        }))
+      })
+      const names = A.map(
+        A.flatMap(read, ({ read }) => linesOf(read)),
+        ({ name }) => name
+      )
+      assertEquals(A.dedupe(names).length, 2)
+    })
+  )
+
+  it.effect(
     "leave out a line that another transcript holds, and one from an erased session",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Needs> {
       const transcripts = [

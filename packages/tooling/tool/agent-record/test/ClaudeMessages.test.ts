@@ -110,6 +110,8 @@ describe("who a line's words are by", () => {
     ])
     const merged = "Pull request #7 (https://example.com/7) was merged into main, so T3 Code stopped watching it."
     deepStrictEqual(partsOf(inT3({ says: merged })), [["Harness", "Notice", merged]])
+    const own = "Pull request #12 (the crates one) was merged into main. Now fix the pallets"
+    deepStrictEqual(partsOf(inT3({ says: own })), [["Person", "UnmarkedInT3", own]])
     deepStrictEqual(partsOf(typed({ says: "[Request interrupted by user for tool use]" })), [
       ["Harness", "Notice", "[Request interrupted by user for tool use]"]
     ])
@@ -226,8 +228,20 @@ describe("several authors in one message", () => {
       ["OtherAgent", "Plan", plan],
       ["Person", "TypedAtPrompt", "Twice"]
     ])
+    // A person can begin with the same words, and an older harness kept no plan beside them.
+    deepStrictEqual(partsOf(typed({ says: plan })), [["Unknown", "PerhapsPlan", plan]])
     const inApp = "PLEASE IMPLEMENT THIS PLAN:\nCount every crate"
     deepStrictEqual(partsOf(inT3({ says: inApp })), [["OtherAgent", "Plan", inApp]])
+  })
+
+  it("leaves an agent's task with that agent where it opens as a plan does", () => {
+    const plan = "Implement the following plan:\n\nCount every crate"
+    deepStrictEqual(partsOfSubAgent(typed({ says: plan })), [["OtherAgent", "SubAgentTask", plan]])
+    deepStrictEqual(partsOf(typed({ says: plan, isSidechain: true })), [["OtherAgent", "SubAgentTask", plan]])
+    deepStrictEqual(partsOf(inT3({ says: A.map([agentNote, plan], (text) => ({ type: "text", text })) })), [
+      ["OtherAgent", "SentByThread", agentNote],
+      ["OtherAgent", "SentByThread", plan]
+    ])
   })
 
   it("cuts off what a person attached, and how a program wants the result", () => {

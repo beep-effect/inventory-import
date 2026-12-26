@@ -260,6 +260,8 @@ const finishErase = Effect.fnUntraced(
     // A build that read the evidence before this erase loses what it gathered, so it cannot put erased words back.
     yield* forgetMessages(messages)
     yield* applyAll({ client, operation })
+    // One that read the evidence before the edits may have gathered it only now.
+    yield* forgetMessages(messages)
     const refused = yield* holdIfPossible({ hold, jobs: [started.job] })
     const published = yield* publishSharedRebuild({ url: hold.url, kept, messages, refused, erase: true }).pipe(
       Effect.scoped
@@ -382,6 +384,9 @@ const runErase = Effect.fn("agents.erase")(function* (input: EraseInput): Effect
     starting
   }).pipe(Effect.tapError(() => sayListed(hold)))
   const last = yield* lastReading({ hold, jobs: A.map(done, ({ job }) => job) })
+  // Another machine may have erased them. An erase that this command finished has gathered the messages again already.
+  // This comes last, so a table that cannot be removed leaves no sender waiting.
+  if (A.isReadonlyArrayEmpty(done)) yield* forgetMessages(messages)
   return lastWords({ kept, done, gone, last })
 })
 

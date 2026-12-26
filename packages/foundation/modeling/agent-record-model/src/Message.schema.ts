@@ -188,7 +188,7 @@ export declare namespace ByHarness {
   }
 }
 
-const UnknownSign = LiteralKit(["Scheduled", "ThroughTools", "OtherProgram", "NoProgram"]).pipe(
+const UnknownSign = LiteralKit(["Scheduled", "ThroughTools", "PerhapsPlan", "OtherProgram", "NoProgram"]).pipe(
   $I.annotate("UnknownSign", { description: "Why nobody can tell who wrote it" })
 )
 
@@ -197,8 +197,9 @@ const UnknownSign = LiteralKit(["Scheduled", "ThroughTools", "OtherProgram", "No
  *
  * **Details**
  *
- * T3 Code marked it as sent by a schedule or through its tools, which a person or an agent can have set up. Or nothing
- * marks it, and the program that recorded it is none that only a person types into, or is not named.
+ * T3 Code marked it as sent by a schedule or through its tools, which a person or an agent can have set up. Or it opens
+ * as the harness's own message for an approved plan does, and nothing else shows such a plan. Or nothing marks it, and the
+ * program that recorded it is none that only a person types into, or is not named.
  *
  * @see {@link ByUnknown.Encoded} for the `kind` and `sign` fields
  * @category models
@@ -219,7 +220,7 @@ export declare namespace ByUnknown {
    */
   export interface Encoded {
     readonly kind: "Unknown"
-    readonly sign: "Scheduled" | "ThroughTools" | "OtherProgram" | "NoProgram"
+    readonly sign: "Scheduled" | "ThroughTools" | "PerhapsPlan" | "OtherProgram" | "NoProgram"
   }
 }
 
@@ -274,7 +275,7 @@ export const MessageText = S.NonEmptyString.check(
   $I.annotate("MessageText", { description: "Words that a table can hold" }),
   withStatics((schema) => ({
     /** The words, with U+FFFD in place of each character that no table can hold, or nothing where they are blank. */
-    ofWords: (words: string): O.Option<typeof schema.Type> =>
+    ofWords: (words: string) =>
       pipe(
         Str.toWellFormed(words),
         Str.replaceAll(nul, "\uFFFD"),
@@ -360,7 +361,8 @@ export declare namespace CopiedLine {
  *
  * One line can hold the words of several authors, such as a reminder of the harness before what a person typed. Each has
  * a row, and they share the line. The session is the one that the file belongs to by its name, which for a sub-agent's
- * file is its parent's, so an erase and a search mean the same session.
+ * file is its parent's, so an erase and a search mean the same session. A row keeps every other session behind it too,
+ * so that a search can leave it out once one of those is erased.
  *
  * @see {@link Message.Encoded} for fields such as `session` and `author`
  * @see {@link MessageAuthor} for who wrote it
@@ -389,6 +391,11 @@ export class Message extends S.Opaque<Message, { readonly brand: unique symbol }
       S.annotateKey({ description: "The line it is a copy of, where the evidence does not hold that one" }),
       S.OptionFromOptionalNullOr
     ),
+    behind: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({
+        description: "The harness's own ids of the other sessions that the line names or came through on its way here"
+      })
+    ),
     parsedBy: ParserVersion.pipe(S.annotateKey({ description: "The parser that wrote the row" }))
   }).pipe($I.annotate("Message", { description: "One author's words in one line of a transcript" }))
 ) {
@@ -415,6 +422,7 @@ export declare namespace Message {
     readonly bytes: LineBytes.Encoded
     readonly line?: string | null | undefined
     readonly copiedFrom?: CopiedLine.Encoded | null | undefined
+    readonly behind: ReadonlyArray<string>
     readonly parsedBy: string
   }
 }

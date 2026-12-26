@@ -199,6 +199,11 @@ const stillArriving = (senders: ReadonlyArray<string>): string =>
       "`bun run beep agents send` on that machine, then run this erase again."
   })
 
+/** What becomes of the words gathered on this machine when an erase finds that the store holds nothing of it. */
+const tableRemoved =
+  " Any table of messages on this machine may be older than that and is removed too: " +
+  "`bun run beep agents build-briefings` gathers one again."
+
 /**
  * What to say when no evidence matched a secret. A wrong fingerprint looks the same as a value that is not stored.
  *
@@ -206,7 +211,7 @@ const stillArriving = (senders: ReadonlyArray<string>): string =>
  */
 export const nothingFound = (gaps: ReadonlyArray<string>): string =>
   "No matching evidence objects. No erase started. A mistyped hash, length or checksum also finds nothing." +
-  `${holesPassed(gaps)}${notYetSent}`
+  `${holesPassed(gaps)}${tableRemoved}${notYetSent}`
 
 /**
  * Why a session cannot be erased, or nothing when its plan stops nothing.
@@ -372,7 +377,7 @@ export const lastWords = ({
   )
   const list = onTheList({ sessions: [...erased, ...before], last })
   if (!A.isReadonlyArrayNonEmpty(done))
-    return `Nothing to erase. Each session named is on the list of erased sessions and is not stored.${list}`
+    return `Nothing to erase. Each session named is on the list of erased sessions and is not stored.${tableRemoved}${list}`
   const { partly, others } = A.lastNonEmpty(done)
   return A.join(
     [

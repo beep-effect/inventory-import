@@ -16,15 +16,22 @@ checkout that captures: an older reader takes a compressed segment for damaged t
 
 `agents capture` leaves out every Claude Code session that one private launcher ran, with its sub-agents, and so does
 `agents owners`. It knows them by the model that Claude Code itself writes on a line, never by a name in what a tool
-answered. One such line anywhere in a session, or in a sub-agent's transcript in its folder, leaves the whole session out.
-What was captured before an ordinary session went on under that launcher stays.
+answered. One such line in any transcript of a session leaves the whole session out. Its sub-agents' transcripts count,
+and so do its copies in another project's folder beside it. A copy under another account's home is seen by
+`agents owners` only. What was captured before an ordinary session went on under that launcher stays.
+
+A session that holds what was said under that launcher is left out too, however far back that was: its lines name the
+private one, or it begins at a compaction whose mark stands in the private one's transcript in the same project folder.
+An ordinary session that begins at the same mark is left out with it. Where a file that decides this cannot be read,
+the session waits. Words that a person or an agent carried into another session by hand cannot be recognised.
 
 `--t3-database` does not leave that launcher's threads out yet. Do not send what it captures to a store before it does.
 
 Words are typed before the model that will answer them is named. So capture holds back a session that names no model yet,
 and in every transcript whatever follows the last answer, until the next one. The closing lines of a finished session
 and the last words that nobody answered are therefore never captured. The report counts the sessions left out and
-those held back whole, not the held-back last lines.
+those held back whole, not the held-back last lines. `agents owners` does not look into a session that names no model
+yet either, and counts it. Where one transcript of a session cannot be read, the session waits and the report says so.
 
 The briefing rebuild stages enrolled Witness partitions and digest-verified redacted segments under
 `~/.local/share/agent-record`. After the Worker confirms publication, a single rename switches the
@@ -66,8 +73,8 @@ What a search does not find:
 An erase on this machine removes the table before it begins, and gathers it again without what was erased once it is
 done. If the erase stops on the way, there is no table until it is resumed or `agents build-briefings` runs. Another
 machine's table keeps the erased words until that machine gathers again. Until then
-its search leaves out every session on its own copy of the list of erased sessions, which `agents refused`, a capture
-and a send refresh. Erasing by fingerprint puts nothing on that list.
+its search leaves out every session on its own copy of the list of erased sessions, which `agents refused`, a send
+and a rebuild from the Worker refresh. A capture only reads it. Erasing by fingerprint puts nothing on that list.
 
 Lines that another session copied from an erased one are left out of every table, and the rebuild and the search say how
 many. Their bytes stay stored in the other session until it is erased too. A summary that repeats the erased words, or a

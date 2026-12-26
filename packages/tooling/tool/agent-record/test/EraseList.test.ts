@@ -23,6 +23,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
@@ -49,6 +50,8 @@ import type {
 import { projectFolder } from "@beep/agent-record/ClaudeCodeReader"
 
 import { agentsCaptureCommand } from "../src/Agents.command.ts"
+import { nothingFound } from "../src/EraseWords.rules.ts"
+import { messagesTable } from "../src/Messages.task.ts"
 import { checksumOf } from "../src/RollingChecksum.rules.ts"
 import { sharedRebuild } from "../src/SharedRebuild.task.ts"
 import { enrollCommand, sendCommand } from "../src/Transfer.command.ts"
@@ -58,6 +61,13 @@ import { withLines } from "./support/Lines.fixture.ts"
 import { modelLine } from "./support/ModelLines.fixture.ts"
 import { printed } from "./support/Processes.fixture.ts"
 import { editsList, listOn, opOver, refusedText } from "./support/Refused.fixture.ts"
+
+/** The tag of the error a run ended with, for an error whose text holds a path. */
+const failedWith = <A, E>(result: Result.Result<A, E>) =>
+  Result.getFailure(result).pipe(
+    O.filter(P.hasProperty("tag")),
+    O.map(({ tag }) => tag)
+  )
 
 type Needs =
   | Command.Environment
@@ -145,6 +155,21 @@ const noList = stopped(
 /** Whether some printed line has this text in it. */
 const says = (text: string) => (lines: ReadonlyArray<string>) => A.some(lines, Str.includes(text))
 
+/** Leave a table of messages from before an erase, and tell later whether it is still there. */
+const oldTable = Effect.fnUntraced(function* (
+  folder: string
+): Effect.fn.Return<
+  { readonly isLeft: Effect.Effect<boolean, PlatformError.PlatformError> },
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path
+> {
+  const fs = yield* FileSystem.FileSystem
+  const table = yield* messagesTable(folder)
+  yield* fs.makeDirectory(folder, { recursive: true })
+  yield* fs.writeFileString(table, "old words")
+  return { isLeft: fs.exists(table) }
+})
+
 layer(services)("an erase and the list of erased sessions", (it) => {
   it.effect(
     "keeps an erased session's next lines out at capture and out of the tables, and lets the other session's in",
@@ -214,18 +239,17 @@ layer(services)("an erase and the list of erased sessions", (it) => {
 
       const bytes = new TextEncoder().encode(secret)
       const fingerprint = yield* store.hashOf(secret)
-      const erased = yield* store.erase({
-        args: [
-          "--fingerprint",
-          fingerprint,
-          "--byte-length",
-          `${bytes.length}`,
-          "--checksum",
-          Str.padStart(4, "0")(checksumOf(bytes).toString(16)),
-          "--reason",
-          "fixture cleanup"
-        ]
-      })
+      const args = [
+        "--fingerprint",
+        fingerprint,
+        "--byte-length",
+        `${bytes.length}`,
+        "--checksum",
+        Str.padStart(4, "0")(checksumOf(bytes).toString(16)),
+        "--reason",
+        "fixture cleanup"
+      ]
+      const erased = yield* store.erase({ args })
       assertSuccess(erased.value, undefined)
       assertTrue(
         says("The other machines may not be waiting, because the list of erased sessions is not set up here")(
@@ -236,6 +260,13 @@ layer(services)("an erase and the list of erased sessions", (it) => {
       const removed = yield* store.hashOf(text)
       const left = yield* store.keys("evidence/")
       assertTrue(!A.some(left, Str.includes(removed)))
+
+      // Another machine's erase leaves this machine's table of messages behind, with the secret still in it.
+      const table = yield* oldTable(store.messages)
+      const again = yield* store.erase({ args })
+      assertFailure(again.value, stopped(nothingFound([])))
+      const isLeft = yield* table.isLeft
+      assertTrue(!isLeft)
     }),
     120_000
   )
@@ -336,8 +367,11 @@ layer(services)("an erase and the list of erased sessions", (it) => {
       deepStrictEqual(atTheStart, O.some({ ids: ["session"], holds: 1 }))
       const after = yield* store.list
       deepStrictEqual(after, { ids: ["session"], holds: 0 })
+      const table = yield* oldTable(store.messages)
       const again = yield* store.erase({ args: erasing("session") })
       assertSuccess(again.value, undefined)
+      const isLeft = yield* table.isLeft
+      assertTrue(!isLeft)
       assertTrue(
         says("Nothing to erase. Each session named is on the list of erased sessions and is not stored.")(again.lines)
       )
@@ -345,6 +379,27 @@ layer(services)("an erase and the list of erased sessions", (it) => {
       strictEqual(proof.length, 1)
       const lifted = yield* store.list
       deepStrictEqual(lifted, { ids: ["session"], holds: 0 })
+    }),
+    120_000
+  )
+
+  it.effect(
+    "leaves no machine waiting when the messages kept here cannot be removed after another machine's erase",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const store = yield* eraseStore()
+      yield* store.setUp
+      yield* store.plant({ machine: "one", files: [fileOf("session"), fileOf("keep")] })
+      const erased = yield* store.erase({ args: erasing("session") })
+      assertSuccess(erased.value, undefined)
+      // A file where the folder around the messages should be, so nothing under it can be removed.
+      const around = `${store.home}/.cache/agent-record/messages`
+      yield* fs.remove(around, { recursive: true })
+      yield* fs.writeFileString(around, "in the way")
+      const again = yield* store.erase({ args: erasing("session") })
+      assertSome(failedWith(again.value), "PlatformError")
+      const list = yield* store.list
+      deepStrictEqual(list, { ids: ["session"], holds: 0 })
     }),
     120_000
   )
@@ -571,11 +626,7 @@ layer(services)("an erase and the list of erased sessions", (it) => {
             )
         })
         .pipe(Effect.ensuring(Effect.ignore(fs.chmod(folder, 0o700))))
-      const tag = Result.getFailure(stuck.value).pipe(
-        O.filter(P.hasProperty("tag")),
-        O.map((failure) => failure.tag)
-      )
-      assertSome(tag, "PlatformError")
+      assertSome(failedWith(stuck.value), "PlatformError")
       assertTrue(says(perhapsListed("session (example/one)"))(stuck.lines))
       const list = yield* store.list
       deepStrictEqual(list.ids, ["session"])

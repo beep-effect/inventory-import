@@ -18,12 +18,12 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
-import type { MessagesUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { AuthorKind } from "@beep/agent-record-model/Message"
 import { MessageQuery, MessageSearch, SearchPhrase } from "@beep/agent-record-model/MessageSearch"
 import { LocalDateFromString } from "@beep/schema/LocalDate"
 
 import type { EnrollmentUnreadable, RefusalsStopped, TransferStopped } from "./AgentRecordTool.errors.ts"
+import { ViewStopped } from "./AgentRecordTool.errors.ts"
 import { examples } from "./Door.data.ts"
 import { rebuildMachine, rebuildMachineFlags } from "./MachineRecord.command.ts"
 import { authorWords, foundLines } from "./MessageLines.rules.ts"
@@ -77,7 +77,7 @@ export const searchCommand = Command.make(
     | EnrollmentUnreadable
     | TransferStopped
     | RefusalsStopped
-    | MessagesUnreadable
+    | ViewStopped
     | PlatformError.PlatformError,
     FileSystem.FileSystem | Path.Path
   > {
@@ -98,7 +98,8 @@ export const searchCommand = Command.make(
           })
         )
       ),
-      Effect.provideServiceEffect(MessageSearch, makeMessageSearch({ folder, refused }))
+      Effect.provideServiceEffect(MessageSearch, makeMessageSearch({ folder, refused })),
+      Effect.catchTag("MessagesUnreadable", (error) => ViewStopped.make({ reason: error.message }))
     )
     yield* Console.log(A.join(foundLines({ found, words, whole }), "\n"))
   })
