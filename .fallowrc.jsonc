@@ -477,7 +477,7 @@
       // ImportStore's members, named one by one in the memory layer (Catalog.memory.ts) and in the test layer that
       // swaps two of them (catalog-domain test/instrumentedImports.ts). `laws service-shape` requires every layer to
       // give each member as a shorthand const, never a spread of another store, so each whole layer lists all 28.
-      "dup:c2378508c0c07bf6:2",
+      "dup:7b8ab0eb2d390510:2",
       // Git's members, named one by one in the real service (makeShape) and in its test double (Git.makeTest,
       // packages/drivers/git/src/Git.service.ts). `laws service-shape` requires every builder of GitShape to give each
       // member as a shorthand, so both list all of them (Benjamin, 2026-12-15:

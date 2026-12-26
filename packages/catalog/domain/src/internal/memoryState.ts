@@ -338,7 +338,7 @@ export const mapDraft: {
  *   const actor = Member.make({
  *     id: MemberId.make("ana"), organizationId, organizationName: "Workshop", name: "Ana", role: "editor"
  *   })
- *   return yield* store.remove(draft, actor)
+ *   return yield* store.removePastTheModel(draft, actor)
  * }).pipe(Effect.provide(catalogMemory), Effect.runSync)
  *
  * after // => true

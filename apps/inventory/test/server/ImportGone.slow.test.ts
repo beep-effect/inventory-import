@@ -54,12 +54,13 @@ const storedOf = Effect.fnUntraced(function* (
 })
 
 /** What each route that takes an import's id answers for `id`, by the route's name. */
-const answersFor = (input: { readonly client: TestClient; readonly id: ImportId }) => {
+const answersFor = Effect.fn("answersFor")((input: { readonly client: TestClient; readonly id: ImportId }) => {
   const { imports } = input.client
   const params = { id: input.id }
   // The screen has no view of it to press from: the presses name what a screen left open from before would.
   const seen = { press: O.none() }
   const shown = { commandId: SecureRandom.uuidV4Unsafe(), change: 0, revision: 1 }
+  const stamp = stampFor(English.words.tag)
   return Effect.all(
     {
       get: imports.get({ params, query: { row: [] } }),
@@ -69,8 +70,9 @@ const answersFor = (input: { readonly client: TestClient; readonly id: ImportId 
         params,
         payload: ReviewDownloadRequest.make({
           ...shown,
-          ...stampFor(English.words.tag),
-          csvHash: stampFor(English.words.tag).catalogHash,
+          locale: stamp.locale,
+          catalogHash: stamp.catalogHash,
+          csvHash: stamp.catalogHash,
           rows: 1
         })
       }),
@@ -81,7 +83,7 @@ const answersFor = (input: { readonly client: TestClient; readonly id: ImportId 
     },
     { concurrency: 1, mode: "result" }
   ).pipe(marcus)
-}
+})
 
 layer(TypedApp)("an import the catalog's model has no record of", (it) => {
   it.effect(
