@@ -59,7 +59,7 @@ const refused = (input: Pressed & { readonly cause: Cause.Cause<unknown> }): voi
   const { view, reader } = input
   toastCause(input.cause, { lead: O.none(), reader, refusal: importRefusalFor(reader) })
   invalidate(catalogKeys.import(view.id))
-  if (!view.legacyReview) input.registry.set(refreshTakeBackStatus, view.id)
+  input.registry.set(refreshTakeBackStatus, view.id)
 }
 
 /**

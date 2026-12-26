@@ -100,14 +100,12 @@ layer(TypedApp)("TakeBackPreview hosted on D1, beside the import store and the i
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([messy], "items_messy.csv"))
       const staged = yield* upload({ client, table }).pipe(marcus)
-      const committed = yield* client.imports
+      yield* client.imports
         .commit({
           params: { id: staged.id },
           payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
-      // The confirm answered its result: what follows reads the import it wrote.
-      yield* Effect.fromOption(committed.result)
       yield* resultWritten({ importId: staged.id, memberId: "mem_marcus" })
 
       const view = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)

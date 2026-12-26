@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 
 import * as English from "@beep/locale/English"
 
@@ -47,6 +49,15 @@ export const startDraft = Effect.gen(function* () {
   const finished = yield* imports.finishUpload(upload.value, editor, 0)
   assertTrue(finished, "the fixture must stage")
   return begun.success
+})
+
+/**
+ * Marks the editor's drafts as the model's projection does the drafts of the uploads it holds: an unmarked one is in no
+ * list.
+ */
+export const markHeld = Effect.fnUntraced(function* (): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+  const sql = yield* SqlClient.SqlClient
+  yield* sql`UPDATE importDraft SET draftUploadJson = '{}' WHERE organizationId = ${editor.organizationId}`
 })
 
 export const audit = Effect.fnUntraced(function* (

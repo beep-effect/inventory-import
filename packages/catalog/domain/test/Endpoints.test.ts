@@ -65,12 +65,7 @@ import { ScriptedAnswer } from "@inventory/catalog-domain/Answer/values/Scripted
 import { assistantEndpoints } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { tooLarge, usedUpSentence } from "@inventory/catalog-domain/Assistant/Assistant.handler"
 import { readerFor, viewReaderScripted } from "@inventory/catalog-domain/Assistant/ViewReader.memory"
-import {
-  CatalogMemoryRef,
-  catalogMemory,
-  catalogMemoryWith,
-  decisionLanded
-} from "@inventory/catalog-domain/Catalog.memory"
+import { CatalogMemoryRef, catalogMemoryWith, decisionLanded } from "@inventory/catalog-domain/Catalog.memory"
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
 import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/ConfirmReplacement.value"
 import { CutOffConfirm } from "@inventory/catalog-domain/Confirm/values/CutOffConfirm.value"
@@ -95,7 +90,6 @@ import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHe
 import type { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import type { ItemPagesShape } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
-import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
@@ -106,6 +100,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { InstrumentedImports, instrumentedImports } from "./instrumentedImports.ts"
 import { editsOverTwin } from "./itemEdit.ts"
+import { catalogOverTwin } from "./modelOverTwin.ts"
 import {
   as,
   confirmPress,
@@ -131,7 +126,7 @@ const queryOf = (params: ItemQueryParams): ItemQuery =>
     search: params.search
   })
 const withCrypto = <A, E>(memory: Layer.Layer<A, E>) => Layer.mergeAll(memory, SecureRandom.layerWebCrypto)
-const App = withCrypto(catalogMemory)
+const App = withCrypto(catalogOverTwin)
 /** Runs `effect`, which must be refused, and expects the refusal to be of `kind`. */
 const refusedAs: {
   (
@@ -246,7 +241,7 @@ describe("an import, over the twins", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         FileProblem | Forbidden | UploadNotFound | ImportView | Cause.NoSuchElementError | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
+        Effect.Services<typeof importsEndpoints> | ModelAllowance | CatalogMemoryRef
       > {
         yield* refusedAs(stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(priya)), Forbidden)
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
@@ -261,7 +256,7 @@ describe("an import, over the twins", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         Forbidden | ImportView | AlreadyImported | DraftBusy | ImportNotFound | DraftMoved | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
+        Effect.Services<typeof importsEndpoints> | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const open = yield* imports.open().pipe(as(marcus))
@@ -353,7 +348,7 @@ describe("an import, over the twins", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         DraftBusy | DraftMoved | Forbidden | ImportNotFound | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
+        Effect.Services<typeof importsEndpoints> | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const lists = yield* ImportStore
@@ -502,39 +497,6 @@ describe("an import, over the twins", () => {
         ])
       })
     )
-
-    it.effect(
-      "marks an import the model has no record of, and only that one, where neither has a press picture",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        | FileProblem
-        | Forbidden
-        | UploadNotFound
-        | ImportNotFound
-        | DraftBusy
-        | Cause.NoSuchElementError
-        | StorageUnavailable,
-        Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
-      > {
-        const imports = yield* importsEndpoints
-        const staged = yield* stage(tableOf({ fileName: "first-read.csv", lines: fiveLines })).pipe(as(marcus))
-        expect(staged.press).toEqual(O.none())
-        expect(staged.legacyReview).toBe(true)
-        const memory = yield* CatalogMemoryRef
-        yield* Ref.update(memory, (state) =>
-          Struct.assign(state, {
-            drafts: A.map(state.drafts, (entry) =>
-              entry.draft.id === staged.id
-                ? Struct.assign(entry, { draft: Draft.make(Struct.assign(entry.draft, { modelStaged: true })) })
-                : entry
-            )
-          })
-        )
-        const read = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
-        expect(read.press).toEqual(O.none())
-        expect(read.legacyReview).toBe(false)
-      })
-    )
   })
 })
 
@@ -550,12 +512,7 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
       | ImportNotFound
       | Cause.NoSuchElementError
       | StorageUnavailable,
-      | SecureRandom.SecureRandom
-      | ImportStore
-      | SuggestionStore
-      | ModelAllowance
-      | CatalogMemoryRef
-      | InstrumentedImports
+      Effect.Services<typeof importsEndpoints> | ModelAllowance | CatalogMemoryRef | InstrumentedImports
     > {
       const inner = yield* ImportStore
       const memory = yield* CatalogMemoryRef
@@ -617,12 +574,7 @@ layer(Layer.provideMerge(instrumentedImports, App))("sparse import details", (it
       | ImportNotFound
       | Cause.NoSuchElementError
       | StorageUnavailable,
-      | SecureRandom.SecureRandom
-      | ImportStore
-      | SuggestionStore
-      | ModelAllowance
-      | CatalogMemoryRef
-      | InstrumentedImports
+      Effect.Services<typeof importsEndpoints> | ModelAllowance | CatalogMemoryRef | InstrumentedImports
     > {
       const inner = yield* ImportStore
       const memory = yield* CatalogMemoryRef
@@ -787,7 +739,7 @@ const pagesOfMarcus = Effect.fn("test.pagesOfMarcus")(function* (): Effect.fn.Re
   return pages
 })
 
-layer(withCrypto(catalogMemory))("items pages, as the store pages them", (it) => {
+layer(withCrypto(catalogOverTwin))("items pages, as the store pages them", (it) => {
   it.effect(
     "filters and sorts before paging and counts only the actor's organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -1192,12 +1144,7 @@ describe("a confirm another write overtakes after the handler read the import", 
         | ImportNotFound
         | Cause.NoSuchElementError
         | StorageUnavailable,
-        | SecureRandom.SecureRandom
-        | ImportStore
-        | SuggestionStore
-        | ModelAllowance
-        | CatalogMemoryRef
-        | InstrumentedImports
+        Effect.Services<typeof importsEndpoints> | ModelAllowance | CatalogMemoryRef | InstrumentedImports
       > {
         const inner = yield* ImportStore
         const memory = yield* CatalogMemoryRef
@@ -1249,6 +1196,8 @@ const noRecord: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(Take
 const noneHeld: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
 const reopen: ImportCommandsShape["reopen"] = () => Effect.void
 const remove: ImportCommandsShape["remove"] = () => Effect.void
+const known: ImportCommandsShape["known"] = () => Effect.succeed(true)
+const confirmInForce: ImportCommandsShape["confirmInForce"] = () => Effect.succeedNone
 const takingEveryPress = ImportCommands.of({
   press,
   confirm: taken,
@@ -1256,7 +1205,9 @@ const takingEveryPress = ImportCommands.of({
   heldTakenBack,
   heldConfirm: noneHeld,
   reopen,
-  remove
+  remove,
+  known,
+  confirmInForce
 })
 
 // The model refuses a press behind the import's last change at once; the stored rows can still be waiting for that
@@ -1708,8 +1659,9 @@ describe("a take-back that failed on our side", () => {
         expect(answered.status).toBe("TakenBack")
         // It landed the first time, so today's store is not written again.
         expect(written).toBe(1)
+        // The model keeps the press's line, so today's store adds none.
         const back = yield* said("Took back an import")
-        expect(back).toEqual(["Marcus Oyelaran: Took back an import: five.csv: removed 3 items"])
+        expect(back).toEqual([])
         const failed = yield* said("failed")
         expect(failed).toEqual([])
       })
@@ -1736,8 +1688,9 @@ describe("a take-back that failed on our side", () => {
         const stands = yield* standsAs(id)
         expect(stands).toEqual(["Imported", 3])
         expect(written).toBe(1)
+        // The model keeps the press's line, so today's store adds none.
         const back = yield* said("Took back an import")
-        expect(back).toEqual(["Marcus Oyelaran: Took back an import: five.csv: removed 3 items"])
+        expect(back).toEqual([])
         const failed = yield* said("failed")
         expect(failed).toEqual([])
       })

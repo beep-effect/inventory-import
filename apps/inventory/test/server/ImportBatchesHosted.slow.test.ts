@@ -15,7 +15,6 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import type { SchemaError } from "effect/Schema"
@@ -165,13 +164,12 @@ layer(TypedApp)("ImportBatches hosted on D1, beside today's confirm", (it) => {
       const marcus = as("mem_marcus")
       const table = yield* stage(new File([messy], "items_messy.csv"))
       const staged = yield* upload({ client, table }).pipe(marcus)
-      const committed = yield* client.imports
+      yield* client.imports
         .commit({
           params: { id: staged.id },
           payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
-      assertTrue(O.isSome(committed.result), "expected today's confirm to answer its result")
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const ours: Reader = { importId: staged.id, memberId: "mem_marcus" }
 

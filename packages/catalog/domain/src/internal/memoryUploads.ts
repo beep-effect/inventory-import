@@ -196,6 +196,7 @@ export const memoryUploads = ({
             confirmed: O.none(),
             revision: 0,
             needsAtStart,
+            modelStaged: true,
             choicesJson: "[]",
             moves: [],
             takenBack: []

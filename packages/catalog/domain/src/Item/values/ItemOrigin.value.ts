@@ -1,6 +1,6 @@
 /**
  * An item the model has no row of yet, read with the import the model holds that stored it: what a confirm asks of an
- * item it would write, to tell an item still being written from one stored before the model.
+ * item it would write, to tell an item still being written from one of an import the model has no record of.
  *
  * @packageDocumentation
  */
@@ -17,7 +17,7 @@ import { ItemInstance } from "./ItemInstance.value.ts"
  * **Details**
  *
  * The item's instance, as the `Item` aggregate keys it, and the import whose confirm stored the record of it. An item
- * stored before the model is of an import the model has no record of, and is never read as one.
+ * of an import the model has no record of is never read as one.
  *
  * @see {@link ItemOrigin.Encoded} for the `item` and `importId` fields
  * @see {@link ItemInstance} for the key that identifies the item in its organization

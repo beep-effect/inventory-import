@@ -1,10 +1,10 @@
 /**
  * How the import endpoints that read D1 first (Confirm, Take back, Remove, and the reopen they depend on, and a request
- * for suggestions) record their command in the catalog's model, as the signed-in person, and what a press names. The
- * site's Worker gives it; a server run without a model gives none, and the endpoints then write only what they write
- * today. Each send waits until `DraftRows` has written the event, so the view the endpoint answers names the import's
- * new last change. The one thing not to break: a refusal of the model is answered before anything is written to D1, and
- * every send carries the press's own command id, so a press sent again is answered with the first receipt.
+ * for suggestions) record their command in the catalog's model, as the signed-in person, what a press names, and what
+ * the model holds of an import. Each send waits until `DraftRows` has written the event, so the view the endpoint
+ * answers names the import's new last change. The one thing not to break: a refusal of the model is answered before
+ * anything is written to D1, and every send carries the press's own command id, so a press sent again is answered with
+ * the first receipt.
  *
  * @packageDocumentation
  */
@@ -97,8 +97,22 @@ export type RemoveRefused =
  */
 export interface ImportCommandsShape {
   /**
+   * Whether the model holds the import, open, imported or taken back. One it has no record of is gone from the app: it
+   * was staged before the model, or before a restart of a server that keeps its models in memory. Where the model
+   * cannot be read, nobody knows, and the import counts as held: the read is logged and never fails.
+   */
+  readonly known: (input: { readonly importId: ImportId }) => Effect.Effect<boolean>
+  /**
+   * The id of the confirm in force as the model holds the import, also while its items are still being written and
+   * after a reopen. None where every confirm was taken back, or none was made. A model that cannot be read is logged
+   * and fails `StorageUnavailable`.
+   */
+  readonly confirmInForce: (input: {
+    readonly importId: ImportId
+  }) => Effect.Effect<O.Option<string>, StorageUnavailable>
+  /**
    * What a press of the import names now: the last change `DraftRows` wrote, and what a confirm would do. None when
-   * it could not be read. An import the model has no record of still answers one: `ImportView.legacyReview` tells it.
+   * it could not be read.
    */
   readonly press: (input: {
     readonly importId: ImportId

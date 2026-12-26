@@ -38,6 +38,7 @@ export const liveReadsOn = (ends: () => SocketEnds) =>
       const knowledgeMember: ModelsShape["knowledgeMember"] = models.knowledgeMember
       const removeOrganization: ModelsShape["removeOrganization"] = models.removeOrganization
       const found: ModelsShape["found"] = models.found
+      const forgets: ModelsShape["forgets"] = models.forgets
       return Models.of({
         assistant,
         usageServer,
@@ -50,7 +51,8 @@ export const liveReadsOn = (ends: () => SocketEnds) =>
         knowledgeServer,
         knowledgeMember,
         removeOrganization,
-        found
+        found,
+        forgets
       })
     })
   )

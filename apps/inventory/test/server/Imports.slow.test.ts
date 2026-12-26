@@ -82,6 +82,7 @@ import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, recorded, resultWritten } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
+import { resultShown } from "./support/resultShown.ts"
 import { savedBy } from "./support/saved.ts"
 import { editAsMarcus, itemsAs, storedItems } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
@@ -146,13 +147,13 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         }
       })
       const decided = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
-      const confirmed = yield* client.imports
+      yield* client.imports
         .commit({
           params: { id: staged.id },
           payload: ConfirmRequest.make(pressed(decided))
         })
         .pipe(marcus)
-      const result = yield* Effect.fromOption(confirmed.result)
+      const { view: confirmed, result } = yield* resultShown({ client, importId: staged.id, memberId: "mem_marcus" })
       expect([result.created, result.updated, result.already, result.notImported]).toEqual([155, 0, 0, 45])
       expect(result.fixed).toEqual({ rows: 16, cells: 19 })
       const outcomeOf = (n: number) => A.findFirst(result.rows, (row) => row.rowNumber === n)
@@ -209,7 +210,6 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       }).pipe(Effect.timeout("60 seconds"), Effect.scoped, Effect.orDie)
       expect(receipt).toEqual({ targets: expected, controls: ["name", "unknown"], violations: 0 })
       // The model's cursor walk must return the same SKUs in the same order across all four pages.
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       const stored = yield* itemsAs("mem_marcus")
       expect(stored).toHaveLength(155)
       expect(A.map(stored, (item) => item.sku)).toEqual(A.map(legacy, (item) => item.sku))
@@ -297,15 +297,14 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       // rule's fix stands.
       const again = yield* upload({ client, table }).pipe(marcus)
       expect(again.progress).toMatchObject({ ready: 1, needs: 44 })
-      const second = yield* client.imports
+      yield* client.imports
         .commit({
           params: { id: again.id },
           payload: ConfirmRequest.make(pressed(again))
         })
         .pipe(marcus)
-      const secondResult = yield* Effect.fromOption(second.result)
+      const { result: secondResult } = yield* resultShown({ client, importId: again.id, memberId: "mem_marcus" })
       expect([secondResult.created, secondResult.already, secondResult.notImported]).toEqual([1, 155, 44])
-      yield* itemsWritten({ importId: again.id, memberId: "mem_marcus" })
       const storedAt326 = yield* itemsAs("mem_marcus")
       expect(storedAt326).toHaveLength(156)
 
@@ -330,15 +329,14 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) }
       })
       const chosen = yield* client.imports.get({ query: { row: [] }, params: { id: third.id } }).pipe(marcus)
-      const replaced = yield* client.imports
+      yield* client.imports
         .commit({
           params: { id: third.id },
           payload: ConfirmRequest.make(pressed(chosen))
         })
         .pipe(marcus)
-      const replacedResult = yield* Effect.fromOption(replaced.result)
+      const { result: replacedResult } = yield* resultShown({ client, importId: third.id, memberId: "mem_marcus" })
       expect([replacedResult.updated, replacedResult.already, replacedResult.created]).toEqual([1, 24, 0])
-      yield* resultWritten({ importId: third.id, memberId: "mem_marcus" })
       const after = yield* itemsAs("mem_marcus")
       const insert = yield* Effect.fromOption(A.findFirst(after, (item) => item.sku === "SHH-9574"))
       expect([insert.name, insert.revision, after.length]).toEqual(["Oak Foam Insert XL", 2, 181])

@@ -88,6 +88,7 @@ import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultS
 import type { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { TakeBackPreviewStoreMemory } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.memory"
 import type { TeamChannelWriterShape } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { TeamChannelSettingEmpty, TeamChannelWriter } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
@@ -124,12 +125,14 @@ import {
   ImportCommandsOverCatalog,
   MemberCommandsOverAccess,
   ModelAllowanceOverUsage,
-  Models
+  Models,
+  UploadCommandsOverCatalog
 } from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
 import { devToolsSettings } from "../../../src/server/Settings.config.ts"
 import { UsernameDirectoryMemory } from "../../../src/server/UsernameDirectory.layer.ts"
+import { StageUploadOverTwins } from "./twinModel.ts"
 
 const migrations = new URL("../../../migrations/", import.meta.url)
 // The two test organizations and their people: a seed, not a migration, so a production database starts empty.
@@ -332,8 +335,7 @@ const InMemoryStores = Layer.mergeAll(ImportStoreMemory, SuggestionStoreMemory, 
  * The catalog's stores for the in-memory app: its twins, on one state of their own. The model, the table assistant's
  * model and the allowance are the real adapters, on the test's model service and the in-memory models. Confirm, Take
  * back and Remove send their commands to the in-memory models as the Worker's do, over the same twins of the model's
- * rows. An upload here is not recorded in the model, so its confirm is refused unless the test records it there first
- * (`stagedInTheModel`).
+ * rows, and an upload is recorded in both (`StageUploadOverTwins`).
  * The knowledge routes reach the in-memory knowledge model as the Worker's do.
  */
 const InMemoryStorage = Layer.mergeAll(
@@ -355,6 +357,9 @@ const InMemoryStorage = Layer.mergeAll(
   ),
   // The rows the in-memory models write of a confirm, which the download of the rows not imported reads.
   Layer.effect(ImportResultStore, ImportResultStore).pipe(Layer.provide(CatalogTwins)),
+  StageUploadOverTwins.pipe(Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins))),
+  UploadCommandsOverCatalog,
+  TakeBackPreviewStoreMemory.pipe(Layer.provide(InMemoryStores)),
   HostedViewReader,
   ModelAllowanceViaUsage
 )
@@ -442,7 +447,7 @@ export const inMemoryHandlers = <E, R>({
     Layer.provide(SignedOutAuth),
     Layer.provide(ai),
     Layer.provideMerge(HttpServer.layerServices),
-    // Merged, so a test gives the model's review what it compares an import with (`stagedInTheModel`).
+    // Merged, so a test gives the model's review what it compares an import with (`StageUploadOverTwins`).
     Layer.provideMerge(DraftRowsMemory.layer)
   )
 }
@@ -562,11 +567,11 @@ export const aroundWrites = (wrap: {
       const find: ImportStoreShape["find"] = P.isUndefined(wrap.find) ? inner.find : wrap.find(inner.find)
       const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
       const listPast: ImportStoreShape["listPast"] = inner.listPast
-      const remove: ImportStoreShape["remove"] = inner.remove
+      const removePastTheModel: ImportStoreShape["removePastTheModel"] = inner.removePastTheModel
       const decisions: ImportStoreShape["decisions"] = inner.decisions
       const choices: ImportStoreShape["choices"] = inner.choices
       const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
-      const reopen: ImportStoreShape["reopen"] = inner.reopen
+      const finishReopen: ImportStoreShape["finishReopen"] = inner.finishReopen
       const table: ImportStoreShape["table"] = inner.table
       const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
       const fixed: ImportStoreShape["fixed"] = inner.fixed
@@ -591,11 +596,11 @@ export const aroundWrites = (wrap: {
         find,
         listOpen,
         listPast,
-        remove,
+        removePastTheModel,
         decisions,
         choices,
         createdRows,
-        reopen,
+        finishReopen,
         table,
         storedAmong,
         fixed,

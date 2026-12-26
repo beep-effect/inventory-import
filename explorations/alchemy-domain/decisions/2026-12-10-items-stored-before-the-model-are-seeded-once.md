@@ -2,7 +2,7 @@
 type: Decision
 title: "Items stored before the model are seeded into it once"
 date: 2026-12-10
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -11,6 +11,8 @@ options:
 recommended: "Seed them once with CreateItem"
 answer: "Seed them once with CreateItem"
 decides: goals/alchemy-domain-uptake#4
+superseded_by:
+  - "decisions/2026-12-25-items-from-before-the-model-are-no-longer-copied-into-it"
 ---
 
 # Items stored before the model are seeded into it once

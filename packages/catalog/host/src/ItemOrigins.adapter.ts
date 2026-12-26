@@ -2,8 +2,8 @@
  * `ItemOrigins` on D1: the `item` rows of the items asked whose import the model holds (a row of `importDraftFact`,
  * which `DraftRows` writes for every import the model holds, from its staging on) while `ItemRows` holds no row of
  * them, read with that import. An item's instance in the model is its organization's id and its SKU's key with a `/`
- * between, which is the `item` column of `itemRow`. The one thing not to break: an item stored before the model, of an
- * import the model has no record of, is never read here, so a confirm that replaces it is not refused.
+ * between, which is the `item` column of `itemRow`. The one thing not to break: an item of an import the
+ * model has no record of is never read here, so a confirm that replaces it is not refused.
  *
  * @packageDocumentation
  */

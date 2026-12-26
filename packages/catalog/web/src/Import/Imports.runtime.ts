@@ -44,5 +44,5 @@ export const putConfirmed = (input: {
 }): void => {
   input.registry.set(importViewOf(input.view.id), input.view)
   invalidate([...afterImportChange, ...catalogKeys.items, ...catalogKeys.itemFacets, ...catalogKeys.changes])
-  expectItemsSettled(input)
+  expectItemsSettled(input.registry)
 }

@@ -114,8 +114,8 @@ export interface ItemPagesShape {
  *
  * **Details**
  *
- * It reads the rows `ItemRows` writes and nothing else: an item only today's tables hold, stored before the model
- * held items, is not read. Every read takes the organization explicitly, and its condition is
+ * It reads the rows `ItemRows` writes and nothing else: an item only today's tables hold, of an import the model
+ * has no record of, is not read. Every read takes the organization explicitly, and its condition is
  * joined outside the filters' group, so an "or" between filters never reaches another organization.
  *
  * **Gotchas**

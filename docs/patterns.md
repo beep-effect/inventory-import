@@ -434,8 +434,8 @@ step (`packages/catalog/web/src/Result/ResultStep.screen.tsx`) says what it will
   written. The batch's first statement writes the confirm's row only while the import is open at the revision the
   handler read, and everything after it checks for that row: overtaken there, nothing is written either and the answer
   is `DraftMoved` (409) with the change and the revision the import is at. The screen then reads the import again, says what changed
-  above the review, and the person confirms again. An import loaded before the model kept imports cannot be confirmed:
-  its page and the refusal both say to load the file again, and nothing is written.
+  above the review, and the person confirms again. An import the model has no record of
+  is gone from the app: every route that takes its id answers that there is no such import, and nothing is written.
 - **A change to a record moves its revision** (`Records.edit`, made on the revision the person saw; the same edit
   again writes nothing). Changed is "saved since", even if the person changed it back: the revision says a person
   touched it.

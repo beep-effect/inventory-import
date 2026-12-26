@@ -55,8 +55,6 @@ export const reviewFailures = {
     MovedReviewDownload: "Open the current review and download its rows again.",
     MovedConfirm:
       "Someone else changed this import while you were reviewing it. Nothing was imported: look at what changed, then confirm again.",
-    StartedBeforeUpdate:
-      "This import was started before an update and can no longer be reviewed. Load {$fileName} again to review it and make your decisions there.",
     BusyDraft:
       "This import kept being changed (in another tab or by someone else) while your request was worked out, so nothing was written. Try again in a moment.",
     Retry: "Try again in a moment.",
@@ -116,13 +114,6 @@ export const reviewFailures = {
       sourceHash: "7a15dcb5a59a0e58a770dcbf2ed40321230d7ba181b68e5103b533f89ffefb67",
       model: "anthropic/claude-haiku-5.5",
       on: "2026-12-03",
-      reviewed: false
-    }),
-    StartedBeforeUpdate: modelEntry({
-      text: "Esta importación se inició antes de una actualización y ya no se puede revisar. Vuelve a cargar {$fileName} para revisarla y tomar tus decisiones allí.",
-      sourceHash: "4c13629ebdec16f816623cdf6e8dffea602429f844d6d397c3a50dbfa84afa86",
-      model: "anthropic/claude-opus-5-6",
-      on: "2026-12-25",
       reviewed: false
     }),
     BusyDraft: modelEntry({

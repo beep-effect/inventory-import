@@ -2,7 +2,7 @@
 type: Decision
 title: "The seed run repairs a missed removal"
 date: 2026-12-15
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -12,6 +12,8 @@ options:
 recommended: "Seed run repairs it"
 answer: "Seed run repairs it"
 decides: goals/alchemy-domain-uptake#4
+superseded_by:
+  - "decisions/2026-12-25-items-from-before-the-model-are-no-longer-copied-into-it"
 ---
 
 **Decision:** a take-back of an import staged before the catalog model also removes its copied items from the model.

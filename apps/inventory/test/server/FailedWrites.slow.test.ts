@@ -187,11 +187,11 @@ const Around = Layer.effect(
     const find: ImportStoreShape["find"] = inner.find
     const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
     const listPast: ImportStoreShape["listPast"] = inner.listPast
-    const remove: ImportStoreShape["remove"] = inner.remove
+    const removePastTheModel: ImportStoreShape["removePastTheModel"] = inner.removePastTheModel
     const decisions: ImportStoreShape["decisions"] = inner.decisions
     const choices: ImportStoreShape["choices"] = inner.choices
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
-    const reopen: ImportStoreShape["reopen"] = inner.reopen
+    const finishReopen: ImportStoreShape["finishReopen"] = inner.finishReopen
     const table: ImportStoreShape["table"] = inner.table
     const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
     const fixed: ImportStoreShape["fixed"] = inner.fixed
@@ -217,11 +217,11 @@ const Around = Layer.effect(
       find,
       listOpen,
       listPast,
-      remove,
+      removePastTheModel,
       decisions,
       choices,
       createdRows,
-      reopen,
+      finishReopen,
       table,
       storedAmong,
       fixed,

@@ -45,11 +45,11 @@ import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catal
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
-import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
 import { activityActionWord } from "@inventory/kernel/Activity"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { modelOverTwin } from "./modelOverTwin.ts"
 import { as, confirmPress, fiveLines, marcus, priya, stage, storedOfActor, tableOf, takeBackPress } from "./support.ts"
 
 /** The defect a write dies with here: a bug on our side, as a D1 batch that throws would be. */
@@ -91,11 +91,11 @@ const BreakingStore = Layer.effect(
     const find: ImportStoreShape["find"] = inner.find
     const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
     const listPast: ImportStoreShape["listPast"] = inner.listPast
-    const remove: ImportStoreShape["remove"] = inner.remove
+    const removePastTheModel: ImportStoreShape["removePastTheModel"] = inner.removePastTheModel
     const decisions: ImportStoreShape["decisions"] = inner.decisions
     const choices: ImportStoreShape["choices"] = inner.choices
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
-    const reopen: ImportStoreShape["reopen"] = inner.reopen
+    const finishReopen: ImportStoreShape["finishReopen"] = inner.finishReopen
     const table: ImportStoreShape["table"] = inner.table
     const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
     const fixed: ImportStoreShape["fixed"] = inner.fixed
@@ -131,11 +131,11 @@ const BreakingStore = Layer.effect(
       find,
       listOpen,
       listPast,
-      remove,
+      removePastTheModel,
       decisions,
       choices,
       createdRows,
-      reopen,
+      finishReopen,
       table,
       storedAmong,
       fixed,
@@ -152,7 +152,10 @@ const BreakingStore = Layer.effect(
   })
 )
 
-const App = Layer.mergeAll(Layer.provideMerge(BreakingStore, catalogMemory), SecureRandom.layerWebCrypto)
+const App = Layer.mergeAll(
+  modelOverTwin.pipe(Layer.provideMerge(BreakingStore), Layer.provideMerge(catalogMemory)),
+  SecureRandom.layerWebCrypto
+)
 
 const trail = CatalogMemoryRef.pipe(
   Effect.flatMap(Ref.get),
@@ -177,7 +180,7 @@ describe("a confirm or take-back that dies on our side", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         FileProblem | Forbidden | UploadNotFound | ImportNotFound | Cause.NoSuchElementError | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
+        Effect.Services<typeof importsEndpoints> | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
@@ -228,23 +231,31 @@ describe("a confirm or take-back that dies on our side", () => {
     )
 
     it.effect(
-      "a confirm that dies after its write was stored leaves no failure line: its own line is there",
+      "a confirm that dies after its write was stored is answered as imported, with its own line and no failure line",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        FileProblem | Forbidden | UploadNotFound | Cause.NoSuchElementError | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
+        | FileProblem
+        | Forbidden
+        | UploadNotFound
+        | Cause.NoSuchElementError
+        | StorageUnavailable
+        | AlreadyImported
+        | DraftBusy
+        | DraftMoved
+        | ImportNotFound,
+        Effect.Services<typeof importsEndpoints> | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "after.csv", lines: fiveLines })).pipe(as(marcus))
         const before = yield* failedLines
         yield* breaking({ commit: "After" })
-        const exit = yield* imports
+        const answered = yield* imports
           .commit({
             params: { id: view.id },
             payload: ConfirmRequest.make(confirmPress())
           })
-          .pipe(as(marcus), Effect.exit)
-        expect(brokenOf(exit)).toEqual(O.some("the confirm's answer was lost"))
+          .pipe(as(marcus))
+        expect(answered.status).toBe("Imported")
         expect((yield* failedLines).length).toBe(before.length)
         const imported = yield* Effect.map(
           trail,
@@ -268,7 +279,7 @@ describe("a confirm or take-back that dies on our side", () => {
         | DraftMoved
         | Cause.NoSuchElementError
         | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
+        Effect.Services<typeof importsEndpoints> | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "back.csv", lines: fiveLines })).pipe(as(marcus))
@@ -318,7 +329,7 @@ describe("a confirm or take-back that dies on our side", () => {
         | ImportView
         | Cause.NoSuchElementError
         | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
+        Effect.Services<typeof importsEndpoints> | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "refused.csv", lines: fiveLines })).pipe(as(marcus))
@@ -341,7 +352,7 @@ describe("a confirm or take-back that dies on our side", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         FileProblem | Forbidden | UploadNotFound | Cause.NoSuchElementError | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance | CatalogMemoryRef
+        Effect.Services<typeof importsEndpoints> | ModelAllowance | CatalogMemoryRef
       > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "twice.csv", lines: fiveLines })).pipe(as(marcus))

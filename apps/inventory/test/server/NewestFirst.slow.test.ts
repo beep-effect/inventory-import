@@ -146,6 +146,8 @@ layer(Imports, { timeout: "60 seconds" })("the import store on D1", (it) => {
       yield* finishDraft("third.csv")
 
       const sql = yield* SqlClient.SqlClient
+      // Marked as the model's projection marks the drafts it holds: the list leaves out the others.
+      yield* sql`UPDATE importDraft SET draftUploadJson = '{}'`.pipe(Effect.orDie)
       // The production index already visits open drafts newest first even without ORDER BY.
       yield* sql`DROP INDEX importDraft_org`.pipe(Effect.orDie)
       yield* sql`CREATE INDEX importDraft_org ON importDraft (organizationId, status, createdAt ASC)`.pipe(Effect.orDie)

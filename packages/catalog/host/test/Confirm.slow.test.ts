@@ -71,7 +71,7 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor, edits, stores } from "./support/database.ts"
-import { audit, confirm, confirmWrite, head, startDraft } from "./support/imports.ts"
+import { audit, confirm, confirmWrite, head, markHeld, startDraft } from "./support/imports.ts"
 
 const existing = ItemFields.make({
   sku: "MIX-0001",
@@ -315,6 +315,11 @@ layer(stores)("D1 confirm", (it) => {
         }
       ])
 
+      const unheld = yield* imports.listPast(PastImportListQuery.make({ organizationId, limit: O.none() }))
+      expect([unheld.imports, unheld.total]).toEqual([[], 0])
+      const unheldChanges = yield* lists.changes(organizationId)
+      expect(unheldChanges).toEqual([])
+      yield* markHeld()
       const history = yield* imports.listPast(PastImportListQuery.make({ organizationId, limit: O.none() }))
       const recent = yield* imports.listPast(PastImportListQuery.make({ organizationId, limit: O.some(1) }))
       expect(A.map(history.imports, (entry) => entry.id)).toEqual([draft, oldDraft])
@@ -459,8 +464,8 @@ layer(stores)("D1 confirm", (it) => {
     "keeps changes on edited creations and replacements in force after take-back",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      StorageUnavailable,
-      ImportListStore | ImportStore | Effect.Services<typeof edits> | SecureRandom.SecureRandom
+      SqlError.SqlError | StorageUnavailable,
+      ImportListStore | ImportStore | Effect.Services<typeof edits> | SecureRandom.SecureRandom | SqlClient.SqlClient
     > {
       const imports = yield* ImportStore
       const lists = yield* ImportListStore
@@ -556,6 +561,7 @@ layer(stores)("D1 confirm", (it) => {
         })
       )
       expect(reversed).toEqual(TookBack.cases.TookBack.make({}))
+      yield* markHeld()
       const changes = yield* lists.changes(org)
       expect(
         A.map(
@@ -898,7 +904,7 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 confirm written tw
       yield* finishCutOffConfirm({ cutOff, staged })
       const imported = yield* imports.find(cutOff.importId, editor.organizationId)
       const closed = yield* Effect.fromOption(imported)
-      yield* imports.reopen(closed, editor, { audit: true })
+      yield* imports.finishReopen(closed, editor.organizationId)
       const open = yield* imports.find(cutOff.importId, editor.organizationId)
       const reopened = yield* Effect.fromOption(open)
       const late = yield* imports.commit(request)

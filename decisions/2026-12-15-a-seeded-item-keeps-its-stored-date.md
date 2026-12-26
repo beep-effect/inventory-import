@@ -2,7 +2,7 @@
 type: Decision
 title: "An item seeded into the model keeps the date it was stored"
 date: 2026-12-15
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -12,6 +12,8 @@ options:
 recommended: "Keep the stored date"
 answer: "Keep the stored date"
 decides: goals/alchemy-domain-uptake#4
+superseded_by:
+  - "decisions/2026-12-25-items-from-before-the-model-are-no-longer-copied-into-it"
 ---
 
 # An item seeded into the model keeps the date it was stored

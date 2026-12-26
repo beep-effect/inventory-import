@@ -282,6 +282,11 @@ export declare namespace ModelsUnreachable {
  * @category services
  */
 export interface ModelsShape {
+  /**
+   * Whether the models can lose a record they held while the database beside them keeps its rows: models hosted in this
+   * Worker's memory start empty at each restart. The model Worker's own storage never does.
+   */
+  readonly forgets: boolean
   /** The real binding alone can reach the private Git host. */
   readonly history?: (
     request: HttpServerRequest.HttpServerRequest
@@ -486,7 +491,9 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           return yield* answered(forwarded)
         })
         const assistant: ModelsShape["assistant"] = () => remoteReader({ http, origin: bound, headers: carriedNow })
+        const forgets: ModelsShape["forgets"] = false
         return Models.of({
+          forgets,
           history,
           assistant,
           usageServer,
@@ -519,7 +526,8 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
   /**
    * The models `inMemoryOn` hosts, on a memory host `platform` and the catalog's `catalogStores`: the model Worker's own
    * composition (`modelsOn`), behind the model Worker's own sessions over the one session lookup this Worker already
-   * holds. A test that sends what the model Worker itself sends builds these once and gives them to `overHosted` as well. The access and knowledge models are hosted on their stores' twins in memory.
+   * holds. A test that sends what the model Worker itself sends builds these once and gives them to `overHosted` as
+   * well. The access and knowledge models are hosted on their stores' twins in memory.
    */
   static readonly hostedInMemory = <A, E, R, E2, R2>(host: MemoryHost<A, E, R, E2, R2>) =>
     modelsOn({
@@ -609,7 +617,9 @@ export class Models extends Context.Service<Models, ModelsShape>()($I.id("Models
           })
         })
         const assistant: ModelsShape["assistant"] = (reader) => hostedReader({ reader, toolkit: hosted.assistant })
+        const forgets: ModelsShape["forgets"] = true
         return Models.of({
+          forgets,
           assistant,
           usageServer,
           catalogServer,
@@ -963,8 +973,15 @@ export const StageUploadOverCatalog = Layer.effect(
             { commandId: upload.id, headers }
           )
           .pipe(
-            Effect.flatMap((receipt) =>
+            Effect.tap((receipt) =>
               member.ImportReview({ importId: upload.id }, { atLeast: receipt.commits, headers })
+            ),
+            // The endpoints ask models that can forget whether they hold an import (`ImportCommands.known`), so the state
+            // they read has this one before the finish answers.
+            Effect.tap((receipt) =>
+              models.forgets
+                ? Effect.asVoid(member.ImportStatus.get(upload.id, { atLeast: receipt.commits, headers }))
+                : Effect.void
             )
           )
         yield* recorded.pipe(
@@ -1225,8 +1242,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
     })
 
     // The import's state as the model's view holds it, read as the person whose request asks. An import the model has
-    // no record of (staged before it), or that the person cannot read, answers none with nothing logged, since every
-    // read of such an import asks; any other failed read is logged and fails, to be tried again.
+    // no record of, or that the person cannot read, answers none with nothing logged; any other failed read is logged
+    // and fails, to be tried again.
     const readState = Effect.fnUntraced(function* ({
       importId,
       headers,
@@ -1267,7 +1284,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
       }).pipe(Effect.provideService(ConfirmPlanStore, plans), Effect.provideService(ItemOrigins, itemOrigins))
     }, Effect.scoped)
 
-    // The import as the model holds it now, for a bridge that compares it with D1; none if the model has no record or the read fails.
+    // The import as the model holds it now, for a bridge that compares it with D1; none if the model has no record or
+    // the read fails.
     const heldNow = Effect.fnUntraced(function* ({
       importId,
       headers
@@ -1316,6 +1334,31 @@ export const ImportCommandsOverCatalog = Layer.effect(
       )
     })
 
+    const known: ImportCommandsShape["known"] = Effect.fn("ImportCommands.known")(function* ({
+      importId
+    }): Effect.fn.Return<boolean, never, Scope.Scope> {
+      // The model Worker's storage keeps every import `DraftRows` wrote a draft for, so only a host that forgets is
+      // asked.
+      if (!models.forgets) return true
+      const headers = yield* carriedNow
+      return yield* readState({ importId, headers, step: "ImportCommands.known" }).pipe(
+        Effect.map(O.isSome),
+        Effect.catchTag("StorageUnavailable", () => Effect.succeed(true))
+      )
+    }, Effect.scoped)
+
+    const confirmInForce: ImportCommandsShape["confirmInForce"] = Effect.fn("ImportCommands.confirmInForce")(
+      function* ({ importId }): Effect.fn.Return<O.Option<string>, StorageUnavailable, Scope.Scope> {
+        const headers = yield* carriedNow
+        const held = yield* readState({ importId, headers, step: "ImportCommands.confirmInForce" })
+        return held.pipe(
+          O.filter(ImportState.isAnyOf(["Open", "Imported"])),
+          O.flatMap((state) => state.confirmedPlan)
+        )
+      },
+      Effect.scoped
+    )
+
     const press: ImportCommandsShape["press"] = Effect.fn("ImportCommands.press")(function* ({
       importId,
       actor
@@ -1323,7 +1366,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
       return yield* pressPicture({ importId, readStoredItems: storedFor(importId, actor.organizationId) }).pipe(
         Effect.provideService(DraftStore, drafts),
         Effect.map((picture) => O.some(PressPicture.make(picture))),
-        // A picture that could not be read names no press. An import the model has no record of still reads as one.
+        // A picture that could not be read names no press.
         Effect.catchCause((cause) =>
           Effect.as(Effect.logWarning("No press could be read for the import", cause), O.none())
         )
@@ -1514,8 +1557,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
         // the handler to repair an older reopen. A timeout fails this request without touching the draft.
         Effect.tapErrorTag("NotClosed", () =>
           waitForDraftRows({
-            // A model that just refused NotClosed held this import. A disappearing record cannot use
-            // the fallback for an import staged before the model.
+            // A model that just refused NotClosed held this import: a record gone since is still being written, never an
+            // import that was not there.
             readLastChange: lastChange({ importId, headers }).pipe(
               Effect.catchTag("ImportNotFound", () => Effect.fail(ConfirmStillSaving.make({})))
             ),
@@ -1554,6 +1597,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
     }, Effect.scoped)
 
     return ImportCommands.of({
+      known,
+      confirmInForce,
       press,
       confirm,
       takeBack,

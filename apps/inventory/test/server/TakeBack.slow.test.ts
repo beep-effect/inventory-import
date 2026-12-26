@@ -61,6 +61,7 @@ import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
 import { itemsTakenBack, itemsWritten, recorded, resultWritten } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
+import { resultShown } from "./support/resultShown.ts"
 import { savedBy, savedIn } from "./support/saved.ts"
 import { editAsMarcus, itemsAs, pastImportsOf, storedItems } from "./support/stored.ts"
 import { takeBackNamed } from "./support/takeBackNamed.ts"
@@ -96,23 +97,20 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       const table = yield* stage(new File([messy], "items_messy.csv"))
       const staged = yield* upload({ client, table }).pipe(marcus)
       const params = { id: staged.id }
-      const first = yield* client.imports
+      yield* client.imports
         .commit({
           params,
           payload: ConfirmRequest.make(pressed(staged))
         })
         .pipe(marcus)
-      const firstResultOption = first.result
-      assertTrue(O.isSome(firstResultOption), "expected firstResult to be present")
-      const firstResult = firstResultOption.value
+      const { result: firstResult } = yield* resultShown({ client, importId: staged.id, memberId: "mem_marcus" })
       expect(firstResult.created).toBe(155)
-      // Listed among the past imports at once, its items counted from what is stored.
+      // Listed among the past imports, its items counted from what is stored.
       const listed = yield* pastImportsOf("org_prairie")
       expect(A.map(listed, (past) => [past.id, past.status, past.items, past.notImported])).toEqual([
         [staged.id, "Imported", 155, 45]
       ])
       // Opened again, one answer given (the decimal comma on row 55), confirmed again: one more item.
-      yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
       yield* client.imports.reopen({ params }).pipe(marcus)
       // The answer is sent as the screen sends an act, in the import's second opening, before the press.
       yield* savedIn({
@@ -274,11 +272,8 @@ const importWithReplacement = Effect.fn("test.importWithReplacement")(function* 
       payload: ConfirmRequest.make(pressed(chosen))
     })
     .pipe(marcus)
-  const replacedResultOption = replaced.result
-  assertTrue(O.isSome(replacedResultOption), "expected replacedResult to be present")
-  const replacedResult = replacedResultOption.value
+  const { result: replacedResult } = yield* resultShown({ client, importId: second.id, memberId: "mem_marcus" })
   expect([replacedResult.updated, replacedResult.created]).toEqual([1, createAlso ? 1 : 0])
-  yield* resultWritten({ importId: second.id, memberId: "mem_marcus" })
   const stored = yield* itemsAs("mem_marcus")
   const insertOption = A.findFirst(stored, (item) => item.sku === "SHH-9574")
   assertTrue(O.isSome(insertOption), "expected insert to be present")

@@ -1,7 +1,7 @@
 /**
- * The lists a confirm carries, the guard that holds it to what its judgement read, reopening and the two
- * listings: a part of `ImportStore.adapter.ts`. The one thing not to break: a write's lists are put, read and dropped
- * in that write's own batch.
+ * The lists a confirm carries, the guard that holds it to what its judgement read, the repair of a reopen and the two
+ * listings: a part of `ImportStore.adapter.ts`. The one thing not to break: a write's lists are put, read and dropped in
+ * that write's own batch.
  *
  * @packageDocumentation
  */
@@ -12,7 +12,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Struct from "effect/Struct"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
@@ -26,17 +25,13 @@ import type { D1Error } from "@beep/d1/D1Error"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
 import { Drizzle } from "@beep/d1/Drizzle"
 
-import { activity } from "@inventory/access-host/Activity.table"
 import { PastImport } from "@inventory/catalog-contract/Import/values/PastImport.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
-import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
 import type { ImportListQuery } from "@inventory/catalog-domain/Import/values/ImportListQuery.value"
 import { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import type { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
-import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { OrganizationId } from "@inventory/kernel/Ids"
-import type { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { importBatch } from "../ImportBatch.table.ts"
@@ -46,11 +41,9 @@ import { importOutcome } from "../ImportOutcome.table.ts"
 import { importSuggestion } from "../ImportSuggestion.table.ts"
 import { importWriteList } from "../ImportWriteList.table.ts"
 import { item } from "../Item.table.ts"
-import { actingOperatorName, activityColumns } from "./auditLine.ts"
 import type { ImportStoreKit } from "./importKit.ts"
 import { ItemsGuard, ListName, Scope, listCodecs } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
-import { Acting } from "./importRows.ts"
 import type { Selects } from "./modelAlone.ts"
 import { lastPressOfModel, pressHeldByModelAlone } from "./modelAlone.ts"
 import { storageRefused } from "./storage.ts"
@@ -216,11 +209,11 @@ type ListPut<Name extends ListName> = (request: {
 }) => Pending<readonly []>
 
 /**
- * What `listsOf` gives: the members that reopen and list, and what the match and the confirm share of it.
+ * What `listsOf` gives: the members that finish a reopen and list, and what the match and the confirm share of it.
  *
  * @category models
  */
-export interface ImportLists extends Pick<ImportStoreShape, "reopen" | "listOpen" | "listPast"> {
+export interface ImportLists extends Pick<ImportStoreShape, "finishReopen" | "listOpen" | "listPast"> {
   readonly dropLists: (request: { readonly org: OrganizationId; readonly write: string }) => Pending<readonly []>
   readonly putRead: (input: {
     readonly org: OrganizationId
@@ -232,27 +225,15 @@ export interface ImportLists extends Pick<ImportStoreShape, "reopen" | "listOpen
 }
 
 /**
- * The write lists and their guard, and the members that reopen and list, their statements resolved once.
+ * The write lists and their guard, and the members that finish a reopen and list, their statements resolved once.
  *
  * @category constructors
  */
 export const listsOf = Effect.fnUntraced(function* (
   deps: ImportStoreKit & Pick<ImportReads, "findOpen" | "countOpen">
 ): Effect.fn.Return<ImportLists, never, Drizzle> {
-  const {
-    query,
-    batch,
-    random,
-    now,
-    ItemRead,
-    CreatedRead,
-    ReopenRequest,
-    textPieces,
-    itemReadPieces,
-    createdReadPieces,
-    findOpen,
-    countOpen
-  } = deps
+  const { query, batch, ItemRead, CreatedRead, textPieces, itemReadPieces, createdReadPieces, findOpen, countOpen } =
+    deps
 
   // -- The lists a write carries --------------------------------------------------------------------------------
   //
@@ -351,43 +332,10 @@ export const listsOf = Effect.fnUntraced(function* (
         )
   })
 
-  // The import is closed: confirmed, or every confirm taken back.
-  const closed = (input: {
-    readonly db: DrizzleBuilders
-    readonly org: string
-    readonly id: string
-  }): SQL | undefined =>
-    and(
-      eq(importDraft.organizationId, input.org),
-      eq(importDraft.id, input.id),
-      sql`${importDraft.status} IN ('Imported', 'TakenBack')`
-    )
-  const reopenedLine = yield* Drizzle.statement({
-    Request: ReopenRequest,
-    Result: NoRows,
-    build: ({ request: r, db }) =>
-      db.insert(activity).select(
-        db
-          .select(
-            activityColumns(r, {
-              action: sql`'Reopened'`.as("action"),
-              detail: sql`''`.as("detail"),
-              fact: sql`${r.fact}`.as("fact")
-            })
-          )
-          .from(sql`(SELECT 1)`)
-          .where(
-            exists(
-              db
-                .select({ one: sql`1` })
-                .from(importDraft)
-                .where(closed({ db, org: r.org, id: r.id }))
-            )
-          )
-      )
-  })
+  // A closed import whose open standing `DraftRows` has recorded, at the revision read: the repair cannot get ahead of
+  // that projection, nor open a later confirm.
   const reopenDraft = yield* Drizzle.statement({
-    Request: S.Struct({ scope: Scope, audit: S.Boolean, revision: S.Int }),
+    Request: S.Struct({ scope: Scope, revision: S.Int }),
     Result: NoRows,
     build: ({ request: r, db }) =>
       db
@@ -395,42 +343,23 @@ export const listsOf = Effect.fnUntraced(function* (
         .set({ status: sql`'Open'`, revision: sql`${importDraft.revision} + 1` })
         .where(
           and(
-            closed({ db, org: r.scope.org, id: r.scope.id }),
-            // A repair cannot get ahead of DraftRows or open a later confirm.
-            r.audit ? undefined : and(eq(importDraft.draftStanding, sql`'Open'`), eq(importDraft.revision, r.revision))
+            eq(importDraft.organizationId, r.scope.org),
+            eq(importDraft.id, r.scope.id),
+            sql`${importDraft.status} IN ('Imported', 'TakenBack')`,
+            eq(importDraft.draftStanding, sql`'Open'`),
+            eq(importDraft.revision, r.revision)
           )
         )
   })
 
-  const reopen: ImportStoreShape["reopen"] = dual(
-    3,
-    Effect.fn("Imports.reopen")(
-      function* (draft: Draft, actor: Member, options: { readonly audit: boolean }): Effect.fn.Return<void, D1Error> {
-        const at = yield* now
-        const operator = yield* actingOperatorName
-        const activity = yield* random.uuidV4()
-        const line = reopenedLine(
-          ReopenRequest.make(
-            Struct.assign(Acting.ofMember(actor), {
-              id: draft.id,
-              activity,
-              at,
-              fact: (DraftStatus.is.TakenBack(draft.status)
-                ? ActivityFact.cases.ReopenedAfterTakeBack
-                : ActivityFact.cases.ReopenedForRows
-              ).make({ fileName: draft.fileName }),
-              operator
-            })
-          )
-        )
-        const open = reopenDraft({
-          scope: Scope.make({ org: actor.organizationId, id: draft.id }),
-          revision: draft.revision,
-          audit: options.audit
-        })
-        yield* batch(options.audit ? [line, open] : [open])
+  const finishReopen: ImportStoreShape["finishReopen"] = dual(
+    2,
+    Effect.fn("Imports.finishReopen")(
+      function* (draft: Draft, organizationId: OrganizationId): Effect.fn.Return<void, D1Error> {
+        const scope = Scope.make({ org: organizationId, id: draft.id })
+        yield* batch([reopenDraft({ scope, revision: draft.revision })])
       },
-      storageRefused({ step: "Imports.reopen", during: "Write" })
+      storageRefused({ step: "Imports.finishReopen", during: "Write" })
     )
   )
 
@@ -467,9 +396,14 @@ export const listsOf = Effect.fnUntraced(function* (
         .orderBy(desc(last.confirmedAt), sql`${last}.rowid DESC`)
         .limit(1)}`
     )
-  // A draft of the organization with a last confirm: today's, or the model's where today's tables hold none.
+  // A draft of the organization, staged through the model, with a last confirm: today's, or the model's where today's
+  // tables hold none.
   const confirmedIn = (org: string) =>
-    and(eq(importDraft.organizationId, org), or(isNotNull(importBatch.id), isNotNull(importBatchRow.id)))
+    and(
+      eq(importDraft.organizationId, org),
+      isNotNull(importDraft.draftUploadJson),
+      or(isNotNull(importBatch.id), isNotNull(importBatchRow.id))
+    )
   const countPast = SqlSchema.findOne({
     Request: OrganizationId,
     Result: S.Struct({ n: S.Int }),
@@ -536,5 +470,5 @@ export const listsOf = Effect.fnUntraced(function* (
     storageRefused({ step: "Imports.listPast", during: "Read" })
   )
 
-  return { dropLists, putRead, openRevision, reopen, listOpen, listPast }
+  return { dropLists, putRead, openRevision, finishReopen, listOpen, listPast }
 })

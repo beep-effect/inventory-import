@@ -34,7 +34,6 @@ import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Actor } from "@inventory/catalog-domain/Actor/Actor.context"
 import type { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
-import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
@@ -53,6 +52,7 @@ import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/Sugges
 import type { TakeBackPreview } from "../src/Import/TakeBackPreview.query.ts"
 import { columnsByHeading } from "./columnTexts.ts"
 import { editsOverTwin } from "./itemEdit.ts"
+import { catalogOverTwin } from "./modelOverTwin.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
 import { as, confirmPress, dana, elena, fiveLines, marcus, stage, storedOfActor, tableOf } from "./support.ts"
 
@@ -100,7 +100,7 @@ type Hosted = {
 }
 
 /** Today's stores in memory, as the import's and the item's endpoints write them. */
-const twinsLayer = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
+const twinsLayer = Layer.mergeAll(catalogOverTwin, SecureRandom.layerWebCrypto)
 
 /** The catalog's model ports, each by its memory twin: what a host gives in place of D1 and the member table. */
 const ports = Layer.mergeAll(

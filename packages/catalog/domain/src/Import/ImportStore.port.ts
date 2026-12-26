@@ -709,11 +709,12 @@ export interface ImportStoreShape {
     query: PastImportListQuery
   ) => Effect.Effect<{ readonly imports: ReadonlyArray<PastImport>; readonly total: number }, StorageUnavailable>
   /**
-   * Removes an import that has no item in force, with everything that hangs off it (its confirms and what they
-   * noted, once every one was taken back), and records who removed it, in one atomic batch. Returns false, having
-   * written nothing, when the import is gone, is not open, or still has items: those must stay.
+   * Removes an open import whose removal the catalog's model refused because it still holds items in force, or holds
+   * the import closed, while the store holds neither. The import goes with everything that hangs off it (its confirms
+   * and what they noted, once every one was taken back), and who removed it is recorded, in one atomic batch. Returns
+   * false, having written nothing, when the import is gone, is not open, or still has items: those must stay.
    */
-  readonly remove: {
+  readonly removePastTheModel: {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
@@ -748,7 +749,7 @@ export interface ImportStoreShape {
      *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
      *   yield* service.finishUpload(upload, actor, 0)
      *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
-     *   const removed = yield* service.remove(actor)(draft)
+     *   const removed = yield* service.removePastTheModel(actor)(draft)
      *   const remaining = yield* service.find(id, organizationId)
      *   return [removed, O.isSome(remaining)]
      * })
@@ -792,7 +793,7 @@ export interface ImportStoreShape {
      *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
      *   yield* service.finishUpload(upload, actor, 0)
      *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
-     *   const removed = yield* service.remove(draft, actor)
+     *   const removed = yield* service.removePastTheModel(draft, actor)
      *   const remaining = yield* service.find(id, organizationId)
      *   return [removed, O.isSome(remaining)]
      * })
@@ -986,12 +987,11 @@ export interface ImportStoreShape {
     ): Effect.Effect<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>, StorageUnavailable>
   }
   /**
-   * Opens a confirmed or taken-back import outside the model, or finishes an earlier reopen whose Activity line
-   * was written before the draft was opened. Items it created and still has are untouched. Opening one that is
-   * open already writes nothing. With `audit`, the batch writes the "Reopened an import" line. Without it, D1
-   * repairs only the revision read and only where `DraftRows` already recorded the open standing and its line.
+   * Finishes a reopen the catalog's model already holds, whose Activity line was written before the draft was opened.
+   * It opens only the revision read, and only where `DraftRows` recorded the open standing and its line. It writes no
+   * line of its own. Items the import created and still has are untouched, and an open import is left as it is.
    */
-  readonly reopen: {
+  readonly finishReopen: {
     /**
      * Data-last. Set the other arguments before supplying the input.
      *
@@ -1026,7 +1026,7 @@ export interface ImportStoreShape {
      *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
      *   yield* service.finishUpload(upload, actor, 0)
      *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
-     *   yield* service.reopen(actor, { audit: false })(draft)
+     *   yield* service.finishReopen(organizationId)(draft)
      *   const current = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
      *   return current.revision === draft.revision
      * })
@@ -1035,7 +1035,7 @@ export interface ImportStoreShape {
      * after // => true
      * ```
      */
-    (actor: Member, options: { readonly audit: boolean }): (self: Draft) => Effect.Effect<void, StorageUnavailable>
+    (organizationId: OrganizationId): (self: Draft) => Effect.Effect<void, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
@@ -1070,7 +1070,7 @@ export interface ImportStoreShape {
      *   yield* service.putChunk(upload, actor, 0, rows).pipe(Effect.flatMap(Effect.fromResult))
      *   yield* service.finishUpload(upload, actor, 0)
      *   const draft = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
-     *   yield* service.reopen(draft, actor, { audit: false })
+     *   yield* service.finishReopen(draft, organizationId)
      *   const current = yield* service.find(id, organizationId).pipe(Effect.flatMap(Effect.fromOption))
      *   return current.revision === draft.revision
      * })
@@ -1079,7 +1079,7 @@ export interface ImportStoreShape {
      * after // => true
      * ```
      */
-    (self: Draft, actor: Member, options: { readonly audit: boolean }): Effect.Effect<void, StorageUnavailable>
+    (self: Draft, organizationId: OrganizationId): Effect.Effect<void, StorageUnavailable>
   }
   /** The staged file, rows included, exactly as it was sent. */
   readonly table: {

@@ -116,9 +116,7 @@ export declare namespace AlreadyImported {
  * a decision: a confirm writes only what its screen showed. `change` and `revision` are where the import is now, so the
  * screen reads it again until it is as far, shows what changed with its new totals, and the person confirms again. A
  * decision or a match moves `change` alone. A press that named an older change is told a later one than it named, also
- * while the stored draft has not caught up with the import's last change. A confirm of an import started before an
- * update (`StartedBeforeUpdate`) is refused this way too: read again, its page offers no Confirm and says to load the
- * file again.
+ * while the stored draft has not caught up with the import's last change.
  *
  * @see {@link DraftMoved.Encoded} for fields such as `_tag` and `detail`
  * @category errors
@@ -128,7 +126,6 @@ export class DraftMoved extends S.TaggedError<DraftMoved, { readonly brand: uniq
   {
     detail: S.Union([
       ReviewFailure.cases.MovedConfirm,
-      ReviewFailure.cases.StartedBeforeUpdate,
       ReviewFailure.cases.MovedDownload,
       ReviewFailure.cases.MovedReviewDownload,
       ReviewFailure.cases.MovedTakeBack,
@@ -177,7 +174,6 @@ export declare namespace DraftMoved {
       {
         readonly _tag:
           | "MovedConfirm"
-          | "StartedBeforeUpdate"
           | "MovedDownload"
           | "MovedReviewDownload"
           | "MovedTakeBack"

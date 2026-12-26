@@ -8,20 +8,18 @@ import { RegistryContext } from "@effect/atom-react"
 import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
 
 import * as React from "react"
 import { vi } from "vitest"
 
-import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { HeldBack } from "@inventory/catalog-web/Draft/values/HeldBack.value"
 import { NotImportedYet } from "@inventory/catalog-web/Review/NotImportedYet.component"
 import { ReaderWarnings } from "@inventory/catalog-web/Review/ReaderWarnings.component"
 
-import { emptyTable, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import { emptyTable, registryOnTestClock, registryStart } from "../support/catalog.ts"
 import type { RenderBodyFailed, RenderFailed } from "../support/render.ts"
 import { rendered } from "../support/render.ts"
 
@@ -110,14 +108,5 @@ it.effect.each([
     )
     expect(html).toMatch(/role="alert".*own words\./s)
     expect([/Importing would replace:/.test(html), /SHH-9574: Name differs/.test(html)]).toEqual([listed, listed])
-  })
-)
-
-it.effect(
-  "reads an import response from before the routing field as not legacy",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const wire = yield* ImportView.encodeEffect(viewAt({ revision: 1, legacyReview: true }))
-    const previous = yield* ImportView.decodeEffect(Struct.omit(wire, ["legacyReview"]))
-    expect(previous.legacyReview).toBe(false)
   })
 )

@@ -1,8 +1,8 @@
 /**
  * A confirm written in D1 alone, as one was before the catalog's model ran: the staged file reviewed with its saved
  * decisions, planned by the same rules and committed through the import store, with nothing sent to the model. A test
- * of what is left of such an import (its Result step, its take-back, its lines in Activity) starts here, because the
- * site refuses to confirm one. The one thing not to break: it is the import's first confirm, so it names no row an
+ * that such an import is gone from the app, with what it stored left as it is, starts here, because the site finds no
+ * import to confirm. The one thing not to break: it is the import's first confirm, so it names no row an
  * earlier one created.
  *
  * @packageDocumentation
