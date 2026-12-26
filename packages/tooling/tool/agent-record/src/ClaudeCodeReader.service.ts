@@ -209,13 +209,21 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
   })
 
   /**
-   * What was read of a file that names no model, or nothing where its session went on under a private one since it was
-   * judged. The transcripts are looked at after the file was read, so what is given out was there before.
+   * What was read of a file, or nothing where its session went on under a private model since it was judged, or where the
+   * file has to wait for the session's next answer. The transcripts are looked at after the file was read, so what is
+   * given out was there before.
    */
-  const stillOrdinary = (given: { readonly request: ReadRequest; readonly chunk: O.Option<Chunk> }) =>
-    sessionsJudged
-      .wentPrivate({ root: given.request.source.root, file: given.request.file })
-      .pipe(Effect.map((isPrivate) => O.filter(given.chunk, () => !isPrivate)))
+  const stillOrdinary = (given: { readonly request: ReadRequest; readonly chunk: O.Option<Chunk> }) => {
+    const { root } = given.request.source
+    const { file } = given.request
+    return O.match(given.chunk, {
+      onNone: () => Effect.succeedNone,
+      onSome: (chunk) =>
+        sessionsJudged
+          .mayKeep({ root, file, isConversation: isConversation(file) })
+          .pipe(Effect.map((isKept) => (isKept ? O.some(chunk) : O.none())))
+    })
+  }
 
   /** The whole lines of a transcript past an offset, or none when no new line has ended that can be kept. */
   const read: SourceReaderShape["read"] = Effect.fn("ClaudeCodeReader.read")(function* (
@@ -231,11 +239,12 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
         ({ bytes }) => !namesPrivateModel({ lines: new TextDecoder().decode(bytes), models: options.models })
       )
       if (!isConversation(request.file)) return yield* stillOrdinary({ request, chunk: ordinary })
-      return yield* ordinary.pipe(
+      const settled = yield* ordinary.pipe(
         O.map((whole) => settledIn({ file, from, whole })),
         Effect.transposeOption,
         Effect.map(O.flatten)
       )
+      return yield* stillOrdinary({ request, chunk: settled })
     }
     const bytes = yield* fs.readFile(file).pipe(Effect.mapError(SourceUnreadable.fromError(file)))
     const chunk = Chunk.make({ cursor: WholeFile.make({}), bytes, isLast: true })

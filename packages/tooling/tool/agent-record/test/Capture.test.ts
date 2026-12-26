@@ -31,7 +31,7 @@ import * as Digest from "effect/crypto/Digest"
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { GitHubLogin, MachineName, RepositoryName } from "@beep/agent-record-model/Common"
 import type { Segment } from "@beep/agent-record-model/Evidence"
-import { Coverage, Cursor, Manifest, Receipt, Rewritten, Source } from "@beep/agent-record-model/Evidence"
+import { AppendOnly, Coverage, Cursor, Manifest, Receipt, Rewritten, Source } from "@beep/agent-record-model/Evidence"
 import { Redactor } from "@beep/agent-record-model/Redactor"
 import type { Chunk } from "@beep/agent-record-model/SourceReader"
 import { ReadRequest, SourceReader } from "@beep/agent-record-model/SourceReader"
@@ -335,6 +335,8 @@ layer(services)("agents capture", (it) => {
       expect([next.segments, next.covered]).toStrictEqual([0, 0])
       const others = yield* run(where)
       assertTrue(!Str.includes("erased sessions")(CaptureSummary.sentence(others)))
+      // A list that fits no name would otherwise say nothing.
+      assertTrue(Str.includes("Sessions of the private launcher left out: 0.")(CaptureSummary.sentence(others)))
     }, Effect.scoped)
   )
 
@@ -569,6 +571,71 @@ layer(services)("agents capture", (it) => {
   )
 
   it.effect(
+    "keeps nothing of a session that a private transcript says it goes on in, nor of one after that",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      const folder = path.join(where.projects, projectFolder("/work/widgets"))
+      const typed = line({ type: "user", cwd: "/work/widgets" })
+      const goesOnIn = (session: string) => `{"type":"continued-in","continuedInSessionId":"${session}"}\n`
+      // It names nothing of what came before.
+      const summary =
+        '{"type":"user","cwd":"/work/widgets","isCompactSummary":true,"message":{"content":"what came before"}}\n'
+      yield* Effect.forEach(
+        [
+          { file: "p1.jsonl", text: typed + modelLine("private/one") + goesOnIn("p2") },
+          { file: "p2.jsonl", text: summary + modelLine() + goesOnIn("p3") },
+          { file: "p3.jsonl", text: summary + modelLine() },
+          { file: "q1.jsonl", text: typed + modelLine() + goesOnIn("q2") },
+          { file: "q2.jsonl", text: summary + modelLine() }
+        ],
+        ({ file, text }) => fs.writeFileString(path.join(folder, file), text),
+        { concurrency: 1, discard: true }
+      )
+      yield* fs.remove(path.join(folder, "s1"), { recursive: true })
+      const captured = yield* run(where)
+      const files = yield* filesOf(captured)
+      expect(files).toStrictEqual(["q1.jsonl", "q2.jsonl", "s1.jsonl", "s2.jsonl"])
+      expect([captured.withheld, captured.waiting]).toStrictEqual([3, 0])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "holds a session's other files back while its last message has no answer, and not for its closing lines",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const asked = '{"type":"user","message":{"content":"go on"}}\n'
+      const closing =
+        '{"type":"system","subtype":"turn_duration"}\n' +
+        '{"type":"user","message":{"content":"<command-name>/exit</command-name>"}}\n'
+      const keptOf = Effect.fnUntraced(function* (added: {
+        readonly said: string
+        readonly answer: string
+      }): Effect.fn.Return<readonly [early: number, later: number], Fails, Needs> {
+        const where = yield* setUp()
+        const folder = path.join(where.projects, projectFolder("/work/widgets"))
+        const add = (text: string) => fs.writeFileString(path.join(folder, "s1.jsonl"), text, { flag: "a" })
+        yield* run(where)
+        yield* add(added.said)
+        yield* fs.makeDirectory(path.join(folder, "s1/tool-results"))
+        yield* fs.writeFileString(path.join(folder, "s1/tool-results/one.txt"), "what a tool found")
+        const early = yield* run(where)
+        yield* add(added.answer)
+        const later = yield* run(where)
+        return [early.segments, later.segments]
+      })
+      const underPrivate = yield* keptOf({ said: asked, answer: modelLine("private/one") })
+      expect(underPrivate).toStrictEqual([0, 0])
+      const underOrdinary = yield* keptOf({ said: asked, answer: modelLine() })
+      expect(underOrdinary).toStrictEqual([0, 2])
+      const closed = yield* keptOf({ said: closing, answer: "" })
+      expect(closed).toStrictEqual([1, 0])
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "takes an older version's sub-agent transcript, which stands beside its session's, for a part of that session",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
@@ -665,6 +732,33 @@ layer(services)("agents capture", (it) => {
       const isWhole = O.map(before, ({ isLast }) => isLast)
       assertSome(isWhole, true)
       yield* fs.writeFileString(path.join(root, "s1.jsonl"), modelLine("private/one"), { flag: "a" })
+      const after = yield* reader.read(request)
+      assertNone(after)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "gives out no line of a session in which a private sub-agent began since its files were listed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      const root = path.join(where.projects, projectFolder("/work/widgets"))
+      const reader = yield* makeClaudeCodeReader({ projects: where.projects, enrollment, models: privateModels })
+      const source = Source.make({
+        harness: "ClaudeCode",
+        repository: RepositoryName.make("example/widgets"),
+        root,
+        capture: AppendOnly.make({})
+      })
+      const { files } = yield* reader.files(source)
+      assertTrue(A.contains(files, "s1.jsonl"))
+      const request = ReadRequest.make({ source, file: "s1.jsonl", after: O.none() })
+      const before = yield* reader.read(request)
+      assertTrue(O.isSome(before))
+      yield* fs.writeFileString(path.join(root, "s1/subagents/agent-p.jsonl"), modelLine("private/one"))
+      const found = '{"type":"user","message":{"content":[{"type":"tool_result","content":"what it found"}]}}\n'
+      yield* fs.writeFileString(path.join(root, "s1.jsonl"), found, { flag: "a" })
       const after = yield* reader.read(request)
       assertNone(after)
     }, Effect.scoped)

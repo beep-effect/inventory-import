@@ -8,10 +8,12 @@ import { homedir, platform } from "node:os"
 import { execPath } from "node:process"
 import { fileURLToPath } from "node:url"
 
+import type * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Str from "effect/String"
@@ -23,6 +25,8 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import manifest from "../package.json" with { type: "json" }
 import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { examples } from "./Door.data.ts"
+import { folders } from "./MachineRecord.command.ts"
+import { sayPrivateModelsMissing } from "./PrivateModels.task.ts"
 
 const unit = "agent-record"
 const defaultDir = `${homedir()}/.config/systemd/user`
@@ -109,7 +113,7 @@ export const scheduleCommand = Command.make(
     remove
   }): Effect.fn.Return<
     void,
-    PlatformError.PlatformError | TransferStopped,
+    Config.ConfigError | PlatformError.PlatformError | TransferStopped,
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
   > {
     if (platform() !== "linux")
@@ -136,6 +140,8 @@ ExecStart=${invoke} send
     yield* fs.makeDirectory(unitDir, { recursive: true })
     yield* fs.writeFileString(serviceFile, service)
     yield* fs.writeFileString(timerFile, timer)
+    const { enrollment } = yield* folders({ enrollment: O.none(), data: O.none(), projects: O.none() })
+    yield* sayPrivateModelsMissing(enrollment)
     if (apply) {
       yield* systemctl(["daemon-reload"])
       yield* systemctl(["enable", "--now", unit + ".timer"])

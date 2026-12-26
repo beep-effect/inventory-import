@@ -67,18 +67,13 @@ import { LoopAssessment, assessLoop, loopSpanDays, witnessedLoopCases } from "./
 import { loopOpenRefusal, publishLoopProposal } from "./LoopPublication.task.ts"
 import { SettlementReader, settlementLines, settlementLive } from "./LoopSettlement.service.ts"
 import { workerStore } from "./LoopStore.service.ts"
-import {
-  folders,
-  readEnrollment,
-  readPrivateModels,
-  rebuildMachine,
-  rebuildMachineFlags
-} from "./MachineRecord.command.ts"
+import { folders, readEnrollment, rebuildMachine, rebuildMachineFlags } from "./MachineRecord.command.ts"
 import { mergeLinks } from "./MergeLinks.task.ts"
 import { messagesFolder } from "./Messages.task.ts"
 import { outcomeRates } from "./OutcomeRates.task.ts"
 import { sweep } from "./Outcomes.task.ts"
 import { ownersCommand } from "./Owners.command.ts"
+import { readPrivateModels } from "./PrivateModels.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
 import { refusedCommand } from "./Refused.command.ts"
 import { heldRefusals, refusalsAtHand } from "./RefusedSessions.task.ts"

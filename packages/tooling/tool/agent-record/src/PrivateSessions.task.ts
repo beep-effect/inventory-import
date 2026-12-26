@@ -5,8 +5,8 @@
  * **Details**
  *
  * A session can go on under a new id with an ordinary model, and then it begins with the words of the one before, or with
- * a summary of them. Its lines name that one, or it begins at a compaction whose mark the other transcript holds. A mark
- * is looked for in the same project folder alone.
+ * a summary of them. Its lines name that one, the other transcript says that it goes on in it, or it begins at a
+ * compaction whose mark the other transcript holds. The last two are looked for in the same project folder alone.
  *
  * The one thing not to break: where something that decides cannot be read, the session waits. What the reader then says
  * goes to the store, so it names nothing outside the session.
@@ -31,7 +31,8 @@ import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { FileType } from "@beep/schema/FileType"
 
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
-import { isPrivateAfter, lookAt, marksHeld } from "./PrivateModels.task.ts"
+import type { Looked } from "./PrivateModels.task.ts"
+import { lookAt } from "./PrivateModels.task.ts"
 import { isBesideParent } from "./SessionFile.rules.ts"
 
 const isTranscript = Str.endsWith(".jsonl")
@@ -61,10 +62,14 @@ export interface PrivateSessions {
     readonly root: string
     readonly transcript: string
   }) => Effect.Effect<JudgedSession, SourceUnreadable>
-  /** Whether a private model came to run in a session since it was judged, asked for a file in its folder. */
-  readonly wentPrivate: (at: {
+  /**
+   * Whether what was read of a file may be given out. It may not where a private model came to run in the session since it
+   * was judged. A file that is no conversation waits too, while no model has answered the session's last message.
+   */
+  readonly mayKeep: (at: {
     readonly root: string
     readonly file: string
+    readonly isConversation: boolean
   }) => Effect.Effect<boolean, SourceUnreadable>
 }
 
@@ -89,7 +94,7 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
     capacity: Number.POSITIVE_INFINITY,
     lookup: (file: string) => {
       const [, name = ""] = Str.split(path.relative(projects, file), path.sep)
-      return lookAt({ file, session: sessionNamed(name), models }).pipe(
+      return lookAt({ file, from: 0, session: sessionNamed(name), models }).pipe(
         Effect.provideService(FileSystem.FileSystem, fs)
       )
     }
@@ -210,36 +215,30 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
     return A.flatten(found)
   })
 
-  /** The other sessions of a project folder that hold the mark which a transcript begins at. */
-  const holdersOf = Effect.fn("PrivateSessions.holdersOf")(function* (begun: {
-    readonly file: string
-    readonly mark: string
-  }): Effect.fn.Return<ReadonlyArray<string>, SourceUnreadable> {
-    const { file, mark } = begun
+  /** The other sessions of a project folder that a transcript goes on from: one says so, or holds the mark it begins at. */
+  const cameBefore = Effect.fn("PrivateSessions.cameBefore")(function* (
+    begun: Pick<Looked, "beginsAt" | "isLaterHalf"> & { readonly file: string; readonly session: string }
+  ): Effect.fn.Return<ReadonlyArray<string>, SourceUnreadable> {
+    const { file, session, beginsAt, isLaterHalf } = begun
     const root = path.dirname(file)
     const around = yield* transcriptsIn(root)
-    const holding = yield* Effect.filter(
+    const before = yield* Effect.filter(
       A.filter(around, (name) => name !== path.basename(file)),
-      (name) => {
-        const other = path.join(root, name)
-        return lookedAt(other).pipe(
-          Effect.flatMap(({ isPrivate, marks }) =>
-            // A private transcript was not looked at to its end, so it is asked for this one mark.
-            O.contains(isPrivate, true)
-              ? marksHeld({ file: other, marks: [mark] }).pipe(
-                  Effect.map(A.isReadonlyArrayNonEmpty),
-                  Effect.provideService(FileSystem.FileSystem, fs)
-                )
-              : Effect.succeed(A.contains(marks, mark))
-          )
-        )
-      },
+      (name) =>
+        lookedAt(path.join(root, name)).pipe(
+          Effect.map(
+            ({ goesOnIn, marks }) =>
+              A.contains(goesOnIn, session) || O.exists(beginsAt, (mark) => A.contains(marks, mark))
+          ),
+          // One that cannot be read is reported for itself. It holds back only a session that begins with a summary.
+          Effect.catchTag("SourceUnreadable", (error) => (isLaterHalf ? Effect.fail(error) : Effect.succeed(false)))
+        ),
       { concurrency: 1 }
     )
-    return A.map(holding, sessionNamed)
+    return A.map(before, sessionNamed)
   })
 
-  /** Whether a private model ran in a session, and the sessions whose words it holds. */
+  /** Whether a private model ran in a session, and the sessions whose words it holds or that it goes on from. */
   const standingOf = Effect.fn("PrivateSessions.standingOf")(function* (of: {
     readonly roots: ReadonlyArray<string>
     readonly session: string
@@ -251,16 +250,12 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
       { concurrency: 1 }
     )
     if (A.some(seen, ({ isPrivate }) => O.contains(isPrivate, true))) return { isPrivate: true, sources: [] }
-    const holders = yield* Effect.forEach(
+    const before = yield* Effect.forEach(
       A.filter(seen, ({ file }) => path.basename(file) === `${of.session}.jsonl`),
-      ({ file, beginsAt }) =>
-        O.match(beginsAt, {
-          onNone: () => Effect.succeed(A.empty<string>()),
-          onSome: (mark) => holdersOf({ file, mark })
-        }),
+      (shown) => cameBefore({ ...shown, session: of.session }),
       { concurrency: 1 }
     )
-    return { isPrivate: false, sources: [...A.flatMap(seen, ({ holds }) => holds), ...A.flatten(holders)] }
+    return { isPrivate: false, sources: [...A.flatMap(seen, ({ holds }) => holds), ...A.flatten(before)] }
   })
 
   /** Whether a private model ran in any of some sessions, or in one whose words they hold, however far back. */
@@ -312,30 +307,28 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
     return yield* judged.pipe(Effect.mapError(toldOf({ root, session })))
   })
 
-  const wentPrivate = Effect.fn("PrivateSessions.wentPrivate")(function* (at: {
+  const mayKeep = Effect.fn("PrivateSessions.mayKeep")(function* (at: {
     readonly root: string
     readonly file: string
+    readonly isConversation: boolean
   }): Effect.fn.Return<boolean, SourceUnreadable> {
-    const { root, file } = at
+    const { root, file, isConversation } = at
     const session = sessionNamed(A.headNonEmpty(Str.split(file, path.sep)))
-    const later = transcriptsOf({ roots: [root], session }).pipe(
-      Effect.flatMap(
-        Effect.findFirst((transcript) =>
-          lookedAt(transcript).pipe(
-            Effect.flatMap(({ isPrivate, end }) =>
-              O.contains(isPrivate, true)
-                ? Effect.succeed(true)
-                : isPrivateAfter({ file: transcript, from: end, models }).pipe(
-                    Effect.provideService(FileSystem.FileSystem, fs)
-                  )
-            )
-          )
-        )
-      ),
-      Effect.map(O.isSome)
+    const own = path.join(root, `${session}.jsonl`)
+    const holdsBack = Effect.fnUntraced(function* (transcript: string): Effect.fn.Return<boolean, SourceUnreadable> {
+      const before = yield* lookedAt(transcript)
+      const later = yield* lookAt({ file: transcript, from: before.end, session, models }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs)
+      )
+      if (A.some([before, later], ({ isPrivate }) => O.contains(isPrivate, true))) return true
+      const isAnswered = O.orElse(later.isAnswered, () => before.isAnswered)
+      return !isConversation && transcript === own && O.contains(isAnswered, false)
+    })
+    return yield* transcriptsOf({ roots: [root], session }).pipe(
+      Effect.flatMap(Effect.findFirst(holdsBack)),
+      Effect.mapBoth({ onFailure: toldOf({ root, session }), onSuccess: O.isNone })
     )
-    return yield* later.pipe(Effect.mapError(toldOf({ root, session })))
   })
 
-  return { judge, wentPrivate }
+  return { judge, mayKeep }
 })

@@ -40,7 +40,7 @@ import type { Beginning } from "./ClaudeLine.schema.ts"
 import { makeFolderOwners, withRealFolders } from "./FolderOwners.task.ts"
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { namesPrivateModel } from "./PrivateModels.rules.ts"
-import { marksHeld, nextModelIsPrivate } from "./PrivateModels.task.ts"
+import { lookAt, nextModelIsPrivate } from "./PrivateModels.task.ts"
 import type { StarterCounts } from "./ThreadLinks.rules.ts"
 import { linkThreads } from "./ThreadLinks.rules.ts"
 import { Shown, beginningOf, makeShownIn, signsOf } from "./ThreadSigns.rules.ts"
@@ -165,28 +165,36 @@ const holdersOf = (
  * The sessions in which a private model ran, and those that hold what was said in one of them, however far back.
  *
  * One file is enough: a session goes with its sub-agents, and with its copies in the other places. A session that began
- * at a compaction holds a summary of what came before, whoever holds the mark of it.
+ * at a compaction holds a summary of what came before, whoever holds the mark of it. So does one that another transcript
+ * says it goes on in.
  */
-const privateAmong = Effect.fn("ClaudeThreads.privateAmong")(function* (
-  files: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
-): Effect.fn.Return<HashSet.HashSet<string>, never, FileSystem.FileSystem> {
+const privateAmong = Effect.fn("ClaudeThreads.privateAmong")(function* (input: {
+  readonly files: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
+  readonly models: PrivateModelList
+}): Effect.fn.Return<HashSet.HashSet<string>, never, FileSystem.FileSystem> {
+  const { files, models } = input
   const isPrivate = ({ got }: { readonly got: O.Option<FileRead> }) => O.exists(got, (read) => read.isPrivate)
   const [open, own] = A.partition(files, (one) => (isPrivate(one) ? Result.fail(one) : Result.succeed(one)))
   const begun = A.filterMap(
     A.filter(open, ({ isMain }) => isMain),
     Filter.fromPredicateOption((one) => O.map(compactionOf(one), (mark) => ({ mark, session: one.session })))
   )
-  const marks = A.dedupe(A.map(begun, ({ mark }) => mark))
-  const inPrivate = yield* Effect.forEach(
-    A.isReadonlyArrayEmpty(marks) ? [] : A.filter(own, ({ isMain }) => isMain),
-    // One that can no longer be read is private all the same, and only what follows from its marks is not known.
-    ({ file }) => marksHeld({ file, marks }).pipe(Effect.orElseSucceed(() => A.empty<string>())),
+  const told = yield* Effect.forEach(
+    A.filter(own, ({ isMain }) => isMain),
+    // One that can no longer be read is private all the same, and only what follows from it is not known.
+    ({ file, session }) => lookAt({ file, from: 0, session, models }).pipe(Effect.option),
     { concurrency: 1 }
-  )
-  const privateMarks = HashSet.fromIterable(A.flatten(inPrivate))
+  ).pipe(Effect.map(A.getSomes))
+  const privateMarks = HashSet.fromIterable(A.flatMap(told, ({ marks }) => marks))
+  // Only a session with a file is counted.
+  const here = HashSet.fromIterable(A.map(files, ({ session }) => session))
+  const isHere = (session: string) => HashSet.has(here, session)
   const holders = holdersOf(open)
   const sourcesOf = [
     ...A.flatMap(open, (one) => A.map(shownOf(one).sameThreadAs, (source) => ({ session: one.session, source }))),
+    ...A.flatMap(open, (one) =>
+      A.map(A.filter(shownOf(one).goesOnIn, isHere), (session) => ({ session, source: one.session }))
+    ),
     ...A.flatMap(begun, ({ session, mark }) =>
       A.map(holders.pipe(HashMap.get(mark), O.getOrElse(A.empty<Holder>)), (holder) => ({
         session,
@@ -210,6 +218,10 @@ const privateAmong = Effect.fn("ClaudeThreads.privateAmong")(function* (
     HashSet.fromIterable([
       ...A.map(own, ({ session }) => session),
       ...A.flatMap(own, (one) => shownOf(one).sameThreadAs),
+      ...A.filter(
+        A.flatMap(told, ({ goesOnIn }) => goesOnIn),
+        isHere
+      ),
       ...A.map(
         A.filter(begun, ({ mark }) => HashSet.has(privateMarks, mark)),
         ({ session }) => session
@@ -497,7 +509,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       ).pipe(Effect.map(({ info, got }) => ({ ...one, info, got }))),
     { concurrency: 1 }
   )
-  const withheld = yield* privateAmong(looked)
+  const withheld = yield* privateAmong({ files: looked, models })
   const open = A.filter(looked, ({ session }) => !HashSet.has(withheld, session))
   const read = A.filter(open, ({ session }) => !HashSet.has(waiting, session))
   const holders = holdersOf(read)
@@ -625,7 +637,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       )
     ),
     withheld: HashSet.size(withheld),
-    waiting: HashSet.size(waiting),
+    waiting: pipe(waiting, HashSet.difference(withheld), HashSet.size),
     unreadFiles: A.countBy(looked, ({ got }) => O.isNone(got)),
     unreadLines: Num.sumAll(
       A.flatMap(sessions, ({ own }) =>

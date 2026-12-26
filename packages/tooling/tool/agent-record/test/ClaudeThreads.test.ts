@@ -165,6 +165,7 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
             `[T3 Code: the agent in T3 thread "t-1" sent this message, not the user.]`,
             `[T3 Code: scheduled task "s-1" sent this prompt, not the user typing in this chat.]`,
             "[T3 Code: this message came through T3 Code's tools, not from the user typing in this chat.]",
+            "[T3 Code: a later kind of note, not from the user.]",
             "<task-notification>",
             "<local-command-stdout>",
             "<bash-stdout>",
@@ -488,7 +489,7 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
   it.effect(
     "leaves out what T3 Code brought from another service, and knows the name T3 Code had before",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const brought = `<external_issue updated_at="now">\nThe menu is broken\n</external_issue>`
+      const brought = `<external_issue updated_at="now">\nBroken\n</external_issue>\nIt says so\n</external_issue>`
       const read = Effect.fnUntraced(function* (
         entrypoint: string
       ): Effect.fn.Return<O.Option<Beginning>, S.SchemaError> {
@@ -1666,6 +1667,35 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       )
       deepStrictEqual(kept, ["after", "open"])
       strictEqual(withheld, 6)
+    })
+  )
+
+  it.effect(
+    "leaves out each session that a private one says it goes on in, however far on, and counts a waiting one once",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { projects, plant, write } = yield* makePlaces()
+      const underPrivate = { type: "api-request", params: { model: "private/one" } }
+      const said = typed({ says: "go" })
+      const summary = { ...said, isCompactSummary: true }
+      const goesOnIn = (session: string) => ({ type: "continued-in", continuedInSessionId: session })
+      const unanswered = yield* UnknownValue.FromJson.encodeUnknownEffect(summary)
+      yield* plant({ file: "-a/first.jsonl", records: [said, underPrivate, goesOnIn("second"), goesOnIn("nowhere")] })
+      yield* plant({ file: "-b/second.jsonl", records: [summary, goesOnIn("third")] })
+      yield* write({ file: "-a/third.jsonl", lines: `${unanswered}\n` })
+      yield* plant({ file: "-a/early.jsonl", records: [said, goesOnIn("late")] })
+      yield* plant({ file: "-a/late.jsonl", records: [summary] })
+      const { parts, withheld, waiting } = yield* readClaudeParts({
+        models: privateModels,
+        projects: [projects],
+        list,
+        home
+      })
+      const kept = A.sort(
+        A.map(parts, ({ session }) => session),
+        Str.Order
+      )
+      deepStrictEqual(kept, ["early", "late"])
+      deepStrictEqual([withheld, waiting], [3, 0])
     })
   )
 

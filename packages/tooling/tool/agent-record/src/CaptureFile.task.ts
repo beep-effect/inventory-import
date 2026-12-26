@@ -22,12 +22,8 @@ const window = 16 * 1024 * 1024
 const newline = 0x0a
 
 /** The last newline's index, if the bytes hold one. */
-const lastNewline = (bytes: Uint8Array): O.Option<number> => {
-  // A typed array, which effect/Array does not take: the last newline found by walking back from the end.
-  let at = bytes.length - 1
-  while (at >= 0 && bytes[at] !== newline) at -= 1
-  return at >= 0 ? O.some(at) : O.none()
-}
+const lastNewline = (bytes: Uint8Array): O.Option<number> =>
+  O.liftPredicate(bytes.lastIndexOf(newline), (at) => at >= 0)
 
 /**
  * The byte offset a read of appended evidence starts from: where the last byte cursor ended, or the file's start when

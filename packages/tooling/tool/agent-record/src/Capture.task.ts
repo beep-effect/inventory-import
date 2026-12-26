@@ -84,7 +84,8 @@ export class CaptureSummary extends S.Opaque<CaptureSummary, { readonly brand: u
     `Sources: ${self.covered} covered, ${self.idle} idle, ${self.unparsed} could not be read, ${self.absent} absent. ` +
     `Sessions left out because their repository could not be told: ${self.unjudged}. ` +
     (self.refused === 0 ? "" : `Files of erased sessions left out: ${self.refused}. `) +
-    (self.withheld === 0 ? "" : `Sessions of the private launcher left out: ${self.withheld}. `) +
+    // Also when there are none, so that a list that fits no name is seen.
+    `Sessions of the private launcher left out: ${self.withheld}. ` +
     (self.waiting === 0 ? "" : `Sessions held back until a line names their model: ${self.waiting}. `) +
     "Nothing left the machine."
 }

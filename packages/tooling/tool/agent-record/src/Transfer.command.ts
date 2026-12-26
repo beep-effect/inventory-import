@@ -28,6 +28,7 @@ import { TransferStopped } from "./AgentRecordTool.errors.ts"
 import { examples } from "./Door.data.ts"
 import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { readReference } from "./OnePassword.task.ts"
+import { sayPrivateModelsMissing } from "./PrivateModels.task.ts"
 import { heldRefusals, pullRefusals } from "./RefusedSessions.task.ts"
 import { enroll, send } from "./Transfer.task.ts"
 
@@ -168,6 +169,7 @@ export const enrollCommand = Command.make(
     const admin = yield* resolveAdmin(configured)
     yield* enroll({ ...locations, url, local, admin })
     yield* Console.log("The machine is enrolled.")
+    yield* sayPrivateModelsMissing(locations.enrollmentFile)
   })
 ).pipe(
   Command.withDescription(

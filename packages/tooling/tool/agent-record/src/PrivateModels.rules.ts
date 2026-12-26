@@ -16,8 +16,11 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { MessageAuthor } from "@beep/agent-record-model/Message"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { SignLine } from "./ClaudeLine.schema.ts"
+import { isCommand, markOf } from "./HarnessWords.rules.ts"
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 
 /**
@@ -60,38 +63,53 @@ const answered = S.decodeUnknownOption(
 /** What the harness names as the model of an answer that it wrote itself. */
 const ownAnswer = "<synthetic>"
 
-/** The models that one line names. A line that is no JSON, or was cut off, names none. */
-const modelsOf = (line: string): ReadonlyArray<string> =>
+/** The models that a decoded line names. */
+const modelsIn = (value: unknown): ReadonlyArray<string> =>
   pipe(
-    O.toArray(UnknownValue.FromJson.decodeUnknownOption(line)),
-    A.flatMap((value) =>
-      A.getSomes([
-        O.map(request(value), ({ params }) => params.model),
-        O.map(identity(value), ({ attachment }) => attachment.identity.modelId),
-        O.map(asked(value), ({ requestedModel }) => requestedModel),
-        O.map(answered(value), ({ message }) => message.model)
-      ])
-    ),
+    A.getSomes([
+      O.map(request(value), ({ params }) => params.model),
+      O.map(identity(value), ({ attachment }) => attachment.identity.modelId),
+      O.map(asked(value), ({ requestedModel }) => requestedModel),
+      O.map(answered(value), ({ message }) => message.model)
+    ]),
     A.filter((model) => model !== ownAnswer)
   )
 
+/** The models that one line names. A line that is no JSON, or was cut off, names none for certain. */
+const modelsOf = (line: string): ReadonlyArray<string> =>
+  A.flatMap(O.toArray(UnknownValue.FromJson.decodeUnknownOption(line)), modelsIn)
+
+/** The keys in which the harness names a model. Inside a text the quotes are escaped. */
+const namedAsModel = /"(?:model|requestedModel|modelId)":"([^"\\]+)/g
+
+/** The models that one line may name: where it was cut off, those that stand under a key of the harness. */
+const perhapsModelsOf = (line: string): ReadonlyArray<string> =>
+  O.match(UnknownValue.FromJson.decodeUnknownOption(line), {
+    onNone: () => A.map(A.fromIterable(Str.matchAll(namedAsModel)(line)), ([, model = ""]) => model),
+    onSome: modelsIn
+  })
+
 /**
- * Whether any of some lines names a private model.
+ * Whether any of some lines names a private model, in whatever case.
+ *
+ * **Details**
+ *
+ * A line that was cut off counts by the keys it still shows. It can only hold a session back: it never shows that one is
+ * ordinary.
  *
  * @see {@link runsPrivately} for lines that may name no model at all
  * @category predicates
  */
 export const namesPrivateModel = ({ lines, models }: LinesToJudge): boolean =>
-  A.some(
-    models.prefixes,
-    (prefix) =>
+  A.some(models.prefixes, (prefix) => {
+    const holdsPrefix = (text: string) => pipe(text, Str.toLowerCase, Str.includes(prefix))
+    const isPrivate = (model: string) => pipe(model, Str.toLowerCase, Str.startsWith(prefix))
+    return (
       // Nearly every transcript lacks the prefix, and then no line of it is decoded.
-      Str.includes(prefix)(lines) &&
-      A.some(
-        Str.split(lines, "\n"),
-        (line) => Str.includes(prefix)(line) && A.some(modelsOf(line), Str.startsWith(prefix))
-      )
-  )
+      holdsPrefix(lines) &&
+      A.some(Str.split(lines, "\n"), (line) => holdsPrefix(line) && A.some(perhapsModelsOf(line), isPrivate))
+    )
+  })
 
 /** What a tool answered. A model has asked for it, so it stands on that model's side of a change. */
 const toolAnswer = S.decodeUnknownOption(
@@ -128,6 +146,30 @@ const isSettled = (line: string): boolean =>
     O.exists(({ message }) => A.some(message.content, ({ type }) => type === "tool_result"))
   )
 
+/** Whether a line asks something of a model. A command to the harness does not, nor does what the harness wrote. */
+const asksModel = (line: string): boolean =>
+  SignLine.spoken(line).pipe(
+    O.flatMap(SignLine.opens),
+    O.exists(({ words }) => !isCommand(words) && !O.exists(markOf(words), MessageAuthor.guards.Harness))
+  )
+
+/**
+ * Whether a model has answered the last message in some lines, or nothing where they hold neither a message nor an
+ * answer.
+ *
+ * **Details**
+ *
+ * What the harness writes when a turn or a session ends stands after the answer and changes nothing.
+ *
+ * @see {@link settledLength} for the lines that wait with such a message
+ * @category predicates
+ */
+export const isAnswered = (lines: string): O.Option<boolean> =>
+  A.findLast(Str.split(lines, "\n"), (line) => {
+    const settled = isSettled(line)
+    return settled || asksModel(line) ? O.some(settled) : O.none()
+  })
+
 const newline = 0x0a
 
 /**
@@ -146,8 +188,7 @@ export const settledLength = (bytes: Uint8Array): number => {
   // A typed array, which effect/Array does not take: the lines are looked at from the last one back.
   let end = bytes.length
   while (end > 0) {
-    let start = end - 1
-    while (start > 0 && bytes[start - 1] !== newline) start -= 1
+    const start = bytes.subarray(0, end - 1).lastIndexOf(newline) + 1
     if (isSettled(new TextDecoder().decode(bytes.subarray(start, end)))) return end
     end = start
   }
