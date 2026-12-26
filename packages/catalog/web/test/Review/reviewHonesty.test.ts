@@ -65,7 +65,7 @@ import {
   toRegionRows
 } from "@inventory/catalog-web/Review/ImportReview.rules"
 import { liveReviewDecisionsOf, liveReviewPressOf } from "@inventory/catalog-web/Review/LiveReview.atoms"
-import { reviewDeliveryOf, saveReviewCsv } from "@inventory/catalog-web/Review/ReviewDownload.atoms"
+import { reviewDeliveryOf, saveReviewCsvOf } from "@inventory/catalog-web/Review/ReviewDownload.atoms"
 import { readerLanguage, readerWording } from "@inventory/client/Reader.atoms"
 import { settle } from "@inventory/client/TestWorld"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -699,8 +699,15 @@ describe("status words", () => {
           writer: Effect.succeed({ heldCsv }),
           deliver: (file) =>
             Effect.sync(() =>
-              registry.set(saveReviewCsv, { view, change: view.change, file, stamp: stampFor(readerTags.spanish) })
-            ).pipe(Effect.andThen(AtomRegistry.getResult(registry, saveReviewCsv, { suspendOnWaiting: true })))
+              registry.set(saveReviewCsvOf(view.id), {
+                view,
+                change: view.change,
+                file,
+                stamp: stampFor(readerTags.spanish)
+              })
+            ).pipe(
+              Effect.andThen(AtomRegistry.getResult(registry, saveReviewCsvOf(view.id), { suspendOnWaiting: true }))
+            )
         }),
         { startImmediately: true }
       )
@@ -734,6 +741,43 @@ describe("status words", () => {
   )
 
   it.effect(
+    "saves both files where another import's review is downloaded while the first is still being recorded",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      vi.mocked(saveCsv).mockClear()
+      const slow = viewAt({ id: importNo(96), change: 3, revision: 7 })
+      const quick = viewAt({ id: importNo(97), change: 5, revision: 2 })
+      const recorded = yield* Deferred.make<void>()
+      const release = yield* Deferred.make<void>()
+      const registry = yield* registryOnTestClock({
+        ...registryStart,
+        endpoints: {
+          imports: {
+            recordReviewDownload: Effect.fnUntraced(function* ({ params }): Effect.fn.Return<void> {
+              if (params.id !== slow.id) return
+              yield* Deferred.succeed(recorded, undefined)
+              yield* Deferred.await(release)
+            })
+          }
+        }
+      })
+      const stamp = stampFor(readerTags.english)
+      const deliverSlow = reviewDeliveryOf({ registry, view: slow, stamp }).take()
+      const deliverQuick = reviewDeliveryOf({ registry, view: quick, stamp }).take()
+      const saving = yield* Effect.forkChild(
+        deliverSlow({ fileName: "slow-not-imported.csv", csv: csvOf(["row-2"]), rows: 1 }),
+        { startImmediately: true }
+      )
+      yield* Deferred.await(recorded)
+      yield* deliverQuick({ fileName: "quick-not-imported.csv", csv: csvOf(["row-3"]), rows: 1 })
+      expect(saveCsv).toHaveBeenCalledExactlyOnceWith("quick-not-imported.csv", csvOf(["row-3"]))
+      yield* Deferred.succeed(release, undefined)
+      yield* Fiber.join(saving)
+      expect(saveCsv).toHaveBeenCalledTimes(2)
+      expect(saveCsv).toHaveBeenLastCalledWith("slow-not-imported.csv", csvOf(["row-2"]))
+    })
+  )
+
+  it.effect(
     "describes a stale Review download in Spanish and keeps its CSV unsaved",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const notify = vi.spyOn(toast, "error").mockImplementation(() => "test-toast")
@@ -750,13 +794,14 @@ describe("status words", () => {
         }
       })
       registry.set(readerLanguage, readerTags.spanish)
-      registry.set(saveReviewCsv, {
-        view: viewAt({ revision: 7 }),
+      const view = viewAt({ revision: 7 })
+      registry.set(saveReviewCsvOf(view.id), {
+        view,
         change: 7,
         file: { fileName: "not-imported.csv", csv: "Fila,Motivo\n3,Excluida", rows: 1 },
         stamp: stampFor(readerTags.spanish)
       })
-      yield* AtomRegistry.getResult(registry, saveReviewCsv, { suspendOnWaiting: true })
+      yield* AtomRegistry.getResult(registry, saveReviewCsvOf(view.id), { suspendOnWaiting: true })
       expect(saveCsv).not.toHaveBeenCalled()
       expect(notify).toHaveBeenCalledExactlyOnceWith(
         "Eso no funcionó.",
