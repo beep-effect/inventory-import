@@ -23,7 +23,12 @@ class ItemRowStorageRow extends S.Opaque<ItemRowStorageRow, { readonly brand: un
     createdAt: D1Instant.annotateKey({ description: "When the item's create was committed" }),
     revision: S.Int.check(S.isGreaterThanOrEqualTo(1)).annotateKey({
       description: "1 as the create made it, one more for each replace, restore and edit"
-    })
+    }),
+    changedById: S.OptionFromNullOr(MemberId).annotateKey({ description: "Member whose replace or edit is the last" }),
+    changedBy: S.OptionFromNullOr(S.String).annotateKey({
+      description: "That member's name when the change was written"
+    }),
+    changedAt: S.OptionFromNullOr(D1Instant).annotateKey({ description: "When that replace or edit was committed" })
   }).pipe($I.annotate("ItemRowStorageRow", { description: "The complete stored row of itemRow" }))
 ) {}
 
@@ -34,7 +39,10 @@ class ItemRowCopyStorageRow extends S.Opaque<ItemRowCopyStorageRow, { readonly b
     organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" }),
     stream: S.String.annotateKey({ description: "Journal stream that produced the row" }),
     seq: S.Int.annotateKey({ description: "Sequence within the stream" }),
-    restored: S.BooleanFromBit.annotateKey({ description: "Whether this stored copy has been restored" })
+    restored: S.BooleanFromBit.annotateKey({ description: "Whether this stored copy has been restored" }),
+    changedById: S.OptionFromNullOr(MemberId).annotateKey({ description: "Member who had changed the item before it" }),
+    changedBy: S.OptionFromNullOr(S.String).annotateKey({ description: "Name of that member at the earlier change" }),
+    changedAt: S.OptionFromNullOr(D1Instant).annotateKey({ description: "When that earlier change was committed" })
   }).pipe($I.annotate("ItemRowCopyStorageRow", { description: "The complete stored row of itemRowCopy" }))
 ) {}
 

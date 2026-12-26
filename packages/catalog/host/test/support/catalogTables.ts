@@ -257,7 +257,10 @@ export const catalogFixtures = {
     version: "v1",
     aisle: "",
     createdAt: at,
-    revision: 1
+    revision: 1,
+    changedById: "mem_marcus",
+    changedBy: "Marcus Hale",
+    changedAt: at
   },
   itemRowCopy: {
     organizationId: "org_prairie",
@@ -270,7 +273,10 @@ export const catalogFixtures = {
     fields: "{}",
     version: "v1",
     replacedBy: "replacedBy",
-    restored: 0
+    restored: 0,
+    changedById: "mem_marcus",
+    changedBy: "Marcus Hale",
+    changedAt: at
   },
   confirmPlan: {
     organizationId: "org_prairie",

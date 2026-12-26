@@ -78,6 +78,26 @@ layer(listed, { timeout: "60 seconds" })("the planner on the migrations", (it) =
   )
 
   it.effect(
+    "what an import created and replaced is found by the import, never by reading every item stored",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | SqlError.SqlError, SqlClient.SqlClient> {
+      // As `TakeBackPreviewStoreD1` asks for them on every view of a confirmed import.
+      const created = yield* planOf("SELECT item, version FROM itemRow WHERE organizationId = ? AND importId = ?", [
+        "org",
+        "imp"
+      ])
+      expect(created).toContain("itemRow USING INDEX itemRow_import (organizationId=? AND importId=?)")
+      const replaced = yield* planOf(
+        "SELECT itemRow.item, itemRowCopy.version FROM itemRowCopy INNER JOIN itemRow ON itemRow.organizationId = itemRowCopy.organizationId AND itemRow.item = itemRowCopy.item WHERE itemRowCopy.organizationId = ? AND itemRowCopy.importId = ? AND itemRowCopy.restored = ? ORDER BY itemRowCopy.rowid",
+        ["org", "imp", 0]
+      )
+      expect(replaced).toContain(
+        "itemRowCopy USING INDEX itemRowCopy_import (organizationId=? AND importId=? AND restored=?)"
+      )
+      expect(replaced).not.toContain("SCAN")
+    })
+  )
+
+  it.effect(
     "the changed values and the past imports find an import's rows in the model's tables by the import",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,

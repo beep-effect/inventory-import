@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:57f228c56839bd503118f5fd5688c931fc0c7b7ee482a1c32f567bba28f22e9a",
+  "review_key": "similar-code:review:v1:5578505b1e9844f82361af3ec54b7a4ebe92768e679a3808d97cfaa771394105",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both build an item's five kinds of ItemRowWrite, from different inputs. writeOf is the projection's own step: it turns one stored event and its envelope into the write it means. itemOf is a test fixture: it takes no event, and lets a case choose the sequence numbers, versions and records by hand, out of order or handed twice. Building the fixture on writeOf would make the store's tests depend on the projection, so a mistake in what writeOf copies would reach D1 and its twin alike and the comparison would still pass."
+}

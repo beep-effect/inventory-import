@@ -148,6 +148,18 @@ one approved last is what production runs.
 
 `bun run beep release verify <tag>` runs the same rules on a tag by hand.
 
+## Before the first release onto a database that holds imports
+
+Two things come before the migrations run on such a database:
+
+1. **Stop the old Worker**, and let the writes it has begun finish. An older Worker that still runs breaks in two
+   ways. `20261225035128_drop_draft_saves` removes columns the older code writes, so its saves fail. And an older
+   Worker moves an item's row in the model (`itemRow`) on without saying who changed the item, so the row keeps the
+   name and time of an earlier change, or none, and a take-back then puts those back.
+2. **Have a restore that was tried out**: a copy of that database, loaded into another one, with its rows compared.
+   The migrations have no way back. [A dump of a stage's database](operations.md#a-dump-of-a-stages-database) says
+   how a copy is taken and loaded, and what it leaves out.
+
 ## A fix to a released version
 
 1. Land the fix on `main`, as any change: a pull request, its check, its preview.

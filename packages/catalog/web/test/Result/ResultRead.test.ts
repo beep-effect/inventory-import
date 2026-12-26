@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertSome, assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
@@ -21,9 +22,14 @@ import * as TestClock from "effect/testing/TestClock"
 
 import * as Domain from "@alchemy.run/domain"
 
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import type { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { writing, written } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
 import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
 import {
@@ -42,6 +48,7 @@ import { noModelRecord, resultModelWith } from "../support/resultModel.ts"
 const importedAt = DateTime.makeUnsafe("2026-11-19T05:06:15.445Z")
 const bolt = RowOutcome.cases.Created.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" })
 const nut = RowOutcome.cases.Created.make({ rowNumber: 3, part: O.none(), sku: "NUT", name: "Hex nut" })
+const screw = RowOutcome.cases.Created.make({ rowNumber: 6, part: O.none(), sku: "SCREW", name: "Wood screw" })
 const washer = RowOutcome.cases.Already.make({
   rowNumber: 4,
   part: O.none(),
@@ -80,6 +87,106 @@ const resultPage = (input: { readonly model: ResultModel; readonly result: O.Opt
       imports: { get: () => Effect.succeed(viewAt({ revision: 4, status: "Imported", result: input.result })) }
     }
   })
+
+/** The rows of a confirm that created some and found the others already there, as the model counts them. */
+const createdAt = (of: { readonly at: DateTime.Utc; readonly rows: ReadonlyArray<RowOutcome> }) =>
+  written({
+    importedBy: "Dana Whitfield",
+    importedAt: of.at,
+    created: A.filter(of.rows, RowOutcome.guards.Created).length,
+    updated: 0,
+    already: A.filter(of.rows, RowOutcome.guards.Already).length,
+    notImported: 0,
+    takenBack: 0,
+    rows: of.rows.length,
+    fixedRows: 0,
+    fixedCells: 0
+  })
+
+/** A created row as a later confirm of the same import finds it: already there. */
+const foundAgain = (row: { readonly rowNumber: number; readonly sku: string; readonly name: string }) =>
+  RowOutcome.cases.Already.make({
+    rowNumber: row.rowNumber,
+    part: O.none(),
+    sku: row.sku,
+    name: row.name,
+    reason: OutcomeReason.cases.AsWritten.make({ text: "Already stored." })
+  })
+
+/** One confirm in an import's history. Only that it is there matters here, not its numbers. */
+const confirmEvent = ImportEvent.cases.Confirmed.make({
+  batchId: ConfirmId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c71"),
+  by: "Dana Whitfield",
+  at: importedAt,
+  created: 1,
+  updated: 0,
+  already: 0,
+  notImported: 0
+})
+
+/** An import's view, confirmed `confirms` times, naming `removable` items that a take-back would remove. */
+const viewNaming = (of: { readonly revision: number; readonly removable: number; readonly confirms: number }) =>
+  viewAt({
+    revision: of.revision,
+    status: "Imported",
+    history: A.replicate(confirmEvent, of.confirms),
+    result: O.some(stored),
+    takeBack: TakeBackState.make({
+      confirms: [],
+      removable: of.removable,
+      restorable: 0,
+      changed: [],
+      changedCount: 0,
+      kept: [],
+      keptCount: 0
+    })
+  })
+
+/**
+ * The Result step open on a confirmed import, whose view is `first` when it is read first and the next of `later` at
+ * each read after, the last one again once they are used up. `reads` counts the reads, and `leave` goes to another step.
+ */
+const countedPage = Effect.fnUntraced(function* (input: {
+  readonly model: ResultModel
+  readonly first: ImportView
+  readonly later: ReadonlyArray<ImportView>
+}): Effect.fn.Return<
+  {
+    readonly registry: AtomRegistry.AtomRegistry
+    readonly reads: MutableRef.MutableRef<number>
+    readonly leave: () => void
+  },
+  never,
+  Scope.Scope
+> {
+  const reads = MutableRef.make(0)
+  const views = A.prepend(input.later, input.first)
+  const registry = yield* registryOnTestClock({
+    ...registryStart,
+    model: O.some(input.model.client),
+    endpoints: {
+      imports: {
+        get: () =>
+          Effect.suspend(() => {
+            const read = MutableRef.getAndUpdate(reads, Num.increment)
+            return A.get(views, Num.min(read, views.length - 1)).pipe(Effect.fromOption, Effect.orDie)
+          })
+      }
+    }
+  })
+  registry.mount(followAnswerOf(importId))
+  registry.mount(importViewOf(importId))
+  const leave = registry.mount(resultAnswerOf(importId))
+  yield* settle
+  return { registry, reads, leave }
+})
+
+/** How many items the page says a take-back would remove. */
+const removableOn = (registry: AtomRegistry.AtomRegistry) =>
+  registry.get(importViewOf(importId)).pipe(
+    AsyncResult.value,
+    O.map(({ takeBack }) => takeBack.removable)
+  )
 
 describe("the Result step's read", () => {
   it.effect(
@@ -331,6 +438,121 @@ describe("the Result step's read", () => {
       expect(registry.get(shownResultOf(importId))).toEqual(O.none())
       expect(registry.get(shownRowsOf(importId))).toEqual([])
       expect(MutableRef.get(model.asked)).toEqual([])
+    })
+  )
+
+  it.effect(
+    "reads the import again, once, when its items turn from being written to written, so Take back appears by itself",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const counts = MutableRef.make<ResultCounts>(writing({ importedBy: "Dana Whitfield", importedAt }))
+      const model = yield* resultModelWith({ counts: Effect.sync(() => MutableRef.get(counts)), pages: [[bolt, nut]] })
+      const { reads, registry } = yield* countedPage({
+        model,
+        first: viewNaming({ revision: 4, removable: 0, confirms: 1 }),
+        later: [viewNaming({ revision: 4, removable: 2, confirms: 1 })]
+      })
+      expect([removableOn(registry), MutableRef.get(reads)]).toEqual([O.some(0), 1])
+      // The items are written: the model says so when the step next asks it.
+      MutableRef.set(counts, createdAt({ at: importedAt, rows: [bolt, nut] }))
+      yield* TestClock.adjust("2 seconds")
+      yield* settle
+      expect([removableOn(registry), MutableRef.get(reads)]).toEqual([O.some(2), 2])
+    })
+  )
+
+  it.effect(
+    "reads an import that names fewer items than its confirm wrote once more, and then leaves it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const model = yield* resultModelWith({
+        counts: Effect.succeed(createdAt({ at: importedAt, rows: [bolt, nut] })),
+        pages: [[bolt, nut]]
+      })
+      const { reads } = yield* countedPage({
+        model,
+        first: viewNaming({ revision: 4, removable: 1, confirms: 1 }),
+        later: []
+      })
+      yield* TestClock.adjust("1 minute")
+      yield* settle
+      expect(MutableRef.get(reads)).toBe(2)
+    })
+  )
+
+  it.effect.each([
+    {
+      name: "creates one item more, read while it was being written",
+      first: [bolt],
+      second: [foundAgain(bolt), nut],
+      between: 0,
+      after: 2
+    },
+    {
+      name: "creates one item more, read before the model had it",
+      first: [bolt],
+      second: [foundAgain(bolt), nut],
+      between: 1,
+      after: 2
+    },
+    { name: "creates nothing", first: [bolt], second: [foundAgain(bolt)], between: 0, after: 1 },
+    {
+      name: "creates fewer than the first",
+      first: [bolt, nut],
+      second: [foundAgain(bolt), foundAgain(nut), screw],
+      between: 2,
+      after: 3
+    }
+  ])(
+    "reads the import again, once, for a second confirm that $name",
+    Effect.fnUntraced(function* ({ after, between, first, second }): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const rows = MutableRef.make<ReadonlyArray<RowOutcome>>(first)
+      const counts = MutableRef.make<ResultCounts>(createdAt({ at: importedAt, rows: first }))
+      const model = yield* resultModelWith({
+        counts: Effect.sync(() => MutableRef.get(counts)),
+        // The rows of whichever confirm the model holds when it is asked.
+        get pages() {
+          return [MutableRef.get(rows)]
+        }
+      })
+      const { leave, reads, registry } = yield* countedPage({
+        model,
+        first: viewNaming({ revision: 4, removable: first.length, confirms: 1 }),
+        later: [
+          viewNaming({ revision: 6, removable: between, confirms: 2 }),
+          viewNaming({ revision: 6, removable: after, confirms: 2 })
+        ]
+      })
+      // The first confirm's items are all named: nothing to read again.
+      expect(MutableRef.get(reads)).toBe(1)
+      // Opened again: the page is on Review, and the Result step is no longer drawn.
+      registry.set(importViewOf(importId), viewAt({ revision: 5, status: "Open" }))
+      leave()
+      yield* settle
+      MutableRef.set(rows, second)
+      MutableRef.set(counts, createdAt({ at: DateTime.add(importedAt, { minutes: 5 }), rows: second }))
+      // The page learns of the second confirm from a view read before its items were counted, and draws the step again.
+      registry.refresh(importViewOf(importId))
+      yield* settle
+      expect([removableOn(registry), MutableRef.get(reads)]).toEqual([O.some(between), 2])
+      registry.mount(resultAnswerOf(importId))
+      yield* settle
+      expect([removableOn(registry), MutableRef.get(reads)]).toEqual([O.some(after), 3])
+      yield* TestClock.adjust("1 minute")
+      yield* settle
+      expect(MutableRef.get(reads)).toBe(3)
+    })
+  )
+
+  it.effect(
+    "never reads the import again for one the model has no record of",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const { reads } = yield* countedPage({
+        model: yield* noModelRecord,
+        first: viewNaming({ revision: 4, removable: 0, confirms: 1 }),
+        later: []
+      })
+      yield* TestClock.adjust("1 minute")
+      yield* settle
+      expect(MutableRef.get(reads)).toBe(1)
     })
   )
 })
