@@ -26,8 +26,8 @@ import type { StoredResult } from "./values/StoredResult.value.ts"
  */
 export interface ImportResultStoreShape {
   /**
-   * The import's latest confirm: who and when, and once its items are written its rows' outcomes and what the rules
-   * changed; not confirmed when no confirm of the import is stored for the organization.
+   * The import's latest confirm: its id, who and when, and once its items are written its rows' outcomes and what
+   * the rules changed; not confirmed when no confirm of the import is stored for the organization.
    */
   readonly latest: (asked: {
     readonly importId: ImportKey

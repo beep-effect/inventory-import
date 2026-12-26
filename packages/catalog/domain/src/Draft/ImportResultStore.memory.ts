@@ -117,7 +117,7 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
         return O.match(newest(state, asked), {
           onNone: (): StoredResult => NotConfirmedResult.make({}),
           onSome: (batch): StoredResult => {
-            const stamp = { importedBy: batch.confirmedByName, importedAt: batch.confirmedAt }
+            const stamp = { confirm: batch.id, importedBy: batch.confirmedByName, importedAt: batch.confirmedAt }
             return O.match(batch.counts, {
               onNone: (): StoredResult => WritingResult.make(stamp),
               onSome: (): StoredResult => {

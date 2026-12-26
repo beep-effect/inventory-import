@@ -84,6 +84,7 @@ import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ImportBatchStoreShape } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import { importResultsMemory } from "@inventory/catalog-domain/Draft/ImportResultStore.memory"
+import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import type { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
@@ -404,6 +405,8 @@ const InMemoryStorage = Layer.mergeAll(
   ImportCommandsOverCatalog.pipe(
     Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone, CutOffConfirmsNone))
   ),
+  // The rows the in-memory models write of a confirm, which the download of the rows not imported reads.
+  Layer.effect(ImportResultStore, ImportResultStore).pipe(Layer.provide(CatalogTwins)),
   HostedViewReader,
   ModelAllowanceViaUsage
 )

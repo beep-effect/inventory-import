@@ -211,6 +211,7 @@ export class DraftBusy extends S.TaggedError<DraftBusy, { readonly brand: unique
       ReviewFailure.cases.BusyDraft,
       ReviewFailure.cases.Retry,
       ReviewFailure.cases.StillWriting,
+      ReviewFailure.cases.StillWritingDownload,
       ReviewFailure.cases.StillTakingBack
     ])
   },
@@ -242,7 +243,7 @@ export declare namespace DraftBusy {
     readonly _tag: "DraftBusy"
     readonly detail: Extract<
       ReviewFailure.Encoded,
-      { readonly _tag: "BusyDraft" | "Retry" | "StillWriting" | "StillTakingBack" }
+      { readonly _tag: "BusyDraft" | "Retry" | "StillWriting" | "StillWritingDownload" | "StillTakingBack" }
     >
   }
 }

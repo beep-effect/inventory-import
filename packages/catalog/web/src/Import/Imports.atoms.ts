@@ -314,6 +314,22 @@ export const importReviewOf = perKey((id: ImportId) =>
 )
 
 /**
+ * Asks again for an import, and for its review where the page holds one.
+ *
+ * @category programs
+ */
+export const askImportAgain = ({
+  registry,
+  id
+}: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly id: ImportId
+}): void => {
+  importViewOf(id).askAgain(registry, O.none())
+  if (registry.getNodes().has(importReviewOf(id))) registry.refresh(importReviewOf(id))
+}
+
+/**
  * Refresh projected match details for a match confirmed in this or another tab.
  *
  * @category constructors

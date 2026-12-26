@@ -57,7 +57,7 @@ export declare namespace HeldWriterNotLoaded {
 }
 
 /**
- * What the writer is given: the rows as they stand at the press, with the words their reasons are said in.
+ * What the writer is given: the rows as they stood when they were taken, with the words their reasons are said in.
  *
  * @category models
  */
@@ -71,7 +71,7 @@ export type HeldInput = Parameters<typeof HeldCsv.heldCsv>[0]
 export type HeldWriter = Pick<typeof HeldCsv, "heldCsv">
 
 /**
- * Delivers the exact CSV prepared from the rows held at the press.
+ * Delivers the exact CSV prepared from the rows taken.
  *
  * @category models
  */
@@ -80,6 +80,19 @@ export type DeliverHeldCsv = (file: {
   readonly csv: string
   readonly rows: number
 }) => Effect.Effect<void>
+
+/**
+ * How a caller delivers the rows' CSV itself: what the download waits for before it takes the rows, and who delivers
+ * the file, chosen in the step the rows are taken in.
+ *
+ * @category models
+ */
+export interface HeldDelivery {
+  /** Done once the rows may be taken. */
+  readonly ready: Effect.Effect<void>
+  /** Called in the step the rows are taken in, so what it reads is of the same moment as they are. */
+  readonly take: () => DeliverHeldCsv
+}
 
 /**
  * Loads the CSV writer on demand when the person requests a download.

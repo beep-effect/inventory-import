@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:de38c8b39cede61f07848cb9ec43acbd25113a3141546aa583198178fddf7138",
+  "review_key": "similar-code:review:v1:6342d6dc42934e4b018707681b7eefa14d6fa8d30366ce027b077a45a597112b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "askReviewAgain is asked repeatedly while a refused confirm waits for a newer picture: it reads only the review, and not while an answer is on its way. askImportAgain is asked once after a refusal or a change: it reads the import's view too, and starts the review's read anew even where one is on its way, since that one may predate the change."
+}

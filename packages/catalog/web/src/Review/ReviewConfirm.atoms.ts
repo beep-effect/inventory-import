@@ -48,7 +48,7 @@ import { MemberRef } from "../Draft/values/MemberRef.value.ts"
 import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { importViewOf, importViewShownOf } from "../Import/ImportView.atoms.ts"
 import { importRefusalFor } from "../Import/ImportWords.rules.ts"
-import { importReviewOf } from "../Import/Imports.atoms.ts"
+import { askImportAgain, importReviewOf } from "../Import/Imports.atoms.ts"
 import { putConfirmed } from "../Import/Imports.runtime.ts"
 import { forgetReview } from "./ReviewDraft.atoms.ts"
 import { ConfirmHold } from "./values/ConfirmHold.value.ts"
@@ -251,8 +251,7 @@ const heldBackBy = (input: {
 }): void => {
   const { registry, id, pressedOn, error } = input
   const since = DateTime.subtract(apiNow(registry), { milliseconds: 1 })
-  importViewOf(id).askAgain(registry, O.none())
-  if (registry.getNodes().has(importReviewOf(id))) registry.refresh(importReviewOf(id))
+  askImportAgain({ registry, id })
   const until = ImportPlace.make({ change: error.change, revision: error.revision })
   const newer = error.change > pressedOn.change || error.revision > pressedOn.revision
   const heldBack = newer

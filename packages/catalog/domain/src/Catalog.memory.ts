@@ -19,6 +19,7 @@ import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -210,6 +211,13 @@ export const decisionLanded = Effect.fn("decisionLanded")(function* (input: {
   )
 })
 
+// Whether the draft stands at each number the receipt names, as `recordDownload` asks it on D1: a receipt stored before
+// downloads named the change names its revision only, and one that names neither proves nothing.
+const standsWhereNamed = ({ draft, fact }: { readonly draft: Draft; readonly fact: DownloadFact }): boolean => {
+  const named = R.getSomes({ change: fact.change, revision: fact.revision })
+  return !R.isEmptyRecord(named) && R.isSubrecord(named, { change: draft.change, revision: draft.revision })
+}
+
 // -- The twins ------------------------------------------------------------------------------------------------------
 
 /**
@@ -260,7 +268,7 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
             (entry) =>
               entry.organizationId === audit.organizationId &&
               entry.draft.id === fact.importId &&
-              entry.draft.revision === fact.revision &&
+              standsWhereNamed({ draft: entry.draft, fact }) &&
               DraftStatus.is.Open(entry.draft.status) === DownloadFact.guards.ReviewDownload(fact)
           )
           if (!current) return [false, state] as const
@@ -288,7 +296,11 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
             })
           ] as const
         }).pipe(
-          Span.before({ "import.id": fact.importId, "import.revision": fact.revision, "import.rows": fact.rows }),
+          Span.before({
+            "import.id": fact.importId,
+            "import.rows": fact.rows,
+            ...R.getSomes({ "import.revision": fact.revision })
+          }),
           Span.outcome((recorded) => !recorded)
         )
     )

@@ -229,12 +229,12 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       params: importId,
       payload: DownloadRequest,
       success: S.String,
-      error: [DraftMoved, ImportNotFound]
+      error: [DraftMoved, ImportNotFound, DraftBusy]
     })
       .annotate(OpenApi.Summary, "Download the rows left out of a result")
       .annotate(
         OpenApi.Description,
-        "Any member may download the left-out CSV from the displayed result. Each press records its revision, reader language, catalog edition and CSV digest."
+        "Any member may download the left-out CSV from the displayed result. While the items of the import are still being written the download is refused and nothing is recorded: try it again in a moment. Each press records its change, revision, reader language, catalog edition and CSV digest."
       ),
     HttpApiEndpoint.post("recordReviewDownload", "/:id/review-download", {
       params: importId,
@@ -245,7 +245,7 @@ export class ImportsApi extends HttpApiGroup.make("imports")
       .annotate(OpenApi.Summary, "Record a browser-generated Review CSV")
       .annotate(
         OpenApi.Description,
-        "Records the browser's digest, display language, catalog edition and row count for a preview of the open draft. The file stays in the browser. A matching retry at the same draft revision writes one receipt."
+        "Records the browser's digest, display language, catalog edition and row count for a preview of the open draft. The file stays in the browser. A matching retry at the same change and revision of the draft writes one receipt."
       ),
     // literal-case: HttpApi accessor name
     HttpApiEndpoint.get("table", "/:id/table", {
