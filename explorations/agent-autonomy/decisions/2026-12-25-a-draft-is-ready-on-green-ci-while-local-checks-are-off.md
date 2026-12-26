@@ -2,7 +2,7 @@
 type: Decision
 title: "A draft is marked ready on green CI while local checks are off"
 date: 2026-12-25
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -11,6 +11,8 @@ options:
   - "Run it here for #2393"
 recommended: "Accept green CI instead"
 answer: "Accept green CI instead"
+superseded_by:
+  - "explorations/agent-autonomy/decisions/2026-12-26-small-checks-and-screens-run-here-again"
 ---
 
 # A draft is marked ready on green CI while local checks are off
