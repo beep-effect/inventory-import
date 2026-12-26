@@ -59,15 +59,17 @@ set's took 110 against 136 and 143. The second's and third's hardly moved: 197 a
 and 228. Their machines were about 20% slower by the files that use no database, and each set waits for one file that
 gains little: `Stack` (185 seconds there) and `MigrateLedger` (174).
 
-So two files move to the first set, which had the least work: `ActivityModelLines` from the second and `MemberSocket`
-from the third. The sums of the files' times, with the slow machines' times brought down to an ordinary one's:
+So two files change sets. `MemberSocket` goes from the third to the first, and `ActivityModelLines` from the second to
+the fourth. A first try, run 51962214148, put both in the first set, whose job then took 262 seconds. Its machine was
+slow, but the set also has the most files, and loading 31 of them is a quarter of its work. So the loading counts too.
+Seconds of work, tests and loading, on an ordinary machine, estimated from the two runs:
 
-| Set | Before the move, seconds of tests | After |
+| Set | As run 51962214148 had it | Now |
 | --- | ---: | ---: |
-| First | 214 | 338 |
-| Second | 361 | 317 |
-| Third | 405 | 325 |
-| Fourth | 334 | 334 |
+| First | 520 | 470 |
+| Second | 463 | 463 |
+| Third | 478 | 478 |
+| Fourth | 420 | 465 |
 
 ## A test that counted on slow reads
 

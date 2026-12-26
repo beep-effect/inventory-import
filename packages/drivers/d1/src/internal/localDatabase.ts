@@ -120,6 +120,7 @@ interface LocalDatabase {
  *
  * Requests go out one at a time, in the order the statements were run. One D1 database runs them one at a time too.
  * `exec` and `withSession` are Miniflare's own, and `dump`, which reads only D1's alpha databases, is refused.
+ * `batch` takes only statements this database prepared, not a session's: it fails on one, and says so.
  *
  * @category constructors
  */

@@ -13,8 +13,8 @@ import * as R from "effect/Record"
  *
  * **Details**
  *
- * The sets carry the same work by the files' measured times, and `second` holds Stack, which shares its runner with
- * the live test.
+ * The sets carry the same work by the files' measured times, the loading of each file included, and `second` holds
+ * Stack, which shares its runner with the live test.
  *
  * @category constants
  */
@@ -22,7 +22,6 @@ export const slowSets: R.ReadonlyRecord<"first" | "second" | "third" | "fourth",
   first: [
     "cli/test/AuthStoreCopy.slow.test.ts",
     "cli/test/PostgresAuthSchema.slow.test.ts",
-    "test/server/ActivityModelLines.slow.test.ts",
     "test/server/AddressLimit.slow.test.ts",
     "test/server/AuthChecks.slow.test.ts",
     "test/server/AuthIndexes.slow.test.ts",
@@ -92,6 +91,7 @@ export const slowSets: R.ReadonlyRecord<"first" | "second" | "third" | "fourth",
     "test/server/WorkerFaults.slow.test.ts"
   ],
   fourth: [
+    "test/server/ActivityModelLines.slow.test.ts",
     "test/server/Auth.slow.test.ts",
     "test/server/BrowserSignOut.slow.test.ts",
     "test/server/ConfirmBehind.slow.test.ts",

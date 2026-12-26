@@ -181,4 +181,14 @@ layer(Both.layer, { excludeTestServices: true })("the tests' D1 and Miniflare's 
       expect(seen).toEqual(A.range(1, 20))
     })
   )
+
+  it.effect(
+    "says so when a batch is given a session's statement",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Both> {
+      const { ours } = yield* Both
+      const ofSession = ours.withSession().prepare("SELECT 1")
+      const came = yield* outcome((db) => db.batch([ofSession]))(ours)
+      expect(came).toMatchObject({ failed: { message: "A batch takes statements this database prepared" } })
+    })
+  )
 })
