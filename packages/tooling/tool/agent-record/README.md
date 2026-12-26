@@ -14,25 +14,43 @@ Each segment is redacted, compressed with zstd and then named by the hash of wha
 before compression still opens as it is. Update the checkout that rebuilds, erases and runs the weekly loop before any
 checkout that captures: an older reader takes a compressed segment for damaged text.
 
+`agents capture` takes your own Claude Code threads, from every repository. It reads the places and goes by the list that
+`agents owners` does (below), so run that first: a thread of a client, a private one and one to sort are not captured,
+and stay on the machine. The enrollment's repositories choose what is taken of T3 Code, Codex and Grok Build, and give their names.
+
+- A thread is taken once nothing was added to it for twelve hours, and an active one once a day. One that did not change since it
+  was captured is not taken again. One run takes about two GiB, the thread that changed longest ago first, and says how
+  many threads wait for the next.
+- A transcript is read as far as it reached when the thread was judged. What was written since is judged by a later run.
+- A session whose repository has no GitHub remote waits, and the command names its folder. Give the repository its
+  `owner/name` under `repositories` in the list.
+- What was taken is noted in `captured.json`, and what was read of each transcript in `readings/`, both in the capture
+  folder. A changed list, a changed list of private models or an update of this package reads everything again. A checkout
+  whose changes to this package are not committed keeps no readings, so each of its runs reads everything.
+- The command prints how many threads it left and why, and each folder that could not be listed. Until such a folder is
+  read again nothing is captured. None of this is sent.
+
+`agents schedule` installs a timer that captures and sends every hour. After an update of the checkout, run it again with
+`--apply` where the timer was installed by an older version, which ran once a day.
+
 `agents capture` leaves out every Claude Code session that one private launcher ran, with its sub-agents, and so does
 `agents owners`. It knows them by the model that Claude Code itself writes on a line, never by a name in what a tool
 answered. A line that was cut off counts too, where it still shows such a key and name. How the names of its models begin
 stands in `private-models.json`, in the folder of the enrollment for the one command and of the list of owners for the
 other, as `{"prefixes":["example/"]}`. Case does not matter, nor do spaces around a beginning, and a blank one is refused.
 The code does not say it, because
-this repository is public. Without that file neither command runs, and the daily timer then sends nothing either.
+this repository is public. Without that file neither command runs, and the timer then sends nothing either.
 `agents enroll` and `agents schedule` say so when it is missing. An update of the checkout does not, so write the file
 before you update a machine that captures. A machine with no private launcher needs
-`{"prefixes":[]}`. One such line in any transcript of a session leaves the whole session out. Its sub-agents' transcripts count,
-and so do its copies in another project's folder beside it. A copy under another account's home is seen by
-`agents owners` only. What was captured before an ordinary session went on under that launcher stays.
+`{"prefixes":[]}`. One such line in any transcript of a session leaves the whole session out. Its sub-agents' transcripts
+count, and so do its copies in any place that was read. What was captured before an ordinary session went on under that
+launcher stays.
 
 A session that holds what was said under that launcher is left out too, however far back that was: its lines name the
 private one, the private one's transcript says that it goes on in it, or it begins at a compaction whose mark stands in
-that transcript. `agents capture` looks for the last two in the same project folder alone. An ordinary session that begins
-at the same mark is left out with it. Where a file that decides this cannot be read, the session waits, unless it begins
-with a message of its own and only another session's transcript beside it is unreadable. Words that a person or an agent
-carried into another session by hand cannot be recognised.
+that transcript. An ordinary session that begins at the same mark is left out with it. Where a file that decides this
+cannot be read, the session waits, unless it begins with a message of its own and only another session's transcript beside
+it is unreadable. Words that a person or an agent carried into another session by hand cannot be recognised.
 
 Claude Code clears a transcript away after some weeks. A session that holds the words of one whose transcript is not on
 this machine is held back, because nobody can tell which model ran in that one. It holds them when its lines name that
@@ -40,7 +58,7 @@ session, or when they say that it goes on from one and give no id. A session fur
 well. The report counts these apart from the private ones, and `agents owners` does the same. Nothing is deleted: when the
 missing transcript is back, the next run decides again. A session that only began after `/clear`, or that another one
 started, holds no words of it and is kept. One that begins with a summary, names no session and whose mark no transcript
-holds shows no source at all, so `agents capture` keeps it.
+holds shows no source at all, so it is to sort.
 
 `--t3-database` does not leave that launcher's threads out yet. Do not send what it captures to a store before it does.
 
@@ -354,7 +372,7 @@ that rebuilds before any that captures. From then on:
   until the next `agents send` has cleared it.
 
 If `agents send` cannot read the list, it sends nothing and the runs stay in the outbox. An `op` that gives no answer
-within a minute counts as one that cannot be read. A rebuild then uses the machine's copy and warns. The daily timer
+within a minute counts as one that cannot be read. A rebuild then uses the machine's copy and warns. The timer
 finds `op` only if the PATH of your systemd user manager has its folder.
 
 An entry in `holds` keeps each machine with the list from beginning another run, and a rebuild from publishing. A machine

@@ -56,7 +56,7 @@ layer(NodeServices.layer)("schedule", (it) => {
   )
 
   it.effect(
-    "writes ordered daily user units and removes both",
+    "writes ordered hourly user units and removes both",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Scope.Scope | Command.Environment> {
       const fs = yield* FileSystem.FileSystem
       const dir = yield* fs.makeTempDirectoryScoped()
@@ -66,7 +66,7 @@ layer(NodeServices.layer)("schedule", (it) => {
       const timer = yield* fs.readFileString(dir + "/agent-record.timer")
       assertTrue(/Type=oneshot\nExecStart=(.+) capture\nExecStart=\1 send\n/.test(service))
       strictEqual(Str.includes("token")(service), false)
-      assertTrue(Str.includes("OnCalendar=daily\nPersistent=true")(timer))
+      assertTrue(Str.includes("OnCalendar=hourly\nPersistent=true")(timer))
       yield* run(["--unit-dir", dir, "--remove"])
       const files = yield* fs.readDirectory(dir)
       deepStrictEqual(files, [])
