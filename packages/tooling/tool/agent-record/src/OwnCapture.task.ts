@@ -36,11 +36,12 @@ import type { LedgerUnreadable, OutboxUnwritable, ViewStopped } from "./AgentRec
 import { CaptureStopped } from "./AgentRecordTool.errors.ts"
 import type { CaptureSummary } from "./Capture.task.ts"
 import { readLedger } from "./Capture.task.ts"
+import type { CaptureLedger } from "./CaptureLedger.schema.ts"
 import type { CapturePlan } from "./CapturePlan.task.ts"
 import { planCapture } from "./CapturePlan.task.ts"
 import type { CapturedSession } from "./CapturedSessions.schema.ts"
 import { CapturedSessions } from "./CapturedSessions.schema.ts"
-import { repositoriesCaptured } from "./CapturedUnder.task.ts"
+import { repositoriesCaptured, runFolders } from "./CapturedUnder.task.ts"
 import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import type { KeptReadings } from "./FileReadings.task.ts"
 import { keepReadings, readAnew, readBy } from "./FileReadings.task.ts"
@@ -107,21 +108,37 @@ const readCaptured = Effect.fn("OwnCapture.readCaptured")(function* (
   )
 })
 
-/** Whether a run stands in the capture folder, waiting to be sent or sent before. */
-const hasRuns = Effect.fn("OwnCapture.hasRuns")(function* (
+const stopped = (error: { readonly message: string }): CaptureStopped => CaptureStopped.make({ reason: error.message })
+
+/** Whether an earlier run captured threads. Damaged notes tell so too, and so does a run that waits to be sent or was. */
+const wasCaptured = Effect.fn("OwnCapture.wasCaptured")(function* ({
+  data,
+  ledger,
+  noted
+}: {
+  readonly data: string
+  readonly ledger: Pick<CaptureLedger, "entries">
+  readonly noted: O.Option<CapturedSessions>
+}): Effect.fn.Return<boolean, CaptureStopped, FileSystem.FileSystem | Path.Path> {
+  if (A.isReadonlyArrayNonEmpty(ledger.entries)) return true
+  const isNoted = O.match(noted, {
+    onNone: () => true,
+    onSome: ({ sessions }) => A.isReadonlyArrayNonEmpty(sessions)
+  })
+  if (isNoted) return true
+  const runs = yield* runFolders(data).pipe(Effect.mapError(stopped))
+  return A.isReadonlyArrayNonEmpty(runs)
+})
+
+/** Stop, because threads were captured before and nothing is left of what was learnt about their owners. */
+const stopUnlearnt = Effect.fn("OwnCapture.stopUnlearnt")(function* (
   data: string
-): Effect.fn.Return<boolean, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const runs = yield* Effect.forEach(
-    ["outbox", "sent"],
-    (folder) =>
-      fs
-        .readDirectory(path.join(data, folder))
-        .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(A.empty<string>()))),
-    { concurrency: 2 }
-  )
-  return A.some(runs, A.isReadonlyArrayNonEmpty)
+): Effect.fn.Return<never, CaptureStopped | ViewStopped, FileSystem.FileSystem | Path.Path> {
+  const { file } = yield* learntFiles(data)
+  const remedy = yield* learntRemedy(data)
+  return yield* CaptureStopped.make({
+    reason: `threads were captured before, and ${file}, which keeps what was learnt about their owners, is not there. A client's thread whose folder is gone could be taken for yours. ${remedy}`
+  })
 })
 
 /** What was learnt, with the repository that each session is captured under. */
@@ -137,8 +154,6 @@ const withRepositories =
         )
       })
     )
-
-const stopped = (error: { readonly message: string }): CaptureStopped => CaptureStopped.make({ reason: error.message })
 
 /**
  * Read every Claude Code session of this machine and plan what this run captures of the person's own.
@@ -178,19 +193,8 @@ export const ownCapture = Effect.fn("agents.ownCapture")(function* (input: {
     : O.getOrElse(noted, () => CapturedSessions.nothing)
   const kept = yield* readLearnt(data).pipe(Effect.mapError(stopped))
   const learnt = O.match(kept, { onNone: () => Learnt.nothing, onSome: (one) => one.learnt })
-  // Damaged notes are of an earlier capture too, and so is a run that waits to be sent or was.
-  const wasCaptured =
-    A.isReadonlyArrayNonEmpty(ledger.entries) ||
-    (yield* hasRuns(data).pipe(Effect.mapError(stopped))) ||
-    O.match(noted, { onNone: () => true, onSome: ({ sessions }) => A.isReadonlyArrayNonEmpty(sessions) })
-  const isLearningAnew = O.isNone(kept) && wasCaptured
-  if (isLearningAnew && !mayLearnAnew) {
-    const { file } = yield* learntFiles(data)
-    const remedy = yield* learntRemedy(data)
-    return yield* CaptureStopped.make({
-      reason: `threads were captured before, and ${file}, which keeps what was learnt about their owners, is not there. A client's thread whose folder is gone could be taken for yours. ${remedy}`
-    })
-  }
+  const isLearningAnew = O.isNone(kept) && (yield* wasCaptured({ data, ledger, noted }))
+  if (isLearningAnew && !mayLearnAnew) return yield* stopUnlearnt(data)
   const { readings, save } = yield* readingsIn({ data, home, list, models, links: learnt.links }).pipe(
     Effect.mapError(stopped)
   )

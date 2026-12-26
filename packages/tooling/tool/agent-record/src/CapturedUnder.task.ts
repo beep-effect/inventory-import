@@ -15,6 +15,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 
 import type { RepositoryName } from "@beep/agent-record-model/Common"
 import { Manifest } from "@beep/agent-record-model/Evidence"
@@ -22,11 +23,38 @@ import { Manifest } from "@beep/agent-record-model/Evidence"
 import { sessionOf } from "./SessionFile.rules.ts"
 
 /**
+ * The folder of each run that is still on this machine, whether it waits to be sent or was sent
+ *
+ * @category programs
+ */
+export const runFolders = Effect.fn("agents.runFolders")(function* (
+  data: string
+): Effect.fn.Return<
+  ReadonlyArray<{ readonly run: string; readonly folder: string }>,
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const runs = yield* Effect.forEach(
+    ["outbox", "sent"],
+    (place) =>
+      fs.readDirectory(path.join(data, place)).pipe(
+        Effect.map(A.map((run) => ({ run, folder: path.join(data, place, run) }))),
+        Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed([]))
+      ),
+    { concurrency: 1 }
+  )
+  return A.flatten(runs)
+})
+
+/**
  * The repository that the last capture of each session went under, of the runs in the outbox and those that were sent.
  *
  * **Gotchas**
  *
- * A manifest that cannot be read is passed over, so a session that only it names is not in the result.
+ * A manifest or a folder of runs that cannot be read is passed over, so a session that only it names is not in the
+ * result.
  *
  * @category programs
  */
@@ -35,21 +63,16 @@ export const repositoriesCaptured = Effect.fn("agents.repositoriesCaptured")(fun
 ): Effect.fn.Return<HashMap.HashMap<string, RepositoryName>, never, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const runs = yield* Effect.forEach(
-    ["outbox", "sent"],
-    (folder) =>
-      fs.readDirectory(path.join(data, folder)).pipe(
-        Effect.map(A.map((run) => ({ run, file: path.join(data, folder, run, "manifest.json") }))),
-        Effect.orElseSucceed(() => [])
-      ),
-    { concurrency: 1 }
-  )
+  const runs = yield* runFolders(data).pipe(Effect.orElseSucceed(() => []))
   const manifests = yield* Effect.forEach(
     A.sort(
-      A.flatten(runs),
+      runs,
       Order.mapInput(Order.String, ({ run }: { readonly run: string }) => run)
     ),
-    ({ file }) => fs.readFileString(file).pipe(Effect.flatMap(Manifest.FromJson.decodeEffect), Effect.option),
+    ({ folder }) =>
+      fs
+        .readFileString(path.join(folder, "manifest.json"))
+        .pipe(Effect.flatMap(Manifest.FromJson.decodeEffect), Effect.option),
     { concurrency: 1 }
   )
   return HashMap.fromIterable(
