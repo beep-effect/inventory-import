@@ -18,6 +18,8 @@ import * as Common from "@beep/agent-record-model/Common"
 import * as Evidence from "@beep/agent-record-model/Evidence"
 import * as EvidenceStore from "@beep/agent-record-model/EvidenceStore"
 import * as Link from "@beep/agent-record-model/Link"
+import * as Message from "@beep/agent-record-model/Message"
+import * as MessageSearch from "@beep/agent-record-model/MessageSearch"
 import * as Outcome from "@beep/agent-record-model/Outcome"
 import * as Owner from "@beep/agent-record-model/Owner"
 import * as Placement from "@beep/agent-record-model/Placement"
@@ -34,6 +36,8 @@ const exportsByName: R.ReadonlyRecord<string, unknown> = {
   ...Evidence,
   ...EvidenceStore,
   ...Link,
+  ...Message,
+  ...MessageSearch,
   ...Outcome,
   ...Owner,
   ...Placement,
