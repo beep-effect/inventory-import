@@ -81,6 +81,7 @@ import { refusedCommand } from "./Refused.command.ts"
 import { heldRefusals, refusalsAtHand } from "./RefusedSessions.task.ts"
 import { cutLines, replayCandidates, weeklyReplayCandidates } from "./ReplayCut.task.ts"
 import { repositorySessions } from "./RepositorySessions.task.ts"
+import { restoreCommand } from "./Restore.command.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
 import { searchCommand } from "./Search.command.ts"
 import { publishSharedRebuild, sharedRebuild, unheldStore } from "./SharedRebuild.task.ts"
@@ -658,6 +659,7 @@ export const agentsCommand = Command.make("agents").pipe(
       eraseCommand,
       fingerprintCommand,
       refusedCommand,
+      restoreCommand,
       searchCommand,
       viewCommand,
       briefingsCommand,

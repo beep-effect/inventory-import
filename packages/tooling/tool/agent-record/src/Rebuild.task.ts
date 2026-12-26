@@ -54,12 +54,25 @@ import { parseT3, t3ParserVersion } from "./T3Witness.task.ts"
 
 type Failure = PlatformError.PlatformError | S.SchemaError | RebuildStopped
 type Needs = FileSystem.FileSystem | Path.Path | Digest.Digest
-interface Located {
+/**
+ * One stored range, and the folder of the run that holds it
+ *
+ * @category models
+ */
+export interface Located {
   readonly segment: Segment
   readonly folder: string
 }
-/** A part and the hash of its text, which stays the same however the text was stored; the stored hash if unreadable. */
-interface LoadedPart extends TranscriptPart {
+/**
+ * One opened range, and the hash of its text
+ *
+ * **Details**
+ *
+ * The hash stays the same however the text was stored. It is the stored hash when the range cannot be opened.
+ *
+ * @category models
+ */
+export interface LoadedPart extends TranscriptPart {
   readonly text: string
 }
 const offset = ({ segment }: Pick<Located, "segment">) =>
@@ -295,17 +308,22 @@ const runProblems = ({
       : O.none()
   ])
 
+/** What was read of one run. */
+interface RunRead {
+  readonly run: string
+  readonly segments: ReadonlyArray<Located>
+  readonly notice: DatedRows
+  /** Whether it should have a manifest and none can be read, so that nothing says what it holds. */
+  readonly isUnlisted: boolean
+}
+
 const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   readonly folder: string
   readonly run: string
   readonly sender: O.Option<{ readonly person: GitHubLogin; readonly machine: MachineName }>
   readonly observeUnread: ObserveUnread | undefined
   readonly refused: RebuildInput["refused"]
-}): Effect.fn.Return<
-  { readonly segments: ReadonlyArray<Located>; readonly notice: DatedRows },
-  PlatformError.PlatformError,
-  FileSystem.FileSystem | Path.Path
-> {
+}): Effect.fn.Return<RunRead, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const { folder, run } = input
@@ -342,10 +360,22 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
     ]
   })
   return {
+    run,
     segments,
+    isUnlisted: O.isNone(manifest) && expectsManifest({ names, entries, receipts }),
     notice: { day: captureDay({ manifest, receipts, run }), rows: [...receiptRows, ...problems, ...unknownSegments] }
   }
 })
+
+/**
+ * Who sent a run, as the store verified it
+ *
+ * @category models
+ */
+export interface Sender {
+  readonly person: GitHubLogin
+  readonly machine: MachineName
+}
 
 interface RebuildInput {
   readonly data: string
@@ -360,15 +390,19 @@ interface RebuildInput {
     readonly partition: string
     readonly file: string
   }) => Effect.Effect<void, Failure>
-  readonly senders?: HashMap.HashMap<string, { readonly person: GitHubLogin; readonly machine: MachineName }>
+  readonly senders?: HashMap.HashMap<string, Sender>
   /** The erased sessions that are known. What they refuse is never opened or named, and the summary counts it. */
   readonly refused?: LeftOut
   /** Takes what was said in each transcript. A rebuild that is given none keeps no message. */
   readonly messages?: Pick<MessageStage, "take" | "fold">
 }
 
-/** Set the segments of refused sessions apart from the rest, by the sender that the store verified. */
-const withoutRefused = ({
+/**
+ * Set the segments of refused sessions apart from the rest, by the sender that the store verified.
+ *
+ * @category getters
+ */
+export const withoutRefused = ({
   segments,
   refused
 }: {
@@ -389,13 +423,24 @@ const refusedNotice = (stillStored: number): string =>
     ? ""
     : ` Segments of erased sessions still stored and left out here: ${stillStored}. Rerun the erase to remove them.`
 
-const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
+/**
+ * Collect the stored ranges of every run in both queues, by what each run's manifest says.
+ *
+ * @see {@link makeFileOpener} for the text of the ranges
+ * @category programs
+ */
+export const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
   data,
   senders,
   observeUnread,
   refused
 }: RebuildInput): Effect.fn.Return<
-  { readonly segments: ReadonlyArray<Located>; readonly notices: ReadonlyArray<DatedRows> },
+  {
+    readonly segments: ReadonlyArray<Located>
+    readonly notices: ReadonlyArray<DatedRows>
+    /** The runs of which nothing says what they hold. */
+    readonly unlisted: ReadonlyArray<string>
+  },
   PlatformError.PlatformError,
   FileSystem.FileSystem | Path.Path
 > {
@@ -412,7 +457,7 @@ const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
   const runs = yield* Effect.forEach(
     A.sort(A.dedupe(A.flatten(queues)), Str.Order),
     Effect.fnUntraced(function* (run): Effect.fn.Return<
-      { readonly segments: ReadonlyArray<Located>; readonly notice: DatedRows },
+      RunRead,
       PlatformError.PlatformError,
       FileSystem.FileSystem | Path.Path
     > {
@@ -440,8 +485,73 @@ const collectEvidence = Effect.fn("agents.collectEvidence")(function* ({
   )
   return {
     segments: A.flatMap(runs, (evidence) => evidence.segments),
-    notices: A.flatMap(runs, ({ notice }) => (A.isReadonlyArrayNonEmpty(notice.rows) ? [notice] : []))
+    notices: A.flatMap(runs, ({ notice }) => (A.isReadonlyArrayNonEmpty(notice.rows) ? [notice] : [])),
+    unlisted: A.flatMap(runs, ({ run, isUnlisted }) => (isUnlisted ? [run] : []))
   }
+})
+
+/**
+ * Open the stored ranges of one file, from whichever copy of a run holds them whole.
+ *
+ * **Details**
+ *
+ * They come in the order of the file, each once however often it was stored. Of equal ones the first in the group is
+ * kept, with its capture time. `keep` is given every range that is read.
+ *
+ * @see {@link collectEvidence} for the ranges to open
+ * @category constructors
+ */
+export const makeFileOpener = Effect.fn("agents.makeFileOpener")(function* (
+  data: string
+): Effect.fn.Return<
+  (input: {
+    readonly group: ReadonlyArray<Located>
+    readonly keep?: RebuildInput["keepSegment"]
+  }) => Effect.Effect<ReadonlyArray<LoadedPart>, PlatformError.PlatformError>,
+  never,
+  Needs
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const digest = yield* Digest.Digest
+  const hash = (bytes: Uint8Array) => digest.digestHex(Digest.sha256, bytes)
+  const openPart = Effect.fnUntraced(function* ({
+    locations,
+    keep
+  }: {
+    readonly locations: A.NonEmptyReadonlyArray<Located>
+    readonly keep: RebuildInput["keepSegment"]
+  }): Effect.fn.Return<LoadedPart, PlatformError.PlatformError> {
+    const { segment } = A.headNonEmpty(locations)
+    const file = path.join("segments", `${segment.sha256}.seg`)
+    const replicas = A.flatMap(locations, ({ folder }) => [folder, path.join(data, "sent", path.basename(folder))])
+    for (const directory of A.dedupe(replicas)) {
+      const bytes = yield* fs.readFile(path.join(directory, file)).pipe(Effect.option)
+      if (O.isNone(bytes) || (yield* hash(bytes.value)) !== segment.sha256) continue
+      if (keep !== undefined) yield* keep({ segment, bytes: bytes.value })
+      const opened = unpackSegment({ stored: bytes.value, size: segment.size })
+      const text = O.isSome(opened) ? yield* hash(opened.value) : segment.sha256
+      return { segment, bytes: opened, text }
+    }
+    return { segment, bytes: O.none(), text: segment.sha256 }
+  })
+  return Effect.fnUntraced(function* ({
+    group,
+    keep
+  }: {
+    readonly group: ReadonlyArray<Located>
+    readonly keep?: RebuildInput["keepSegment"]
+  }): Effect.fn.Return<ReadonlyArray<LoadedPart>, PlatformError.PlatformError> {
+    const replicas = A.groupBy(
+      A.sort(group, byOffset),
+      (location) => `${location.segment.file}:${offset(location)}:${location.segment.sha256}`
+    )
+    const copies = yield* Effect.forEach(R.values(replicas), (locations) => openPart({ locations, keep }), {
+      concurrency: 1
+    })
+    // One range kept plain and compressed, or by two versions of the compressor, is still one range.
+    return withoutRetries(A.map(R.values(A.groupBy(copies, (copy) => `${placeOf(copy)}:${copy.text}`)), A.headNonEmpty))
+  })
 })
 
 /**
@@ -529,44 +639,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     () => initial,
     (state, batch, index) => write({ state, key: String(index), batch })
   )
-  const openPart = Effect.fnUntraced(function* ({
-    locations,
-    keep
-  }: {
-    readonly locations: A.NonEmptyReadonlyArray<Located>
-    readonly keep: RebuildInput["keepSegment"]
-  }): Effect.fn.Return<LoadedPart, PlatformError.PlatformError> {
-    const { segment } = A.headNonEmpty(locations)
-    const file = path.join("segments", `${segment.sha256}.seg`)
-    const replicas = A.flatMap(locations, ({ folder }) => [folder, path.join(data, "sent", path.basename(folder))])
-    for (const directory of A.dedupe(replicas)) {
-      const bytes = yield* fs.readFile(path.join(directory, file)).pipe(Effect.option)
-      if (O.isNone(bytes) || (yield* hash(bytes.value)) !== segment.sha256) continue
-      if (keep !== undefined) yield* keep({ segment, bytes: bytes.value })
-      const opened = unpackSegment({ stored: bytes.value, size: segment.size })
-      const text = O.isSome(opened) ? yield* hash(opened.value) : segment.sha256
-      return { segment, bytes: opened, text }
-    }
-    return { segment, bytes: O.none(), text: segment.sha256 }
-  })
-  /** The ranges of one place in the order of the file, each once however often it was stored. */
-  const openFile = Effect.fnUntraced(function* ({
-    group,
-    keep
-  }: {
-    readonly group: ReadonlyArray<Located>
-    readonly keep?: RebuildInput["keepSegment"]
-  }): Effect.fn.Return<ReadonlyArray<LoadedPart>, PlatformError.PlatformError> {
-    const replicas = A.groupBy(
-      A.sort(group, byOffset),
-      (location) => `${location.segment.file}:${offset(location)}:${location.segment.sha256}`
-    )
-    const copies = yield* Effect.forEach(R.values(replicas), (locations) => openPart({ locations, keep }), {
-      concurrency: 1
-    })
-    // One range kept plain and compressed, or by two versions of the compressor, is still one range.
-    return withoutRetries(A.map(R.values(A.groupBy(copies, (copy) => `${placeOf(copy)}:${copy.text}`)), A.headNonEmpty))
-  })
+  const openFile = yield* makeFileOpener(data)
   const transcripts = A.groupBy(
     A.filter(segments, ({ segment }) => HarnessKind.is.ClaudeCode(segment.source.harness)),
     ({ segment }) => segment.file
