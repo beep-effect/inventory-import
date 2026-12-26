@@ -16,6 +16,12 @@
  * budget file (`BEEP_HOST_BUDGET`) by path. A step writes no run file of its own while the push's still counts. The
  * two ceilings (`BEEP_TURBO_CEILING`, `BEEP_VITEST_CEILING`) are read here too, for `ceilingWidths`.
  *
+ * On a host with slots the run file also holds the most memory the run expects to hold (`ExpectedPeak`), and whether it
+ * has started (`RunClaim`). A run with a slot starts beside others only when that fits in what they will leave, and
+ * writes that it has started before it does, so two runs never count the same free memory. A reservation ends with its
+ * file, which counts only while its process is alive. The wait for a slot and the one for memory end after an hour
+ * together, and the run then goes ahead beside the others; the runner's own memory floor may still hold it.
+ *
  * It reads the host's memory too, from `/proc/meminfo` (`MemTotal`, `MemAvailable`, `SwapFree`), anew each time it
  * is asked, so a run waiting for memory sees it return; and `BEEP_MEMORY_FLOOR_GIB` and `CI`, from which the runner
  * chooses the floor a run waits above (`memoryFloorOf`).
@@ -56,15 +62,18 @@ import {
   HostReadings,
   HostRun,
   MemoryFloorText,
+  RunClaim,
   RunFileName,
   WidthText,
   WorkerCountText,
   hostVariables,
   runsFolderName,
-  uncountedRun
+  uncountedRun,
+  unmeasuredPeakKib
 } from "./HostBudget.schema.ts"
-import type { HostMemory } from "./ProcessTable.schema.ts"
-import { hostMemoryOf } from "./ProcessTable.schema.ts"
+import type { HostMemory, ProcStat } from "./ProcessTable.schema.ts"
+import { hostMemoryOf, treeOf } from "./ProcessTable.schema.ts"
+import { ProcessTable } from "./ProcessTable.service.ts"
 
 /**
  * What the check runner asks of the host.
@@ -108,6 +117,9 @@ const unreadBorn = 0
 /** How many readings in a row a waiting run may miss, five seconds apart, before it starts on shared widths. */
 const missedLimit = 12
 
+/** How long an empty run file is taken for one still being written. */
+const claimWrittenWithin = Duration.toMillis(Duration.seconds(10))
+
 /** How long a run waits for a slot before it starts on shared widths. */
 const slotWaitMillis = Duration.toMillis(Duration.hours(1))
 
@@ -139,6 +151,7 @@ const runsIn = (live: O.Option<ReadonlyArray<HostRun.Registration>>): number =>
 
 /** What a waiting run knows after a reading of the queue. */
 interface QueueReading {
+  readonly live: ReadonlyArray<HostRun.Registration>
   readonly runs: O.Option<number>
   readonly ahead: O.Option<number>
   readonly missed: number
@@ -157,6 +170,12 @@ const registryUnavailable: WaitEnd = {
   how: " with shared widths."
 }
 const slotFree: WaitEnd = { admitted: true, why: "Host slot available. Starting", how: "." }
+const memoryFree: WaitEnd = { admitted: true, why: "Memory for this run is free. Starting", how: "." }
+const memoryTimedOut: WaitEnd = {
+  admitted: true,
+  why: "Memory wait timed out. Going ahead beside the other runs",
+  how: ", once the memory floor allows it."
+}
 const slotTimedOut: WaitEnd = {
   admitted: false,
   why: "Host slot wait timed out. Starting anyway with shared widths",
@@ -167,43 +186,97 @@ const slotTimedOut: WaitEnd = {
 const endUnread = (input: { readonly missed: number; readonly elapsed: number }): O.Option<WaitEnd> =>
   input.missed < missedLimit && input.elapsed < slotWaitMillis ? O.none() : O.some(registryUnavailable)
 
-/** The end of a wait with `ahead` runs before this one: a free slot, or the longest wait. */
-const endBehind = (input: {
+/**
+ * The end of a wait with `ahead` runs before this one: a free slot with nothing to hold the run back, or the longest
+ * wait. A run that waited for memory says so when it ends.
+ */
+const endInLine = (input: {
   readonly ahead: number
   readonly slots: number
+  readonly held: O.Option<string>
   readonly elapsed: number
+  readonly forMemory: boolean
 }): O.Option<WaitEnd> => {
-  if (input.ahead < input.slots) return O.some(slotFree)
-  return input.elapsed >= slotWaitMillis ? O.some(slotTimedOut) : O.none()
+  const { ahead, slots, held, elapsed, forMemory } = input
+  if (ahead < slots && O.isNone(held)) return O.some(forMemory ? memoryFree : slotFree)
+  if (elapsed < slotWaitMillis) return O.none()
+  return O.some(ahead < slots ? memoryTimedOut : slotTimedOut)
 }
 
 /** Whether a wait ends on this reading, and how; none while the run goes on waiting. */
 const waitEnd = (input: {
   readonly reading: QueueReading
   readonly slots: number
+  readonly held: O.Option<string>
   readonly elapsed: number
+  readonly forMemory: boolean
 }): O.Option<WaitEnd> => {
-  const { reading, slots, elapsed } = input
+  const { reading, slots, held, elapsed, forMemory } = input
   if (reading.missed > 0) return endUnread({ missed: reading.missed, elapsed })
   return O.match(reading.ahead, {
     onNone: () => O.some(registryUnavailable),
-    onSome: (ahead) => endBehind({ ahead, slots, elapsed })
+    onSome: (ahead) => endInLine({ ahead, slots, held, elapsed, forMemory })
   })
 }
 
-/** Says that the run still waits, first at once and then every five minutes; how often it has been said. */
+/** What a waiting run has said: when it speaks next, 0 before the first sentence, and whether one was about memory. */
+interface WaitNotice {
+  readonly next: number
+  readonly forMemory: boolean
+}
+
+/** The time a wait of `elapsed` may still take. */
+const timeLeft = (elapsed: number): string => {
+  const minutes = Math.ceil((slotWaitMillis - elapsed) / Duration.toMillis(Duration.minutes(1)))
+  return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`
+}
+
+/**
+ * Says what the run waits for: at once when it starts to wait for a slot or for memory, with the time that is left, and
+ * then every five minutes. It says nothing on a reading that missed the queue. What has been said by then.
+ */
 const sayWaiting = Effect.fnUntraced(function* (input: {
   readonly ahead: O.Option<number>
   readonly slots: number
+  readonly held: O.Option<string>
   readonly elapsed: number
-  readonly notices: number
-}): Effect.fn.Return<number> {
-  const { ahead, slots, elapsed, notices } = input
-  if (O.isNone(ahead) || elapsed < notices * noticeMillis) return notices
-  const since = notices === 0 ? "Will wait up to 60 minutes." : `Waited ${Duration.format(Duration.millis(elapsed))}.`
-  yield* Console.log(`Waiting for a host slot. ${ahead.value} ahead, limit ${slots}. ${since}`)
-  return notices + 1
+  readonly notice: WaitNotice
+}): Effect.fn.Return<WaitNotice> {
+  const { ahead, slots, held, elapsed, notice } = input
+  if (O.isNone(ahead)) return notice
+  const forMemory = notice.forMemory || O.isSome(held)
+  const first = notice.next === 0 || forMemory !== notice.forMemory
+  if (!first && elapsed < notice.next) return notice
+  const reason = O.match(held, {
+    onNone: () => `Waiting for a host slot. ${ahead.value} ahead, limit ${slots}.`,
+    onSome: (why) => `Waiting for memory. ${why}`
+  })
+  const since = first ? `Will wait up to ${timeLeft(elapsed)}.` : `Waited ${Duration.format(Duration.millis(elapsed))}.`
+  yield* Console.log(`${reason} ${since}`)
+  return { next: elapsed + noticeMillis, forMemory }
 })
+
+/** Says how a wait ended, for a run that said it waits. */
+const sayEnd = (input: {
+  readonly end: WaitEnd
+  readonly elapsed: number
+  readonly notice: WaitNotice
+}): Effect.Effect<void> => {
+  const { end, elapsed, notice } = input
+  if (notice.next === 0) return Effect.void
+  return Console.log(`${end.why} after ${Duration.format(Duration.millis(elapsed))}${end.how}`)
+}
+
+/**
+ * The most private memory the run about to start is expected to hold, in KiB, which the recorder names from earlier
+ * runs of its kind; none where no record measured one, and the run then counts as `unmeasuredPeakKib`.
+ *
+ * @category services
+ */
+export const ExpectedPeak: Context.Reference<O.Option<number>> = Context.Reference<O.Option<number>>(
+  $I.id("ExpectedPeak"),
+  { defaultValue: O.none<number> }
+)
 
 /** The host's memory from the `meminfo` of the `/proc` at `procRoot`, read anew each time; none where it cannot be. */
 const memoryAt = Effect.fn("HostBudget.memory")(function* (
@@ -237,333 +310,13 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
    * The real host: the process's environment, the budget file under `$HOME`, `node:os` for the CPUs (a CPU quota and
    * a cpuset are honoured) and the memory, and `/proc/meminfo` for the memory available and the swap free.
    */
-  static readonly layer: Layer.Layer<HostBudget, never, FileSystem.FileSystem | Path.Path> = Layer.effect(
-    HostBudget,
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      const path = yield* Path.Path
-
-      /** A variable read as a width its tool takes; one set to anything else is said and passed over. */
-      const widthVariable = Effect.fnUntraced(function* (variable: {
-        readonly name: string
-        readonly schema: typeof WidthText | typeof WorkerCountText | typeof CeilingText | typeof MemoryFloorText
-        readonly expected: string
-      }): Effect.fn.Return<O.Option<string>> {
-        const { name, schema, expected } = variable
-        const text = yield* setVariable(name)
-        if (O.isNone(text)) return O.none()
-        const width = S.decodeOption(schema)(Str.trim(text.value))
-        if (O.isNone(width)) yield* Console.error(`${name}=${text.value} is not ${expected}, so it is passed over.`)
-        return width
-      })
-
-      /** A variable naming a file by its absolute path; one set to a relative path is said and passed over. */
-      const absolute = Effect.fnUntraced(function* (name: string): Effect.fn.Return<O.Option<string>> {
-        const text = yield* setVariable(name)
-        if (O.isNone(text) || path.isAbsolute(text.value)) return text
-        yield* Console.error(`${name}=${text.value} is not an absolute path, so it is passed over.`)
-        return O.none()
-      })
-
-      /** Where the budget file is looked for: `BEEP_HOST_BUDGET`, else under `$HOME`; none without either. */
-      const budgetPath = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<string>> {
-        const named = yield* absolute(hostVariables.budget)
-        if (O.isSome(named)) return named
-        const home = yield* setVariable("HOME")
-        return O.map(home, (folder) => path.join(folder, ".config", "beep", "host-budget.json"))
-      })
-
-      /** The budget file at `where`: missing or unreadable is passed over, and one that does not decode is said too. */
-      const budgetFile = Effect.fnUntraced(function* (
-        where: O.Option<string>
-      ): Effect.fn.Return<O.Option<HostBudgetFile>> {
-        if (O.isNone(where)) return O.none()
-        const text = yield* Effect.option(fs.readFileString(where.value))
-        if (O.isNone(text)) return O.none()
-        const file = HostBudgetFile.FromJson.decodeOption(text.value)
-        if (O.isNone(file))
-          yield* Console.error(`${where.value} is not a fleet-host-budget/v1 budget, so it is passed over.`)
-        return file
-      })
-
-      const readings: HostBudgetShape["readings"] = Effect.gen(function* () {
-        const turboVariable = yield* widthVariable({
-          name: "TURBO_CONCURRENCY",
-          schema: WidthText,
-          expected: "a width (a count of at least 1, or a percentage such as 50%)"
-        })
-        // Vitest reads this variable with Number.parseInt, so a percentage would start that many workers.
-        const vitestVariable = yield* widthVariable({
-          name: "VITEST_MAX_WORKERS",
-          schema: WorkerCountText,
-          expected: "a worker count (a count of at least 1; vitest reads no percentage here)"
-        })
-        const turboCeiling = yield* widthVariable({
-          name: hostVariables.turboCeiling,
-          schema: CeilingText,
-          expected: "a ceiling (a count of at least 1, and no percentage)"
-        })
-        const vitestCeiling = yield* widthVariable({
-          name: hostVariables.vitestCeiling,
-          schema: CeilingText,
-          expected: "a ceiling (a count of at least 1, and no percentage)"
-        })
-        const memoryFloor = yield* widthVariable({
-          name: hostVariables.memoryFloor,
-          schema: MemoryFloorText,
-          expected: "a memory floor (GiB as a number, such as 24 or 12.5; 0 turns it off)"
-        })
-        const ciVariable = yield* setVariable("CI")
-        const pushRun = yield* setVariable(hostVariables.run)
-        const where = yield* budgetPath()
-        const file = yield* budgetFile(where)
-        return HostReadings.make({
-          turboVariable,
-          vitestVariable,
-          file,
-          cpus: Math.max(1, Os.availableParallelism()),
-          memoryBytes: Os.totalmem(),
-          turboCeiling,
-          vitestCeiling,
-          budgetPath: where,
-          memoryFloor,
-          ci: onCi(ciVariable),
-          pushStep: O.isSome(pushRun)
-        })
-      }).pipe(Effect.withSpan("HostBudget.readings"))
-
-      /**
-       * The queue key of a live run. Refreshing mtime must leave its birth order intact. A live run whose file cannot be
-       * read keeps its place, ahead of every other.
-       */
-      const going = Effect.fnUntraced(function* (input: {
-        readonly folder: string
-        readonly name: string
-        readonly now: number
-      }): Effect.fn.Return<O.Option<HostRun.Registration>> {
-        const { folder, name, now } = input
-        const file = path.join(folder, name)
-        const running = yield* O.match(pidOf(name), { onNone: () => Effect.succeed(false), onSome: alive })
-        const read = yield* fs.stat(file).pipe(
-          Effect.asSome,
-          Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
-          Effect.result
-        )
-        if (Result.isFailure(read)) return O.filter(O.some({ name, born: unreadBorn }), () => running)
-        const times = O.flatMap(read.success, fileTimes)
-        if (O.isNone(times)) return O.none()
-        const fresh = now - times.value.modified < Duration.toMillis(runLifetime)
-        if (A.every([running, fresh, RunFileName.is(name)], (holds) => holds))
-          return O.some({ name, born: times.value.born })
-        yield* fs.remove(file).pipe(Effect.ignore({ log: "Debug", message: "A stale run file could not be removed" }))
-        return O.none()
-      })
-
-      /** The live runs of `folder`, or none when it could not be listed. */
-      const liveRuns = Effect.fnUntraced(function* (
-        folder: string
-      ): Effect.fn.Return<O.Option<ReadonlyArray<HostRun.Registration>>> {
-        const names = yield* Effect.option(fs.readDirectory(folder))
-        if (O.isNone(names)) return O.none()
-        const now = yield* Clock.currentTimeMillis
-        const entries = yield* Effect.forEach(names.value, (name) => going({ folder, name, now }), { concurrency: 1 })
-        return O.some(A.getSomes(entries))
-      })
-
-      /** The folder of the host's run files, under `$HOME`; none without a home. */
-      const runsFolder = Effect.map(
-        setVariable("HOME"),
-        O.map((home) => path.join(home, ".cache", "beep", runsFolderName))
-      )
-
-      /**
-       * The run file `BEEP_HOST_RUN` names, by its folder and its name, when it is an absolute path to a file named as a
-       * run is in a folder named as the host's runs are. Any other value is said and passed over: the runs folder is
-       * swept of what no longer counts, so a value naming some other folder would sweep that one.
-       */
-      const parentRun = Effect.flatMap(absolute(hostVariables.run), (named) =>
-        O.match(named, {
-          onNone: () => Effect.succeed(O.none<{ readonly folder: string; readonly name: string }>()),
-          onSome: (file) => {
-            const folder = path.dirname(file)
-            const name = path.basename(file)
-            return path.basename(folder) === runsFolderName && RunFileName.is(name)
-              ? Effect.succeedSome({ folder, name })
-              : Console.error(
-                  `${hostVariables.run}=${file} is not a run file in a ${runsFolderName} folder, so it is passed over.`
-                ).pipe(Effect.as(O.none<{ readonly folder: string; readonly name: string }>()))
-          }
-        })
-      )
-
-      /** The folder runs are counted in: the one `BEEP_HOST_RUN`'s file is in, else the one under `$HOME`. */
-      const countedIn = Effect.fnUntraced(function* (
-        parent: O.Option<{ readonly folder: string }>
-      ): Effect.fn.Return<O.Option<string>> {
-        return O.isSome(parent) ? O.some(parent.value.folder) : yield* runsFolder
-      })
-
-      /** Writes this run's own file in `folder` until the scope closes; its path, when it could be written. */
-      const ownRun = Effect.fnUntraced(function* (
-        folder: string
-      ): Effect.fn.Return<O.Option<string>, never, Scope.Scope> {
-        const random = yield* Random.nextIntBetween(0, 2_147_483_647)
-        const file = path.join(folder, `${Process.pid}-${random.toString(36)}`)
-        return yield* Effect.acquireRelease(
-          fs.makeDirectory(folder, { recursive: true }).pipe(
-            Effect.andThen(fs.writeFileString(file, "", { flag: "wx" })),
-            Effect.as(O.some(file)),
-            Effect.orElseSucceed(() => O.none<string>()),
-            Effect.tap((written) =>
-              O.isNone(written)
-                ? Effect.logDebug("This run could not be counted among the host's, so others do not see it")
-                : Effect.void
-            )
-          ),
-          (written) =>
-            O.isNone(written)
-              ? Effect.void
-              : fs.remove(file).pipe(
-                  Effect.ignore({
-                    log: "Debug",
-                    message: "This run's file could not be removed; it stops counting with its process"
-                  })
-                )
-        )
-      })
-
-      // Only the owner refreshes the registration. Its scope stops this fiber before removing the file.
-      const refresh = Effect.fnUntraced(function* (file: string): Effect.fn.Return<void> {
-        const now = yield* DateTime.nowAsDate
-        yield* fs
-          .utimes(file, now, now)
-          .pipe(Effect.ignore({ log: "Debug", message: "Could not refresh the host run" }))
-      })
-
-      /** The run `BEEP_HOST_RUN` names, when it is still going: this run is counted as that one, with its slot. */
-      const inheritedRun = Effect.fnUntraced(function* (input: {
-        readonly parent: O.Option<{ readonly folder: string; readonly name: string }>
-        readonly now: number
-      }): Effect.fn.Return<O.Option<HostRun>> {
-        const { parent, now } = input
-        if (O.isNone(parent)) return O.none()
-        const { folder, name } = parent.value
-        const entry = yield* going({ folder, name, now })
-        if (O.isNone(entry)) return O.none()
-        const file = path.join(folder, name)
-        const slot = yield* setVariable(hostVariables.slot)
-        const live = yield* liveRuns(folder)
-        return O.some(HostRun.make({ runs: runsIn(live), file: O.some(file), admitted: O.contains(slot, file) }))
-      })
-
-      /** How many runs may hold a slot here; none on CI and where the budget file does not say. */
-      const hostSlots = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<number>> {
-        const ci = yield* setVariable("CI")
-        if (onCi(ci)) return O.none()
-        const where = yield* budgetPath()
-        const budget = yield* budgetFile(where)
-        return O.flatMap(budget, HostBudgetFile.slots)
-      })
-
-      /**
-       * One reading of the queue. A run that cannot see the queue, or its own place in it, has missed the reading and
-       * takes no slot on it.
-       */
-      const readQueue = Effect.fnUntraced(function* (input: {
-        readonly folder: string
-        readonly name: string
-        readonly missed: number
-      }): Effect.fn.Return<QueueReading> {
-        const live = yield* liveRuns(input.folder)
-        const own = O.flatMap(
-          live,
-          A.findFirst((entry) => entry.name === input.name)
-        )
-        const runs = O.map(live, (entries) => Math.max(1, entries.length))
-        if (O.isNone(live) || O.exists(own, (entry) => entry.born === unreadBorn))
-          return { runs, ahead: O.none(), missed: input.missed + 1 }
-        return { runs, ahead: O.map(own, (entry) => HostRun.ahead({ live: live.value, own: entry })), missed: 0 }
-      })
-
-      /** Waits until this run is among the oldest `slots` runs, or for an hour at most. */
-      const waitForSlot = Effect.fnUntraced(function* (input: {
-        readonly folder: string
-        readonly file: string
-        readonly slots: number
-        readonly started: number
-      }): Effect.fn.Return<HostRun> {
-        const { folder, file, slots, started } = input
-        const name = path.basename(file)
-        let notices = 0
-        let missed = 0
-        let runs = 1
-        while (true) {
-          const reading = yield* readQueue({ folder, name, missed })
-          const now = yield* Clock.currentTimeMillis
-          const elapsed = now - started
-          missed = reading.missed
-          runs = O.getOrElse(reading.runs, () => runs)
-          const end = waitEnd({ reading, slots, elapsed })
-          if (O.isSome(end)) {
-            const { admitted, why, how } = end.value
-            if (notices > 0) yield* Console.log(`${why} after ${Duration.format(Duration.millis(elapsed))}${how}`)
-            return HostRun.make({ runs, file: O.some(file), admitted })
-          }
-          notices = yield* sayWaiting({ ahead: reading.ahead, slots, elapsed, notices })
-          yield* Effect.sleep(Duration.millis(Math.min(5000, slotWaitMillis - elapsed)))
-        }
-      })
-
-      /** The run this process counts as, once it may start: at once where the host has no slots. */
-      const admittedRun = Effect.fnUntraced(function* (input: {
-        readonly folder: string
-        readonly file: string
-        readonly started: number
-      }): Effect.fn.Return<HostRun> {
-        const slots = yield* hostSlots()
-        if (O.isSome(slots)) return yield* waitForSlot({ ...input, slots: slots.value })
-        const live = yield* liveRuns(input.folder)
-        return HostRun.make({ runs: runsIn(live), file: O.some(input.file) })
-      })
-
-      const joined: HostBudgetShape["joined"] = Effect.gen(function* () {
-        const parent = yield* parentRun
-        const where = yield* countedIn(parent)
-        if (O.isNone(where)) return uncountedRun
-        const started = yield* Clock.currentTimeMillis
-        const inherited = yield* inheritedRun({ parent, now: started })
-        if (O.isSome(inherited)) return inherited.value
-        const file = yield* ownRun(where.value)
-        if (O.isNone(file)) return uncountedRun
-        yield* refresh(file.value).pipe(Effect.delay(Duration.minutes(5)), Effect.forever, Effect.forkScoped)
-        return yield* admittedRun({ folder: where.value, file: file.value, started })
-      }).pipe(Effect.withSpan("HostBudget.joined"))
-
-      const others: HostBudgetShape["others"] = Effect.gen(function* () {
-        const parent = yield* parentRun
-        const where = yield* countedIn(parent)
-        if (O.isNone(where)) return 0
-        const own = `${Process.pid}-`
-        const listed = yield* liveRuns(where.value)
-        const live = O.getOrElse(listed, () => [])
-        return A.filter(
-          live,
-          ({ name }) => !Str.startsWith(own)(name) && !O.exists(parent, (named) => named.name === name)
-        ).length
-      }).pipe(Effect.withSpan("HostBudget.others"))
-
-      const memory: HostBudgetShape["memory"] = memoryAt("/proc").pipe(
-        Effect.provideService(FileSystem.FileSystem, fs),
-        Effect.provideService(Path.Path, path)
-      )
-
-      return HostBudget.of({ readings, joined, others, memory })
-    })
+  static readonly layer: Layer.Layer<HostBudget, never, FileSystem.FileSystem | Path.Path> = Layer.suspend(() =>
+    HostBudget.layerAt({ procRoot: "/proc" })
   )
 
   /**
-   * The real host but for its memory, read from the `meminfo` of the `/proc` at `procRoot`: for a test, a folder whose
-   * `meminfo` it writes, and writes again to make memory return.
+   * The real host but for its memory and what its processes hold, read from the `/proc` at `procRoot`: for a test, a
+   * folder whose `meminfo` it writes, and writes again to make memory return.
    */
   static readonly layerAt = (input: {
     readonly procRoot: string
@@ -571,15 +324,437 @@ export class HostBudget extends Context.Service<HostBudget, HostBudgetShape>()($
     Layer.effect(
       HostBudget,
       Effect.gen(function* () {
-        const real = yield* HostBudget
-        const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
-        const readings: HostBudgetShape["readings"] = real.readings
-        const joined: HostBudgetShape["joined"] = real.joined
-        const others: HostBudgetShape["others"] = real.others
-        const memory: HostBudgetShape["memory"] = memoryAt(input.procRoot).pipe(Effect.provideContext(services))
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const processes = yield* ProcessTable
+
+        /** A variable read as a width its tool takes; one set to anything else is said and passed over. */
+        const widthVariable = Effect.fnUntraced(function* (variable: {
+          readonly name: string
+          readonly schema: typeof WidthText | typeof WorkerCountText | typeof CeilingText | typeof MemoryFloorText
+          readonly expected: string
+        }): Effect.fn.Return<O.Option<string>> {
+          const { name, schema, expected } = variable
+          const text = yield* setVariable(name)
+          if (O.isNone(text)) return O.none()
+          const width = S.decodeOption(schema)(Str.trim(text.value))
+          if (O.isNone(width)) yield* Console.error(`${name}=${text.value} is not ${expected}, so it is passed over.`)
+          return width
+        })
+
+        /** A variable naming a file by its absolute path; one set to a relative path is said and passed over. */
+        const absolute = Effect.fnUntraced(function* (name: string): Effect.fn.Return<O.Option<string>> {
+          const text = yield* setVariable(name)
+          if (O.isNone(text) || path.isAbsolute(text.value)) return text
+          yield* Console.error(`${name}=${text.value} is not an absolute path, so it is passed over.`)
+          return O.none()
+        })
+
+        /** Where the budget file is looked for: `BEEP_HOST_BUDGET`, else under `$HOME`; none without either. */
+        const budgetPath = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<string>> {
+          const named = yield* absolute(hostVariables.budget)
+          if (O.isSome(named)) return named
+          const home = yield* setVariable("HOME")
+          return O.map(home, (folder) => path.join(folder, ".config", "beep", "host-budget.json"))
+        })
+
+        /** The budget file at `where`: missing or unreadable is passed over, and one that does not decode is said too. */
+        const budgetFile = Effect.fnUntraced(function* (
+          where: O.Option<string>
+        ): Effect.fn.Return<O.Option<HostBudgetFile>> {
+          if (O.isNone(where)) return O.none()
+          const text = yield* Effect.option(fs.readFileString(where.value))
+          if (O.isNone(text)) return O.none()
+          const file = HostBudgetFile.FromJson.decodeOption(text.value)
+          if (O.isNone(file))
+            yield* Console.error(`${where.value} is not a fleet-host-budget/v1 budget, so it is passed over.`)
+          return file
+        })
+
+        const readings: HostBudgetShape["readings"] = Effect.gen(function* () {
+          const turboVariable = yield* widthVariable({
+            name: "TURBO_CONCURRENCY",
+            schema: WidthText,
+            expected: "a width (a count of at least 1, or a percentage such as 50%)"
+          })
+          // Vitest reads this variable with Number.parseInt, so a percentage would start that many workers.
+          const vitestVariable = yield* widthVariable({
+            name: "VITEST_MAX_WORKERS",
+            schema: WorkerCountText,
+            expected: "a worker count (a count of at least 1; vitest reads no percentage here)"
+          })
+          const turboCeiling = yield* widthVariable({
+            name: hostVariables.turboCeiling,
+            schema: CeilingText,
+            expected: "a ceiling (a count of at least 1, and no percentage)"
+          })
+          const vitestCeiling = yield* widthVariable({
+            name: hostVariables.vitestCeiling,
+            schema: CeilingText,
+            expected: "a ceiling (a count of at least 1, and no percentage)"
+          })
+          const memoryFloor = yield* widthVariable({
+            name: hostVariables.memoryFloor,
+            schema: MemoryFloorText,
+            expected: "a memory floor (GiB as a number, such as 24 or 12.5; 0 turns it off)"
+          })
+          const ciVariable = yield* setVariable("CI")
+          const pushRun = yield* setVariable(hostVariables.run)
+          const where = yield* budgetPath()
+          const file = yield* budgetFile(where)
+          return HostReadings.make({
+            turboVariable,
+            vitestVariable,
+            file,
+            cpus: Math.max(1, Os.availableParallelism()),
+            memoryBytes: Os.totalmem(),
+            turboCeiling,
+            vitestCeiling,
+            budgetPath: where,
+            memoryFloor,
+            ci: onCi(ciVariable),
+            pushStep: O.isSome(pushRun)
+          })
+        }).pipe(Effect.withSpan("HostBudget.readings"))
+
+        /**
+         * The queue key of a live run. Refreshing mtime must leave its birth order intact. A live run whose file cannot be
+         * read keeps its place, ahead of every other.
+         */
+        const going = Effect.fnUntraced(function* (input: {
+          readonly folder: string
+          readonly name: string
+          readonly now: number
+        }): Effect.fn.Return<O.Option<HostRun.Registration>> {
+          const { folder, name, now } = input
+          const file = path.join(folder, name)
+          const running = yield* O.match(pidOf(name), { onNone: () => Effect.succeed(false), onSome: alive })
+          const read = yield* fs.stat(file).pipe(
+            Effect.asSome,
+            Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone),
+            Effect.result
+          )
+          if (Result.isFailure(read)) return O.filter(O.some({ name, born: unreadBorn }), () => running)
+          const times = O.flatMap(read.success, fileTimes)
+          if (O.isNone(times)) return O.none()
+          const fresh = now - times.value.modified < Duration.toMillis(runLifetime)
+          if (A.every([running, fresh, RunFileName.is(name)], (holds) => holds))
+            return O.some({ name, born: times.value.born })
+          yield* fs.remove(file).pipe(Effect.ignore({ log: "Debug", message: "A stale run file could not be removed" }))
+          return O.none()
+        })
+
+        /** The live runs of `folder`, or none when it could not be listed. */
+        const liveRuns = Effect.fnUntraced(function* (
+          folder: string
+        ): Effect.fn.Return<O.Option<ReadonlyArray<HostRun.Registration>>> {
+          const names = yield* Effect.option(fs.readDirectory(folder))
+          if (O.isNone(names)) return O.none()
+          const now = yield* Clock.currentTimeMillis
+          const entries = yield* Effect.forEach(names.value, (name) => going({ folder, name, now }), { concurrency: 1 })
+          return O.some(A.getSomes(entries))
+        })
+
+        /** The folder of the host's run files, under `$HOME`; none without a home. */
+        const runsFolder = Effect.map(
+          setVariable("HOME"),
+          O.map((home) => path.join(home, ".cache", "beep", runsFolderName))
+        )
+
+        /**
+         * The run file `BEEP_HOST_RUN` names, by its folder and its name, when it is an absolute path to a file named as a
+         * run is in a folder named as the host's runs are. Any other value is said and passed over: the runs folder is
+         * swept of what no longer counts, so a value naming some other folder would sweep that one.
+         */
+        const parentRun = Effect.flatMap(absolute(hostVariables.run), (named) =>
+          O.match(named, {
+            onNone: () => Effect.succeed(O.none<{ readonly folder: string; readonly name: string }>()),
+            onSome: (file) => {
+              const folder = path.dirname(file)
+              const name = path.basename(file)
+              return path.basename(folder) === runsFolderName && RunFileName.is(name)
+                ? Effect.succeedSome({ folder, name })
+                : Console.error(
+                    `${hostVariables.run}=${file} is not a run file in a ${runsFolderName} folder, so it is passed over.`
+                  ).pipe(Effect.as(O.none<{ readonly folder: string; readonly name: string }>()))
+            }
+          })
+        )
+
+        /** The folder runs are counted in: the one `BEEP_HOST_RUN`'s file is in, else the one under `$HOME`. */
+        const countedIn = Effect.fnUntraced(function* (
+          parent: O.Option<{ readonly folder: string }>
+        ): Effect.fn.Return<O.Option<string>> {
+          return O.isSome(parent) ? O.some(parent.value.folder) : yield* runsFolder
+        })
+
+        /** Writes this run's own file in `folder` until the scope closes; its path, when it could be written. */
+        const ownRun = Effect.fnUntraced(function* (own: {
+          readonly folder: string
+          readonly text: string
+        }): Effect.fn.Return<O.Option<string>, never, Scope.Scope> {
+          const { folder, text } = own
+          const random = yield* Random.nextIntBetween(0, 2_147_483_647)
+          const file = path.join(folder, `${Process.pid}-${random.toString(36)}`)
+          return yield* Effect.acquireRelease(
+            fs.makeDirectory(folder, { recursive: true }).pipe(
+              Effect.andThen(fs.writeFileString(file, text, { flag: "wx" })),
+              Effect.as(O.some(file)),
+              Effect.orElseSucceed(() => O.none<string>()),
+              Effect.tap((written) =>
+                O.isNone(written)
+                  ? Effect.logDebug("This run could not be counted among the host's, so others do not see it")
+                  : Effect.void
+              )
+            ),
+            (written) =>
+              O.isNone(written)
+                ? Effect.void
+                : fs.remove(file).pipe(
+                    Effect.ignore({
+                      log: "Debug",
+                      message: "This run's file could not be removed; it stops counting with its process"
+                    })
+                  )
+          )
+        })
+
+        // Only the owner refreshes the registration. Its scope stops this fiber before removing the file.
+        const refresh = Effect.fnUntraced(function* (file: string): Effect.fn.Return<void> {
+          const now = yield* DateTime.nowAsDate
+          yield* fs
+            .utimes(file, now, now)
+            .pipe(Effect.ignore({ log: "Debug", message: "Could not refresh the host run" }))
+        })
+
+        /** The run `BEEP_HOST_RUN` names, when it is still going: this run is counted as that one, with its slot. */
+        const inheritedRun = Effect.fnUntraced(function* (input: {
+          readonly parent: O.Option<{ readonly folder: string; readonly name: string }>
+          readonly now: number
+        }): Effect.fn.Return<O.Option<HostRun>> {
+          const { parent, now } = input
+          if (O.isNone(parent)) return O.none()
+          const { folder, name } = parent.value
+          const entry = yield* going({ folder, name, now })
+          if (O.isNone(entry)) return O.none()
+          const file = path.join(folder, name)
+          const slot = yield* setVariable(hostVariables.slot)
+          const live = yield* liveRuns(folder)
+          return O.some(HostRun.make({ runs: runsIn(live), file: O.some(file), admitted: O.contains(slot, file) }))
+        })
+
+        /** How many runs may hold a slot here; none on CI and where the budget file does not say. */
+        const hostSlots = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<number>> {
+          const ci = yield* setVariable("CI")
+          if (onCi(ci)) return O.none()
+          const where = yield* budgetPath()
+          const budget = yield* budgetFile(where)
+          return O.flatMap(budget, HostBudgetFile.slots)
+        })
+
+        /**
+         * One reading of the queue. A run that cannot see the queue, or its own place in it, has missed the reading and
+         * takes no slot on it.
+         */
+        const readQueue = Effect.fnUntraced(function* (input: {
+          readonly folder: string
+          readonly name: string
+          readonly missed: number
+        }): Effect.fn.Return<QueueReading> {
+          const live = yield* liveRuns(input.folder)
+          const own = O.flatMap(
+            live,
+            A.findFirst((entry) => entry.name === input.name)
+          )
+          const runs = O.map(live, (entries) => Math.max(1, entries.length))
+          if (O.isNone(live) || O.exists(own, (entry) => entry.born === unreadBorn))
+            return { live: [], runs, ahead: O.none(), missed: input.missed + 1 }
+          return {
+            live: live.value,
+            runs,
+            ahead: O.map(own, (entry) => HostRun.ahead({ live: live.value, own: entry })),
+            missed: 0
+          }
+        })
+
+        /** The private memory of a run's process and of every process under it, in KiB; 0 where it cannot be read. */
+        const heldBy = Effect.fnUntraced(function* (name: string): Effect.fn.Return<number> {
+          const stats = yield* Effect.orElseSucceed(processes.stats, (): ReadonlyArray<ProcStat> => [])
+          const tree = O.match(pidOf(name), {
+            onNone: (): ReadonlyArray<ProcStat> => [],
+            onSome: (root) => treeOf({ stats, root })
+          })
+          const read = yield* Effect.forEach(tree, ({ pid }) => processes.memory(pid), { concurrency: 1 })
+          return A.reduce(A.getSomes(read), 0, (sum, { anonKib }) => sum + anonKib)
+        })
+
+        /**
+         * The other live runs with what each claims and holds, without those that take no memory of their own
+         * (`RunClaim.seen`).
+         */
+        const holdings = Effect.fnUntraced(function* (line: {
+          readonly folder: string
+          readonly name: string
+          readonly slots: number
+          readonly live: ReadonlyArray<HostRun.Registration>
+        }): Effect.fn.Return<ReadonlyArray<RunClaim.Holding>> {
+          const { folder, name, slots, live } = line
+          const now = yield* Clock.currentTimeMillis
+          const own = O.match(
+            A.findFirst(live, (entry) => entry.name === name),
+            { onNone: () => A.length(live), onSome: (entry) => HostRun.ahead({ live, own: entry }) }
+          )
+          const names = A.map(live, (entry) => entry.name)
+          const seen = yield* Effect.forEach(
+            A.filter(live, (entry) => entry.name !== name),
+            Effect.fnUntraced(function* (entry): Effect.fn.Return<O.Option<RunClaim.Holding>> {
+              const place = HostRun.ahead({ live, own: entry })
+              const text = yield* Effect.option(fs.readFileString(path.join(folder, entry.name)))
+              const run = RunClaim.seen({
+                name: entry.name,
+                text,
+                live: names,
+                inSlots: place < slots,
+                fresh: now - entry.born < claimWrittenWithin
+              })
+              if (O.isNone(run)) return O.none()
+              const { started, peakKib } = run.value
+              const heldKib = started ? yield* heldBy(entry.name) : 0
+              return O.some({ earlier: place < own, started, peakKib, heldKib })
+            }),
+            { concurrency: 1 }
+          )
+          return A.getSomes(seen)
+        })
+
+        /**
+         * Why a run with a slot must still wait for memory; none where it is the only run, where the floor is turned off
+         * and where the host's memory cannot be read. The available memory is read before and after what the others
+         * hold, and the lower reading counts: memory a run takes or frees in between is then never counted as free twice.
+         */
+        const heldBack = Effect.fnUntraced(function* (line: {
+          readonly folder: string
+          readonly name: string
+          readonly slots: number
+          readonly live: ReadonlyArray<HostRun.Registration>
+          readonly peakKib: number
+        }): Effect.fn.Return<O.Option<string>> {
+          if (A.length(line.live) < 2) return O.none()
+          const floor = yield* setVariable(hostVariables.memoryFloor)
+          const off = floor.pipe(
+            O.flatMap(S.decodeOption(S.FiniteFromString)),
+            O.exists((gib) => gib === 0)
+          )
+          if (off) return O.none()
+          const before = yield* memory
+          if (O.isNone(before)) return O.none()
+          const others = yield* holdings(line)
+          const after = yield* memory
+          if (O.isNone(after)) return O.none()
+          const availableKib = Math.min(before.value.availableKib, after.value.availableKib)
+          return RunClaim.waitsFor({ peakKib: line.peakKib, availableKib, others })
+        })
+
+        /** Writes that this run has started, over the claim it registered with: in place, so its birth time stays. */
+        const claimStarted = Effect.fnUntraced(function* (own: {
+          readonly file: string
+          readonly peakKib: number
+        }): Effect.fn.Return<void> {
+          const { file, peakKib } = own
+          const text = yield* RunClaim.textOf({ peakKib, started: true })
+          yield* fs
+            .writeFileString(file, text, { flag: "r+" })
+            .pipe(Effect.ignore({ log: "Debug", message: "Could not write that this run has started" }))
+        })
+
+        /**
+         * Waits until this run is among the oldest `slots` runs and what it expects to hold fits beside the others, or for
+         * an hour at most. It writes that it has started before it does.
+         */
+        const waitForSlot = Effect.fnUntraced(function* (input: {
+          readonly folder: string
+          readonly file: string
+          readonly slots: number
+          readonly started: number
+          readonly peakKib: number
+        }): Effect.fn.Return<HostRun> {
+          const { folder, file, slots, started, peakKib } = input
+          const name = path.basename(file)
+          let notice: WaitNotice = { next: 0, forMemory: false }
+          let missed = 0
+          let runs = 1
+          while (true) {
+            const reading = yield* readQueue({ folder, name, missed })
+            const now = yield* Clock.currentTimeMillis
+            const elapsed = now - started
+            missed = reading.missed
+            runs = O.getOrElse(reading.runs, () => runs)
+            const held = O.exists(reading.ahead, (ahead) => ahead < slots)
+              ? yield* heldBack({ folder, name, slots, live: reading.live, peakKib })
+              : O.none<string>()
+            const end = waitEnd({ reading, slots, held, elapsed, forMemory: notice.forMemory })
+            if (O.isSome(end)) {
+              yield* claimStarted({ file, peakKib })
+              yield* sayEnd({ end: end.value, elapsed, notice })
+              return HostRun.make({ runs, file: O.some(file), admitted: end.value.admitted })
+            }
+            notice = yield* sayWaiting({ ahead: reading.ahead, slots, held, elapsed, notice })
+            yield* Effect.sleep(Duration.millis(Math.min(5000, slotWaitMillis - elapsed)))
+          }
+        })
+
+        /** The run this process counts as, once it may start: at once where the host has no slots. */
+        const admittedRun = Effect.fnUntraced(function* (input: {
+          readonly folder: string
+          readonly file: string
+          readonly started: number
+          readonly slots: O.Option<number>
+          readonly peakKib: number
+        }): Effect.fn.Return<HostRun> {
+          const { slots } = input
+          if (O.isSome(slots)) return yield* waitForSlot({ ...input, slots: slots.value })
+          const live = yield* liveRuns(input.folder)
+          return HostRun.make({ runs: runsIn(live), file: O.some(input.file) })
+        })
+
+        const joined: HostBudgetShape["joined"] = Effect.gen(function* () {
+          const parent = yield* parentRun
+          const where = yield* countedIn(parent)
+          if (O.isNone(where)) return uncountedRun
+          const started = yield* Clock.currentTimeMillis
+          const inherited = yield* inheritedRun({ parent, now: started })
+          if (O.isSome(inherited)) return inherited.value
+          const slots = yield* hostSlots()
+          const expected = yield* ExpectedPeak
+          const peakKib = O.getOrElse(expected, () => unmeasuredPeakKib)
+          const text = O.isSome(slots) ? yield* RunClaim.textOf({ peakKib, started: false }) : ""
+          const file = yield* ownRun({ folder: where.value, text })
+          if (O.isNone(file)) return uncountedRun
+          yield* refresh(file.value).pipe(Effect.delay(Duration.minutes(5)), Effect.forever, Effect.forkScoped)
+          return yield* admittedRun({ folder: where.value, file: file.value, started, slots, peakKib })
+        }).pipe(Effect.withSpan("HostBudget.joined"))
+
+        const others: HostBudgetShape["others"] = Effect.gen(function* () {
+          const parent = yield* parentRun
+          const where = yield* countedIn(parent)
+          if (O.isNone(where)) return 0
+          const own = `${Process.pid}-`
+          const listed = yield* liveRuns(where.value)
+          const live = O.getOrElse(listed, () => [])
+          return A.filter(
+            live,
+            ({ name }) => !Str.startsWith(own)(name) && !O.exists(parent, (named) => named.name === name)
+          ).length
+        }).pipe(Effect.withSpan("HostBudget.others"))
+
+        const memory: HostBudgetShape["memory"] = memoryAt(input.procRoot).pipe(
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.provideService(Path.Path, path)
+        )
+
         return HostBudget.of({ readings, joined, others, memory })
       })
-    ).pipe(Layer.provide(HostBudget.layer))
+    ).pipe(Layer.provide(ProcessTable.layerAt({ procRoot: input.procRoot, self: Process.pid })))
 
   /**
    * A host that says exactly `readings` and counts this run alone: for a test, so no width depends on the machine it

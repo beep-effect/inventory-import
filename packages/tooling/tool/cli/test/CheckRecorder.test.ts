@@ -57,14 +57,22 @@ import {
   TurboNote
 } from "../src/commands/Check/CheckRecord.schema.ts"
 import type { CheckRecorderShape } from "../src/commands/Check/CheckRecorder.service.ts"
-import { CheckRecorder, CurrentRecording, coverRecording } from "../src/commands/Check/CheckRecorder.service.ts"
+import {
+  CheckRecorder,
+  CurrentRecording,
+  coverRecording,
+  expectingPeakOf
+} from "../src/commands/Check/CheckRecorder.service.ts"
 import { checkRun } from "../src/commands/Check/CheckRunner.task.ts"
 import { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
+import { unmeasuredPeakKib } from "../src/commands/Check/HostBudget.schema.ts"
 import type { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import { ExpectedPeak } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { checkGreenSteps } from "../src/commands/Ci/PrePush.task.ts"
 import { runPrePushStep } from "../src/commands/Ci/PrePushPlan.task.ts"
+import { endedLine, heldMemory, startedLine } from "./support/checkRecord.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { withEnv } from "./support/pr.ts"
 import { procFiles, tableInMemory, writeProc } from "./support/proc.ts"
@@ -180,6 +188,40 @@ describe("the check recorder", () => {
           )
         }).pipe(withEnv({}))
       )
+  )
+
+  it.effect("tells a run what the runs of its kind held, and a fallback when none was measured", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const { recorder, folder, file } = yield* recorderIn({})
+        const unmeasured = yield* recorder.recorded(ExpectedPeak, typesRun)
+        expect(unmeasured).toEqual(O.some(unmeasuredPeakKib))
+        const lines = yield* Effect.forEach(
+          [
+            startedLine({ id: "earlier-1", minute: 0, subject: RunSubject.cases.Types.make({}) }),
+            endedLine({
+              id: "earlier-1",
+              minute: 1,
+              memory: heldMemory(15)
+            })
+          ],
+          (line) => CheckRecordText.encodeEffect(line),
+          { concurrency: 1 }
+        )
+        yield* fs.makeDirectory(folder, { recursive: true })
+        yield* fs.writeFileString(file, `${A.join(lines, "\n")}\n`)
+        const measured = yield* recorder.recorded(ExpectedPeak, typesRun)
+        expect(measured).toEqual(O.some(15 * 1024 * 1024))
+        // A run that joins the host before its recording starts is told the same.
+        const joining = yield* Effect.service(ExpectedPeak).pipe(
+          expectingPeakOf(RunSubject.cases.Types.make({})),
+          Effect.provideService(CheckRecorder, recorder)
+        )
+        expect(joining).toEqual(measured)
+      }).pipe(withEnv({}))
+    )
   )
 
   it.effect("records a failing run with its exit code and still fails with that code", () =>
