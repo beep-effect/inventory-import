@@ -1,7 +1,7 @@
 /**
  * The knowledge CLI an agent runs, `bun run beep knowledge`: `propose` sends a claim to the site's Propose route, and
  * `get-work-item` and `list-my-proposals` read through the site's knowledge routes, each with the bearer grant the
- * environment holds or, with `--sign-in`, one Benjamin approves for that run. `example-proposal` and `check-proposal`
+ * environment holds or, with `--sign-in`, one the reviewer approves for that run. `example-proposal` and `check-proposal`
  * help write a claim and send nothing. The one thing not to break: it writes nothing on the machine (no hook, memory file, start-up list
  * or queue), so a call that cannot reach the site fails "Not sent: no connection." and is not kept to send later.
  *
@@ -283,7 +283,7 @@ const siteAddress = Config.URL("KNOWLEDGE_SITE").pipe(
   Effect.filterOrFail(carriesGrantSafely, () => KnowledgeUnset.make({ setting: "KNOWLEDGE_SITE" }))
 )
 
-/** `--sign-in`: ask Benjamin for a grant for this run instead of reading one from the environment. */
+/** `--sign-in`: ask the reviewer for a grant for this run instead of reading one from the environment. */
 const signInFlag = Flag.Boolean("sign-in").pipe(
   Flag.withDescription(
     "Ask Benjamin for a one-hour grant for this run: prints a link and a code he approves in his own browser, and waits. Needs KNOWLEDGE_CLIENT; KNOWLEDGE_TOKEN is not read"
@@ -384,7 +384,7 @@ export const checkProposalCommand = Command.make(
  * **Details**
  *
  * A claim that `check-proposal` would refuse is not sent, and nobody is asked for a grant. After the receipt, the page
- * where Benjamin rules is named on standard error, so standard output stays the site's answer.
+ * where the reviewer rules is named on standard error, so standard output stays the site's answer.
  *
  * @category programs
  */

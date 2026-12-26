@@ -167,7 +167,7 @@ const approvalLines = (asked: {
   )
 
 /**
- * Asks the site for a grant with one scope and waits until Benjamin approves it in his own browser.
+ * Asks the site for a grant with one scope and waits until the reviewer approves it in their own browser.
  *
  * **Details**
  *

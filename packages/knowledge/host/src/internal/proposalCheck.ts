@@ -39,7 +39,7 @@ const when: {
  * **Gotchas**
  *
  * An empty list does not say the claim is true. The site still opens the evidence, runs the probes and compares the
- * head, and Benjamin rules.
+ * head, and the reviewer rules.
  *
  * @category getters
  */
@@ -89,7 +89,7 @@ export const problemsOf = ({
 const planCommit = "1551fbd251d8e3e3d77a1d3025eb08fc6fe23f86"
 
 /**
- * The first claim Benjamin accepted, as an agent would send it.
+ * The first claim the reviewer accepted, as an agent would send it.
  *
  * **Details**
  *
