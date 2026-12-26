@@ -42,7 +42,7 @@ import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { namesPrivateModel } from "./PrivateModels.rules.ts"
 import type { Looked } from "./PrivateModels.task.ts"
 import { lookAt, nextModelIsPrivate } from "./PrivateModels.task.ts"
-import type { StarterCounts } from "./ThreadLinks.rules.ts"
+import type { StarterCounts, WordsMatch } from "./ThreadLinks.rules.ts"
 import { linkThreads } from "./ThreadLinks.rules.ts"
 import { Shown, beginningOf, makeShownIn, signsOf } from "./ThreadSigns.rules.ts"
 import { ThreadPart } from "./Threads.rules.ts"
@@ -464,6 +464,8 @@ export interface ReadParts {
   readonly unreadRepositories: number
   /** What was found of the starters that no line names. */
   readonly starters: StarterCounts
+  /** The sessions that follow a starter by their first message alone. */
+  readonly matches: ReadonlyArray<WordsMatch>
 }
 
 /**
@@ -654,7 +656,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     ])
 
   const goneOnIn = HashSet.fromIterable(A.flatMap(sessions, ({ goesOnIn }) => goesOnIn))
-  const { parts, starters } = linkThreads(
+  const { parts, starters, matches } = linkThreads(
     A.map(sessions, (one) => {
       const { session, own, beginning, all, sameThreadAs, hasSource } = one
       const infos = A.filterMap(
@@ -693,6 +695,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   return {
     parts,
     starters,
+    matches,
     places: A.map(listings, ({ folder, listed }) => ({
       folder,
       sessions: Result.map(listed, (some) => HashSet.size(HashSet.fromIterable(A.map(some, ({ session }) => session))))

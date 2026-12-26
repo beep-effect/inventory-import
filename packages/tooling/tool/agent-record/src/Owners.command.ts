@@ -31,6 +31,8 @@ import type { PlaceRead } from "./ClaudeThreads.task.ts"
 import { readClaudeParts } from "./ClaudeThreads.task.ts"
 import { examples } from "./Door.data.ts"
 import { readPrivateModels } from "./PrivateModels.task.ts"
+import type { LeavingCounts } from "./SameWords.rules.ts"
+import { sameWordsCounts } from "./SameWords.rules.ts"
 import { claudePlaces, unreadPlaces } from "./ThreadPlaces.task.ts"
 import type { StoreCount } from "./Threads.rules.ts"
 import { ThreadPart, placeThreads, storeCounts } from "./Threads.rules.ts"
@@ -105,6 +107,9 @@ const placeRead = ({ folder, sessions }: PlaceRead): string =>
     onSuccess: (count) => `Read: ${folder}: ${count} sessions`
   })
 
+const leavingWords = ({ mine, clients, ...others }: LeavingCounts): string =>
+  `${mine} of your threads, ${clients} of clients' and ${others.private} private ones`
+
 /**
  * What the search for more places says, a line for each that holds threads and was not read.
  *
@@ -156,19 +161,22 @@ export const ownersCommand = Command.make(
     const models = yield* readPrivateModels(file)
     const isChosen = A.isReadonlyArrayNonEmpty(args.projects)
     const projects = isChosen ? args.projects : yield* claudePlaces({ home, listed: list.otherProjects })
-    const { parts, places, transcripts, starters, withheld, sourceGone, waiting, ...unread } = yield* readClaudeParts({
-      projects,
-      list,
-      models,
-      home
-    })
+    const { parts, places, transcripts, starters, matches, withheld, sourceGone, waiting, ...unread } =
+      yield* readClaudeParts({
+        projects,
+        list,
+        models,
+        home
+      })
     const others = isChosen
       ? O.none()
       : yield* unreadPlaces({ home, projects, sessions: transcripts }).pipe(Effect.asSome)
-    const threads = others.pipe(
-      O.match({ onNone: () => parts, onSome: ({ sessions }) => A.map(parts, ThreadPart.unreadIn(sessions)) }),
-      placeThreads
-    )
+    const judged = O.match(others, {
+      onNone: () => parts,
+      onSome: ({ sessions }) => A.map(parts, ThreadPart.unreadIn(sessions))
+    })
+    const threads = placeThreads(judged)
+    const words = sameWordsCounts({ parts: judged, matches })
     const now = yield* DateTime.now
     yield* Console.log(`${parts.length} sessions are ${threads.length} threads. Nothing was written or sent.`)
     yield* sayAll(countLines(storeCounts({ threads, now })))
@@ -180,6 +188,9 @@ export const ownersCommand = Command.make(
     )
     yield* Console.log(
       `Starters looked for by a thread's first message: ${starters.found} sessions follow theirs. For ${starters.unknown} it was not found, and for ${starters.uncertain} it is uncertain, because the same words may belong to another thread or to a person. Those are to sort unless a client's sign settles them.`
+    )
+    yield* Console.log(
+      `The same words before: of the ${words.matched} sessions that follow theirs, ${words.repeated} open with words that another thread gave a tool earlier too, and for ${words.elsewhere} that thread is kept in another store. To sort if those ${words.elsewhere} were doubted: ${leavingWords(words.ifElsewhereDoubted)}. To sort if all ${words.matched} were doubted: ${leavingWords(words.ifAllDoubted)}.`
     )
     yield* Console.log(
       "Active: a line was added in the last twelve hours. As starter: the thread that started it changed where it is kept, or why."

@@ -144,6 +144,8 @@ transcripts name the other session. Two kinds do not:
   that time, unless T3 Code names the sender of this one and would have marked the other had an agent sent it. Where it
   left this one without a mark, a person may have sent the same one, so the words must also be 40 characters or more. The
   report says how many follow their starter, for how many none was found and for how many it is uncertain.
+  It also says for how many of those that follow one another thread gave a tool the same words earlier, at any time, how
+  often that thread is kept in another store, and how many threads would be to sort if those matches were doubted.
 
 T3 Code's own name for the sender finds no starter. After a person clears a thread of T3 Code, the name stands for a new
 session that no line joins to the one before it, and the two can be different owners' work. So a name only casts doubt:
