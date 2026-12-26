@@ -1212,6 +1212,18 @@ export const importsEndpoints = Effect.gen(function* () {
     return O.contains(inForce, press.commandId)
   })
 
+  // Whether the model may hold a press its rows do not show. A take-back's id is in the rows alone. But once the model
+  // took one, it names no confirm in force, so the press can be the one whose rows are behind. A model that cannot be
+  // read tells nothing either.
+  const mayBeHeld = (press: Press): Effect.Effect<boolean> =>
+    FailedKind.is.TakeBack(press.kind)
+      ? commands.confirmInForce({ importId: press.id }).pipe(
+          Effect.map(O.isNone),
+          Effect.catchTag("StorageUnavailable", () => Effect.succeed(true)),
+          Effect.catchDefect(() => Effect.succeed(true))
+        )
+      : Effect.succeed(false)
+
   // Runs a press of Confirm or Take back up to the model's answer, and answers whether the model took it. The person
   // decided when they pressed, so a press the model took is never said as failed, whatever failed around it: one whose
   // answer was lost is looked for by its id. Not found, nobody can tell, since the rows may be behind the model: the
@@ -1244,8 +1256,13 @@ export const importsEndpoints = Effect.gen(function* () {
       if (!O.contains(held, true)) {
         if (left) return yield* unread
         // Sent again after a lost answer, a press can fail before it is sent and still stand from the first time. So
-        // the failure line is written only where the rows were read and do not hold the press.
-        if (O.isSome(held)) yield* sayFailed(press)
+        // the failure line is written only where the rows were read and do not hold the press, and the model does not
+        // stand as if it had taken it.
+        if (O.isSome(held)) {
+          const maybe = yield* mayBeHeld(press)
+          if (maybe) return yield* unread
+          yield* sayFailed(press)
+        }
         return yield* Effect.failCause(cause)
       }
       yield* Effect.logWarning("A press that was taken lost its answer: it is answered from what is stored").pipe(

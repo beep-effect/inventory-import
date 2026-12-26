@@ -1216,6 +1216,28 @@ describe("an import whose confirm the model is still writing", () => {
         expect([read.change, read.status, O.isNone(read.result)]).toEqual([staged.change + 1, "Imported", true])
       })
     )
+
+    it.effect(
+      "is asked about with the change the draft itself is at",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | Effect.Error<ReturnType<typeof stage>>
+        | Effect.Error<ReturnType<Effect.Success<typeof importsEndpoints>["get"]>>,
+        Effect.Services<typeof importsEndpoints> | CatalogMemoryRef
+      > {
+        const memory = yield* CatalogMemoryRef
+        const staged = yield* stage(tableOf({ fileName: "asked-about.csv", lines: fiveLines })).pipe(as(marcus))
+        yield* decidedInModel({ memory, id: staged.id, row: "row-2", decision: RowDecision.fromFlags({ out: true }) })
+        const asked = yield* Ref.make<ReadonlyArray<number>>([])
+        const heldConfirm: ImportCommandsShape["heldConfirm"] = ({ change }) =>
+          asked.pipe(Ref.update(A.append(change)), Effect.as(ConfirmHeld.cases.NotHeld.make({})))
+        const imports = yield* endpointsWith({ heldConfirm })
+        const read = yield* imports.get({ params: { id: staged.id }, query: { row: [] } }).pipe(as(marcus))
+        expect(read.change).toBe(staged.change + 1)
+        const changes = yield* Ref.get(asked)
+        expect(A.dedupe(changes)).toEqual([read.change])
+      })
+    )
   })
 })
 
@@ -1594,6 +1616,28 @@ describe("a take-back that failed on our side", () => {
         )
         const answered = yield* once.takeBack(press).pipe(as(marcus), Effect.orDie)
         expect([answered.status, answered.alreadyTakenBack]).toEqual(["TakenBack", false])
+        const failed = yield* said("failed")
+        expect(failed).toEqual([])
+      })
+    )
+
+    it.effect.each([
+      { what: "the model holds it and its rows are behind", answer: Effect.succeedNone },
+      { what: "the model cannot be read", answer: Effect.fail(unread) }
+    ])(
+      "leaves no failure line when only the read of its second sending failed, and $what",
+      Effect.fnUntraced(function* ({ answer }): Effect.fn.Return<void, ImportView, PressNeeds> {
+        const view = yield* inForce
+        const store = yield* ImportStore
+        const find: ImportStoreShape["find"] = dual(2, (..._asked: Parameters<ImportStoreShape["find"]>) =>
+          Effect.fail(unread)
+        )
+        const imports = yield* endpointsWith({ confirmInForce: () => answer }).pipe(
+          Effect.provideService(ImportStore, ImportStore.of(Struct.assign(store, { find })))
+        )
+        const payload = TakeBackRequest.make(Struct.assign(takeBackPress(), { seen: view.change }))
+        const refused = yield* imports.takeBack({ params: { id: view.id }, payload }).pipe(as(marcus), Effect.flip)
+        expect(refused).toEqual(unread)
         const failed = yield* said("failed")
         expect(failed).toEqual([])
       })
