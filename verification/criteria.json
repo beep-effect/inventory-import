@@ -10,10 +10,10 @@
   {
     "slug": "take-back-agreement",
     "id": "take-back-split",
-    "acceptance": "A slow test cuts the take-back's request off between the model's write and D1's and reads both stores; it is seen failing on the code before this goal and passing after.",
+    "acceptance": "A test stops a take-back after its first items and holds it for twenty minutes. The model then takes the rest back, and no item is counted twice.",
     "folder": "packages/catalog/domain",
-    "test": "apps/inventory/test/server/TakeBackStanding.slow.test.ts",
-    "title": "an item edited after the press and before the walk reached it is kept, named and logged",
+    "test": "packages/catalog/domain/test/TakeBackItems.test.ts",
+    "title": "a take-back stopped for twenty minutes after its first piece takes the rest back, and nothing is counted twice",
     "manual": {
       "observer": "Codex, 2026-12-15",
       "scope": "Read the original edited-item failure at c20799c501f1a32a18c49ea8695c5e60daeab419. D1 still held 155 items after recovery. The test expected one.",
