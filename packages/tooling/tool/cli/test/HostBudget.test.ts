@@ -20,6 +20,7 @@ import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -36,6 +37,8 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { vi } from "vitest"
 import { parse } from "yaml"
+
+import { withJsonText } from "@beep/schema/Wire"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
@@ -1510,6 +1513,11 @@ describe("what a run waits for before it takes memory", () => {
 const foreignText = (run: { readonly holder: string; readonly light?: boolean }): string =>
   `{"schema":"beep-host-run/v1","light":${run.light ?? false},"namespace":"n","start":"17","slot":{"holder":"${run.holder}","born":5},"since":9}`
 
+/** The two keys every tool on the host requires of a run file, whatever else it holds. */
+class RequiredKeys extends S.Opaque<RequiredKeys, { readonly brand: unique symbol }>()(
+  S.Struct({ schema: S.String, light: S.Boolean }).pipe(withJsonText)
+) {}
+
 describe("the claim a run's file carries", () => {
   it.effect(
     "is as long for a waiting run as for a started one, and reads back",
@@ -1527,10 +1535,10 @@ describe("the claim a run's file carries", () => {
 
   it.effect(
     "carries the two keys every tool on the host requires of a run file",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const text = yield* RunClaim.textOf({ peakKib: kib(26), started: true })
-      const shared = S.fromJsonString(S.Struct({ schema: S.String, light: S.Boolean }))
-      expect(S.decodeOption(shared)(text)).toEqual(O.some({ schema: "beep-host-run/v1", light: false }))
+      const read = yield* RequiredKeys.FromJson.decodeEffect(text)
+      expect(read).toEqual({ schema: "beep-host-run/v1", light: false })
     })
   )
 })
@@ -1636,7 +1644,7 @@ const joining = Effect.fnUntraced(function* (input: {
       (name) => fs.readFileString(repo.join(folder, name)),
       { concurrency: 1 }
     )
-    return A.getSomes(A.map(texts, (text) => RunClaim.FromJson.decodeOption(text)))
+    return A.filterMap(texts, Filter.fromPredicateOption(RunClaim.FromJson.decodeOption))
   })
   const run = yield* Effect.scoped(
     Effect.gen(function* () {
@@ -1827,8 +1835,13 @@ describe("two runs whose expected peaks do not fit together", () => {
             readDirectory: (folder, options) =>
               Effect.suspend(() => {
                 if (!missing) return fs.readDirectory(folder, options)
-                ends += 2
-                return fs.readDirectory(repo.join(repo.root, "missing"), options)
+                return fs.readDirectory(repo.join(repo.root, "missing"), options).pipe(
+                  Effect.ensuring(
+                    Effect.sync(() => {
+                      ends += 2
+                    })
+                  )
+                )
               })
           })
           const nextReading = Effect.gen(function* () {

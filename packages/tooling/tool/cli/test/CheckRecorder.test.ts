@@ -72,7 +72,7 @@ import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { checkGreenSteps } from "../src/commands/Ci/PrePush.task.ts"
 import { runPrePushStep } from "../src/commands/Ci/PrePushPlan.task.ts"
-import { endedLine, startedLine } from "./support/checkRecord.ts"
+import { endedLine, heldMemory, startedLine } from "./support/checkRecord.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { withEnv } from "./support/pr.ts"
 import { procFiles, tableInMemory, writeProc } from "./support/proc.ts"
@@ -204,17 +204,7 @@ describe("the check recorder", () => {
             endedLine({
               id: "earlier-1",
               minute: 1,
-              memory: MemoryUsage.cases.Measured.make({
-                peakAnon: ByteSize.gibibytes(5),
-                peakResident: ByteSize.gibibytes(6),
-                largestProcess: ByteSize.gibibytes(4),
-                processesMost: 3,
-                threadsMost: 9,
-                samples: 4,
-                every: Duration.seconds(2),
-                leftRunning: 0,
-                heaviest: []
-              })
+              memory: heldMemory(15)
             })
           ],
           (line) => CheckRecordText.encodeEffect(line),
@@ -223,7 +213,7 @@ describe("the check recorder", () => {
         yield* fs.makeDirectory(folder, { recursive: true })
         yield* fs.writeFileString(file, `${A.join(lines, "\n")}\n`)
         const measured = yield* recorder.recorded(ExpectedPeak, typesRun)
-        expect(measured).toEqual(O.some(5 * 1024 * 1024))
+        expect(measured).toEqual(O.some(15 * 1024 * 1024))
         // A run that joins the host before its recording starts is told the same.
         const joining = yield* Effect.service(ExpectedPeak).pipe(
           expectingPeakOf(RunSubject.cases.Types.make({})),

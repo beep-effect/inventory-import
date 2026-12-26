@@ -19,7 +19,8 @@
  *
  * The records also tell a run what it may come to hold. Before the run starts, the recorder reads the peaks of the
  * last runs of its kind and hands the largest on as `ExpectedPeak`, so a host with slots reserves that memory for it.
- * A kind with no measured run gets the fallback, `unmeasuredPeakKib`.
+ * A kind with no measured run gets the fallback, `unmeasuredPeakKib`, and one whose runs are not known to have done
+ * any work gets at least that.
  *
  * @packageDocumentation
  */

@@ -34,7 +34,7 @@ import { Repo } from "../src/Repo.service.ts"
 import { checkRunCommand } from "../src/commands/Check/Check.command.ts"
 import type { LocalStage } from "../src/commands/Check/CheckChanged.schema.ts"
 import { ChangeRead, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
-import { TurboCounts } from "../src/commands/Check/CheckRecord.schema.ts"
+import { RunSubject, TurboCounts } from "../src/commands/Check/CheckRecord.schema.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import { CheckFinding, FixLine } from "../src/commands/Check/CheckSummary.schema.ts"
@@ -51,8 +51,7 @@ import {
   PushHost,
   Width,
   ceilingsEnv,
-  runWidths,
-  unmeasuredPeakKib
+  runWidths
 } from "../src/commands/Check/HostBudget.schema.ts"
 import { ExpectedPeak, HostBudget } from "../src/commands/Check/HostBudget.service.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
@@ -69,6 +68,7 @@ import {
   prepareStepCache,
   runPrePushStep
 } from "../src/commands/Ci/PrePushPlan.task.ts"
+import { endedLine, heldMemory, startedLine } from "./support/checkRecord.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { planLine } from "./support/plan.ts"
 import { withEnv } from "./support/pr.ts"
@@ -1046,7 +1046,7 @@ describe("a push among the host's check runs", () => {
   )
 
   it.effect(
-    "joins the host with an expected peak, though its recording starts later",
+    "joins the host with the peak earlier pushes held, though its recording starts later",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
       const told = yield* inTree(
         {},
@@ -1059,16 +1059,29 @@ describe("a push among the host's check runs", () => {
             Effect.flatMap((expected) => Ref.set(peak, expected)),
             Effect.andThen(host.joined)
           )
+          const none = yield* Layer.build(CheckRecorder.layerNone)
+          const push = RunSubject.cases.Push.make({ via: "Hook", destination: "main", head: "a", base: "b" })
+          const lines = [
+            startedLine({ id: "push-1", minute: 0, subject: push }),
+            endedLine({ id: "push-1", minute: 1, memory: heldMemory(20) }),
+            startedLine({ id: "changed-1", minute: 2, subject: RunSubject.cases.Changed.make({ base: O.none() }) }),
+            endedLine({ id: "changed-1", minute: 3, memory: heldMemory(30) })
+          ]
+          const recorder = CheckRecorder.of({
+            ...Context.get(none, CheckRecorder),
+            lines: Effect.succeed({ lines, unread: 0, file: "", archives: 0 })
+          })
           yield* Effect.void.pipe(
             asPush,
             Effect.scoped,
+            Effect.provideService(CheckRecorder, recorder),
             Effect.provideService(HostBudget, { ...host, joined }),
             withEnv({ HOME: repo.root })
           )
           return yield* Ref.get(peak)
         })
       )
-      expect(told).toEqual(O.some(unmeasuredPeakKib))
+      expect(told).toEqual(O.some(20 * 1024 * 1024))
     })
   )
 

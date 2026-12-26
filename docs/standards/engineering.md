@@ -265,18 +265,21 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
   beep-effect: the oldest runs hold them and a later one waits, saying so, for at most an hour. A run that waited the
   hour out, and every run on a host whose budget names no such counts, shares the widths instead. CI never waits.
   A slot also reserves memory. Each run file states the most memory its run expects to hold, taken from the check
-  records: the largest peak of the last twenty runs of the same kind in which turbo ran at least one task, so a run
-  that only replayed the cache or stopped before any task does not count (a kind that never runs turbo counts every
-  run). It is 12 GiB where no such run was measured, or where the run is not recorded. A run starts
-  beside others only when the memory available, less what the started runs have yet to take, covers its own expected
-  peak and leaves 8 GiB spare. The memory available is read before and after what those runs hold, and the lower
-  reading counts. The record is the one beep-effect's runs write (`beep-host-run/v1`) with two keys added. A run of
-  beep-effect that holds a slot counts as 12 GiB, one that is part of another live run counts once with that run, and
-  a light one reserves nothing. Runs start in the order they arrived, so a small run never overtakes a large one that is
-  waiting. With no other run started a run goes ahead whatever its peak, so one larger than the host still starts. The
-  wait counts toward the same hour, after which the run says so and goes ahead beside the others. The 24 GiB memory
-  floor may still hold it then, and that wait has no limit. A run whose process has died gives its reservation back at
-  the next reading.
+  records: the largest peak of any run of the same kind since the twentieth-newest one in which turbo's counts say it
+  ran at least one task (of all of them where fewer are known). A run that only replayed the cache or stopped before
+  any task therefore never pushes a heavy one out, and one stopped while turbo worked, which leaves no counts, still
+  counts with what it held. A command that is not turbo counts every run as one that worked. Where no run is known to
+  have worked the peak is at least 12 GiB, and it is 12 GiB where none was measured or the run is not recorded. A run
+  starts beside others only when the memory available, less what the started runs have yet to take, covers its own
+  expected peak and leaves 8 GiB spare. The memory available is read before and after what those runs hold, and the
+  lower reading counts. The record is the one beep-effect's runs write (`beep-host-run/v1`) with two keys added. A run
+  of beep-effect that holds a slot counts as 12 GiB, one that is part of another live run counts once with that run,
+  and a light one reserves nothing. Runs start in the order they arrived, so a small run never overtakes a large one
+  that is waiting. That holds among this repository's runs only: beep-effect's look at the slots alone, so one of them
+  can start past a run here that waits for memory. With no other run started a run goes ahead whatever its peak, so
+  one larger than the host still starts. The wait counts toward the same hour, after which the run says so and goes
+  ahead beside the others. The 24 GiB memory floor may still hold it then, and that wait has no limit. A run whose
+  process has died gives its reservation back at the next reading.
   Each run is a file under `~/.cache/beep/host-runs/` (`<pid>-<random>`, there while the run waits or goes, touched every
   five minutes; one whose process is gone, or untouched for two hours, is removed by the next reader), and a run
   without a slot that starts beside others takes its part
