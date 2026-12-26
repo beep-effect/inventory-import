@@ -54,6 +54,20 @@ export const startedLine = (run: {
     load: O.none()
   })
 
+/** The memory of a run that held `gib` GiB of its own at its most. */
+export const heldMemory = (gib: number) =>
+  MemoryUsage.cases.Measured.make({
+    peakAnon: ByteSize.gibibytes(gib),
+    peakResident: ByteSize.gibibytes(gib + 1),
+    largestProcess: ByteSize.gibibytes(1),
+    processesMost: 1,
+    threadsMost: 1,
+    samples: 5,
+    every: Duration.seconds(2),
+    leftRunning: 0,
+    heaviest: []
+  })
+
 /** A turbo run's note: four tasks at once from the caller, four vitest workers from the environment. */
 export const note = TurboNote.make({
   words: ["check"],

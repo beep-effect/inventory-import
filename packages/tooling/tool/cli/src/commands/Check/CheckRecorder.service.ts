@@ -17,6 +17,11 @@
  * before the next `Ended` line, and only the newest `archivesKept` archives stay; a move that fails (another run
  * moved it first) never keeps the `Ended` line out.
  *
+ * The records also tell a run what it may come to hold. Before the run starts, the recorder reads the peaks of the
+ * last runs of its kind and hands the largest on as `ExpectedPeak`, so a host with slots reserves that memory for it.
+ * A kind with no measured run gets the fallback, `unmeasuredPeakKib`, and one whose runs are not known to have done
+ * any work gets at least that.
+ *
  * @packageDocumentation
  */
 
@@ -50,7 +55,7 @@ import { Repo } from "../../Repo.service.ts"
 import { onCi } from "../../internal/ci.ts"
 import { $I } from "../../internal/identity.ts"
 import { branchPaths } from "./CheckChange.task.ts"
-import type { CoveredPaths, RunStart, TurboNote } from "./CheckRecord.schema.ts"
+import type { CoveredPaths, RunStart, RunSubject, TurboNote } from "./CheckRecord.schema.ts"
 import {
   CheckRecordLine,
   CheckRecordText,
@@ -59,6 +64,7 @@ import {
   RunOutcome,
   archivesKept,
   coveredPathsOf,
+  expectedPeakKib,
   labelVariable,
   ofAChange,
   recordLimit,
@@ -67,7 +73,8 @@ import {
   runSentence
 } from "./CheckRecord.schema.ts"
 import { CheckRunFailed } from "./CheckSummary.schema.ts"
-import { HostBudget, setVariable } from "./HostBudget.service.ts"
+import { unmeasuredPeakKib } from "./HostBudget.schema.ts"
+import { ExpectedPeak, HostBudget, setVariable } from "./HostBudget.service.ts"
 import type { MeterWindow } from "./ProcessMeter.service.ts"
 import { ProcessMeter } from "./ProcessMeter.service.ts"
 import { ProcessTable } from "./ProcessTable.service.ts"
@@ -188,6 +195,12 @@ const environment: Effect.Effect<RecorderEnvironment> = Effect.all(
  * that measures it, nor when turned off.
  */
 const recordsRun = (env: RecorderEnvironment): boolean => O.isNone(env.recordedBy) && !O.contains(env.record, "0")
+
+/** The peak the records name for a run of `subject`, in KiB, or the fallback where none was measured. */
+const peakOrFallback = (input: {
+  readonly lines: ReadonlyArray<CheckRecordLine>
+  readonly subject: RunSubject
+}): O.Option<number> => O.orElseSome(expectedPeakKib(input), () => unmeasuredPeakKib)
 
 /** A sentence for whatever a recorder step failed with. */
 const causeText = (cause: Cause.Cause<unknown>): string =>
@@ -406,7 +419,14 @@ const recorderAt = Effect.fnUntraced(function* (input: {
       note: (note) => Ref.update(notes, A.append(note)),
       cover: (paths) => Ref.set(covered, O.some(paths))
     }
-    const exit = yield* Effect.exit(restore(Effect.provideService(self, CurrentRecording, O.some(recording))))
+    // What this run may come to hold, from the runs before it: the budget admits it beside others by it.
+    const before = yield* lines
+    const peakKib = peakOrFallback({ lines: before.lines, subject: started.subject })
+    const counted = self.pipe(
+      Effect.provideService(CurrentRecording, O.some(recording)),
+      Effect.provideService(ExpectedPeak, peakKib)
+    )
+    const exit = yield* Effect.exit(restore(counted))
     yield* endRun({ folder: folder.value, started, window, notes, covered, exit }).pipe(
       Effect.catchCause(notRecorded(`The end of run ${started.id}`)),
       Effect.ensuring(Scope.close(scope, Exit.void))
@@ -594,6 +614,62 @@ export const recordedWhenGiven: {
   CheckRecorder.pipe(
     Effect.serviceOption,
     Effect.flatMap(O.match({ onNone: () => self, onSome: (recorder) => recorder.recorded(self, start) }))
+  )
+)
+
+/**
+ * Runs `self` with the memory a run of `subject` is expected to hold as its `ExpectedPeak`: for a run that joins the
+ * host before its recording starts (a push). With no recorder given, or no measured run, it is the fallback.
+ *
+ * @category combinators
+ */
+export const expectingPeakOf: {
+  /**
+   * Data-last: the subject first, for a pipe.
+   *
+   * **Example** (Expecting the fallback when no recorder is given)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { RunSubject } from "./CheckRecord.schema.ts"
+   * import { expectingPeakOf } from "./CheckRecorder.service.ts"
+   * import { ExpectedPeak } from "./HostBudget.service.ts"
+   *
+   * const expected = Effect.service(ExpectedPeak).pipe(expectingPeakOf(RunSubject.cases.Types.make({})), Effect.runSync)
+   * expected.pipe(O.isSome)
+   * // => true
+   * ```
+   */
+  (subject: RunSubject): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+  /**
+   * Data-first: the program and its subject.
+   *
+   * **Example** (Expecting the fallback in KiB)
+   *
+   * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as O from "effect/Option"
+   * import { RunSubject } from "./CheckRecord.schema.ts"
+   * import { expectingPeakOf } from "./CheckRecorder.service.ts"
+   * import { ExpectedPeak } from "./HostBudget.service.ts"
+   *
+   * const expected = expectingPeakOf(Effect.service(ExpectedPeak), RunSubject.cases.Types.make({}))
+   * expected.pipe(Effect.runSync, O.getOrNull)
+   * // => 12582912
+   * ```
+   */
+  <A, E, R>(self: Effect.Effect<A, E, R>, subject: RunSubject): Effect.Effect<A, E, R>
+} = dual(2, <A, E, R>(self: Effect.Effect<A, E, R>, subject: RunSubject): Effect.Effect<A, E, R> =>
+  CheckRecorder.pipe(
+    Effect.serviceOption,
+    Effect.flatMap(
+      O.match({
+        onNone: () => Effect.succeed(A.empty<CheckRecordLine>()),
+        onSome: (recorder) => Effect.map(recorder.lines, (read) => read.lines)
+      })
+    ),
+    Effect.flatMap((lines) => Effect.provideService(self, ExpectedPeak, peakOrFallback({ lines, subject })))
   )
 )
 
