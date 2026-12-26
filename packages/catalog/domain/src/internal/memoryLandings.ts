@@ -181,7 +181,8 @@ const withCreated = (input: Landing & { readonly written: ReadonlyArray<WrittenR
     return A.append(items, withEditKept(entry, input.state.model))
   })
 
-// One row that replaces a stored item: a copy of the item as it was, one per item, then its new values.
+// One row that replaces a stored item: a copy of the item as it was, one per item, then its new values. It never asks
+// whether the item changed after the confirm was sent: the model leaves such a row out, and only its own tests see that.
 const replacedBy = (input: Landing & { readonly held: Held; readonly row: WrittenRow }): Held => {
   const { held, row } = input
   const isItem = itemOfRow(input)
@@ -408,7 +409,8 @@ const goes =
  *
  * **Details**
  *
- * An import with no confirm in force is left as it is, so a take-back sent again lands nothing.
+ * A take-back that landed already leaves the state as it is, also when the import was confirmed again since. So does one
+ * on an import with no confirm in force.
  *
  * @category combinators
  */
@@ -418,7 +420,11 @@ export const takeBackStep = (input: Landing): CatalogState => {
   const standing = (confirm: MemConfirm): boolean =>
     confirm.organizationId === organizationId && confirm.importId === importId && inForce(confirm)
   const marked = A.map(A.filter(state.confirms, standing), (confirm) => confirm.id)
-  const landed = A.isReadonlyArrayEmpty(marked)
+  const sentAgain = A.some(
+    state.confirms,
+    (confirm) => confirm.organizationId === organizationId && O.exists(confirm.takeBack, (taken) => taken.id === press)
+  )
+  const landed = sentAgain || A.isReadonlyArrayEmpty(marked)
   return O.match(draftToLand(Struct.assign(input, { landed })), {
     onNone: () => state,
     onSome: (draft) => {

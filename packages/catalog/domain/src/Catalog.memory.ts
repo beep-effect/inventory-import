@@ -6,7 +6,13 @@
  *
  * **Details**
  *
- * One thing a twin does not imitate, and a test of it belongs on D1: the size limits of a stored value.
+ * What the twins do not imitate, so a test of it belongs on D1 or on the model:
+ *
+ * - The size limits of a stored value.
+ * - An item changed between the confirm and its write. The model leaves the row out with `ChangedAfterConfirm`, and the
+ *   twins replace the item and call the row updated.
+ * - The reason of a row a take-back kept. The model gives `KeptChangedSince`, and the twins leave the row's reason as the
+ *   confirm wrote it.
  *
  * @packageDocumentation
  */
@@ -244,7 +250,7 @@ export const confirmLanded = Effect.fn("confirmLanded")(function* (input: {
  * **Details**
  *
  * An unchanged item it created goes, one it replaced gets its values back, and one changed since is kept and counted.
- * An import with no confirm in force is left as it is.
+ * An import with no confirm in force is left as it is, and so is one whose take-back of this press landed already.
  *
  * @see {@link confirmLanded} for the confirm it undoes
  * @category programs

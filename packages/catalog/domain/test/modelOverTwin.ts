@@ -48,6 +48,7 @@ import { skipKeyOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
 import { outcomesPageOf } from "@inventory/catalog-domain/Draft/ImportResult.rules"
 import type { ImportResultStoreShape } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
 import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
+import { storedHistoryOf } from "@inventory/catalog-domain/Draft/StoredHistory.rules"
 import { BatchCounts, TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import { StoredEvent } from "@inventory/catalog-domain/Draft/values/StoredEvent.value"
 import type { StoredResult } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
@@ -169,7 +170,9 @@ const commandsOverTwin = Effect.gen(function* () {
       })
       const plan = confirmPlan({ draft: importId, review: current, authors: saved.authors })
       // Asked again right before the landing: another press may have confirmed the import while this one read it.
-      const { drafts } = yield* Ref.get(memory)
+      // Where that other press is this one, sent twice at once, it is taken.
+      const { confirms: landed, drafts } = yield* Ref.get(memory)
+      if (A.some(landed, (one) => one.id === commandId)) return taken
       const open = A.some(drafts, (one) => one.draft.id === importId && DraftStatus.is.Open(one.draft.status))
       if (!open) return yield* NotOpen.make({})
       yield* confirmLanded({ memory, actor, importId, press: ConfirmId.make(commandId), plan })
@@ -350,36 +353,34 @@ const fixedBy = ({ state, asked, confirm }: AskedOf & { readonly confirm: MemCon
   return FixedCounts.make({ rows: rows.length, cells: cells.length })
 }
 
-// Each confirm of the import, and each take-back once with the sums over every confirm it reversed, oldest first.
+// Each confirm of the import, and the take-back that reversed it with the sums over every confirm that one reversed.
 const historyOf = ({ state, asked }: AskedOf): ReadonlyArray<StoredEvent> => {
   const confirms = confirmsOf({ state, asked })
-  const takenBackBy = (id: string) => A.filter(confirms, (one) => O.exists(one.takeBack, (taken) => taken.id === id))
-  const events = A.flatMap(confirms, (one): ReadonlyArray<StoredEvent> => {
-    const confirmed = StoredEvent.cases.Confirmed.make({
-      confirm: one.id,
-      by: one.byName,
-      at: one.at,
-      counts: O.some(BatchCounts.make(Struct.pick(one, ["created", "updated", "already", "notImported"]))),
-      writtenAt: O.none()
-    })
-    const takenBack = one.takeBack.pipe(
-      O.filter((taken) => O.exists(A.head(takenBackBy(taken.id)), (first) => first.id === one.id)),
-      O.map((taken) =>
+  const sumsOf = (id: string): TakeBackCounts =>
+    TakeBackCounts.make(
+      takeBackCounts(A.filter(A.getSomes(A.map(confirms, (one) => one.takeBack)), (taken) => taken.id === id))
+    )
+  return storedHistoryOf(
+    A.map(confirms, (one) => ({
+      confirmed: StoredEvent.cases.Confirmed.make({
+        confirm: one.id,
+        by: one.byName,
+        at: one.at,
+        counts: O.some(BatchCounts.make(Struct.pick(one, ["created", "updated", "already", "notImported"]))),
+        writtenAt: O.none()
+      }),
+      takenBack: O.map(one.takeBack, (taken) =>
         StoredEvent.cases.TakenBack.make({
           takeBack: taken.id,
           confirm: one.id,
           by: taken.byName,
           at: taken.at,
-          counts: O.some(
-            TakeBackCounts.make(takeBackCounts(A.getSomes(A.map(takenBackBy(taken.id), (back) => back.takeBack))))
-          ),
+          counts: O.some(sumsOf(taken.id)),
           finishedAt: O.none()
         })
       )
-    )
-    return [confirmed, ...O.toArray(takenBack)]
-  })
-  return A.sortWith(events, (event) => event.at, DateTime.Order)
+    }))
+  )
 }
 
 const resultsOverTwin = Effect.gen(function* () {

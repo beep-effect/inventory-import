@@ -167,7 +167,6 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Item/values/EditAudit.value.ts",
       "src/Item/values/HeldByImport.value.ts",
       "src/Item/values/ItemInstance.value.ts",
-      "src/Item/values/ItemOrigin.value.ts",
       "src/Item/values/ItemRow.value.ts",
       "src/Item/values/ItemRowWrite.value.ts",
       "src/Item/values/ItemRowsState.value.ts",

@@ -23,7 +23,7 @@ export type Selects = Pick<DrizzleBuilders, "select">
 
 const laterPress = alias(importBatchRow, "laterPress")
 
-/** A table whose rows are confirms: today's or the model's, under its own name or another. */
+/** The model's confirms, under the table's own name or an alias. */
 type Confirms = SQLiteTable & { readonly confirmedAt: SQLiteColumn }
 
 /**

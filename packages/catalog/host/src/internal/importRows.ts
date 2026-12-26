@@ -172,27 +172,6 @@ export declare namespace Part {
 }
 
 /**
- * Why a row was left out or found already there, as a confirm writes it: the plan's own reason, so the write asks
- * exactly what the plan holds (never empty, and within the model's bound on a reason) and no plan the review can make
- * is refused at the write. The result and the download of left-out rows read it back as {@link StoredReason} does: as
- * written when it fits, else with its long quoted values shortened.
- *
- * @see {@link OutcomeReason.Encoded} for the reason carried by a planned row before storage
- * @category models
- */
-export const OutcomeReason = PlannedRow.cases.NotImported.fields.reason
-export type OutcomeReason = typeof OutcomeReason.Type
-export declare namespace OutcomeReason {
-  /**
-   * The reason carried by an already-imported planned row before storage.
-   *
-   * @see {@link OutcomeReason} for the schema that checks the reason carried by a planned row before storage
-   * @category models
-   */
-  export type Encoded = Extract<PlannedRow.Encoded, { readonly status: "Already" }>["reason"]
-}
-
-/**
  * Text cut to at most `max` UTF-16 units, the last of them "…" when anything was cut; never a character cut in two,
  * so a pair of surrogates is kept whole or left out.
  *
