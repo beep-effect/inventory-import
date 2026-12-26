@@ -210,7 +210,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep hook` | The checks Claude Code's hooks run around a tool call, as commands |
 | `bun run beep i18n` | The inventory application's message catalogs |
 | `bun run beep infra` | What is deployed: the owner's setup before a first deploy, the guard on a plan, a dump of a stage's database, and the Dev stack run locally |
-| `bun run beep knowledge` | The knowledge CLI (packages/knowledge/host) from the root: propose that a goal step is Blocked or Cleared, read what is published about a step, and list your own proposals, through the site's knowledge routes with the grant in KNOWLEDGE_TOKEN and the site in KNOWLEDGE_SITE; it writes nothing on this machine, and a call that cannot reach the site says "Not sent: no connection."; every word after `knowledge` is handed to it: `bun run beep knowledge list-my-proposals`, `bun run beep knowledge --help` for its commands. |
+| `bun run beep knowledge` | The knowledge CLI (packages/knowledge/host) from the root: propose that a goal step is Blocked or Cleared, read what is published about a step, and list your own proposals, through the site's knowledge routes at KNOWLEDGE_SITE, with a grant Benjamin approves for the run (--sign-in) or the one in KNOWLEDGE_TOKEN; it writes nothing on this machine, and a call that cannot reach the site says "Not sent: no connection."; every word after `knowledge` is handed to it: `bun run beep knowledge list-my-proposals`, `bun run beep knowledge --help` for its commands. |
 | `bun run beep laws` | The repository's rules over its own source |
 | `bun run beep leftovers` | List the dev stacks, the worktrees merged into origin/main, the turbo run records older than a week and the orphaned package folders, and remove on request only what a dead process of this repository's own commands left, merged, clean and unused worktrees named one by one, run records older than a week, and orphaned package folders of build outputs, which git's hooks also remove unasked in their own checkout. Another session's work may be in use, so it is only listed. The pre-push hook's own leftovers are `ci leftovers`'s. |
 | `bun run beep lint` | The lint's fixers and generated boundary overrides |
@@ -931,13 +931,15 @@ The app played in a real browser
 
 ## `bun run beep knowledge`
 
-Propose a goal step's state and read what is published, through the site's knowledge routes with the grant in KNOWLEDGE_TOKEN; writes nothing on this machine
+Propose a goal step's state and read what is published, through the site's knowledge routes with a grant Benjamin approves (--sign-in) or the one in KNOWLEDGE_TOKEN; writes nothing on this machine
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep knowledge propose` | Propose that a goal step is Blocked or Cleared, with the pointers that support it, for Benjamin to rule on. Needs a knowledge:propose grant in KNOWLEDGE_TOKEN and the site in KNOWLEDGE_SITE; prints the proposal's id and digest |
-| `bun run beep knowledge get-work-item` | Read what is published about one goal step, as known at one time: Blocked or Cleared with its reason, withdrawn, or nothing known. Needs a knowledge:read grant in KNOWLEDGE_TOKEN |
-| `bun run beep knowledge list-my-proposals` | Read a page of the claims this agent proposed, each with its review outcome and without private notes, and the next page's cursor. Needs a knowledge:read grant in KNOWLEDGE_TOKEN |
+| `bun run beep knowledge example-proposal` | Print one complete claim as JSON, taken from the first one Benjamin accepted, to copy the shape of; it is published already, so never send it as it is. Needs no grant and no site |
+| `bun run beep knowledge check-proposal` | Check a claim's shape and the rules that need no site, and name every problem at once. Sends nothing and needs no grant; propose runs the same check first |
+| `bun run beep knowledge propose` | Propose that a goal step is Blocked or Cleared, with the pointers that support it, for Benjamin to rule on. Needs the site in KNOWLEDGE_SITE and a knowledge:propose grant, from --sign-in or in KNOWLEDGE_TOKEN; checks the claim first, prints the proposal's id and digest and names the page where he rules |
+| `bun run beep knowledge get-work-item` | Read what is published about one goal step, as known at one time: Blocked or Cleared with its reason, withdrawn, or nothing known. Needs a knowledge:read grant, from --sign-in or in KNOWLEDGE_TOKEN |
+| `bun run beep knowledge list-my-proposals` | Read a page of the claims this agent proposed, each with its review outcome and without private notes, and the next page's cursor. Needs a knowledge:read grant, from --sign-in or in KNOWLEDGE_TOKEN |
 
 ## `bun run beep map`
 
