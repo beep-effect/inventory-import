@@ -11,6 +11,8 @@ options:
   - "Leave both off"
 recommended: "Repair and turn on"
 answer: "Repair and turn on"
+superseded_by:
+  - "goals/orchestrate/decisions/2026-12-26-the-sweep-timer-is-back-on-and-silent-when-nothing-changed#the half-hour sweep timer stays off"
 ---
 
 # The tell reaches the helper that wrote the pull request, and only its timer runs

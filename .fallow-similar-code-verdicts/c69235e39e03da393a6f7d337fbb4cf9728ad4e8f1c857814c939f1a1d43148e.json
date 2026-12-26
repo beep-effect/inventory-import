@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c69235e39e03da393a6f7d337fbb4cf9728ad4e8f1c857814c939f1a1d43148e",
+  "review_key": "similar-code:review:v1:0128c0f14083652e9db9e5e0f103d189e81b7e36deff81aad17c085508c2f72b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "alchemyLayers and orchestratorLayers follow the file's one convention for a group's lazily loaded services. alchemyLayers provides fetch to the registry and adds deflate and proxy services; orchestratorLayers lists the sweep, tell, record and T3 services. They share no service and no wiring."
+}

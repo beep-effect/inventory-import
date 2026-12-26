@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9119956e36e7b5fa3da7eaec1a02459cec5f64e9a2ee72e52b79903a6ae86c69",
+  "review_key": "similar-code:review:v1:c7a124259abea135210e87f8a272f534a064c18614792dc13401acea60ca070f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both join the lines sweepLines gives. deliveryMessage writes the text the holder reads, with its instant and a heading. sweptOf builds the record later sweeps are compared with, which leaves the instant and the heading out on purpose; one function for both would make every sweep look changed."
+}

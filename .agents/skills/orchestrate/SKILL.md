@@ -50,29 +50,28 @@ before a single start, and takes over using the procedure below.
    units are the register's rows of kind `thread` (`bun run beep orchestrator register list`) and the owners of the
    open pull requests (`bun run beep orchestrator sweep`, then `bun run beep orchestrator route <n>` for the call that
    reaches each). One `clientRequestId` per recipient, such as `g7-takeover-<thread>`.
-5. The sweep timer is off, so no timer starts a successor today. If it is on again and it started this thread (its first message is `/orchestrate` and the lapsed record), the register holds
+5. If the sweep timer started this thread (its first message is `/orchestrate` and the lapsed record), the register holds
    a row for it, `orchestrator-successor-<generation>`. Once your claim holds that generation, retire the row:
    `bun run beep orchestrator register retire --id orchestrator-successor-<generation>`. Until then the timer starts
    no other successor for a sweep's interval; after that it starts another.
-6. `bun run beep orchestrator timer status`. The tell timer should be active and its files as `timer install` writes
-   them. The sweep timer should be off: Benjamin chose that on 2026-12-26
-   ([decided](../../../goals/orchestrate/decisions/2026-12-26-the-tell-reaches-the-helper-and-only-its-timer-runs.md)).
-   If the tell timer is off, `bun run beep orchestrator timer install --only tell` in DankStation's primary clone turns
-   it on and leaves the sweep timer as it is. Never run `timer install` without `--only`: it turns both on.
+6. `bun run beep orchestrator timer status`. Both timers should be active and their files as `timer install` writes
+   them ([decided](../../../goals/orchestrate/decisions/2026-12-26-the-sweep-timer-is-back-on-and-silent-when-nothing-changed.md)).
+   If one is off, `bun run beep orchestrator timer install` in DankStation's primary clone turns both on.
 
 ## 2. Run
 
-Two timers exist, and one runs. `bun run beep orchestrator tell` runs every minute and sends each red job's failing
-lines to the thread that did the work. The sweep timer is off by Benjamin's choice, so no report arrives by itself and
-nothing renews the lease for you. It lapses 60 minutes after the last renewal, and while the sweep timer is off a
-lapsed lease starts no successor: the role stays empty until a session claims it. At every wake (a pull request's
-watch, a child's hand-back, an owner's message, the end of a merge):
+Two timers run. `bun run beep orchestrator tell` runs every minute and sends each red job's failing lines to the
+thread that did the work. `bun run beep orchestrator sweep --deliver` runs every half hour and sends you the sweep. It
+stays silent when nothing changed since the sweep it last sent you and your lease outlasts the next one by more than
+five minutes. So silence is no fault, and a sweep that says nothing new means your lease needs renewing. The timer
+renews nothing for you: the lease lapses 60 minutes after your last renewal, and the next sweep then starts a
+successor thread. At every wake (a sweep, a pull request's watch, a child's hand-back, an owner's message, the end of
+a merge):
 
 1. `bun run beep orchestrator renew`. A refusal (`NotHolder`) means the lease lapsed and another session claimed the
    role: stop acting as the orchestrator, and report to the thread `who` prints. When no command runs at all (the
    shell fails on every call, as E2BIG did on 2026-12-13) but sends still work, renew nothing: say so to the units
-   you route and ask one of them to tell Benjamin. The lease lapses within the hour, and a new holder has to be started
-   by hand.
+   you route. The lease lapses within the hour, and the sweep timer then starts a successor.
 2. `bun run beep orchestrator sweep`, and read its table. A partial sweep names the reads that failed. Leave
    incomplete rows for the next sweep.
    When jobs or the main push are unavailable, treat a red result as provisional until the comparison succeeds.
@@ -177,9 +176,12 @@ without being asked
 
 ### When a timer stops
 
-The sweep timer is off by choice, so a sweep that does not arrive is no fault. Run it yourself. When failing lines stop
-reaching owners, `bun run beep orchestrator timer status` says whether the tell timer is installed and when it last and
-next fires.
+A sweep that does not arrive usually means that nothing changed. When none came for over an hour and you renewed
+nothing in that time, or failing lines stop reaching owners, `bun run beep orchestrator timer status` says whether each
+timer is installed and when it last and next fires. While the sweep's timer is down nothing starts a successor for a
+lapsed lease. Until it is back, run `bun run beep orchestrator sweep --deliver` every half hour in DankStation's
+primary clone: it does what one firing does, the message to the holder and the successor included. Without
+`--deliver` the sweep only prints.
 
 ## 3. Hand off
 

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f538e38206c9d835cf7f17fe8c6e7fdf42a2980736c76394423fa3985ca24006",
+  "review_key": "similar-code:review:v1:5b924f68e88c051dfb62e0882191875de99ce217a47fed86a42a28dd4f88858e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pullRequestLayers and orchestratorLayers follow the file's one convention for a group's lazily loaded services: a modules record and a function listing each loaded module's layer. Only the role's store is in both; the rest are GitHub, merge, checkout and session sources against the sweep, the tell, their records and the T3 CLI. Each list is the data itself, so nothing is left to share."
+}
