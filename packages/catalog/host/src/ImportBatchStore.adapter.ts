@@ -30,6 +30,8 @@ import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
 import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
+import type { SpanAttributes } from "@beep/observability/Keys"
+import * as Span from "@beep/observability/Span"
 
 import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -228,6 +230,11 @@ class ChangeWire extends S.Opaque<ChangeWire, { readonly brand: unique symbol }>
 /** The most rows one statement carries: each piece is one bound value json_each reads. */
 const mostInPiece = 500
 
+// What a batch stored, on its span and as one log line: the line a question "did my import go in?" is answered from.
+// By ids and counts alone, never a word of the file.
+const said = (message: string, stored: SpanAttributes): Effect.Effect<void> =>
+  Effect.andThen(Span.note(stored), Span.line(message, stored))
+
 /**
  * ImportBatchStore over the D1 binding, reading the staged plans through `ConfirmPlanStore`.
  *
@@ -339,7 +346,6 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
                   eq(importBatchRow.takeBackChange, change)
                 )
               )
-              .limit(1)
           )
       })
       const findOutcomes = SqlSchema.findAll({
@@ -748,6 +754,14 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
               ]
             })
           )
+          yield* said("Confirm wrote the import", {
+            "import.id": importId,
+            "import.rows": wrote.outcomes.length,
+            "import.rows.created": counts.created,
+            "import.rows.updated": counts.updated,
+            "import.rows.already_there": counts.already,
+            "import.rows.not_imported": counts.notImported
+          })
         },
         storageRefused({ step: "ImportBatchStore.written", during: "Write" })
       )
@@ -830,6 +844,11 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
               ]
             })
           )
+          yield* said("Took back the import", {
+            "import.id": importId,
+            "import.take_back.confirms": reversed.length,
+            "import.take_back.kept": counts.kept
+          })
         },
         storageRefused({ step: "ImportBatchStore.walked", during: "Write" })
       )

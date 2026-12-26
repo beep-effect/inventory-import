@@ -24,7 +24,7 @@ import { failedAction } from "@inventory/catalog-domain/Import/values/FailedKind
 import { FailedWrite } from "@inventory/catalog-domain/Import/values/FailedWrite.value"
 import { withActingOperator } from "@inventory/kernel/Activity"
 
-import { importBatch } from "../ImportBatch.table.ts"
+import { importBatchRow } from "../ImportBatchRow.table.ts"
 import { importDraft } from "../ImportDraft.table.ts"
 import { ActivityLine, Line } from "./auditLine.ts"
 import type { ImportStoreKit } from "./importKit.ts"
@@ -73,7 +73,7 @@ export const failedOf = Effect.fnUntraced(function* (
 ): Effect.fn.Return<Pick<ImportStoreShape, "failed" | "confirmFailed">, never, Drizzle> {
   const { run, Ids } = deps
 
-  // A confirm landed when one of the confirms it sent is stored: each confirm's batch writes its own row first.
+  // A confirm landed when one of the confirms it sent is a press the model holds.
   const confirmLine = yield* Drizzle.statement({
     Request: S.Struct({ line: ActivityLine, draft: S.String, confirms: S.String.pipe(S.Array, S.fromJsonString) }),
     Result: Ids,
@@ -85,16 +85,16 @@ export const failedOf = Effect.fnUntraced(function* (
         tag: "ConfirmFailed",
         landed: db
           .select({ one: sql`1` })
-          .from(importBatch)
+          .from(importBatchRow)
           .where(
             and(
-              eq(importBatch.organizationId, r.line.org),
-              sql`${importBatch.id} IN (SELECT value FROM json_each(${r.confirms}))`
+              eq(importBatchRow.organizationId, r.line.org),
+              sql`${importBatchRow.id} IN (SELECT value FROM json_each(${r.confirms}))`
             )
           )
       })
   })
-  // A take-back landed when a confirm is marked with its id: its one atomic batch marks them last.
+  // A take-back landed when a confirm is marked with its id.
   const takeBackLine = yield* Drizzle.statement({
     Request: S.Struct({ line: ActivityLine, draft: S.String, takeBack: S.String }),
     Result: Ids,
@@ -106,8 +106,8 @@ export const failedOf = Effect.fnUntraced(function* (
         tag: "TakeBackFailed",
         landed: db
           .select({ one: sql`1` })
-          .from(importBatch)
-          .where(and(eq(importBatch.organizationId, r.line.org), eq(importBatch.takeBackId, r.takeBack)))
+          .from(importBatchRow)
+          .where(and(eq(importBatchRow.organizationId, r.line.org), eq(importBatchRow.takeBackId, r.takeBack)))
       })
   })
 

@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
+import { changedItemsShown } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { takeBackPreviewOf } from "@inventory/catalog-domain/Import/TakeBackPreview.rules"
 import {
@@ -175,6 +176,19 @@ describe("what a take-back would do, from the model's rows", () => {
         one.changedReplacedCount
       ])
     ).toEqual(O.some([["BLT-2", "BLT-1", "BLT-3"], 3, 3, 1]))
+  })
+
+  it("counts every changed item and names only the latest twenty", () => {
+    const skus = A.makeBy(changedItemsShown + 1, (n) => `BLT-${n + 100}`)
+    const read = countedOf(
+      TakeBackReach.make({
+        confirms: [inForce(first)],
+        created: A.map(skus, (sku, n) => changedCreate({ sku, at: n === changedItemsShown ? late : early })),
+        replaced: []
+      })
+    )
+    const named = [`BLT-${changedItemsShown + 100}`, ...A.take(skus, changedItemsShown - 1)]
+    expect(O.map(read, (one) => [one.changedCount, A.map(one.changed, (c) => c.sku)])).toEqual(O.some([21, named]))
   })
 
   it("puts back, then removes, an item a later confirm of the import replaced and nobody changed since", () => {

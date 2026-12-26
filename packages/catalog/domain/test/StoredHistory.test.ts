@@ -1,6 +1,7 @@
 /**
- * The rule that tells an import's history from the model's rows of its confirms (`storedHistoryOf`). The one thing not
- * to break: a take-back of several confirms is told once with its walk's own numbers, never their sum.
+ * The rule that tells an import's history from the model's rows of its confirms (`storedHistoryOf`), and what of it
+ * a screen is told (`toldHistoryOf`), with whether a take-back is still running (`takeBackUnderWay`). The one thing not to break: a take-back of several confirms is told once with its
+ * walk's own numbers, never their sum.
  *
  * @packageDocumentation
  */
@@ -11,8 +12,8 @@ import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
 import type { ConfirmRead } from "@inventory/catalog-domain/Draft/StoredHistory.rules"
-import { storedHistoryOf } from "@inventory/catalog-domain/Draft/StoredHistory.rules"
-import { TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
+import { storedHistoryOf, takeBackUnderWay, toldHistoryOf } from "@inventory/catalog-domain/Draft/StoredHistory.rules"
+import { BatchCounts, TakeBackCounts } from "@inventory/catalog-domain/Draft/values/ImportBatch.value"
 import { StoredEvent } from "@inventory/catalog-domain/Draft/values/StoredEvent.value"
 
 const minute = (minutes: number) => DateTime.makeUnsafe(minutes * 60_000)
@@ -82,5 +83,76 @@ describe("an import's history from its confirms' rows", () => {
       ["Confirmed", "b"],
       ["Confirmed", "a"]
     ])
+  })
+})
+
+describe("what a screen is told of an import's history", () => {
+  const confirm = "1f0c2f52-9c51-4c0e-8f0e-6f6f1a5f7a10"
+  const counts = BatchCounts.make({ created: 4, updated: 1, already: 2, notImported: 3 })
+  const pressed = { confirm, by: "Ana", at: minute(1) }
+  const second = (seconds: number) => minute(1).pipe(DateTime.add({ seconds }), O.some)
+
+  it("leaves out a confirm and a take-back whose numbers are not stored yet", () => {
+    const told = toldHistoryOf([
+      StoredEvent.cases.Confirmed.make({ ...pressed, counts: O.none(), writtenAt: O.none() }),
+      StoredEvent.cases.TakenBack.make({ ...pressed, takeBack: "back", counts: O.none(), finishedAt: O.none() })
+    ])
+    expect(told).toEqual([])
+  })
+
+  it("tells each event's own numbers, and that it finished late only past a minute after its press", () => {
+    const confirmed = (writtenAt: O.Option<DateTime.Utc>) =>
+      StoredEvent.cases.Confirmed.make({ ...pressed, counts: O.some(counts), writtenAt })
+    const takenBack = (finishedAt: O.Option<DateTime.Utc>) =>
+      StoredEvent.cases.TakenBack.make({ ...pressed, takeBack: "back", counts: O.some(totals), finishedAt })
+    const told = toldHistoryOf([
+      confirmed(second(60)),
+      confirmed(second(61)),
+      confirmed(O.none()),
+      takenBack(second(60)),
+      takenBack(second(61)),
+      takenBack(O.none())
+    ])
+    expect(A.map(told, (event) => event.finishedLate)).toEqual([false, true, false, false, true, false])
+    expect(A.map(told, (event) => [event._tag, event.batchId, event.by, event.at])).toEqual([
+      ...A.replicate(["Confirmed", confirm, "Ana", minute(1)], 3),
+      ...A.replicate(["TakenBack", confirm, "Ana", minute(1)], 3)
+    ])
+    expect(A.head(told)).toMatchObject(O.some({ created: 4, updated: 1, already: 2, notImported: 3 }))
+    expect(A.last(told)).toMatchObject(O.some({ removed: 5, restored: 2, kept: 1 }))
+  })
+})
+
+describe("a take-back that is still running", () => {
+  const confirm = "a"
+  const confirmed = StoredEvent.cases.Confirmed.make({
+    confirm,
+    by: "Ana",
+    at: minute(1),
+    counts: O.none(),
+    writtenAt: O.none()
+  })
+  const takenBack = (counts: O.Option<TakeBackCounts>) =>
+    StoredEvent.cases.TakenBack.make({
+      confirm,
+      takeBack: "back",
+      by: "Ana",
+      at: minute(2),
+      counts,
+      finishedAt: O.none()
+    })
+
+  it("is the last event with no numbers yet, never an earlier one or a confirm being written", () => {
+    const running = A.map(
+      [
+        [],
+        [confirmed],
+        [confirmed, takenBack(O.none())],
+        [confirmed, takenBack(O.some(totals))],
+        [confirmed, takenBack(O.none()), confirmed]
+      ],
+      takeBackUnderWay
+    )
+    expect(running).toEqual([false, false, true, false, false])
   })
 })

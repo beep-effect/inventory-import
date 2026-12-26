@@ -11,6 +11,8 @@ import * as S from "effect/Schema"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
+
 /**
  * The first proven and most recent hosted plugin trials share the same wire contract.
  *
@@ -105,11 +107,11 @@ export declare namespace JsonArray {
 }
 
 const item = {
-  id: "369e5ca6-467f-4b1a-8715-15bfba120002",
+  id: itemIdOf("org_prairie/PRA-1234"),
   sku: "PRA-1234",
   name: "Quartzite washer",
   description: null,
-  category: "Supplies",
+  category: "Supplies" as const,
   uom: "EA",
   unitCost: "999999999999.1234",
   quantityOnHand: 0,
@@ -133,7 +135,7 @@ const item = {
  */
 export const rows = {
   prairie: [item],
-  northline: [{ ...item, id: "369e5ca6-467f-4b1a-8715-15bfba120003", sku: "NOR-4321", unitCost: "0.0001" }]
+  northline: [{ ...item, id: itemIdOf("org_northline/NOR-4321"), sku: "NOR-4321", unitCost: "0.0001" }]
 } as const
 
 /**

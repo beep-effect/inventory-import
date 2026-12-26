@@ -18,7 +18,6 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Formatter from "effect/Formatter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -37,6 +36,7 @@ import type * as RpcMiddleware from "effect/rpc/RpcMiddleware"
 
 import type { Platform } from "@alchemy.run/domain"
 import type { ApiServer, ClientOf } from "@alchemy.run/domain/Api"
+import { CommandIdReused } from "@alchemy.run/domain/Command"
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 import type * as Query from "@alchemy.run/domain/Query"
 import { ConsistencyTimeout } from "@alchemy.run/domain/View"
@@ -74,7 +74,6 @@ import { CutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms
 import { anotherStillWrites } from "@inventory/catalog-domain/Confirm/StillWriting.rules"
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
 import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/ConfirmReplacement.value"
-import type { CutOffConfirm } from "@inventory/catalog-domain/Confirm/values/CutOffConfirm.value"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import type { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import type { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
@@ -97,7 +96,6 @@ import type {
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import type { ImportListStore } from "@inventory/catalog-domain/Import/ImportListStore.port"
 import type { ImportMailer } from "@inventory/catalog-domain/Import/ImportMailer.external"
-import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { StageUploadShape } from "@inventory/catalog-domain/Import/StageUpload.port"
 import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
 import type { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
@@ -118,9 +116,7 @@ import {
 import { ConfirmTaken } from "@inventory/catalog-domain/Import/values/ConfirmTaken.value"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
-import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
 import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
-import { ItemOrigins } from "@inventory/catalog-domain/Item/ItemOrigins.port"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { VersionedItems } from "@inventory/catalog-domain/Item/VersionedItems.port"
@@ -1101,15 +1097,6 @@ export const UploadCommandsOverCatalog = Layer.effect(
   })
 )
 
-/** What the model holds of an import, for a log beside D1's counts. */
-const heldCounts = ImportState.State.match({
-  Unstaged: () => ({ status: "Unstaged" }),
-  Open: (open) => ({ status: "Open", inForce: open.inForce, replaced: open.replaced }),
-  Imported: (imported) => ({ status: "Imported", inForce: imported.inForce, replaced: imported.replaced }),
-  TakenBack: (takenBack) => ({ status: "TakenBack", inForce: takenBack.inForce, replaced: takenBack.replaced }),
-  Removed: () => ({ status: "Removed" })
-})
-
 /** The refusals a confirm's send is answered with, and the wait for `DraftRows` before it. */
 const ConfirmRefusal = S.Union([
   ConfirmPlanExpired,
@@ -1126,6 +1113,9 @@ const ConfirmRefusal = S.Union([
   S.toTaggedUnion("_tag"),
   withStatics((schema) => ({ is: S.is(schema) }))
 )
+/** A press sent again under its id with other input: the model already took the first one. */
+const isCommandIdReused = S.is(CommandIdReused)
+
 /** The refusals a take-back's send is answered with. */
 const TakeBackRefusal = S.Union([
   ImportNotFound,
@@ -1166,9 +1156,9 @@ const RemoveRefusal = S.Union([
  * Sends import commands as the person making the request. Confirm, Take back and Remove run on the server Api, and reopen runs on the member API.
  * Each send is answered only once `DraftRows` and `ImportBatches` have handled what it recorded (`ImportReview` and
  * `ImportResultCounts` with the receipt), so the view the endpoint then answers names the import's new last change. A
- * refusal the endpoint says in words comes back typed; anything else (a model that cannot be reached, a count the model
- * finds not adding up) is a defect, said as a 500 with nothing written in D1. The one thing not to break: every send
- * carries the press's own command id, so a press sent again is answered with the first receipt.
+ * refusal the endpoint says in words comes back typed, and a model that cannot be reached is a write that failed. The one
+ * thing not to break: every send carries the press's own command id, so a press sent again is answered with the first
+ * receipt.
  *
  * @category layers
  */
@@ -1176,11 +1166,9 @@ export const ImportCommandsOverCatalog = Layer.effect(
   ImportCommands,
   Effect.gen(function* () {
     const models = yield* Models
-    const imports = yield* ImportStore
     const drafts = yield* DraftStore
     const plans = yield* ConfirmPlanStore
     const versionedItems = yield* VersionedItems
-    const itemOrigins = yield* ItemOrigins
     const cutOffs = yield* CutOffConfirms
     const sessions = yield* SessionLookup
 
@@ -1204,7 +1192,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         )
     )
     // Waits until `DraftRows` and `ImportBatches` have handled what the receipt recorded. A read that is refused or
-    // times out is logged: the command is recorded either way, and the endpoint answers from what D1 holds.
+    // times out is logged: the command is recorded either way, and the endpoint answers from the rows as they are.
     const settled = Effect.fnUntraced(function* ({
       importId,
       commits,
@@ -1285,11 +1273,11 @@ export const ImportCommandsOverCatalog = Layer.effect(
         organizationId,
         items,
         readState: (other) => readState({ importId: other, headers, step: "ImportCommands.stillWriting" })
-      }).pipe(Effect.provideService(ConfirmPlanStore, plans), Effect.provideService(ItemOrigins, itemOrigins))
+      }).pipe(Effect.provideService(ConfirmPlanStore, plans))
     }, Effect.scoped)
 
-    // The import as the model holds it now, for a bridge that compares it with D1; none if the model has no record or
-    // the read fails.
+    // The import as the model holds it now, to tell whose confirm closed it; none if the model has no record or the
+    // read fails.
     const heldNow = Effect.fnUntraced(function* ({
       importId,
       headers
@@ -1305,39 +1293,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
         )
       )
     })
-    // D1 may proceed on a count mismatch. Log both views so the discrepancy can be investigated.
-    // Confirms must still pass the concurrent-press check.
-    // decision: 2026-11-30-when-the-model-and-d1-disagree-d1-wins-and-it-is-logged
-    const disagreed = Effect.fnUntraced(function* ({
-      importId,
-      press,
-      headers,
-      refused,
-      d1
-    }: {
-      readonly importId: ImportId
-      readonly press: string
-      readonly headers: Headers.Headers
-      /** The model's refusal, identified in the log by its tag. */
-      readonly refused: HasItemsInForce | ImportNotFound | MoreKeptThanInForce | NotImported | NotOpen | NotPermitted
-      readonly d1:
-        | { readonly status: "open"; readonly inForce?: number }
-        | { readonly kept: number; readonly keptReplaced: number }
-    }): Effect.fn.Return<void, never, Scope.Scope> {
-      const held = yield* heldNow({ importId, headers })
-      const counts = Formatter.formatJson({
-        d1,
-        model: O.match(held, { onNone: () => ({ status: "no record" }), onSome: heldCounts })
-      })
-      yield* Effect.logWarning(`The catalog's model and D1 disagree: D1's write goes ahead ${counts}`).pipe(
-        Effect.annotateLogs({
-          "import.id": importId,
-          "domain.correlation_id": press,
-          "error.type": Span.errorType(refused)
-        })
-      )
-    })
-
     const known: ImportCommandsShape["known"] = Effect.fn("ImportCommands.known")(function* ({
       importId
     }): Effect.fn.Return<boolean, never, Scope.Scope> {
@@ -1415,16 +1370,11 @@ export const ImportCommandsOverCatalog = Layer.effect(
           Effect.fail,
           workerFailed({ step: "ImportCommands.confirm", during: "Write" })
         ),
-        Effect.tapErrorTag("NotOpen", (refused) =>
-          disagreed({ importId, press: commandId, headers, refused, d1: { status: "open" } })
-        ),
         // Taken: the model recorded this press, and keeps its line once the items are written.
         Effect.flatMap((receipt) => settled({ importId, commits: receipt.commits, headers })),
         Effect.as(taken(LineKept.Enum.ByTheModel)),
-        // Closed by this press's own confirm, whose D1 write has not landed, or by another press's whose write is known
-        // to have failed (its "Import failed, nothing was written" line is stored): D1 writes this press now. Closed by
-        // another press's still being written (two tabs at once): this one is refused, and D1 writes only the press the
-        // model took.
+        // Closed by this press's own confirm: it is taken. Closed by another press's (two tabs at once): this one is
+        // refused, and only the press the model took is written.
         // decision: 2026-11-30-of-two-confirms-at-once-only-the-model-s-press-is-written
         Effect.catchTag("NotOpen", (refused) =>
           Effect.flatMap(heldNow({ importId, headers }), (held) => {
@@ -1432,23 +1382,9 @@ export const ImportCommandsOverCatalog = Layer.effect(
               O.filter(ImportState.guards.Imported),
               O.flatMap((state) => state.confirmedPlan)
             )
-            if (O.contains(standing, commandId)) return Effect.succeed(taken(LineKept.Enum.ByTheModel))
-            if (O.isNone(standing)) return Effect.fail(refused)
-            // Let through over a press whose write failed: the model still holds that press's confirm and keeps no
-            // line for this one, so D1's write keeps it. The model answered before it compared the plan with what the
-            // person was shown, so that is asked here: an item edited since that press is shown again, not overwritten.
-            // decision: 2026-12-10-an-activity-line-is-tied-to-its-press
-            // decision: 2026-12-01-confirm-asks-again-when-an-item-it-would-replace-changed-since-the-preview
-            return Effect.flatMap(
-              imports.confirmFailed({ confirm: standing.value, organizationId: actor.organizationId }),
-              Effect.fnUntraced(function* (
-                failedBefore: boolean
-              ): Effect.fn.Return<ConfirmTaken, NotOpen | NotWhatWasShown> {
-                if (!failedBefore) return yield* refused
-                if (command.plan !== command.shown) return yield* NotWhatWasShown.make({})
-                return taken(LineKept.Enum.WithTheWrite)
-              })
-            )
+            return O.contains(standing, commandId)
+              ? Effect.succeed(taken(LineKept.Enum.ByTheModel))
+              : Effect.fail(refused)
           })
         )
       )
@@ -1463,76 +1399,27 @@ export const ImportCommandsOverCatalog = Layer.effect(
       const headers = yield* carriedNow
       const server = yield* models.catalogServer
       yield* namesFlow(commandId)
-      const receipt = yield* server
+      yield* server
         .TakeBackImport(
           { importId, seen, kept: counts.kept, keptReplaced: counts.keptReplaced },
           { commandId, headers }
         )
         .pipe(
+          Effect.flatMap((receipt) => settled({ importId, commits: receipt.commits, headers })),
+          // Taken before under this id, with the counts that press sent: the import is taken back once.
+          Effect.catchIf(isCommandIdReused, () => Effect.void),
           Effect.catchIf(
             TakeBackRefusal.is,
             Effect.fail,
             workerFailed({ step: "ImportCommands.takeBack", during: "Write" })
-          ),
-          Effect.tapError((refused) =>
-            TakeBackRefusal.is(refused) && TakeBackRefusal.isAnyOf(["MoreKeptThanInForce", "NotImported"])(refused)
-              ? disagreed({
-                  importId,
-                  press: commandId,
-                  headers,
-                  refused,
-                  d1: { kept: counts.kept, keptReplaced: counts.keptReplaced }
-                })
-              : Effect.void
           )
         )
-      yield* settled({ importId, commits: receipt.commits, headers })
     }, Effect.scoped)
-
-    const heldTakenBack: ImportCommandsShape["heldTakenBack"] = Effect.fn("ImportCommands.heldTakenBack")(function* ({
-      importId
-    }): Effect.fn.Return<TakeBackHeld, StorageUnavailable, Scope.Scope> {
-      const headers = yield* carriedNow
-      // A failed read is in the log, and fails here: it is never taken for a model that holds no take-back.
-      const held = yield* readState({ importId, headers, step: "ImportCommands.heldTakenBack" })
-      return held.pipe(
-        O.filter(ImportState.isAnyOf(["Open", "Imported", "TakenBack"])),
-        O.match({
-          onNone: () => TakeBackHeld.Enum.NoRecord,
-          onSome: (state) => {
-            if (!ImportState.guards.TakenBack(state)) return TakeBackHeld.Enum.NotHeld
-            return ImportState.itemsBeingTakenBack(state) ? TakeBackHeld.Enum.Walking : TakeBackHeld.Enum.Walked
-          }
-        })
-      )
-    }, Effect.scoped)
-
-    // The cut-off confirm with the plan the model took. The plan is kept while its import is, so one that is missing, or
-    // that cannot be read, is said in the log and the confirm stays as one being written: the import still opens.
-    const withItsPlan = Effect.fnUntraced(function* (
-      cutOff: CutOffConfirm
-    ): Effect.fn.Return<ConfirmHeld, StorageUnavailable> {
-      const staged = yield* plans
-        .get({ organizationId: cutOff.organizationId, commandId: cutOff.confirm })
-        .pipe(Effect.catchDefect(() => Effect.succeedNone))
-      if (O.isSome(staged)) return ConfirmHeld.cases.CutOff.make({ cutOff, staged: staged.value })
-      yield* Effect.logError("A cut-off confirm has no staged plan that can be read to finish it from").pipe(
-        Effect.annotateLogs({ "import.id": cutOff.importId, "domain.correlation_id": cutOff.confirm })
-      )
-      return ConfirmHeld.cases.Writing.make({})
-    })
 
     const heldConfirm: ImportCommandsShape["heldConfirm"] = Effect.fn("ImportCommands.heldConfirm")(function* (
       asked
     ): Effect.fn.Return<ConfirmHeld, StorageUnavailable, Scope.Scope> {
-      // Asked together, as every read of an open import asks both. The model's record of the confirm answers whenever it
-      // is there: a press stops counting as waiting once its plan has been kept for a day, finished or not. The waiting
-      // presses only decide whether the model's own state has to be read.
-      const { cutOff, waiting } = yield* Effect.all(
-        { cutOff: cutOffs.ofImport(asked), waiting: cutOffs.waiting(asked) },
-        { concurrency: "unbounded" }
-      )
-      if (O.isSome(cutOff)) return yield* withItsPlan(cutOff.value)
+      const waiting = yield* cutOffs.waiting(asked)
       if (A.isReadonlyArrayEmpty(waiting)) return ConfirmHeld.cases.NotHeld.make({})
       const headers = yield* carriedNow
       // The model may have refused the press, which leaves its plan staged: only its own state says a confirm stands.
@@ -1581,21 +1468,15 @@ export const ImportCommandsOverCatalog = Layer.effect(
       const headers = yield* carriedNow
       const server = yield* models.catalogServer
       yield* namesFlow(commandId)
-      const receipt = yield* server.RemoveImport({ importId, seen }, { commandId, headers }).pipe(
-        Effect.catchIf(RemoveRefusal.is, Effect.fail, workerFailed({ step: "ImportCommands.remove", during: "Write" })),
-        // The endpoint asked D1 first: it holds the import open, with no confirm standing and no item in force.
-        Effect.tapError((refused) =>
-          RemoveRefusal.is(refused) && RemoveRefusal.isAnyOf(["HasItemsInForce", "NotOpen"])(refused)
-            ? disagreed({
-                importId,
-                press: commandId,
-                headers,
-                refused,
-                d1: { status: "open", inForce: 0 }
-              })
-            : Effect.void
+      const receipt = yield* server
+        .RemoveImport({ importId, seen }, { commandId, headers })
+        .pipe(
+          Effect.catchIf(
+            RemoveRefusal.is,
+            Effect.fail,
+            workerFailed({ step: "ImportCommands.remove", during: "Write" })
+          )
         )
-      )
       // Answered `ImportNotFound` once `DraftRows` removed the rows, which the wait logs and lets pass.
       yield* settled({ importId, commits: receipt.commits, headers })
     }, Effect.scoped)
@@ -1606,7 +1487,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
       press,
       confirm,
       takeBack,
-      heldTakenBack,
       heldConfirm,
       reopen,
       remove

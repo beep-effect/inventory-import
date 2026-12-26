@@ -42,6 +42,7 @@ import { ActivityLine } from "./internal/auditLine.ts"
 import { columnsOf } from "./internal/importColumns.ts"
 import { confirmOf } from "./internal/importConfirm.ts"
 import { failedOf } from "./internal/importFailed.ts"
+import { formerOf } from "./internal/importFormer.ts"
 import { Scope, importStoreKit } from "./internal/importKit.ts"
 import { listsOf } from "./internal/importLists.ts"
 import { readsOf } from "./internal/importReads.ts"
@@ -49,6 +50,7 @@ import { removingOf } from "./internal/importRemoving.ts"
 import { stagedOf } from "./internal/importStaged.ts"
 import { takeBackOf } from "./internal/importTakeBack.ts"
 import { uploadsOf } from "./internal/importUploads.ts"
+import { itemOfRow } from "./internal/itemRowReads.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 /**
@@ -61,14 +63,15 @@ export const ImportStoreD1 = Layer.effect(
   Effect.gen(function* () {
     const kit = yield* importStoreKit
     const reads = readsOf(kit)
-    const { findDraft, findOutcomes, findItems, findUploadRow } = reads
+    const { findDraft, findItems, findUploadRow } = reads
+    const former = formerOf(kit)
     const uploads = yield* uploadsOf({ ...kit, ...reads })
     const staged = stagedOf({ ...kit, ...reads })
     const lists = yield* listsOf({ ...kit, ...reads })
     const removing = yield* removingOf(kit)
     const columns = columnsOf({ ...kit, ...reads })
     const confirming = yield* confirmOf({ ...kit, ...lists })
-    const takeBacks = yield* takeBackOf({ ...kit, ...reads })
+    const takeBacks = yield* takeBackOf({ ...kit, ...former })
     const failings = yield* failedOf(kit)
 
     const startedUpload: ImportStoreShape["startedUpload"] = uploads.startedUpload
@@ -96,7 +99,7 @@ export const ImportStoreD1 = Layer.effect(
         self: string,
         organizationId: OrganizationId
       ): Effect.fn.Return<{ readonly rows: number; readonly cells: number }, StorageUnavailable> {
-        return yield* columns
+        return yield* former
           .findFixed(Scope.make({ org: organizationId, id: self }))
           .pipe(storageRefused({ step: "Imports.fixed", during: "Read" }))
       })
@@ -132,15 +135,18 @@ export const ImportStoreD1 = Layer.effect(
         self: string,
         organizationId: OrganizationId
       ): Effect.fn.Return<ReadonlyArray<RowOutcome>, StorageUnavailable> {
-        return yield* findOutcomes(Scope.make({ org: organizationId, id: self })).pipe(
-          storageRefused({ step: "Imports.outcomes", during: "Read" })
-        )
+        return yield* former
+          .findOutcomes(Scope.make({ org: organizationId, id: self }))
+          .pipe(storageRefused({ step: "Imports.outcomes", during: "Read" }))
       })
     )
     const items: ImportStoreShape["items"] = Effect.fn("Imports.items")(function* (
       organizationId: OrganizationId
     ): Effect.fn.Return<ReadonlyArray<StoredItem>, StorageUnavailable> {
-      return yield* findItems(organizationId).pipe(storageRefused({ step: "Imports.items", during: "Read" }))
+      return yield* findItems(organizationId).pipe(
+        Effect.map(A.map(itemOfRow)),
+        storageRefused({ step: "Imports.items", during: "Read" })
+      )
     })
 
     const downloadLine = yield* Drizzle.statement({
@@ -175,8 +181,8 @@ export const ImportStoreD1 = Layer.effect(
                   or(isNull(change), eq(importDraft.draftChange, change)),
                   or(isNull(revision), eq(importDraft.revision, revision)),
                   or(
-                    and(sql`${tag} = 'ReviewDownload'`, eq(importDraft.status, sql`'Open'`)),
-                    and(sql`${tag} = 'Downloaded'`, sql`${importDraft.status} IN ('Imported', 'TakenBack')`)
+                    and(sql`${tag} = 'ReviewDownload'`, eq(importDraft.draftStanding, sql`'Open'`)),
+                    and(sql`${tag} = 'Downloaded'`, sql`${importDraft.draftStanding} IN ('Imported', 'TakenBack')`)
                   )
                 )
               )

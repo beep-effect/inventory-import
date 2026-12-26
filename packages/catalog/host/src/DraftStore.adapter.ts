@@ -76,6 +76,7 @@ import { ImportStoreD1 } from "./ImportStore.adapter.ts"
 import { importSuggestion } from "./ImportSuggestion.table.ts"
 import { importUpload } from "./ImportUpload.table.ts"
 import { importUploadChunk } from "./ImportUploadChunk.table.ts"
+import { item } from "./Item.table.ts"
 import { projectionMarker } from "./ProjectionMarker.table.ts"
 import { SuggestionStoreD1 } from "./SuggestionStore.adapter.ts"
 import { actingOperatorName, auditColumns } from "./internal/auditLine.ts"
@@ -83,8 +84,6 @@ import { JournalEntry, JournalKind } from "./internal/draftJournal.ts"
 import { $I } from "./internal/identity.ts"
 import { memberNameOf } from "./internal/memberName.ts"
 import { fieldsFromJson, jsonPieces, piece } from "./internal/pieces.ts"
-import type { PreservedLines } from "./internal/preserveConfirmLines.ts"
-import { preserveConfirmLines } from "./internal/preserveConfirmLines.ts"
 import { marking, unmarked } from "./internal/projectionMarkers.ts"
 import { storageRefused } from "./internal/storage.ts"
 
@@ -239,8 +238,12 @@ const byRow = Order.mapInput(Order.String, (row: DecisionRow): string => row.row
 const projection = "DraftRows"
 /** The projection whose marker guards the delete of an expired upload's rows. */
 const expiry = "UploadPieces"
-/** The tables a removal clears of the import's rows, each keyed by its organization and import. */
+/**
+ * The tables a removal clears of the import's rows, each keyed by its organization and import. `item` holds rows only of
+ * a confirm from before the model's own tables: its key to the import would refuse the removal.
+ */
 const removedChildren = [
+  item,
   importSuggestion,
   importDecision,
   importChunk,
@@ -895,23 +898,6 @@ export const DraftStoreD1 = Layer.effect(
         build: ({ request: at, db }) => db.delete(table).where(and(ofImport({ table, at }), fresh({ db, at })))
       })
     const eraseHistory = yield* erase(importDecisionHistory)
-    const preserveLines = (source: PreservedLines) =>
-      Drizzle.statement({
-        Request: DraftAt,
-        Result: NoRows,
-        build: ({ request: at, db }) =>
-          preserveConfirmLines({
-            db,
-            organizationId: at.organizationId,
-            importId: at.importId,
-            guard: fresh({ db, at }),
-            source
-          })
-      })
-    const preserveModelLines = yield* preserveLines("Model")
-    const preserveBatchLines = yield* preserveLines("Batch")
-    const preserveTakeBacks = yield* preserveLines("TakeBack")
-    const preserveModelAlone = yield* preserveLines("ModelAlone")
     const eraseChildren = yield* Effect.forEach(removedChildren, erase, { concurrency: 1 })
     const clearDecisions = yield* Drizzle.statement({
       Request: S.Struct({ at: DraftAt, rows: piece(S.String) }),
@@ -965,16 +951,6 @@ export const DraftStoreD1 = Layer.effect(
           .update(importDraft)
           .set({ draftChange: standing.change, draftStanding: standing.standing })
           .where(freshDraft({ db, at }))
-    })
-    // Other inputs also leave the review open. Only ImportReopened advances a closed draft's revision here.
-    const reopenDraft = yield* Drizzle.statement({
-      Request: DraftAt,
-      Result: NoRows,
-      build: ({ request: at, db }) =>
-        db
-          .update(importDraft)
-          .set({ status: sql`'Open'`, revision: sql`${importDraft.revision} + 1` })
-          .where(and(freshDraft({ db, at }), sql`${importDraft.status} IN ('Imported', 'TakenBack')`))
     })
     const removeDraft = yield* Drizzle.statement({
       Request: DraftAt,
@@ -1125,16 +1101,8 @@ export const DraftStoreD1 = Layer.effect(
           })
         ),
         placeDraft({ at, standing: input.at }),
-        ...(DraftWriteKind.guards.Reopened(input.kind) ? [reopenDraft(at)] : []),
         ...(DraftWriteKind.guards.Removed(input.kind)
-          ? [
-              preserveModelLines(at),
-              preserveBatchLines(at),
-              preserveTakeBacks(at),
-              preserveModelAlone(at),
-              ...A.map(eraseChildren, (eraseOne) => eraseOne(at)),
-              removeDraft(at)
-            ]
+          ? [...A.map(eraseChildren, (eraseOne) => eraseOne(at)), removeDraft(at)]
           : []),
         ...A.flatMap(A.fromOption(start), (one) => [
           moveChunks({ at, by: one.activity.by }),

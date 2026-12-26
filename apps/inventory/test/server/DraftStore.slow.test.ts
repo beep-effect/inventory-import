@@ -67,6 +67,7 @@ import confirmsUnwritten from "../../migrations/20261226081102_confirms_unwritte
 import lateImportLines from "../../migrations/20261226103618_late_import_lines/migration.sql?raw"
 import { TestDatabase } from "./support/app.ts"
 import { stage } from "./support/files.ts"
+import { itemRowStored } from "./support/itemRows.ts"
 
 const dana = "mem_dana"
 const marcus = "mem_marcus"
@@ -338,7 +339,10 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       const headJson = yield* StagedHeadJson.encodeEffect(StagedHead.make(head))
       const rowsJson = yield* StagedRow.Collection.FromJson.encodeEffect(rows)
 
-      for (const order of ["count-first", "group-first"]) {
+      for (const [order, createdSku] of [
+        ["count-first", "MDE-0001"],
+        ["group-first", "MDE-0002"]
+      ] as const) {
         const generated = yield* Effect.sync(() => ImportId.make(SecureRandom.uuidV4Unsafe()))
         const writes = scenario(generated)
         const same = Effect.gen(function* () {
@@ -357,13 +361,26 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
           WHERE organizationId = ${org} AND id = ${generated}`
         yield* sql`INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
           VALUES (${org}, ${generated}, 0, ${rowsJson})`
-        yield* sql`INSERT INTO importOutcome (organizationId, importId, rowNumber, part, sku, name, outcome, reason)
-          VALUES (${org}, ${generated}, 2, 0, 'ABC-1234', 'Bracket', 'Created', '')`
+        // An item row 2 created: the import's created row, and the one item stored for the organization.
+        yield* itemRowStored({
+          organizationId: org,
+          importId: generated,
+          member: dana,
+          sku: createdSku,
+          name: "Bracket",
+          category: "Components",
+          unitCost: "1.20",
+          version: "v1",
+          sourcePart: 0,
+          at
+        })
+        const { storedItems } = yield* d1.compared({ importId: generated })
+        expect(A.map(storedItems, (item) => item.sku)).toEqual([createdSku])
         yield* Ref.update(ref, (s) =>
           Struct.assign(s, {
             compared: HashMap.set(s.compared, generated, {
               table,
-              storedItems: [],
+              storedItems,
               createdIds: ["row-2"],
               suggestions: []
             })
@@ -383,6 +400,8 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
           ["remove", writes.remove]
         ] as const
         for (const [label, write] of cases) {
+          // An import is removed once none of its items are left.
+          if (label === "remove") yield* sql`DELETE FROM itemRow WHERE importId = ${generated}`
           yield* twin.write([write])
           yield* d1.write(A.contains(writtenTwice, label) ? [write, write] : [write])
           const actual = yield* same
@@ -425,27 +444,43 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       const rowsJson = yield* StagedRow.Collection.FromJson.encodeEffect(rows)
 
       const tenants = [
-        { organization: org, id, member: dana, name: "Dana Whitfield", item: "Prairie bracket" },
-        { organization: "org_northline", id: otherId, member: "mem_tom", name: "Tom Becker", item: "Northline bracket" }
+        { organization: org, id, member: dana, name: "Dana Whitfield" },
+        { organization: "org_northline", id: otherId, member: "mem_tom", name: "Tom Becker" }
       ]
       for (const tenant of tenants) {
-        const { organization, id, member, name, item } = tenant
-        const batchId = yield* newId
-        const itemId = yield* newId
+        const { organization, id, member, name } = tenant
         yield* sql`INSERT INTO importDraft
           (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt)
           VALUES (${organization}, ${id}, ${member}, ${name}, ${fileName}, ${headJson}, 1, 'Open', ${at})`
         yield* sql`INSERT INTO importChunk (organizationId, importId, seq, rowsJson)
           VALUES (${organization}, ${id}, 0, ${rowsJson})`
-        yield* sql`INSERT INTO importBatch (organizationId, id, importId, confirmedById, confirmedByName, confirmedAt)
-          VALUES (${organization}, ${batchId}, ${id}, ${member}, ${name}, ${at})`
-        yield* sql`INSERT INTO item (organizationId, id, sku, skuKey, name, category, uom, unitCost, importId, batchId,
-            sourceRow, createdById, createdBy, createdAt)
-          VALUES (${organization}, ${itemId}, 'ABC-1234', 'ABC-1234', ${item}, 'Components', 'EA', '1.20',
-            ${id}, ${batchId}, 2, ${member}, ${name}, ${at})`
       }
-      yield* sql`INSERT INTO importOutcome (organizationId, importId, rowNumber, part, sku, name, outcome, reason)
-        VALUES (${org}, ${id}, 2, 1, 'ABC-1234', 'Prairie bracket', 'Created', '')`
+      // Ours was created by the second item of our import's row 2; theirs by an import of theirs that is not read here.
+      yield* itemRowStored({
+        organizationId: org,
+        importId: id,
+        member: dana,
+        sku: "ABC-1234",
+        name: "Prairie bracket",
+        category: "Components",
+        unitCost: "1.20",
+        version: "v1",
+        sourcePart: 1,
+        at
+      })
+      const elsewhere = yield* newId
+      yield* itemRowStored({
+        organizationId: "org_northline",
+        importId: elsewhere,
+        member: "mem_tom",
+        sku: "ABC-1234",
+        name: "Northline bracket",
+        category: "Components",
+        unitCost: "1.20",
+        version: "v1",
+        sourcePart: 0,
+        at
+      })
       const suggestion = yield* newId
       yield* sql`INSERT INTO importSuggestion (organizationId, id, importId, kind, rowId, rowNumber, field,
           fromValue, toValue, madeBy, confidence, basis, askedById, createdAt)

@@ -18,6 +18,8 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
+import type * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 
 import { loopbackIssuer } from "@beep/better-auth/BetterAuth"
 import { D1Binding } from "@beep/d1/D1"
@@ -29,6 +31,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import type { temporaryPostgres } from "../../cli/src/commands/Auth/TemporaryPostgres.resource.ts"
 import { SeededAccounts, TestDatabase, testOrigin } from "./support/app.ts"
+import { itemRowStored } from "./support/itemRows.ts"
 import type { TrialApp } from "./support/trialApp.ts"
 import { callSite, loginWithOrg, mergeCookies, openTrialApp, readJson } from "./support/trialApp.ts"
 import {
@@ -261,8 +264,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
       "serves PKCE /mcp reads, revocation, member removal and device authorization when pluginRoutes is true",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        PlatformError.PlatformError | S.SchemaError | Effect.Error<typeof temporaryPostgres>,
-        D1Binding | FileSystem.FileSystem | Scope.Scope
+        PlatformError.PlatformError | S.SchemaError | SqlError.SqlError | Effect.Error<typeof temporaryPostgres>,
+        D1Binding | FileSystem.FileSystem | Scope.Scope | SqlClient.SqlClient
       > {
         const site = yield* openTrialApp({ pluginRoutes: true })
         const challenge = yield* challengeFor
@@ -324,43 +327,20 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
             else checkTool({ body, label })
           }
         }
-        const db = yield* D1Binding
         for (const tenant of ["prairie", "northline"] as const) {
-          const org = "org_" + tenant
-          const member = tenant === "prairie" ? "mem_dana" : "mem_dana_northline"
-          const draft = "imp_" + tenant
-          const batch = "bat_" + tenant
-          const row = rows[tenant][0]
-          yield* Effect.promise(() =>
-            db.batch([
-              db
-                .prepare(`INSERT INTO importDraft (id, organizationId, actorId, actorName, fileName, headJson, rowCount, status, createdAt)
-              VALUES (?, ?, ?, ?, 'items.csv', '{}', 1, 'Imported', ?)`)
-                .bind(draft, org, member, row.createdBy, row.createdAt),
-              db
-                .prepare(`INSERT INTO importBatch (id, organizationId, importId, confirmedById, confirmedByName, confirmedAt)
-              VALUES (?, ?, ?, ?, ?, ?)`)
-                .bind(batch, org, draft, member, row.createdBy, row.createdAt),
-              db
-                .prepare(`INSERT INTO item (id, organizationId, sku, skuKey, name, category, uom, unitCost, importId,
-              batchId, sourceRow, createdById, createdBy, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`)
-                .bind(
-                  row.id,
-                  org,
-                  row.sku,
-                  row.sku,
-                  row.name,
-                  row.category,
-                  row.uom,
-                  row.unitCost,
-                  draft,
-                  batch,
-                  member,
-                  row.createdBy,
-                  row.createdAt
-                )
-            ])
-          )
+          const [{ sku, name, category, unitCost, createdAt }] = rows[tenant]
+          yield* itemRowStored({
+            organizationId: `org_${tenant}`,
+            importId: `imp_${tenant}`,
+            member: tenant === "prairie" ? "mem_dana" : "mem_dana_northline",
+            sku,
+            name,
+            category,
+            unitCost,
+            version: "v1",
+            sourcePart: 0,
+            at: createdAt
+          })
         }
 
         const consents = yield* callSite({

@@ -1,11 +1,11 @@
 /**
  * What a press of Confirm reads on fresh local D1: the items it compares with, each with its version, the imports whose
- * items may still be being written, and which import stored an item the model has no row of yet. Each read is also
- * asked for its plan, on the real migrations.
+ * items may still be being written, and which import stored an item before the model did. Each read is also asked for
+ * its plan, on the real migrations.
  *
  * And the press itself, through the app's handlers, while the model is held before it writes another import's items:
  * it is refused and stages nothing, for an item it would replace and for a new one, and pressed again once those
- * items are written it leaves the item with the same values in D1 and in the model.
+ * items are written it leaves the item with the values that press showed.
  *
  * @packageDocumentation
  */
@@ -17,8 +17,6 @@ import * as BigDecimal from "effect/BigDecimal"
 import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as Fiber from "effect/Fiber"
-import * as Latch from "effect/Latch"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as S from "effect/Schema"
@@ -39,7 +37,6 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { ConfirmPlanExpiryPage } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
-import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ItemOrigins } from "@inventory/catalog-domain/Item/ItemOrigins.port"
 import { VersionedItems } from "@inventory/catalog-domain/Item/VersionedItems.port"
 import { ItemOrigin } from "@inventory/catalog-domain/Item/values/ItemOrigin.value"
@@ -53,16 +50,17 @@ import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
-import { TestDatabase, aroundWrites, as, heldStores, noAi, testAppWithOn } from "./support/app.ts"
+import { TestDatabase, as, heldStores, noAi, testAppWithOn } from "./support/app.ts"
 import { delivering } from "./support/delivering.ts"
 import { emptyPlanOf } from "./support/emptyPlan.ts"
 import { stage } from "./support/files.ts"
+import { itemRowStored } from "./support/itemRows.ts"
 import * as Members from "./support/members.ts"
 import { itemsWritten, statusOf } from "./support/model.ts"
 import { planOf, plansOf } from "./support/plan.ts"
 import { pressed } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
-import { itemsAs, storedItems } from "./support/stored.ts"
+import { itemsAs } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
 const prairie = OrganizationId.make("org_prairie")
@@ -90,31 +88,33 @@ const imported = Effect.fnUntraced(function* ({
   VALUES (${`confirm-${importId}`},${organizationId},${importId},${member},'Member',${at})`
 })
 
-/** One stored item, with the row the model holds of it when `version` names one. */
-const stored = Effect.fnUntraced(function* (
-  input: Importing & { readonly id: string; readonly sku: string; readonly version: O.Option<string> }
-): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
-  const { organizationId, importId, member, id, sku, version } = input
+/** One stored bolt, as the model's row holds it. */
+const stored = ({ version, sku, ...of }: Importing & { readonly sku: string; readonly version: string }) =>
+  itemRowStored({ ...of, sku, version, name: "Steel Bolt", category: "Components", unitCost: "3", sourcePart: 0, at })
+
+/** One item as it was stored before the model kept items. */
+const storedBefore = Effect.fnUntraced(function* ({
+  organizationId,
+  importId,
+  member,
+  id,
+  sku
+}: Importing & { readonly id: string; readonly sku: string }): Effect.fn.Return<
+  void,
+  SqlError.SqlError,
+  SqlClient.SqlClient
+> {
   const sql = yield* SqlClient.SqlClient
-  const confirm = `confirm-${importId}`
   yield* sql`INSERT INTO item (id,organizationId,sku,skuKey,name,category,uom,unitCost,importId,batchId,sourceRow,createdById,createdBy,createdAt)
-  VALUES (${id},${organizationId},${sku},${sku},'Steel Bolt','Components','EA','3',${importId},${confirm},2,${member},'Member',${at})`
-  const rows = O.toArray(version)
-  yield* Effect.forEach(
-    rows,
-    (held) =>
-      sql`INSERT INTO itemRow (organizationId,item,createdBy,importId,confirm,sourceRow,sourcePart,fields,version,createdAt)
-    VALUES (${organizationId},${`${organizationId}/${sku}`},${member},${importId},${confirm},2,0,'{}',${held},${at})`,
-    { concurrency: 1, discard: true }
-  )
+  VALUES (${id},${organizationId},${sku},${sku},'Steel Bolt','Components','EA','3',${importId},${`confirm-${importId}`},2,${member},'Member',${at})`
 })
 
 layer(database, { timeout: "60 seconds" })("what a press reads on D1", (it) => {
   it.effect(
-    "the items asked come with the version of the model's row, or none, from the asking organization only",
+    "the items asked come with the version read with their values, from the asking organization only",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      SqlError.SqlError | StorageUnavailable,
+      S.SchemaError | SqlError.SqlError | StorageUnavailable,
       VersionedItems | SqlClient.SqlClient
     > {
       const items = yield* VersionedItems
@@ -122,17 +122,17 @@ layer(database, { timeout: "60 seconds" })("what a press reads on D1", (it) => {
       const theirs = { organizationId: northline, importId: idOf("02"), member: "mem_elena" }
       yield* imported(ours)
       yield* imported(theirs)
-      yield* stored({ ...ours, id: idOf("a1"), sku: "BLT-0042", version: O.some("v1") })
-      yield* stored({ ...ours, id: idOf("a2"), sku: "NUT-0042", version: O.none() })
-      yield* stored({ ...ours, id: idOf("a3"), sku: "PIN-0042", version: O.some("v3") })
-      yield* stored({ ...theirs, id: idOf("a4"), sku: "BLT-0042", version: O.some("v9") })
+      yield* stored({ ...ours, sku: "BLT-0042", version: "v1" })
+      yield* stored({ ...ours, sku: "NUT-0042", version: "v2" })
+      yield* stored({ ...ours, sku: "PIN-0042", version: "v3" })
+      yield* stored({ ...theirs, sku: "BLT-0042", version: "v9" })
       // 6,000 keys are read in two pieces, and the two SKUs answered lie in different ones. PIN-0042 is not asked.
       const others = A.makeBy(5_998, (index) => `NOT-${index}`)
       const keys = ["BLT-0042", ...others, "NUT-0042"]
       const read = yield* items.among({ organizationId: prairie, keys })
-      expect(A.map(read, (one) => [one.stored.id, one.stored.name, one.version])).toEqual([
-        [idOf("a1"), "Steel Bolt", O.some("v1")],
-        [idOf("a2"), "Steel Bolt", O.none()]
+      expect(A.map(read, (one) => [one.stored.sku, one.stored.name, one.version])).toEqual([
+        ["BLT-0042", "Steel Bolt", O.some("v1")],
+        ["NUT-0042", "Steel Bolt", O.some("v2")]
       ])
       const none = yield* items.among({ organizationId: prairie, keys: [] })
       expect(none).toEqual([])
@@ -140,7 +140,7 @@ layer(database, { timeout: "60 seconds" })("what a press reads on D1", (it) => {
   )
 
   it.effect(
-    "an item's values and its version are read by one statement, each table by the item's key",
+    "an item's values and its version are read by one statement, by the item's key",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       S.SchemaError | SqlError.SqlError | StorageUnavailable,
@@ -151,7 +151,6 @@ layer(database, { timeout: "60 seconds" })("what a press reads on D1", (it) => {
       // A second statement for the versions would let an edit land between the two.
       expect(plans).toHaveLength(1)
       for (const plan of plans) {
-        expect(plan).toMatch(/SEARCH item USING INDEX \S+ \(organizationId=\? AND skuKey=\?\)/)
         expect(plan).toMatch(/SEARCH itemRow USING INDEX \S+ \(organizationId=\? AND item=\?\)/)
       }
     })
@@ -250,11 +249,12 @@ layer(database, { timeout: "60 seconds" })("what a press reads on D1", (it) => {
           VALUES (${organizationId},${importId},'Fact','Import',1,0,'{}')`,
         { concurrency: 1, discard: true }
       )
-      yield* stored({ ...held, id: idOf("a5"), sku: "ORG-0001", version: O.none() })
-      yield* stored({ ...held, id: idOf("a6"), sku: "ORG-0002", version: O.none() })
-      yield* stored({ ...held, id: idOf("a7"), sku: "ORG-0003", version: O.some("v1") })
-      yield* stored({ ...beforeTheModel, id: idOf("a8"), sku: "ORG-0004", version: O.none() })
-      yield* stored({ ...theirs, id: idOf("a9"), sku: "ORG-0005", version: O.none() })
+      yield* storedBefore({ ...held, id: idOf("a5"), sku: "ORG-0001" })
+      yield* storedBefore({ ...held, id: idOf("a6"), sku: "ORG-0002" })
+      yield* storedBefore({ ...held, id: idOf("a7"), sku: "ORG-0003" })
+      yield* stored({ ...held, sku: "ORG-0003", version: "v1" })
+      yield* storedBefore({ ...beforeTheModel, id: idOf("a8"), sku: "ORG-0004" })
+      yield* storedBefore({ ...theirs, id: idOf("a9"), sku: "ORG-0005" })
       // 5,005 items are two pieces, and the two that are answered lie in different ones. ORG-0005 is asked under both
       // organizations: the other one's item is never answered.
       const nobodys = A.makeBy(4_999, (index) => `org_prairie/NOT-${index}`)
@@ -296,15 +296,6 @@ layer(database, { timeout: "60 seconds" })("what a press reads on D1", (it) => {
 })
 
 const host = heldStores()
-/** Opened by a confirm that reached D1's write; the write then waits until `writesD1` is open. */
-const reachedD1 = Latch.makeUnsafe(false)
-const writesD1 = Latch.makeUnsafe(true)
-const HeldWrites = aroundWrites({
-  commit: (next) => (write) =>
-    reachedD1.open.pipe(Effect.andThen(writesD1.await), Effect.andThen(Effect.suspend(() => next(write)))),
-  takeBack: (next) => next
-})
-const letGo = Effect.andThen(host.itemWriter.open, writesD1.open)
 
 const marcus = as("mem_marcus")
 const stillWriting = DraftBusy.make({ detail: ReviewFailure.cases.Retry.make({}) })
@@ -331,6 +322,23 @@ const readAgain = ({ client, view }: Page) =>
 const press = ({ client, view, payload }: Page & { readonly payload: ConfirmRequest }) =>
   client.imports.commit({ params: { id: view.id }, payload }).pipe(marcus)
 
+/** Marcus chooses on the page that row 2 replaces the stored item, and reads the review again. */
+const replaced = Effect.fn("test.safePress.replaced")(function* ({
+  client,
+  view
+}: Page): Effect.fn.Return<
+  ImportView,
+  Effect.Error<ReturnType<typeof savedBy>> | Effect.Error<ReturnType<typeof readAgain>>,
+  Models
+> {
+  yield* savedBy({
+    who: Members.marcus,
+    id: view.id,
+    set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) }
+  })
+  return yield* readAgain({ client, view })
+}, Effect.scoped)
+
 /** The review of a file whose row 2 replaces the stored item, as Marcus reads it once that is chosen. */
 const replacing = Effect.fn("test.safePress.replacing")(function* (input: {
   readonly client: TestClient
@@ -345,12 +353,7 @@ const replacing = Effect.fn("test.safePress.replacing")(function* (input: {
   const { client } = input
   const table = yield* stage(input.file)
   const view = yield* upload({ client, table }).pipe(marcus)
-  yield* savedBy({
-    who: Members.marcus,
-    id: view.id,
-    set: { "row-2": RowDecision.fromFlags({ stored: "Replace" }) }
-  })
-  return yield* readAgain({ client, view })
+  return yield* replaced({ client, view })
 }, Effect.scoped)
 
 /** Waits until the model holds the import as confirmed with its items not written, which the shut writer keeps so. */
@@ -387,13 +390,13 @@ type PressErrors =
   | SqlError.SqlError
   | StorageUnavailable
 // literal-case: HttpApi group names.
-type PressNeeds = TestApiNeeds<"imports"> | ImportStore | Models | Scope.Scope | SqlClient.SqlClient
+type PressNeeds = TestApiNeeds<"imports"> | Models | Scope.Scope | SqlClient.SqlClient
 
-layer(testAppWithOn({ ai: noAi, around: O.some(HeldWrites), models: host.models }), { timeout: "60 seconds" })(
+layer(testAppWithOn({ ai: noAi, around: O.none(), models: host.models }), { timeout: "60 seconds" })(
   "a press while another import's items are being written",
   (it) => {
     it.effect(
-      "is refused for an item it would replace, and once they are written leaves one value in D1 and in the model",
+      "is refused for an item it would replace, and once they are written replaces the item with what its own review showed",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, PressErrors, PressNeeds> {
         const client = yield* HttpApiTest.groups(Api, ["imports"])
         const sku = "SHH-9574"
@@ -409,32 +412,33 @@ layer(testAppWithOn({ ai: noAi, around: O.some(HeldWrites), models: host.models 
         yield* press({ client, view: one, payload: ConfirmRequest.make(pressed(one)) }).pipe(delivering)
         yield* heldWriting(one.id)
 
-        // Uploaded now, the second file is compared with the value D1 has already taken from the first.
+        // Uploaded now, the second file is compared with the value the first has not replaced yet.
         const smaller = sampleWith({ sku, name: "Oak Foam Insert S", cost: "9.95" })
         const other = yield* replacing({ client, file: new File([smaller], "items_smaller.csv") })
-        const before = yield* storedItems(prairie)
-        expect(valuesOf({ items: before, sku })).toEqual(O.some(["Oak Foam Insert XL", "14.1"]))
+        const before = yield* itemsAs(memberId)
+        expect(valuesOf({ items: before, sku })).toEqual(O.some(["Oak Foam Insert", "12.33"]))
         const early = ConfirmRequest.make(pressed(other))
         const refused = yield* press({ client, view: other, payload: early }).pipe(Effect.flip, delivering)
         expect(refused).toEqual(stillWriting)
         const stagedEarly = yield* stagedUnder(early)
         expect(stagedEarly).toEqual([])
-        const after = yield* storedItems(prairie)
+        const after = yield* itemsAs(memberId)
         expect(after).toEqual(before)
 
         yield* host.itemWriter.open
         yield* itemsWritten({ importId: one.id, memberId })
-        const again = yield* readAgain({ client, view: other })
+        const between = yield* itemsAs(memberId)
+        expect(valuesOf({ items: between, sku })).toEqual(O.some(["Oak Foam Insert XL", "14.1"]))
+        // The item is another than the one Marcus chose to replace, so the choice is made again.
+        const again = yield* replaced({ client, view: other })
         const late = ConfirmRequest.make(pressed(again))
         yield* press({ client, view: again, payload: late }).pipe(delivering)
         yield* itemsWritten({ importId: other.id, memberId })
         const stagedLate = yield* stagedUnder(late)
         expect(stagedLate).toHaveLength(1)
-        const inD1 = yield* storedItems(prairie)
-        const inTheModel = yield* itemsAs(memberId)
-        const written = O.some(["Oak Foam Insert S", "9.95"])
-        expect([valuesOf({ items: inD1, sku }), valuesOf({ items: inTheModel, sku })]).toEqual([written, written])
-      }, Effect.ensuring(letGo))
+        const items = yield* itemsAs(memberId)
+        expect(valuesOf({ items, sku })).toEqual(O.some(["Oak Foam Insert S", "9.95"]))
+      }, Effect.ensuring(host.itemWriter.open))
     )
 
     it.effect(
@@ -445,12 +449,8 @@ layer(testAppWithOn({ ai: noAi, around: O.some(HeldWrites), models: host.models 
         const file = sampleWith({ sku, name: "Oak Foam Corner", cost: "3.25" })
         const table = yield* stage(new File([file], "items_corner.csv"))
         const one = yield* upload({ client, table }).pipe(marcus)
-        // The model takes the first press, which then waits before D1's write: no table holds the item.
-        yield* Effect.all([host.itemWriter.close, writesD1.close, reachedD1.close], { concurrency: 1, discard: true })
-        const waiting = yield* press({ client, view: one, payload: ConfirmRequest.make(pressed(one)) }).pipe(
-          Effect.forkScoped
-        )
-        yield* delivering(reachedD1.await)
+        yield* host.itemWriter.close
+        yield* press({ client, view: one, payload: ConfirmRequest.make(pressed(one)) }).pipe(delivering)
         yield* heldWriting(one.id)
 
         const other = yield* upload({ client, table }).pipe(marcus)
@@ -460,19 +460,16 @@ layer(testAppWithOn({ ai: noAi, around: O.some(HeldWrites), models: host.models 
         expect(refused).toEqual(stillWriting)
         const stagedEarly = yield* stagedUnder(early)
         expect(stagedEarly).toEqual([])
-        const unstored = yield* storedItems(prairie)
+        const unstored = yield* itemsAs("mem_marcus")
         expect(valuesOf({ items: unstored, sku })).toEqual(O.none())
 
-        yield* letGo
-        yield* waiting.pipe(Fiber.join, delivering)
+        yield* host.itemWriter.open
         yield* itemsWritten({ importId: one.id, memberId: "mem_marcus" })
         const again = yield* readAgain({ client, view: other })
         expect([again.progress.ready, again.progress.needs]).toEqual([0, 0])
-        const inD1 = yield* storedItems(prairie)
-        const inTheModel = yield* itemsAs("mem_marcus")
-        const written = O.some(["Oak Foam Corner", "3.25"])
-        expect([valuesOf({ items: inD1, sku }), valuesOf({ items: inTheModel, sku })]).toEqual([written, written])
-      }, Effect.ensuring(letGo))
+        const items = yield* itemsAs("mem_marcus")
+        expect(valuesOf({ items, sku })).toEqual(O.some(["Oak Foam Corner", "3.25"]))
+      }, Effect.ensuring(host.itemWriter.open))
     )
   }
 )

@@ -37,7 +37,7 @@ span, Tempo returns that trace even when the root span has no import ID.
 ```
 
 Look for `import.rows` and the five `import.rows.*` outcome counts on Confirm. Compare them with the five review groups at the time
-Confirm was pressed. Compare the write counts on the commit span or its success log with the Result screen. Check `import.result` alongside `app.outcome` when a command answered without writing. Expand child spans
+Confirm was pressed. The model Worker writes the counts once the last item is stored: compare those on the `ImportBatchStore.written` span, or on its log line "Confirm wrote the import", with the Result screen. A take-back's are on `ImportBatchStore.walked` and "Took back the import". Check `import.result` alongside `app.outcome` when a command answered without writing. Expand child spans
 to see where time went, including storage batch spans and any AI calls that ran.
 
 Search for refused or defective operations and for HTTP error responses. A business operation can refuse while
@@ -127,7 +127,7 @@ last_over_time(import_rows_total{service_name="inventory"}[30m])
 ```
 
 Subtract the earlier value from the later one for the same `service_instance_id` and `import_row_outcome`. Compare the difference by outcome with the five review groups at Confirm. A row whose item was edited after the
-press leaves `ready` and is counted as `changed_after_confirm`, the part Result calls Changed after Confirm. For example, 24 rows needing a decision and
+press still counts as `ready`, though Result calls it Changed after Confirm. For example, 24 rows needing a decision and
 21 rows that cannot import contribute 45 to Not imported on Result. A new
 series starts at zero before its first event. An absent result means Prometheus has no sample in the query range.
 Use a longer range to find an older sample. In sparse local runs, `increase()` can miss the first increment and

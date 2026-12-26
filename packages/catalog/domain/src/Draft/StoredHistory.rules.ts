@@ -1,6 +1,6 @@
 /**
  * How an import's history is told from the model's rows of its confirms: the rule both stores of `ImportResultStore`
- * follow. The one thing not to break: a take-back's walk writes its whole totals on every confirm it reversed, so its
+ * follow, and what of it a screen is told. The one thing not to break: a take-back's walk writes its whole totals on every confirm it reversed, so its
  * numbers are read from one of those rows and never added up.
  *
  * @packageDocumentation
@@ -11,6 +11,10 @@ import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+
+import { finishedLate } from "./ImportBatches.rules.ts"
 import { StoredEvent } from "./values/StoredEvent.value.ts"
 
 /**
@@ -70,3 +74,72 @@ export const storedHistoryOf = (reads: ReadonlyArray<ConfirmRead>): ReadonlyArra
     Order.mapInput(DateTime.Order, (event: StoredEvent) => event.at)
   )
 }
+
+/** Whether what was pressed at `pressedAt` was stored late; not said where no line holds the time it was stored. */
+const storedLate = (pressedAt: DateTime.Utc, storedAt: O.Option<DateTime.Utc>): boolean =>
+  O.exists(storedAt, (at) => finishedLate({ pressedAt, at }))
+
+/** One event as the screen reads it; none while its counts are not stored. */
+const toldOf = StoredEvent.match({
+  Confirmed: ({ confirm, by, at, counts, writtenAt }): O.Option<ImportEvent> =>
+    O.map(counts, (counted) =>
+      ImportEvent.cases.Confirmed.make({
+        batchId: ConfirmId.make(confirm),
+        by,
+        at,
+        ...counted,
+        finishedLate: storedLate(at, writtenAt)
+      })
+    ),
+  TakenBack: ({ confirm, by, at, counts, finishedAt }): O.Option<ImportEvent> =>
+    O.map(counts, (counted) =>
+      ImportEvent.cases.TakenBack.make({
+        batchId: ConfirmId.make(confirm),
+        by,
+        at,
+        ...counted,
+        finishedLate: storedLate(at, finishedAt)
+      })
+    )
+})
+
+/**
+ * The events of an import's history the person is told, each with its numbers and whether it finished late.
+ *
+ * **Details**
+ *
+ * An event whose counts are not stored yet is left out, so no screen reads a number nobody counted. It is told once
+ * its items are written.
+ *
+ * **Example** (Leave out a confirm that is still being written)
+ *
+ * ```ts
+ * import * as DateTime from "effect/DateTime"
+ * import * as O from "effect/Option"
+ * import { toldHistoryOf } from "@inventory/catalog-domain/Draft/StoredHistory.rules"
+ * import { StoredEvent } from "@inventory/catalog-domain/Draft/values/StoredEvent.value"
+ *
+ * toldHistoryOf([StoredEvent.cases.Confirmed.make({
+ *   confirm: "1f0c2f52-9c51-4c0e-8f0e-6f6f1a5f7a10", by: "Ana", at: DateTime.makeUnsafe(0),
+ *   counts: O.none(), writtenAt: O.none()
+ * })])
+ * // => []
+ * ```
+ *
+ * @category getters
+ */
+export const toldHistoryOf = (events: ReadonlyArray<StoredEvent>): ReadonlyArray<ImportEvent> =>
+  A.getSomes(A.map(events, toldOf))
+
+/**
+ * Whether the import's last event is a take-back whose items are still being taken back.
+ *
+ * **Details**
+ *
+ * The take-back is stored at its press, and its counts once the model has recorded every item. Until then its confirms
+ * read as in force, though the model holds none in force and refuses a second take-back, a reopening and a removal.
+ *
+ * @category predicates
+ */
+export const takeBackUnderWay = (events: ReadonlyArray<StoredEvent>): boolean =>
+  O.exists(A.last(events), (event) => StoredEvent.guards.TakenBack(event) && O.isNone(event.counts))

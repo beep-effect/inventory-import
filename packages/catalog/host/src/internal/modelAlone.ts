@@ -13,14 +13,11 @@
  */
 
 import type { SQL } from "drizzle-orm"
-import { and, desc, eq, inArray, isNotNull, notExists, sql } from "drizzle-orm"
+import { and, desc, eq, isNotNull, notExists, sql } from "drizzle-orm"
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core"
 import { alias } from "drizzle-orm/sqlite-core"
 
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
-
-import { activity } from "@inventory/access-host/Activity.table"
-import { failedAction } from "@inventory/catalog-domain/Import/values/FailedKind.value"
 
 import { importBatch } from "../ImportBatch.table.ts"
 import { importBatchRow } from "../ImportBatchRow.table.ts"
@@ -45,8 +42,7 @@ type Confirms = SQLiteTable & { readonly confirmedAt: SQLiteColumn }
  *
  * **Gotchas**
  *
- * It ranks every confirm it is given. A read that must leave out one still being written, or one told to the person as
- * failed, says so in its own condition.
+ * It ranks every confirm it is given. A read that must leave out one still being written says so in its own condition.
  *
  * @category getters
  */
@@ -54,27 +50,6 @@ export const lastConfirmFirst = (confirms: Confirms): readonly [SQL, SQL] => [
   desc(confirms.confirmedAt),
   sql`${confirms}.rowid DESC`
 ]
-
-// A press whose failure line is in the trail was told to the person as failed: the line's id is the press's own.
-const notRefused = ({
-  db,
-  press
-}: {
-  readonly db: Selects
-  readonly press: typeof importBatchRow | typeof laterPress
-}): SQL =>
-  notExists(
-    db
-      .select({ one: sql`1` })
-      .from(activity)
-      .where(
-        and(
-          eq(activity.organizationId, press.organizationId),
-          eq(activity.id, press.id),
-          inArray(activity.action, ["ConfirmFailed", failedAction.Confirm])
-        )
-      )
-  )
 
 /**
  * True for a row of `importDraft` whose confirms only the model's tables hold.
@@ -93,8 +68,7 @@ export const draftHeldByModelAlone = (db: Selects): SQL | undefined =>
   )
 
 /**
- * True for a row of `importBatchRow` that is a confirm of the draft beside it, its counts written and never told to the
- * person as failed, where only the model's tables hold the import.
+ * True for a row of `importBatchRow` that is a confirm of the draft beside it, its counts written, where only the model's tables hold the import.
  *
  * @category predicates
  */
@@ -103,13 +77,11 @@ export const pressHeldByModelAlone = (db: Selects): SQL | undefined =>
     eq(importBatchRow.organizationId, importDraft.organizationId),
     eq(importBatchRow.importId, importDraft.id),
     isNotNull(importBatchRow.notImported),
-    notRefused({ db, press: importBatchRow }),
     draftHeldByModelAlone(db)
   )
 
 /**
- * True for the row of `importBatchRow` that is its import's last confirm with its counts written and never told to the
- * person as failed. While a later confirm is still being written the earlier one stays the last, with its own name,
+ * True for the row of `importBatchRow` that is its import's last confirm with its counts written. While a later confirm is still being written the earlier one stays the last, with its own name,
  * moment and counts. Which of two is later is decided by `lastConfirmFirst`.
  *
  * @category predicates
@@ -122,8 +94,7 @@ export const lastPressOfModel = (db: Selects): SQL =>
       and(
         eq(laterPress.organizationId, importBatchRow.organizationId),
         eq(laterPress.importId, importBatchRow.importId),
-        isNotNull(laterPress.notImported),
-        notRefused({ db, press: laterPress })
+        isNotNull(laterPress.notImported)
       )
     )
     .orderBy(...lastConfirmFirst(laterPress))

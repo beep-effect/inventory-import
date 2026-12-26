@@ -38,7 +38,7 @@ import { RedactedParams } from "../../src/server/Observability.layer.ts"
 import type { TestApiNeeds } from "./support/app.ts"
 import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
-import { itemsWritten } from "./support/model.ts"
+import { itemsTakenBack, resultWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { recordingTracer } from "./support/spans.ts"
 import { upload } from "./support/upload.ts"
@@ -141,19 +141,7 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
         expect(A.reduce(outcomeWords, 0, (total, word) => total + count(confirm[word]))).toBe(200)
         expect(count(confirm["import.rows.ready"])).toBe(155)
 
-        // The write, by what it stored for each row: these add up to the same rows.
-        const write = lastOf("Imports.commit")
-        expect(write).toMatchObject({
-          "import.id": staged.id,
-          "import.rows": 200,
-          "import.rows.created": 155,
-          "import.rows.updated": 0,
-          "import.rows.already_there": 0,
-          "import.rows.not_imported": 45,
-          "import.result": "Confirmed",
-          "app.outcome": "Ok"
-        })
-        // The metric counts the same rows by the five words, once the store has written: they add up to 200.
+        // The metric counts the same rows by the five words, once the model took the press: they add up to 200.
         const rowsAfter = yield* rowsCounted
         const counted = A.zipWith(rowsAfter, rowsBefore, (now, then) => now - then)
         expect(counted).toEqual([
@@ -164,19 +152,6 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
           0
         ])
         expect(Num.sumAll(counted)).toBe(200)
-        // The same outcome is one log line, by ids and counts: what a person asking "did my import go in?" is found by.
-        expect(linesOf("Imports.commit")).toMatchObject([
-          [
-            "Confirm wrote the import",
-            {
-              "import.id": staged.id,
-              "import.rows": 200,
-              "import.rows.created": 155,
-              "import.rows.not_imported": 45,
-              "import.result": "Confirmed"
-            }
-          ]
-        ])
         // The driver's batch says how many statements it sent, in OpenTelemetry's name.
         expect(A.some(attributesOf("D1.batch"), (batch) => count(batch["db.operation.batch.size"]) > 1)).toBe(true)
 
@@ -194,23 +169,27 @@ layer(TypedApp.pipe(Layer.provideMerge(recording.layer), Layer.provideMerge(Reda
           "error.type": "AlreadyImported"
         })
 
-        yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
+        // The write, by what it stored for each row: these add up to the same rows. The same counts are one log line: what a
+        // person asking "did my import go in?" is found by.
+        yield* resultWritten({ importId: staged.id, memberId: "mem_marcus" })
+        const wrote = {
+          "import.id": staged.id,
+          "import.rows": 200,
+          "import.rows.created": 155,
+          "import.rows.updated": 0,
+          "import.rows.already_there": 0,
+          "import.rows.not_imported": 45
+        }
+        expect(lastOf("ImportBatchStore.written")).toMatchObject(wrote)
+        expect(linesOf("ImportBatchStore.written")).toMatchObject([["Confirm wrote the import", wrote]])
         const view = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
         yield* client.imports.takeBack({ params, payload: takeBackOf(view) }).pipe(marcus)
-        expect(lastOf("Imports.takeBack")).toMatchObject({
-          "import.id": staged.id,
-          "import.take_back.confirms": 1,
-          "import.result": "TookBack",
-          "app.outcome": "Ok"
-        })
-        expect(linesOf("Imports.takeBack")).toMatchObject([
-          [
-            "Took back the import",
-            { "import.id": staged.id, "import.take_back.confirms": 1, "import.result": "TookBack" }
-          ]
-        ])
+        yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
+        const tookBack = { "import.id": staged.id, "import.take_back.confirms": 1, "import.take_back.kept": 0 }
+        expect(lastOf("ImportBatchStore.walked")).toMatchObject(tookBack)
+        expect(linesOf("ImportBatchStore.walked")).toMatchObject([["Took back the import", tookBack]])
         // No line of either holds the file's name.
-        const lines = Formatter.format([...linesOf("Imports.commit"), ...linesOf("Imports.takeBack")])
+        const lines = Formatter.format([...linesOf("ImportBatchStore.written"), ...linesOf("ImportBatchStore.walked")])
         expect(Str.includes("items_messy")(lines)).toBe(false)
       })
     )

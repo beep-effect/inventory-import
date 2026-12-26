@@ -24,6 +24,13 @@
 export const confirmActions = ["Imported", "ImportedItems"] as const
 
 /**
+ * The stored actions of the later line that says an import took longer than usual and has now finished.
+ *
+ * @category constants
+ */
+export const lateConfirmActions = ["FinishedImport", "FinishedACutOffImport"] as const
+
+/**
  * The stored actions of a take-back's line: written with the take-back, or in its place where it was finished late.
  *
  * @category constants

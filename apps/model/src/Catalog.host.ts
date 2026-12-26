@@ -165,6 +165,7 @@ export const ImportLinesFromCatalogD1: Layer.Layer<ImportLineSource, never, D1Cl
     const store = yield* ModelLineStore
     const recent: ImportLineSourceShape["recent"] = ({ organization, most }) =>
       store.recent({ organizationId: organization, most })
-    return ImportLineSource.of({ recent })
+    const added: ImportLineSourceShape["added"] = (organization) => store.added(organization)
+    return ImportLineSource.of({ recent, added })
   })
 ).pipe(Layer.provide(ModelLineStoreD1))
