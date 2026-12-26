@@ -61,6 +61,7 @@ import { LoopAssessment, assessLoop, loopSpanDays, witnessedLoopCases } from "./
 import { loopOpenRefusal, publishLoopProposal } from "./LoopPublication.task.ts"
 import { SettlementReader, settlementLines, settlementLive } from "./LoopSettlement.service.ts"
 import { workerStore } from "./LoopStore.service.ts"
+import { folders, readEnrollment, rebuildMachine, rebuildMachineFlags } from "./MachineRecord.command.ts"
 import { mergeLinks } from "./MergeLinks.task.ts"
 import { messagesFolder } from "./Messages.task.ts"
 import { outcomeRates } from "./OutcomeRates.task.ts"
@@ -72,39 +73,12 @@ import { heldRefusals, refusalsAtHand } from "./RefusedSessions.task.ts"
 import { cutLines, replayCandidates, weeklyReplayCandidates } from "./ReplayCut.task.ts"
 import { repositorySessions } from "./RepositorySessions.task.ts"
 import { scheduleCommand } from "./Schedule.command.ts"
+import { searchCommand } from "./Search.command.ts"
 import { publishSharedRebuild, sharedRebuild, unheldStore } from "./SharedRebuild.task.ts"
 import { makeT3CodeReader } from "./T3CodeReader.service.ts"
 import { enrollCommand, sendCommand, urlOf } from "./Transfer.command.ts"
 import { viewCommand } from "./View.command.ts"
 import { commitWeeklyChange, prepareWeeklyProposal } from "./WeeklyLoop.task.ts"
-
-/** The folders the record uses on this machine, each from its flag or from the home folder. */
-const folders = Effect.fn("agents.folders")(function* (given: {
-  readonly enrollment: O.Option<string>
-  readonly data: O.Option<string>
-  readonly projects: O.Option<string>
-}): Effect.fn.Return<
-  { readonly enrollment: string; readonly data: string; readonly projects: string },
-  Config.ConfigError,
-  Path.Path
-> {
-  const path = yield* Path.Path
-  const home = yield* Config.String("HOME")
-  return {
-    enrollment: O.getOrElse(given.enrollment, () => path.join(home, ".config", "agent-record", "enrollment.json")),
-    data: O.getOrElse(given.data, () => path.join(home, ".local", "share", "agent-record")),
-    projects: O.getOrElse(given.projects, () => path.join(home, ".claude", "projects"))
-  }
-})
-
-/** The machine's enrollment, read from its file. */
-const readEnrollment = Effect.fn("agents.readEnrollment")(function* (
-  file: string
-): Effect.fn.Return<LocalEnrollment, EnrollmentUnreadable, FileSystem.FileSystem> {
-  const fs = yield* FileSystem.FileSystem
-  const text = yield* fs.readFileString(file).pipe(Effect.mapError(EnrollmentUnreadable.fromError(file)))
-  return yield* LocalEnrollment.FromJson.decodeEffect(text).pipe(Effect.mapError(EnrollmentUnreadable.fromError(file)))
-})
 
 /**
  * `agents capture`.
@@ -131,7 +105,9 @@ export const agentsCaptureCommand = Command.make(
       Flag.optional
     ),
     t3Database: Flag.String("t3-database").pipe(
-      Flag.withDescription("Also capture enrolled T3 Code projects from this absolute statev2.sqlite path"),
+      Flag.withDescription(
+        "Also capture enrolled T3 Code projects from this absolute statev2.sqlite path; it does not leave out the private launcher's threads yet"
+      ),
       Flag.optional
     ),
     codexHome: Flag.String("codex-home").pipe(
@@ -240,29 +216,6 @@ const rebuildCommand = Command.make(
     does: "Reads both capture queues and replaces the Witness tables in /home/me/record/tables"
   })
 )
-
-const rebuildMachineFlags = {
-  enrollment: Flag.String("enrollment").pipe(
-    Flag.withDescription("The rebuild machine's enrollment file"),
-    Flag.optional
-  ),
-  worker: Flag.String("worker").pipe(Flag.withDescription("The ingest Worker origin"), Flag.optional)
-}
-
-const rebuildMachine = Effect.fn("agents.rebuildMachine")(function* (args: {
-  readonly enrollment: O.Option<string>
-  readonly worker: O.Option<string>
-}): Effect.fn.Return<
-  { readonly file: string; readonly data: string; readonly enrollment: LocalEnrollment; readonly url: string },
-  Config.ConfigError | EnrollmentUnreadable | TransferStopped,
-  FileSystem.FileSystem | Path.Path
-> {
-  const where = yield* folders({ enrollment: args.enrollment, data: O.none(), projects: O.none() })
-  const enrollment = yield* readEnrollment(where.enrollment)
-  const origin = O.getOrUndefined(args.worker) ?? enrollment.worker ?? (yield* Config.String("AGENT_RECORD_WORKER"))
-  const url = yield* urlOf(origin)
-  return { file: where.enrollment, data: where.data, enrollment, url }
-})
 
 const outcomesCommand = Command.make(
   "outcomes",
@@ -650,6 +603,7 @@ export const agentsCommand = Command.make("agents").pipe(
       eraseCommand,
       fingerprintCommand,
       refusedCommand,
+      searchCommand,
       viewCommand,
       briefingsCommand,
       briefingReadsCommand,

@@ -33,10 +33,8 @@ import { forgetMessages, stageMessages } from "../src/Messages.task.ts"
 import { rebuild } from "../src/Rebuild.task.ts"
 import { eraseStore, onRoute, unavailable } from "./support/EraseStore.fixture.ts"
 import { withLines } from "./support/Lines.fixture.ts"
-import { coverageKept, messagesKept } from "./support/Messages.fixture.ts"
-import { runNamed } from "./support/Queue.fixture.ts"
+import { coverageKept, keep, messagesKept, typed } from "./support/Messages.fixture.ts"
 import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
-import { part, store } from "./support/Stored.fixture.ts"
 
 type Needs =
   | Command.Environment
@@ -54,50 +52,6 @@ const services = Layer.mergeAll(
   Digest.layerWebCrypto,
   SecureRandom.layerWebCrypto
 )
-
-interface Copied {
-  readonly sessionId: string
-  readonly messageUuid: string
-}
-
-/** What a person typed at the prompt. */
-const typed = (input: {
-  readonly session: string
-  readonly uuid: string
-  readonly says: string
-  readonly from?: Copied
-}) => ({
-  type: "user",
-  sessionId: input.session,
-  uuid: input.uuid,
-  entrypoint: "cli",
-  timestamp: "2031-01-01T00:00:00Z",
-  message: { role: "user", content: input.says },
-  ...(input.from === undefined ? {} : { forkedFrom: input.from })
-})
-
-/** Leave each transcript in the outbox as a run of its own. */
-const keep = Effect.fnUntraced(function* (input: {
-  readonly data: string
-  readonly files: ReadonlyArray<{ readonly file: string; readonly lines: ReadonlyArray<object | string> }>
-}): Effect.fn.Return<void, Fails, Digest.Digest | FileSystem.FileSystem | Path.Path> {
-  yield* Effect.forEach(
-    input.files,
-    Effect.fnUntraced(function* (
-      { file, lines },
-      index
-    ): Effect.fn.Return<void, Fails, Digest.Digest | FileSystem.FileSystem | Path.Path> {
-      const texts = yield* Effect.forEach(
-        lines,
-        (line) => (Str.isString(line) ? Effect.succeed(line) : UnknownValue.FromJson.encodeEffect(line)),
-        { concurrency: 1 }
-      )
-      const { segment, bytes } = yield* part({ file, text: `${A.join(texts, "\n")}\n`, from: 0 })
-      yield* store({ data: input.data, run: runNamed(index + 1), machine: "one", segment, stored: bytes })
-    }),
-    { concurrency: 1, discard: true }
-  )
-})
 
 const builds = (folder: string) =>
   FileSystem.FileSystem.pipe(

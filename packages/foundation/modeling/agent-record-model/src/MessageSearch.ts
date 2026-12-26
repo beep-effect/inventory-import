@@ -17,6 +17,37 @@ import { AuthorKind, Message } from "./Message.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
+ * One word or phrase to find
+ *
+ * **Details**
+ *
+ * A blank one is refused, since every message holds a space.
+ *
+ * @see {@link MessageQuery} for the search it is part of
+ * @category schemas
+ */
+export const SearchPhrase = S.NonEmptyString.check(
+  S.isPattern(/\S/u, { expected: "a word or phrase that is not blank" })
+).pipe($I.annotate("SearchPhrase", { description: "One word or phrase to find" }))
+
+/**
+ * One word or phrase to find
+ *
+ * @see {@link SearchPhrase} for the schema that checks it
+ * @category models
+ */
+export type SearchPhrase = typeof SearchPhrase.Type
+export declare namespace SearchPhrase {
+  /**
+   * The encoded form accepted by the `SearchPhrase` schema.
+   *
+   * @see {@link SearchPhrase} for the schema that checks it
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
  * The words to find, and which messages to look in
  *
  * **Details**
@@ -29,7 +60,7 @@ import { $I } from "./internal/identity.ts"
  */
 export class MessageQuery extends S.Opaque<MessageQuery, { readonly brand: unique symbol }>()(
   S.Struct({
-    words: S.NonEmptyArray(S.NonEmptyString).pipe(
+    words: S.NonEmptyArray(SearchPhrase).pipe(
       S.annotateKey({ description: "The words or phrases that a message must hold, every one" })
     ),
     by: AuthorKind.pipe(
@@ -83,7 +114,13 @@ export class FoundMessage extends S.Opaque<FoundMessage, { readonly brand: uniqu
     ),
     message: Message.pipe(S.annotateKey({ description: "The message" }))
   }).pipe($I.annotate("FoundMessage", { description: "A message, and the thread it is in" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(FoundMessage).pipe(
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema)
+    }))
+  )
+}
 
 export declare namespace FoundMessage {
   /**

@@ -19,6 +19,8 @@ checkout that captures: an older reader takes a compressed segment for damaged t
 answered. One such line anywhere in a session, or in a sub-agent's transcript in its folder, leaves the whole session out.
 What was captured before an ordinary session went on under that launcher stays.
 
+`--t3-database` does not leave that launcher's threads out yet. Do not send what it captures to a store before it does.
+
 Words are typed before the model that will answer them is named. So capture holds back a session that names no model yet,
 and in every transcript whatever follows the last answer, until the next one. The closing lines of a finished session
 and the last words that nobody answered are therefore never captured. The report counts the sessions left out and
@@ -46,6 +48,30 @@ fetches everything.
 Claude Code and T3 Code begin some sessions with lines copied from another one. A rebuild counts such a line once, in the
 session it was copied from. Where that session is not in the evidence, the first copy counts instead. The summary of a
 rebuild says how many copied lines it left out and how many it counted for want of their source.
+
+`agents build-briefings` also gathers what was said in every Claude Code session of the store, as one table in
+`~/.cache/agent-record/messages/<Worker host>`: each message with its author, its time, its session and its thread.
+The table stays on this machine and is never published. `agents search <words>` finds the messages that hold all the
+words given, in any case or accent, the newest first. `--by`, `--session` and `--since` narrow it, and `--whole` shows
+each message whole. The author comes with the reason it was given: words a person typed at a prompt and words that
+only look like theirs have different reasons.
+
+What a search does not find:
+
+- Codex, Grok and T3 Code's own table. Only Claude Code's transcripts are gathered.
+- What a tool answered.
+- Lines that could not be read. The search says how many there are.
+- Anything captured since the last `agents build-briefings`. The search says when the table was gathered.
+
+An erase on this machine removes the table before it begins, and gathers it again without what was erased once it is
+done. If the erase stops on the way, there is no table until it is resumed or `agents build-briefings` runs. Another
+machine's table keeps the erased words until that machine gathers again. Until then
+its search leaves out every session on its own copy of the list of erased sessions, which `agents refused`, a capture
+and a send refresh. Erasing by fingerprint puts nothing on that list.
+
+Lines that another session copied from an erased one are left out of every table, and the rebuild and the search say how
+many. Their bytes stay stored in the other session until it is erased too. A summary that repeats the erased words, or a
+copy that does not name its source, cannot be found this way.
 
 The [weekly service](./systemd/agent-loop.service) requires Bubblewrap at `/usr/bin/bwrap`. On the
 rebuild host, keep the rebuild environment in `~/.config/agent-record/outcomes.env`. The service sees only the

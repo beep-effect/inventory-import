@@ -94,6 +94,20 @@ export const refusesEvidence = (
 }
 
 /**
+ * Each refused session as one text, for a query that has to leave them all out.
+ *
+ * **Details**
+ *
+ * A row's own text is its sender's person in lower case, its sender's machine, its harness and its session's id, with a
+ * slash between them.
+ *
+ * @see {@link refusesEvidence} for the same rule on one segment
+ * @category getters
+ */
+export const refusedKeys = (list: Pick<RefusedSessions, "entries">): ReadonlyArray<string> =>
+  A.map(list.entries, senderKey)
+
+/**
  * The reason why a source could not be read, in general words when the given one names a refused session.
  *
  * **Details**
