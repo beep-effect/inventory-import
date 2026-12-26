@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fac407ee2aeae35d3d175911b65e0675bd04b90036b5c0c0e9f512f887032477",
+  "review_key": "similar-code:review:v1:1de82e9e1f6e1082b39cfdf19698ddedcf0c14362341989951b1a9e21aa09c44",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tombstones writes the opening part: the operations that left a tombstone, the summary of the rebuild and the ids that were gone before. lastWords writes the whole closing message of an erase and calls tombstones for that part. One is a piece of the other, not a copy."
+}

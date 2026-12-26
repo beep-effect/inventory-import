@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:20159e7ee9270db37b0ec5f36d4c79407c93a6599f8471778c4383132af48d11",
+  "review_key": "similar-code:review:v1:9a5bdd8de5d883938ab31a24176f9aacc3174b616b4bc70b00b4382b236e3bd4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "servicesWith merges the app server's own services for its request handlers. modelsOn builds a host's platform once in a Layer.effect and hosts each domain model on it in a context of its own, in another Worker. Both wire layers, but share none of what they build."
+}

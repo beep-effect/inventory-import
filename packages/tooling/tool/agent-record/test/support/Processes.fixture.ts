@@ -69,24 +69,32 @@ export const saidFailure = <A, E>(result: Result.Result<A, E>) =>
     P.hasProperty(error, "_tag") && P.hasProperty(error, "reason") ? { tag: error._tag, reason: error.reason } : error
   )
 
+/** What the command would read on its standard input, when the caller gives it as a stream. */
+const inputOf = (stdin: ChildProcess.CommandOptions["stdin"]) =>
+  Stream.isStream(stdin) ? stdin.pipe(Stream.decodeText(), Stream.mkString, Effect.orDie) : Effect.succeed("")
+
 /**
- * A spawner that answers each command with what the effect `answer` gives for its program and words, so an answer can
- * also do what the real program would leave behind (a file it writes). A command the script does not know exits 1
- * with no output, as a missing or failing tool would.
+ * A spawner that answers each command with what the effect `answer` gives for its program, its words and its standard
+ * input, so an answer can also do what the real program would leave behind (a file it writes). A command the script
+ * does not know exits 1 with no output, as a missing or failing tool would.
  */
 export const effectfulSpawner = (
   answer: (command: {
     readonly program: string
     readonly args: ReadonlyArray<string>
+    readonly stdin: string
   }) => Effect.Effect<O.Option<{ readonly stdout: string; readonly code: number }>>
 ) =>
   ChildProcessSpawner.make((command) =>
     Effect.map(
       ChildProcess.isStandardCommand(command)
-        ? answer({
-            program: command.command,
-            args: A.map(command.args, (word) => (P.isString(word) ? word : Redacted.value(word)))
-          })
+        ? Effect.flatMap(inputOf(command.options.stdin), (stdin) =>
+            answer({
+              program: command.command,
+              args: A.map(command.args, (word) => (P.isString(word) ? word : Redacted.value(word))),
+              stdin
+            })
+          )
         : Effect.succeed(O.none<{ readonly stdout: string; readonly code: number }>()),
       (found) =>
         found.pipe(

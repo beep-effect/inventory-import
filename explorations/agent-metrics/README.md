@@ -85,6 +85,8 @@ Three about erasing, 2026-12-25:
   1Password item that each machine reads before it sends or rebuilds.
 - [An erase of a secret goes on past an unexplained gap](decisions/2026-12-25-an-erase-goes-on-past-a-gap-and-names-the-file.md)
   and names the file, and [the secret has at least 8 bytes](decisions/2026-12-25-a-secret-erased-by-fingerprint-has-at-least-8-bytes.md).
+- [An erased session also leaves the copies of what was sent](decisions/2026-12-25-an-erase-also-clears-the-copies-of-what-was-sent.md),
+  on each machine the next time it sends.
 
 ## Open questions
 

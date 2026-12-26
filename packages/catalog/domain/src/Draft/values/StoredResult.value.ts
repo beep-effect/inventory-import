@@ -42,6 +42,9 @@ export declare namespace StoredResultKind {
   export type Encoded = "NotConfirmed" | "Writing" | "Written"
 }
 
+const confirm = S.String.pipe(
+  S.annotateKey({ description: "The confirm's id: the command id of the press that made it" })
+)
 const importedBy = S.String.pipe(
   S.annotateKey({ description: 'Who confirmed, as the member record held it when it was stored, or "A former member"' })
 )
@@ -111,13 +114,13 @@ export declare namespace NotConfirmedResult {
  *
  * **Details**
  *
- * The latest confirm is stored and its items are being written: who and when, and no outcome yet.
+ * The latest confirm is stored and its items are being written: which confirm, who and when, and no outcome yet.
  *
- * @see {@link WritingResult.Encoded} for fields such as `kind` and `importedBy`
+ * @see {@link WritingResult.Encoded} for fields such as `kind` and `confirm`
  * @category models
  */
 export class WritingResult extends S.Opaque<WritingResult, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag("Writing"), importedBy, importedAt }).pipe(
+  S.Struct({ kind: S.tag("Writing"), confirm, importedBy, importedAt }).pipe(
     $I.annotate("WritingResult", {
       description: "The latest confirm is stored and its items are being written"
     })
@@ -127,11 +130,12 @@ export declare namespace WritingResult {
   /**
    * The `WritingResult` shape as it is encoded.
    *
-   * @see {@link WritingResult} for the schema that checks fields such as `kind` and `importedBy`
+   * @see {@link WritingResult} for the schema that checks fields such as `kind` and `confirm`
    * @category models
    */
   export interface Encoded {
     readonly kind: "Writing"
+    readonly confirm: string
     readonly importedBy: string
     readonly importedAt: DateTime.Utc
   }
@@ -142,14 +146,15 @@ export declare namespace WritingResult {
  *
  * **Details**
  *
- * The latest confirm's items are written: who and when, every row's outcome, and what the rules changed.
+ * The latest confirm's items are written: which confirm, who and when, every row's outcome, and what the rules changed.
  *
- * @see {@link WrittenResult.Encoded} for fields such as `kind` and `importedBy`
+ * @see {@link WrittenResult.Encoded} for fields such as `kind` and `confirm`
  * @category models
  */
 export class WrittenResult extends S.Opaque<WrittenResult, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Written"),
+    confirm,
     importedBy,
     importedAt,
     outcomes: S.Array(RowOutcome).pipe(S.annotateKey({ description: "Every row's outcome, by row then part" })),
@@ -164,11 +169,12 @@ export declare namespace WrittenResult {
   /**
    * The `WrittenResult` shape as it is encoded.
    *
-   * @see {@link WrittenResult} for the schema that checks fields such as `kind` and `importedBy`
+   * @see {@link WrittenResult} for the schema that checks fields such as `kind` and `confirm`
    * @category models
    */
   export interface Encoded {
     readonly kind: "Written"
+    readonly confirm: string
     readonly importedBy: string
     readonly importedAt: DateTime.Utc
     readonly outcomes: ReadonlyArray<RowOutcome.Encoded>

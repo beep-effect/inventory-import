@@ -6,7 +6,6 @@
 
 import { useAtomMount, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
@@ -62,7 +61,7 @@ import {
 } from "./ReviewBody.rules.ts"
 import { commitReview, importBlocked } from "./ReviewBody.runtime.ts"
 import { confirmHeldBackOf, confirmOnScreenOf, confirmingOf, pressConfirmOf } from "./ReviewConfirm.atoms.ts"
-import { saveReviewCsv } from "./ReviewDownload.atoms.ts"
+import { reviewDeliveryOf } from "./ReviewDownload.atoms.ts"
 import { reviewLocalOf, reviewReader, reviewUntickedOf } from "./ReviewDraft.atoms.ts"
 import { ReviewLines } from "./ReviewLines.component.tsx"
 import { useReviewMatch } from "./ReviewMatch.hook.ts"
@@ -231,7 +230,6 @@ function Region(props: LoadedProps) {
   const c = ReviewScreen.cases
   const registry = useAtomValue(registryOf)
   const pressConfirm = useAtomSet(pressConfirmOf(view.id))
-  const saveHeld = useAtomSet(saveReviewCsv, { mode: "promise" })
   // The confirm names the picture this screen holds (`pressConfirmOf`). Made on a picture somebody has changed since,
   // it is refused and nothing is written; the screen then takes the newer picture and says so above the review, until
   // the person confirms again.
@@ -243,15 +241,11 @@ function Region(props: LoadedProps) {
   return (
     <ReviewRegion
       reader={reviewReader}
-      deliverHeldCsv={(file) =>
-        Effect.promise(() =>
-          saveHeld({
-            view,
-            file,
-            stamp: CatalogStamp.make({ locale: reader.tag, catalogHash: reviewDownloadCatalogHash })
-          })
-        )
-      }
+      heldDelivery={reviewDeliveryOf({
+        registry,
+        view,
+        stamp: CatalogStamp.make({ locale: reader.tag, catalogHash: reviewDownloadCatalogHash })
+      })}
       heldCsvHeadings={[
         reader.say(ReviewNotice.cases.ReviewDownloadRow.make({}), reviewNotices),
         reader.say(ReviewNotice.cases.ReviewDownloadReason.make({}), reviewNotices)

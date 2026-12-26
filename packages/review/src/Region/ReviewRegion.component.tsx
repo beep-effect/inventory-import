@@ -35,7 +35,7 @@ import type { ReviewQueueProps } from "../Queue/ReviewQueue.component.tsx"
 import { ReviewQueue } from "../Queue/ReviewQueue.component.tsx"
 import type { UntickedRows } from "../SavedProgress/values/UntickedRows.value.ts"
 import { ActivityPanel } from "./ActivityPanel.component.tsx"
-import type { DeliverHeldCsv } from "./HeldDownload.browser.ts"
+import type { HeldDelivery } from "./HeldDownload.browser.ts"
 import { RegionControl, regionControls } from "./RegionControls.catalog.ts"
 import { regionLayout } from "./RegionLayout.atoms.ts"
 import type { RegionReader } from "./RegionReader.atoms.ts"
@@ -176,7 +176,7 @@ export type ReviewRegionProps = {
    */
   readonly summaryAction?: React.ReactNode
   /** Delivers the prepared CSV for a caller that records its own receipt before saving it. */
-  readonly deliverHeldCsv?: DeliverHeldCsv
+  readonly heldDelivery?: HeldDelivery
   /** The first two headings of the held-row CSV in the reader's language. */
   readonly heldCsvHeadings?: readonly [row: string, reason: string]
   /**
@@ -819,7 +819,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const saveHeld = () =>
     region.saveNotImported({
       fileName: heldFileName,
-      deliver: props.deliverHeldCsv,
+      delivery: props.heldDelivery,
       headings: props.heldCsvHeadings,
       reader: reader.words
     })

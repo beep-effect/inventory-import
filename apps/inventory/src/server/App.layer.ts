@@ -43,6 +43,7 @@ import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.v
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { CutOffConfirmsD1 } from "@inventory/catalog-host/CutOffConfirmsD1"
 import { CatalogLive } from "@inventory/catalog-host/Host"
+import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
 import { ItemOriginsD1 } from "@inventory/catalog-host/ItemOriginsD1"
 import { VersionedItemsD1 } from "@inventory/catalog-host/VersionedItemsD1"
 import type { Identity } from "@inventory/kernel/Identity"
@@ -273,7 +274,9 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
     catalog,
     mcpItems,
     knowledge,
-    commands
+    commands,
+    // The download of the rows not imported reads the rows the model's Result step lists.
+    ImportResultStoreD1
   )
 }
 

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2fe4c0fcd62060d54149fc3416f1e0bd6f97f0cd9fc63412e8685c42cfca59b9",
+  "review_key": "similar-code:review:v1:a287e2ab0a4140df12d08965501affda35f00640d9b244c3a56708cb750287d4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both warn that other machines may be waiting on this command's hold. sayStillHeld changes nothing: it reads this machine's copy of the list and names the time the hold ends, or says nothing when the copy has no such hold. liftAfterStop writes the list to remove the hold and warns only when that fails, without a time, because a hold that was written and never read back is not in the copy. Merging them would either lift a hold that must stay or stay silent about one that could not be lifted."
+}

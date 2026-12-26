@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2683433e0d6dfdc208e56668604dcae00cfa1239afcfd12e5f7012b4ee0d269c",
+  "review_key": "similar-code:review:v1:9d7fb363dd7035d43cdd12bcb1541667b48882c4668cef894d12e94e2e15e741",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LiveReview askAgain calls askImportAgain and then reads the review's history again, which the live review keeps for its undo. A refused download or confirm has no use for that history, so the shared function leaves it out."
+}

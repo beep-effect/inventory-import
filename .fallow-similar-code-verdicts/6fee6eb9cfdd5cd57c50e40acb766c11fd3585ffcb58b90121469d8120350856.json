@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6fee6eb9cfdd5cd57c50e40acb766c11fd3585ffcb58b90121469d8120350856",
+  "review_key": "similar-code:review:v1:b180a8d171eba0d63ddc718fc3088de4d3a7edb52f5bd23b833fc22f89d6e70b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "catalog-web importRefusalFor words an import's own refusals (moved, not found, or still being written at a take-back or a download) with a title and a sentence from the catalog. The client's reasonOf gives only a sentence, for an access reason, a missing import or any nonblank reason an error carries, and knows no catalog errors."
+}

@@ -15,7 +15,8 @@ import * as Str from "effect/String"
 
 import type { GitHubLogin, Harness, MachineName } from "@beep/agent-record-model/Common"
 
-import { RefusedSessions } from "./RefusedSessions.schema.ts"
+import type { RefusedSession } from "./RefusedSessions.schema.ts"
+import { RefusalHold, RefusedSessions } from "./RefusedSessions.schema.ts"
 import { sessionOf } from "./SessionFile.rules.ts"
 
 /** A file as its harness names it. */
@@ -54,6 +55,23 @@ export const refusesFile = (list: Pick<RefusedSessions, "entries">): ((file: Har
   const refused = HashSet.fromIterable(A.map(list.entries, sessionKey))
   return ({ harness, file }) =>
     O.exists(sessionOf({ harness, file }), (sessionId) => HashSet.has(refused, sessionKey({ harness, sessionId })))
+}
+
+/**
+ * Tell whether a list names a session, of the sender given or else of anybody.
+ *
+ * @category predicates
+ */
+export const namesSession = (
+  list: Pick<RefusedSessions, "entries">
+): ((session: {
+  readonly harness: Harness
+  readonly sessionId: string
+  readonly sender?: Sender | undefined
+}) => boolean) => {
+  const listed = HashSet.fromIterable(A.flatMap(list.entries, (entry) => [sessionKey(entry), senderKey(entry)]))
+  return ({ sender, ...session }) =>
+    HashSet.has(listed, sender === undefined ? sessionKey(session) : senderKey({ ...session, sender }))
 }
 
 /**
@@ -129,3 +147,72 @@ export const withKnown = ({
     holds: read.holds,
     entries: R.values(R.fromIterableBy([...held.entries, ...read.entries], senderKey))
   })
+
+/**
+ * What one erase wants a store's list to show.
+ *
+ * **Details**
+ *
+ * `id` names the erase, so that it changes only its own hold. A `hold` runs until `until` when it is written, and one
+ * that ends at `enough` or later is left as it is. No `hold` lifts the erase's own.
+ *
+ * @category models
+ */
+export interface RefusalChange {
+  readonly id: string
+  readonly entries: ReadonlyArray<RefusedSession>
+  readonly hold: O.Option<{ readonly until: DateTime.Utc; readonly enough: DateTime.Utc }>
+}
+
+/**
+ * The list just read with an erase's change in it, and with every entry that this machine already knew.
+ *
+ * **Details**
+ *
+ * An entry that is there keeps its first `refusedAt`. Another erase's hold is dropped only a day after it ended, since
+ * the clock of the machine that wrote it can differ.
+ *
+ * @category converting
+ */
+export const withChange = ({
+  read,
+  known,
+  change,
+  now
+}: {
+  readonly read: RefusedSessions
+  readonly known: Pick<RefusedSessions, "entries">
+  readonly change: RefusalChange
+  readonly now: DateTime.Utc
+}): RefusedSessions => {
+  const dayAgo = DateTime.subtract(now, { days: 1 })
+  const others = A.filter(read.holds, ({ id, until }) => id !== change.id && DateTime.isGreaterThan(until, dayAgo))
+  const own = O.map(change.hold, ({ until }) => RefusalHold.make({ id: change.id, until }))
+  const { entries } = withKnown({ read, held: { entries: [...change.entries, ...known.entries] } })
+  return RefusedSessions.make({ writtenAt: now, holds: [...others, ...O.toArray(own)], entries })
+}
+
+/**
+ * Tell whether a list shows an erase's change, and every entry that this machine already knew.
+ *
+ * @category predicates
+ */
+export const showsChange = ({
+  list,
+  known,
+  change
+}: {
+  readonly list: RefusedSessions
+  readonly known: Pick<RefusedSessions, "entries">
+  readonly change: RefusalChange
+}): boolean => {
+  const listed = HashSet.fromIterable(A.map(list.entries, senderKey))
+  const own = A.findFirst(list.holds, ({ id }) => id === change.id)
+  return (
+    A.every([...known.entries, ...change.entries], (entry) => HashSet.has(listed, senderKey(entry))) &&
+    O.match(change.hold, {
+      onNone: () => O.isNone(own),
+      onSome: ({ enough }) => O.exists(own, ({ until }) => DateTime.isGreaterThanOrEqualTo(until, enough))
+    })
+  )
+}
