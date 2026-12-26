@@ -128,7 +128,7 @@ const serversOf =
 const shimsPath = 'PATH="$HOME/.local/share/mise/shims:$PATH" '
 const fromTheRoot = 'cd "$(git rev-parse --show-toplevel)" && '
 
-const homeFolder = /(^|[\s"'=:])~\/|\$\{?HOME\b|\/home\/|\/root\/|\/Users\/|%USERPROFILE%/i
+const homeFolder = /(^|[\s"'=:])~\/|\$\{?HOME\b|(?<![\w.-])\/(?:home|root|Users)\/|%USERPROFILE%/i
 const exactPackage = /^((?:@[\w.-]+\/)?[\w.-]+)@(\d+\.\d+\.\d+(?:-[\w.-]+)?)$/
 const loopback = /^(localhost|.*\.localhost|127\..*|0\.0\.0\.0|\[::1?\]|\[::ffff:.*\])\.?$/
 
@@ -176,14 +176,16 @@ const packageFault =
       })
     )
 
+const workspaceFile = /^(apps|packages)\/(?!.*\.\.).*\.ts$/
+
 /**
- * Whether bun is given this repository's own code: a script the root names, since `bun run` falls back to an installed
- * package's program, or a file of a workspace.
+ * Whether bun is given this repository's own code: a file of a workspace, or a script the root names, since `bun run`
+ * falls back to an installed package's program for any other name.
  */
 const isOwnCode =
   (scripts: Checkout["scripts"]) =>
   ([first = "", second = ""]: ReadonlyArray<string>): boolean =>
-    first === "run" ? R.has(scripts, second) : /^(apps|packages)\/(?!.*\.\.).*\.ts$/.test(first)
+    first === "run" ? R.has(scripts, second) || workspaceFile.test(second) : workspaceFile.test(first)
 
 /** Why an entry is none of the three kinds that start anywhere, if it is none. */
 const startFault =
@@ -307,7 +309,7 @@ layer(here)("the MCP servers of the committed agent files", (it) => {
       const found = yield* repo.run("git", [
         "grep",
         "-lE",
-        '^mcpServers:|"(mcpServers|mcp)" *:|^\\[mcp_servers',
+        '^mcpServers:|"(mcpServers|mcp)" *:|^[[:space:]]*\\[?[[:space:]]*["\']?mcp_servers',
         "--",
         ...A.map(agentServerPlaces, (place) => `:(glob)${place}`),
         ...A.map(agentServerExclusions, (place) => `:(exclude,glob)${place}`)
@@ -349,6 +351,7 @@ const shell = (line: string) => ({ command: "sh", args: ["-c", line] })
 describe("the rule for an agent file's server", () => {
   it.effect.each<{ readonly entry: ServerEntry.Encoded }>([
     { entry: remote },
+    { entry: { url: "https://mcp.example.com/home/mcp" } },
     { entry: { httpUrl: remote.url } },
     { entry: { serverUrl: remote.url } },
     { entry: { command: "bunx", args: ["@scope/tool@1.2.3", "--flag"] } },
@@ -356,7 +359,8 @@ describe("the rule for an agent file's server", () => {
     { entry: { command: ["bunx", "tool@1.2.3"] } },
     { entry: shell(`${fromTheRoot}exec bunx --package pinned@2.0.0 pinned-mcp`) },
     { entry: { command: "bun", args: ["run", "beep", "agents", "mcp"] } },
-    { entry: { command: "bun", args: ["packages/a/src/bin.main.ts"] } }
+    { entry: { command: "bun", args: ["packages/a/src/bin.main.ts"] } },
+    { entry: { command: "bun", args: ["run", "packages/a/src/bin.main.ts"] } }
   ])(
     "allows $entry",
     Effect.fnUntraced(function* ({ entry }): Effect.fn.Return<void, S.SchemaError> {
@@ -387,6 +391,14 @@ describe("the rule for an agent file's server", () => {
     { entry: shell("bunx tool@1.2.3; other"), fault: 'starts "sh", which a checkout does not bring' },
     {
       entry: { command: "bun", args: ["packages/a/src/bin.main.ts", "~/notes"] },
+      fault: "names a home folder"
+    },
+    {
+      entry: { command: "bun", args: ["packages/a/src/bin.main.ts", "/home/alice/tool"] },
+      fault: "names a home folder"
+    },
+    {
+      entry: { command: "bunx", args: ["tool@1.2.3", "--dir=/home/alice/files"] },
       fault: "names a home folder"
     },
     {
