@@ -17,7 +17,6 @@ governs:
   - packages/catalog/host/src/ModelLineStore.adapter.ts
 supersedes:
   - "decisions/2026-11-30-when-the-model-and-d1-disagree-d1-wins-and-it-is-logged"
-  - "decisions/2026-11-30-an-items-page-edit-before-a-take-back-d1-wins-and-it-is-logged"
   - "explorations/alchemy-domain/decisions/2026-12-10-a-take-back-s-activity-line-stays-d1-s-until-edititem"
   - "explorations/alchemy-domain/decisions/2026-12-10-an-activity-line-is-tied-to-its-press#a line is shown once D1 holds its press"
   - "explorations/alchemy-domain/decisions/2026-12-19-the-projection-mirrors-an-edit-into-the-legacy-item-row"
@@ -43,8 +42,6 @@ disagreement to settle and no half-done second write to finish.
 
 - [D1 wins where the counts disagree](../../../decisions/2026-11-30-when-the-model-and-d1-disagree-d1-wins-and-it-is-logged.md)
   "goes with the bridge", which is gone.
-- [An edit before a take-back](../../../decisions/2026-11-30-an-items-page-edit-before-a-take-back-d1-wins-and-it-is-logged.md)
-  held until `EditItem`. The model now knows the edit, keeps the item and names it.
 - [A take-back's Activity line](2026-12-10-a-take-back-s-activity-line-stays-d1-s-until-edititem.md) was the older
   table's until `EditItem`. It is the model's now.
 - [A line tied to its press](2026-12-10-an-activity-line-is-tied-to-its-press.md) keeps its press. It no longer waits
@@ -58,6 +55,11 @@ disagreement to settle and no half-done second write to finish.
   removes its items one by one, a piece at a time. The test "a take-back stopped for twenty minutes after its first
   piece takes the rest back, and nothing is counted twice" (`packages/catalog/domain/test/TakeBackItems.test.ts`)
   holds the rule. `TakeBack.slow.test.ts` and `TakeBackStanding.slow.test.ts` hold what a take-back must keep and name.
+
+**What ended by its own words.**
+[An edit before a take-back](../../../decisions/2026-11-30-an-items-page-edit-before-a-take-back-d1-wins-and-it-is-logged.md)
+held "until `EditItem`". The model now knows the edit, keeps the item and names it. That file is not marked superseded
+yet, because the active goal's plan still cites it.
 
 **How to reverse.** A new decision, before step 10 drops the older tables. Imports confirmed after this change have no
 rows there, so going back would first copy them from the model's tables.
