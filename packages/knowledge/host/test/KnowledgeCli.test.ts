@@ -26,6 +26,7 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stdio from "effect/Stdio"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Terminal from "effect/Terminal"
 import * as Command from "effect/cli/Command"
 import * as HttpClient from "effect/http/HttpClient"
@@ -502,12 +503,13 @@ layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
     "revision zero is never a published refutation target",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
       const claim = yield* encodeClaim(
-        ProposePayload.make({
-          ...claimed,
-          head: 1,
-          correction: O.some(Correction.cases.Refuted.make({ refutes: 0 })),
-          probes: [Probe.cases.GoalDone.make({ goal: "forms" })]
-        })
+        ProposePayload.make(
+          Struct.assign(claimed, {
+            head: 1,
+            correction: O.some(Correction.cases.Refuted.make({ refutes: 0 })),
+            probes: [Probe.cases.GoalDone.make({ goal: "forms" })]
+          })
+        )
       )
       const run = yield* ranSigningIn({ words: ["propose", "--json", claim], polls: [] })
       const said = yield* Effect.fromOption(run.failed).pipe(Effect.orDie)
@@ -521,12 +523,13 @@ layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
     "a goal probe cannot clear a step and costs no device approval",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
       const claim = yield* encodeClaim(
-        ProposePayload.make({
-          ...claimed,
-          state: BlockerState.Enum.Cleared,
-          reason: Reason.cases.WaitsOnStep.make({ goal: "forms", step: 2 }),
-          probes: [Probe.cases.GoalDone.make({ goal: "forms" })]
-        })
+        ProposePayload.make(
+          Struct.assign(claimed, {
+            state: BlockerState.Enum.Cleared,
+            reason: Reason.cases.WaitsOnStep.make({ goal: "forms", step: 2 }),
+            probes: [Probe.cases.GoalDone.make({ goal: "forms" })]
+          })
+        )
       )
       const run = yield* ranSigningIn({ words: ["propose", "--json", claim], polls: [] })
       const said = yield* Effect.fromOption(run.failed).pipe(Effect.orDie)
@@ -540,12 +543,13 @@ layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
     "a claim with problems names them all, is not sent and asks nobody for a grant",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
       const claim = yield* encodeClaim(
-        ProposePayload.make({
-          ...claimed,
-          state: BlockerState.Enum.Cleared,
-          validFrom: DateTime.makeUnsafe("2027-01-01T00:00:00.000Z"),
-          head: 1
-        })
+        ProposePayload.make(
+          Struct.assign(claimed, {
+            state: BlockerState.Enum.Cleared,
+            validFrom: DateTime.makeUnsafe("2027-01-01T00:00:00.000Z"),
+            head: 1
+          })
+        )
       )
       const run = yield* ranSigningIn({
         words: ["propose", "--json", claim],

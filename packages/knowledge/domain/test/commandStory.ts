@@ -327,7 +327,7 @@ export const reviewLegacy = Effect.fnUntraced(function* (input: Reason | Publish
   const proposal = Proposal.make({ ...claim, digest, submittedAt: DateTime.makeUnsafe(submit.now) })
   const pending = HashMap.make([proposal.proposalId, proposal])
   const state = historical
-    ? Published.make({ ...input, pending })
+    ? Published.make(Struct.assign(input, { pending }))
     : Unpublished.make({
         organizationId: O.some(organizationId),
         item: O.some(item),
