@@ -207,7 +207,8 @@ export const withRealFolders = Effect.fn("withRealFolders")(function* (
     ],
     sharedTools: A.dedupe(A.appendAll(list.sharedTools, A.flatten(tools))),
     sharedServers: list.sharedServers,
-    otherProjects: list.otherProjects
+    otherProjects: list.otherProjects,
+    repositories: list.repositories
   })
 })
 

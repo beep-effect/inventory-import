@@ -5,7 +5,7 @@
  */
 
 import { describe, it } from "@effect/vitest"
-import { assertNone, assertSome, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
+import { assertFalse, assertNone, assertSome, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
@@ -14,6 +14,8 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 
+import { RepositoryName } from "@beep/agent-record-model/Common"
+import { EnrolledRepository } from "@beep/agent-record-model/LocalEnrollment"
 import { ClientName, ClientOwner, MineOwner, Owner, OwnerList, PrivateOwner } from "@beep/agent-record-model/Owner"
 import { OwnerSigns, Placement } from "@beep/agent-record-model/Placement"
 import { UnknownValue } from "@beep/schema/Wire"
@@ -349,6 +351,38 @@ describe("the list of owners", () => {
       })
       assertSome(folderOf("/home/x/work/other"), { sign: "/home/x/work", owner: MineOwner.make({}) })
       assertNone(folderOf("/home/x/clients/acme/bin/search/index.ts"))
+    })
+  )
+
+  it.effect(
+    "names the repository of the innermost clone that holds a path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const { repositories } = yield* read({
+        ...listed,
+        repositories: [
+          { repository: "someone/outer", clones: ["/home/x/work/outer"] },
+          { repository: "someone/inner", clones: ["/home/x/work/outer/inner"] }
+        ]
+      })
+      const named = EnrolledRepository.holding(repositories)
+      assertSome(named("/home/x/work/outer"), RepositoryName.make("someone/outer"))
+      assertSome(named("/home/x/work/outer/inner/src"), RepositoryName.make("someone/inner"))
+      assertNone(named("/home/x/work/outer-two"))
+    })
+  )
+
+  it.effect(
+    "is refused when two repositories claim one clone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const clones = ["/home/x/work/site"]
+      const isRead = yield* read({
+        ...listed,
+        repositories: [
+          { repository: "someone/site", clones },
+          { repository: "someone/other", clones }
+        ]
+      }).pipe(Effect.isSuccess)
+      assertFalse(isRead)
     })
   )
 

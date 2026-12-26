@@ -7,7 +7,11 @@
  */
 
 import * as A from "effect/Array"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -33,7 +37,22 @@ export class EnrolledRepository extends S.Opaque<EnrolledRepository, { readonly 
       S.String.check(S.isPattern(/^\/.+[^/]$/, { expected: "an absolute folder with no slash at its end" }))
     ).pipe(S.annotateKey({ description: "The folders it is cloned in on this machine" }))
   }).pipe($I.annotate("EnrolledRepository", { description: "One enrolled repository and its clones here" }))
-) {}
+) {
+  /** The repository whose clone holds a path. Of two clones where one is in the other, the inner one decides. */
+  static readonly holding = (
+    several: ReadonlyArray<EnrolledRepository>
+  ): ((path: string) => O.Option<RepositoryName>) => {
+    const clones = A.sort(
+      A.flatMap(several, ({ repository, clones: folders }) => A.map(folders, (folder) => ({ repository, folder }))),
+      Order.flip(Order.mapInput(Num.Order, ({ folder }: { readonly folder: string }) => Str.length(folder)))
+    )
+    return (path) =>
+      O.map(
+        A.findFirst(clones, ({ folder }) => path === folder || Str.startsWith(`${folder}/`)(path)),
+        ({ repository }) => repository
+      )
+  }
+}
 
 export declare namespace EnrolledRepository {
   /**
