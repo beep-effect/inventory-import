@@ -26,7 +26,6 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 import * as DevTools from "effect/devtools/DevTools"
 import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
@@ -104,13 +103,12 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
-import type { OrganizationRecordsShape } from "@inventory/kernel/OrganizationRecords"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable, storageInBackground } from "@inventory/kernel/Storage"
 import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { AccessStoresD1 } from "@inventory/model-app/AccessHost"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
-import { departureOn, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
+import { modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
 import worker from "../../../cloudflare.config.ts"
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
@@ -624,32 +622,6 @@ export const aroundWrites = (wrap: {
  */
 export const testAppAround = (around: Layer.Layer<ImportStore, never, StoreNeeds>) =>
   testAppWithOn({ ai: noAi, around: O.some(around), models: ModelsInMemory })
-
-/**
- * `ModelsInMemory` on `catalogStores`, with the list of an organization's records written as each view applies an
- * event, as `bun run dev` and the model Worker write it. `remember` stands around that write, so a test can make it
- * slow. It cannot make it fail: this platform delivers nothing more once one delivery died.
- */
-export const modelsRemembering = <E, R>({
-  catalogStores,
-  remember
-}: {
-  readonly catalogStores: Layer.Layer<Layer.Success<typeof CatalogStoresD1>, E, R>
-  readonly remember: (next: OrganizationRecordsShape["remember"]) => OrganizationRecordsShape["remember"]
-}) =>
-  Layer.unwrap(
-    departureOn({ trial: () => O.none(), history: O.none() }).pipe(
-      Effect.map((departure) =>
-        Models.inMemoryOn({
-          platform: clockedPlatform,
-          catalogStores,
-          departure: Struct.assign(departure, {
-            records: Struct.assign(departure.records, { remember: remember(departure.records.remember) })
-          })
-        })
-      )
-    )
-  )
 
 /** The confirm plans of the store beneath, each read of one plan made once `before` has ended. */
 const plansReadAfter = (before: Effect.Effect<unknown>) =>

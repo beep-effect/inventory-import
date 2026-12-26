@@ -363,6 +363,19 @@ const groupInputs = ({
 /** The writes the D1 store is sent twice, to show a repeated write changes nothing. */
 const writtenTwice = ["row act", "remove"]
 
+/** What a write needs done first, by the write's label: an import is removed once none of its items are left. */
+const beforeWrite: R.ReadonlyRecord<
+  string,
+  (importId: ImportId) => Effect.Effect<void, SqlError.SqlError, SqlClient.SqlClient>
+> = {
+  remove: Effect.fnUntraced(function* (
+    importId: ImportId
+  ): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+    const sql = yield* SqlClient.SqlClient
+    yield* sql`DELETE FROM itemRow WHERE importId = ${importId}`
+  })
+}
+
 /** What each write leaves in both stores beyond their being equal, by the write's label. */
 const afterWrite: R.ReadonlyRecord<string, (actual: Effect.Success<ReturnType<typeof snapshot>>) => void> = {
   "row act": (actual) => {
@@ -472,8 +485,9 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
           ["remove", writes.remove]
         ] as const
         for (const [label, write] of cases) {
-          // An import is removed once none of its items are left.
-          if (label === "remove") yield* sql`DELETE FROM itemRow WHERE importId = ${generated}`
+          yield* R.get(beforeWrite, label).pipe(
+            O.match({ onNone: () => Effect.void, onSome: (prepare) => prepare(generated) })
+          )
           yield* twin.write([write])
           yield* d1.write(A.contains(writtenTwice, label) ? [write, write] : [write])
           const actual = yield* same
