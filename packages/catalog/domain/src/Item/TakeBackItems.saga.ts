@@ -71,9 +71,9 @@ const piecePatience = "60 seconds"
  * **Details**
  *
  * The key is `takeback:${importId}:${change}`, so a second start for the same take-back is the same run. `since` is
- * the change of the import's take-back before this one (0 for none): the replacements of a confirm the screen saw
- * before it were walked by that take-back, so this one leaves them alone. `by` is the member who took the import back;
- * the walk acts as them.
+ * the change of the import's take-back before this one (0 for none): what a confirm made before it created and
+ * replaced was walked by that take-back, so this one leaves it alone. `by` is the member who took the import back; the
+ * walk acts as them.
  *
  * @category models
  */
@@ -102,10 +102,12 @@ export class TakeBackItems extends Domain.Saga(
  *
  * The first step reads the items through `HeldItems` (the import's stored creates and its replacements not put back)
  * and each one's confirm plan through `ConfirmPlanStore`: the plan dates the confirm, by the change its screen had
- * seen, and names the row of each replacement. A create is walked when its confirm came before the take-back, a
- * replacement when its confirm came after the take-back before (`since`) and before this one. Replacements go first,
- * latest first, so an item the import created and then replaced is back on its create's version when its removal is
- * sent. A take-back that is no longer the import's last, or whose walk is already recorded, walks nothing.
+ * seen, and names the row of each replacement. A create and a replacement are walked when their confirm came after the
+ * take-back before (`since`) and before this one. An import opens again only once the walk of its last take-back is
+ * recorded, so an item that an earlier confirm created and that is still stored was kept by that walk, and stays. A
+ * create whose confirm has no plan stored any more is walked. Replacements go first, latest first, so an item the
+ * import created and then replaced is back on its create's version when its removal is sent. A take-back that is no
+ * longer the import's last, or whose walk is already recorded, walks nothing.
  *
  * A piece sends its items side by side, 16 at once, the steps of one item one after another in the walk's order (its
  * restores, latest first, then its removal), and then waits once until `ItemRows` has written every row it changed,
@@ -220,7 +222,10 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           { concurrency: 1 }
         )
         const removals = yield* Effect.forEach(
-          A.filter(reached.created, (row) => !O.exists(stagedOf(row.confirm), ({ seen }) => seen >= change)),
+          A.filter(
+            reached.created,
+            (row) => !O.exists(stagedOf(row.confirm), ({ seen }) => seen < since || seen >= change)
+          ),
           (row) =>
             Effect.zipWith(skuOf(row.item), versionOf(row), (sku, after) =>
               TakeBackStep.cases.Remove.make({

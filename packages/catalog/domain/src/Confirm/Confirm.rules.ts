@@ -16,9 +16,12 @@ import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.v
 import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { recordedRowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { UnsettledOutcome } from "@inventory/catalog-contract/Import/values/UnsettledOutcome.value"
+import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { itemKeyOf } from "../Item/ItemText.schema.ts"
+import type { ItemInstance } from "../Item/values/ItemInstance.value.ts"
 import type { Review } from "../Review/Review.rules.ts"
 import { ReviewedRow } from "../Review/Review.rules.ts"
 import { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
@@ -71,6 +74,22 @@ export const plannedItems = (
   plan: ConfirmPlan
 ): ReadonlyArray<Extract<PlannedRow, { readonly status: "Ready" | "Update" }>> =>
   A.filter(plan.rows, PlannedRow.isAnyOf(["Ready", "Update"]))
+
+/**
+ * The items a plan writes in the organization, the new ones and the replacements, each once and keyed as the `Item`
+ * aggregate keys it (`itemKeyOf` of the SKU's key).
+ *
+ * @category getters
+ */
+export const itemsWrittenBy = (input: {
+  readonly organizationId: string
+  readonly plan: ConfirmPlan
+}): ReadonlyArray<ItemInstance> =>
+  A.dedupe(
+    A.map(plannedItems(input.plan), ({ item }) =>
+      itemKeyOf({ organizationId: input.organizationId, sku: skuKey(item) })
+    )
+  )
 
 /**
  * The plan of a confirm, from the review as it stands. A ready row is created, or replaces the stored item when the

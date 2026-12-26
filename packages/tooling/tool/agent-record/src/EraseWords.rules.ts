@@ -67,11 +67,15 @@ const notYetSent =
   " This covers only what is stored now. A run captured but not yet sent can still bring the value back: run " +
   "`bun run beep agents send` on each capturing machine, then run this erase again."
 
-/** What to say of the copies no erase reaches, on the machines that captured what is gone and on the one that builds. */
-const stillOnMachines =
-  " Each capturing machine still keeps what it sent under `sent/` in its data folder, and nothing removes that copy: " +
-  "a rebuild with `--data` over that folder reads it again. The machine that builds the briefings keeps a copy of the " +
-  "evidence under `tables` in its data folder until `bun run beep agents build-briefings` runs again."
+/** What to say of the copies that hold an erased secret still. The list of erased sessions clears sessions alone. */
+const secretInCopies =
+  " Each capturing machine still keeps what it sent under `sent/` in its data folder, and nothing removes a secret " +
+  "from that copy: a rebuild with `--data` over that folder reads it again."
+
+/** What to say of the copy that no erase reaches, on the machine that builds the briefings. */
+const stillBuilding =
+  " The machine that builds the briefings keeps a copy of the evidence under `tables` in its data folder until " +
+  "`bun run beep agents build-briefings` runs again."
 
 /** What to say of the folders that other runs left, or nothing when there are none. */
 const othersLeft = ({ kept, others }: { readonly kept: string; readonly others: ReadonlyArray<string> }): string =>
@@ -174,14 +178,17 @@ const onTheList = ({
       A.map(
         missing,
         ({ sessionId }) =>
-          ` Session ${sessionId} is not on the list of erased sessions, so its next lines can come back. Add it as ` +
-          "the README of `@beep/agent-record` shows."
+          ` Session ${sessionId} is not on the list of erased sessions, so its next lines can come back and ` +
+          "each capturing machine keeps its copy of it under `sent/`. Add it as the README of `@beep/agent-record` shows."
       ),
       ""
     )
   return A.isReadonlyArrayEmpty(sessions)
     ? ""
-    : " Their next lines are left out on each machine where `bun run beep agents refused` was run for this store."
+    : " Their next lines are left out on each machine where `bun run beep agents refused` was run for this store. At its " +
+        "next `bun run beep agents send`, such a machine also removes them from its copies of what it sent, under " +
+        "`sent/` in its data folder. Any other machine keeps its copies, and a rebuild with `--data` over that folder " +
+        "reads them again."
 }
 
 /**
@@ -250,10 +257,10 @@ export const lastWords = ({
     [
       tombstones({ done, gone: before }),
       holesPassed(A.flatMap(done, ({ gaps }) => gaps)),
-      A.isReadonlyArrayEmpty(erased) ? notYetSent : "",
+      A.isReadonlyArrayEmpty(erased) ? `${notYetSent}${secretInCopies}` : "",
       list,
       stillArriving(partly),
-      stillOnMachines,
+      stillBuilding,
       othersLeft({ kept, others })
     ],
     ""

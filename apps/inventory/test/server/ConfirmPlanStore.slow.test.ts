@@ -37,6 +37,7 @@ import { ConfirmPlanStoreD1 } from "@inventory/catalog-host/ConfirmPlanStoreD1"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
+import { emptyPlanOf } from "./support/emptyPlan.ts"
 
 const prairie = "org_prairie"
 const northline = "org_northline"
@@ -46,23 +47,6 @@ const racingId = ConfirmId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c62")
 const sharedId = ConfirmId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c63")
 const draft = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c64")
 
-const planWith = ({
-  commandId,
-  digest
-}: {
-  readonly commandId: ConfirmId
-  readonly digest: string
-}): StagedConfirmPlan =>
-  StagedConfirmPlan.make({
-    commandId,
-    seen: 2,
-    shown: "shown",
-    planAt: 3,
-    digest,
-    plan: ConfirmPlan.make({ draft, rows: [] }),
-    replacements: []
-  })
-
 const largePlan = ({
   commandId,
   digest
@@ -71,7 +55,7 @@ const largePlan = ({
   readonly digest: string
 }): StagedConfirmPlan =>
   StagedConfirmPlan.make(
-    Struct.assign(planWith({ commandId, digest }), {
+    Struct.assign(emptyPlanOf({ importId: draft, commandId, digest }), {
       plan: ConfirmPlan.make({
         draft,
         rows: A.makeBy(1_000, (index) =>
@@ -108,7 +92,7 @@ for (const [name, store] of stores) {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ConfirmPlanStore> {
         const plans = yield* ConfirmPlanStore
         const commandId = ConfirmId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c67")
-        const plan = planWith({ commandId, digest: "expiry-page" })
+        const plan = emptyPlanOf({ importId: draft, commandId, digest: "expiry-page" })
         yield* plans.stage({ organizationId: prairie, plan })
         yield* TestClock.adjust("1 second")
         yield* plans.stage({ organizationId: northline, plan })
@@ -132,7 +116,7 @@ for (const [name, store] of stores) {
       "returns none before staging and reads back an empty plan",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ConfirmPlanStore> {
         const plans = yield* ConfirmPlanStore
-        const empty = planWith({ commandId: emptyId, digest: "empty" })
+        const empty = emptyPlanOf({ importId: draft, commandId: emptyId, digest: "empty" })
         const key = { organizationId: prairie, commandId: emptyId }
         const before = yield* plans.get(key)
         const staged = yield* plans.stage({ organizationId: prairie, plan: empty })
@@ -185,7 +169,7 @@ for (const [name, store] of stores) {
           ]
         })
         const plan = StagedConfirmPlan.make(
-          Struct.assign(planWith({ commandId, digest: "with-basis" }), {
+          Struct.assign(emptyPlanOf({ importId: draft, commandId, digest: "with-basis" }), {
             plan: ConfirmPlan.make({ draft, rows: [row] })
           })
         )
@@ -213,7 +197,7 @@ for (const [name, store] of stores) {
       "concurrent stages and a later retry return the same complete first plan",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ConfirmPlanStore> {
         const plans = yield* ConfirmPlanStore
-        const first = planWith({ commandId: racingId, digest: "empty" })
+        const first = emptyPlanOf({ importId: draft, commandId: racingId, digest: "empty" })
         const second = largePlan({ commandId: racingId, digest: "with rows" })
         const [left, right] = yield* Effect.all(
           [
@@ -228,7 +212,7 @@ for (const [name, store] of stores) {
         expect(right).toEqual(left)
         const retried = yield* plans.stage({
           organizationId: prairie,
-          plan: planWith({ commandId: racingId, digest: "retry" })
+          plan: emptyPlanOf({ importId: draft, commandId: racingId, digest: "retry" })
         })
         const saved = yield* plans.get({ organizationId: prairie, commandId: racingId })
         expect(retried).toEqual(left)
@@ -239,8 +223,8 @@ for (const [name, store] of stores) {
       "the same command id in two organizations identifies two separate plans",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, ConfirmPlanStore> {
         const plans = yield* ConfirmPlanStore
-        const one = planWith({ commandId: sharedId, digest: "prairie" })
-        const two = planWith({ commandId: sharedId, digest: "northline" })
+        const one = emptyPlanOf({ importId: draft, commandId: sharedId, digest: "prairie" })
+        const two = emptyPlanOf({ importId: draft, commandId: sharedId, digest: "northline" })
         yield* plans.stage({ organizationId: prairie, plan: one })
         const before = yield* plans.get({ organizationId: northline, commandId: sharedId })
         const staged = yield* plans.stage({ organizationId: northline, plan: two })
@@ -256,8 +240,8 @@ for (const [name, store] of stores) {
         const plans = yield* ConfirmPlanStore
         const commandId = ConfirmId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c66")
         const key = { organizationId: prairie, commandId }
-        const first = planWith({ commandId, digest: "first" })
-        const otherTenant = planWith({ commandId, digest: "northline" })
+        const first = emptyPlanOf({ importId: draft, commandId, digest: "first" })
+        const otherTenant = emptyPlanOf({ importId: draft, commandId, digest: "northline" })
         yield* plans.stage({ ...key, plan: first })
         yield* plans.stage({ organizationId: northline, plan: otherTenant })
         const now = yield* DateTime.now
@@ -275,7 +259,7 @@ for (const [name, store] of stores) {
         const untouched = yield* plans.get({ organizationId: northline, commandId })
         expect(removed).toEqual(O.none())
         expect(untouched).toEqual(O.some(otherTenant))
-        const second = planWith({ commandId, digest: "second" })
+        const second = emptyPlanOf({ importId: draft, commandId, digest: "second" })
         yield* plans.stage({ ...key, plan: second })
         yield* plans.removeExpired(candidate)
         yield* plans.keepAccepted(candidate)
@@ -307,9 +291,9 @@ type PlanObservation = {
   }
 }
 
-const firstPlan = planWith({ commandId: sharedId, digest: "first" })
-const replacement = planWith({ commandId: sharedId, digest: "retry" })
-const otherPlan = planWith({ commandId: sharedId, digest: "other" })
+const firstPlan = emptyPlanOf({ importId: draft, commandId: sharedId, digest: "first" })
+const replacement = emptyPlanOf({ importId: draft, commandId: sharedId, digest: "retry" })
+const otherPlan = emptyPlanOf({ importId: draft, commandId: sharedId, digest: "other" })
 
 const deliveries = Effect.fnUntraced(function* (): Effect.fn.Return<
   A.NonEmptyReadonlyArray<PlanObservation>,

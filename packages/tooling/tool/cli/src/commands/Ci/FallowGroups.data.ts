@@ -176,6 +176,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Item/values/ItemRowsState.value.ts",
       "src/Item/values/ItemValues.value.ts",
       "src/Item/values/ReplacedCopy.value.ts",
+      "src/Item/values/VersionedItem.value.ts",
       "src/Item/values/WriteMark.value.ts",
       "src/internal/pascalReviewText.ts"
     ]
@@ -293,6 +294,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Confirm/Confirm.rules.ts",
       "src/Confirm/CutOffConfirms.handler.ts",
       "src/Confirm/CutOffConfirms.memory.ts",
+      "src/Confirm/StillWriting.rules.ts",
       "src/Item/CatalogueCapture.rules.ts",
       "src/Item/ForgetItem.rewrite.ts",
       "src/Item/HeldItems.memory.ts",
@@ -311,6 +313,8 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Item/ItemsPage.query.ts",
       "src/Item/LegacyMemory.port.ts",
       "src/Item/TakeBackItemsOnTakenBack.policy.ts",
+      "src/Item/VersionedItems.memory.ts",
+      "src/Item/VersionedItems.port.ts",
       "src/Item/WriteOnConfirm.policy.ts",
       "src/Review/internal/proposals.ts"
     ]

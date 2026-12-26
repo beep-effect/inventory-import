@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -27,6 +28,7 @@ import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { savePrivateFile } from "./PrivateFile.task.ts"
 import { heldUntil } from "./RefusedSessions.rules.ts"
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
+import { clearSent } from "./SentCopies.task.ts"
 import { countRefused, trimRun } from "./TrimRun.task.ts"
 
 const stop = (reason: string) => TransferStopped.make({ reason })
@@ -84,6 +86,8 @@ export interface Sent {
   readonly runs: number
   readonly objects: number
   readonly bytes: number
+  /** The segments of erased sessions that were taken out of the copies of earlier runs. */
+  readonly cleared: number
   /** When an erase holds the queue: the time at which it ends at the latest. The runs left wait for the next sending. */
   readonly heldUntil: O.Option<DateTime.Utc>
 }
@@ -240,6 +244,9 @@ const uploadRun = Effect.fn("agents.uploadRun")(function* (input: {
  * without the sessions on it, and nothing more is sent while an erase holds the queue. A run half sent goes first, as
  * it was, with a warning when it holds an erased session. With no list, runs go as they were captured.
  *
+ * Before the first run, the sessions on the list leave the copies of the runs sent earlier. That comes first so that a
+ * Worker that does not answer cannot put it off, and it happens with an empty queue too.
+ *
  * @category programs
  */
 export const send = Effect.fn("agents.send")(function* <E = never, R = never>(input: {
@@ -255,10 +262,20 @@ export const send = Effect.fn("agents.send")(function* <E = never, R = never>(in
   const client = yield* remote({ url: input.url, credential })
   const outbox = path.join(data, "outbox")
   const sent = path.join(data, "sent")
+  const listed = yield* refusals
+  const cleared = yield* O.match(listed, {
+    onNone: () => Effect.succeed(0),
+    onSome: (list) => clearSent({ data, refused: list })
+  })
+  // Said at once: a sending that fails later gives no total, and the next one finds nothing left to remove.
+  if (cleared > 0)
+    yield* Console.log(
+      `Removed ${cleared} segment${cleared === 1 ? "" : "s"} of erased sessions from the copies of what was sent before.`
+    )
   const { begun, folders } = yield* queueOf(data)
   return yield* Effect.reduce(
     folders,
-    (): Sent => ({ runs: 0, objects: 0, bytes: 0, heldUntil: O.none() }),
+    (): Sent => ({ runs: 0, objects: 0, bytes: 0, cleared, heldUntil: O.none() }),
     Effect.fnUntraced(function* (total, folder): Effect.fn.Return<Sent, SendFailure | E, Files | R> {
       if (O.isSome(total.heldUntil)) return total
       const run = yield* RunName.decodeEffect(folder).pipe(

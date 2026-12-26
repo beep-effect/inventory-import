@@ -175,22 +175,25 @@ An erased session's transcript stays on its own machine and can still grow. The 
 [list of erased sessions](#keep-an-erased-session-out), which keeps its next lines out. On a machine where no list is set
 up, no session erase starts. A secret can be erased there.
 
-An erase, of a session or a secret, covers the shared store only. Each capturing machine keeps its own copy of what it
-sent in `sent/<run>` under its data folder. Nothing removes that copy, and `agents rebuild --data` over that folder reads
-it again. The machine that builds the briefings keeps a copy of the evidence under `tables` in its data folder until
-`agents build-briefings` runs again.
+An erase, of a session or a secret, covers the shared store itself. Each capturing machine also keeps its own copy of what
+it sent in `sent/<run>` under its data folder. An erased session leaves that copy at the machine's next `agents send`, if
+the machine has the list. Nothing removes a secret from it, nor a session on a machine with no list, and `agents rebuild
+--data` over that folder reads them again. The machine that builds the briefings keeps a copy of the evidence under
+`tables` in its data folder until `agents build-briefings` runs again.
 
 When it finishes, it names each file with a hole that it passed: a place where no earlier range is stored for that machine
 and file, often because an earlier erase removed it. A part of the secret at the edge of a hole cannot be found. If the
 last range of a file was removed, nothing shows that it is gone.
 
-These stop it before anything changes:
+These stop it before anything is removed from the store:
 
 - For a secret, a stored segment has no manifest. A run may still be on its way: run `agents send` on that machine, then
   try again. A session erase goes on without that run and names the machine, unless no stored manifest names the
   session: that run may hold it, so the erase stops. Among several sessions, one that is already on the list stops
   nothing.
-- New evidence arrived each of the three times that the erase was planned. Wait until no machine is sending.
+- New evidence arrived each of the three times that the erase was planned. Wait until no machine is sending, then run
+  it again. The session may be on the list by then. If so, its next lines are left out and its copies under `sent/` go
+  at each machine's next `agents send`, while the store still holds it.
 - Two captured ranges of one file overlap from different places. A run that was cut short and then tried again is no such
   case, but two captures at once can be, and so can a run that an older version cut short while the file was growing. A
   rebuild counts the lines they share twice. Erase the session that the message points to instead.
@@ -235,13 +238,19 @@ that rebuilds before any that captures. From then on:
   Codex sub-agent is a thread of its own, so erase and list each one by its own id. Capture and `agents send` go by the
   harness and session id alone, whichever sender the entry names.
 - `agents send` reads the list again first. It takes the session out of each queued run whose sending has not begun.
+- `agents send` then removes the session from the copies of what this machine sent before, also when nothing is queued,
+  and says how many segments that were. A copy that it cannot read is named in a warning and does not stop the sending.
+  Segment files that no manifest names go too, since nothing tells whose they are. The copies of all stores lie in one
+  `sent/` folder, and each sending clears it by the list of the store that it sends to.
 - A run whose sending was tried goes first, as it was, since a part of it may already be stored. That holds even if the
   Worker answered with a failure on its first file, as it does while an erase runs. Only when the Worker refused the
   machine's token there is nothing of the run stored, and the session is still taken out. The oldest queued run also goes
   as it was at the first sending after this update, because nothing tells whether it was begun. If such a run holds a
-  listed session, `agents send` warns how many of its segments went with it. Erase that session again then.
+  listed session, `agents send` warns how many of its segments went with it. Erase that session again then. The
+  next sending clears that run's copy.
 - A rebuild from the Worker leaves out what is still stored of the session from the sender its entry names, and says so.
-  Erase it again to remove that. `agents rebuild --data` does not use the list, and still reads the session from `sent/`.
+  Erase it again to remove that. `agents rebuild --data` does not use the list, and reads the session from `sent/`
+  until the next `agents send` has cleared it.
 
 If `agents send` cannot read the list, it sends nothing and the runs stay in the outbox. An `op` that gives no answer
 within a minute counts as one that cannot be read. A rebuild then uses the machine's copy and warns. The daily timer
@@ -257,7 +266,8 @@ A session taken off the field stays refused on each machine that has read it. Th
 `--reference`: its sessions stay in this store's copy, and the next erase on that machine writes them to the field. To
 undo that, delete the copy, which is the file with the store's
 host in its name under `~/.config/agent-record/refused/`, and run `agents refused` again with the right reference. Do so
-before the next capture, which leaves those sessions out for as long as the copy names them.
+before the next capture and the next `agents send`. A capture leaves those sessions out for as long as the copy names
+them. A send also takes them out of the queued runs and of the copies under `sent/`, and nothing brings those back.
 
 ## Verify
 

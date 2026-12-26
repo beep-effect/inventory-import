@@ -192,6 +192,7 @@ layer(services)("an erase and the list of erased sessions", (it) => {
           erased.lines
         )
       )
+      assertTrue(says("nothing removes a secret from that copy")(erased.lines))
       const removed = yield* store.hashOf(text)
       const left = yield* store.keys("evidence/")
       assertTrue(!A.some(left, Str.includes(removed)))
@@ -689,7 +690,9 @@ layer(services)("an erase and the list of erased sessions", (it) => {
       const resumed = yield* store.erase({ args: erasing("session") })
       assertSuccess(resumed.value, undefined)
       assertTrue(
-        says("Session session is not on the list of erased sessions, so its next lines can come back.")(resumed.lines)
+        says("Session session is not on the list of erased sessions, so its next lines can come back and ")(
+          resumed.lines
+        )
       )
     }),
     120_000
