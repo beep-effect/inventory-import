@@ -29,7 +29,7 @@ import { savePrivateFile } from "./PrivateFile.task.ts"
 import { heldUntil } from "./RefusedSessions.rules.ts"
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 import { clearSent } from "./SentCopies.task.ts"
-import { countRefused, trimRun } from "./TrimRun.task.ts"
+import { countRefused, isLeftBehind, trimRun } from "./TrimRun.task.ts"
 
 const stop = (reason: string) => TransferStopped.make({ reason })
 
@@ -244,6 +244,8 @@ const uploadRun = Effect.fn("agents.uploadRun")(function* (input: {
  * without the sessions on it, and nothing more is sent while an erase holds the queue. A run half sent goes first, as
  * it was, with a warning when it holds an erased session. With no list, runs go as they were captured.
  *
+ * A run that holds only what a failed read left behind is passed over with a warning, and the ones after it go.
+ *
  * Before the first run, the sessions on the list leave the copies of the runs sent earlier. That comes first so that a
  * Worker that does not answer cannot put it off, and it happens with an empty queue too.
  *
@@ -286,6 +288,12 @@ export const send = Effect.fn("agents.send")(function* <E = never, R = never>(in
       const held = O.flatMap(refused, (list) => heldUntil({ list, now }))
       if (O.isSome(held)) return { ...total, heldUntil: held }
       const dir = path.join(outbox, run)
+      if (yield* isLeftBehind(dir)) {
+        yield* Effect.logWarning(
+          `Passed over ${run}: it holds pieces of a file that could not be read to its end, and no manifest names them. It stays in the outbox. The next capture reads that file again.`
+        )
+        return total
+      }
       const left = yield* beginRun({ data, dir, run, begun, refused })
       const files = yield* runFiles({ dir, run })
       const counts = yield* uploadRun({ client, dir, run, files, total, unbegin: unbeginRun({ data, run, begun }) })
