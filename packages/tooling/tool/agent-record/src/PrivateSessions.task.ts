@@ -8,6 +8,9 @@
  * a summary of them. Its lines name that one, the other transcript says that it goes on in it, or it begins at a
  * compaction whose mark the other transcript holds. The last two are looked for in the same project folder alone.
  *
+ * A transcript is cleared away after some weeks. Where a session says that it holds the words of one whose transcript is
+ * not here, nobody can tell whether a private model ran in that one, so the session is held back. Each run looks again.
+ *
  * The one thing not to break: where something that decides cannot be read, the session waits. What the reader then says
  * goes to the store, so it names nothing outside the session.
  *
@@ -29,11 +32,13 @@ import * as Str from "effect/String"
 
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { FileType } from "@beep/schema/FileType"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import type { Looked } from "./PrivateModels.task.ts"
 import { lookAt } from "./PrivateModels.task.ts"
 import { isBesideParent } from "./SessionFile.rules.ts"
+import { $I } from "./internal/identity.ts"
 
 const isTranscript = Str.endsWith(".jsonl")
 
@@ -41,14 +46,36 @@ const isTranscript = Str.endsWith(".jsonl")
 const sessionNamed = Str.replace(/\.jsonl$/, "")
 
 /**
- * A session's transcript and the files in its folder, relative to the root, and whether the session is private, or
- * nothing where no line names a model yet. Only an ordinary one has files.
+ * What is known of whether a session may be kept
+ *
+ * **Details**
+ *
+ * An ordinary one may. A private one may not: a private model ran in it, or in one whose words it holds. The other two
+ * wait, and are looked at again by the next run. The source is gone where a session whose words it holds has no
+ * transcript here or is not named, and the model is unknown where no line names one yet.
+ *
+ * @category models
+ */
+export const Standing = LiteralKit(["Ordinary", "Private", "SourceGone", "ModelUnknown"]).pipe(
+  $I.annotate("Standing", { description: "What is known of whether a session may be kept" })
+)
+
+/**
+ * One of the four standings
+ *
+ * @category models
+ */
+export type Standing = typeof Standing.Type
+
+/**
+ * A session's transcript and the files in its folder, relative to the root, and whether the session may be kept. Only an
+ * ordinary one has files.
  *
  * @category models
  */
 export interface JudgedSession {
   readonly held: ReadonlyArray<string>
-  readonly isPrivate: O.Option<boolean>
+  readonly standing: Standing
 }
 
 /**
@@ -238,42 +265,57 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
     return A.map(before, sessionNamed)
   })
 
-  /** Whether a private model ran in a session, and the sessions whose words it holds or that it goes on from. */
+  /**
+   * Whether a private model ran in a session, or its transcript is gone or hides whose words it holds, and the sessions
+   * whose words it holds or that it goes on from.
+   */
   const standingOf = Effect.fn("PrivateSessions.standingOf")(function* (of: {
     readonly roots: ReadonlyArray<string>
     readonly session: string
-  }): Effect.fn.Return<{ readonly isPrivate: boolean; readonly sources: ReadonlyArray<string> }, SourceUnreadable> {
+  }): Effect.fn.Return<{ readonly standing: Standing; readonly sources: ReadonlyArray<string> }, SourceUnreadable> {
     const files = yield* transcriptsOf(of)
     const seen = yield* Effect.forEach(
       files,
       (file) => lookedAt(file).pipe(Effect.map((shown) => ({ file, ...shown }))),
       { concurrency: 1 }
     )
-    if (A.some(seen, ({ isPrivate }) => O.contains(isPrivate, true))) return { isPrivate: true, sources: [] }
-    const before = yield* Effect.forEach(
-      A.filter(seen, ({ file }) => path.basename(file) === `${of.session}.jsonl`),
-      (shown) => cameBefore({ ...shown, session: of.session }),
-      { concurrency: 1 }
-    )
-    return { isPrivate: false, sources: [...A.flatMap(seen, ({ holds }) => holds), ...A.flatten(before)] }
+    if (A.some(seen, ({ isPrivate }) => O.contains(isPrivate, true)))
+      return { standing: Standing.Enum.Private, sources: [] }
+    const own = A.filter(seen, ({ file }) => path.basename(file) === `${of.session}.jsonl`)
+    const before = yield* Effect.forEach(own, (shown) => cameBefore({ ...shown, session: of.session }), {
+      concurrency: 1
+    })
+    // The files of its sub-agents alone do not show which model ran in it.
+    const isGone = A.isReadonlyArrayEmpty(own) || A.some(seen, ({ hidesSource }) => hidesSource)
+    return {
+      standing: isGone ? Standing.Enum.SourceGone : Standing.Enum.Ordinary,
+      sources: [...A.flatMap(seen, ({ holds }) => holds), ...A.flatten(before)]
+    }
   })
 
-  /** Whether a private model ran in any of some sessions, or in one whose words they hold, however far back. */
-  const isPrivateBehind = Effect.fn("PrivateSessions.isPrivateBehind")(function* (asked: {
+  /**
+   * Whether a private model ran in any of some sessions, or in one whose words they hold, however far back. One that is
+   * gone does not end the search, since a private one can stand beside it.
+   */
+  const standingBehind = Effect.fn("PrivateSessions.standingBehind")(function* (asked: {
     readonly roots: ReadonlyArray<string>
     readonly sessions: ReadonlyArray<string>
     readonly met: HashSet.HashSet<string>
-  }): Effect.fn.Return<boolean, SourceUnreadable> {
+    /** What was found of those that were met. */
+    readonly found: Standing
+  }): Effect.fn.Return<Standing, SourceUnreadable> {
     const { roots, sessions, met } = asked
-    if (A.isReadonlyArrayEmpty(sessions)) return false
+    if (A.isReadonlyArrayEmpty(sessions)) return asked.found
     const standings = yield* Effect.forEach(sessions, (session) => standingOf({ roots, session }), { concurrency: 1 })
-    if (A.some(standings, ({ isPrivate }) => isPrivate)) return true
+    const isSome = (one: Standing) => A.some(standings, ({ standing }) => standing === one)
+    if (isSome(Standing.Enum.Private)) return Standing.Enum.Private
+    const found = isSome(Standing.Enum.SourceGone) ? Standing.Enum.SourceGone : asked.found
     const known = HashSet.union(met, HashSet.fromIterable(sessions))
     const further = A.filter(
       A.dedupe(A.flatMap(standings, ({ sources }) => sources)),
       (source) => !HashSet.has(known, source)
     )
-    return yield* isPrivateBehind({ roots: [], sessions: further, met: known })
+    return yield* standingBehind({ roots: [], sessions: further, met: known, found })
   })
 
   /** A failure as it may be told: one from outside the session says only that something else could not be read. */
@@ -297,12 +339,17 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
     const { root, transcript } = at
     const session = sessionNamed(transcript)
     const judged = Effect.gen(function* (): Effect.fn.Return<JudgedSession, SourceUnreadable> {
-      if (yield* isPrivateBehind({ roots: [root], sessions: [session], met: HashSet.empty() }))
-        return { held: [], isPrivate: O.some(true) }
+      const standing = yield* standingBehind({
+        roots: [root],
+        sessions: [session],
+        met: HashSet.empty(),
+        found: Standing.Enum.Ordinary
+      })
+      if (standing !== Standing.Enum.Ordinary) return { held: [], standing }
       const { isPrivate } = yield* lookedAt(path.join(root, transcript))
-      if (O.isNone(isPrivate)) return { held: [], isPrivate }
+      if (O.isNone(isPrivate)) return { held: [], standing: Standing.Enum.ModelUnknown }
       const inner = yield* filesUnder({ root, session, isMeant: () => true })
-      return { held: A.prepend(inner, transcript), isPrivate }
+      return { held: A.prepend(inner, transcript), standing }
     })
     return yield* judged.pipe(Effect.mapError(toldOf({ root, session })))
   })

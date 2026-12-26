@@ -96,6 +96,8 @@ Two about what is never kept, 2026-12-25 and 2026-12-26:
   no store and are read by no pass; numbers about its runs are fine.
 - [Whose models it runs](decisions/2026-12-26-the-code-does-not-say-whose-models-are-private.md) stands in a file of
   each machine's own, never in this repository. Without the file nothing is captured.
+- A session that carries on from one whose transcript is gone from the computer is
+  [held back and counted](decisions/2026-12-26-a-session-whose-source-is-gone-is-held-back.md).
 
 ## Open questions
 

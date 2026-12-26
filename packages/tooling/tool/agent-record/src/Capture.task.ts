@@ -75,6 +75,9 @@ export class CaptureSummary extends S.Opaque<CaptureSummary, { readonly brand: u
     withheld: $Natural.pipe(
       S.annotateKey({ description: "Sessions left out: a launcher ran them whose words are kept nowhere" })
     ),
+    sourceGone: $Natural.pipe(
+      S.annotateKey({ description: "Sessions held back: one whose words they hold is not on this machine" })
+    ),
     waiting: $Natural.pipe(S.annotateKey({ description: "Sessions held back: no line of them names a model yet" }))
   }).pipe($I.annotate("CaptureSummary", { description: "What a capture run did" }))
 ) {
@@ -86,6 +89,9 @@ export class CaptureSummary extends S.Opaque<CaptureSummary, { readonly brand: u
     (self.refused === 0 ? "" : `Files of erased sessions left out: ${self.refused}. `) +
     // Also when there are none, so that a list that fits no name is seen.
     `Sessions of the private launcher left out: ${self.withheld}. ` +
+    (self.sourceGone === 0
+      ? ""
+      : `Sessions held back because one whose words they hold is not here: ${self.sourceGone}. `) +
     (self.waiting === 0 ? "" : `Sessions held back until a line names their model: ${self.waiting}. `) +
     "Nothing left the machine."
 }
@@ -108,12 +114,13 @@ export declare namespace CaptureSummary {
     readonly unjudged: number
     readonly refused: number
     readonly withheld: number
+    readonly sourceGone: number
     readonly waiting: number
   }
 }
 
 /** What capturing one source gave, and how much of it was left out by each reason. The receipt is sent; those counts are not. */
-interface SourceCapture extends Pick<SourceFiles, "unjudged" | "withheld" | "waiting"> {
+interface SourceCapture extends Pick<SourceFiles, "unjudged" | "withheld" | "sourceGone" | "waiting"> {
   readonly receipt: Receipt
   readonly segments: ReadonlyArray<Segment>
   readonly redactions: ReadonlyArray<RedactionCount>
@@ -273,6 +280,7 @@ export const capture = Effect.fn("capture")(function* (input: {
       unjudged: 0,
       refused: 0,
       withheld: 0,
+      sourceGone: 0,
       waiting: 0
     }
     if (!(yield* fs.exists(source.root).pipe(Effect.orElseSucceed(() => false)))) {
@@ -321,6 +329,7 @@ export const capture = Effect.fn("capture")(function* (input: {
       receipt: receipt(coverage),
       unjudged: listed.success.unjudged,
       withheld: listed.success.withheld,
+      sourceGone: listed.success.sourceGone,
       waiting: listed.success.waiting,
       refused: listed.success.files.length - allowed.length
     }
@@ -399,6 +408,7 @@ export const capture = Effect.fn("capture")(function* (input: {
     unjudged: A.reduce(bySource, 0, (total, one) => total + one.unjudged),
     refused: A.reduce(bySource, 0, (total, one) => total + one.refused),
     withheld: A.reduce(bySource, 0, (total, one) => total + one.withheld),
+    sourceGone: A.reduce(bySource, 0, (total, one) => total + one.sourceGone),
     waiting: A.reduce(bySource, 0, (total, one) => total + one.waiting)
   })
 })

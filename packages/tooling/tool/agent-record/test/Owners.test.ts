@@ -172,6 +172,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
         `mine                           1${sizeOf(2)}       1            0  it ran mostly in your folders`,
         `private                        1${sizeOf(1)}       0            0  to sort: the thread that started it was not found`,
         "Sessions of the private launcher, which go to no store: 0.",
+        "Sessions held back because one whose words they hold was not found: 0.",
         "Sessions that name no model yet, so they were not looked into: 0.",
         "Could not be read: 0 files, 0 lines and 0 repositories.",
         noStarters,
@@ -198,6 +199,25 @@ layer(NodeServices.layer)("agents owners", (it) => {
         "Store                    Threads        Size  Active   As starter  Why",
         `mine                           1${sizeOf(1)}       0            0  it ran mostly in your folders`,
         "Sessions of the private launcher, which go to no store: 1."
+      ])
+    })
+  )
+
+  it.effect(
+    "gives no store a session that holds the words of one that is not here, and counts it apart",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { work, at, plant, run } = yield* makeHome()
+      const copied = { ...ran(work), forkedFrom: { sessionId: "session-gone" } }
+      yield* plant({ file: "first/-a/session-one.jsonl", hours: 13, records: [ran(work)] })
+      yield* plant({ file: "first/-a/session-two.jsonl", hours: 13, records: [copied] })
+      const printed = yield* run(["--projects", at("first")])
+      deepStrictEqual(A.take(printed, 6), [
+        "1 sessions are 1 threads. Nothing was written or sent.",
+        "Store                    Threads        Size  Active   As starter  Why",
+        `mine                           1${sizeOf(1)}       0            0  it ran mostly in your folders`,
+        "Sessions of the private launcher, which go to no store: 0.",
+        "Sessions held back because one whose words they hold was not found: 1.",
+        "Sessions that name no model yet, so they were not looked into: 0."
       ])
     })
   )
@@ -232,11 +252,12 @@ layer(NodeServices.layer)("agents owners", (it) => {
       yield* plant({ file: "first/-a/session-two.jsonl", ...unanswered })
       yield* plant({ file: "first/-a/session-two/subagents/agent-a.jsonl", hours: 13, records: [ran(work)] })
       const printed = yield* run(["--projects", at("first")])
-      deepStrictEqual(A.take(printed, 6), [
+      deepStrictEqual(A.take(printed, 7), [
         "1 sessions are 1 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
         `client-acme                    1${sizeOf(2)}       0            0  it ran in the client's folder or opened its files`,
         "Sessions of the private launcher, which go to no store: 0.",
+        "Sessions held back because one whose words they hold was not found: 0.",
         "Sessions that name no model yet, so they were not looked into: 1.",
         "Could not be read: 0 files, 0 lines and 0 repositories."
       ])
@@ -281,6 +302,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
         // Another transcript of the first session stands in a place that nobody named.
         `private                        1${sizeOf(1)}       0            0  to sort: a part of it, or a place that may hold one, was not read`,
         "Sessions of the private launcher, which go to no store: 0.",
+        "Sessions held back because one whose words they hold was not found: 0.",
         "Sessions that name no model yet, so they were not looked into: 0.",
         "Could not be read: 0 files, 0 lines and 0 repositories.",
         noStarters,
@@ -351,19 +373,20 @@ layer(NodeServices.layer)("agents owners", (it) => {
       yield* plant({ file: `.claude/projects/-a/${sessionFile(1)}`, hours: 13, records: [ran(work)] })
       yield* plant({ file: `.claude/projects/-a/${sessionFile(2)}`, hours: 13, records: [ran(at("acme"))] })
       const printed = yield* noIndex(run([]))
-      deepStrictEqual(A.take(printed, 10), [
+      deepStrictEqual(A.take(printed, 11), [
         "2 sessions are 2 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
         `client-acme                    1${sizeOf(1)}       0            0  it ran in the client's folder or opened its files`,
         `private                        1${sizeOf(1)}       0            0  to sort: a part of it, or a place that may hold one, was not read`,
         "Sessions of the private launcher, which go to no store: 0.",
+        "Sessions held back because one whose words they hold was not found: 0.",
         "Sessions that name no model yet, so they were not looked into: 0.",
         "Could not be read: 0 files, 0 lines and 0 repositories.",
         noStarters,
         legend,
         `Read: ${at(".claude/projects")}: 2 sessions`
       ])
-      deepStrictEqual(A.get(printed, 10), O.some(`Not read: ${at("gone")}: it could not be listed`))
+      deepStrictEqual(A.get(printed, 11), O.some(`Not read: ${at("gone")}: it could not be listed`))
     })
   )
 

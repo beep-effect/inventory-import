@@ -242,7 +242,6 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
     const paths = distinct(A.flatMap(given, (one) => one.paths))
     const typed = isMain ? A.flatMap(read, typedIn) : []
     const servers = A.dedupe(A.flatMap(read, SignLine.servers))
-    const same = A.flatMap(read, SignLine.sameThread)
     const started = A.flatMap(read, SignLine.starters)
     return Shown.make({
       ran: A.map(R.toEntries(A.groupBy(folders, (folder) => folder)), ([folder, ran]) => ({
@@ -259,12 +258,12 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
       named: A.filter(distinct(A.flatMap(typed, ({ paths }) => paths)), (one) => !isSharedTool(one)),
       doubts: A.getSomes([
         A.some(started, ({ id }) => O.isNone(id)) ? O.some(Doubt.Enum.StarterUnknown) : O.none(),
-        A.some(same, ({ id }) => O.isNone(id)) ? O.some(Doubt.Enum.HalfMissing) : O.none(),
+        A.some(read, SignLine.hidesSource) ? O.some(Doubt.Enum.HalfMissing) : O.none(),
         A.some(servers, isShared) ? O.some(Doubt.Enum.SharedServer) : O.none(),
         A.some(given, ({ isUnclear }) => isUnclear) ? O.some(Doubt.Enum.FolderUnclear) : O.none(),
         A.some(typed, ({ namesClient }) => namesClient) ? O.some(Doubt.Enum.ClientNamed) : O.none()
       ]),
-      sameThreadAs: A.dedupe([...idsOf(same), ...A.flatMap(read, SignLine.copyOf)]),
+      sameThreadAs: A.dedupe(A.flatMap(read, SignLine.holds)),
       goesOnIn: A.dedupe(
         A.filterMap(
           read,

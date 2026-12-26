@@ -77,6 +77,8 @@ export interface Looked {
   readonly isLaterHalf: boolean
   /** The other sessions whose words it holds, by what its own lines say. */
   readonly holds: ReadonlyArray<string>
+  /** Whether a line says that it holds the words of another session, and not which. */
+  readonly hidesSource: boolean
   /** The other sessions that it says it goes on in. */
   readonly goesOnIn: ReadonlyArray<string>
   /** The marks of the compactions made in it. */
@@ -111,8 +113,8 @@ const goesOnIn = ({ lines, session }: LinesOf): ReadonlyArray<string> =>
     A.filter((id) => id !== session)
   )
 
-/** The other sessions whose words some lines of a session hold. Only a line that names another one is decoded. */
-const holdsIn = ({ lines, session }: LinesOf): ReadonlyArray<string> =>
+/** The lines that link a session to another one, or that name another one. The others are not decoded. */
+const linking = ({ lines, session }: LinesOf): ReadonlyArray<SignLine> =>
   pipe(
     A.filter(
       Str.split(lines, "\n"),
@@ -124,9 +126,7 @@ const holdsIn = ({ lines, session }: LinesOf): ReadonlyArray<string> =>
       Filter.fromPredicateOption((line) =>
         O.flatMap(UnknownValue.FromJson.decodeUnknownOption(line), SignLine.decodeUnknownOption)
       )
-    ),
-    A.flatMap(SignLine.holds),
-    A.filter((id) => id !== session)
+    )
   )
 
 /** The marks of the compactions that some lines hold. */
@@ -163,23 +163,28 @@ export const lookAt = ({
         isPrivate: O.none<boolean>(),
         isAnswered: O.none<boolean>(),
         holds: A.empty<string>(),
+        hidesSource: false,
         goesOnIn: A.empty<string>(),
         marks: A.empty<string>(),
         beginning: O.none<Beginning>(),
         end: from
       }),
-      (before, { lines, end }) => ({
-        // One private model counts against all the others.
-        isPrivate: O.contains(before.isPrivate, true)
-          ? before.isPrivate
-          : O.orElse(runsPrivately({ lines, models }), () => before.isPrivate),
-        isAnswered: O.orElse(isAnswered(lines), () => before.isAnswered),
-        holds: A.dedupe([...before.holds, ...holdsIn({ lines, session })]),
-        goesOnIn: A.dedupe([...before.goesOnIn, ...goesOnIn({ lines, session })]),
-        marks: [...before.marks, ...marksIn(lines)],
-        beginning: O.orElse(before.beginning, () => beginningOf(lines)),
-        end
-      })
+      (before, { lines, end }) => {
+        const links = linking({ lines, session })
+        return {
+          // One private model counts against all the others.
+          isPrivate: O.contains(before.isPrivate, true)
+            ? before.isPrivate
+            : O.orElse(runsPrivately({ lines, models }), () => before.isPrivate),
+          isAnswered: O.orElse(isAnswered(lines), () => before.isAnswered),
+          holds: A.dedupe([...before.holds, ...A.filter(A.flatMap(links, SignLine.holds), (id) => id !== session)]),
+          hidesSource: before.hidesSource || A.some(links, SignLine.hidesSource),
+          goesOnIn: A.dedupe([...before.goesOnIn, ...goesOnIn({ lines, session })]),
+          marks: [...before.marks, ...marksIn(lines)],
+          beginning: O.orElse(before.beginning, () => beginningOf(lines)),
+          end
+        }
+      }
     ),
     Effect.map(({ beginning, ...shown }) => ({
       ...shown,

@@ -93,7 +93,7 @@ export declare namespace Chunk {
  *
  * The files of a source that belong to an enrolled repository, and how many sessions it could not tell the
  * repository of. Those are left out and counted, never guessed. So are the sessions of a launcher whose words are kept
- * nowhere, and those that do not show yet which model runs them. One that cannot be read to tell is left out too, with
+ * nowhere, those that hold the words of a session that is gone, and those that do not show yet which model runs them. One that cannot be read to tell is left out too, with
  * the reason, and the others are still listed.
  *
  * @see {@link SourceFiles.Encoded} for fields such as `files` and `unjudged`
@@ -111,6 +111,10 @@ export class SourceFiles extends S.Opaque<SourceFiles, { readonly brand: unique 
     ),
     withheld: S.Natural.pipe(
       S.annotateKey({ description: "Sessions left out because a launcher ran them whose words are kept nowhere" }),
+      S.withConstructorDefault(Effect.succeed(0))
+    ),
+    sourceGone: S.Natural.pipe(
+      S.annotateKey({ description: "Sessions held back because one whose words they hold is not on the machine" }),
       S.withConstructorDefault(Effect.succeed(0))
     ),
     waiting: S.Natural.pipe(
@@ -137,6 +141,7 @@ export declare namespace SourceFiles {
     readonly files: ReadonlyArray<string>
     readonly unjudged: number
     readonly withheld: number
+    readonly sourceGone: number
     readonly waiting: number
     readonly unread: ReadonlyArray<SourceUnreadable.Encoded>
   }

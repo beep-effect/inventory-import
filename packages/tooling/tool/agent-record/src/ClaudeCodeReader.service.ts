@@ -36,7 +36,7 @@ import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { namesPrivateModel, settledLength } from "./PrivateModels.rules.ts"
 import { nextModelIsPrivate } from "./PrivateModels.task.ts"
-import { makePrivateSessions } from "./PrivateSessions.task.ts"
+import { Standing, makePrivateSessions } from "./PrivateSessions.task.ts"
 
 /** How far into a transcript the reader looks for the working directory before it counts the session unjudged. */
 const headWindow = 1024 * 1024
@@ -166,8 +166,8 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
     )
     // Nobody can say whose a session is while a transcript of it cannot be read, so all of it waits.
     const sessions = A.getSuccesses(looked)
-    // A session goes with everything in its folder. One that names no model yet is looked at again by the next run.
-    const all = A.flatMap(sessions, ({ held, isPrivate }) => (O.contains(isPrivate, false) ? held : []))
+    // A session goes with everything in its folder. One that waits has none here, and the next run looks at it again.
+    const all = A.flatMap(sessions, ({ held }) => held)
     const transcriptsOnly = CaptureMethod.guards.AppendOnly(source.capture)
     const kept = A.filter(all, (file) => (transcriptsOnly ? isTranscript(file) : !isTranscript(file)))
     // What is left out is counted once, by the source of the transcripts.
@@ -176,8 +176,9 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
       files: kept,
       unread: [...A.getFailures(opened), ...A.getFailures(looked)],
       unjudged,
-      withheld: A.countBy(sessions, ({ isPrivate }) => O.contains(isPrivate, true)),
-      waiting: A.countBy(sessions, ({ isPrivate }) => O.isNone(isPrivate))
+      withheld: A.countBy(sessions, ({ standing }) => standing === Standing.Enum.Private),
+      sourceGone: A.countBy(sessions, ({ standing }) => standing === Standing.Enum.SourceGone),
+      waiting: A.countBy(sessions, ({ standing }) => standing === Standing.Enum.ModelUnknown)
     })
   })
 

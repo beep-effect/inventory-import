@@ -40,6 +40,7 @@ import type { Beginning } from "./ClaudeLine.schema.ts"
 import { makeFolderOwners, withRealFolders } from "./FolderOwners.task.ts"
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { namesPrivateModel } from "./PrivateModels.rules.ts"
+import type { Looked } from "./PrivateModels.task.ts"
 import { lookAt, nextModelIsPrivate } from "./PrivateModels.task.ts"
 import type { StarterCounts } from "./ThreadLinks.rules.ts"
 import { linkThreads } from "./ThreadLinks.rules.ts"
@@ -70,8 +71,19 @@ interface FileRead {
   readonly isPrivate: boolean
 }
 
-/** What is kept of a file that is not looked into. */
+/** What a file shows that is not looked into. */
 const unseen: FileRead = { shown: Shown.sum([]), beginning: O.none(), isPrivate: false }
+
+/** What a file shows that names no model yet: whose words it holds, and where they go on. */
+const linksAlone = ({ holds, hidesSource, goesOnIn, marks }: Looked): FileRead => ({
+  ...unseen,
+  shown: Struct.assign(unseen.shown, {
+    doubts: hidesSource ? [Doubt.Enum.HalfMissing] : [],
+    sameThreadAs: holds,
+    goesOnIn,
+    compactions: marks
+  })
+})
 
 /** What a file showed, or the doubt alone where it could not be read. */
 const shownOf = ({ got }: { readonly got: O.Option<{ readonly shown: Shown }> }): Shown =>
@@ -161,17 +173,74 @@ const holdersOf = (
     )
   )
 
+/** That a session holds words of another one, its source. */
+interface Copy {
+  readonly session: string
+  readonly source: string
+}
+
+/** Some sessions, and those that hold words of one of them, however far back. */
+const withThoseAfter = (input: {
+  readonly copies: ReadonlyArray<Copy>
+  readonly known: HashSet.HashSet<string>
+}): HashSet.HashSet<string> => {
+  const { copies, known } = input
+  const further = HashSet.union(
+    known,
+    HashSet.fromIterable(
+      A.map(
+        A.filter(copies, ({ source }) => HashSet.has(known, source)),
+        ({ session }) => session
+      )
+    )
+  )
+  return HashSet.size(further) === HashSet.size(known) ? known : withThoseAfter({ copies, known: further })
+}
+
 /**
- * The sessions in which a private model ran, and those that hold what was said in one of them, however far back.
+ * The sessions that say they hold the words of one that has no transcript here or that they do not name, and those that
+ * hold the words of one of them, however far back.
+ */
+const withoutSource = (input: {
+  readonly files: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
+  readonly copies: ReadonlyArray<Copy>
+}): HashSet.HashSet<string> => {
+  const { files, copies } = input
+  const here = HashSet.fromIterable(
+    A.map(
+      A.filter(files, ({ isMain, isLoneChild }) => isMain || isLoneChild),
+      ({ session }) => session
+    )
+  )
+  const isCut = (one: (typeof files)[number]) => {
+    const { doubts, sameThreadAs } = shownOf(one)
+    return (
+      A.contains(doubts, Doubt.Enum.HalfMissing) ||
+      A.some(sameThreadAs, (source) => source !== one.session && !HashSet.has(here, source))
+    )
+  }
+  return withThoseAfter({
+    copies,
+    known: HashSet.fromIterable(A.map(A.filter(files, isCut), ({ session }) => session))
+  })
+}
+
+/**
+ * The sessions that are left out: those in which a private model ran, and those that hold what was said in one of them,
+ * however far back. Of the others, those whose source is gone.
  *
  * One file is enough: a session goes with its sub-agents, and with its copies in the other places. A session that began
  * at a compaction holds a summary of what came before, whoever holds the mark of it. So does one that another transcript
  * says it goes on in.
  */
-const privateAmong = Effect.fn("ClaudeThreads.privateAmong")(function* (input: {
+const leftOutAmong = Effect.fn("ClaudeThreads.leftOutAmong")(function* (input: {
   readonly files: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
   readonly models: PrivateModelList
-}): Effect.fn.Return<HashSet.HashSet<string>, never, FileSystem.FileSystem> {
+}): Effect.fn.Return<
+  { readonly withheld: HashSet.HashSet<string>; readonly sourceGone: HashSet.HashSet<string> },
+  never,
+  FileSystem.FileSystem
+> {
   const { files, models } = input
   const isPrivate = ({ got }: { readonly got: O.Option<FileRead> }) => O.exists(got, (read) => read.isPrivate)
   const [open, own] = A.partition(files, (one) => (isPrivate(one) ? Result.fail(one) : Result.succeed(one)))
@@ -190,7 +259,7 @@ const privateAmong = Effect.fn("ClaudeThreads.privateAmong")(function* (input: {
   const here = HashSet.fromIterable(A.map(files, ({ session }) => session))
   const isHere = (session: string) => HashSet.has(here, session)
   const holders = holdersOf(open)
-  const sourcesOf = [
+  const copies = [
     ...A.flatMap(open, (one) => A.map(shownOf(one).sameThreadAs, (source) => ({ session: one.session, source }))),
     ...A.flatMap(open, (one) =>
       A.map(A.filter(shownOf(one).goesOnIn, isHere), (session) => ({ session, source: one.session }))
@@ -202,20 +271,9 @@ const privateAmong = Effect.fn("ClaudeThreads.privateAmong")(function* (input: {
       }))
     )
   ]
-  const grown = (known: HashSet.HashSet<string>): HashSet.HashSet<string> => {
-    const further = HashSet.union(
-      known,
-      HashSet.fromIterable(
-        A.map(
-          A.filter(sourcesOf, ({ source }) => HashSet.has(known, source)),
-          ({ session }) => session
-        )
-      )
-    )
-    return HashSet.size(further) === HashSet.size(known) ? known : grown(further)
-  }
-  return grown(
-    HashSet.fromIterable([
+  const withheld = withThoseAfter({
+    copies,
+    known: HashSet.fromIterable([
       ...A.map(own, ({ session }) => session),
       ...A.flatMap(own, (one) => shownOf(one).sameThreadAs),
       ...A.filter(
@@ -227,7 +285,8 @@ const privateAmong = Effect.fn("ClaudeThreads.privateAmong")(function* (input: {
         ({ session }) => session
       )
     ])
-  )
+  })
+  return { withheld, sourceGone: HashSet.difference(withoutSource({ files, copies }), withheld) }
 })
 
 /** Those without a time come last. Where the times are the same, a message comes before a later half. */
@@ -396,6 +455,8 @@ export interface ReadParts {
   readonly transcripts: HashSet.HashSet<string>
   /** How many sessions were left out because a private model ran in them. */
   readonly withheld: number
+  /** How many sessions were left out because one whose words they hold has no transcript here. */
+  readonly sourceGone: number
   /** How many sessions were not looked into because no line of them names a model yet. */
   readonly waiting: number
   readonly unreadFiles: number
@@ -502,15 +563,21 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         {
           info: fs.stat(one.file).pipe(Effect.option),
           got: HashSet.has(waiting, one.session)
-            ? Effect.succeed(first.pipe(O.as(unseen)))
+            ? lookAt({ file: one.file, from: 0, session: one.session, models }).pipe(
+                Effect.map(linksAlone),
+                Effect.option
+              )
             : showFile(one).pipe(Effect.option)
         },
         { concurrency: 1 }
       ).pipe(Effect.map(({ info, got }) => ({ ...one, info, got }))),
     { concurrency: 1 }
   )
-  const withheld = yield* privateAmong({ files: looked, models })
-  const open = A.filter(looked, ({ session }) => !HashSet.has(withheld, session))
+  const { withheld, sourceGone } = yield* leftOutAmong({ files: looked, models })
+  const leftOut = HashSet.union(withheld, sourceGone)
+  const open = A.filter(looked, ({ session }) => !HashSet.has(leftOut, session))
+  const heldBack = HashSet.union(waiting, sourceGone)
+  const stillWaiting = HashSet.difference(waiting, leftOut)
   const read = A.filter(open, ({ session }) => !HashSet.has(waiting, session))
   const holders = holdersOf(read)
   const holding = (mark: string) =>
@@ -524,7 +591,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     const all = Shown.sum(A.map(own, shownOf))
     const sources = A.filter(all.sameThreadAs, (source) => source !== session)
     // One that waits is no part yet, so what goes on in it is looked for by a later count.
-    const goesOnIn = A.filter(all.goesOnIn, (later) => later !== session && !HashSet.has(waiting, later))
+    const goesOnIn = A.filter(all.goesOnIn, (later) => later !== session && !HashSet.has(heldBack, later))
     // A session can have a transcript in two folders, and one of them may hold what the other leaves out.
     const mains = A.filter(own, ({ isMain }) => isMain)
     const starts = withoutFollowers(mains)
@@ -637,7 +704,8 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       )
     ),
     withheld: HashSet.size(withheld),
-    waiting: pipe(waiting, HashSet.difference(withheld), HashSet.size),
+    sourceGone: HashSet.size(sourceGone),
+    waiting: HashSet.size(stillWaiting),
     unreadFiles: A.countBy(looked, ({ got }) => O.isNone(got)),
     unreadLines: Num.sumAll(
       A.flatMap(sessions, ({ own }) =>

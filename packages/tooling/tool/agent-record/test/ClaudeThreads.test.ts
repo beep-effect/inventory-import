@@ -1700,6 +1700,42 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
   )
 
   it.effect(
+    "holds back and counts apart each session whose source is not here, however far back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { projects, plant, write } = yield* makePlaces()
+      const underPrivate = { type: "api-request", params: { model: "private/one" } }
+      const said = typed({ says: "go" })
+      const copied = (sessionId: string) => ({ ...said, forkedFrom: { sessionId } })
+      const from = (one: { readonly id: string | null; readonly via: string }) => ({
+        type: "derived-from",
+        sessions: [one]
+      })
+      const unanswered = yield* UnknownValue.FromJson.encodeUnknownEffect(copied("named"))
+      yield* plant({ file: "-a/named.jsonl", records: [copied("gone")] })
+      yield* plant({ file: "-a/unnamed.jsonl", records: [from({ id: null, via: "compact" }), said] })
+      // It names no model yet, and the one after it does. Both wait for the source.
+      yield* write({ file: "-b/between.jsonl", lines: `${unanswered}\n` })
+      yield* plant({ file: "-c/further.jsonl", records: [copied("between")] })
+      yield* plant({ file: "-d/hidden.jsonl", records: [said, underPrivate] })
+      yield* plant({ file: "-d/both.jsonl", records: [copied("gone"), copied("hidden")] })
+      yield* plant({ file: "-e/cleared.jsonl", records: [from({ id: "gone", via: "clear" }), said] })
+      yield* plant({ file: "-e/started.jsonl", records: [from({ id: null, via: "launch" }), said] })
+      const { parts, withheld, sourceGone, waiting } = yield* readClaudeParts({
+        models: privateModels,
+        projects: [projects],
+        list,
+        home
+      })
+      const kept = A.sort(
+        A.map(parts, ({ session }) => session),
+        Str.Order
+      )
+      deepStrictEqual(kept, ["cleared", "started"])
+      deepStrictEqual([withheld, sourceGone, waiting], [2, 4, 0])
+    })
+  )
+
+  it.effect(
     "places a thread whose later half names no model yet, and doubts a session that may name one in an unread file",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem

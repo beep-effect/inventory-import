@@ -376,6 +376,9 @@ export class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol
   static readonly sameThread = ({ sessions }: SignLine): SignLine["sessions"] =>
     A.filter(sessions, ({ via }) => SameThread.is(via))
 
+  /** Whether it says that this session holds the words of another one, and not which. */
+  static readonly hidesSource = (self: SignLine): boolean => A.some(SignLine.sameThread(self), ({ id }) => O.isNone(id))
+
   /** The links to the sessions that started this one, each with a thread of its own. */
   static readonly starters = ({ sessions }: SignLine): SignLine["sessions"] =>
     A.filter(sessions, ({ via }) => via !== cleared && !SameThread.is(via))

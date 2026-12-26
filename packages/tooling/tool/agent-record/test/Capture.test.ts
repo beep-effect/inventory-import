@@ -571,6 +571,76 @@ layer(services)("agents capture", (it) => {
   )
 
   it.effect(
+    "holds back and counts apart each session whose source is not here, however far back, and keeps the others",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      const folder = path.join(where.projects, projectFolder("/work/widgets"))
+      const typed = line({ type: "user", cwd: "/work/widgets" })
+      const linked = (one: string) => `{"type":"derived-from","sessions":[${one}]}\n`
+      const from = (session: string) => linked(`{"id":"${session}","via":"fork"}`)
+      yield* Effect.forEach(
+        [
+          { file: "g1.jsonl", text: from("gone") + typed + modelLine() },
+          { file: "g2.jsonl", text: linked('{"id":null,"via":"compact"}') + typed + modelLine() },
+          { file: "g3.jsonl", text: from("g1") + typed + modelLine() },
+          { file: "p1.jsonl", text: typed + modelLine("private/one") },
+          // What is private is private, whatever else is gone.
+          { file: "p2.jsonl", text: from("gone") + from("p1") + typed + modelLine() },
+          { file: "p3.jsonl", text: from("p2") + typed + modelLine() },
+          // Neither of these holds what was said in the other one.
+          { file: "q1.jsonl", text: linked('{"id":"gone","via":"clear"}') + typed + modelLine() },
+          { file: "q2.jsonl", text: linked('{"id":null,"via":"launch"}') + typed + modelLine() }
+        ],
+        ({ file, text }) => fs.writeFileString(path.join(folder, file), text),
+        { concurrency: 1, discard: true }
+      )
+      yield* fs.remove(path.join(folder, "s1"), { recursive: true })
+      const summary = yield* run(where)
+      const files = yield* filesOf(summary)
+      expect(files).toStrictEqual(["q1.jsonl", "q2.jsonl", "s1.jsonl", "s2.jsonl"])
+      expect([summary.withheld, summary.sourceGone, summary.waiting]).toStrictEqual([3, 3, 0])
+      assertTrue(
+        Str.includes("Sessions held back because one whose words they hold is not here: 3. ")(
+          CaptureSummary.sentence(summary)
+        )
+      )
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "decides again when a source that was gone is back: it keeps the session, or finds it private",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const typed = line({ type: "user", cwd: "/work/widgets" })
+      const countsWith = Effect.fnUntraced(function* (
+        model: string
+      ): Effect.fn.Return<ReadonlyArray<ReadonlyArray<number>>, Fails, Needs> {
+        const where = yield* setUp()
+        const folder = path.join(where.projects, projectFolder("/work/widgets"))
+        const copied = '{"type":"user","cwd":"/work/widgets","forkedFrom":{"sessionId":"back"}}\n'
+        yield* fs.writeFileString(path.join(folder, "later.jsonl"), copied + modelLine())
+        const early = yield* run(where)
+        yield* fs.writeFileString(path.join(folder, "back.jsonl"), typed + modelLine(model))
+        const next = yield* run(where)
+        return A.map([early, next], ({ segments, withheld, sourceGone }) => [segments, withheld, sourceGone])
+      })
+      const ordinary = yield* countsWith("example-model")
+      expect(ordinary).toStrictEqual([
+        [expect.any(Number), 0, 1],
+        [2, 0, 0]
+      ])
+      const hidden = yield* countsWith("private/one")
+      expect(hidden).toStrictEqual([
+        [expect.any(Number), 0, 1],
+        [0, 2, 0]
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "keeps nothing of a session that a private transcript says it goes on in, nor of one after that",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem

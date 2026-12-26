@@ -34,6 +34,14 @@ at the same mark is left out with it. Where a file that decides this cannot be r
 with a message of its own and only another session's transcript beside it is unreadable. Words that a person or an agent
 carried into another session by hand cannot be recognised.
 
+Claude Code clears a transcript away after some weeks. A session that holds the words of one whose transcript is not on
+this machine is held back, because nobody can tell which model ran in that one. It holds them when its lines name that
+session, or when they say that it goes on from one and give no id. A session further along such a chain is held back as
+well. The report counts these apart from the private ones, and `agents owners` does the same. Nothing is deleted: when the
+missing transcript is back, the next run decides again. A session that only began after `/clear`, or that another one
+started, holds no words of it and is kept. One that begins with a summary, names no session and whose mark no transcript
+holds shows no source at all, so `agents capture` keeps it.
+
 `--t3-database` does not leave that launcher's threads out yet. Do not send what it captures to a store before it does.
 
 Words are typed before the model that will answer them is named. So capture holds back a session that names no model yet,
@@ -197,7 +205,7 @@ With no client's file, a thread is kept private until it is sorted for any of th
 
 - The session that started it is not known. This is also so where its transcripts begin with different messages and one of
   them has no time, because nobody can say which came first.
-- One half of it is missing: a copy or a continuation whose source was not found, or a file that begins where a longer
+- One half of it is missing: a copy or a continuation of a session that holds no message, or a file that begins where a longer
   conversation was compacted or that a sub-agent wrote, when the session it belongs to is gone or holds no message.
 - It asked a shared server, or a connector known by a number.
 - A tool was given what may be a client's folder, in a way that cannot be resolved: a wildcard or a variable
