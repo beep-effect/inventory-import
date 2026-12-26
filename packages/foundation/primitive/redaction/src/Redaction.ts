@@ -12,6 +12,7 @@ import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -51,11 +52,15 @@ interface SecretFormat {
 /** What follows the backslash of an escape in a JSON string, but for a quote and a backslash, which no secret begins with. */
 const escaped = "(?:[bfnrt/]|u[0-9A-Fa-f]{4})"
 
+/** What a terminal's colour code begins with, the escape character as it is or written out. It ends with a letter. */
+const colour = "(?:\\u001b|\\\\(?:u001[bB]|x1[bB]|033|e))\\[[0-9:;?]{0,24}"
+
 /**
- * The place right after such an escape. A line break in a JSON string is the letter `n` behind a backslash, so a secret
- * at the start of a line has a letter in front of it that is no part of a word.
+ * The places right after such an escape, a colour code and an escape in a web address. A line break in a JSON string is
+ * the letter `n` behind a backslash, so a secret at the start of a line has a letter in front of it that is no part of a
+ * word.
  */
-const afterEscape = `(?<=\\\\${escaped})`
+const afterEscape = `(?<=\\\\${escaped}|${colour}[A-Za-z]|%[0-9A-Fa-f]{2})`
 
 /** Find a known form where a word begins, which is also right after an escape. */
 const startingWord = (form: RegExp): RegExp => new RegExp(`(?:(?<![A-Za-z0-9])|${afterEscape})${form.source}`, "g")
@@ -78,12 +83,15 @@ const formats: ReadonlyArray<SecretFormat> = [
   { kind: "Jwt", pattern: startingWord(/eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/) }
 ]
 
-/**
- * A run of token characters standing alone, 32 to 256 long: a longer run (an image in base64) is data, not a secret,
- * and is left whole.
- */
+/** An escape behind an odd number of backslashes. The others stand for backslashes, so this one is no part of a word. */
+const certain = `(?<=(?<!\\\\)(?:\\\\\\\\)*\\\\${escaped})`
+
+/** The end of what may be an escape, where a run of token characters begins with it. */
+const perhaps = `(?<=\\\\)${escaped}|(?<=${colour})[0-9]{0,4}[A-Za-z]|(?<=%)[0-9A-Fa-f]{2}`
+
+/** A run of token characters standing alone, and in its group what may be the end of an escape at its beginning. */
 const candidate = new RegExp(
-  `(?:(?<![A-Za-z0-9+/=_\\\\-])|(?<=\\\\)(?!${escaped})|${afterEscape})[A-Za-z0-9+/=_-]{32,256}(?![A-Za-z0-9+/=_-])`,
+  `(?:(?<![A-Za-z0-9+/=_-])(?!${escaped}${certain})|${certain})(?=(${perhaps})?)[A-Za-z0-9+/=_-]{32,262}(?![A-Za-z0-9+/=_-])`,
   "g"
 )
 
@@ -120,6 +128,17 @@ export const isHighEntropy = (text: string): boolean =>
   /[A-Z]/.test(text) &&
   /[a-z]/.test(text) &&
   entropy(text) > entropyFloor
+
+/** Whether a run reads as a secret. A run over 256 long (an image in base64) is data, and is left whole. */
+const isToken = (run: string): boolean => Num.between({ minimum: 32, maximum: 256 })(run.length) && isHighEntropy(run)
+
+/**
+ * Where the secret in a run begins, or nothing when it holds none. A letter behind two backslashes ends an escape in
+ * JSON that stands inside JSON, and is the secret's own after a backslash that was written out. So it is left out only
+ * when what follows it reads as a secret too.
+ */
+const tokenIn = (match: RegExpMatchArray): O.Option<number> =>
+  A.findFirst([match[1]?.length ?? 0, 0], (from) => isToken(Str.slice(from)(match[0])))
 
 /** An environment variable whose name says it holds a secret. */
 const secretName = /(?:TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|PRIVATE_?KEY|AUTH)/i
@@ -192,25 +211,32 @@ interface Pass {
   readonly count: number
 }
 
-/** Replaces every match of a pattern the predicate takes, counting them. */
+/** Where in a match the secret begins, or nothing when it is none. */
+type StartOf = (match: RegExpMatchArray) => O.Option<number>
+
+/** Replaces the secret in every match of a pattern that holds one, counting them. */
 const replaceAll = (input: {
   readonly text: string
   readonly pattern: RegExp
   readonly kind: SecretKind
-  readonly takes: (match: string) => boolean
+  readonly startOf: StartOf
 }): Pass => {
-  const taken = A.filter(A.fromIterable(Str.matchAll(input.pattern)(input.text)), (match) => input.takes(match[0]))
-  const done = A.reduce(taken, { text: "", at: 0 }, (acc, match) => {
-    const from = P.isNumber(match.index) ? match.index : acc.at
-    return {
-      text: acc.text + Str.slice(acc.at, from)(input.text) + placeholder(input.kind),
-      at: from + match[0].length
-    }
+  const taken = A.flatMap(A.fromIterable(Str.matchAll(input.pattern)(input.text)), (match) => {
+    const at = match.index ?? 0
+    return input.startOf(match).pipe(
+      O.map((start) => ({ from: at + start, to: at + match[0].length })),
+      O.toArray
+    )
   })
+  const done = A.reduce(taken, { text: "", at: 0 }, (acc, { from, to }) => ({
+    text: acc.text + Str.slice(acc.at, from)(input.text) + placeholder(input.kind),
+    at: to
+  }))
   return { text: done.text + Str.slice(done.at)(input.text), count: taken.length }
 }
 
-const always = (): boolean => true
+/** All of the match is the secret. */
+const whole: StartOf = () => O.some(0)
 
 /**
  * The redactor for one machine's secret values.
@@ -224,17 +250,17 @@ export const makeRedactor = (options: {
   const passes: ReadonlyArray<{
     readonly kind: SecretKind
     readonly pattern: RegExp
-    readonly takes: (match: string) => boolean
+    readonly startOf: StartOf
   }> = [
     ...A.flatMap(options.machineSecrets, (value) =>
       A.map(A.dedupe([value, asJsonString(value)]), (form) => ({
         kind: "MachineSecret" as const,
         pattern: exactly(form),
-        takes: always
+        startOf: whole
       }))
     ),
-    ...A.map(formats, (format) => ({ ...format, takes: always })),
-    { kind: "HighEntropy", pattern: candidate, takes: isHighEntropy }
+    ...A.map(formats, (format) => ({ ...format, startOf: whole })),
+    { kind: "HighEntropy", pattern: candidate, startOf: tokenIn }
   ]
   const redact: RedactorShape["redact"] = Effect.fn("Redactor.redact")((bytes: Uint8Array) => {
     const before = new TextDecoder().decode(bytes)
