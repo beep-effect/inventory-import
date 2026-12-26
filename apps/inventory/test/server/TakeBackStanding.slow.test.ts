@@ -2,8 +2,8 @@
  * What the import's screen says a take-back would do, read from the model's rows, beside what the import store says of
  * the same import from its own tables: after a confirm, an edit, a second confirm and a take-back. The one thing not to
  * break: the two agree at every step, a change names whoever made it last and when, and a take-back brings the earlier
- * change back with the item. A take-back whose walk has not finished is still in force, and an import the model holds no
- * confirm of keeps its Take back button.
+ * change back with the item. A take-back whose walk has not finished is still in force, an import the model holds no
+ * confirm of keeps its Take back button, and an item a take-back finished late kept is still named after a later confirm.
  *
  * @packageDocumentation
  */
@@ -39,12 +39,13 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TypedApp, as, heldStores, testAppOn } from "./support/app.ts"
+import { cutOffTakeBack } from "./support/cutOffTakeBack.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
 import { itemsTakenBack, resultWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { savedIn } from "./support/saved.ts"
-import { editAsMarcus, itemsAs } from "./support/stored.ts"
+import { editAsMarcus, historicalRename, itemsAs, storedItems } from "./support/stored.ts"
 import { takeBackNamed } from "./support/takeBackNamed.ts"
 import { upload } from "./support/upload.ts"
 
@@ -276,6 +277,50 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 
         expect(read).toEqual(O.none())
         const shown = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(as(who.id))
         expect([shown.takeBack.confirms.length, shown.takeBack.removable]).toEqual([1, 1])
+      })
+    )
+
+    it.effect(
+      "an item kept by a take-back finished late is still named once the import is opened and confirmed again",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        | ConfirmFailure
+        | Cause.NoSuchElementError
+        | StorageUnavailable
+        | Effect.Error<ReturnType<TestClient["imports"]["reopen"]>>,
+        StandingNeeds | SqlClient.SqlClient
+      > {
+        const client = yield* HttpApiTest.groups(Api, ["imports"])
+        const who = Members.marcus
+        yield* imported({ client, who, items: { "ROD-0003": "Tin Rod" }, replace: [] })
+        // Row 4 differs from what is stored and is left undecided, so the first confirm creates the other two alone.
+        const { id } = yield* imported({
+          client,
+          who,
+          items: { "ROD-0001": "Steel Rod", "ROD-0002": "Brass Rod", "ROD-0003": "Tin Rod XL" },
+          replace: []
+        })
+        const params = { id }
+        const read = client.imports.get({ query: { row: [] }, params }).pipe(as(who.id))
+        const before = yield* read
+        yield* cutOffTakeBack(before)
+        // The model's walk removed both items. One changes in the store before a read finishes the take-back there.
+        const stored = yield* storedItems(organization)
+        const item = yield* Effect.fromOption(A.findFirst(stored, ({ sku }) => sku === "ROD-0001"))
+        const changed = yield* historicalRename({ item, name: "Steel Rod, edited" })
+        expect(changed).toBe(1)
+        const late = yield* read
+        expect(late.status).toBe("TakenBack")
+        expect(A.map(late.takeBack.kept, ({ sku }) => sku)).toEqual(["ROD-0001"])
+
+        yield* client.imports.reopen({ params }).pipe(as(who.id))
+        yield* confirmed({ client, who, id, replace: ["row-4"], opening: 1 })
+        const { history, takeBack } = yield* read
+        expect(A.map(history, ({ _tag }) => _tag)).toEqual(["Confirmed", "TakenBack", "Confirmed"])
+        expect([takeBack.keptCount, A.map(takeBack.kept, ({ sku }) => sku)]).toEqual([1, ["ROD-0001"]])
+        // The confirm in force created ROD-0002 again and replaced ROD-0003.
+        expect([takeBack.confirms.length, takeBack.removable, takeBack.restorable]).toEqual([1, 1, 1])
+        expect(takeBack.changedCount).toBe(0)
       })
     )
   }

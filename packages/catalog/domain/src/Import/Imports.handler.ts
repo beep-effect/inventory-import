@@ -487,10 +487,11 @@ export const importsEndpoints = Effect.gen(function* () {
   )
 
   // What the view says a take-back would do, read from the model's rows. The import store answers instead for an import
-  // the model holds no confirm of, so its Take back button stays, and in two cases where its last event is a take-back:
-  // its walk is not recorded by the model yet, though the take-back is done for the person and its items kept are named
-  // at once; or it was finished late, which can keep an item changed since that the model's walk had already removed.
-  // An import never confirmed asks the model nothing.
+  // the model holds no confirm of, so its Take back button stays, and in two more cases. One is an import with any
+  // take-back finished late, however many confirms and take-backs followed: such a take-back can keep an item changed
+  // since that the model's walk had already removed, and only the store still names it. The other is a last event that
+  // is a take-back whose walk the model has not recorded yet, though the take-back is done for the person and its items
+  // kept are named at once. An import never confirmed asks the model nothing.
   const takeBackShown = Effect.fn("imports.takeBackShown")(function* ({
     actor,
     draft,
@@ -501,11 +502,13 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly history: ReadonlyArray<ImportEvent>
   }): Effect.fn.Return<TakeBackState, StorageUnavailable> {
     const confirmed = A.some(history, ImportEvent.guards.Confirmed)
+    const late = A.some(A.filter(history, ImportEvent.guards.TakenBack), ({ finishedLate }) => finishedLate)
     const read =
-      confirmed && O.isSome(previews) ? yield* previews.value.preview(draft.id, actor.organizationId) : O.none()
-    const tookBack = O.filter(A.last(history), ImportEvent.guards.TakenBack)
-    const behind = ({ confirms }: TakeBackPreviewRead): boolean =>
-      O.exists(tookBack, ({ finishedLate }) => finishedLate || A.isReadonlyArrayNonEmpty(confirms))
+      confirmed && !late && O.isSome(previews)
+        ? yield* previews.value.preview(draft.id, actor.organizationId)
+        : O.none()
+    const tookBack = O.exists(A.last(history), ImportEvent.guards.TakenBack)
+    const behind = ({ confirms }: TakeBackPreviewRead): boolean => tookBack && A.isReadonlyArrayNonEmpty(confirms)
     return yield* read.pipe(
       O.filter(P.not(behind)),
       O.match({
