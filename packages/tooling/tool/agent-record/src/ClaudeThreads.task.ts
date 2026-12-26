@@ -558,7 +558,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   )
   const looked = yield* Effect.forEach(
     judged,
-    ({ first, ...one }) =>
+    (one) =>
       Effect.all(
         {
           info: fs.stat(one.file).pipe(Effect.option),
