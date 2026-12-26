@@ -32,7 +32,7 @@ import { findFooter } from "../Pr/Provenance.rules.ts"
 import type { Session } from "../Pr/Provenance.schema.ts"
 import { titleOf } from "./Role.rules.ts"
 import type { RoleRecord } from "./Role.schema.ts"
-import { routeOf } from "./Route.rules.ts"
+import { helperWords, routeOf } from "./Route.rules.ts"
 import { RouteFinding } from "./Route.schema.ts"
 import type { SweepHead, SweepRun, SweepSource, SweepThreads } from "./Sweep.schema.ts"
 import {
@@ -358,7 +358,10 @@ export const standingWords = SweepStanding.match({
 /** A session of a footer in a few words: its title and its T3 thread. */
 const sessionWords = (session: Session): string => {
   const title = titleOf(session)
-  const thread = O.match(session.threadId, { onNone: () => "no T3 thread", onSome: (id) => `thread ${id}` })
+  const thread = O.match(session.threadId, {
+    onNone: () => "no T3 thread",
+    onSome: (id) => `thread ${id}${helperWords(session)}`
+  })
   return `"${title}" (${thread})`
 }
 
@@ -370,6 +373,7 @@ const ownerPart = (finding: RouteFinding): O.Option<string> =>
     Owner: (owner) => O.some(sessionWords(owner.session)),
     Unit: (found) => O.some(`register unit ${found.unit.id}`),
     Reach: () => O.none(),
+    HelperLost: () => O.none(),
     NoOwner: () => O.some("none found"),
     RegisterUnreadable: () => O.some("not known: no footer, and the register could not be read")
   })

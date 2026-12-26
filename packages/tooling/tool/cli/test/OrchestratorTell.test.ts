@@ -21,6 +21,7 @@ import * as Schedule from "effect/Schedule"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import { RepoError } from "../src/Cli.errors.ts"
@@ -62,7 +63,8 @@ import { ThreadSendFailed } from "../src/commands/Orchestrator/Wake.errors.ts"
 import { ThreadPost } from "../src/commands/Orchestrator/Wake.schema.ts"
 import { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
 import { MergeTarget } from "../src/commands/Pr/PrMerge.schema.ts"
-import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
+import { renderFooter } from "../src/commands/Pr/Provenance.rules.ts"
+import { Footer, Session, SessionFacts, SessionHelper } from "../src/commands/Pr/Provenance.schema.ts"
 import buildLog from "./fixtures/TellBuildLog.fixture.json" with { type: "json" }
 import fallowLog from "./fixtures/TellFallowLog.fixture.json" with { type: "json" }
 import { inTree } from "./support/tree.ts"
@@ -266,6 +268,7 @@ describe("orchestrator tell's rules", () => {
       TellPull.make({
         number: 12,
         body: "",
+        running: 0,
         failed: [
           failedJob({ pull: 12, jobId: 1, minutesAgo: 5, file: ciFile }),
           failedJob({ pull: 12, jobId: 2, minutesAgo: 30, file: ciFile }),
@@ -344,7 +347,12 @@ describe("orchestrator tell's rules", () => {
     })
     expect(A.map(kept, (entry) => [entry.pull, entry.jobId])).toStrictEqual([[2, 10]])
     const pulls = A.map([1, 2], (number) =>
-      TellPull.make({ number, body: "", failed: [failedJob({ pull: number, jobId: 10, minutesAgo: 1, file: ciFile })] })
+      TellPull.make({
+        number,
+        body: "",
+        running: 0,
+        failed: [failedJob({ pull: number, jobId: 10, minutesAgo: 1, file: ciFile })]
+      })
     )
     expect(A.map(newJobs({ pulls, told: kept, now }), (job) => job.pull)).toStrictEqual([1])
   })
@@ -418,8 +426,29 @@ const redPull = ({
   TellPull.make({
     number,
     body: "No footer here",
+    running: 0,
     failed: A.map(ids, (jobId) => failedJob({ pull: number, jobId, minutesAgo, file: ciFile }))
   })
+
+/** A red pull request whose footer names a root thread and the helper that did the work, with `running` checks left. */
+const helpedPull = Effect.fnUntraced(function* (running: number): Effect.fn.Return<TellPull, S.SchemaError> {
+  const session = Session.make({
+    threadId: O.some("thread-root"),
+    sessionId: O.none(),
+    threadTitle: O.some("The orchestrator"),
+    helper: O.some(SessionHelper.make({ threadId: "thread-child", title: O.some("The lane") })),
+    sessionName: O.none(),
+    harness: "ClaudeCode",
+    entrypoint: O.some("t3-code"),
+    model: O.none(),
+    role: "Opened",
+    stampedAt: now
+  })
+  const body = yield* renderFooter(
+    Footer.make({ pr: O.some(12), branch: O.none(), workspace: O.none(), packets: [], sessions: [session] })
+  )
+  return TellPull.make(Struct.assign(redPull({ number: 12, ids: [7], minutesAgo: 1 }), { body, running }))
+})
 
 /** A pass at noon on `dankstation`, with the calls and the record it wrote. */
 const passOn = Effect.fnUntraced(function* ({
@@ -428,7 +457,7 @@ const passOn = Effect.fnUntraced(function* ({
   scenario,
   readiness
 }: {
-  readonly readiness?: Pick<ThreadSendShape, "checkReady">
+  readonly readiness?: Partial<Pick<ThreadSendShape, "checkReady" | "find">>
   readonly scenario?: {
     readonly beforeTarget?: (pull: number) => Effect.Effect<void>
     readonly owners: ReadonlyArray<{ readonly id: string; readonly owns: string }>
@@ -507,6 +536,7 @@ const passOn = Effect.fnUntraced(function* ({
           )
       }),
       Layer.mock(ThreadSend)({
+        find: () => Effect.void,
         checkReady: (threadId) =>
           Ref.update(calls, A.append(threadId)).pipe(
             Effect.andThen(
@@ -570,6 +600,59 @@ describe("orchestrator tell", () => {
           said: "pull request lookup timed out after 10 seconds"
         })
       ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "tells the helper that did the work, and says how many checks still run",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const pull = yield* helpedPull(3)
+      const [, posts, written] = yield* passOn({
+        holder: "dankstation",
+        scenario: { owners: [], pulls: [pull], blocked: [], kept: [] }
+      })
+      expect(A.map(posts, (post) => post.threadId)).toStrictEqual(["thread-child"])
+      expect(A.map(written, (entry) => entry.outcome)).toStrictEqual(["Sent"])
+      const said = A.join(
+        A.map(posts, (post) => post.message),
+        ""
+      )
+      expect(said).toContain(
+        "3 of its checks are still running. This is a head start on reading, not a reason to push now: once the run has ended, fix everything that is red in one push."
+      )
+      expect(said).not.toContain("could not be found")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "tells the root thread when the helper cannot be found, and says why it got the message",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const pull = yield* helpedPull(0)
+      const [, posts] = yield* passOn({
+        holder: "dankstation",
+        readiness: { find: () => Effect.fail(ThreadSendFailed.make({ said: "the thread is archived" })) },
+        scenario: { owners: [], pulls: [pull], blocked: [], kept: [] }
+      })
+      expect(A.map(posts, (post) => post.threadId)).toStrictEqual(["thread-root"])
+      const said = A.join(
+        A.map(posts, (post) => post.message),
+        ""
+      )
+      expect(said).toContain("The helper's thread thread-child did this work and could not be found")
+      expect(said).toContain("None of its checks is still running: fix everything that is red in one push.")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "waits while the helper has an open question, and does not turn to its root",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const pull = yield* helpedPull(1)
+      const [, posts, written] = yield* passOn({
+        holder: "dankstation",
+        scenario: { owners: [], pulls: [pull], blocked: ["thread-child"], kept: [] }
+      })
+      expect(posts).toStrictEqual([])
+      expect(written).toStrictEqual([])
     }, Effect.scoped)
   )
 
@@ -770,6 +853,39 @@ esac
         expect(
           A.some(tellLines(pass), (line) => Str.includes("pending request count within 10 seconds")(line.text))
         ).toBe(true)
+      })
+    )
+  )
+
+  it.effect("finds a live thread, and neither an archived one nor one the CLI does not know", () =>
+    inTree(
+      {
+        t3: `#!/bin/sh
+case "$3" in
+  live) echo '{"thread":{"pendingRequestCount":1,"archived":false}}' ;;
+  shelved) echo '{"thread":{"pendingRequestCount":0,"archived":true}}' ;;
+  *) echo "Thread $3 is no longer available." >&2; exit 1 ;;
+esac
+`
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* repo.run("chmod", ["+x", "t3"])
+        const built = yield* Layer.build(ThreadSend.layer)
+        const { find } = Context.get(built, ThreadSend)
+        const found = yield* Effect.forEach(
+          ["live", "shelved", "gone"],
+          (threadId) =>
+            find(threadId).pipe(Effect.match({ onSuccess: () => "found", onFailure: (failed) => failed.said })),
+          { concurrency: 1 }
+        ).pipe(
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown({ T3CODE_CLI_PATH: repo.join(repo.root, "t3") })
+          )
+        )
+        expect(A.take(found, 2)).toStrictEqual(["found", "the thread is archived"])
+        expect(O.exists(A.last(found), Str.includes("Thread gone is no longer available."))).toBe(true)
       })
     )
   )

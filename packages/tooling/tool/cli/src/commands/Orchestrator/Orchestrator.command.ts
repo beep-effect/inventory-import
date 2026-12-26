@@ -47,6 +47,7 @@ import { orchestratorSweep } from "./Sweep.task.ts"
 import { tellLines } from "./Tell.rules.ts"
 import { orchestratorTell } from "./Tell.task.ts"
 import { deliveryLines } from "./Wake.rules.ts"
+import { TimerName } from "./Wake.schema.ts"
 import { orchestratorDeliver, orchestratorTimerInstall, orchestratorTimerStatus } from "./Wake.task.ts"
 
 const say = emit(roleSentence)
@@ -320,7 +321,7 @@ export const orchestratorRouteCommand = Command.make(
     "Who owns a pull request and how to reach it: from its provenance footer, else from the register"
   ),
   Command.withDescription(
-    "Read pull request `<n>`'s provenance footer (the one `pr open` writes) and print each session it names: its part (opened or pushed), title, harness, session id and model, its T3 thread, its machine when the role's record knows it, and the literal call that reaches the thread, `t3_thread_send({ threadId, message })` or the `t3 thread send <thread> <message>` line. A session whose footer line names no T3 thread is said to have none; no thread is guessed. When the pull request has no footer, an unreadable one or one naming no session, it reads the register in the role's record instead and prints the units whose owns names `#<n>`, saying so. The first line always says which source was used; no owner in either is said on standard error. Writes nothing"
+    "Read pull request `<n>`'s provenance footer (the one `pr open` writes) and print each session it names: its part (opened or pushed), title, harness, session id and model, its T3 thread, the helper thread that did the work when the footer names one, its machine when the role's record knows it, and the literal call that reaches the thread, `t3_thread_send({ threadId, message })` or the `t3 thread send <thread> <message>` line. A session whose footer line names no T3 thread is said to have none; no thread is guessed. The call reaches the helper: `t3 thread show` looks the helper up first, and one that is deleted, archived or unreadable gives way to the root thread, in a line that says why. When the pull request has no footer, an unreadable one or one naming no session, it reads the register in the role's record instead and prints the units whose owns names `#<n>`, saying so. The first line always says which source was used; no owner in either is said on standard error. Writes nothing"
   ),
   example({ words: "812", does: "Prints who owns pull request 812 and the call that reaches its thread" })
 )
@@ -445,7 +446,7 @@ export const orchestratorTellCommand = Command.make(
     "Tell the owner of each open pull request the lines its red jobs refused with, so the owner need not ask GitHub for them"
   ),
   Command.withDescription(
-    "One pass, on the machine the role's holder runs on (elsewhere, or with no holder, it says so and reads nothing): one GraphQL query (6 points a page of twenty-five, no steps asked for) finds the GitHub Actions jobs that ended red at their latest attempt on every open pull request's head, with each pull request's body, whether the job's run has ended or not; the jobs not in the tell's record (`beep/told.ndjson` in the git common dir) that ended in the last hour are new. Before allocating log reads, it checks each distinct owner of those jobs once with `t3 thread show`, up to four at a time. Each pending request lookup has ten seconds. Before each send, the pull request and thread rechecks each get a separate ten seconds. If any owner has pending requests or its count cannot be read, the whole pull request waits. It uses no log reads, sends no messages and records none of those jobs. They can age out of the hour untold. It reads the core quota (`gh api rate_limit`, which costs no call of it) and at most ten new jobs' logs, never more than half of the quota left and none while fewer than 3,000 core calls are left, since the core quota is what the gates share; the rest wait for the next pass. From each log (`gh api --allow-escape-sequences`, since `gh` refuses a log with colour codes otherwise) it keeps the failing step's output, the step that holds the log's first error, up to that step's last error, without the runner's echo of the command and its environment, time stamps, colours, blank lines or the lines that say something passed, and sends its first sixty lines with a count of the rest. A job of `.github/workflows/hold.yml` (`Not held`, red on purpose while a pull request carries the `hold` label) is never told. Job status reflects the initial query. Before each send it rechecks that the pull request is open at the same head. It checks the receiving thread again and skips that send unless it confirms zero pending requests. A question opened between that check and the send can still take the message as its answer. A sent message cannot be withdrawn. The owners are the T3 threads `orchestrator route` finds for the pull request (its provenance footer, else the register), and each gets one message through `t3 thread send <thread> -`, with `--steer` when the installed CLI's `thread send --help` offers it so a busy owner reads it inside its running turn, and queued as the thread's next turn when not: the pull request, each red job with its workflow, run and the lines. A pull request's jobs are recorded once every message reached its thread or none was found, and never told to it again; when a lookup or send fails, it is said on standard output as a skip, the pass still succeeds, and a later pass can retry all owners within the hour, including any who already received the message. A job whose log could not be read is neither told nor recorded, so a later pass reads it again while it is within the hour. `orchestrator timer install` runs it every minute"
+    "One pass, on the machine the role's holder runs on (elsewhere, or with no holder, it says so and reads nothing): one GraphQL query (6 points a page of twenty-five, no steps asked for) finds the GitHub Actions jobs that ended red at their latest attempt on every open pull request's head, with each pull request's body and how many of its head's checks still run, whether the job's run has ended or not; the jobs not in the tell's record (`beep/told.ndjson` in the git common dir) that ended in the last hour are new. Before allocating log reads, it checks each distinct owner of those jobs once with `t3 thread show`, up to four at a time. Each pending request lookup has ten seconds. Before each send, the pull request and thread rechecks each get a separate ten seconds. If any owner has pending requests or its count cannot be read, the whole pull request waits. It uses no log reads, sends no messages and records none of those jobs. They can age out of the hour untold. It reads the core quota (`gh api rate_limit`, which costs no call of it) and at most ten new jobs' logs, never more than half of the quota left and none while fewer than 3,000 core calls are left, since the core quota is what the gates share; the rest wait for the next pass. From each log (`gh api --allow-escape-sequences`, since `gh` refuses a log with colour codes otherwise) it keeps the failing step's output, the step that holds the log's first error, up to that step's last error, without the runner's echo of the command and its environment, time stamps, colours, blank lines or the lines that say something passed, and sends its first sixty lines with a count of the rest. A job of `.github/workflows/hold.yml` (`Not held`, red on purpose while a pull request carries the `hold` label) is never told. Job status reflects the initial query. Before each send it rechecks that the pull request is open at the same head. It checks the receiving thread again and skips that send unless it confirms zero pending requests. A question opened between that check and the send can still take the message as its answer. A sent message cannot be withdrawn. The owners are the T3 threads `orchestrator route` finds for the pull request (its provenance footer, else the register): the helper that did the work when the footer names one, and the root thread when the helper is deleted, archived or unreadable, which the message then says. Each gets one message through `t3 thread send <thread> -`, with `--steer` when the installed CLI's `thread send --help` offers it so a busy owner reads it inside its running turn, and queued as the thread's next turn when not: the pull request, how many of its checks still run, the request to fix everything in one push once the run has ended, and each red job with its workflow, run and the lines. A pull request's jobs are recorded once every message reached its thread or none was found, and never told to it again; when a lookup or send fails, it is said on standard output as a skip, the pass still succeeds, and a later pass can retry all owners within the hour, including any who already received the message. A job whose log could not be read is neither told nor recorded, so a later pass reads it again while it is within the hour. `orchestrator timer install` runs it every minute"
   ),
   examples([
     { does: "Tells the owners of new red jobs, or says why nothing was read" },
@@ -465,17 +466,26 @@ export const orchestratorTimerInstallCommand = Command.make(
     dryRun: Flag.Boolean("dry-run").pipe(
       Flag.withDescription("Print the unit files and the systemctl commands, and write and run nothing"),
       Flag.withDefault(false)
+    ),
+    only: Flag.Literals("only", TimerName.literals).pipe(
+      Flag.withDescription(
+        "Write and turn on this timer alone, and leave the other as it is: `tell` for the red jobs every minute, `sweep` for the report every half hour. Without it, both"
+      ),
+      Flag.optional
     )
   },
-  (flags) => orchestratorTimerInstall({ dryRun: flags.dryRun }).pipe(Effect.flatMap(emit<Line>(identity)))
+  (flags) => orchestratorTimerInstall(flags).pipe(Effect.flatMap(emit<Line>(identity)))
 ).pipe(
   Command.withShortDescription(
     "Install the systemd user timers that send the sweep to the role's holder every half hour and run the tell every minute"
   ),
   Command.withDescription(
-    "Write beep-orchestrator-sweep.service and beep-orchestrator-sweep.timer into ~/.config/systemd/user: the service runs `bun run beep orchestrator sweep --deliver` once in the root of the clone install is run from, with mise's shims first on PATH and T3CODE_CLI_PATH carried over when set; the timer starts it every half hour and catches up a firing missed while the machine was off. Also beep-orchestrator-tell.service, which runs `bun run beep orchestrator tell` the same way, and beep-orchestrator-tell.timer, which starts it at the top of every minute to the second. A file whose text is already what install writes is left unchanged. Then `systemctl --user daemon-reload` and `systemctl --user enable --now` of both timers. Run it from the clone the timers should use, never from a worktree that will be removed"
+    "Write beep-orchestrator-sweep.service and beep-orchestrator-sweep.timer into ~/.config/systemd/user: the service runs `bun run beep orchestrator sweep --deliver` once in the root of the clone install is run from, with mise's shims first on PATH and T3CODE_CLI_PATH carried over when set; the timer starts it every half hour and catches up a firing missed while the machine was off. Also beep-orchestrator-tell.service, which runs `bun run beep orchestrator tell` the same way, and beep-orchestrator-tell.timer, which starts it at the top of every minute to the second. A file whose text is already what install writes is left unchanged. Then `systemctl --user daemon-reload` and `systemctl --user enable --now` of both timers. With --only it writes, enables and starts the one timer named, and says that the other was left as it was: it turns nothing off. Run it from the clone the timers should use, never from a worktree that will be removed"
   ),
-  example({ words: "--dry-run", does: "Prints the unit files and the commands, and writes nothing" })
+  examples([
+    { words: "--only tell", does: "Turns on the timer that tells owners of red jobs, and leaves the sweep's as it is" },
+    { words: "--dry-run", does: "Prints the unit files and the commands, and writes nothing" }
+  ])
 )
 
 /**
@@ -491,9 +501,9 @@ export const orchestratorTimerStatusCommand = Command.make("status", {}, () =>
     "Whether the sweep's and the tell's timers are installed as install writes them, and when they last and next fire"
   ),
   Command.withDescription(
-    "Say whether each of the timers' unit files in ~/.config/systemd/user is missing, as install would write it from this clone, or different, then `systemctl --user show` of each timer (ActiveState, LastTriggerUSec, NextElapseUSecRealtime) and of its service (ActiveState, Result, ExecMainStatus, ExecMainExitTimestamp), the sweep's and then the tell's. Writes nothing"
+    "Say whether each of the timers' unit files in ~/.config/systemd/user is missing, as install would write it from this clone, or different, then, for the sweep's and then the tell's, a plain line that says whether the timer is on or off, and `systemctl --user show` of the timer (ActiveState, LastTriggerUSec, NextElapseUSecRealtime) and of its service (ActiveState, Result, ExecMainStatus, ExecMainExitTimestamp). Writes nothing"
   ),
-  example({ does: "Prints the timer's files and state" })
+  example({ does: "Prints whether each timer is on, and its files and state" })
 )
 
 /**

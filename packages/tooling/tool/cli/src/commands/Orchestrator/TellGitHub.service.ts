@@ -15,7 +15,9 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -65,7 +67,8 @@ export class TellGitHub extends Context.Service<TellGitHub, TellGitHubShape>()($
  * The open pull requests, twenty-five a page, each with its body and the red check runs of its head's GitHub Actions
  * suites (app 15368; other apps' suites, which have no workflow run, are not asked for): twenty suites a head and fifty
  * runs a suite. No steps are asked for: they cost GraphQL points on every pass, and the log names the failing step's
- * command. A page costs 6 points, about 360 an hour a page at one pass a minute.
+ * command. The checks still running are counted by GitHub over the head's whole roll-up, other apps' checks too, which
+ * adds no points. A page costs 6 points, about 360 an hour a page at one pass a minute.
  */
 const FAILED_QUERY = `query($owner: String!, $name: String!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
@@ -74,7 +77,9 @@ const FAILED_QUERY = `query($owner: String!, $name: String!, $endCursor: String)
       nodes {
         number
         body
-        commits(last: 1) { nodes { commit { oid checkSuites(first: 20, filterBy: { appId: 15368 }) { nodes {
+        commits(last: 1) { nodes { commit { oid
+          statusCheckRollup { contexts(first: 1) { checkRunCountsByState { state count } } }
+          checkSuites(first: 20, filterBy: { appId: 15368 }) { nodes {
           workflowRun { databaseId file { path } workflow { name } }
           checkRuns(first: 50, filterBy: { checkType: LATEST, conclusions: [FAILURE, TIMED_OUT, STARTUP_FAILURE] }) {
             nodes { databaseId name completedAt }
@@ -124,11 +129,26 @@ class SuiteOnWire extends S.Opaque<SuiteOnWire, { readonly brand: unique symbol 
   }).pipe($I.annotate("SuiteOnWire", { description: "A check suite of a head, as the tell's query gives it" }))
 ) {}
 
+/** How many of a head's check runs stand in one state. */
+class StateCountOnWire extends S.Opaque<StateCountOnWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    state: S.String.pipe(S.annotateKey({ description: "GitHub's `CheckRunState`" })),
+    count: S.Int.pipe(S.annotateKey({ description: "How many check runs stand in it" }))
+  }).pipe($I.annotate("StateCountOnWire", { description: "How many of a head's check runs stand in one state" }))
+) {}
+
 /** The head commit of a pull request, with its suites. */
 class HeadOnWire extends S.Opaque<HeadOnWire, { readonly brand: unique symbol }>()(
   S.Struct({
     commit: S.Struct({
       oid: S.NonEmptyString.annotateKey({ description: "The commit whose suites contain these runs" }),
+      statusCheckRollup: S.Struct({
+        contexts: S.Struct({
+          checkRunCountsByState: S.Array(StateCountOnWire).pipe(
+            S.annotateKey({ description: "Its check runs counted by state" })
+          )
+        }).pipe(S.annotateKey({ description: "Its checks" }))
+      }).pipe(S.annotateKey({ description: "The roll-up of its checks; null when it has none" }), S.OptionFromNullOr),
       checkSuites: S.Struct({
         nodes: S.Array(SuiteOnWire).pipe(S.annotateKey({ description: "Its first ten suites" }))
       }).pipe(S.annotateKey({ description: "Its check suites" }))
@@ -186,7 +206,23 @@ const suiteJobs = (ask: {
       )
   })
 
-/** A pull request of the answer, with its failed jobs. */
+/** The states of a check run that has not ended. */
+const unended = HashSet.make("IN_PROGRESS", "PENDING", "QUEUED", "WAITING")
+
+/** How many of a head's check runs have not ended. */
+const runningOn = (head: HeadOnWire): number =>
+  O.match(head.commit.statusCheckRollup, {
+    onNone: () => 0,
+    onSome: (rollup) =>
+      Num.sumAll(
+        A.map(
+          A.filter(rollup.contexts.checkRunCountsByState, (row) => HashSet.has(unended, row.state)),
+          (row) => row.count
+        )
+      )
+  })
+
+/** A pull request of the answer, with its failed jobs and how many checks still run. */
 const pullOf = (node: PullOnWire): TellPull =>
   TellPull.make({
     number: node.number,
@@ -195,7 +231,8 @@ const pullOf = (node: PullOnWire): TellPull =>
       A.flatMap(head.commit.checkSuites.nodes, (suite) =>
         suiteJobs({ pull: node.number, head: head.commit.oid, suite })
       )
-    )
+    ),
+    running: Num.sumAll(A.map(node.commits.nodes, runningOn))
   })
 
 /**

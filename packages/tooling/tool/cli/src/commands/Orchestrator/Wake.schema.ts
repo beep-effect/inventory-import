@@ -11,6 +11,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -37,7 +38,7 @@ export const timerService = "beep-orchestrator-sweep.service"
 export const timerUnit = "beep-orchestrator-sweep.timer"
 
 /**
- * The request count from t3 thread show --json
+ * What t3 thread show --json says of a thread: its request count, and whether it is archived
  *
  * @see {@link ThreadShow.Encoded} for the thread fields the CLI prints.
  *
@@ -48,9 +49,18 @@ export class ThreadShow extends S.Opaque<ThreadShow, { readonly brand: unique sy
     thread: S.Struct({
       pendingRequestCount: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
         S.annotateKey({ description: "Requests waiting for the operator" })
+      ),
+      archived: S.Boolean.pipe(
+        S.annotateKey({ description: "Whether the thread is archived; a CLI that does not say has it live" }),
+        S.withDecodingDefaultKey(Effect.succeed(false)),
+        S.withConstructorDefault(Effect.succeed(false))
       )
     }).pipe(S.annotateKey({ description: "The owner thread" }))
-  }).pipe($I.annotate("ThreadShow", { description: "The request count from t3 thread show --json" }))
+  }).pipe(
+    $I.annotate("ThreadShow", {
+      description: "What t3 thread show --json says of a thread: its request count, and whether it is archived"
+    })
+  )
 ) {
   static readonly FromJson = S.fromJsonString(ThreadShow).pipe(
     withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
@@ -66,7 +76,7 @@ export declare namespace ThreadShow {
    * @category models
    */
   export interface Encoded {
-    readonly thread: { readonly pendingRequestCount: number }
+    readonly thread: { readonly pendingRequestCount: number; readonly archived?: boolean }
   }
 }
 
@@ -229,6 +239,34 @@ export declare namespace OrchestratorDelivery {
     readonly delivery: SweepDelivery.Encoded
     readonly successor?: SuccessorOutcome.Encoded
   }
+}
+
+/**
+ * One of the orchestrator's two timers
+ *
+ * **Details**
+ *
+ * `sweep` sends the report to the role's holder every half hour, and `tell` sends the owners of open pull requests
+ * their red jobs every minute.
+ *
+ * @see {@link TimerName.Encoded} for the accepted timer names
+ * @category models
+ */
+// literal-case: the words of `orchestrator timer install --only`, which are the commands the timers run
+export const TimerName = LiteralKit(["sweep", "tell"]).pipe(
+  $I.annotate("TimerName", { description: "One of the orchestrator's two timers" })
+)
+
+export type TimerName = typeof TimerName.Type
+
+export declare namespace TimerName {
+  /**
+   * The encoded form accepted by the `TimerName` schema.
+   *
+   * @see {@link TimerName} for the schema that checks the accepted timer names
+   * @category models
+   */
+  export type Encoded = TimerName
 }
 
 /**

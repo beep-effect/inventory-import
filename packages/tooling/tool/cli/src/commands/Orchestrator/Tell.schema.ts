@@ -149,7 +149,7 @@ export declare namespace JobAnnotation {
 }
 
 /**
- * An open pull request with its body and the jobs that ended red on its head
+ * An open pull request with its body, the jobs that ended red on its head and how many checks still run there
  *
  * @see {@link TellPull.Encoded} for fields such as `number` and `body`
  * @category models
@@ -158,10 +158,14 @@ export class TellPull extends S.Opaque<TellPull, { readonly brand: unique symbol
   S.Struct({
     number: PrNumber,
     body: S.String.pipe(S.annotateKey({ description: "Its body, where its provenance footer is" })),
-    failed: S.Array(FailedJob).pipe(S.annotateKey({ description: "The jobs that ended red on its head" }))
+    failed: S.Array(FailedJob).pipe(S.annotateKey({ description: "The jobs that ended red on its head" })),
+    running: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
+      S.annotateKey({ description: "How many of its head's checks had not ended when GitHub was asked" })
+    )
   }).pipe(
     $I.annotate("TellPull", {
-      description: "An open pull request with its body and the jobs that ended red on its head"
+      description:
+        "An open pull request with its body, the jobs that ended red on its head and how many checks still run there"
     })
   )
 ) {}
@@ -177,6 +181,7 @@ export declare namespace TellPull {
     readonly number: number
     readonly body: string
     readonly failed: ReadonlyArray<FailedJob.Encoded>
+    readonly running: number
   }
 }
 

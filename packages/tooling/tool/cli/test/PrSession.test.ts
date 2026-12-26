@@ -106,7 +106,7 @@ const ROW_JSON =
 
 layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sources", (it) => {
   it.effect(
-    "a sub-agent under T3 is named by its root thread: the root's id and title, never its own task",
+    "a sub-agent under T3 is named by its root thread's id and title, with its own thread beside it as the helper",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const found = yield* detecting(
         { ...T3, ...CLAUDE },
@@ -131,6 +131,9 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
       )
       assertSome(found.facts.threadId, "root-thread")
       assertSome(found.facts.threadTitle, "Session Title in PR Provenance Footer")
+      const helper = O.getOrThrow(found.facts.helper)
+      expect(helper.threadId).toBe("child-thread")
+      assertSome(helper.title, "Explore the hook matrix (sub-agent task)")
       assertSome(found.facts.sessionName, "quality-5")
       assertSome(found.facts.sessionId, "claude-1")
       expect(A.filter(found.asked, Str.startsWith("t3 "))).toEqual(["t3 child-thread", "t3 root-thread"])
@@ -219,9 +222,26 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
       assertNone(found.facts.threadTitle)
       assertNone(found.facts.sessionName)
       assertSome(found.facts.threadId, "child-thread")
+      assertNone(found.facts.helper)
       assertSome(found.facts.model, "claude-fable-5-2")
       expect(A.contains(found.asked, "claudeTitle")).toBe(false)
       expect(found.notes).toEqual([])
+    })
+  )
+
+  it.effect(
+    "with titles off a helper is named by its thread alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
+      const found = yield* detecting(T3, {
+        titlesSetting: { ok: O.some("off") },
+        t3: {
+          "child-thread": { ok: thread({ threadId: "child-thread", title: "A title", parent: "root-thread" }) },
+          "root-thread": { ok: thread({ threadId: "root-thread", title: "The root" }) }
+        }
+      })
+      const helper = O.getOrThrow(found.facts.helper)
+      expect(helper.threadId).toBe("child-thread")
+      assertNone(helper.title)
     })
   )
 

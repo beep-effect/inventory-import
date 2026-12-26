@@ -18,6 +18,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
@@ -46,8 +47,11 @@ import { RegisterText, RoleFinding, RoleHolder, RoleRecord, RoleTip } from "../s
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { routeOf, routeSentence } from "../src/commands/Orchestrator/Route.rules.ts"
 import { RouteFinding } from "../src/commands/Orchestrator/Route.schema.ts"
+import { settledRoute } from "../src/commands/Orchestrator/Route.task.ts"
+import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
+import { ThreadSendFailed } from "../src/commands/Orchestrator/Wake.errors.ts"
 import { findFooter, renderFooter } from "../src/commands/Pr/Provenance.rules.ts"
-import { Footer, Session, SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
+import { Footer, Session, SessionFacts, SessionHelper } from "../src/commands/Pr/Provenance.schema.ts"
 import { SessionSources } from "../src/commands/Pr/SessionSources.service.ts"
 import { inTree } from "./support/tree.ts"
 
@@ -71,6 +75,16 @@ const holder = ({ threadId, machine }: { readonly threadId: string; readonly mac
 
 const first = holder({ threadId: "thread-a", machine: "DankStation" })
 const second = holder({ threadId: "thread-b", machine: "tbk-worker" })
+
+/** The first session as a delegated child of it stamps a footer: the root's thread, and the child's as the helper. */
+const withHelper = RoleHolder.make({
+  session: SessionFacts.make(
+    Struct.assign(first.session, {
+      helper: O.some(SessionHelper.make({ threadId: "thread-child", title: O.some("The lane") }))
+    })
+  ),
+  machine: first.machine
+})
 
 const nobody = RoleHolder.make({
   session: SessionFacts.make({
@@ -286,6 +300,7 @@ const footerNaming = (owner: RoleHolder): Footer =>
         threadId: owner.session.threadId,
         sessionId: owner.session.sessionId,
         threadTitle: owner.session.threadTitle,
+        helper: owner.session.helper,
         sessionName: owner.session.sessionName,
         harness: owner.session.harness,
         entrypoint: owner.session.entrypoint,
@@ -302,6 +317,16 @@ describe("the merge fence", () => {
     expect(ownsPull({ footer, me: first.session })).toBe(true)
     expect(ownsPull({ footer, me: second.session })).toBe(false)
     expect(ownsPull({ footer: O.none(), me: first.session })).toBe(false)
+  })
+
+  it("a helper named in the footer gains no right to merge, and its root loses none", () => {
+    const footer = O.some(footerNaming(withHelper))
+    const helper = holder({ threadId: "thread-child", machine: "DankStation" })
+    const record = won(claim({ current: O.none(), me: second, now: start }))
+    const mayMerge = ({ session: me }: RoleHolder) =>
+      ownsPull({ footer, me }) ||
+      Result.isSuccess(mergeLeave({ number: 12, footer, me, current: O.some(record), now: start }))
+    expect(A.map([first, withHelper, second, helper], mayMerge)).toStrictEqual([true, true, true, false])
   })
 
   it("the holder of the current generation may merge another session's pull request", () => {
@@ -550,6 +575,18 @@ const withThreadLane = (owns: string): RoleRecord => {
   )
 }
 
+/** The route of a pull request whose footer names a helper, settled by a T3 CLI that answers `find`. */
+const settledTexts = Effect.fnUntraced(function* (
+  find: Effect.Effect<void, ThreadSendFailed>
+): Effect.fn.Return<ReadonlyArray<string>, S.SchemaError, Scope.Scope> {
+  const body = yield* bodyNaming(withHelper)
+  const built = yield* Layer.build(Layer.mock(ThreadSend)({ find: () => find }))
+  const settled = yield* settledRoute(
+    routeOf({ number: 12, place: findFooter(body), record: Result.succeed(O.none()) })
+  ).pipe(Effect.provideContext(built))
+  return routeTexts(settled)
+})
+
 describe("route", () => {
   it.effect(
     "the owner is read from the footer: its thread, its machine from the record, and the call that reaches it",
@@ -570,6 +607,34 @@ describe("route", () => {
       )
       expect(O.exists(A.get(texts, 2), Str.includes('t3 thread send thread-a "..."'))).toBe(true)
     })
+  )
+
+  it.effect(
+    "a footer that names a helper reaches the helper's thread while it can be found",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const texts = yield* settledTexts(Effect.void)
+      expect(A.length(texts)).toBe(3)
+      expect(
+        O.exists(A.get(texts, 1), Str.includes('T3 thread thread-a, its helper "The lane", thread thread-child'))
+      ).toBe(true)
+      expect(O.exists(A.get(texts, 2), Str.includes('threadId: "thread-child"'))).toBe(true)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a helper that cannot be found gives way to the root thread, and the route says so",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const gone = Effect.fail(ThreadSendFailed.make({ said: "the thread is archived" }))
+      const all = yield* settledTexts(gone)
+      const texts = A.drop(all, 2)
+      expect(A.get(texts, 0)).toStrictEqual(
+        O.some(
+          "The helper's thread thread-child did this work and could not be found (the thread is archived), so the root thread thread-a answers for it."
+        )
+      )
+      expect(O.exists(A.get(texts, 1), Str.includes('threadId: "thread-a"'))).toBe(true)
+      expect(A.length(texts)).toBe(2)
+    }, Effect.scoped)
   )
 
   it.effect(

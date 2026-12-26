@@ -7,7 +7,8 @@
  * Must not break: every route says which source it used, and a thread is named only where the footer or a register
  * row names it. A footer session with no T3 thread is said to have none; no thread is guessed. A session's machine
  * comes from the role's record (its holder, or a register row reached at the session's id) and is otherwise said to
- * be unrecorded, since a footer carries no machine.
+ * be unrecorded, since a footer carries no machine. A footer that names the helper which did the work is reached at the
+ * helper, with the root thread beside it for when the helper is gone; the root still owns the pull request.
  *
  * @packageDocumentation
  */
@@ -62,16 +63,20 @@ const footerSessions = (place: O.Option<FooterPlace>): Result.Result<A.NonEmptyR
 const namesPull = (ask: { readonly unit: RegisterUnit; readonly number: PrNumber }): boolean =>
   O.isSome(Str.match(new RegExp(`#${ask.number}(?![0-9])`, "u"))(ask.unit.owns))
 
+/** The thread a footer session is reached at: the helper that did the work, else the root; none without a T3 thread. */
+const reachOf = (session: Session): O.Option<RouteFinding> =>
+  O.match(session.helper, {
+    onNone: () => O.map(session.threadId, (threadId) => RouteFinding.cases.Reach.make({ threadId })),
+    onSome: (helper) => O.some(RouteFinding.cases.Reach.make({ threadId: helper.threadId, root: session.threadId }))
+  })
+
 /** A footer session's lines: who it is and where it runs, then the call that reaches its thread, if it names one. */
 const ownerFindings = (ask: {
   readonly session: Session
   readonly current: O.Option<RoleRecord>
 }): ReadonlyArray<RouteFinding> =>
   A.prepend(
-    ask.session.threadId.pipe(
-      A.fromOption,
-      A.map((threadId) => RouteFinding.cases.Reach.make({ threadId }))
-    ),
+    A.fromOption(reachOf(ask.session)),
     RouteFinding.cases.Owner.make({ session: ask.session, machine: machineOf(ask) })
   )
 
@@ -137,13 +142,35 @@ const lackWords = FooterLack.match({
   NoSession: () => "its provenance footer names no session"
 })
 
+/**
+ * The helper that did a session's work, as words that follow the session's thread; empty when the root did it.
+ *
+ * @category formatting
+ */
+export const helperWords = (session: Pick<Session, "helper">): string =>
+  O.match(session.helper, {
+    onNone: () => "",
+    onSome: (helper) => {
+      const title = O.match(helper.title, { onNone: () => "", onSome: (known) => `"${known}", ` })
+      return `, its helper ${title}thread ${helper.threadId}`
+    }
+  })
+
+/**
+ * Why a message meant for a helper goes to the root thread.
+ *
+ * @category formatting
+ */
+export const helperLostWords = (lost: Extract<RouteFinding, { readonly _tag: "HelperLost" }>): string =>
+  `The helper's thread ${lost.threadId} did this work and could not be found (${lost.said}), so the root thread ${lost.root} answers for it.`
+
 /** A footer session in one line: its part, title, harness, ids and model, and its machine. */
 const ownerWords = (owner: { readonly session: Session; readonly machine: O.Option<MachineName> }): string => {
   const session = owner.session
   const title = titleOf(session)
   const thread = O.match(session.threadId, {
     onNone: () => "the footer names no T3 thread, so there is no thread to send to",
-    onSome: (id) => `T3 thread ${id}`
+    onSome: (id) => `T3 thread ${id}${helperWords(session)}`
   })
   const own = O.match(session.sessionId, {
     onNone: () => "",
@@ -183,6 +210,7 @@ export const routeSentence = (finding: RouteFinding): Line =>
       out(
         `Reach it: t3_thread_send({ threadId: "${reach.threadId}", message: "..." }), or from a shell: t3 thread send ${reach.threadId} "..."`
       ),
+    HelperLost: (lost) => out(helperLostWords(lost)),
     NoOwner: (none) =>
       err(
         `#${none.number}: no owner found. ${Str.capitalize(lackWords(none.footer))}, and no unit in the register names #${none.number} in what it owns.`

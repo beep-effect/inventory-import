@@ -5,11 +5,13 @@
  * **Details**
  *
  * Must not break: every route says its source, the pull request's provenance footer or the register, and a thread is
- * named only when the footer or a register row names it. Nothing here guesses a thread.
+ * named only when the footer or a register row names it. Nothing here guesses a thread. Where the footer names the
+ * helper that did the work, the helper is the thread to reach, and the session's root thread is the one it falls back to.
  *
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -66,7 +68,19 @@ export const RouteFinding = S.TaggedUnion({
   },
   Unit: { unit: RegisterUnit },
   Reach: {
-    threadId: S.String.pipe(S.annotateKey({ description: "The T3 thread a footer or a register row names" }))
+    threadId: S.String.pipe(S.annotateKey({ description: "The T3 thread a footer or a register row names" })),
+    root: S.String.pipe(
+      S.annotateKey({
+        description: "The root thread to reach instead, when the thread is a helper's that may be gone"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
+  },
+  HelperLost: {
+    threadId: S.String.pipe(S.annotateKey({ description: "The helper's T3 thread, which could not be found" })),
+    root: S.String.pipe(S.annotateKey({ description: "The root thread reached instead" })),
+    said: S.String.pipe(S.annotateKey({ description: "Why the helper's thread could not be found, on one line" }))
   },
   NoOwner: { number: numberKey, footer: lackKey },
   RegisterUnreadable: {
@@ -90,7 +104,8 @@ export declare namespace RouteFinding {
     | { readonly _tag: "FromRegister"; readonly number: number; readonly footer: FooterLack.Encoded }
     | { readonly _tag: "Owner"; readonly session: Session.Encoded; readonly machine?: string }
     | { readonly _tag: "Unit"; readonly unit: RegisterUnit.Encoded }
-    | { readonly _tag: "Reach"; readonly threadId: string }
+    | { readonly _tag: "Reach"; readonly threadId: string; readonly root?: string }
+    | { readonly _tag: "HelperLost"; readonly threadId: string; readonly root: string; readonly said: string }
     | { readonly _tag: "NoOwner"; readonly number: number; readonly footer: FooterLack.Encoded }
     | {
         readonly _tag: "RegisterUnreadable"

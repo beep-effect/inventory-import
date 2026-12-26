@@ -24,8 +24,8 @@ import * as Str from "effect/String"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { CoreQuota } from "../Ci/CensusQuota.schema.ts"
-import type { PrNumber } from "../Pr/Provenance.schema.ts"
 import { SessionKey } from "../Pr/Provenance.schema.ts"
+import { helperLostWords } from "./Route.rules.ts"
 import { RouteFinding } from "./Route.schema.ts"
 import type { FailedJob, JobAnnotation, TellPull } from "./Tell.schema.ts"
 import { AnnotationLevel, OrchestratorTell, TellDelivery, ToldEntry, ToldJob, ToldOutcome } from "./Tell.schema.ts"
@@ -292,17 +292,33 @@ const jobPart = (told: ToldJob): string => {
     : `${head} Its log held no line to quote.`
 }
 
+/** How far the run is, and what that asks of the owner: one push that fixes everything, once every check has ended. */
+const runningWords = (running: number): string => {
+  if (running === 0) return "None of its checks is still running: fix everything that is red in one push."
+  const count = running === 1 ? "1 of its checks is" : `${running} of its checks are`
+  return `${count} still running. This is a head start on reading, not a reason to push now: once the run has ended, fix everything that is red in one push.`
+}
+
 /**
- * The message an owner reads: the pull request, then each red job with the lines that refused.
+ * The message an owner reads: the pull request, how many of its checks still run, why a helper's message went to the
+ * root thread when it did, then each red job with the lines that refused.
  *
  * @category formatting
  */
-export const tellMessage = (ask: { readonly pull: PrNumber; readonly jobs: ReadonlyArray<ToldJob> }): string =>
+export const tellMessage = (ask: {
+  readonly pull: Pick<TellPull, "number" | "running">
+  readonly jobs: ReadonlyArray<ToldJob>
+  readonly findings: ReadonlyArray<RouteFinding>
+}): string =>
   A.join(
-    A.prepend(
-      A.map(ask.jobs, jobPart),
-      `Red on #${ask.pull}, told by \`bun run beep orchestrator tell\` with the lines from the job's log, so there is no need to ask GitHub for them.`
-    ),
+    A.flatten([
+      [
+        `Red on #${ask.pull.number}, told by \`bun run beep orchestrator tell\` with the lines from the job's log, so there is no need to ask GitHub for them.`,
+        runningWords(ask.pull.running)
+      ],
+      A.map(A.filter(ask.findings, RouteFinding.guards.HelperLost), helperLostWords),
+      A.map(ask.jobs, jobPart)
+    ]),
     "\n\n"
   )
 

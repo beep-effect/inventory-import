@@ -30,7 +30,7 @@ import {
   visibleLines,
   withoutFooter
 } from "../src/commands/Pr/Provenance.rules.ts"
-import { Footer, Session, SessionFacts, Title, TitleText } from "../src/commands/Pr/Provenance.schema.ts"
+import { Footer, Session, SessionFacts, SessionHelper, Title, TitleText } from "../src/commands/Pr/Provenance.schema.ts"
 
 const at = (seconds: number) => DateTime.makeUnsafe(seconds * 1000)
 
@@ -334,6 +334,26 @@ describe("merging the current session", () => {
     const before = footerOf([line({}, "Pushed", 3), line({ threadId: O.some("t-0") }, "Opened", 0)], {})
     const after = merged(O.some(before), context({ role: "Pushed", now: at(99) }))
     expect(Footer.equivalence(after, before)).toBe(true)
+  })
+
+  it("a later stamp by the root keeps the helper, a new helper replaces it, and a lost title is kept", () => {
+    const child = SessionHelper.make({ threadId: "t-child", title: O.some("The lane") })
+    const untitled = SessionHelper.make({ threadId: "t-child", title: O.none() })
+    const other = SessionHelper.make({ threadId: "t-other", title: O.none() })
+    const before = O.some(footerOf([line({ helper: O.some(child) }, "Opened", 0)], {}))
+    const helperOf = (footer: Footer) => O.getOrThrow(A.getUnsafe(footer.sessions, 0).helper)
+    expect(helperOf(merged(before, context({ now: at(5) })))).toStrictEqual(child)
+    const again = merged(before, context({ now: at(5), facts: facts({ helper: O.some(untitled) }) }))
+    expect(helperOf(again)).toStrictEqual(child)
+    const replaced = merged(before, context({ now: at(5), facts: facts({ helper: O.some(other) }) }))
+    expect(helperOf(replaced)).toStrictEqual(other)
+  })
+
+  it("titles off takes the helper's title out and keeps its thread", () => {
+    const named = O.some(SessionHelper.make({ threadId: "t-child", title: O.some("The lane") }))
+    const before = O.some(footerOf([line({ helper: named }, "Opened", 0)], {}))
+    const helper = O.getOrThrow(A.getUnsafe(merged(before, context({ titles: false })).sessions, 0).helper)
+    expect(helper).toStrictEqual(SessionHelper.make({ threadId: "t-child", title: O.none() }))
   })
 
   it("a second session is added newest first", () => {
