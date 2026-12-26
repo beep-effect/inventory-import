@@ -11,6 +11,7 @@
  */
 
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
@@ -41,14 +42,14 @@ export interface KeptLearnt {
  */
 export const learntFiles = Effect.fnUntraced(function* (
   data: string
-): Effect.fn.Return<{ readonly file: string; readonly previous: string; readonly saving: string }, never, Path.Path> {
+): Effect.fn.Return<{ readonly file: string; readonly previous: string; readonly running: string }, never, Path.Path> {
   const path = yield* Path.Path
   return {
     file: path.join(data, "learnt.json"),
     /** The version before the last one that changed something. */
     previous: path.join(data, "learnt.previous.json"),
-    /** It stands there while a run writes. */
-    saving: path.join(data, "learnt.saving")
+    /** It stands there while a run works. */
+    running: path.join(data, "learnt.running")
   }
 })
 
@@ -63,6 +64,22 @@ const textOf = Effect.fnUntraced(function* (
 })
 
 /**
+ * What a person can do where the file is missing or cannot be read, as a sentence. The version before it is only named
+ * where there is one: the first save leaves none.
+ *
+ * @category getters
+ */
+export const learntRemedy = Effect.fnUntraced(function* (
+  data: string
+): Effect.fn.Return<string, never, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const { file, previous } = yield* learntFiles(data)
+  const isKept = yield* fs.exists(previous).pipe(Effect.orElseSucceed(() => false))
+  const copy = isKept ? `${previous}, the version before it` : "a copy of your own"
+  return `Put a good copy back as ${file}, such as ${copy}. Where there is none, move away what stands there and run "agents capture --learn-anew" once: what it said of folders and sessions that are gone is then lost.`
+})
+
+/**
  * What earlier runs learnt, by the folder the ledger is kept in, or nothing where none kept it.
  *
  * @category programs
@@ -70,7 +87,7 @@ const textOf = Effect.fnUntraced(function* (
 export const readLearnt = Effect.fn("agents.readLearnt")(function* (
   data: string
 ): Effect.fn.Return<O.Option<KeptLearnt>, ViewStopped, FileSystem.FileSystem | Path.Path> {
-  const { file, previous } = yield* learntFiles(data)
+  const { file } = yield* learntFiles(data)
   const read = Effect.gen(function* () {
     const text = yield* textOf(file)
     if (O.isNone(text)) return O.none()
@@ -78,46 +95,83 @@ export const readLearnt = Effect.fn("agents.readLearnt")(function* (
     return O.some({ learnt, text: text.value })
   })
   return yield* read.pipe(
-    Effect.mapError(({ message }) =>
-      ViewStopped.make({
-        reason: `What earlier runs learnt about the owners of threads could not be read, so none is judged. Put back a good copy of ${file}, such as ${previous}, which holds the version before it: ${message}`
-      })
+    Effect.catch(({ message }) =>
+      Effect.flatMap(learntRemedy(data), (remedy) =>
+        Effect.fail(
+          ViewStopped.make({
+            reason: `What earlier runs learnt about the owners of threads could not be read, so none is judged. ${remedy} ${message}`
+          })
+        )
+      )
     )
   )
 })
 
-/** How long a mark of a save counts. A run that was stopped in the middle of one leaves it behind. */
-const longestSaveMillis = 60 * 60 * 1000
+/** How often a run shows that it still works, and how long its mark counts after it last did. */
+const beat = Duration.minutes(1)
+const longestSilence = Duration.minutes(10)
 
-/** Mark that this run writes, for as long as the scope is open, or stop where another one does. */
-const holdSave = Effect.fnUntraced(function* (
-  saving: string
-): Effect.fn.Return<void, ViewStopped | PlatformError.PlatformError, FileSystem.FileSystem | Scope.Scope> {
+/**
+ * Let only one run go on, for as long as the scope is open, or stop where another one works.
+ *
+ * **Details**
+ *
+ * The run leaves a mark in the capture folder and renews it every minute. One that was not renewed for ten minutes was left
+ * behind by a run that was cut short, and so was one whose time is more than ten minutes ahead.
+ *
+ * **Gotchas**
+ *
+ * Hold it from before the first file is read until all is noted. Two runs that both take the same thread would store it
+ * twice, also where neither learns anything new.
+ *
+ * @category programs
+ */
+export const holdRun = Effect.fn("agents.holdRun")(function* (
+  data: string
+): Effect.fn.Return<void, ViewStopped, FileSystem.FileSystem | Path.Path | Scope.Scope> {
   const fs = yield* FileSystem.FileSystem
-  const now = yield* DateTime.now
-  const left = yield* fs.stat(saving).pipe(Effect.option)
-  const isOld = left.pipe(
-    O.flatMap(({ mtime }) => mtime),
-    O.exists((at) => DateTime.toEpochMillis(now) - at.getTime() > longestSaveMillis)
+  const { running } = yield* learntFiles(data)
+  const failed = ({ message }: PlatformError.PlatformError) =>
+    ViewStopped.make({ reason: `The mark of a run could not be written in the capture folder: ${message}` })
+  const renew = Effect.flatMap(DateTime.now, (now) =>
+    fs.utimes(running, DateTime.toDateUtc(now), DateTime.toDateUtc(now))
   )
-  if (isOld) yield* fs.remove(saving, { force: true })
+  const now = yield* DateTime.now
+  const left = yield* fs.stat(running).pipe(Effect.option)
+  const isLeftBehind = left.pipe(
+    O.flatMap(({ mtime }) => mtime),
+    O.exists((at) => Math.abs(DateTime.toEpochMillis(now) - at.getTime()) > Duration.toMillis(longestSilence))
+  )
+  yield* fs.makeDirectory(data, { recursive: true, mode: 0o700 }).pipe(Effect.mapError(failed))
+  if (isLeftBehind) yield* fs.remove(running, { force: true }).pipe(Effect.mapError(failed))
   yield* Effect.acquireRelease(
-    fs.writeFileString(saving, "", { flag: "wx", mode: 0o600 }).pipe(
+    fs.writeFileString(running, "", { flag: "wx", mode: 0o600 }).pipe(
+      Effect.andThen(renew),
       Effect.catchReason("PlatformError", "AlreadyExists", () =>
         Effect.fail(
           ViewStopped.make({
-            reason: `Another run is writing what it learnt about the owners of threads, so this one stops. Run it again once that one is done. If none is running, ${saving} was left behind and counts for an hour.`
+            reason: `Another run captures threads on this machine, so this one stops. Run it again once that one is done. If none is running, ${running} was left behind, and it stops counting ten minutes after its time.`
           })
         )
-      )
+      ),
+      Effect.catchTag("PlatformError", (error) => failed(error).pipe(Effect.fail))
     ),
     () =>
-      fs.remove(saving, { force: true }).pipe(
+      fs.remove(running, { force: true }).pipe(
         Effect.ignore({
           log: "Warn",
-          message: "The mark of a run that saves could not be removed. It counts for an hour."
+          message: "The mark of this run could not be removed. It stops counting in ten minutes."
         })
       )
+  )
+  yield* renew.pipe(
+    Effect.ignore({
+      log: "Warn",
+      message: "The mark of this run could not be renewed. Another run may start beside it."
+    }),
+    Effect.delay(beat),
+    Effect.forever,
+    Effect.forkScoped
   )
 })
 
@@ -127,6 +181,7 @@ const holdSave = Effect.fnUntraced(function* (
  * **Gotchas**
  *
  * It stops where the file is not as this run read it. What another run learnt since is not in what this one judged by.
+ * Two that save at the same moment are kept apart by {@link holdRun} alone.
  *
  * @category programs
  */
@@ -141,20 +196,17 @@ export const saveLearnt = Effect.fn("agents.saveLearnt")(function* (input: {
   FileSystem.FileSystem | Path.Path
 > {
   const fs = yield* FileSystem.FileSystem
-  const { file, previous, saving } = yield* learntFiles(input.data)
+  const { file, previous } = yield* learntFiles(input.data)
   const text = yield* Learnt.FromJson.encodeEffect(Learnt.inOrder(input.learnt))
   const before = O.map(input.before, (one) => one.text)
   const isAsRead = O.makeEquivalence<string>((one, other) => one === other)
-  yield* Effect.gen(function* () {
-    yield* fs.makeDirectory(input.data, { recursive: true, mode: 0o700 })
-    yield* holdSave(saving)
-    const now = yield* textOf(file)
-    if (!isAsRead(now, before))
-      return yield* ViewStopped.make({
-        reason: `Another run changed ${file} while this one read the threads, so this one stops. Run it again.`
-      })
-    if (O.contains(before, text)) return
-    if (O.isSome(before)) yield* savePrivateFile({ file: previous, text: before.value, durable: true })
-    yield* savePrivateFile({ file, text, durable: true })
-  }).pipe(Effect.scoped)
+  yield* fs.makeDirectory(input.data, { recursive: true, mode: 0o700 })
+  const now = yield* textOf(file)
+  if (!isAsRead(now, before))
+    return yield* ViewStopped.make({
+      reason: `Another run changed ${file} while this one read the threads, so this one stops. Run it again.`
+    })
+  if (O.contains(before, text)) return
+  if (O.isSome(before)) yield* savePrivateFile({ file: previous, text: before.value, durable: true })
+  yield* savePrivateFile({ file, text, durable: true })
 })

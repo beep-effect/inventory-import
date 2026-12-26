@@ -61,6 +61,7 @@ import { eraseCommand } from "./Erase.command.ts"
 import { fingerprintCommand } from "./FingerprintOf.command.ts"
 import { makeGrokReader } from "./GrokReader.service.ts"
 import { keptEvidenceFolder } from "./KeptEvidence.task.ts"
+import { holdRun } from "./Learnt.task.ts"
 import { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import { LoopAssessment, assessLoop, loopSpanDays, witnessedLoopCases } from "./LoopProposal.task.ts"
 import { loopOpenRefusal, publishLoopProposal } from "./LoopPublication.task.ts"
@@ -141,7 +142,9 @@ export const agentsCaptureCommand = Command.make(
       Flag.optional
     )
   },
-  Effect.fnUntraced(function* (args): Effect.fn.Return<
+  Effect.fnUntraced(function* (
+    args
+  ): Effect.fn.Return<
     void,
     | Config.ConfigError
     | ConfigProvider.SourceError
@@ -153,7 +156,7 @@ export const agentsCaptureCommand = Command.make(
     | RefusalsStopped
     | ViewStopped
     | PlatformError.PlatformError,
-    FileSystem.FileSystem | Path.Path | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
+    FileSystem.FileSystem | Path.Path | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
   > {
     const where = yield* folders({ ...args, projects: O.none() })
     const enrollment = yield* readEnrollment(where.enrollment)
@@ -172,6 +175,7 @@ export const agentsCaptureCommand = Command.make(
       O.getOrElse(() => path.join(home, ".config", "agent-record", "owners.json")),
       readOwners
     )
+    yield* holdRun(where.data)
     const own = yield* ownCapture({
       home,
       data: where.data,
@@ -224,7 +228,7 @@ export const agentsCaptureCommand = Command.make(
     yield* own.note
     yield* Console.log(CaptureSummary.sentence(countingAll(own)(summary)))
     yield* Effect.forEach([...left, ...summary.unread], (line) => Console.log(line), { discard: true, concurrency: 1 })
-  })
+  }, Effect.scoped)
 ).pipe(
   Command.withDescription(
     "Capture your own Claude Code threads that are due, by the list of owners, and optional T3 Code, Codex and Grok Build records into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine"

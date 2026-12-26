@@ -21,7 +21,7 @@ import { Doubt } from "@beep/agent-record-model/Placement"
 import { LearntSession, LearntStarter } from "./Learnt.schema.ts"
 import type { WordsMatch } from "./ThreadLinks.rules.ts"
 import type { PathOwners } from "./ThreadSigns.rules.ts"
-import { Shown, isPlaceGone } from "./ThreadSigns.rules.ts"
+import { Shown, isPlaceGone, knownPlain } from "./ThreadSigns.rules.ts"
 
 /**
  * A session as it stands on this machine now
@@ -229,12 +229,22 @@ export const learntNow = (input: {
   readonly recalled: Recalled
   readonly look: (at: string) => PathOwners
 }): LearntSession => {
-  const { now, signs, sameThreadAs, goesOnIn, startedBy, match, recalled, look } = input
+  const { now, signs, sameThreadAs, goesOnIn, startedBy, match, recalled } = input
   const all = Shown.sum(input.shown)
+  const wasPlain = A.flatMap(O.toArray(recalled.learnt), ({ plain }) => plain)
+  const look = knownPlain(wasPlain)(input.look)
+  const isNobodys = (at: string): boolean => {
+    const { owners, unread, repositories } = look(at)
+    return A.isReadonlyArrayEmpty([...owners, ...unread, ...repositories])
+  }
   const tells = (at: string): boolean => {
     const found = look(at)
     return A.some(found.owners, Owner.guards.Client) || A.isReadonlyArrayNonEmpty(found.unread) || isPlaceGone(found)
   }
+  const ran = A.map(all.ran, ({ folder }) => folder)
+  const opened = A.filter(all.opened, (at) => !A.contains(ran, at))
+  // A folder that it ran in was one, so where nothing stands now something is not known.
+  const isStanding = (at: string): boolean => look(at).isPlain && (O.isNone(look(at).gone) || A.contains(opened, at))
   const one = LearntSession.make({
     session: now.session,
     repository: O.flatMap(recalled.learnt, ({ repository }) => repository),
@@ -257,6 +267,7 @@ export const learntNow = (input: {
       unread: all.unread
     }),
     openedIn: A.dedupe(A.flatMap(all.opened, (at) => look(at).repositories)),
+    plain: A.filter(A.dedupe([...wasPlain, ...A.filter([...ran, ...opened], isStanding)]), isNobodys),
     matched: O.map(match, ({ starter, others }) => LearntStarter.make({ starter, others }))
   })
   return recalled.learnt.pipe(

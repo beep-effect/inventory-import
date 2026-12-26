@@ -8,6 +8,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
 import { assertNone, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
@@ -22,7 +24,7 @@ import type { ViewStopped } from "@beep/agent-record/AgentRecordTool"
 
 import { Learnt, LearntFolder } from "../src/Learnt.schema.ts"
 import type { KeptLearnt } from "../src/Learnt.task.ts"
-import { learntFiles, readLearnt, saveLearnt } from "../src/Learnt.task.ts"
+import { holdRun, learntFiles, readLearnt, saveLearnt } from "../src/Learnt.task.ts"
 
 type Fails = PlatformError.PlatformError | S.SchemaError | ViewStopped
 type Needs = FileSystem.FileSystem | Path.Path | Scope.Scope
@@ -37,9 +39,9 @@ const saw = (folder: string): Learnt =>
 const foldersIn = (kept: O.Option<KeptLearnt>): ReadonlyArray<string> =>
   O.match(kept, { onNone: () => [], onSome: ({ learnt }) => A.map(learnt.folders, ({ folder }) => folder) })
 
-/** What a save says: nothing, or why it stopped. */
-const said = (saving: ReturnType<typeof saveLearnt>) =>
-  Effect.match(saving, { onSuccess: () => "", onFailure: ({ message }) => message })
+/** What one step of a run says: nothing, or why it stopped. */
+const said = <R>(doing: Effect.Effect<void, Fails, R>): Effect.Effect<string, never, R> =>
+  Effect.match(doing, { onSuccess: () => "", onFailure: ({ message }) => message })
 
 layer(NodeServices.layer)("what was learnt of owners", (it) => {
   it.effect(
@@ -66,24 +68,58 @@ layer(NodeServices.layer)("what was learnt of owners", (it) => {
   )
 
   it.effect(
-    "waits for nobody while another run writes, and passes over the mark of one that was cut short an hour ago",
+    "lets no run start beside one that works, and passes over the mark that one left behind ten minutes ago",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
       const data = yield* fs.makeTempDirectoryScoped()
-      const { saving } = yield* learntFiles(data)
-      yield* fs.writeFileString(saving, "")
-      yield* fs.utimes(saving, 0, 0)
-      const save = said(saveLearnt({ data, learnt: saw("/work/one"), before: O.none() }))
-      yield* TestClock.adjust("59 minutes")
-      const during = yield* save
-      const kept = yield* readLearnt(data)
-      yield* TestClock.adjust("2 minutes")
-      const after = yield* save
-      const left = yield* fs.exists(saving)
-      deepStrictEqual(
-        [Str.includes("Another run is writing")(during), O.isNone(kept), after, left],
-        [true, true, "", false]
+      const { running } = yield* learntFiles(data)
+      const holding = holdRun(data).pipe(Effect.scoped, said)
+      const beside = Effect.gen(function* (): Effect.fn.Return<string, ViewStopped, Needs> {
+        yield* holdRun(data)
+        // It goes on for longer than a silent mark counts.
+        yield* Effect.forEach(
+          A.range(1, 15),
+          () => TestClock.adjust("1 minute").pipe(Effect.andThen(fs.stat(running)), Effect.orDie),
+          { discard: true, concurrency: 1 }
+        )
+        return yield* holding
+      })
+      const during = yield* Effect.scoped(beside)
+      const after = yield* holding
+      yield* fs.writeFileString(running, "")
+      const now = yield* Clock.currentTimeMillis
+      yield* fs.utimes(
+        running,
+        DateTime.toDateUtc(DateTime.makeUnsafe(now)),
+        DateTime.toDateUtc(DateTime.makeUnsafe(now))
       )
+      yield* TestClock.adjust("9 minutes")
+      const early = yield* holding
+      yield* TestClock.adjust("2 minutes")
+      const late = yield* holding
+      const left = yield* fs.exists(running)
+      deepStrictEqual(
+        [Str.includes("Another run captures")(during), after, Str.includes("Another run captures")(early), late, left],
+        [true, "", true, "", false]
+      )
+    })
+  )
+
+  it.effect(
+    "passes over a mark whose time is still to come by more than ten minutes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      const { running } = yield* learntFiles(data)
+      const holding = holdRun(data).pipe(Effect.scoped, said)
+      const now = yield* Clock.currentTimeMillis
+      const ahead = (minutes: number) => now / 1000 + minutes * 60
+      yield* fs.writeFileString(running, "")
+      yield* fs.utimes(running, ahead(9), ahead(9))
+      const near = yield* holding
+      yield* fs.utimes(running, ahead(11), ahead(11))
+      const far = yield* holding
+      deepStrictEqual([Str.includes("Another run captures")(near), far], [true, ""])
     })
   )
 

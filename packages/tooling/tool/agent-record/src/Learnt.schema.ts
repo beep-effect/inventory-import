@@ -3,13 +3,15 @@
  *
  * **Details**
  *
- * The one thing not to break: a sign of a client or of doubt stays when the place that showed it is deleted. Only the
- * list of owners moves such a thread back.
+ * The one thing not to break: what a run remembers may add a client's sign or a doubt. It never makes a place the
+ * person's own, and it never takes away a doubt from something that no run judged while it stood. Only the list of owners
+ * moves such a thread back.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Num from "effect/Number"
@@ -19,7 +21,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { RepositoryName } from "@beep/agent-record-model/Common"
+import { RepositoryName, Sha256 } from "@beep/agent-record-model/Common"
 import { ClientName } from "@beep/agent-record-model/Owner"
 import { Doubt } from "@beep/agent-record-model/Placement"
 import { withStatics } from "@beep/schema/SchemaUtils"
@@ -106,40 +108,6 @@ export declare namespace LearntLink {
   export interface Encoded {
     readonly at: string
     readonly to: string
-  }
-}
-
-/**
- * A folder that a run saw standing with no repository around it and no owner
- *
- * **Details**
- *
- * One that was later seen in a repository, with an owner or shut stays here as no longer plain, and it never goes back.
- *
- * @see {@link PlainFolder.Encoded} for the `folder` and `isPlain` fields
- * @category models
- */
-export class PlainFolder extends S.Opaque<PlainFolder, { readonly brand: unique symbol }>()(
-  S.Struct({
-    folder: S.NonEmptyString.pipe(S.annotateKey({ description: "Where it stood" })),
-    isPlain: S.Boolean.pipe(S.annotateKey({ description: "Whether no later run saw anything else of it" }))
-  }).pipe(
-    $I.annotate("PlainFolder", {
-      description: "A folder that a run saw standing with no repository around it and no owner"
-    })
-  )
-) {}
-
-export declare namespace PlainFolder {
-  /**
-   * A folder by its path.
-   *
-   * @see {@link PlainFolder} for the schema that checks the `folder` and `isPlain` fields
-   * @category models
-   */
-  export interface Encoded {
-    readonly folder: string
-    readonly isPlain: boolean
   }
 }
 
@@ -287,6 +255,9 @@ export class LearntSession extends S.Opaque<LearntSession, { readonly brand: uni
     openedIn: S.Array(S.NonEmptyString).pipe(
       S.annotateKey({ description: "The repositories with a remote that it opened a file of" })
     ),
+    plain: S.Array(S.NonEmptyString).pipe(
+      S.annotateKey({ description: "The paths of it that a run found nobody's while the folder of each stood" })
+    ),
     matched: S.OptionFromNullOr(LearntStarter).pipe(
       S.annotateKey({ description: "The starter found by its first message, if one was" })
     )
@@ -324,6 +295,8 @@ export class LearntSession extends S.Opaque<LearntSession, { readonly brand: uni
         ),
         shown: Shown.ofCopies([before.shown, now.shown]),
         openedIn: A.dedupe(A.appendAll(before.openedIn, now.openedIn)),
+        // Those of before that still count are among them.
+        plain: now.plain,
         matched: O.firstSomeOf([now.matched, before.matched])
       })
 }
@@ -341,7 +314,43 @@ export declare namespace LearntSession {
     readonly files: ReadonlyArray<LearntFile.Encoded>
     readonly shown: Shown.Encoded
     readonly openedIn: ReadonlyArray<string>
+    readonly plain: ReadonlyArray<string>
     readonly matched: LearntStarter.Encoded | null
+  }
+}
+
+/**
+ * That a tool was given some words by a session that is left out, by their hash
+ *
+ * **Details**
+ *
+ * A thread that opens with the same words may have been started by it. The words are not kept, and neither is which
+ * session it was.
+ *
+ * @see {@link LearntWords.Encoded} for the `hash` and `at` fields
+ * @category models
+ */
+export class LearntWords extends S.Opaque<LearntWords, { readonly brand: unique symbol }>()(
+  S.Struct({
+    hash: Sha256.pipe(S.annotateKey({ description: "The hash of the words" })),
+    at: S.OptionFromNullOr(S.DateTimeUtcFromString).pipe(S.annotateKey({ description: "When they were given" }))
+  }).pipe(
+    $I.annotate("LearntWords", {
+      description: "That a tool was given some words by a session that is left out, by their hash"
+    })
+  )
+) {}
+
+export declare namespace LearntWords {
+  /**
+   * A hash with its time as a text.
+   *
+   * @see {@link LearntWords} for the schema that checks the `hash` and `at` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly hash: string
+    readonly at: string | null
   }
 }
 
@@ -365,13 +374,13 @@ export class Learnt extends S.Opaque<Learnt, { readonly brand: unique symbol }>(
       S.withConstructorDefault(Effect.succeed([])),
       S.annotateKey({ description: "The links on the way to a file or a listed folder, those that led elsewhere" })
     ),
-    plain: S.Array(PlainFolder).pipe(
-      S.withConstructorDefault(Effect.succeed([])),
-      S.annotateKey({ description: "The folders that belonged to nobody and to no repository" })
-    ),
     privates: S.Array(PrivateSign).pipe(
       S.withConstructorDefault(Effect.succeed([])),
       S.annotateKey({ description: "One entry for each session of a private model that says something of its thread" })
+    ),
+    words: S.Array(LearntWords).pipe(
+      S.withConstructorDefault(Effect.succeed([])),
+      S.annotateKey({ description: "The words that sessions which are left out gave a tool, by their hashes" })
     ),
     judgedBy: S.OptionFromNullOr(S.NonEmptyString).pipe(
       S.withConstructorDefault(Effect.succeedNone),
@@ -392,16 +401,19 @@ export class Learnt extends S.Opaque<Learnt, { readonly brand: unique symbol }>(
   )
 
   /** The same in one order, so that two runs over the same threads write the same text. */
-  static readonly inOrder = ({ folders, sessions, links, plain, privates, judgedBy }: Learnt): Learnt =>
+  static readonly inOrder = ({ folders, sessions, links, privates, words, judgedBy }: Learnt): Learnt =>
     Learnt.make({
       judgedBy,
+      words: A.sort(
+        words,
+        Order.mapInput(
+          Str.Order,
+          ({ hash, at }: LearntWords) => `${hash} ${O.match(at, { onNone: () => "", onSome: DateTime.formatIso })}`
+        )
+      ),
       links: A.sort(
         links,
         Order.mapInput(Str.Order, ({ at, to }: LearntLink) => `${at}\n${to}`)
-      ),
-      plain: A.sort(
-        plain,
-        Order.mapInput(Str.Order, ({ folder }: PlainFolder) => folder)
       ),
       privates: A.sort(
         privates,
@@ -429,8 +441,8 @@ export declare namespace Learnt {
     readonly folders: ReadonlyArray<LearntFolder.Encoded>
     readonly sessions: ReadonlyArray<LearntSession.Encoded>
     readonly links: ReadonlyArray<LearntLink.Encoded>
-    readonly plain: ReadonlyArray<PlainFolder.Encoded>
     readonly privates: ReadonlyArray<PrivateSign.Encoded>
+    readonly words: ReadonlyArray<LearntWords.Encoded>
     readonly judgedBy: string | null
   }
 }

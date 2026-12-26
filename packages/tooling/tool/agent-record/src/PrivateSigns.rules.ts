@@ -19,7 +19,7 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import { OwnerSigns } from "@beep/agent-record-model/Placement"
+import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 
 import { PrivateSign } from "./Learnt.schema.ts"
 
@@ -106,6 +106,8 @@ export const privateSignsOf = (input: {
     const mark = Hash.string(session)
     const before = HashMap.get(known, mark)
     const isJudgedAnew = isRead && !isSameJudge && !O.exists(before, (one) => size < one.size)
+    // A line that was only half written then is whole once the session has grown, and was read again now.
+    const isReadSince = isRead && O.exists(before, (one) => size > one.size)
     const reached = reachedFrom({ next, isPrivate, met: HashSet.make(session) })
     return PrivateSign.make({
       mark,
@@ -117,7 +119,11 @@ export const privateSignsOf = (input: {
       clients: A.dedupe([...signs.clients, ...O.match(before, { onNone: () => [], onSome: ({ clients }) => clients })]),
       doubts: A.dedupe([
         ...signs.doubts,
-        ...O.match(before, { onNone: () => [], onSome: ({ doubts }) => (isJudgedAnew ? [] : doubts) })
+        ...O.match(before, {
+          onNone: () => [],
+          onSome: ({ doubts }) =>
+            isJudgedAnew ? [] : A.filter(doubts, (doubt) => !isReadSince || doubt !== Doubt.Enum.PartUnread)
+        })
       ])
     })
   })

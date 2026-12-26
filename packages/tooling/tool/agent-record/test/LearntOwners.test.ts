@@ -332,7 +332,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("what was learnt o
       const third = yield* runAt({ ...where, mayLearnAnew: true })
       deepStrictEqual([taken(third.own), filesOf(third.files)], [[], []])
       deepStrictEqual(A.drop(leftLines(third.own), 1), [
-        "Sessions captured before that wait because nobody knows which repository they went under: 1. An earlier learnt.json or the manifest of the run that took them says it."
+        "Sessions captured before that wait because nobody knows which repository they went under: 1. An earlier learnt.json or the manifest of the run that took them says it: put the run's folder back under sent/. Where both are lost they stay on this machine, and what was captured of them stays in the store."
       ])
     }, Effect.scoped)
   )
@@ -387,6 +387,23 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("what was learnt o
       const first = yield* runAt(where)
       deepStrictEqual(leftLines(first.own), [])
       yield* fs.writeFileString(file, "{")
+      const reason = plannedAt({ ...where, wait: "1 minute" }).pipe(
+        Effect.match({ onSuccess: () => "planned", onFailure: ({ message }) => message })
+      )
+      const alone = yield* reason
+      yield* fs.writeFileString(`${where.data}/learnt.previous.json`, "{}")
+      const besideOlder = yield* reason
+      // The version before is named only where there is one, and the other way out always.
+      deepStrictEqual(
+        A.map([alone, besideOlder], (one) => [
+          Str.includes("learnt.previous.json")(one),
+          Str.includes('move away what stands there and run "agents capture --learn-anew" once')(one)
+        ]),
+        [
+          [false, true],
+          [true, true]
+        ]
+      )
       const stops = Effect.fnUntraced(function* (
         given: Pick<Where, "mayLearnAnew">
       ): Effect.fn.Return<void, Fails, PlannedNeeds> {
@@ -406,6 +423,11 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("what was learnt o
       yield* fs.remove(file)
       // A machine that captured before there were notes of it has the ledger alone.
       yield* fs.remove(`${where.data}/captured.json`)
+      yield* stops({})
+      yield* fs.remove(`${where.data}/ledger.json`)
+      // The runs it wrote say it too, whether they wait or were sent.
+      yield* stops({})
+      yield* fs.rename(`${where.data}/outbox`, `${where.data}/sent`)
       yield* stops({})
       const anew = yield* plannedAt({ ...where, wait: "1 hour", mayLearnAnew: true })
       deepStrictEqual(leftLines(anew), [

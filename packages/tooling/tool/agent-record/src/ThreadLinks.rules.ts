@@ -52,6 +52,14 @@ const senderIn = (written: string): O.Option<string> => O.fromNullishOr(sender.e
 
 const withoutThinking = Str.replace(thinksLonger, "")
 
+/**
+ * Words given to a tool as they are compared with a first message.
+ *
+ * @see {@link mayOpenWith} for the words of the message
+ * @category converting
+ */
+export const asCompared = (words: string): string => withoutThinking(words)
+
 /** A command as a person or an agent wrote it. Claude Code keeps its name and the words after it apart. */
 const asWritten = (words: string): string =>
   pipe(
@@ -133,15 +141,24 @@ export interface SessionStart {
   readonly told: Shown["told"]
   /** Whether it is known which session it is a copy or a later part of. That one shows how the thread began. */
   readonly hasSource: boolean
+  /** When sessions that are left out of the count gave a tool the words it opens with, as far as that is known. */
+  readonly heardAside?: ReadonlyArray<O.Option<DateTime.Utc>>
 }
 
 /** A session among the others: its thread, by the name of its first session, and those that may have started it. */
-interface Candidate extends Omit<SessionStart, "opening" | "told"> {
+interface Candidate extends Omit<SessionStart, "opening" | "told" | "heardAside"> {
   readonly thread: string
   readonly opening: O.Option<OpeningRead>
   readonly candidates: HashSet.HashSet<string>
   /** Every message given to a tool that this session may have begun with. */
   readonly claims: ReadonlyArray<string>
+  readonly aside: Aside
+}
+
+/** Whether a session that is left out may have started a thread: just before it, or whenever it gave the same words. */
+interface Aside {
+  readonly isNear: boolean
+  readonly isEver: boolean
 }
 
 /**
@@ -164,6 +181,44 @@ const heardFrom =
         O.match(read.at, { onNone: () => true, onSome: DateTime.between({ minimum, maximum }) }) &&
         opensWith({ read, told })
     )
+
+/**
+ * The words that a tool can have been given for a thread that opens with this message, or none where the thread did not
+ * begin with it.
+ *
+ * **Details**
+ *
+ * It is for a session of which only hashes of such words are kept, so each of them is one whole text.
+ *
+ * @see {@link asCompared} for the other side
+ * @category getters
+ */
+export const mayOpenWith = (opening: Opening): ReadonlyArray<string> => {
+  const read = readOpening(opening)
+  if (!isFirst(read)) return []
+  if (!read.isMarked) return [read.words]
+  const parts = Str.split(personSays)(read.words)
+  return A.map(parts, (_, index) => pipe(parts, A.take(index + 1), A.join(personSays)))
+}
+
+/** What sessions that are left out may have to do with a thread, by when they gave a tool the words it opens with. */
+const asideOf = ({
+  opening,
+  heard
+}: {
+  readonly opening: O.Option<OpeningRead>
+  readonly heard: ReadonlyArray<O.Option<DateTime.Utc>>
+}): Aside => {
+  const opened = O.flatMap(opening, ({ at }) => at)
+  const isWithin = (longest: O.Option<Duration.Duration>) => (told: O.Option<DateTime.Utc>) =>
+    !O.exists(
+      O.all([told, opened]),
+      ([sent, began]) =>
+        DateTime.isGreaterThan(DateTime.subtractDuration(sent, early), began) ||
+        O.exists(longest, (one) => DateTime.isLessThan(DateTime.addDuration(sent, one), began))
+    )
+  return { isNear: A.some(heard, isWithin(O.some(late))), isEver: A.some(heard, isWithin(O.none())) }
+}
 
 /** A thread that may have begun with a message given to a tool. */
 interface Claimant {
@@ -277,15 +332,16 @@ const begun = (input: {
   readonly candidates: HashSet.HashSet<string>
   /** Whether the only candidate is followed. Otherwise the person may have written the same words, or the names differ. */
   readonly isTrusted: boolean
+  readonly aside: Aside
 }): Linked => {
-  const { part, kind, candidates, isTrusted } = input
+  const { part, kind, candidates, isTrusted, aside } = input
   const starter = candidates.pipe(
     sole,
-    O.filter(() => isTrusted)
+    O.filter(() => isTrusted && !aside.isEver)
   )
   if (O.isSome(starter))
     return { part: ThreadPart.make(Struct.assign(part, { startedBy: [starter.value] })), starter: O.some("found") }
-  const isUncertain = !HashSet.isEmpty(candidates)
+  const isUncertain = aside.isNear || !HashSet.isEmpty(candidates)
   if (!isUncertain && OpeningKind.is.Plain(kind)) return { part, starter: O.none() }
   return {
     part: withDoubt({ part, doubt: Doubt.Enum.StarterUnknown }),
@@ -301,6 +357,9 @@ const begun = (input: {
  * A session is started by the one thread that gave a tool its first message, from ten minutes before to five seconds
  * after the session opened with it. That one is not followed where another thread may have begun with the same message, or
  * where T3 Code's names speak against it: one name for two threads, or two names for one. A name never finds a starter.
+ *
+ * A session that is left out of the count can have started a thread too. Where it gave a tool the same words in that time,
+ * nobody knows which of the two it was. Where it did so at any time before, a starter that was found is not followed.
  *
  * A session that names its starter itself is left as it is, and so is a copy or a later half, where a session of the same
  * thread shows how it began. One that opens with a hand-over or a move is half of a thread. A move is not where the
@@ -322,6 +381,8 @@ export const linkThreads = (
   readonly parts: ReadonlyArray<ThreadPart>
   readonly starters: StarterCounts
   readonly matches: ReadonlyArray<WordsMatch>
+  /** Those that a session left out of the count may have started. */
+  readonly besideOthers: HashSet.HashSet<string>
 } => {
   const threads = grouped(A.map(starts, ({ part }) => part))
   const threadOf = HashMap.fromIterable(
@@ -347,7 +408,7 @@ export const linkThreads = (
     )
   )
   const heard = heardFrom(tellings)
-  const sessions = A.map(starts, ({ part, opening: first, hasSource }): Candidate => {
+  const sessions = A.map(starts, ({ part, opening: first, hasSource, heardAside = [] }): Candidate => {
     const thread = inThread(part)
     const opening = O.map(first, readOpening)
     const tellings = A.filter(O.match(opening, { onNone: () => [], onSome: heard }), (one) => one.thread !== thread)
@@ -357,7 +418,8 @@ export const linkThreads = (
       thread,
       opening,
       candidates: HashSet.fromIterable(A.map(tellings, (one) => one.thread)),
-      claims: A.map(tellings, claimOf)
+      claims: A.map(tellings, claimOf),
+      aside: asideOf({ opening, heard: heardAside })
     }
   })
   const isFollowed = followsWords(sessions)
@@ -371,14 +433,14 @@ export const linkThreads = (
   )
   const isShown = ({ hasSource, thread }: Candidate): boolean => hasSource && HashSet.has(originals, thread)
   const linked = A.map(sessions, (one): Linked => {
-    const { part, opening, candidates } = one
+    const { part, opening, candidates, aside } = one
     if (O.isNone(opening)) return { part, starter: O.none() }
     const { kind } = opening.value
     if (OpeningKind.is.HandedOver(kind)) return continued(part)
     if (isShown(one)) return { part, starter: O.none() }
     if (OpeningKind.is.Moved(kind)) return continued(part)
     if (A.isReadonlyArrayNonEmpty(part.startedBy)) return { part, starter: O.none() }
-    return begun({ part, kind, candidates, isTrusted: isFollowed(one) && !isDoubted(one) })
+    return begun({ part, kind, candidates, aside, isTrusted: isFollowed(one) && !isDoubted(one) })
   })
   /**
    * The threads that gave a tool these words before the message, this session's own and its starter left out. Where either
@@ -418,6 +480,12 @@ export const linkThreads = (
   return {
     parts: A.map(linked, ({ part }) => part),
     starters: { found: countOf("found"), unknown: countOf("unknown"), uncertain: countOf("uncertain") },
-    matches
+    matches,
+    besideOthers: HashSet.fromIterable(
+      A.map(
+        A.filter(sessions, ({ aside }) => aside.isEver),
+        ({ part }) => part.session
+      )
+    )
   }
 }

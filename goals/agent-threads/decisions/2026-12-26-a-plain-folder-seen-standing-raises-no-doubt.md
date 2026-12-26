@@ -6,14 +6,16 @@ state: answered
 chose: orchestrator
 asked: delegated
 options:
-  - "Go on where an earlier run saw that the folder was nobody's"
+  - "Go on for what a run had read of that session by then"
+  - "Go on for every session, once a run saw that the folder was nobody's"
   - "Send the thread to sort"
-recommended: "Go on where an earlier run saw that the folder was nobody's"
-answer: "Go on where an earlier run saw that the folder was nobody's"
+recommended: "Go on for what a run had read of that session by then"
+answer: "Go on for what a run had read of that session by then"
 decides: goals/agent-threads#7
 governs:
   - packages/tooling/tool/agent-record/src/FolderOwners.task.ts
   - packages/tooling/tool/agent-record/src/Learnt.schema.ts
+  - packages/tooling/tool/agent-record/src/ThreadSigns.rules.ts
 ---
 
 # A plain folder seen standing raises no doubt once it is gone
@@ -21,12 +23,16 @@ governs:
 **Question.** A thread that used a folder that is gone goes to sort, because the folder could have been a client's. Agents use
 scratch folders all day and delete them. Does such a thread go to sort as well?
 
-**Answer.** Not where an earlier run saw the folder standing with no repository around it and no owner. The orchestrator
-settled this after a review, and Benjamin has not confirmed it yet.
+**Answer.** Not for a path that a run had already read of that session while its folder stood with no repository around it and
+no owner. The orchestrator settled this after a review, and Benjamin has not confirmed it yet.
 
-**Rationale.** A captured thread stopped for good once its scratch folder was deleted. `learnt.json` already remembers what
-repositories were, and this extends it to folders that are none.
+**Rationale.** A captured thread stopped for good once its scratch folder was deleted. A first form remembered the folder for
+every session. A second review then showed that it hid a client: their repository was cloned to the same path later, used
+by another session and deleted, all between two runs. What a run remembers may add a client's sign or a doubt. It never
+takes a doubt away from something that no run judged while it stood.
 
-**What follows.** Three limits hold. A folder that no run saw still sends the thread to sort. One that could not be read is never
-remembered this way. One that is later seen in a repository, or with an owner, never goes back. `/tmp` as a whole is not
-taken for nobody's.
+**What follows.** The mark is kept with the session's own paths. It counts for no other session, and not for a path that the same
+session uses later. A path that no run saw standing still sends the thread to sort. One that could not be read is never
+remembered this way. One that is later seen in a repository, or with an owner, loses the mark. One limit stays: a session
+used a path that was read as plain, the folder was swapped for a client's, and the same session used that path again
+before the next run. That raises no doubt, and the README of the package says so.

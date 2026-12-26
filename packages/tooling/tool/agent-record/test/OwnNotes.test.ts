@@ -8,20 +8,25 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
 import { deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
+import * as TestClock from "effect/testing/TestClock"
 
 import { CapturedSessions } from "../src/CapturedSessions.schema.ts"
 import { leftLines } from "../src/OwnCapture.task.ts"
 import { withLines } from "./support/Lines.fixture.ts"
 import { listPrivateModels, modelLine } from "./support/ModelLines.fixture.ts"
-import { captureAt } from "./support/OwnRun.fixture.ts"
+import { captureAt, captureCommand, listOwners } from "./support/OwnRun.fixture.ts"
 import type { PlannedFails, PlannedNeeds } from "./support/PlannedRun.fixture.ts"
 import {
   machine,
@@ -33,6 +38,32 @@ import {
   taking,
   transcriptOf
 } from "./support/PlannedRun.fixture.ts"
+
+/** An invented home folder with one repository enrolled, and a second folder of projects in it. */
+const enrolledHome = Effect.gen(function* (): Effect.fn.Return<
+  { readonly home: string; readonly projects: string; readonly older: string; readonly data: string },
+  PlatformError.PlatformError,
+  FileSystem.FileSystem | Scope.Scope
+> {
+  const fs = yield* FileSystem.FileSystem
+  const home = yield* fs.makeTempDirectoryScoped()
+  const settings = `${home}/.config/agent-record`
+  const projects = `${home}/.claude/projects`
+  const older = `${home}/older`
+  yield* fs.makeDirectory(older)
+  yield* fs.makeDirectory(settings, { recursive: true })
+  yield* fs.makeDirectory(projects, { recursive: true })
+  yield* listPrivateModels(settings)
+  yield* fs.writeFileString(
+    `${settings}/enrollment.json`,
+    '{"person":"octocat","machine":"invented","repositories":[{"repository":"invented/widgets","clones":["/work/widgets"]}]}'
+  )
+  return { home, projects, older, data: `${home}/.local/share/agent-record` }
+})
+
+/** Let a command find its settings in the invented home folder alone. */
+const atHome = (home: string) =>
+  Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: home }))
 
 /** The sessions that the notes in a data folder say were taken, and those they say were held back. */
 const notesIn = Effect.fnUntraced(function* (data: string): Effect.fn.Return<
@@ -208,28 +239,16 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents capture on
       PlannedNeeds | Exclude<Effect.Services<ReturnType<typeof captureAt>>, never>
     > {
       const fs = yield* FileSystem.FileSystem
-      const home = yield* fs.makeTempDirectoryScoped()
-      const settings = `${home}/.config/agent-record`
-      const projects = `${home}/.claude/projects`
-      const older = `${home}/older`
-      yield* fs.makeDirectory(older)
-      yield* fs.makeDirectory(settings, { recursive: true })
-      yield* fs.makeDirectory(projects, { recursive: true })
-      yield* listPrivateModels(settings)
-      yield* fs.writeFileString(
-        `${settings}/enrollment.json`,
-        '{"person":"octocat","machine":"invented","repositories":[{"repository":"invented/widgets","clones":["/work/widgets"]}]}'
-      )
+      const { home, projects, older, data } = yield* enrolledHome
       const run = (wait: "1 day" | "1 hour") =>
         captureAt({ home, mine: ["/work/widgets"], copies: [older], wait }).pipe(
-          Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ HOME: home })),
+          atHome(home),
           withLines,
           Effect.map(({ lines }) => lines)
         )
       const long = yield* plant({ projects, session: "s1", turns: 2 })
       const short = yield* plant({ projects: older, session: "s1" })
       yield* run("1 day")
-      const data = `${home}/.local/share/agent-record`
       const first = yield* notesIn(data)
       const sizes = yield* Effect.forEach([long, short], (file) => fs.stat(file), { concurrency: 1 })
       deepStrictEqual([first.sessions, first.size], [["s1"], Num.sumAll(A.map(sizes, ({ size }) => Number(size)))])
@@ -244,6 +263,36 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("agents capture on
       ])
       const second = yield* notesIn(data)
       deepStrictEqual([second.sessions, second.size], [["s1"], transcriptOf({ session: "s1" }).length])
+    }, Effect.scoped)
+  )
+})
+
+layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("two agents capture at the same moment", (it) => {
+  it.effect(
+    "do not take one thread twice, though neither has anything new to learn",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PlannedFails | Effect.Error<ReturnType<typeof captureAt>>,
+      PlannedNeeds | Exclude<Effect.Services<ReturnType<typeof captureAt>>, never>
+    > {
+      const fs = yield* FileSystem.FileSystem
+      const { home, projects, data } = yield* enrolledHome
+      const owners = yield* listOwners({ folder: home, mine: ["/work/widgets"] })
+      // The mark of a run is compared with the time the file system gives it, so the clock says the real one.
+      const real = yield* TestClock.withLive(Clock.currentTimeMillis)
+      yield* TestClock.setTime(real)
+      const run = captureCommand(["--owners", owners, "--projects", projects]).pipe(atHome(home), Effect.result)
+      yield* plant({ projects, session: "s1" })
+      yield* run
+      yield* plant({ projects, session: "s1", turns: 3, hour: 25 })
+      const before = yield* fs.readDirectory(`${data}/outbox`)
+      const both = yield* Effect.all([run, run], { concurrency: "unbounded" })
+      const after = yield* fs.readDirectory(`${data}/outbox`)
+      deepStrictEqual([before.length, after.length, A.filter(both, Result.isSuccess).length], [1, 2, 1])
+      deepStrictEqual(
+        A.map(A.getFailures(both), ({ message }) => Str.includes("Another run captures threads")(message)),
+        [true]
+      )
     }, Effect.scoped)
   )
 })

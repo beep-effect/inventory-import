@@ -370,7 +370,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("a folder of nobod
   )
 
   it.effect(
-    "is not that any more once it was listed for a client, though it was taken off the list again",
+    "is that again once a run read the thread after the folder was taken off a client's list",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, PlannedNeeds> {
       const fs = yield* FileSystem.FileSystem
       const { session, plain } = yield* beside()
@@ -390,7 +390,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("a folder of nobod
       const fourth = yield* runAt(session)
       deepStrictEqual(
         A.map([first, second, third, fourth], (one) => taken(one.own)),
-        [["s1"], [], ["s1"], []]
+        [["s1"], [], ["s1"], ["s1"]]
       )
     }, Effect.scoped)
   )

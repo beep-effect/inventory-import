@@ -45,7 +45,7 @@ import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import type { KeptReadings } from "./FileReadings.task.ts"
 import { keepReadings, readAnew, readBy } from "./FileReadings.task.ts"
 import { Learnt, LearntSession } from "./Learnt.schema.ts"
-import { learntFiles, readLearnt, saveLearnt } from "./Learnt.task.ts"
+import { learntFiles, learntRemedy, readLearnt, saveLearnt } from "./Learnt.task.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import type { MachineThreads } from "./OwnThreads.task.ts"
 import { machineThreads } from "./OwnThreads.task.ts"
@@ -107,6 +107,23 @@ const readCaptured = Effect.fn("OwnCapture.readCaptured")(function* (
   )
 })
 
+/** Whether a run stands in the capture folder, waiting to be sent or sent before. */
+const hasRuns = Effect.fn("OwnCapture.hasRuns")(function* (
+  data: string
+): Effect.fn.Return<boolean, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const runs = yield* Effect.forEach(
+    ["outbox", "sent"],
+    (folder) =>
+      fs
+        .readDirectory(path.join(data, folder))
+        .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(A.empty<string>()))),
+    { concurrency: 2 }
+  )
+  return A.some(runs, A.isReadonlyArrayNonEmpty)
+})
+
 /** What was learnt, with the repository that each session is captured under. */
 const withRepositories =
   (repositories: CapturePlan["repositories"]) =>
@@ -125,6 +142,10 @@ const stopped = (error: { readonly message: string }): CaptureStopped => Capture
 
 /**
  * Read every Claude Code session of this machine and plan what this run captures of the person's own.
+ *
+ * **Gotchas**
+ *
+ * Call it, and all until its notes are made, while `holdRun` lets no other run work.
  *
  * @see {@link planCapture} for what is taken
  * @category programs
@@ -157,15 +178,17 @@ export const ownCapture = Effect.fn("agents.ownCapture")(function* (input: {
     : O.getOrElse(noted, () => CapturedSessions.nothing)
   const kept = yield* readLearnt(data).pipe(Effect.mapError(stopped))
   const learnt = O.match(kept, { onNone: () => Learnt.nothing, onSome: (one) => one.learnt })
-  // Damaged notes are of an earlier capture too.
+  // Damaged notes are of an earlier capture too, and so is a run that waits to be sent or was.
   const wasCaptured =
     A.isReadonlyArrayNonEmpty(ledger.entries) ||
+    (yield* hasRuns(data).pipe(Effect.mapError(stopped))) ||
     O.match(noted, { onNone: () => true, onSome: ({ sessions }) => A.isReadonlyArrayNonEmpty(sessions) })
   const isLearningAnew = O.isNone(kept) && wasCaptured
   if (isLearningAnew && !mayLearnAnew) {
-    const { file, previous } = yield* learntFiles(data)
+    const { file } = yield* learntFiles(data)
+    const remedy = yield* learntRemedy(data)
     return yield* CaptureStopped.make({
-      reason: `threads were captured before, and ${file}, which keeps what was learnt about their owners, is not there. A client's thread whose folder is gone could be taken for yours. Put the file back (${previous} is the version before it), or run once with --learn-anew where there never was one or no copy is left.`
+      reason: `threads were captured before, and ${file}, which keeps what was learnt about their owners, is not there. A client's thread whose folder is gone could be taken for yours. ${remedy}`
     })
   }
   const { readings, save } = yield* readingsIn({ data, home, list, models, links: learnt.links }).pipe(
@@ -260,7 +283,7 @@ export const leftLines = ({
       [plan.refused, `Sessions of yours that were erased from the store, so left out: ${plan.refused}.`],
       [
         plan.unplaced,
-        `Sessions captured before that wait because nobody knows which repository they went under: ${plan.unplaced}. An earlier learnt.json or the manifest of the run that took them says it.`
+        `Sessions captured before that wait because nobody knows which repository they went under: ${plan.unplaced}. An earlier learnt.json or the manifest of the run that took them says it: put the run's folder back under sent/. Where both are lost they stay on this machine, and what was captured of them stays in the store.`
       ],
       [plan.unlisted, `Sessions of yours that wait because their files could not be listed: ${plan.unlisted}.`],
       [

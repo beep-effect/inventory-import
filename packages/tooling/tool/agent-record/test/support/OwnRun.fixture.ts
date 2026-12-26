@@ -72,15 +72,17 @@ export const nextRun = Effect.fnUntraced(function* (input: {
   /** How long after the last run this one is. */
   readonly wait?: Duration.Input
   readonly mayLearnAnew?: boolean
+  /** The home folder. Only below it does a folder that cannot be opened put a thread in doubt. */
+  readonly home?: string
 }): Effect.fn.Return<
   OwnCapture,
   RunFails,
   FileSystem.FileSystem | Path.Path | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
 > {
-  const { copies = [], wait = "1 day", mayLearnAnew = false } = input
+  const { copies = [], wait = "1 day", mayLearnAnew = false, home = "/work" } = input
   yield* TestClock.adjust(wait)
   return yield* ownCapture({
-    home: "/work",
+    home,
     data: input.data,
     enrollment: input.enrollment,
     list: O.getOrElse(O.fromUndefinedOr(input.list), () => ownedBy(input)),
@@ -103,7 +105,8 @@ export const listOwners = Effect.fnUntraced(function* (at: {
   return file
 })
 
-const captureCommand = Command.runWith(agentsCaptureCommand, { version: "0.0.0" })
+/** `agents capture` as the given arguments start it. */
+export const captureCommand = Command.runWith(agentsCaptureCommand, { version: "0.0.0" })
 
 /** The next `agents capture` in an invented home folder, a day later unless said, whose threads in the given folders are the person's own. */
 export const captureAt = Effect.fnUntraced(function* (at: {

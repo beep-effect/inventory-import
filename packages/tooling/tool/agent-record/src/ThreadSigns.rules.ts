@@ -361,6 +361,27 @@ export interface PathOwners extends FolderOwners {
   readonly gone: O.Option<GoneFolder>
   /** The repositories with a remote that it stands in, or stood in. */
   readonly repositories: ReadonlyArray<string>
+  /** Whether it is nobody's and in no repository, and the folder that tells so stands and can be looked into. */
+  readonly isPlain: boolean
+}
+
+/**
+ * What can be told of a path that one session used, where it was found to be nobody's while its folder stood.
+ *
+ * **Details**
+ *
+ * That it is gone since says nothing more of what the session did there. It says nothing for a path that a run had not
+ * read of this session by then, because something else can have stood in its place later.
+ *
+ * @category converting
+ */
+export const knownPlain = (paths: ReadonlyArray<string>) => {
+  const plain = HashSet.fromIterable(paths)
+  return (look: (at: string) => PathOwners) =>
+    (at: string): PathOwners => {
+      const found = look(at)
+      return HashSet.has(plain, at) ? { ...found, gone: O.none() } : found
+    }
 }
 
 /**
