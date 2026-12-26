@@ -334,6 +334,33 @@ const tryStart = Effect.fnUntraced(function* (
 })
 
 /**
+ * Go on with the erase that another run of this command has under way, or stop with the error. The hold is shared with
+ * that run, so it is lifted only when the Worker says that there is none.
+ */
+const afterStop = ({
+  run,
+  jobs,
+  error
+}: Pick<AttemptInput, "run" | "jobs"> & { readonly error: Failure }): Effect.Effect<
+  O.Option<NextErase>,
+  Failure,
+  Services
+> =>
+  run.client.status().pipe(
+    Effect.matchEffect({
+      onFailure: () => Effect.andThen(sayStillHeld(run.hold), Effect.fail(error)),
+      onSuccess: (state) =>
+        O.match(ownJournal({ jobs, state }), {
+          onNone: () => Effect.andThen(liftAfterStop(run.hold), Effect.fail(error)),
+          onSome: (next) =>
+            Effect.logWarning(
+              "Another run of the same command started this erase, and this one goes on with it. If it erases a secret, only that other run can name the files with a hole."
+            ).pipe(Effect.as(O.some(next)))
+        })
+    })
+  )
+
+/**
  * Start the erase of the first job that is still stored.
  *
  * **Details**
@@ -348,15 +375,7 @@ export const startNext = Effect.fn("agents.startNextErase")(function* (
   input: AttemptInput
 ): Effect.fn.Return<NextErase, Failure, Services> {
   const { hold } = input.run
-  const next = yield* tryStart({ ...input, attempts: 3 }).pipe(
-    Effect.catch((error) =>
-      findOwn(input).pipe(
-        Effect.map(({ own }) => own),
-        Effect.catch(() => Effect.succeedNone),
-        Effect.filterOrElse(O.isSome, () => Effect.andThen(liftAfterStop(hold), Effect.fail(error)))
-      )
-    )
-  )
+  const next = yield* tryStart({ ...input, attempts: 3 }).pipe(Effect.catch((error) => afterStop({ ...input, error })))
   if (O.isSome(next)) return next.value
   yield* sayStillHeld(hold)
   return yield* stop("Could not confirm the erase journal. Rerun the same command to check its state.")

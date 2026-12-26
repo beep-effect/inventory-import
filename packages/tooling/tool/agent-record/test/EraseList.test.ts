@@ -480,6 +480,42 @@ layer(services)("an erase and the list of erased sessions", (it) => {
   )
 
   it.effect(
+    "keeps the store held when it stops and the Worker cannot say whether another run has an erase under way",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Needs> {
+      const store = yield* eraseStore()
+      yield* store.setUp
+      yield* store.plant({ machine: "one", files: [fileOf("session")] })
+      const asked = yield* Ref.make(0)
+      // 1Password fails once the run plans, and is back when the Worker fails.
+      const refused = yield* store.erase({
+        args: erasing("session"),
+        op: (command) =>
+          Ref.get(asked).pipe(
+            Effect.flatMap((count) => (count === 2 ? Effect.succeedNone : opOver(store.field)(command)))
+          ),
+        onTheWay: onRoute({
+          method: "GET",
+          path: "/erase",
+          change: ({ answer, request }) =>
+            Ref.updateAndGet(asked, Num.increment).pipe(
+              Effect.flatMap((count) => (count > 2 ? request.pipe(unavailable, Effect.succeed) : answer))
+            )
+        })
+      })
+      assertFailure(
+        refused.value,
+        stopped(
+          "The list of erased sessions could not be read from 1Password. No erase started. Run the same command again."
+        )
+      )
+      assertTrue(says("Machines with the list of erased sessions send nothing until ")(refused.lines))
+      const list = yield* store.list
+      deepStrictEqual(list, { ids: [], holds: 1 })
+    }),
+    120_000
+  )
+
+  it.effect(
     "names a machine whose run is only partly stored, and calls no session gone while such a run may hold it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Needs> {
       const store = yield* eraseStore()
