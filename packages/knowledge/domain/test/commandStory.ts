@@ -12,6 +12,7 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
@@ -36,15 +37,16 @@ import { WorkItemRef } from "@inventory/knowledge-contract/values/WorkItemRef.va
 import { Actor, CurrentActor } from "@inventory/knowledge-domain/Actor/Actor.context"
 import { knowledgeMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { Knowledge } from "@inventory/knowledge-domain/Knowledge.model"
-import { rulingDigest } from "@inventory/knowledge-domain/WorkItem/Digest.rules"
+import { rulingDigest, validatedProposalDigest } from "@inventory/knowledge-domain/WorkItem/Digest.rules"
 import { reviewOf } from "@inventory/knowledge-domain/WorkItem/Ruling.rules"
 import { isSelfAccepted } from "@inventory/knowledge-domain/WorkItem/Separation.rules"
 import { WorkItem } from "@inventory/knowledge-domain/WorkItem/WorkItem.aggregate"
-import { WorkItemState } from "@inventory/knowledge-domain/WorkItem/WorkItem.state"
+import { Published, Unpublished, WorkItemState } from "@inventory/knowledge-domain/WorkItem/WorkItem.state"
 import * as Accept from "@inventory/knowledge-domain/WorkItem/commands/AcceptProposal.command"
 import * as Reject from "@inventory/knowledge-domain/WorkItem/commands/RejectProposal.command"
 import * as Submit from "@inventory/knowledge-domain/WorkItem/commands/SubmitProposal.command"
 import * as Withdraw from "@inventory/knowledge-domain/WorkItem/commands/WithdrawPublication.command"
+import { Proposal } from "@inventory/knowledge-domain/WorkItem/values/Proposal.value"
 import { Proposer } from "@inventory/knowledge-domain/WorkItem/values/Proposer.value"
 import { Ruler } from "@inventory/knowledge-domain/WorkItem/values/Ruler.value"
 import { SessionLabel } from "@inventory/knowledge-domain/WorkItem/values/SessionLabel.value"
@@ -70,7 +72,7 @@ interface Request {
   readonly head: number
   readonly actor: Identity
   readonly proposalId: string
-  readonly pullRequest: number
+  readonly reason: Reason
   readonly item: WorkItemRef
   readonly evidence: EvidenceRef
   readonly note?: string
@@ -127,7 +129,7 @@ export const submit = {
   harness: "Codex",
   model: "A",
   action: "SubmitProposal",
-  pullRequest: 704,
+  reason: Reason.cases.WaitsOnPullRequest.make({ number: 704 }),
   now: 18,
   openedAt: 12,
   returnReason: "WrongStep",
@@ -188,11 +190,12 @@ const rechecker = Actor.make({
   agent: O.some(AgentRun.make({ agent: "Recheck", maxRole: "editor" }))
 })
 const dependency = Probe.cases.PullRequestState.make({ number: 704, is: "Merged" })
+export const goalDone = Probe.cases.GoalDone.make({ goal: "forms" })
 const probesFor = (request: Request) => {
   const observation = O.fromUndefinedOr(request.probe)
   return observation.pipe(
     O.map((answer) => {
-      const probe = answer === "GoalDone" ? Probe.cases.GoalDone.make({ goal: "forms" }) : dependency
+      const probe = answer === "GoalDone" ? goalDone : dependency
       return ProbeResult.make({
         probe,
         answer: answer === "GoalDone" ? "Holds" : answer,
@@ -220,7 +223,7 @@ const submission = (request: Request) => {
       Proposer.cases.Recheck.make({
         against,
         result: ProbeResult.make({
-          probe: dependency,
+          probe: request.probe === "GoalDone" ? goalDone : dependency,
           answer: request.state === "Cleared" ? "Holds" : "Fails",
           at: DateTime.makeUnsafe(request.now)
         })
@@ -246,7 +249,7 @@ const submission = (request: Request) => {
     head: request.head,
     proposalId: ProposalId.make(request.proposalId),
     state: request.state,
-    reason: Reason.cases.WaitsOnPullRequest.make({ number: request.pullRequest }),
+    reason: request.reason,
     validFrom: DateTime.makeUnsafe(request.start),
     correction,
     support: [request.evidence],
@@ -311,6 +314,44 @@ const ruling = (request: Request) => (digest: Digest) => {
     ? Accept.Command.make({ ...review, probes: probesFor(request) })
     : Reject.Command.make({ ...review, returnReason: request.returnReason })
 }
+
+/** Replay a pending clearance admitted before the dependency rules changed. */
+export const reviewLegacy = Effect.fnUntraced(function* (input: Reason | Published): Effect.fn.Return<string> {
+  const historical = S.is(Published)(input)
+  const claim = submission(
+    historical
+      ? { ...clear, head: 2, start: 11, correction: 2, probe: "Holds", proposalId: "p3" }
+      : { ...submit, reason: input, state: "Cleared", probe: "GoalDone" }
+  )
+  const digest = validatedProposalDigest(claim)
+  const proposal = Proposal.make({ ...claim, digest, submittedAt: DateTime.makeUnsafe(submit.now) })
+  const pending = HashMap.make([proposal.proposalId, proposal])
+  const state = historical
+    ? Published.make(Struct.assign(input, { pending }))
+    : Unpublished.make({
+        organizationId: O.some(organizationId),
+        item: O.some(item),
+        pending: O.some(pending)
+      })
+  const decision = ruling({ ...accept, proposalId: claim.proposalId, head: claim.head })(digest)
+  const cmd = Accept.Command.make({
+    organizationId,
+    item,
+    head: claim.head,
+    ruler: decision.ruler,
+    openedAt: decision.openedAt,
+    proposalId: proposal.proposalId,
+    digest,
+    probes: claim.probes
+  })
+  return yield* Accept.decide({ state, cmd, ctx: { commandId: accept.id, now: DateTime.makeUnsafe(accept.now) } }).pipe(
+    Effect.provideService(CurrentActor, identity("Benjamin")),
+    Effect.match({
+      onFailure: (error) => error._tag,
+      onSuccess: () => "Committed"
+    })
+  )
+})
 
 // Each story owns its host, clock and submission receipts. Only the model remembers command ids.
 export const openHost = Effect.gen(function* () {

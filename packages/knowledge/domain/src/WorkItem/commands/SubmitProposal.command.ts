@@ -25,11 +25,19 @@ import type { Actor } from "../../Actor/Actor.context.ts"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
-import { allHold, canRefute, currentClaim, hasProbes, startsTooEarly, targetsBlocker } from "../Correction.rules.ts"
+import {
+  allHold,
+  canRefute,
+  currentClaim,
+  eligibleClearance,
+  hasProbes,
+  startsTooEarly,
+  targetsBlocker
+} from "../Correction.rules.ts"
 import { matchesDependency } from "../Dependency.rules.ts"
 import { validatedProposalDigest } from "../Digest.rules.ts"
 import { proposalField, reviewOf } from "../Ruling.rules.ts"
-import { mayPropose } from "../Separation.rules.ts"
+import { mayPropose, mayRule } from "../Separation.rules.ts"
 import * as Rejection from "../WorkItem.rejection.ts"
 import type { Published, WorkItemState } from "../WorkItem.state.ts"
 import { WorkItemStatus } from "../WorkItem.state.ts"
@@ -134,13 +142,26 @@ const requiresProbe = (cmd: Command) =>
   !Proposer.isAnyOf(["Person"])(cmd.proposer) &&
   (cmd.state === BlockerState.Enum.Cleared || O.exists(cmd.correction, Correction.guards.Refuted))
 
+const checkClearance = Effect.fn("WorkItem.checkClearance")(function* ({
+  state,
+  cmd
+}: Submission): Effect.fn.Return<void, SubmissionFailure, CurrentActor> {
+  const actor = yield* CurrentActor
+  if (!eligibleClearance({ state, claim: cmd, reviewer: mayRule(actor) ? O.some(actor.memberId) : O.none() })) {
+    if (Proposer.isAnyOf(["Person"])(cmd.proposer)) return yield* Rejection.NotPermitted.make({})
+    return yield* Rejection.ProbeNotForThisBlocker.make({})
+  }
+})
+
 const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
+  state,
   cmd,
   current
 }: {
   readonly cmd: Command
   readonly current: CurrentClaim
-}): Effect.fn.Return<void, SubmissionFailure> {
+  readonly state: WorkItemState
+}): Effect.fn.Return<void, SubmissionFailure, CurrentActor> {
   if (requiresProbe(cmd) && !hasProbes(cmd.probes)) return yield* Rejection.NeedsProbe.make({})
   if (
     cmd.state === BlockerState.Enum.Cleared &&
@@ -148,6 +169,7 @@ const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
     !targetsBlocker({ current, probes: cmd.probes })
   )
     return yield* Rejection.ProbeNotForThisBlocker.make({})
+  yield* checkClearance({ state, cmd })
   if (!allHold(cmd.probes)) return yield* Rejection.ProbeDoesNotHold.make({})
 })
 
@@ -225,7 +247,7 @@ export const decide = Effect.fn("WorkItem.SubmitProposal")(function* ({
   yield* checkSubmission({ state, cmd })
   if (DateTime.isGreaterThan(cmd.validFrom, now)) return yield* Rejection.StartsInTheFuture.make({})
   const current = yield* checkCorrection({ state, cmd })
-  yield* checkProbes({ cmd, current })
+  yield* checkProbes({ state, cmd, current })
   const who = cmd.proposer
   if (Proposer.isAnyOf(["Recheck"])(who)) {
     if (alreadyChallenged({ challenges: state.challenges, who })) return yield* Rejection.AlreadyChallenged.make({})

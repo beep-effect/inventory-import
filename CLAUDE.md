@@ -24,7 +24,8 @@ The direction is `explorations/ideal-architecture/`, graduated into its goals: a
 beep-effect's model-first package shape. Its decisions stay the binding architecture log: binding where a
 decision is answered; an open one is Benjamin's, not yours. Each other packet's decisions bind its own goals. A
 packet's decisions are its frozen `DECISIONS.md` (to 2026-11-29) and the files of its `decisions/` folder (since).
-Keep the `PLAN.md` of the goal you work on current as you work.
+Keep the `PLAN.md` of the goal you work on current as you work. When what a step waits on changes, consider
+[proposing it](docs/knowledge-proposals.md).
 
 **Before building, read `docs/index.md` and the standards under "Read before building" in `docs/standards/`**:
 Benjamin's rules, each with its check; the ones the person feels come first. Look up the rest, and `docs/reviewing/`
