@@ -26,7 +26,12 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { decodeJsonc, readLines } from "../src/Text.schema.ts"
-import { agentServerSources, claudeSettingsSource } from "./support/rootSources.ts"
+import {
+  agentServerExclusions,
+  agentServerPlaces,
+  agentServerSources,
+  claudeSettingsSource
+} from "./support/rootSources.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
 
@@ -154,6 +159,32 @@ const packagesOf = (args: ReadonlyArray<string>): ReadonlyArray<string> => {
 const isRemote = (address: string): boolean =>
   O.exists(S.decodeOption(S.URLFromString)(address), (url) => url.protocol === "https:" && !loopback.test(url.hostname))
 
+/** Why a wanted package is not at one exact version, the catalog's where it has one, if it is not. */
+const packageFault =
+  (catalog: Checkout["catalog"]) =>
+  (wanted: string): O.Option<string> =>
+    pipe(
+      Str.match(exactPackage)(wanted),
+      O.match({
+        onNone: () => O.some(`runs "${wanted}" without an exact version`),
+        onSome: ([, name = "", version = ""]) =>
+          pipe(
+            R.get(catalog, name),
+            O.filter((pinned) => pinned !== version),
+            O.map((pinned) => `runs ${name} ${version}, and the root catalog pins ${pinned}`)
+          )
+      })
+    )
+
+/**
+ * Whether bun is given this repository's own code: a script the root names, since `bun run` falls back to an installed
+ * package's program, or a file of a workspace.
+ */
+const isOwnCode =
+  (scripts: Checkout["scripts"]) =>
+  ([first = "", second = ""]: ReadonlyArray<string>): boolean =>
+    first === "run" ? R.has(scripts, second) : /^(apps|packages)\/(?!.*\.\.).*\.ts$/.test(first)
+
 /** Why an entry is none of the three kinds that start anywhere, if it is none. */
 const startFault =
   ({ catalog, scripts }: Checkout) =>
@@ -161,29 +192,11 @@ const startFault =
     const [program, ...args] = launchOf(entry)
     if (program === undefined)
       return O.exists(addressOf(entry), isRemote) ? O.none() : O.some("has no remote https address")
-    if (program === "bunx" || program === "npx") {
-      return A.findFirst(packagesOf(args), (wanted) =>
-        pipe(
-          Str.match(exactPackage)(wanted),
-          O.match({
-            onNone: () => O.some(`runs "${wanted}" without an exact version`),
-            onSome: ([, name = "", version = ""]) =>
-              pipe(
-                R.get(catalog, name),
-                O.filter((pinned) => pinned !== version),
-                O.map((pinned) => `runs ${name} ${version}, and the root catalog pins ${pinned}`)
-              )
-          })
-        )
-      )
-    }
-    if (program === "bun") {
-      const [first = "", second = ""] = args
-      // `bun run` falls back to an installed package's program, so the script must be one the root names.
-      const own = first === "run" ? R.has(scripts, second) : /^(apps|packages)\/(?!.*\.\.).*\.ts$/.test(first)
-      return own ? O.none() : O.some("starts bun on something that is not this repository's own code")
-    }
-    return O.some(`starts "${program}", which a checkout does not bring`)
+    if (program === "bunx" || program === "npx") return A.findFirst(packagesOf(args), packageFault(catalog))
+    if (program !== "bun") return O.some(`starts "${program}", which a checkout does not bring`)
+    return isOwnCode(scripts)(args)
+      ? O.none()
+      : O.some("starts bun on something that is not this repository's own code")
   }
 
 const evidence: Record<Need, RegExp> = {
@@ -192,14 +205,18 @@ const evidence: Record<Need, RegExp> = {
   LocalTelemetry: /container:inventory-telemetry\b/
 }
 
+/** All an entry says, where what it needs is looked for: its words, its address and its environment's values. */
+const textOf = (entry: ServerEntry): string =>
+  pipe(
+    [...wordsOf(entry), ...O.toArray(addressOf(entry)), ...pipe(entry.env, O.map(R.values), O.toArray, A.flatten)],
+    A.join("\n"),
+    Str.replace(shimsPath, "")
+  )
+
 const serverFaults =
   (checkout: Checkout) =>
   ({ file, name, entry }: Server): ReadonlyArray<string> => {
-    const text = pipe(
-      [...wordsOf(entry), ...O.toArray(addressOf(entry)), ...pipe(entry.env, O.map(R.values), O.toArray, A.flatten)],
-      A.join("\n"),
-      Str.replace(shimsPath, "")
-    )
+    const text = textOf(entry)
     const needed = A.filter(Need.literals, (need) => evidence[need].test(text))
     const listed = pipe(
       R.get(checkout.needs, name),
@@ -224,13 +241,9 @@ const serverFaults =
 const faultsOf = (checkout: Checkout): ReadonlyArray<string> => [
   ...A.flatMap(checkout.servers, serverFaults(checkout)),
   ...A.flatMap(R.toEntries(checkout.needs), ([name, row]) => {
-    const text = pipe(
-      A.filter(checkout.servers, (server) => server.name === name),
-      A.flatMap(({ entry }) => [...wordsOf(entry), ...pipe(entry.env, O.map(R.values), O.toArray, A.flatten)]),
-      A.join("\n")
-    )
-    if (Str.isEmpty(text)) return [`${name}: has a row, and no file starts it`]
-    const unused = A.filter(row.needs, (need) => !evidence[need].test(text))
+    const started = A.filter(checkout.servers, (server) => server.name === name)
+    if (A.isReadonlyArrayEmpty(started)) return [`${name}: has a row, and no file starts it`]
+    const unused = A.filter(row.needs, (need) => !A.some(started, ({ entry }) => evidence[need].test(textOf(entry))))
     return A.map(unused, (need) => `${name}: its row says ${need}, and no entry needs it`)
   })
 ]
@@ -288,15 +301,15 @@ layer(here)("the MCP servers of the committed agent files", (it) => {
     "are all in files this test reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
+      // Left out: a server file that is neither at the root nor at most two folders deep in a folder whose name starts
+      // with a dot, such as one inside a package. The task's inputs are these same places, so a new file runs this.
       const found = yield* repo.run("git", [
         "grep",
         "-lE",
         '^mcpServers:|"(mcpServers|mcp)" *:|^\\[mcp_servers',
         "--",
-        "*.json",
-        "*.jsonc",
-        "*.toml",
-        ".claude/agents/*.md"
+        ...A.map(agentServerPlaces, (place) => `:(glob)${place}`),
+        ...A.map(agentServerExclusions, (place) => `:(exclude,glob)${place}`)
       ])
       const files = yield* readLines(found.stdout)
       expect(A.difference(files, agentServerSources)).toEqual([])
@@ -394,6 +407,18 @@ describe("the rule for an agent file's server", () => {
       expect(gone).toEqual(["gone: has a row, and no file starts it"])
       const unused = yield* faultsIn({ file: ".mcp.json", encoded: entry, rest: { needs: { one: row } } })
       expect(unused).toEqual(["one: its row says Vault, and no entry needs it"])
+    })
+  )
+
+  it.effect(
+    "reads what a remote server needs in its address, for the entry and for its row alike",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = { url: `${remote.url}?key=op://vault/item/field` }
+      const needs = { one: { needs: [Need.Enum.Vault], reason: "Its address holds a key." } }
+      const withRow = yield* faultsIn({ file: ".mcp.json", encoded, rest: { needs } })
+      expect(withRow).toEqual([])
+      const withoutRow = yield* faultsIn({ file: ".mcp.json", encoded })
+      expect(withoutRow).toEqual([".mcp.json one: needs Vault, which its row does not say"])
     })
   )
 

@@ -7,9 +7,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
-import * as Str from "effect/String"
-
 import { catalogDomainConfigFile } from "../../src/commands/Lint/BoundaryOverrides.schema.ts"
 import { SCHEMA_INDEX_DIRECTORY } from "../../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
 
@@ -28,6 +25,34 @@ export const agentServerSources = [
   ".gemini/settings.json",
   ".agents/mcp_config.json",
   "opencode.jsonc"
+] as const
+
+/**
+ * Where a committed file may name an agent's servers: the root, and at most two folders deep in a folder whose name
+ * starts with a dot. The agent servers' test searches these places and the CLI's test tasks declare them, so a new
+ * file there runs the test.
+ */
+export const agentServerPlaces = [
+  "*.json",
+  "*.jsonc",
+  "*.toml",
+  ".*/*.json",
+  ".*/*.jsonc",
+  ".*/*.toml",
+  ".*/*/*.json",
+  ".*/*/*.jsonc",
+  ".*/*/*.toml",
+  ".claude/agents/*.md"
+] as const
+
+/**
+ * What is no agent's file in those places: a machine's own settings, Fallow's verdicts, and what tools write. Only turbo
+ * reads the braces of the last one; the test's search is of tracked files, and none of those folders is tracked.
+ */
+export const agentServerExclusions = [
+  ".claude/settings.local.json",
+  ".fallow-similar-code-verdicts/**",
+  "{.alchemy,.data,.fallow,.git,.idea,.scratch,.session,.taste-skill,.turbo,.wrangler}/**"
 ] as const
 
 /** The compiler profile copied by the Effect project and scratch integration suites. */
@@ -136,11 +161,5 @@ export const rootSources = [
   { path: stateWholeReaders[2], folder: false },
   { path: workflowsFolder, folder: true },
   { path: claudeSettingsSource, folder: false },
-  { path: ".claude/agents", folder: true },
-  { path: ".codex/agents", folder: true },
-  ...A.map(
-    A.filter(agentServerSources, (path) => !Str.includes("/agents/")(path)),
-    (path) => ({ path, folder: false })
-  ),
   { path: SCHEMA_INDEX_DIRECTORY, folder: true }
 ] as const

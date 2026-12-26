@@ -34,6 +34,8 @@ import { LedgerLaw, ledgerLawTask } from "../src/commands/Check/LedgerLaws.schem
 import { readImports } from "../src/commands/Laws/internal/importsCode.ts"
 import { installedTask } from "../src/commands/Patches/PatchesCheck.check.ts"
 import {
+  agentServerExclusions,
+  agentServerPlaces,
   compilerProfileSource,
   rootSources,
   thirdSetGlobs,
@@ -351,6 +353,8 @@ layer(here)("turbo's results, shared between machines", (it) => {
       )
       expect(inputs).toEqual(expect.arrayContaining(A.map(workspaceManifestGlobs, (glob) => `$TURBO_ROOT$/${glob}`)))
       expect(inputs).toEqual(expect.arrayContaining(A.map(vitestConfigGlobs, (glob) => `$TURBO_ROOT$/${glob}`)))
+      expect(inputs).toEqual(expect.arrayContaining(A.map(agentServerPlaces, (glob) => `$TURBO_ROOT$/${glob}`)))
+      expect(inputs).toEqual(expect.arrayContaining(A.map(agentServerExclusions, (glob) => `!$TURBO_ROOT$/${glob}`)))
       expect(inputs).toEqual(expect.arrayContaining(A.map(own, (glob) => `$TURBO_ROOT$/${glob}`)))
       // A file is covered by its own path from the root, a folder by every file under it.
       const uncovered = A.filter(
