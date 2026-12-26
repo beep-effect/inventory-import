@@ -172,7 +172,7 @@ export const messagesIn = ({
  */
 export interface SessionPlace {
   readonly sameThreadAs: HashSet.HashSet<string>
-  /** When its first dated message was written. */
+  /** When the first dated message of its own was written. */
   readonly begunAt: O.Option<DateTime.Utc>
 }
 
@@ -192,7 +192,8 @@ export const placeSession = ({
 }): HashMap.HashMap<string, SessionPlace> => {
   const times = A.filterMap(
     A.flatMap(read.lines, ({ messages }) => messages),
-    Filter.fromPredicateOption(({ at }) => at)
+    // A copied line keeps the date of the session it was written in, which says nothing of when this one began.
+    Filter.fromPredicateOption(({ at, copiedFrom }) => (O.isNone(copiedFrom) ? at : O.none()))
   )
   const known = places.pipe(
     HashMap.get(read.session),
