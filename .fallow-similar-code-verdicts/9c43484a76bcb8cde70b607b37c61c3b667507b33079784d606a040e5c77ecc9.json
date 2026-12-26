@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9c43484a76bcb8cde70b607b37c61c3b667507b33079784d606a040e5c77ecc9",
+  "review_key": "similar-code:review:v1:9e6f5d79de53f2abf2cdc7b5e34f0b0ac295232777da73d0153750aedbed3928",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two adapters of the same port. stagedOf reads the staged file's pieces and the decisions from D1 by query. memoryDrafts reads them from the in-memory state, with the draft, the open list and the choices. The rules both need, Draft.stagedHead and StoredDecisions.fromRows, are already shared."
+}

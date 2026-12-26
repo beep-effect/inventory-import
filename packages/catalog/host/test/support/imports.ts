@@ -7,25 +7,12 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
 
-import * as English from "@beep/locale/English"
-
-import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
-import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
-import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import type { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.value"
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
-import type { ItemsAsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
-import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
-import type { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { editor } from "./database.ts"
 
@@ -76,53 +63,4 @@ export const audit = Effect.fnUntraced(function* (
     agent: O.none(),
     createdAt
   })
-})
-
-/** A confirm of `rows` as the store is handed it, under the press and at the revision given. */
-export const confirmWrite = Effect.fnUntraced(function* (input: {
-  readonly draft: ImportId
-  readonly rows: ReadonlyArray<PlannedRow>
-  readonly itemIds: ReadonlyArray<ItemId>
-  readonly confirm: ConfirmId
-  readonly expected: number
-  readonly read: ItemsAsRead
-}): Effect.fn.Return<ConfirmWrite, never, SecureRandom.SecureRandom> {
-  const line = yield* audit("Imported items")
-  return ConfirmWrite.make({
-    line: "WithTheWrite",
-    finishedLate: O.none(),
-    stamp: O.some(stampFor(English.words.tag)),
-    draft: input.draft,
-    fileName: head.fileName,
-    confirm: input.confirm,
-    expected: input.expected,
-    read: input.read,
-    plan: ConfirmPlan.make({ draft: input.draft, rows: input.rows }),
-    itemIds: input.itemIds,
-    audit: line
-  })
-})
-
-export const confirm = Effect.fnUntraced(function* (input: {
-  readonly draft: ImportId
-  readonly rows: ReadonlyArray<PlannedRow>
-  readonly itemIds: ReadonlyArray<ItemId>
-}): Effect.fn.Return<ConfirmId, StorageUnavailable, ImportStore | SecureRandom.SecureRandom> {
-  const imports = yield* ImportStore
-  const random = yield* SecureRandom.SecureRandom
-  const found = yield* imports.find(input.draft, editor.organizationId)
-  assertTrue(O.isSome(found), "the fixture draft must exist")
-  const uuid = yield* random.uuidV4()
-  const id = ConfirmId.make(uuid)
-  const write = yield* confirmWrite({
-    draft: input.draft,
-    rows: input.rows,
-    itemIds: input.itemIds,
-    confirm: id,
-    expected: found.value.revision,
-    read: noItemsRead
-  })
-  const result = yield* imports.commit(write)
-  assertTrue(Confirmed.guards.Confirmed(result), "the fixture must confirm")
-  return id
 })

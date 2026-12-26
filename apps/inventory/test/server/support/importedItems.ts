@@ -65,7 +65,7 @@ export const confirmed = Effect.fn("test.confirmed")(function* (input: {
   const { client, id, opening, who } = input
   const params = { id }
   if (A.isReadonlyArrayNonEmpty(input.replace)) {
-    yield* savedIn({ who, id, set: replacing(input.replace), opening })
+    yield* savedIn({ who, id, set: replacing(input.replace), opening, saw: 0 })
   }
   const shown = yield* client.imports.get({ query: { row: [] }, params }).pipe(as(who.id))
   yield* client.imports.commit({ params, payload: ConfirmRequest.make(pressed(shown)) }).pipe(as(who.id))

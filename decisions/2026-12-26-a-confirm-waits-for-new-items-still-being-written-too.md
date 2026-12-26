@@ -16,7 +16,7 @@ governs:
   - packages/catalog/domain/src/Confirm/ConfirmPress.rules.ts#prepareConfirm
   - packages/catalog/domain/src/Confirm/StillWriting.rules.ts#anotherStillWrites
   - packages/catalog/domain/src/Import/Imports.handler.ts#importsEndpoints
-  - packages/catalog/domain/src/Item/ItemOrigins.port.ts#ItemOrigins
+  - packages/catalog/domain/src/Confirm/ConfirmPlanStore.port.ts#ConfirmPlanStore
 ---
 
 **Decision:** two files imported close together hold the same new item, for example SKU SHH-9574. The first is

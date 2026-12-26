@@ -9,7 +9,6 @@
 
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { CatalogMemoryRef } from "../Catalog.memory.ts"
 import { memoryConfirms } from "../internal/memoryConfirms.ts"
@@ -25,13 +24,12 @@ export const ImportListStoreMemory: Layer.Layer<ImportListStore, never, CatalogM
   ImportListStore,
   Effect.gen(function* () {
     const ref = yield* CatalogMemoryRef
-    const random = yield* SecureRandom.SecureRandom
-    const confirms = memoryConfirms({ ref, random })
+    const confirms = memoryConfirms({ ref })
     const past: ImportListStoreShape["past"] = confirms.listPast
     const changes: ImportListStoreShape["changes"] = confirms.changes
     return ImportListStore.of({ past, changes })
   })
-).pipe(Layer.provide(SecureRandom.layerWebCrypto))
+)
 
 /**
  * `ImportListStoreMemory` on a state of `CatalogMemoryRef.layer`: what a test that hosts the catalog's model gives for

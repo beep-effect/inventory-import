@@ -157,7 +157,7 @@ export declare namespace BatchTakeBack {
  *
  * **Details**
  *
- * One confirm of an import, as stored: today's `importBatch` row.
+ * One confirm of an import, stored as an `importBatchRow` row.
  *
  * @see {@link ImportBatch.Encoded} for fields such as `id` and `importId`
  * @category models

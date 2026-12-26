@@ -795,7 +795,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       yield* sql`INSERT INTO importDraft
         (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt)
         VALUES (${org}, 'late-kept', ${dana}, 'Dana Whitfield', 'late.csv', '{}', 2, 'TakenBack', ${pressed})`
-      // One import whose confirm today's table still holds, and one removed: only the model's tables hold its press.
+      // One import whose confirm the old `importBatch` still holds, and one removed: only the model's tables hold its press.
       yield* sql`INSERT INTO importBatch
         (organizationId, id, importId, confirmedById, confirmedByName, confirmedAt, takeBackId, takenBackById,
           takenBackByName, takenBackAt)

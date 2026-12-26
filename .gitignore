@@ -50,6 +50,8 @@ scratchpad/**/.state/
 scratchpad/**/_apalache-out/
 .taste-skill/
 .turbo
+# What an incremental type check leaves beside a tsconfig that names no other place
+*.tsbuildinfo
 /.fallow/
 # Written by the activity-log hook of checkouts made before it was removed; never committed
 .session/

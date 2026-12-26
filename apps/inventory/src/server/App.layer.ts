@@ -41,7 +41,6 @@ import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import { SignInRoute, offlineAccessRoute } from "@inventory/access-host/SignIn"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
-import { CutOffConfirmsD1 } from "@inventory/catalog-host/CutOffConfirmsD1"
 import { CatalogLive } from "@inventory/catalog-host/Host"
 import { ImportResultStoreD1 } from "@inventory/catalog-host/ImportResultStoreD1"
 import { VersionedItemsD1 } from "@inventory/catalog-host/VersionedItemsD1"
@@ -252,7 +251,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1, the
   // items a confirm compares with, each with its version, and the confirms whose plan is staged and that have not ended.
   const commands = ImportCommandsOverCatalog.pipe(
-    Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1, VersionedItemsD1, CutOffConfirmsD1))
+    Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1, VersionedItemsD1))
   )
   const memberCommands = MemberCommandsOverAccess.pipe(Layer.provide(reach))
   // The knowledge routes: who calls, from the request's own credential, and the knowledge model reached as that caller.

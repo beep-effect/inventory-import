@@ -10,8 +10,8 @@
  * `ImportTakenBack` say is held to what was stored: the Result step's counts (`ImportResultCounts`) and the item rows
  * `ItemRows` wrote, 155 for the first confirm. Said plainly: a test of what each valid act does, not a proof.
  *
- * Last, an item the model created and a person edited before the twin's confirm wrote it, held to what D1's batch does
- * in the host package's Confirm.slow.test.ts.
+ * Last, an item the model created and a person edited before the confirm lands in the twin: the edit stays, on the item
+ * this import made and on no other.
  *
  * @packageDocumentation
  */
@@ -41,7 +41,6 @@ import * as TestClock from "effect/testing/TestClock"
 
 import * as InMemory from "@alchemy.run/domain/InMemory"
 
-import * as English from "@beep/locale/English"
 import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
@@ -55,7 +54,6 @@ import type {
   UploadNotFound
 } from "@inventory/catalog-contract/Import/Import.rejection"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
-import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ProposalEvidence } from "@inventory/catalog-contract/Import/values/ProposalEvidence.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -77,7 +75,12 @@ import { StagedColumn } from "@inventory/catalog-contract/values/StagedColumn.va
 import { UploadKey } from "@inventory/catalog-contract/values/UploadKey.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
 import { Session } from "@inventory/catalog-domain/Actor/Session.middleware"
-import { CatalogMemoryRef, catalogMemory, decisionLanded } from "@inventory/catalog-domain/Catalog.memory"
+import {
+  CatalogMemoryRef,
+  catalogMemory,
+  confirmLanded,
+  decisionLanded
+} from "@inventory/catalog-domain/Catalog.memory"
 import { Catalog, CatalogHandlers } from "@inventory/catalog-domain/Catalog.model"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
@@ -93,9 +96,7 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
-import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import { facetsOf, pageOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
@@ -111,9 +112,7 @@ import { FlagsText } from "@inventory/catalog-domain/values/FlagsText.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import type { CrossSiteRequest, Forbidden } from "@inventory/kernel/AccessError"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
-import { Activity } from "@inventory/kernel/Activity"
 import { WritePlace } from "@inventory/kernel/EventPlace"
-import { ActivityId } from "@inventory/kernel/Ids"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, noOperator } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -672,10 +671,10 @@ const editedInTheModel = Effect.fnUntraced(function* (input: {
 })
 
 layer(itemRowsMemory.pipe(Layer.provideMerge(catalogMemory)))(
-  "an item edited in the model before the twin's confirm writes it",
+  "an item edited in the model before its confirm lands in the twin",
   (it) => {
     it.effect(
-      "takes the edit where this import made the item, as D1's confirm does, and the file's values elsewhere",
+      "takes the edit where this import made the item, and the file's values elsewhere",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         Cause.NoSuchElementError | FileProblem | SchemaError | StorageUnavailable,
@@ -696,7 +695,6 @@ layer(itemRowsMemory.pipe(Layer.provideMerge(catalogMemory)))(
         const upload = yield* Effect.flatMap(imports.findUpload(draft, marcus), Effect.fromOption)
         const finished = yield* imports.finishUpload(upload, marcus, 0)
         expect(finished).toBe(true)
-        const open = yield* Effect.flatMap(imports.find(draft, organizationId), Effect.fromOption)
 
         const mine = bracket("TWN-0001")
         const other = bracket("TWN-0002")
@@ -704,40 +702,19 @@ layer(itemRowsMemory.pipe(Layer.provideMerge(catalogMemory)))(
         yield* editedInTheModel({ item: other, importId: secondImport, row: 3 })
         // The confirm comes after both edits.
         yield* TestClock.adjust("2 minutes")
-        const now = yield* DateTime.now
         const planned = A.map([mine, other], (item, at) =>
           PlannedRow.cases.Ready.make({ rowNumber: at + 2, part: 0, sku: item.sku, name: item.name, item, changes: [] })
         )
-        const done = yield* imports.commit(
-          ConfirmWrite.make({
-            line: "WithTheWrite",
-            finishedLate: O.none(),
-            stamp: O.some(stampFor(English.words.tag)),
-            draft,
-            fileName: head.fileName,
-            confirm: firstConfirm,
-            expected: open.revision,
-            read: noItemsRead,
-            plan: ConfirmPlan.make({ draft, rows: planned }),
-            itemIds: [
-              ItemId.make("00000000-0000-4000-8000-000000000032"),
-              ItemId.make("00000000-0000-4000-8000-000000000033")
-            ],
-            audit: Activity.make({
-              id: ActivityId.make("00000000-0000-4000-8000-000000000034"),
-              organizationId,
-              actorId: marcus.id,
-              actorName: marcus.name,
-              action: "Imported items",
-              detail: "",
-              agent: O.none(),
-              createdAt: now
-            })
-          })
-        )
-        expect(done.kind).toBe("Confirmed")
+        const memory = yield* CatalogMemoryRef
+        yield* confirmLanded({
+          memory,
+          actor: marcus,
+          importId: draft,
+          press: firstConfirm,
+          plan: ConfirmPlan.make({ draft, rows: planned })
+        })
 
-        const state = yield* Effect.flatMap(CatalogMemoryRef, Ref.get)
+        const state = yield* Ref.get(memory)
         const heldAs = (sku: string) => Effect.fromOption(A.findFirst(state.items, (entry) => entry.item.sku === sku))
         const kept = yield* heldAs(mine.sku)
         expect(fieldsOf(kept.item)).toEqual(edited)

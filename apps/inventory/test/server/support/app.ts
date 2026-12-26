@@ -26,6 +26,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as DevTools from "effect/devtools/DevTools"
 import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
@@ -76,7 +77,6 @@ import {
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import type { ConfirmPlanStoreShape } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
-import { CutOffConfirmsNone } from "@inventory/catalog-domain/Confirm/CutOffConfirms.memory"
 import { DraftRowsMemory, draftRowsMemory } from "@inventory/catalog-domain/Draft/DraftStore.memory"
 import type { DraftStoreShape } from "@inventory/catalog-domain/Draft/DraftStore.port"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
@@ -93,7 +93,6 @@ import { TeamChannelSettingEmpty, TeamChannelWriter } from "@inventory/catalog-d
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
 import type { HeldItemsShape } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
-import { ItemOriginsNone } from "@inventory/catalog-domain/Item/ItemOrigins.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { VersionedItemsMemory } from "@inventory/catalog-domain/Item/VersionedItems.memory"
 import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
@@ -350,7 +349,7 @@ const InMemoryStorage = Layer.mergeAll(
   KnowledgeOverModel,
   ImportCommandsOverTwins.pipe(
     Layer.provide(VersionedItemsMemory),
-    Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone, CutOffConfirmsNone))
+    Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins))
   ),
   // The rows the in-memory models write of a confirm, which the download of the rows not imported reads.
   Layer.effect(ImportResultStore, ImportResultStore).pipe(Layer.provide(CatalogTwins)),
@@ -543,75 +542,11 @@ export const testAppOn = <ME, MR>(models: Layer.Layer<Models, ME, MR>) =>
 export const testAppWithOn = <E, R, ME, MR>(options: Omit<HandlersOptions<E, R, ME, MR, never, never>, "auth">) =>
   handlersOn({ ...options, auth: TestAuth(authStart) })
 
-/** Keep the real store and let a test hold a read or a write across a model command. */
-export const aroundWrites = (wrap: {
-  readonly find?: (next: ImportStoreShape["find"]) => ImportStoreShape["find"]
-  readonly commit: (next: ImportStoreShape["commit"]) => ImportStoreShape["commit"]
-  readonly takeBack: (next: ImportStoreShape["takeBack"]) => ImportStoreShape["takeBack"]
-}) =>
+/** The real store, with its read of one draft put through `wrap`: a test holds that read across a model command. */
+export const aroundFind = (wrap: (next: ImportStoreShape["find"]) => ImportStoreShape["find"]) =>
   Layer.effect(
     ImportStore,
-    Effect.gen(function* () {
-      const inner = yield* ImportStore
-      const commit: ImportStoreShape["commit"] = wrap.commit(inner.commit)
-      const startedUpload: ImportStoreShape["startedUpload"] = inner.startedUpload
-      const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
-      const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
-      const putChunk: ImportStoreShape["putChunk"] = inner.putChunk
-      const uploadChunks: ImportStoreShape["uploadChunks"] = inner.uploadChunks
-      const finishUpload: ImportStoreShape["finishUpload"] = inner.finishUpload
-      const discardUpload: ImportStoreShape["discardUpload"] = inner.discardUpload
-      const find: ImportStoreShape["find"] = P.isUndefined(wrap.find) ? inner.find : wrap.find(inner.find)
-      const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
-      const listPast: ImportStoreShape["listPast"] = inner.listPast
-      const removePastTheModel: ImportStoreShape["removePastTheModel"] = inner.removePastTheModel
-      const decisions: ImportStoreShape["decisions"] = inner.decisions
-      const choices: ImportStoreShape["choices"] = inner.choices
-      const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
-      const finishReopen: ImportStoreShape["finishReopen"] = inner.finishReopen
-      const table: ImportStoreShape["table"] = inner.table
-      const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
-      const fixed: ImportStoreShape["fixed"] = inner.fixed
-      const takeBack: ImportStoreShape["takeBack"] = wrap.takeBack(inner.takeBack)
-      const confirmFailed: ImportStoreShape["confirmFailed"] = inner.confirmFailed
-      const failed: ImportStoreShape["failed"] = inner.failed
-      const history: ImportStoreShape["history"] = inner.history
-      const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
-      const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
-      const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
-      const items: ImportStoreShape["items"] = inner.items
-      const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
-      return ImportStore.of({
-        recordDownload,
-        startedUpload,
-        beginUpload,
-        findUpload,
-        putChunk,
-        uploadChunks,
-        finishUpload,
-        discardUpload,
-        find,
-        listOpen,
-        listPast,
-        removePastTheModel,
-        decisions,
-        choices,
-        createdRows,
-        finishReopen,
-        table,
-        storedAmong,
-        fixed,
-        takeBack,
-        confirmFailed,
-        failed,
-        history,
-        takeBackState,
-        takeBackCounts,
-        outcomes,
-        items,
-        commit
-      })
-    })
+    ImportStore.pipe(Effect.map((inner) => ImportStore.of(Struct.assign(inner, { find: wrap(inner.find) }))))
   )
 
 /**
@@ -637,7 +572,8 @@ const plansReadAfter = (before: Effect.Effect<unknown>) =>
       const expired: ConfirmPlanStoreShape["expired"] = real.expired
       const keepAccepted: ConfirmPlanStoreShape["keepAccepted"] = real.keepAccepted
       const removeExpired: ConfirmPlanStoreShape["removeExpired"] = real.removeExpired
-      return ConfirmPlanStore.of({ stage, get, unwritten, expired, keepAccepted, removeExpired })
+      const waiting: ConfirmPlanStoreShape["waiting"] = real.waiting
+      return ConfirmPlanStore.of({ stage, get, unwritten, waiting, expired, keepAccepted, removeExpired })
     })
   )
 

@@ -118,7 +118,7 @@ export const CatalogTeamChannel = TeamChannelFromSettings.pipe(
  * reads the confirm plans through the same `ConfirmPlanStoreD1` it gives the model), and what a take-back would do now
  * through `TakeBackPreviewStoreD1` (the `importBatchRow`, `itemRow` and `itemRowCopy` rows those stores write), and the Items page's reads of
  * the rows `ItemRowStoreD1` writes through `ItemPagesD1`, and the lists of confirmed imports and of the values imports
- * wrote through `ImportListStoreD1` (today's `importDraft`, `importBatch`, `item` and `importChange`), on whatever D1 client the context holds: the site's under plain Vite in local development, where the site's Worker hosts
+ * wrote through `ImportListStoreD1` (`importDraft`, `importBatchRow`, `itemRow` and `importChangeRow`), on whatever D1 client the context holds: the site's under plain Vite in local development, where the site's Worker hosts
  * the models in its memory. The Web Crypto random source is the ids' of
  * the rows the import store writes. This layer also supplies the suggester and scorer from the Worker's settings.
  *

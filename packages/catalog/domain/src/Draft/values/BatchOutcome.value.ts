@@ -33,7 +33,7 @@ export const fileItem = () => ({
  *
  * **Details**
  *
- * What became of one item of the file, as stored: today's `importOutcome` row.
+ * What became of one item of the file, stored as an `importOutcomeRow` row.
  *
  * @see {@link BatchOutcome.Encoded} for fields such as `importId` and `rowNumber`
  * @category models

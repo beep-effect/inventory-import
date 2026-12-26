@@ -2,17 +2,24 @@
  * The catalog's ports in memory: the twins a test runs the handlers on. One state holds what the tables hold, and
  * each write is one pure step from a state to the next, as each write on D1 is one atomic batch. The one thing not
  * to break: a twin answers what the D1 adapter answers. Where the adapter guards a write ("the import is still
- * open", "this confirm is in force", "the item is at revision 1"), the twin checks the same thing in the same order.
+ * open"), the twin checks the same thing.
  *
  * **Details**
  *
- * One thing a twin does not imitate, and a test of it belongs on D1: the size limits of a stored value.
+ * What the twins do not imitate, so a test of it belongs on D1 or on the model:
+ *
+ * - The size limits of a stored value.
+ * - An item changed between the confirm and its write. The model leaves the row out with `ChangedAfterConfirm`, and the
+ *   twins replace the item and call the row updated.
+ * - The reason of a row a take-back kept. The model gives `KeptChangedSince`, and the twins leave the row's reason as the
+ *   confirm wrote it.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
@@ -37,6 +44,7 @@ import {
   suggestionPlace,
   suggestionToStored
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
 import { DownloadFact } from "@inventory/kernel/ActivityCatalog"
@@ -76,8 +84,10 @@ import type { StoreSuggestions } from "./Suggestion/values/StoreSuggestions.valu
 import { $I } from "./internal/identity.ts"
 import { memoryConfirms } from "./internal/memoryConfirms.ts"
 import { memoryDrafts } from "./internal/memoryDrafts.ts"
+import { confirmStep, takeBackStep } from "./internal/memoryLandings.ts"
 import { isOpen } from "./internal/memoryState.ts"
 import { memoryUploads } from "./internal/memoryUploads.ts"
+import type { ConfirmPlan } from "./values/ConfirmPlan.value.ts"
 import { FlagsText } from "./values/FlagsText.value.ts"
 
 /**
@@ -211,6 +221,51 @@ export const decisionLanded = Effect.fn("decisionLanded")(function* (input: {
   )
 })
 
+/**
+ * Writes a confirm the model took into the twins: the items of `plan`, each row's outcome and the draft marked imported.
+ *
+ * **Details**
+ *
+ * It lands what was already judged and refuses nothing: the model, or the test that stands in for it, took the press
+ * first. Each item gets the id the model's pages show it under. A press that landed already leaves the state as it is.
+ *
+ * @see {@link takeBackLanded} for the step that undoes it
+ * @category programs
+ */
+export const confirmLanded = Effect.fn("confirmLanded")(function* (input: {
+  readonly memory: CatalogMemoryRefShape
+  readonly actor: Pick<Member, "id" | "name" | "organizationId">
+  readonly importId: ImportId
+  readonly press: ConfirmId
+  readonly plan: ConfirmPlan
+}): Effect.fn.Return<void> {
+  const at = yield* DateTime.now
+  const { actor, importId, memory, plan, press } = input
+  yield* Ref.update(memory, (state) => confirmStep({ state, actor, at, importId, plan, press }))
+})
+
+/**
+ * Writes a take-back the model finished into the twins, over every confirm of the import still in force.
+ *
+ * **Details**
+ *
+ * An unchanged item it created goes, one it replaced gets its values back, and one changed since is kept and counted.
+ * An import with no confirm in force is left as it is, and so is one whose take-back of this press landed already.
+ *
+ * @see {@link confirmLanded} for the confirm it undoes
+ * @category programs
+ */
+export const takeBackLanded = Effect.fn("takeBackLanded")(function* (input: {
+  readonly memory: CatalogMemoryRefShape
+  readonly actor: Pick<Member, "id" | "name" | "organizationId">
+  readonly importId: ImportId
+  readonly press: string
+}): Effect.fn.Return<void> {
+  const at = yield* DateTime.now
+  const { actor, importId, memory, press } = input
+  yield* Ref.update(memory, (state) => takeBackStep({ state, actor, at, importId, press }))
+})
+
 // Whether the draft stands at each number the receipt names, as `recordDownload` asks it on D1: a receipt stored before
 // downloads named the change names its revision only, and one that names neither proves nothing.
 const standsWhereNamed = ({ draft, fact }: { readonly draft: Draft; readonly fact: DownloadFact }): boolean => {
@@ -231,8 +286,8 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const ref = yield* CatalogMemoryRef
     const random = yield* SecureRandom.SecureRandom
     const uploads = memoryUploads({ ref, random })
-    const drafts = memoryDrafts({ ref, random })
-    const confirms = memoryConfirms({ ref, random })
+    const drafts = memoryDrafts({ ref })
+    const confirms = memoryConfirms({ ref })
     const startedUpload: ImportStoreShape["startedUpload"] = uploads.startedUpload
     const beginUpload: ImportStoreShape["beginUpload"] = uploads.beginUpload
     const findUpload: ImportStoreShape["findUpload"] = uploads.findUpload
@@ -243,22 +298,12 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
     const find: ImportStoreShape["find"] = drafts.find
     const listOpen: ImportStoreShape["listOpen"] = drafts.listOpen
     const listPast: ImportStoreShape["listPast"] = confirms.listPast
-    const removePastTheModel: ImportStoreShape["removePastTheModel"] = drafts.removePastTheModel
     const decisions: ImportStoreShape["decisions"] = drafts.decisions
     const choices: ImportStoreShape["choices"] = drafts.choices
     const createdRows: ImportStoreShape["createdRows"] = confirms.createdRows
-    const finishReopen: ImportStoreShape["finishReopen"] = drafts.finishReopen
     const table: ImportStoreShape["table"] = drafts.table
     const storedAmong: ImportStoreShape["storedAmong"] = confirms.storedAmong
-    const fixed: ImportStoreShape["fixed"] = confirms.fixed
-    const commit: ImportStoreShape["commit"] = confirms.commit
-    const takeBack: ImportStoreShape["takeBack"] = confirms.takeBack
     const failed: ImportStoreShape["failed"] = confirms.failed
-    const confirmFailed: ImportStoreShape["confirmFailed"] = confirms.confirmFailed
-    const history: ImportStoreShape["history"] = confirms.history
-    const takeBackState: ImportStoreShape["takeBackState"] = confirms.takeBackState
-    const takeBackCounts: ImportStoreShape["takeBackCounts"] = confirms.takeBackCounts
-    const outcomes: ImportStoreShape["outcomes"] = confirms.outcomes
     const items: ImportStoreShape["items"] = confirms.items
     const recordDownload: ImportStoreShape["recordDownload"] = Effect.fn("Imports.recordDownload")(
       ({ audit, fact }: Parameters<ImportStoreShape["recordDownload"]>[0]) =>
@@ -316,22 +361,12 @@ export const ImportStoreMemory: Layer.Layer<ImportStore, never, CatalogMemoryRef
       find,
       listOpen,
       listPast,
-      removePastTheModel,
       decisions,
       choices,
       createdRows,
-      finishReopen,
       table,
       storedAmong,
-      fixed,
-      commit,
-      takeBack,
       failed,
-      confirmFailed,
-      history,
-      takeBackState,
-      takeBackCounts,
-      outcomes,
       items
     })
   })
@@ -477,7 +512,6 @@ const legacyMemory = Layer.effect(
               confirm.organizationId === organizationId
                 ? confirm.takeBack.pipe(
                     O.toArray,
-                    A.filter((taken) => taken.withLine),
                     A.map((taken) => taken.id)
                   )
                 : []

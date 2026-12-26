@@ -122,9 +122,10 @@ decoded through their Schema; `Vendor` and `Dimensions` are not tables but value
 (`importChunk`, `importDecision`) name their parent by `(organizationId, id)`, so a row of one organization cannot
 point at a row of another. The four tables ending in `Row` are written from the model's events and name an import or a
 confirm by its id alone, without a foreign key; every read of them names the organization. The tables they replaced
-(`item`, `importBatch`, `importOutcome`, `importChange`, `importReplaced`) are still stored, and the app neither reads
-nor writes them. A file on its way in sits in `importUpload` and `importUploadChunk` (not drawn) until it is
-whole, and then becomes an `importDraft` with the same id.
+(`item`, `importBatch`, `importOutcome`, `importChange`, `importReplaced`) are still stored. The app
+no longer reads or writes them; removing an import or an organization still clears its rows there. A file on its way
+in sits in `importUpload` and `importUploadChunk` (not drawn) until it is whole, and then becomes an `importDraft`
+with the same id.
 
 **Tables and migrations.** The original fourteen migrations are SQL in
 `migrations/`, one folder each (`<time>_<name>/migration.sql`, re-housed byte for byte for drizzle-kit), and the hosts query it with hand-written `sql` templates through `@beep/d1`.

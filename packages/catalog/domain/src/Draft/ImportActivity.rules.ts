@@ -1,6 +1,6 @@
 /**
- * The Activity lines `DraftRows` writes for an import: reopening and removing it, shared with today's memory twin, and a
- * match of a column, in the words the legacy match batch writes (`importColumns.ts`).
+ * The Activity lines `DraftRows` writes for an import: reopening and removing it, and a match of a
+ * column.
  *
  * @packageDocumentation
  */

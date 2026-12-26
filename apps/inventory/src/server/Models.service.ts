@@ -70,7 +70,6 @@ import { CatalogServerApi } from "@inventory/catalog-domain/CatalogServer.api"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import { prepareConfirm, pressPicture, waitForDraftRows } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
 import { ConfirmStillSaving } from "@inventory/catalog-domain/Confirm/ConfirmStillSaving.rejection"
-import { CutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.port"
 import { anotherStillWrites, confirmHeldOf } from "@inventory/catalog-domain/Confirm/StillWriting.rules"
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
 import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/ConfirmReplacement.value"
@@ -115,7 +114,6 @@ import {
 } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { ConfirmTaken } from "@inventory/catalog-domain/Import/values/ConfirmTaken.value"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
-import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
@@ -1169,7 +1167,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
     const drafts = yield* DraftStore
     const plans = yield* ConfirmPlanStore
     const versionedItems = yield* VersionedItems
-    const cutOffs = yield* CutOffConfirms
     const sessions = yield* SessionLookup
 
     // The items the review compares the rows against, as stored now, with their ids, revisions and versions.
@@ -1357,13 +1354,11 @@ export const ImportCommandsOverCatalog = Layer.effect(
           )
       }).pipe(Effect.provideService(DraftStore, drafts), Effect.provideService(ConfirmPlanStore, plans))
       yield* namesFlow(commandId)
-      const taken = (line: LineKept): ConfirmTaken =>
-        ConfirmTaken.make({
-          line,
-          replacements: A.map(replacements, ({ row, itemId, revision }) =>
-            ConfirmReplacement.make({ row, itemId, revision })
-          )
-        })
+      const taken = ConfirmTaken.make({
+        replacements: A.map(replacements, ({ row, itemId, revision }) =>
+          ConfirmReplacement.make({ row, itemId, revision })
+        )
+      })
       return yield* server.ConfirmImport(command, { commandId, headers }).pipe(
         Effect.catchIf(
           ConfirmRefusal.is,
@@ -1372,7 +1367,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
         ),
         // Taken: the model recorded this press, and keeps its line once the items are written.
         Effect.flatMap((receipt) => settled({ importId, commits: receipt.commits, headers })),
-        Effect.as(taken(LineKept.Enum.ByTheModel)),
+        Effect.as(taken),
         // Closed by this press's own confirm: it is taken. Closed by another press's (two tabs at once): this one is
         // refused, and only the press the model took is written.
         // decision: 2026-11-30-of-two-confirms-at-once-only-the-model-s-press-is-written
@@ -1382,9 +1377,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
               O.filter(ImportState.guards.Imported),
               O.flatMap((state) => state.confirmedPlan)
             )
-            return O.contains(standing, commandId)
-              ? Effect.succeed(taken(LineKept.Enum.ByTheModel))
-              : Effect.fail(refused)
+            return O.contains(standing, commandId) ? Effect.succeed(taken) : Effect.fail(refused)
           })
         )
       )
@@ -1419,7 +1412,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
     const heldConfirm: ImportCommandsShape["heldConfirm"] = Effect.fn("ImportCommands.heldConfirm")(function* (
       asked
     ): Effect.fn.Return<ConfirmHeld, StorageUnavailable, Scope.Scope> {
-      const waiting = yield* cutOffs.waiting(asked)
+      const waiting = yield* plans.waiting(asked)
       if (A.isReadonlyArrayEmpty(waiting)) return ConfirmHeld.cases.NotHeld.make({})
       const headers = yield* carriedNow
       // The model may have refused the press, which leaves its plan staged: only its own state says a confirm stands.

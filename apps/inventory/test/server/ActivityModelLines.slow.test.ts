@@ -95,7 +95,7 @@ const ownLines = Effect.fn("test.ownLines")(function* (input: {
 
 layer(TypedApp)("a confirm the catalog's model took", (it) => {
   it.effect(
-    "is said once, by the model's line naming its press, and today's confirm writes no line of its own",
+    "is said once, by the model's line naming its press, and `activity` holds no line of it",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Failure,
@@ -139,7 +139,7 @@ layer(TypedApp)("a confirm the catalog's model took", (it) => {
 
 layer(TypedApp)("an import the catalog's model has no record of", (it) => {
   it.effect(
-    "keeps today's confirm line, said once",
+    "keeps the confirm line stored before, said once",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Failure,

@@ -10,6 +10,7 @@ import type * as O from "effect/Option"
 
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
@@ -43,6 +44,15 @@ export interface ConfirmPlanStoreShape {
     readonly organizationId: string
     readonly except: ImportId
   }) => Effect.Effect<ReadonlyArray<ImportId>, StorageUnavailable>
+  /**
+   * The presses of one import staged for the model and ended neither way: not taken back and no failure said. The model
+   * may have refused such a press, so this alone does not say a confirm stands. Nor does none say that none stands: a
+   * press is no longer among these once its plan was kept for good.
+   */
+  readonly waiting: (asked: {
+    readonly organizationId: OrganizationId
+    readonly importId: ImportId
+  }) => Effect.Effect<ReadonlyArray<ConfirmId>, StorageUnavailable>
   /** Read the next page of unchecked plans in tenant, staging time, and command order. */
   readonly expired: (
     input: ConfirmPlanExpiryPage

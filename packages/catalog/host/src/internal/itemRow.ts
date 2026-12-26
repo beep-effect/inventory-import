@@ -115,35 +115,3 @@ export const storedItem = (row: ItemRow): StoredItem => {
   const { discontinuedOn, isActive, ...rest } = row
   return StoredItem.make({ ...rest, stocking: stockingOf({ isActive, discontinuedOn }) })
 }
-
-/**
- * An item row read as the item it holds
- *
- * **Details**
- *
- * A single decode reads the item from an {@link ItemRow}. Every reader of items takes it as its result. Items are
- * written by their own insert and edit schemas, so this codec does not encode.
- *
- * @see {@link StoredItemFromRow.Encoded} for the `ItemRow.Encoded` input for StoredItemFromRow
- * @category models
- */
-export const StoredItemFromRow = ItemRow.pipe(
-  S.decodeTo(S.toType(StoredItem), {
-    decode: SchemaGetter.transform(storedItem),
-    encode: SchemaGetter.forbidden(() => "An item is written by its insert or edit, never back into a read row")
-  }),
-  $I.annotate("StoredItemFromRow", { description: "An item row read as the item it holds" })
-)
-
-export type StoredItemFromRow = typeof StoredItemFromRow.Type
-
-export declare namespace StoredItemFromRow {
-  /**
-   * The selected item as SQLite stores it, before the item row is decoded.
-   *
-   * @see {@link StoredItemFromRow} for the schema that checks the `ItemRow.Encoded` input for StoredItemFromRow
-   * @see {@link ItemRow.Encoded} for the stored item columns this alias reuses
-   * @category models
-   */
-  export type Encoded = ItemRow.Encoded
-}

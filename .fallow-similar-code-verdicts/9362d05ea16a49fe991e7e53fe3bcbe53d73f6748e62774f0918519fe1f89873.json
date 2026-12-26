@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9362d05ea16a49fe991e7e53fe3bcbe53d73f6748e62774f0918519fe1f89873",
+  "review_key": "similar-code:review:v1:0f904ca40fd049eebb6f516ba6c1acc823ec6c0c41a7c708448c5785bd74aa67",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The two are opposites. replacedBy takes a copy of an item and writes a row's values over it, one revision on. restoringPass finds the copies that still match their items and puts the old values and revision back. The write of the fields they share is already withFields."
+}

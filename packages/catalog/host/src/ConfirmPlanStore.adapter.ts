@@ -16,13 +16,16 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
+import type { SQL } from "drizzle-orm"
 import { and, asc, eq, gte, isNotNull, lt, ne, notExists, sql } from "drizzle-orm"
+import { alias } from "drizzle-orm/sqlite-core"
 
 import type { Pending } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
 import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
+import { activity } from "@inventory/access-host/Activity.table"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ConfirmPlanStoreShape } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -33,6 +36,7 @@ import {
 } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
+import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -71,6 +75,29 @@ class UnwrittenAsked extends S.Opaque<UnwrittenAsked, { readonly brand: unique s
     except: ImportId.annotateKey({ description: "The import whose own plans are not read" })
   }).pipe($I.annotate("UnwrittenAsked", { description: "One organization and the import that asks about the others" }))
 ) {}
+
+class WaitingAsked extends S.Opaque<WaitingAsked, { readonly brand: unique symbol }>()(
+  S.Struct({ organizationId: OrganizationId, importId: ImportId }).pipe(
+    $I.annotate("WaitingAsked", { description: "One organization's import whose presses are looked for" })
+  )
+) {}
+
+class PressWaiting extends S.Opaque<PressWaiting, { readonly brand: unique symbol }>()(
+  S.Struct({ confirm: ConfirmId }).pipe(
+    $I.annotate("PressWaiting", { description: "One press staged for the model and settled neither way" })
+  )
+) {}
+
+const taken = alias(importBatchRow, "taken")
+
+// True until the press ended: its confirm was taken back, or a line says it failed. Such a press was told as failed
+// with nothing written, so it is never waited for. A stored confirm does not end it, since the draft may not show the
+// press yet.
+const settledNeitherWay: SQL = sql`NOT EXISTS (SELECT 1 FROM ${importBatchRow} AS ${taken}
+  WHERE ${taken.organizationId} = ${confirmPlan.organizationId} AND ${taken.id} = ${confirmPlan.commandId}
+    AND ${taken.takeBackId} IS NOT NULL)
+  AND NOT EXISTS (SELECT 1 FROM ${activity}
+  WHERE ${activity.organizationId} = ${confirmPlan.organizationId} AND ${activity.id} = ${confirmPlan.commandId})`
 
 /**
  * First-write-wins confirm plans over the D1 binding.
@@ -240,6 +267,25 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
             .orderBy(asc(confirmPlan.importId))
         )
     })
+    const findWaiting = SqlSchema.findAll({
+      Request: WaitingAsked,
+      Result: PressWaiting,
+      execute: ({ organizationId, importId }) =>
+        query((db) =>
+          db
+            .select({ confirm: confirmPlan.commandId })
+            .from(confirmPlan)
+            .where(
+              and(
+                eq(confirmPlan.organizationId, organizationId),
+                // Written as the partial index states it.
+                sql`${confirmPlan.kept} = 0`,
+                eq(confirmPlan.importId, importId),
+                settledNeitherWay
+              )
+            )
+        )
+    })
     const listOld = yield* Drizzle.statement({
       Request: ConfirmPlanExpiryPage,
       Result: S.Array(ExpiringConfirmPlan),
@@ -344,6 +390,14 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
       storageRefused({ step: "ConfirmPlanStore.unwritten", during: "Read" })
     )
 
+    const waiting: ConfirmPlanStoreShape["waiting"] = Effect.fn("ConfirmPlanStore.waiting")(
+      function* (asked): Effect.fn.Return<ReadonlyArray<ConfirmId>, D1Error | S.SchemaError> {
+        const presses = yield* findWaiting(WaitingAsked.make(asked))
+        return A.map(presses, (press) => press.confirm)
+      },
+      storageRefused({ step: "ConfirmPlanStore.waiting", during: "Read" })
+    )
+
     const expired: ConfirmPlanStoreShape["expired"] = Effect.fn("ConfirmPlanStore.expired")(
       function* (page): Effect.fn.Return<ReadonlyArray<ExpiringConfirmPlan>, D1Error> {
         const [rows] = yield* batch([listOld(page)])
@@ -363,6 +417,6 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
       },
       storageRefused({ step: "ConfirmPlanStore.removeExpired", during: "Write" })
     )
-    return ConfirmPlanStore.of({ stage, get, unwritten, expired, keepAccepted, removeExpired })
+    return ConfirmPlanStore.of({ stage, get, unwritten, waiting, expired, keepAccepted, removeExpired })
   })
 ).pipe(Layer.provide(Drizzle.layer))

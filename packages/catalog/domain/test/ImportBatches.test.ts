@@ -331,7 +331,7 @@ describe("ImportBatches on an isolated model, from the import's own events", () 
           organizationId: org,
           by: "ana",
           byName: "Member ana",
-          // The confirm's own batch: Activity shows the line once today's tables hold it.
+          // The confirm's own batch: Activity shows the line once that confirm is stored.
           press: batch.id,
           action: "ImportedItems",
           detail: `Created 1 items and replaced 1 from ${confirmTable.fileName}`,

@@ -10,8 +10,6 @@ import type * as DateTime from "effect/DateTime"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { BoolKeyDefaultFalse } from "@beep/schema/SchemaUtils/withKeyDefaults"
-
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
@@ -198,37 +196,33 @@ export declare namespace MemItem {
 /**
  * The take-back of an in-memory confirm, with its counts.
  *
- * @see {@link MemTakeBack.Encoded} for fields such as `withLine` and `id`
+ * @see {@link MemTakeBack.Encoded} for fields such as `id` and `removed`
  * @category models
  */
 export class MemTakeBack extends S.Opaque<MemTakeBack, { readonly brand: unique symbol }>()(
   S.Struct({
-    withLine: S.Boolean.pipe(S.annotateKey({ description: "Whether the original write stored its Activity line" })),
     id: S.String,
     byName: S.String,
     at: S.DateTimeUtc,
     removed: S.Natural,
     restored: S.Natural,
-    kept: S.Natural,
-    finishedLate: BoolKeyDefaultFalse
+    kept: S.Natural
   }).pipe($I.annotate("MemTakeBack", { description: "The take-back of an in-memory confirm, with its counts." }))
 ) {}
 export declare namespace MemTakeBack {
   /**
    * The `MemTakeBack` shape as it is encoded.
    *
-   * @see {@link MemTakeBack} for the schema that checks fields such as `withLine` and `id`
+   * @see {@link MemTakeBack} for the schema that checks fields such as `id` and `removed`
    * @category models
    */
   export interface Encoded {
-    readonly withLine: boolean
     readonly id: string
     readonly byName: string
     readonly at: DateTime.Utc
     readonly removed: number
     readonly restored: number
     readonly kept: number
-    readonly finishedLate?: boolean
   }
 }
 
@@ -249,7 +243,6 @@ export class MemConfirm extends S.Opaque<MemConfirm, { readonly brand: unique sy
     updated: S.Natural,
     already: S.Natural,
     notImported: S.Natural,
-    finishedLate: BoolKeyDefaultFalse,
     takeBack: S.Option(MemTakeBack)
   }).pipe($I.annotate("MemConfirm", { description: "The in-memory confirm record." }))
 ) {}
@@ -270,7 +263,6 @@ export declare namespace MemConfirm {
     readonly updated: number
     readonly already: number
     readonly notImported: number
-    readonly finishedLate?: boolean
     readonly takeBack: O.Option<MemTakeBack.Encoded>
   }
 }

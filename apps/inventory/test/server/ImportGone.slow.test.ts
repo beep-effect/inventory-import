@@ -6,12 +6,15 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 
 import * as English from "@beep/locale/English"
 
@@ -21,6 +24,7 @@ import { DownloadRequest, ReviewDownloadRequest } from "@inventory/catalog-contr
 import { stampFor } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { uploadChunks } from "@inventory/catalog-domain/Staging/Upload.rules"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -33,7 +37,6 @@ import { confirmedBeforeTheModel } from "./support/confirmedBefore.ts"
 import { stage } from "./support/files.ts"
 import { marcus as marcusMember } from "./support/members.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
-import { storedItems } from "./support/stored.ts"
 import { putChunk, stagedBeforeTheModel } from "./support/upload.ts"
 
 const marcus = as("mem_marcus")
@@ -41,16 +44,31 @@ const { organizationId } = marcusMember
 
 const importGone = ImportNotFound.make({ detail: ReviewFailure.cases.MissingImport.make({}), organizationId })
 
-/** What the store holds of the import: its draft, its decisions, the outcome of each row and the items stored. */
-const storedOf = Effect.fnUntraced(function* (
-  id: ImportId
-): Effect.fn.Return<ReadonlyArray<unknown>, StorageUnavailable, ImportStore> {
+/** What is stored of the import: its draft, its decisions, and what a confirm from before left in the retired tables. */
+const storedOf = Effect.fnUntraced(function* (id: ImportId): Effect.fn.Return<
+  {
+    readonly draft: Effect.Success<ReturnType<ImportStoreShape["find"]>>
+    readonly decisions: Effect.Success<ReturnType<ImportStoreShape["decisions"]>>
+    readonly confirms: ReadonlyArray<unknown>
+    readonly outcomes: ReadonlyArray<unknown>
+    readonly items: ReadonlyArray<unknown>
+  },
+  SqlError.SqlError | StorageUnavailable,
+  ImportStore | SqlClient.SqlClient
+> {
   const imports = yield* ImportStore
-  const draft = yield* imports.find(id, organizationId)
-  const decisions = yield* imports.decisions(id, organizationId)
-  const outcomes = yield* imports.outcomes(id, organizationId)
-  const items = yield* storedItems(organizationId)
-  return [draft, decisions, outcomes, items]
+  const sql = yield* SqlClient.SqlClient
+  return yield* Effect.all(
+    {
+      draft: imports.find(id, organizationId),
+      decisions: imports.decisions(id, organizationId),
+      confirms: sql`SELECT * FROM importBatch WHERE organizationId = ${organizationId} AND importId = ${id} ORDER BY id`,
+      outcomes: sql`SELECT * FROM importOutcome WHERE organizationId = ${organizationId} AND importId = ${id}
+        ORDER BY rowNumber, part`,
+      items: sql`SELECT * FROM item WHERE organizationId = ${organizationId} AND importId = ${id} ORDER BY skuKey`
+    },
+    { concurrency: 1 }
+  )
 })
 
 /** What each route that takes an import's id answers for `id`, by the route's name. */
@@ -92,20 +110,25 @@ layer(TypedApp)("an import the catalog's model has no record of", (it) => {
       void,
       | Effect.Error<ReturnType<typeof stage>>
       | Effect.Error<ReturnType<typeof stagedBeforeTheModel>>
+      | Effect.Error<ReturnType<typeof confirmedBeforeTheModel>>
       | Effect.Error<ReturnType<TestClient["imports"]["open"]>>
       | Effect.Error<ReturnType<TestClient["imports"]["discardUpload"]>>
       | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports"> | ImportStore
+      TestApiNeeds<"activity" | "imports"> | ImportStore | SqlClient.SqlClient
     > {
       expect(importGone.reason).toBe("No import with that id in your organization.")
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const table = yield* stage(new File([clean], "items_clean.csv"))
       const open = yield* stagedBeforeTheModel({ client, table, member: marcusMember }).pipe(marcus)
       const imported = yield* stagedBeforeTheModel({ client, table, member: marcusMember }).pipe(marcus)
-      const written = yield* confirmedBeforeTheModel({ id: imported, member: marcusMember })
-      expect(written.kind).toBe("Confirmed")
+      yield* confirmedBeforeTheModel({ id: imported, member: marcusMember })
       const before = yield* Effect.all([storedOf(open), storedOf(imported)], { concurrency: 1 })
+      // The clean sample's 25 items are there to be kept, and the open import has none.
+      expect(A.map(before, (held) => [held.confirms.length, held.outcomes.length, held.items.length])).toEqual([
+        [0, 0, 0],
+        [1, 25, 25]
+      ])
       const trail = yield* client.activity.recent().pipe(marcus)
 
       const forOpen = yield* answersFor({ client, id: open })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:653d9c1b1b7ac6030f37495f95ce94ca9238c9918233c0ee3deec3c2daa18afb",
+  "review_key": "similar-code:review:v1:67d78c1ad4fd1cb0ffb9b0a13b1c5447f9e16e9c8054ff2188463b581079c645",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelsOn builds the model Worker's domain models over one platform, with receipts and the departure guard. servicesWith builds the app Worker's services, which reach those models through a port. They are two Workers' compositions and have no layer in common to extract."
+}
