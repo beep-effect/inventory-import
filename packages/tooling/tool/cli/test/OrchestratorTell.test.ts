@@ -20,7 +20,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 import * as Schedule from "effect/Schedule"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -1150,7 +1150,7 @@ esac
             ConfigProvider.fromUnknown({ T3CODE_CLI_PATH: repo.join(repo.root, "t3") })
           )
         )
-        expect(A.map(failures, S.is(ThreadGone))).toStrictEqual([true, false])
+        expect(A.map(failures, ThreadGone.is)).toStrictEqual([true, false])
       })
     )
   )

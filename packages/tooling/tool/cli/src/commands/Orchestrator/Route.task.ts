@@ -15,7 +15,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { MergeGitHub } from "../Pr/MergeGitHub.service.ts"
@@ -59,7 +58,7 @@ const settledFinding = Effect.fn("Orchestrator.settledFinding")(function* (
   const lost = { threadId: finding.threadId, said: helper.failure.said }
   const instead = yield* settledThread(root)
   if (RouteFinding.guards.Reach(instead)) return [RouteFinding.cases.HelperLost.make({ ...lost, root }), instead]
-  return S.is(ThreadGone)(helper.failure)
+  return ThreadGone.is(helper.failure)
     ? [RouteFinding.cases.ThreadLost.make(lost), instead]
     : [RouteFinding.cases.Reach.make({ threadId: finding.threadId }), instead]
 })

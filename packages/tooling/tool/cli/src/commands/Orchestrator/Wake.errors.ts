@@ -59,7 +59,9 @@ export class ThreadGone extends S.TaggedError<ThreadGone, { readonly brand: uniq
     })
   },
   { description: "A T3 thread is archived, or the T3 CLI says it is missing" }
-) {}
+) {
+  static readonly is = S.is(ThreadGone)
+}
 
 export declare namespace ThreadGone {
   /**
