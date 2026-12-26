@@ -11,7 +11,7 @@ import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import { dual, pipe } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
@@ -85,6 +85,7 @@ import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackP
 import { MoreKeptThanInForce } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { PastImportListQuery } from "@inventory/catalog-domain/Import/values/PastImportListQuery.value"
+import { StoredTakeBackPreview } from "@inventory/catalog-domain/Import/values/StoredTakeBackPreview.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import type { ItemPagesShape } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemChanged } from "@inventory/catalog-domain/Item/commands/EditItem.command"
@@ -305,12 +306,10 @@ describe("an import, over the twins", () => {
           0,
           2
         ])
-        const store = yield* ImportStore
-        const directHistory = yield* store.history(id, marcus.organizationId)
-        const pipedHistory = yield* pipe(id, store.history(marcus.organizationId))
-        expect(pipedHistory).toEqual(directHistory)
-        expect(directHistory.length).toBe(1)
-        const otherHistory = yield* pipe(id, store.history(elena.organizationId))
+        const results = yield* ImportResultStore
+        const history = yield* results.history({ importId: id, organizationId: marcus.organizationId })
+        expect(history.length).toBe(1)
+        const otherHistory = yield* results.history({ importId: id, organizationId: elena.organizationId })
         expect(otherHistory).toEqual([])
         const stored = yield* storedOfActor().pipe(as(priya))
         expect(A.map(stored, (item) => [item.sku, item.name, BigDecimal.format(item.unitCost), item.revision])).toEqual(
@@ -435,7 +434,7 @@ describe("an import, over the twins", () => {
         | Effect.Services<ReturnType<typeof editsOverTwin>>
       > {
         const imports = yield* importsEndpoints
-        const store = yield* ImportStore
+        const previews = yield* TakeBackPreviewStore
         const crate = {
           sku: "AAA-0001",
           name: "Oak Crate",
@@ -486,15 +485,23 @@ describe("an import, over the twins", () => {
         yield* items
           .save(ItemEdit.make(Struct.assign(replaced.value, { name: "Oak Crate XL, edited" })))
           .pipe(Effect.orDie)
-        const replacementOnly = yield* store.takeBackCounts(second.id, marcus.organizationId)
-        expect(replacementOnly).toEqual(TakeBackCounts.make({ kept: 0, keptReplaced: 1 }))
+        // What a take-back would keep of each kind, as the preview counts it: none for a stranger's import.
+        const keeping = (organizationId: OrganizationId) =>
+          Effect.map(previews.preview(second.id, organizationId), (stored) =>
+            O.map(StoredTakeBackPreview.shown(stored), (preview) => [
+              preview.changedCreatedCount,
+              preview.changedReplacedCount
+            ])
+          )
+        const replacementOnly = yield* keeping(marcus.organizationId)
+        expect(replacementOnly).toEqual(O.some([0, 1]))
         yield* items
           .save(ItemEdit.make(Struct.assign(created.value, { name: "Pine Crate, edited" })))
           .pipe(Effect.orDie)
-        const bothEdited = yield* pipe(second.id, store.takeBackCounts(marcus.organizationId))
-        expect(bothEdited).toEqual(TakeBackCounts.make({ kept: 1, keptReplaced: 1 }))
-        const otherOrganization = yield* store.takeBackCounts(second.id, elena.organizationId)
-        expect(otherOrganization).toEqual(TakeBackCounts.make({ kept: 0, keptReplaced: 0 }))
+        const bothEdited = yield* keeping(marcus.organizationId)
+        expect(bothEdited).toEqual(O.some([1, 1]))
+        const otherOrganization = yield* keeping(elena.organizationId)
+        expect(otherOrganization).toEqual(O.none())
       })
     )
   })

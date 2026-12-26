@@ -38,7 +38,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
   FallowGroup.make({
     id: "catalog-01",
     root: catalog,
-    files: ["src/internal/memorySteps.ts"]
+    files: ["src/internal/memoryLandings.ts", "src/internal/memorySteps.ts"]
   }),
   FallowGroup.make({
     id: "catalog-02",

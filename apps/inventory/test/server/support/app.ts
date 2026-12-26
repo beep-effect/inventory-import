@@ -543,17 +543,14 @@ export const testAppOn = <ME, MR>(models: Layer.Layer<Models, ME, MR>) =>
 export const testAppWithOn = <E, R, ME, MR>(options: Omit<HandlersOptions<E, R, ME, MR, never, never>, "auth">) =>
   handlersOn({ ...options, auth: TestAuth(authStart) })
 
-/** Keep the real store and let a test hold a read or a write across a model command. */
-export const aroundWrites = (wrap: {
-  readonly find?: (next: ImportStoreShape["find"]) => ImportStoreShape["find"]
-  readonly commit: (next: ImportStoreShape["commit"]) => ImportStoreShape["commit"]
-  readonly takeBack: (next: ImportStoreShape["takeBack"]) => ImportStoreShape["takeBack"]
-}) =>
+/** The real store, with its read of one draft put through `wrap`: a test holds that read across a model command. */
+export const aroundFind = (wrap: (next: ImportStoreShape["find"]) => ImportStoreShape["find"]) =>
   Layer.effect(
     ImportStore,
     Effect.gen(function* () {
       const inner = yield* ImportStore
-      const commit: ImportStoreShape["commit"] = wrap.commit(inner.commit)
+      const find: ImportStoreShape["find"] = wrap(inner.find)
+      const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
       const startedUpload: ImportStoreShape["startedUpload"] = inner.startedUpload
       const beginUpload: ImportStoreShape["beginUpload"] = inner.beginUpload
       const findUpload: ImportStoreShape["findUpload"] = inner.findUpload
@@ -561,7 +558,6 @@ export const aroundWrites = (wrap: {
       const uploadChunks: ImportStoreShape["uploadChunks"] = inner.uploadChunks
       const finishUpload: ImportStoreShape["finishUpload"] = inner.finishUpload
       const discardUpload: ImportStoreShape["discardUpload"] = inner.discardUpload
-      const find: ImportStoreShape["find"] = P.isUndefined(wrap.find) ? inner.find : wrap.find(inner.find)
       const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
       const listPast: ImportStoreShape["listPast"] = inner.listPast
       const removePastTheModel: ImportStoreShape["removePastTheModel"] = inner.removePastTheModel
@@ -572,15 +568,15 @@ export const aroundWrites = (wrap: {
       const table: ImportStoreShape["table"] = inner.table
       const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
       const fixed: ImportStoreShape["fixed"] = inner.fixed
-      const takeBack: ImportStoreShape["takeBack"] = wrap.takeBack(inner.takeBack)
-      const confirmFailed: ImportStoreShape["confirmFailed"] = inner.confirmFailed
-      const failed: ImportStoreShape["failed"] = inner.failed
       const history: ImportStoreShape["history"] = inner.history
       const takeBackState: ImportStoreShape["takeBackState"] = inner.takeBackState
       const takeBackCounts: ImportStoreShape["takeBackCounts"] = inner.takeBackCounts
       const outcomes: ImportStoreShape["outcomes"] = inner.outcomes
       const items: ImportStoreShape["items"] = inner.items
-      const recordDownload: ImportStoreShape["recordDownload"] = inner.recordDownload
+      const commit: ImportStoreShape["commit"] = inner.commit
+      const takeBack: ImportStoreShape["takeBack"] = inner.takeBack
+      const confirmFailed: ImportStoreShape["confirmFailed"] = inner.confirmFailed
+      const failed: ImportStoreShape["failed"] = inner.failed
       return ImportStore.of({
         recordDownload,
         startedUpload,
@@ -601,15 +597,15 @@ export const aroundWrites = (wrap: {
         table,
         storedAmong,
         fixed,
-        takeBack,
-        confirmFailed,
-        failed,
         history,
         takeBackState,
         takeBackCounts,
         outcomes,
         items,
-        commit
+        commit,
+        takeBack,
+        confirmFailed,
+        failed
       })
     })
   )

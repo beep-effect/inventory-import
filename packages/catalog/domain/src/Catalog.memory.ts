@@ -13,6 +13,7 @@
 
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
@@ -37,6 +38,7 @@ import {
   suggestionPlace,
   suggestionToStored
 } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
+import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Activity } from "@inventory/kernel/Activity"
 import { DownloadFact } from "@inventory/kernel/ActivityCatalog"
@@ -76,8 +78,10 @@ import type { StoreSuggestions } from "./Suggestion/values/StoreSuggestions.valu
 import { $I } from "./internal/identity.ts"
 import { memoryConfirms } from "./internal/memoryConfirms.ts"
 import { memoryDrafts } from "./internal/memoryDrafts.ts"
+import { confirmStep, takeBackStep } from "./internal/memoryLandings.ts"
 import { isOpen } from "./internal/memoryState.ts"
 import { memoryUploads } from "./internal/memoryUploads.ts"
+import type { ConfirmPlan } from "./values/ConfirmPlan.value.ts"
 import { FlagsText } from "./values/FlagsText.value.ts"
 
 /**
@@ -209,6 +213,51 @@ export const decisionLanded = Effect.fn("decisionLanded")(function* (input: {
       })
     })
   )
+})
+
+/**
+ * Writes a confirm the model took into the twins: the items of `plan`, each row's outcome and the draft marked imported.
+ *
+ * **Details**
+ *
+ * It lands what was already judged and refuses nothing: the model, or the test that stands in for it, took the press
+ * first. Each item gets the id the model's pages show it under. A press that landed already leaves the state as it is.
+ *
+ * @see {@link takeBackLanded} for the step that undoes it
+ * @category programs
+ */
+export const confirmLanded = Effect.fn("confirmLanded")(function* (input: {
+  readonly memory: CatalogMemoryRefShape
+  readonly actor: Pick<Member, "id" | "name" | "organizationId">
+  readonly importId: ImportId
+  readonly press: ConfirmId
+  readonly plan: ConfirmPlan
+}): Effect.fn.Return<void> {
+  const at = yield* DateTime.now
+  const { actor, importId, memory, plan, press } = input
+  yield* Ref.update(memory, (state) => confirmStep({ state, actor, at, importId, plan, press }))
+})
+
+/**
+ * Writes a take-back the model finished into the twins, over every confirm of the import still in force.
+ *
+ * **Details**
+ *
+ * An unchanged item it created goes, one it replaced gets its values back, and one changed since is kept and counted.
+ * An import with no confirm in force is left as it is.
+ *
+ * @see {@link confirmLanded} for the confirm it undoes
+ * @category programs
+ */
+export const takeBackLanded = Effect.fn("takeBackLanded")(function* (input: {
+  readonly memory: CatalogMemoryRefShape
+  readonly actor: Pick<Member, "id" | "name" | "organizationId">
+  readonly importId: ImportId
+  readonly press: string
+}): Effect.fn.Return<void> {
+  const at = yield* DateTime.now
+  const { actor, importId, memory, press } = input
+  yield* Ref.update(memory, (state) => takeBackStep({ state, actor, at, importId, press }))
 })
 
 // Whether the draft stands at each number the receipt names, as `recordDownload` asks it on D1: a receipt stored before

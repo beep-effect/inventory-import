@@ -1,9 +1,9 @@
 /**
  * The catalog's model as the endpoints meet it when it holds every import and has written everything it took, for a test
- * that runs them over the import store's twin alone. What it is asked it reads from the twin, and a reopen moves the
- * twin's draft as the model's `DraftRows` does. A confirm, a take-back and a removal are written into the twin at once,
- * in one step, where the model takes the press first and writes its items after. A test of what the model refuses, of
- * its waits or of its rows hosts the model itself.
+ * that runs them over the catalog's twins alone. What it is asked it reads from their state, and a reopen moves the
+ * twin's draft as the model's `DraftRows` does. A confirm and a take-back are landed in the twins at once by the same
+ * two steps the in-memory app lands them with (`confirmLanded`, `takeBackLanded`), where the model takes the press first
+ * and writes its items after. A test of what the model refuses, of its waits or of its rows hosts the model itself.
  *
  * @packageDocumentation
  */
@@ -13,26 +13,37 @@ import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
-import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { Change, changeDecidedBy } from "@inventory/catalog-contract/Import/values/Change.value"
+import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
+import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { outcomeOf } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
-import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
-import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import type { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+import {
+  CatalogMemoryRef,
+  catalogMemory,
+  confirmLanded,
+  takeBackLanded
+} from "@inventory/catalog-domain/Catalog.memory"
 import type { CatalogModelPorts } from "@inventory/catalog-domain/Catalog.ports"
-import { confirmPlan, plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
+import type { MemConfirm, MemOutcome } from "@inventory/catalog-domain/CatalogRows.memory"
+import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
 import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/ConfirmReplacement.value"
-import { reopenedLine } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
+import { removedLine, reopenedLine } from "@inventory/catalog-domain/Draft/ImportActivity.rules"
 import { skipKeyOf } from "@inventory/catalog-domain/Draft/ImportBatches.rules"
 import { outcomesPageOf } from "@inventory/catalog-domain/Draft/ImportResult.rules"
 import type { ImportResultStoreShape } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
@@ -51,28 +62,29 @@ import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { StageUploadShape } from "@inventory/catalog-domain/Import/StageUpload.port"
 import { StageUpload } from "@inventory/catalog-domain/Import/StageUpload.port"
+import { takeBackCounts } from "@inventory/catalog-domain/Import/TakeBackHistory.rules"
 import { TakeBackPreviewStoreMemory } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.memory"
 import { HasItemsInForce } from "@inventory/catalog-domain/Import/commands/RemoveImport.command"
 import { NotImported } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { ConfirmTaken } from "@inventory/catalog-domain/Import/values/ConfirmTaken.value"
-import { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
-import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
 import type { Draft } from "@inventory/catalog-domain/Import/values/Draft.value"
 import { DraftStatus } from "@inventory/catalog-domain/Import/values/DraftStatus.value"
-import { noItemsRead } from "@inventory/catalog-domain/Import/values/ItemsAsRead.value"
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
-import { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
 import { ItemsOfRow } from "@inventory/catalog-domain/Review/ItemsOfRow.reference"
 import { carryDecisions, needsAtStart, review, ruleFixes } from "@inventory/catalog-domain/Review/Review.rules"
 import { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { UploadCommandsShape } from "@inventory/catalog-domain/Upload/UploadCommands.port"
 import { UploadCommands } from "@inventory/catalog-domain/Upload/UploadCommands.port"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
+import { splitPartOf } from "@inventory/catalog-domain/values/SplitPart.value"
 import { Activity } from "@inventory/kernel/Activity"
 import { CurrentActor } from "@inventory/kernel/Actor"
-import { ActivityId, OrganizationId } from "@inventory/kernel/Ids"
+import { ActivityId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
+
+/** An import as the person who presses holds it. */
+type Pressed = { readonly actor: Member; readonly draft: Draft }
 
 const commandsOverTwin = Effect.gen(function* () {
   const imports = yield* ImportStore
@@ -92,34 +104,35 @@ const commandsOverTwin = Effect.gen(function* () {
       )
     )
   const press: ImportCommandsShape["press"] = () => Effect.succeedNone
-  // Every command the model takes is one change of the import.
-  const changedOnce = (importId: ImportId) =>
+  // Every command the model takes is one change of the import, whatever else of its draft it moves.
+  const onDraft = ({ importId, moved }: { readonly importId: ImportId; readonly moved: (draft: Draft) => Draft }) =>
     Ref.update(memory, (state) =>
       Struct.assign(state, {
         drafts: A.map(state.drafts, (entry) =>
           entry.draft.id === importId
-            ? Struct.assign(entry, { draft: Struct.assign(entry.draft, { change: entry.draft.change + 1 }) })
+            ? Struct.assign(entry, { draft: Struct.assign(moved(entry.draft), { change: entry.draft.change + 1 }) })
             : entry
         )
       })
     )
+  const changedOnce = (importId: ImportId) => onDraft({ importId, moved: identity })
   const taken = ConfirmTaken.make({ line: LineKept.Enum.WithTheWrite, replacements: [] })
-  // A press's line in Activity, in the words the model's own lines use.
+  // A line of the import in Activity, in the words the model's own lines use.
   const lineOf = Effect.fnUntraced(function* (input: {
     readonly actor: Member
-    readonly action: string
+    readonly said: Pick<Activity, "action" | "detail">
   }): Effect.fn.Return<Activity> {
+    const { actor, said } = input
     const id = yield* random.uuidV4()
-    const at = yield* DateTime.now
+    const createdAt = yield* DateTime.now
     return Activity.make({
+      ...said,
       id: ActivityId.make(id),
-      organizationId: input.actor.organizationId,
-      actorId: input.actor.id,
-      actorName: input.actor.name,
-      action: input.action,
-      detail: "",
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      actorName: actor.name,
       agent: O.none(),
-      createdAt: at
+      createdAt
     })
   })
   // Reviews the import as it is stored and writes its confirm. The answer names the stored items it replaces, as they
@@ -156,28 +169,11 @@ const commandsOverTwin = Effect.gen(function* () {
         suggestions: proposed
       })
       const plan = confirmPlan({ draft: importId, review: current, authors: saved.authors })
-      const itemIds = yield* Effect.forEach(
-        A.filter(plannedItems(plan), PlannedRow.guards.Ready),
-        () => Effect.map(random.uuidV4(), (id) => ItemId.make(id)),
-        { concurrency: 1 }
-      )
-      const audit = yield* lineOf({ actor, action: "ImportedItems" })
-      const written = yield* imports.commit(
-        ConfirmWrite.make({
-          draft: importId,
-          fileName: draft.fileName,
-          confirm: ConfirmId.make(commandId),
-          stamp: O.none(),
-          plan,
-          itemIds,
-          audit,
-          expected: draft.revision,
-          read: noItemsRead,
-          line: LineKept.Enum.WithTheWrite,
-          finishedLate: O.none()
-        })
-      )
-      if (!Confirmed.guards.Confirmed(written)) return yield* NotOpen.make({})
+      // Asked again right before the landing: another press may have confirmed the import while this one read it.
+      const { drafts } = yield* Ref.get(memory)
+      const open = A.some(drafts, (one) => one.draft.id === importId && DraftStatus.is.Open(one.draft.status))
+      if (!open) return yield* NotOpen.make({})
+      yield* confirmLanded({ memory, actor, importId, press: ConfirmId.make(commandId), plan })
       yield* changedOnce(importId)
       return ConfirmTaken.make({
         line: LineKept.Enum.WithTheWrite,
@@ -197,7 +193,7 @@ const commandsOverTwin = Effect.gen(function* () {
   // The import as the person who presses holds it: none for a stranger's, or where nobody presses.
   const pressedOn = Effect.fnUntraced(function* (
     importId: ImportId
-  ): Effect.fn.Return<O.Option<{ readonly actor: Member; readonly draft: Draft }>, StorageUnavailable> {
+  ): Effect.fn.Return<O.Option<Pressed>, StorageUnavailable> {
     const pressing = yield* Effect.serviceOption(CurrentActor)
     return yield* O.match(pressing, {
       onNone: () => Effect.succeedNone,
@@ -207,6 +203,17 @@ const commandsOverTwin = Effect.gen(function* () {
           O.map((draft) => ({ actor, draft }))
         )
     })
+  })
+  const reopened = Effect.fnUntraced(function* ({ actor, draft }: Pressed): Effect.fn.Return<void> {
+    const said = yield* lineOf({
+      actor,
+      said: reopenedLine({ fileName: draft.fileName, takenBack: DraftStatus.is.TakenBack(draft.status) })
+    })
+    yield* onDraft({
+      importId: draft.id,
+      moved: (held) => Struct.assign(held, { status: "Open", revision: held.revision + 1 } as const)
+    })
+    yield* Ref.update(memory, (state) => Struct.assign(state, { activity: A.append(state.activity, said) }))
   })
   // Takes back every confirm of the import still in force, in one step.
   const takeBack: ImportCommandsShape["takeBack"] = Effect.fnUntraced(function* ({
@@ -219,68 +226,54 @@ const commandsOverTwin = Effect.gen(function* () {
     if (A.some(confirms, (one) => O.exists(one.takeBack, (back) => back.id === commandId))) return
     const inForce = A.filter(confirms, (one) => one.importId === importId && O.isNone(one.takeBack))
     const holding = O.filter(pressed, () => A.isReadonlyArrayNonEmpty(inForce))
-    const { actor, draft } = yield* Effect.fromOption(holding).pipe(Effect.mapError(() => NotImported.make({})))
-    const audit = yield* lineOf({ actor, action: "TookBackAnImport" })
-    yield* imports.takeBack(
-      TakeBackWrite.make({
-        draft: importId,
-        fileName: draft.fileName,
-        takeBack: commandId,
-        confirms: A.map(inForce, (one) => one.id),
-        audit,
-        line: LineKept.Enum.WithTheWrite
-      })
-    )
+    const { actor } = yield* Effect.fromOption(holding).pipe(Effect.mapError(() => NotImported.make({})))
+    yield* takeBackLanded({ memory, actor, importId, press: commandId })
     yield* changedOnce(importId)
   })
   const heldConfirm: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
-  const reopen: ImportCommandsShape["reopen"] = Effect.fnUntraced(function* ({ importId }): Effect.fn.Return<void> {
-    const id = yield* random.uuidV4()
-    const at = yield* DateTime.now
-    const actor = yield* Effect.serviceOption(CurrentActor)
-    yield* Ref.update(memory, (state) => {
-      const closed = A.findFirst(
-        state.drafts,
-        ({ draft }) => draft.id === importId && !DraftStatus.is.Open(draft.status)
-      )
-      return O.match(O.all({ actor, closed }), {
-        onNone: () => state,
-        onSome: ({ actor, closed: { draft } }) =>
-          Struct.assign(state, {
-            drafts: A.map(state.drafts, (entry) =>
-              entry.draft.id === importId
-                ? Struct.assign(entry, {
-                    draft: Struct.assign(entry.draft, {
-                      status: "Open",
-                      change: draft.change + 1,
-                      revision: draft.revision + 1
-                    } as const)
-                  })
-                : entry
-            ),
-            activity: A.append(
-              state.activity,
-              Activity.make({
-                id: ActivityId.make(id),
-                organizationId: actor.organizationId,
-                actorId: actor.id,
-                actorName: actor.name,
-                agent: O.none(),
-                createdAt: at,
-                ...reopenedLine({ fileName: draft.fileName, takenBack: DraftStatus.is.TakenBack(draft.status) })
-              })
-            )
-          })
-      })
-    })
+  const reopen: ImportCommandsShape["reopen"] = Effect.fnUntraced(function* ({
+    importId
+  }): Effect.fn.Return<void, StorageUnavailable> {
+    const holding = yield* pressedOn(importId)
+    yield* holding.pipe(
+      O.filter(({ draft }) => !DraftStatus.is.Open(draft.status)),
+      O.match({ onNone: () => Effect.void, onSome: reopened })
+    )
   })
+  // An import goes while it is open and has no item in force, and no replace in force either.
   const remove: ImportCommandsShape["remove"] = Effect.fnUntraced(function* ({
     importId
   }): Effect.fn.Return<void, NotOpen | HasItemsInForce | StorageUnavailable> {
     const pressed = yield* pressedOn(importId)
     const { actor, draft } = yield* Effect.fromOption(pressed).pipe(Effect.mapError(() => NotOpen.make({})))
-    const removed = yield* imports.removePastTheModel(draft, actor)
-    if (!removed) return yield* HasItemsInForce.make({})
+    const { confirms, items, replaced } = yield* Ref.get(memory)
+    const ofImport = (row: { readonly importId: ImportId }): boolean => row.importId === importId
+    const inForce = A.map(
+      A.filter(confirms, (one) => O.isNone(one.takeBack)),
+      (one) => one.id
+    )
+    const holds =
+      A.some(items, ofImport) || A.some(replaced, (copy) => ofImport(copy) && A.contains(inForce, copy.confirm))
+    if (holds || !DraftStatus.is.Open(draft.status)) return yield* HasItemsInForce.make({})
+    const said = yield* lineOf({
+      actor,
+      said: removedLine({
+        fileName: draft.fileName,
+        rowCount: draft.rowCount,
+        imported: O.isSome(draft.confirmed)
+      })
+    })
+    yield* Ref.update(memory, (state) =>
+      Struct.assign(state, {
+        drafts: A.filter(state.drafts, (entry) => entry.draft.id !== importId),
+        suggestions: A.filter(state.suggestions, (entry) => !ofImport(entry)),
+        changes: A.filter(state.changes, (entry) => !ofImport(entry)),
+        outcomes: A.filter(state.outcomes, (entry) => !ofImport(entry)),
+        replaced: A.filter(state.replaced, (entry) => !ofImport(entry)),
+        confirms: A.filter(state.confirms, (entry) => !ofImport(entry)),
+        activity: A.append(state.activity, said)
+      })
+    )
   })
   return ImportCommands.of({
     known,
@@ -308,84 +301,120 @@ const uploadsOverTwin = Effect.sync(() => {
   return UploadCommands.of({ begun, discarded })
 })
 
-const resultsOverTwin = Effect.gen(function* () {
-  const imports = yield* ImportStore
-  const memory = yield* CatalogMemoryRef
-  // The import's newest confirm, whether it was taken back since or not.
-  const newest = Effect.fnUntraced(function* (asked: {
-    readonly importId: string
-    readonly organizationId: string
-  }): Effect.fn.Return<O.Option<ImportEvent.Confirmed>, StorageUnavailable> {
-    const events = yield* imports.history(asked.importId, OrganizationId.make(asked.organizationId))
-    return A.last(A.filter(events, ImportEvent.guards.Confirmed))
-  })
-  const latest: ImportResultStoreShape["latest"] = Effect.fnUntraced(function* (asked): Effect.fn.Return<
-    StoredResult,
-    StorageUnavailable
-  > {
-    const organizationId = OrganizationId.make(asked.organizationId)
-    const outcomes = yield* imports.outcomes(asked.importId, organizationId)
-    const fixed = yield* imports.fixed(asked.importId, organizationId)
-    const last = yield* newest(asked)
-    return O.match(last, {
-      onNone: (): StoredResult => NotConfirmedResult.make({}),
-      onSome: (event): StoredResult =>
-        WrittenResult.make({
-          confirm: event.batchId,
-          importedBy: event.by,
-          importedAt: event.at,
-          outcomes,
-          fixed: FixedCounts.make(fixed)
-        })
+type Asked = { readonly importId: string; readonly organizationId: string }
+type AskedOf = { readonly state: CatalogState; readonly asked: Asked }
+
+const isOf = (asked: Asked) => (row: Asked) =>
+  row.organizationId === asked.organizationId && row.importId === asked.importId
+
+const samePlace =
+  (one: { readonly rowNumber: number; readonly part: number }) =>
+  (other: { readonly rowNumber: number; readonly part: number }) =>
+    one.rowNumber === other.rowNumber && one.part === other.part
+
+const confirmsOf = ({ state, asked }: AskedOf): ReadonlyArray<MemConfirm> =>
+  A.sortWith(A.filter(state.confirms, isOf(asked)), (one) => one.at, DateTime.Order)
+
+// What each row of the import became, in the file's order.
+const outcomesOf = ({ state, asked }: AskedOf): ReadonlyArray<RowOutcome> =>
+  A.map(
+    A.sort(
+      A.filter(state.outcomes, isOf(asked)),
+      Order.combine(
+        Order.mapInput(Order.Number, (row: MemOutcome) => row.rowNumber),
+        Order.mapInput(Order.Number, (row: MemOutcome) => row.part)
+      )
+    ),
+    (row) =>
+      outcomeOf({
+        ...Struct.pick(row, ["rowNumber", "sku", "name", "outcome", "reason", "decidedBy"]),
+        part: splitPartOf(row.part)
+      })
+  )
+
+// What a rule fixed in the rows `confirm` wrote. A confirm taken back and made again wrote its own changes, and the two
+// are never added up.
+const fixedBy = ({ state, asked, confirm }: AskedOf & { readonly confirm: MemConfirm }): FixedCounts => {
+  const wrote = A.filter(
+    state.outcomes,
+    (row) => isOf(asked)(row) && (OutcomeKind.is.Created(row.outcome) || OutcomeKind.is.Updated(row.outcome))
+  )
+  const cells = A.filter(
+    state.changes,
+    (entry) =>
+      isOf(asked)(entry) &&
+      entry.confirm === confirm.id &&
+      changeDecidedBy(entry.change) === "Rule" &&
+      Change.guards.AppliedByRule(entry.change) &&
+      A.some(wrote, samePlace(entry))
+  )
+  const rows = A.dedupeWith(cells, (one, other) => samePlace(one)(other))
+  return FixedCounts.make({ rows: rows.length, cells: cells.length })
+}
+
+// Each confirm of the import, and each take-back once with the sums over every confirm it reversed, oldest first.
+const historyOf = ({ state, asked }: AskedOf): ReadonlyArray<StoredEvent> => {
+  const confirms = confirmsOf({ state, asked })
+  const takenBackBy = (id: string) => A.filter(confirms, (one) => O.exists(one.takeBack, (taken) => taken.id === id))
+  const events = A.flatMap(confirms, (one): ReadonlyArray<StoredEvent> => {
+    const confirmed = StoredEvent.cases.Confirmed.make({
+      confirm: one.id,
+      by: one.byName,
+      at: one.at,
+      counts: O.some(BatchCounts.make(Struct.pick(one, ["created", "updated", "already", "notImported"]))),
+      writtenAt: O.none()
     })
-  })
-  const outcomes: ImportResultStoreShape["outcomes"] = ({ importId, organizationId, after, take }) =>
-    Effect.map(imports.outcomes(importId, OrganizationId.make(organizationId)), (rows) =>
-      outcomesPageOf({ rows, after, take })
-    )
-  // Every event the twin tells is written whole. One it says finished late is stamped two minutes after its press.
-  const wroteAt = (event: ImportEvent): O.Option<DateTime.Utc> =>
-    event.finishedLate ? event.at.pipe(DateTime.add({ minutes: 2 }), O.some) : O.none()
-  const history: ImportResultStoreShape["history"] = Effect.fnUntraced(function* (asked): Effect.fn.Return<
-    ReadonlyArray<StoredEvent>,
-    StorageUnavailable
-  > {
-    const events = yield* imports.history(asked.importId, OrganizationId.make(asked.organizationId))
-    const { confirms } = yield* Ref.get(memory)
-    const takeBackOf = (confirm: string): O.Option<string> =>
-      A.findFirst(confirms, (one) => one.id === confirm).pipe(
-        O.flatMap((one) => one.takeBack),
-        O.map((one) => one.id)
-      )
-    return A.getSomes(
-      A.map(
-        events,
-        ImportEvent.match({
-          Confirmed: (event): O.Option<StoredEvent> =>
-            O.some(
-              StoredEvent.cases.Confirmed.make({
-                confirm: event.batchId,
-                by: event.by,
-                at: event.at,
-                counts: O.some(BatchCounts.make(Struct.pick(event, ["created", "updated", "already", "notImported"]))),
-                writtenAt: wroteAt(event)
-              })
-            ),
-          TakenBack: (event): O.Option<StoredEvent> =>
-            O.map(takeBackOf(event.batchId), (takeBack) =>
-              StoredEvent.cases.TakenBack.make({
-                takeBack,
-                confirm: event.batchId,
-                by: event.by,
-                at: event.at,
-                counts: O.some(TakeBackCounts.make(Struct.pick(event, ["removed", "restored", "kept"]))),
-                finishedAt: wroteAt(event)
-              })
-            )
+    const takenBack = one.takeBack.pipe(
+      O.filter((taken) => O.exists(A.head(takenBackBy(taken.id)), (first) => first.id === one.id)),
+      O.map((taken) =>
+        StoredEvent.cases.TakenBack.make({
+          takeBack: taken.id,
+          confirm: one.id,
+          by: taken.byName,
+          at: taken.at,
+          counts: O.some(
+            TakeBackCounts.make(takeBackCounts(A.getSomes(A.map(takenBackBy(taken.id), (back) => back.takeBack))))
+          ),
+          finishedAt: O.none()
         })
       )
     )
+    return [confirmed, ...O.toArray(takenBack)]
   })
+  return A.sortWith(events, (event) => event.at, DateTime.Order)
+}
+
+const resultsOverTwin = Effect.gen(function* () {
+  const memory = yield* CatalogMemoryRef
+  const latest: ImportResultStoreShape["latest"] = (asked) =>
+    memory.pipe(
+      Ref.get,
+      Effect.map((state) =>
+        O.match(A.last(confirmsOf({ state, asked })), {
+          onNone: (): StoredResult => NotConfirmedResult.make({}),
+          onSome: (last): StoredResult =>
+            WrittenResult.make({
+              confirm: last.id,
+              importedBy: last.byName,
+              importedAt: last.at,
+              outcomes: outcomesOf({ state, asked }),
+              fixed: fixedBy({ state, asked, confirm: last })
+            })
+        })
+      )
+    )
+  const outcomes: ImportResultStoreShape["outcomes"] = ({ importId, organizationId, after, take }) =>
+    memory.pipe(
+      Ref.get,
+      Effect.map((state) =>
+        outcomesPageOf({ rows: outcomesOf({ state, asked: { importId, organizationId } }), after, take })
+      )
+    )
+  const history: ImportResultStoreShape["history"] = (asked) =>
+    memory.pipe(
+      Ref.get,
+      Effect.map((state) => historyOf({ state, asked }))
+    )
   return ImportResultStore.of({ latest, outcomes, history })
 })
 

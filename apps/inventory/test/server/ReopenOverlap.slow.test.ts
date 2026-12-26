@@ -1,6 +1,6 @@
 /**
  * Two tabs and a reopen interrupted after DraftRows committed. Hold a GET after its first draft read.
- * The second tab records the reopen through the member API and never runs the old follow-up D1 write.
+ * The second tab records the reopen through the member API and stops before it reads the import back.
  *
  * @packageDocumentation
  */
@@ -11,7 +11,7 @@ import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as Latch from "effect/Latch"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -40,7 +40,7 @@ import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
-import { aroundWrites, as, heldStores, testAppAround, testAppOn } from "./support/app.ts"
+import { aroundFind, as, heldStores, testAppAround, testAppOn } from "./support/app.ts"
 import { delivering } from "./support/delivering.ts"
 import { stage } from "./support/files.ts"
 import { marcus } from "./support/members.ts"
@@ -95,25 +95,22 @@ const expectOneReopen = Effect.fn("test.expectOneReopen")(function* ({
 const armed = Deferred.makeUnsafe<void>()
 const captured = Deferred.makeUnsafe<void>()
 const resume = Deferred.makeUnsafe<void>()
-const holdFirstRead = aroundWrites({
-  commit: identity,
-  takeBack: identity,
-  find: (next) =>
-    dual(
-      2,
-      Effect.fn("Imports.find")(function* (
-        id: string,
-        org: OrganizationId
-      ): Effect.fn.Return<O.Option<Draft>, StorageUnavailable> {
-        const found = yield* next(id, org)
-        if (yield* Deferred.isDone(armed)) {
-          const first = yield* Deferred.succeed(captured, undefined)
-          if (first) yield* Deferred.await(resume)
-        }
-        return found
-      })
-    )
-})
+const holdFirstRead = aroundFind((next) =>
+  dual(
+    2,
+    Effect.fn("Imports.find")(function* (
+      id: string,
+      org: OrganizationId
+    ): Effect.fn.Return<O.Option<Draft>, StorageUnavailable> {
+      const found = yield* next(id, org)
+      if (yield* Deferred.isDone(armed)) {
+        const first = yield* Deferred.succeed(captured, undefined)
+        if (first) yield* Deferred.await(resume)
+      }
+      return found
+    })
+  )
+)
 
 layer(testAppAround(holdFirstRead), { timeout: "60 seconds" })("a reopen in another tab", (it) => {
   it.effect(
