@@ -4,17 +4,20 @@
  * **Details**
  *
  * The harness and T3 Code begin some sessions with lines of another one. The one thing not to break: a copy is left out
- * only where the line that it repeats is held elsewhere or was erased, so no words are lost and none count twice.
+ * only where the line that it repeats counts elsewhere or was erased, so no words are lost and none count twice.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
 import { CopiedLine } from "@beep/agent-record-model/Message"
@@ -33,23 +36,44 @@ export interface Source {
   readonly line: O.Option<string>
 }
 
+/** Whether a file is a sub-agent's transcript beside its session's, where older versions of the harness kept it. */
+const isBesideParent = Str.match(/^agent-[^/]+\.jsonl$/)
+
 /**
  * The line that a line of a file was copied from, or nothing where it was written there.
  *
  * **Details**
  *
- * Without a word on its source, a line that names another session than its file does was copied with its own name.
+ * Without a word on its source, a line that names another session than its file does was copied with its own name. A
+ * sub-agent's transcript beside its session's names that session in every line and copies nothing. Its lines still go
+ * with an erased session, so there that session is given as the source.
  *
  * @category getters
  */
-export const sourceOf = ({ name, file }: { readonly name: LineName; readonly file: string }): O.Option<Source> =>
-  O.flatMap(sessionOf({ harness: "ClaudeCode", file }), (own) =>
+export const sourceOf = ({
+  name,
+  file,
+  isErased
+}: {
+  readonly name: LineName
+  readonly file: string
+  /** Whether the session was erased, whoever sent it. */
+  readonly isErased: (session: string) => boolean
+}): O.Option<Source> => {
+  const isWrittenHere = (session: string): boolean => O.isSome(isBesideParent(file)) && !isErased(session)
+  return O.flatMap(sessionOf({ harness: "ClaudeCode", file }), (own) =>
     name.forkedFrom.pipe(
       O.map(({ sessionId, messageUuid }) => ({ session: sessionId, line: O.orElse(messageUuid, () => name.uuid) })),
-      O.orElse(() => O.map(name.sessionId, (session) => ({ session, line: name.uuid }))),
+      O.orElse(() =>
+        name.sessionId.pipe(
+          O.filter((session) => !isWrittenHere(session)),
+          O.map((session) => ({ session, line: name.uuid }))
+        )
+      ),
       O.filter(({ session }) => session !== own)
     )
   )
+}
 
 /**
  * The file that holds a line's source: the same place under the other session.
@@ -63,23 +87,55 @@ export const fileOfSource = ({ file, session }: { readonly file: string; readonl
   })
 
 /**
- * The names of the lines that a session's file holds, each with the session it was copied from in its turn
+ * What a session's file holds that a copy of its lines is compared with
  *
  * @category models
  */
-export type HeldLines = HashMap.HashMap<string, O.Option<string>>
+export interface HeldFile {
+  /** The names of its lines, each with the line it was copied from in its turn. */
+  readonly lines: HashMap.HashMap<string, O.Option<CopiedLine>>
+  /** The tool uses whose result stands there. */
+  readonly results: HashSet.HashSet<string>
+  /** The answers written there whose cost stands there. */
+  readonly costs: HashSet.HashSet<string>
+}
 
 /**
- * What the lines of one file come to once the copies among them were looked up
+ * What a copied line comes to in the file it stands in
+ *
+ * @category models
+ */
+export type CopyFate = Data.TaggedEnum<{
+  readonly Kept: { readonly copied: O.Option<CopiedLine> }
+  readonly Repeated: {}
+  readonly OfErased: {}
+}>
+
+/**
+ * What a copied line comes to in the file it stands in.
+ *
+ * **Details**
+ *
+ * `Kept` counts here, for want of its source, and says what it repeats where the copy names it. `Repeated` counts in
+ * another transcript. `OfErased` was copied from an erased session and counts nowhere.
+ *
+ * @see {@link sortCopies} for what decides it
+ * @category models
+ */
+export const CopyFate = Data.taggedEnum<CopyFate>()
+
+/**
+ * What the copied lines of one file come to
  *
  * @category models
  */
 export interface Copies {
-  /** The places of the lines that do not count here. */
-  readonly leftOut: HashSet.HashSet<number>
-  /** The places of the copies that count here, with what each repeats. */
-  readonly kept: HashMap.HashMap<number, CopiedLine>
-  readonly counts: CopyCounts
+  /** The fate of each copied line, by its place. A line without one was written here. */
+  readonly fates: HashMap.HashMap<number, CopyFate>
+  /** The places of the copied answers whose cost counts here, since no other transcript has it. */
+  readonly paid: HashSet.HashSet<number>
+  /** The tool uses whose result one of the sources holds. */
+  readonly answered: HashSet.HashSet<string>
 }
 
 /**
@@ -98,10 +154,20 @@ export interface CopyCounts {
  *
  * @category constants
  */
-export const noCopies: Copies = {
-  leftOut: HashSet.empty(),
-  kept: HashMap.empty(),
-  counts: { repeated: 0, ofErased: 0, unresolved: 0 }
+export const noCopies: Copies = { fates: HashMap.empty(), paid: HashSet.empty(), answered: HashSet.empty() }
+
+/**
+ * How many copied lines a file has of each fate.
+ *
+ * @category converting
+ */
+export const countCopies = ({ fates }: Pick<Copies, "fates">): CopyCounts => {
+  const count = (is: (fate: CopyFate) => boolean): number => fates.pipe(HashMap.filter(is), HashMap.size)
+  return {
+    repeated: count(CopyFate.$is("Repeated")),
+    ofErased: count(CopyFate.$is("OfErased")),
+    unresolved: count(CopyFate.$is("Kept"))
+  }
 }
 
 /**
@@ -114,7 +180,7 @@ export const copiesNotice = ({ repeated, ofErased, unresolved }: CopyCounts): st
     A.getSomes([
       O.map(
         O.liftPredicate(Num.isGreaterThan(0))(repeated),
-        (count) => ` Copied lines left out, since the session they come from holds them: ${count}.`
+        (count) => ` Copied lines left out, since another transcript holds them: ${count}.`
       ),
       O.map(
         O.liftPredicate(Num.isGreaterThan(0))(ofErased),
@@ -139,20 +205,67 @@ export const addCounts = ({ left, right }: { readonly left: CopyCounts; readonly
   unresolved: Num.sum(left.unresolved, right.unresolved)
 })
 
-/** Whether the source holds the line itself. Two files that each call the other the source would lose it otherwise. */
-const isHeld = ({
-  held,
-  line,
-  own
+/** Where the copies of a line lead back to: a file it was written in, an erased session, or a name that is not here. */
+type Origin = Data.TaggedEnum<{
+  readonly Written: {}
+  readonly Erased: {}
+  readonly Lost: { readonly key: string }
+}>
+const Origin = Data.taggedEnum<Origin>()
+
+type HeldBySession = HashMap.HashMap<string, HeldFile>
+
+/**
+ * Follow a copy from source to source. Transcripts that name each other in a ring have no first one, so the ring goes
+ * by the smallest name in it, which is the same from wherever one enters.
+ */
+const originOf = (input: {
+  readonly copied: CopiedLine
+  readonly heldBy: HeldBySession
+  readonly isErased: (session: string) => boolean
+}): Origin => {
+  const follow = ({ at, passed }: { readonly at: CopiedLine; readonly passed: ReadonlyArray<string> }): Origin => {
+    const key = `${at.session}/${at.line}`
+    const ring = A.dropWhile(passed, (one) => one !== key)
+    if (A.isReadonlyArrayNonEmpty(ring)) return Origin.Lost({ key: A.min(ring, Order.String) })
+    return HashMap.get(input.heldBy, at.session).pipe(
+      O.flatMap(({ lines }) => HashMap.get(lines, at.line)),
+      O.match({
+        onNone: () => (input.isErased(at.session) ? Origin.Erased() : Origin.Lost({ key })),
+        onSome: O.match({
+          onNone: () => Origin.Written(),
+          onSome: (next) => follow({ at: next, passed: A.append(passed, key) })
+        })
+      })
+    )
+  }
+  return follow({ at: input.copied, passed: [] })
+}
+
+/** Add a name, and tell whether it was new. */
+const isFirst = ({
+  seen,
+  key
 }: {
-  readonly held: O.Option<HeldLines>
-  readonly line: string
-  readonly own: O.Option<string>
-}): boolean =>
-  held.pipe(
-    O.flatMap(HashMap.get(line)),
-    O.exists((from) => !O.exists(from, (session) => O.contains(own, session)))
-  )
+  readonly seen: MutableHashSet.MutableHashSet<string>
+  readonly key: string
+}): boolean => {
+  if (MutableHashSet.has(seen, key)) return false
+  MutableHashSet.add(seen, key)
+  return true
+}
+
+/**
+ * A copied line as it was found in a file
+ *
+ * @category models
+ */
+export interface FoundCopy {
+  readonly place: number
+  readonly source: Source
+  /** The answer that the line is part of, where it says what the answer cost. */
+  readonly cost: O.Option<string>
+}
 
 /**
  * Sort out the copied lines of one file.
@@ -162,43 +275,65 @@ const isHeld = ({
  * A copy whose source is held is left out before anything asks whether that session was erased, since another machine
  * can still hold it.
  *
- * `seen` holds each copy that was kept for want of its source, over all files, and gains those of this one. So several
- * copies of a line that is nowhere else count once. A copy that does not name its line cannot be told from others, and
- * is kept.
+ * `seen` holds each line that was kept for want of its source, and each answer whose cost was, over all files. It gains
+ * those of this one. So several copies of what is nowhere else count once. A copy that does not name its line cannot be
+ * told from others, and is kept.
+ *
+ * T3 Code sets the tokens of a copied answer to zero, and an answer can take several lines that each repeat its cost.
+ * So the cost is looked for apart from the line: a copy that is left out can be the only one that still has it.
  *
  * @category converting
  */
 export const sortCopies = ({
   file,
-  sources,
+  found,
   heldBy,
   isErased,
   seen
 }: {
   readonly file: string
-  /** The copied lines, by their places. */
-  readonly sources: ReadonlyArray<readonly [place: number, source: Source]>
-  readonly heldBy: HashMap.HashMap<string, HeldLines>
+  readonly found: ReadonlyArray<FoundCopy>
+  /** The sources' files by their sessions, and those that they were copied from in their turn. */
+  readonly heldBy: HeldBySession
   /** Whether the session was erased, whoever sent it. */
   readonly isErased: (session: string) => boolean
   readonly seen: MutableHashSet.MutableHashSet<string>
 }): Copies => {
-  const own = sessionOf({ harness: "ClaudeCode", file })
-  const without = ({ copies, place, count }: { copies: Copies; place: number; count: "repeated" | "ofErased" }) => ({
-    ...copies,
-    leftOut: HashSet.add(copies.leftOut, place),
-    counts: { ...copies.counts, [count]: copies.counts[count] + 1 }
+  const fateOf = ({ session, line }: Source): CopyFate => {
+    if (O.isNone(line)) return isErased(session) ? CopyFate.OfErased() : CopyFate.Kept({ copied: O.none() })
+    const copied = CopiedLine.make({ session, line: line.value })
+    return Origin.$match(originOf({ copied, heldBy, isErased }), {
+      Written: () => CopyFate.Repeated(),
+      Erased: () => CopyFate.OfErased(),
+      Lost: ({ key }) =>
+        isFirst({ seen, key: `line ${key}` }) ? CopyFate.Kept({ copied: O.some(copied) }) : CopyFate.Repeated()
+    })
+  }
+  const fates = HashMap.fromIterable(A.map(found, ({ place, source }) => [place, fateOf(source)] as const))
+  const isOfErased = (place: number): boolean => O.exists(HashMap.get(fates, place), CopyFate.$is("OfErased"))
+  const others = O.match(sessionOf({ harness: "ClaudeCode", file }), {
+    onNone: () => heldBy,
+    onSome: (own) => HashMap.remove(heldBy, own)
   })
-  return A.reduce(sources, noCopies, (copies, [place, { session, line }]): Copies => {
-    if (O.exists(line, (named) => isHeld({ held: HashMap.get(heldBy, session), line: named, own })))
-      return without({ copies, place, count: "repeated" })
-    if (isErased(session)) return without({ copies, place, count: "ofErased" })
-    const counts = { ...copies.counts, unresolved: copies.counts.unresolved + 1 }
-    if (O.isNone(line)) return { ...copies, counts }
-    const key = `${session}/${line.value}`
-    if (MutableHashSet.has(seen, key)) return without({ copies, place, count: "repeated" })
-    MutableHashSet.add(seen, key)
-    const kept = HashMap.set(copies.kept, place, CopiedLine.make({ session, line: line.value }))
-    return { ...copies, kept, counts }
-  })
+  const inOthers = (pick: (held: HeldFile) => HashSet.HashSet<string>): HashSet.HashSet<string> =>
+    HashMap.reduce(others, HashSet.empty<string>(), (all, held) => HashSet.union(all, pick(held)))
+  const costs = inOthers((held) => held.costs)
+  const unpaid = A.filter(
+    found,
+    ({ place, cost }) =>
+      !isOfErased(place) &&
+      O.exists(cost, (answer) => !HashSet.has(costs, answer) && !MutableHashSet.has(seen, `cost ${answer}`))
+  )
+  A.forEach(
+    A.filterMap(
+      unpaid,
+      Filter.fromPredicateOption(({ cost }: FoundCopy) => cost)
+    ),
+    (answer) => MutableHashSet.add(seen, `cost ${answer}`)
+  )
+  return {
+    fates,
+    paid: HashSet.fromIterable(A.map(unpaid, ({ place }) => place)),
+    answered: inOthers((held) => held.results)
+  }
 }

@@ -40,7 +40,7 @@ import { readTranscript, witnessRows } from "./ClaudeWitness.task.ts"
 import { codexThreadOf } from "./CodexCapture.schema.ts"
 import { codexParserVersion, parseCodex } from "./CodexWitness.task.ts"
 import type { CopyCounts } from "./CopiedLines.rules.ts"
-import { addCounts, copiesNotice, noCopies } from "./CopiedLines.rules.ts"
+import { addCounts, copiesNotice, countCopies, noCopies } from "./CopiedLines.rules.ts"
 import { makeCopyReader } from "./CopiedLines.task.ts"
 import { grokParserVersion, grokSessionOf, parseGrok } from "./GrokWitness.task.ts"
 import { openParquet, writePartition } from "./Parquet.task.ts"
@@ -581,14 +581,14 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     parts: A.NonEmptyReadonlyArray<LoadedPart>
   ): Effect.fn.Return<{ readonly batch: DatedRows; readonly copies: CopyCounts }, PlatformError.PlatformError> {
     const lines = readTranscript(parts)
-    const { leftOut, counts: copies } = yield* readCopies({ segment: A.headNonEmpty(parts).segment, lines })
-    return { batch: witnessRows({ parts, lines, leftOut }), copies }
+    const copies = yield* readCopies({ segment: A.headNonEmpty(parts).segment, lines })
+    return { batch: witnessRows({ parts, lines, copies }), copies: countCopies(copies) }
   })
   const rebuilt = yield* Effect.reduce(
     R.values(A.groupBy(segments, fileKey)),
     () => ({
       stats: withNotices,
-      copies: noCopies.counts,
+      copies: countCopies(noCopies),
       observations: Chunk.empty<ObservedFile>(),
       sessionDays: HashMap.empty<string, string>(),
       unreadFiles: Chunk.empty<{ readonly segment: Segment; readonly batch: DatedRows }>()
@@ -611,7 +611,7 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
       const adapter = evidenceAdapter(segment.source.harness)
       const { batch, copies: met } = yield* O.match(adapter, {
         onNone: () => readClaude(loaded),
-        onSome: (reader) => Effect.succeed({ batch: reader.parse(loaded), copies: noCopies.counts })
+        onSome: (reader) => Effect.succeed({ batch: reader.parse(loaded), copies: countCopies(noCopies) })
       })
       const copies = addCounts({ left: state.copies, right: met })
       const observations = O.isNone(adapter)

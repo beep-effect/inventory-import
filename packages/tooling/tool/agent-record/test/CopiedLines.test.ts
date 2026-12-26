@@ -34,6 +34,8 @@ type Needs = Digest.Digest | FileSystem.FileSystem | Path.Path | Scope.Scope
 
 interface Transcript {
   readonly session: string
+  /** The place under the projects folder, where it is not the session's own transcript. */
+  readonly file?: string
   readonly lines: ReadonlyArray<object>
   readonly machine?: string
 }
@@ -91,9 +93,9 @@ const rebuilt = Effect.fnUntraced(function* (input: {
 > {
   const fs = yield* FileSystem.FileSystem
   const data = yield* fs.makeTempDirectoryScoped()
-  for (const [index, { session, lines, machine = "one" }] of input.transcripts.entries()) {
+  for (const [index, { session, lines, file = `${session}.jsonl`, machine = "one" }] of input.transcripts.entries()) {
     const texts = yield* Effect.forEach(lines, (line) => UnknownValue.FromJson.encodeEffect(line), { concurrency: 1 })
-    const { segment, bytes } = yield* part({ file: `${session}.jsonl`, text: `${A.join(texts, "\n")}\n`, from: 0 })
+    const { segment, bytes } = yield* part({ file, text: `${A.join(texts, "\n")}\n`, from: 0 })
     const run = `2031-01-01T00-00-00-000Z-00000${index + 1}`
     yield* store({ data, segment, run, machine, stored: packSegment(bytes) })
   }
@@ -140,7 +142,7 @@ layer(services)("Copied lines in a rebuild", (it) => {
         const { said, rows } = yield* rebuilt({ transcripts })
         assertTrue(Str.includes("Read 2 sessions (session 2, turn 4, modelCall 1, toolCall 1,")(said), said)
         assertTrue(Str.includes("with 0 unread rows.")(said), said)
-        assertTrue(Str.endsWith(" Copied lines left out, since the session they come from holds them: 3.")(said), said)
+        assertTrue(Str.endsWith(" Copied lines left out, since another transcript holds them: 3.")(said), said)
         const turns = yield* rows(
           "SELECT session.sessionId, turn::INTEGER FROM read_parquet('{tables}/turn/*/*.parquet') ORDER BY 1, 2"
         )
@@ -183,7 +185,7 @@ layer(services)("Copied lines in a rebuild", (it) => {
       assertTrue(Str.includes("(session 2, turn 1,")(alone.said), alone.said)
       assertTrue(
         Str.endsWith(
-          " Copied lines left out, since the session they come from holds them: 1. Copied lines counted where they stand, since their source is not here: 1."
+          " Copied lines left out, since another transcript holds them: 1. Copied lines counted where they stand, since their source is not here: 1."
         )(alone.said),
         alone.said
       )
@@ -287,21 +289,203 @@ layer(services)("Copied lines in a rebuild", (it) => {
   )
 
   it.effect(
-    "keeps the lines of two transcripts that each call the other the source",
+    "counts a line once among transcripts that name each other as the source in a ring",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const names = ["left", "right", "third"]
+      for (const ring of [A.take(names, 2), names]) {
+        const inRing = A.map(ring, (session, place): Transcript => {
+          const next = ring[(place + 1) % ring.length] ?? session
+          return { session, lines: [asked({ uuid: "l", session, from: from({ session: next, line: "l" }) })] }
+        })
+        const outside = asked({ uuid: "o", session: "outside", from: from({ session: "right", line: "l" }) })
+        const { said } = yield* rebuilt({ transcripts: [...inRing, { session: "outside", lines: [outside] }] })
+        assertTrue(Str.includes(`(session ${ring.length + 1}, turn 1,`)(said), said)
+      }
+    })
+  )
+
+  it.effect(
+    "writes nothing of an erased session where a transcript holds only its lines",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { said } = yield* rebuilt({
+        transcripts: [{ session: "fork", lines: A.take(fork.lines, 3) }],
+        erased: "source"
+      })
+      assertTrue(Str.includes("Read 0 sessions (session 0, turn 0, modelCall 0, toolCall 0,")(said), said)
+      assertTrue(Str.includes("with 0 unread rows.")(said), said)
+    })
+  )
+
+  it.effect(
+    "writes nothing of an erased session's tool use where its result was written in the copy",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const { said } = yield* rebuilt({
         transcripts: [
+          { session: "fork", lines: [...A.take(fork.lines, 2), resulted({ uuid: "f3", session: "fork" })] }
+        ],
+        erased: "source"
+      })
+      assertTrue(Str.includes("Read 1 session (session 1, turn 1, modelCall 0, toolCall 0,")(said), said)
+    })
+  )
+
+  it.effect(
+    "leaves out a copy of a copy where the first session was erased",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const third = asked({ uuid: "t1", session: "third", from: from({ session: "fork", line: "f1" }) })
+      const { said } = yield* rebuilt({
+        transcripts: [fork, { session: "third", lines: [third] }],
+        erased: "source"
+      })
+      assertTrue(Str.includes("Read 1 session (session 1, turn 1,")(said), said)
+      assertTrue(Str.endsWith(" Copied lines of erased sessions left out: 4.")(said), said)
+    })
+  )
+
+  it.effect(
+    "counts a tool use once where its source holds the result and the copy wrote another",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { said } = yield* rebuilt({
+        transcripts: [
+          source,
+          { session: "fork", lines: [...A.take(fork.lines, 2), resulted({ uuid: "f3", session: "fork" })] }
+        ]
+      })
+      assertTrue(Str.includes("(session 2, turn 4, modelCall 1, toolCall 1,")(said), said)
+    })
+  )
+
+  it.effect(
+    "counts what an answer cost once where its source is not here, wherever a copy still has it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const answerIn = (input: {
+        readonly session: string
+        readonly costs: ReadonlyArray<readonly [line: string, tokens: number]>
+      }): Transcript => ({
+        session: input.session,
+        lines: A.map(input.costs, ([line, tokens]) =>
+          answered({
+            uuid: `${input.session}-${line}`,
+            session: input.session,
+            tokens,
+            from: from({ session: "source", line })
+          })
+        )
+      })
+      const costs = (transcripts: ReadonlyArray<Transcript>) =>
+        rebuilt({ transcripts }).pipe(
+          Effect.flatMap(({ rows }) =>
+            rows(
+              "SELECT session.sessionId, turn::INTEGER, usage.input::INTEGER FROM read_parquet('{tables}/modelCall/*/*.parquet') ORDER BY 1"
+            )
+          )
+        )
+      const cleared = yield* costs([
+        answerIn({ session: "one", costs: [["s2", 0]] }),
+        answerIn({ session: "two", costs: [["s2", 5]] })
+      ])
+      deepStrictEqual(cleared, [["two", 0, 5]])
+      const spread = yield* costs([
+        answerIn({ session: "one", costs: [["s2", 5]] }),
+        answerIn({
+          session: "two",
+          costs: [
+            ["s2", 5],
+            ["s3", 5]
+          ]
+        })
+      ])
+      deepStrictEqual(spread, [["one", 0, 5]])
+    })
+  )
+
+  it.effect(
+    "says that the progress of a sub-agent has no call here where the call counts in the source",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const spawned = (input: { readonly uuid: string; readonly session: string; readonly from?: object }) => ({
+        ...answered({ ...input, tokens: 5 }),
+        message: { content: [{ type: "tool_use", name: "Agent", id: "use" }] }
+      })
+      const progress = {
+        type: "progress",
+        uuid: "p1",
+        sessionId: "fork",
+        timestamp: "2031-01-01T10:00:00Z",
+        parentToolUseID: "use",
+        data: { type: "agent_progress", agentId: "child" }
+      }
+      const { said } = yield* rebuilt({
+        transcripts: [
+          { session: "source", lines: [spawned({ uuid: "s2", session: "source" })] },
           {
-            session: "left",
-            lines: [asked({ uuid: "l", session: "left", from: from({ session: "right", line: "r" }) })]
-          },
-          {
-            session: "right",
-            lines: [asked({ uuid: "r", session: "right", from: from({ session: "left", line: "l" }) })]
+            session: "fork",
+            lines: [spawned({ uuid: "f2", session: "fork", from: from({ session: "source", line: "s2" }) }), progress]
           }
         ]
       })
-      assertTrue(Str.includes("(session 2, turn 2,")(said), said)
+      // The source has two of its own: no usage, and no child.
+      assertTrue(Str.includes("with 3 unread rows.")(said), said)
+    })
+  )
+
+  it.effect(
+    "describes a session by the lines written in it, not by those copied into it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const before = { timestamp: "2030-12-31T10:00:00Z", cwd: "/sample/source", gitBranch: "source-branch" }
+      const written = { cwd: "/sample/fork", gitBranch: "fork-branch" }
+      const { rows } = yield* rebuilt({
+        transcripts: [
+          { session: "source", lines: A.map(source.lines, (line) => ({ ...line, ...before })) },
+          {
+            session: "fork",
+            lines: [
+              ...A.map(A.take(fork.lines, 3), (line) => ({ ...line, ...before })),
+              { ...asked({ uuid: "f4", session: "fork" }), ...written }
+            ]
+          }
+        ]
+      })
+      const described = yield* rows(
+        "SELECT date::VARCHAR, worktree.value, branch.value, settings.modelAnswered.kind FROM read_parquet('{tables}/session/*/*.parquet', hive_partitioning = true) WHERE session.sessionId = 'fork'"
+      )
+      deepStrictEqual(described, [["2031-01-01", "/sample/fork", "fork-branch", "Unknown"]])
+    })
+  )
+
+  it.effect(
+    "looks for the source of a sub-agent's line at the same place under the other session",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const copy = asked({ uuid: "b1", session: "fork", from: from({ session: "source", line: "a1" }) })
+      const { said } = yield* rebuilt({
+        transcripts: [
+          { session: "fork", file: "fork/subagents/agent-x.jsonl", lines: [copy] },
+          {
+            session: "source",
+            file: "source/subagents/agent-x.jsonl",
+            lines: [asked({ uuid: "a1", session: "source" })]
+          }
+        ]
+      })
+      assertTrue(Str.includes("(session 2, turn 1,")(said), said)
+      assertTrue(Str.endsWith("holds them: 1.")(said), said)
+    })
+  )
+
+  it.effect(
+    "takes nothing in a sub-agent's transcript beside its session's for a copy, unless that session was erased",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const beside: Transcript = {
+        session: "source",
+        file: "agent-1.jsonl",
+        lines: [{ ...asked({ uuid: "a1", session: "source" }), isSidechain: true }]
+      }
+      const { said, rows } = yield* rebuilt({ transcripts: [beside] })
+      assertTrue(Str.includes("(session 1, turn 1,")(said), said)
+      assertTrue(!Str.includes("Copied lines")(said), said)
+      const named = yield* rows("SELECT session.sessionId FROM read_parquet('{tables}/turn/*/*.parquet')")
+      deepStrictEqual(named, [["source"]])
+      const erased = yield* rebuilt({ transcripts: [beside], erased: "source" })
+      assertTrue(Str.includes("Read 0 sessions")(erased.said), erased.said)
     })
   )
 })

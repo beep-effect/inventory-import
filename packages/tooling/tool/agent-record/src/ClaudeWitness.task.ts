@@ -11,6 +11,7 @@ import * as HashSet from "effect/HashSet"
 import * as Iterable from "effect/Iterable"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import type * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
@@ -49,6 +50,8 @@ import {
   readUsage,
   roleOf
 } from "./ClaudeTranscript.schema.ts"
+import type { Copies } from "./CopiedLines.rules.ts"
+import { CopyFate, noCopies } from "./CopiedLines.rules.ts"
 
 const parsedBy = ParserVersion.make("claude-code@3")
 const unknown = UnknownSetting.make({})
@@ -81,18 +84,21 @@ type Progress = { readonly line: ProgressLine; readonly segment: Segment }
 type Entry = {
   readonly line: Line
   readonly segment: Segment
+  /** The place among all dated lines of the file, whether they count or not. */
+  readonly turn: number
   /** Whether the line counts in this file. A copy of a line that another file holds does not. */
   readonly isOwn: boolean
-  /** Whether the line names another that it repeats. It can count here all the same, where that one is not to be found. */
-  readonly isCopy: boolean
+  /** Whether the cost of the answer counts in this file. That can be so where the line does not, or the reverse. */
+  readonly isPaid: boolean
 }
 
 const blocks = (line: Line) => (typeof line.message?.content === "object" ? line.message.content : [])
 const keyOf = ({ line, segment: { file } }: Entry) => {
   const child = /\/agent-([^/]+)\.jsonl$/.exec(file)?.[1]
   if (child !== undefined) return child
-  // A copy of another session begins with lines that can name that one, so a session is known by its file.
-  if (Str.includes("/")(file) && line.sessionId !== undefined) return line.sessionId
+  // A copy of another session begins with lines that can name that one, so a session is known by its file. A sub-agent's
+  // file beside its session's is known by the session that its lines name.
+  if (/\/|^agent-/.test(file) && line.sessionId !== undefined) return line.sessionId
   const stem = Str.replace(/\.jsonl$/, "")(file)
   return Str.isNonEmpty(stem) ? stem : file
 }
@@ -180,44 +186,61 @@ export const readTranscript = (parts: ReadonlyArray<TranscriptPart>): ReadonlyAr
 
 const isOwnLine = ({ isOwn }: Entry): boolean => isOwn
 
-/** Whether the answer in a copy lost what it cost. T3 Code sets the tokens of a copied answer to zero. */
-const lostItsCost = ({ line, isCopy }: Entry): boolean =>
-  isCopy &&
-  !O.exists(readUsage(line.message?.usage), (usage) =>
-    A.some(
-      [usage.input_tokens, usage.output_tokens, usage.cache_read_input_tokens, usage.cache_creation_input_tokens],
-      Num.isGreaterThan(0)
-    )
+/**
+ * The answer that a line is part of, where the line says that it cost anything.
+ *
+ * @category getters
+ */
+export const costIn = ({ held }: ReadLine): O.Option<string> => {
+  if (!("line" in held) || !isAssistant(held.line)) return O.none()
+  const { message } = held.line
+  return readUsage(message?.usage).pipe(
+    O.filter((usage) =>
+      A.some(
+        [usage.input_tokens, usage.output_tokens, usage.cache_read_input_tokens, usage.cache_creation_input_tokens],
+        Num.isGreaterThan(0)
+      )
+    ),
+    O.flatMap(() => O.fromUndefinedOr(message?.id))
   )
+}
+
+/**
+ * The tool uses whose result stands in a line.
+ *
+ * @category getters
+ */
+export const resultsIn = ({ held }: ReadLine): ReadonlyArray<string> =>
+  "line" in held
+    ? A.flatMap(blocks(held.line), ({ type, tool_use_id }) =>
+        type === "tool_result" && tool_use_id !== undefined ? [tool_use_id] : []
+      )
+    : []
 
 const spawnTools: ReadonlyArray<string> = ["Agent", "Task", "Workflow"]
 const isSpawn = (name: string | undefined) => name !== undefined && A.contains(spawnTools, name)
-const messageIdWithUsage = ({ line, isOwn }: Entry) =>
-  isOwn && isAssistant(line) && O.isSome(readUsage(line.message?.usage)) ? line.message?.id : undefined
+const messageIdWithUsage = ({ line, isPaid }: Entry) =>
+  isPaid && isAssistant(line) && O.isSome(readUsage(line.message?.usage)) ? line.message?.id : undefined
 
 const indexCalls = (entries: ReadonlyArray<Entry>) =>
   A.reduce(
     entries,
     {
-      calls: HashSet.empty<string>(),
       results: HashMap.empty<string, Entry & { readonly failed: boolean | undefined }>(),
       modelCalls: HashMap.empty<string, number>()
     },
-    (index, entry, turn) => {
+    (index, entry) => {
       const id = messageIdWithUsage(entry)
       return A.reduce(
         blocks(entry.line),
-        id === undefined ? index : { ...index, modelCalls: HashMap.set(index.modelCalls, id, turn) },
-        (current, block) => {
-          if (block.type === "tool_use" && block.id !== undefined && isSpawn(block.name))
-            return { ...current, calls: HashSet.add(current.calls, block.id) }
-          if (block.type === "tool_result" && block.tool_use_id !== undefined)
-            return {
-              ...current,
-              results: HashMap.set(current.results, block.tool_use_id, { ...entry, failed: block.is_error })
-            }
-          return current
-        }
+        id === undefined ? index : { ...index, modelCalls: HashMap.set(index.modelCalls, id, entry.turn) },
+        (current, block) =>
+          block.type === "tool_result" && block.tool_use_id !== undefined
+            ? {
+                ...current,
+                results: HashMap.set(current.results, block.tool_use_id, { ...entry, failed: block.is_error })
+              }
+            : current
       )
     }
   )
@@ -359,37 +382,69 @@ const skillUse = ({
   })
 
 /**
- * The tool uses of a line that count here. One in a copied line counts where the source stopped before its result, and
- * the result was written here.
+ * The tool uses of a line that count here. One in a line that does not count here still does where no source holds its
+ * result, and the result counts here.
  */
 const usesIn = ({
   entry,
-  results
+  results,
+  answered
 }: {
   readonly entry: Entry
   readonly results: ReturnType<typeof indexCalls>["results"]
+  readonly answered: Copies["answered"]
 }) =>
   A.filter(
     blocks(entry.line),
     ({ type, id }) =>
       type === "tool_use" &&
-      (entry.isOwn || O.exists(O.fromUndefinedOr(id), (use) => results.pipe(HashMap.get(use), O.exists(isOwnLine))))
+      (entry.isOwn ||
+        O.exists(
+          O.fromUndefinedOr(id),
+          (use) => !HashSet.has(answered, use) && results.pipe(HashMap.get(use), O.exists(isOwnLine))
+        ))
   )
+
+/** Every line of a file that a row can come from. Nothing of an erased session is among them. */
+const entriesIn = ({
+  lines,
+  copies
+}: {
+  readonly lines: ReadonlyArray<ReadLine>
+  readonly copies: Copies
+}): ReadonlyArray<Entry> => {
+  const dated = A.flatMap(lines, ({ held, segment }, place) =>
+    "line" in held ? [{ line: held.line, segment, place }] : []
+  )
+  return A.flatMap(dated, ({ line, segment, place }, turn): ReadonlyArray<Entry> => {
+    const isPaid = HashSet.has(copies.paid, place)
+    return O.match(HashMap.get(copies.fates, place), {
+      onNone: () => [{ line, segment, turn, isOwn: true, isPaid: true }],
+      onSome: CopyFate.$match({
+        Kept: () => [{ line, segment, turn, isOwn: true, isPaid }],
+        Repeated: () => [{ line, segment, turn, isOwn: false, isPaid }],
+        OfErased: () => []
+      })
+    })
+  })
+}
 
 const toolRows = ({
   entry,
+  uses,
   base,
   results,
   children,
   unread
 }: {
   readonly entry: Entry
+  readonly uses: ReturnType<typeof usesIn>
   readonly base: Event
   readonly children: Readonly<R.ReadonlyRecord.GroupByResult<string, A.NonEmptyReadonlyArray<Progress>>>
   readonly results: ReturnType<typeof indexCalls>["results"]
   readonly unread: (reason: string) => WitnessUnread
 }): ReadonlyArray<WitnessRow> =>
-  A.flatMap(usesIn({ entry, results }), (block): ReadonlyArray<WitnessRow> => {
+  A.flatMap(uses, (block): ReadonlyArray<WitnessRow> => {
     const { name, id } = block
     if (id === undefined || name === undefined) return [unread(`turn ${base.turn}: tool use lacks name or ID`)]
     const result = HashMap.get(results, id)
@@ -426,32 +481,38 @@ const toolRows = ({
  *
  * **Details**
  *
- * A line that is left out gives no row, but keeps its number, so a turn is found under the same one as before.
+ * A line that is left out gives no row, but keeps its number, so a turn is found under the same one as before. A file
+ * that holds nothing but lines of an erased session has no session row, since all it could say is that session's.
  *
  * @category converting
  */
 export const witnessRows = ({
   parts,
   lines,
-  leftOut
+  copies
 }: {
   readonly parts: A.NonEmptyReadonlyArray<TranscriptPart>
   readonly lines: ReadonlyArray<ReadLine>
-  /** The places in `lines` of those that are copies of a line that another file holds. */
-  readonly leftOut: HashSet.HashSet<number>
+  /** What the copied ones among `lines` come to, by their places there. */
+  readonly copies: Copies
 }): DatedRows => {
   const first = A.headNonEmpty(parts).segment
-  const own = A.filter(lines, (_, place) => !HashSet.has(leftOut, place))
+  const withFate = (place: number) => HashMap.get(copies.fates, place)
+  const known = A.filter(lines, (_, place) => !O.exists(withFate(place), CopyFate.$is("OfErased")))
+  const own = A.filter(lines, (_, place) => !O.exists(withFate(place), P.not(CopyFate.$is("Kept"))))
   const unreadParts = A.flatMap(own, ({ held }) => ("row" in held ? [held.row] : []))
-  const entries = A.flatMap(lines, ({ held, name, segment }, place): ReadonlyArray<Entry> => {
-    if (!("line" in held)) return []
-    const isCopy = O.exists(name, ({ forkedFrom }) => O.isSome(forkedFrom))
-    return [{ line: held.line, segment, isOwn: !HashSet.has(leftOut, place), isCopy }]
-  })
+  const entries = entriesIn({ lines, copies })
   const updatesIn = A.flatMap(({ held, segment }: ReadLine): ReadonlyArray<Progress> =>
     "progress" in held ? [{ line: held.progress, segment }] : []
   )
-  const { results, modelCalls, calls } = indexCalls(entries)
+  const { results, modelCalls } = indexCalls(entries)
+  const counted = A.map(entries, (entry) => ({
+    entry,
+    uses: usesIn({ entry, results, answered: copies.answered })
+  }))
+  const calls = HashSet.fromIterable(
+    A.flatMap(counted, ({ uses }) => A.flatMap(uses, ({ id, name }) => (id !== undefined && isSpawn(name) ? [id] : [])))
+  )
   const orphanRows = A.map(
     A.filter(updatesIn(own), (entry) => !HashSet.has(calls, entry.line.parentToolUseID)),
     (update) =>
@@ -463,8 +524,8 @@ export const witnessRows = ({
         reason: "child progress has no matching parent tool call"
       })
   )
-  const children = A.groupBy(updatesIn(lines), (update) => update.line.parentToolUseID)
-  if (!A.isArrayNonEmpty(entries))
+  const children = A.groupBy(updatesIn(known), (update) => update.line.parentToolUseID)
+  if (!A.isReadonlyArrayNonEmpty(entries))
     return { day: DateTime.formatIsoDateUtc(first.capturedAt), rows: [...unreadParts, ...orphanRows] }
   const gap = A.reduce(parts, O.some(0), (next, { segment }) =>
     Cursor.guards.Bytes(segment.cursor) && O.contains(segment.cursor.from)(next) ? O.some(segment.cursor.to) : O.none()
@@ -481,17 +542,15 @@ export const witnessRows = ({
     })
   )
   const { session, startedAt } = sessionRow
-  const turns = A.flatMap(entries, (entry, turn): ReadonlyArray<WitnessRow> => {
-    const { line, segment } = entry
+  const turns = A.flatMap(counted, ({ entry, uses }): ReadonlyArray<WitnessRow> => {
+    const { line, segment, turn } = entry
     const base = { session, turn, parsedBy, evidence: [segment.sha256] as const, at: line.timestamp }
     const unread = (reason: string) =>
       WitnessUnread.make({ ...base, harness: session.harness, file: segment.file, reason })
-    const tools = toolRows({ entry, base, results, children, unread })
-    if (!entry.isOwn) return tools
-    const turnRow = WitnessTurn.make({ ...base, role: roleOf(line) })
+    const tools = toolRows({ entry, uses, base, results, children, unread })
     const compaction = line.subtype === "compact_boundary" ? [WitnessCompaction.make(base)] : []
     const model = (): ReadonlyArray<WitnessRow> => {
-      if (!isAssistant(line)) return []
+      if (!entry.isPaid || !isAssistant(line)) return []
       const msg = line.message
       const usage = readUsage(msg?.usage)
       if (msg === undefined || O.isNone(usage)) return [unread(`turn ${turn}: model usage missing`)]
@@ -510,7 +569,8 @@ export const witnessRows = ({
         })
       ]
     }
-    return [turnRow, ...compaction, ...(lostItsCost(entry) ? [] : model()), ...tools]
+    const itself = entry.isOwn ? [WitnessTurn.make({ ...base, role: roleOf(line) }), ...compaction] : []
+    return [...itself, ...model(), ...tools]
   })
   return {
     day: DateTime.formatIsoDateUtc(startedAt),
@@ -528,4 +588,4 @@ export const witnessRows = ({
  * @category converting
  */
 export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRows =>
-  witnessRows({ parts, lines: readTranscript(parts), leftOut: HashSet.empty() })
+  witnessRows({ parts, lines: readTranscript(parts), copies: noCopies })
