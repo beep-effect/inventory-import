@@ -395,6 +395,7 @@ copied tests included, with no override.
   The uncached `companion-links:check` task runs on its own runner alongside them.
   Its scan compiles the packages in groups. Once it holds more than 6,000 parsed files (`parsedTogether` in
   `DocExtract.service.ts`), it drops them and frees their memory before the next group.
+  `docs model --workspace-inputs-only` compiles its groups the same way and drops them before every group.
   `bun run beep laws companion-links` checks every eligible pair in the current workspace. An explicit
   `bun run beep laws doc-links` checks both the links of every model and those pairs.
 
