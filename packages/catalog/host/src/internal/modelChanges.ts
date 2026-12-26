@@ -12,6 +12,7 @@ import { importChangeRow } from "../ImportChangeRow.table.ts"
 import { importDraft } from "../ImportDraft.table.ts"
 import { itemRow } from "../ItemRow.table.ts"
 import { itemRowCopy } from "../ItemRowCopy.table.ts"
+import { isItemOfCopy } from "./itemRowReads.ts"
 import type { Selects } from "./modelAlone.ts"
 
 // A value counts as taken back when its confirm was taken back and the item it went into is gone with it, or, for a
@@ -37,10 +38,7 @@ const valueTakenBack = (db: Selects) =>
       db
         .select({ one: sql`1` })
         .from(itemRowCopy)
-        .innerJoin(
-          itemRow,
-          and(eq(itemRow.organizationId, itemRowCopy.organizationId), eq(itemRow.item, itemRowCopy.item))
-        )
+        .innerJoin(itemRow, isItemOfCopy)
         .where(
           and(
             eq(itemRowCopy.organizationId, importChangeRow.organizationId),

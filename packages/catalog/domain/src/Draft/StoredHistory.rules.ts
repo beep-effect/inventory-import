@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Struct from "effect/Struct"
 
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -83,23 +84,25 @@ const storedLate = (times: { readonly pressedAt: DateTime.Utc; readonly storedAt
 const toldOf = StoredEvent.match({
   Confirmed: ({ confirm, by, at, counts, writtenAt }): O.Option<ImportEvent> =>
     O.map(counts, (counted) =>
-      ImportEvent.cases.Confirmed.make({
-        batchId: ConfirmId.make(confirm),
-        by,
-        at,
-        ...counted,
-        finishedLate: storedLate({ pressedAt: at, storedAt: writtenAt })
-      })
+      ImportEvent.cases.Confirmed.make(
+        Struct.assign(counted, {
+          batchId: ConfirmId.make(confirm),
+          by,
+          at,
+          finishedLate: storedLate({ pressedAt: at, storedAt: writtenAt })
+        })
+      )
     ),
   TakenBack: ({ confirm, by, at, counts, finishedAt }): O.Option<ImportEvent> =>
     O.map(counts, (counted) =>
-      ImportEvent.cases.TakenBack.make({
-        batchId: ConfirmId.make(confirm),
-        by,
-        at,
-        ...counted,
-        finishedLate: storedLate({ pressedAt: at, storedAt: finishedAt })
-      })
+      ImportEvent.cases.TakenBack.make(
+        Struct.assign(counted, {
+          batchId: ConfirmId.make(confirm),
+          by,
+          at,
+          finishedLate: storedLate({ pressedAt: at, storedAt: finishedAt })
+        })
+      )
     )
 })
 

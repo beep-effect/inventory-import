@@ -14,7 +14,6 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 
-import type { SQL } from "drizzle-orm"
 import { and, asc, eq, sql } from "drizzle-orm"
 
 import { D1 } from "@beep/d1/D1"
@@ -37,6 +36,7 @@ import { importBatchRow } from "./ImportBatchRow.table.ts"
 import { itemRow } from "./ItemRow.table.ts"
 import { itemRowCopy } from "./ItemRowCopy.table.ts"
 import { $I } from "./internal/identity.ts"
+import { isItemOfCopy, recorded } from "./internal/itemRowReads.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 class ReachAsked extends S.Opaque<ReachAsked, { readonly brand: unique symbol }>()(
@@ -45,9 +45,6 @@ class ReachAsked extends S.Opaque<ReachAsked, { readonly brand: unique symbol }>
     importId: S.String.annotateKey({ description: "The import a take-back would reach" })
   }).pipe($I.annotate("ReachAsked", { description: "One import of an organization, whose take-back is previewed" }))
 ) {}
-
-/** One text of the item's record as it is now. */
-const recorded = (path: "sku" | "name"): SQL => sql`json_extract(${itemRow.fields}, ${sql.raw(`'$.${path}'`)})`
 
 /** What both kinds of reached item are read with: the item as it is now, and who changed it last. */
 const reachedColumns = {
@@ -109,10 +106,7 @@ export const TakeBackPreviewStoreD1: Layer.Layer<TakeBackPreviewStore, never, D1
             replacedBy: itemRowCopy.replacedBy
           })
           .from(itemRowCopy)
-          .innerJoin(
-            itemRow,
-            and(eq(itemRow.organizationId, itemRowCopy.organizationId), eq(itemRow.item, itemRowCopy.item))
-          )
+          .innerJoin(itemRow, isItemOfCopy)
           .where(
             and(
               eq(itemRowCopy.organizationId, organizationId),

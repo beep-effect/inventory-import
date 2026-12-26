@@ -12,7 +12,7 @@ import * as SchemaGetter from "effect/SchemaGetter"
 import * as Struct from "effect/Struct"
 
 import type { SQL } from "drizzle-orm"
-import { sql } from "drizzle-orm"
+import { and, eq, sql } from "drizzle-orm"
 
 import { member } from "@inventory/access-host/Member.table"
 import { ItemPageRow, Version } from "@inventory/catalog-contract/Item/ItemQuery.payload"
@@ -22,6 +22,7 @@ import { itemIdOf } from "@inventory/catalog-domain/Item/ItemPage.rules"
 import { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 
 import { itemRow } from "../ItemRow.table.ts"
+import { itemRowCopy } from "../ItemRowCopy.table.ts"
 import { $I } from "./identity.ts"
 import type { ItemRow } from "./itemRow.ts"
 import { itemReadFields } from "./itemRow.ts"
@@ -55,10 +56,15 @@ class ItemRowItem extends S.Opaque<ItemRowItem, { readonly brand: unique symbol 
 ) {}
 
 /**
- * A row of `itemRow` read as the item it holds, with its version.
+ * A row of itemRow read as the item it holds
  *
+ * **Details**
+ *
+ * The item carries the version its values are on.
+ *
+ * @see {@link StoredItemFromItemRow.Encoded} for the selected values it reads the item from
  * @see {@link itemRowSelection} for the columns a statement selects for it
- * @category schemas
+ * @category models
  */
 export const StoredItemFromItemRow = ItemRowItem.pipe(
   S.decodeTo(S.toType(ItemPageRow), {
@@ -139,3 +145,13 @@ export const itemRowSelection = {
 export const rowsUnderKeys = ({ org, keys }: { readonly org: string; readonly keys: string }): SQL =>
   sql`(${itemRow.organizationId} = ${org}
     AND ${itemRow.item} IN (SELECT ${org} || '/' || value FROM json_each(${keys})))`
+
+/**
+ * True for the row of the item a copy was put aside from, as that item is stored now.
+ *
+ * @category predicates
+ */
+export const isItemOfCopy = and(
+  eq(itemRow.organizationId, itemRowCopy.organizationId),
+  eq(itemRow.item, itemRowCopy.item)
+)
