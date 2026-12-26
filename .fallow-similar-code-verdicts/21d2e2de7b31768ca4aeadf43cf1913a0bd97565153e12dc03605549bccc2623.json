@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:21d2e2de7b31768ca4aeadf43cf1913a0bd97565153e12dc03605549bccc2623",
+  "review_key": "similar-code:review:v1:96ac9ac56334e8f0b0c65ae695bf19a12480e90ac9b3e626166fb15766aa97bc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both end with what was restored and kept. The toast always answers a press, from the newest event, with its own sentences for a running take-back and for nothing left. The other is an alert or none: it speaks only for a take-back that finished late, while the import stands taken back and no later one is running."
+}

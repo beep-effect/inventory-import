@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:02b7511fdaf2caeff7a55609c3697b04e746e2bda05256a0271d837acd464ec6",
+  "review_key": "similar-code:review:v1:27330fd7f9c902895a7963b095eba5a01494cd271df19465c2596e1745e7351f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "One tells of a confirm that finished late, while the import stands imported, with the created and replaced counts. The other tells of a take-back that finished late, while the import stands taken back and none is running, with the removed, restored and kept counts. The event, the status, the counts and the words all differ."
+}
