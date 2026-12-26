@@ -7,13 +7,17 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone } from "@effect/vitest/utils"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { takeBackPreviewOf } from "@inventory/catalog-domain/Import/TakeBackPreview.rules"
+import {
+  NotConfirmedPreview,
+  StoredTakeBackPreview
+} from "@inventory/catalog-domain/Import/values/StoredTakeBackPreview.value"
 import {
   ConfirmStanding,
   CreatedInReach,
@@ -26,6 +30,8 @@ const second = ConfirmId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c72")
 
 /** A confirm whose items are written and whose take-back's walk has recorded nothing. */
 const inForce = (id: ConfirmId) => ConfirmStanding.make({ id, created: O.some(1), removed: O.none() })
+/** A confirm whose items are still being written. */
+const writing = (id: ConfirmId) => ConfirmStanding.make({ id, created: O.none(), removed: O.none() })
 /** A confirm whose take-back's walk is recorded. */
 const takenBack = (id: ConfirmId) => ConfirmStanding.make({ id, created: O.some(1), removed: O.some(1) })
 
@@ -68,21 +74,30 @@ const replacedItem = (of: {
     ...item({ sku: of.sku, confirm: of.confirm, changedAt: O.some(early) })
   })
 
+/** The preview of a reach whose confirms in force are all written; none for the other answers. */
+const countedOf = (reach: TakeBackReach) =>
+  O.map(O.liftPredicate(takeBackPreviewOf(reach), StoredTakeBackPreview.guards.Counted), ({ preview }) => preview)
+
 describe("what a take-back would do, from the model's rows", () => {
   it("answers nothing for an import the model holds no confirm of", () => {
-    assertNone(takeBackPreviewOf(TakeBackReach.make({ confirms: [], created: [], replaced: [] })))
+    const none = TakeBackReach.make({ confirms: [], created: [], replaced: [] })
+    expect(takeBackPreviewOf(none)).toEqual(NotConfirmedPreview.make({}))
   })
 
-  it("lists a confirm whose items are still being written, and counts nothing of it", () => {
-    const writing = ConfirmStanding.make({ id: first, created: O.none(), removed: O.none() })
+  it.each([
+    { name: "alone", confirms: [writing(first)], listed: [first] },
+    { name: "beside one that is written", confirms: [inForce(first), writing(second)], listed: [first, second] }
+  ])("says a confirm in force is still being written, $name, and counts nothing", ({ confirms, listed }) => {
     const read = takeBackPreviewOf(
-      TakeBackReach.make({ confirms: [writing], created: [untouched({ sku: "BLT-1", confirm: first })], replaced: [] })
+      TakeBackReach.make({ confirms, created: [untouched({ sku: "BLT-1", confirm: first })], replaced: [] })
     )
-    expect(O.map(read, (one) => [one.confirms, one.removable, one.changedCount])).toEqual(O.some([[first], 0, 0]))
+    assertTrue(StoredTakeBackPreview.guards.StillWriting(read))
+    const { preview } = read
+    expect([preview.confirms, preview.removable, preview.changedCount]).toEqual([listed, 0, 0])
   })
 
   it("removes what is on its create's version and names what is on another", () => {
-    const read = takeBackPreviewOf(
+    const read = countedOf(
       TakeBackReach.make({
         confirms: [inForce(first)],
         created: [untouched({ sku: "BLT-1", confirm: first }), changedCreate({ sku: "BLT-2", at: early })],
@@ -96,14 +111,12 @@ describe("what a take-back would do, from the model's rows", () => {
 
   it("removes an item a later import replaced and gave back, which is on its create's version with a change behind it", () => {
     const givenBack = createdItem({ sku: "BLT-1", confirm: first, changedAt: O.some(early), version: madeBy(first) })
-    const read = takeBackPreviewOf(
-      TakeBackReach.make({ confirms: [inForce(first)], created: [givenBack], replaced: [] })
-    )
+    const read = countedOf(TakeBackReach.make({ confirms: [inForce(first)], created: [givenBack], replaced: [] }))
     expect(O.map(read, (one) => [one.removable, one.changedCount])).toEqual(O.some([1, 0]))
   })
 
   it("puts back what is on the version its replace made and names what moved on", () => {
-    const read = takeBackPreviewOf(
+    const read = countedOf(
       TakeBackReach.make({
         confirms: [inForce(second)],
         created: [],
@@ -124,7 +137,7 @@ describe("what a take-back would do, from the model's rows", () => {
   })
 
   it("keeps out of force only a confirm whose walk is recorded, and names what that walk kept", () => {
-    const read = takeBackPreviewOf(
+    const read = countedOf(
       TakeBackReach.make({
         confirms: [takenBack(first), inForce(second)],
         created: [changedCreate({ sku: "BLT-1", at: early }), untouched({ sku: "BLT-2", confirm: second })],
@@ -143,7 +156,7 @@ describe("what a take-back would do, from the model's rows", () => {
   })
 
   it("names the last changed first, items changed together by SKU, and an item reached twice once", () => {
-    const read = takeBackPreviewOf(
+    const read = countedOf(
       TakeBackReach.make({
         confirms: [inForce(first), inForce(second)],
         created: [
@@ -167,7 +180,7 @@ describe("what a take-back would do, from the model's rows", () => {
   it("puts back, then removes, an item a later confirm of the import replaced and nobody changed since", () => {
     const now = "the-replace"
     const created = createdItem({ sku: "BLT-1", confirm: first, changedAt: O.some(early), version: now })
-    const read = takeBackPreviewOf(
+    const read = countedOf(
       TakeBackReach.make({
         confirms: [inForce(first), inForce(second)],
         created: [created],
@@ -178,7 +191,7 @@ describe("what a take-back would do, from the model's rows", () => {
   })
 
   it("puts back both replaces of an item the import replaced twice, the latest first", () => {
-    const read = takeBackPreviewOf(
+    const read = countedOf(
       TakeBackReach.make({
         confirms: [inForce(first), inForce(second)],
         created: [],
@@ -198,7 +211,7 @@ describe("what a take-back would do, from the model's rows", () => {
   })
 
   it("keeps an item replaced twice and edited since, named once and counted for each replace", () => {
-    const read = takeBackPreviewOf(
+    const read = countedOf(
       TakeBackReach.make({
         confirms: [inForce(first), inForce(second)],
         created: [],

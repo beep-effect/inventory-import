@@ -72,6 +72,7 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
       "src/Import/values/CatalogueEntry.value.ts",
       "src/Import/values/FailedKind.value.ts",
       "src/Import/values/ItemWriteTotals.value.ts",
+      "src/Import/values/StoredTakeBackPreview.value.ts",
       "src/Import/values/TakeBackPreviewRead.value.ts",
       "src/Import/values/TakeBackReach.value.ts",
       "src/Import/values/TakeBackWrite.value.ts",

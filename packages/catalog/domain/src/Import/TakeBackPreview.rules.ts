@@ -20,6 +20,8 @@ import { ChangedItem } from "@inventory/catalog-contract/Import/values/ChangedIt
 import { changedItemsShown } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 
 import { CreateVersion } from "../Item/values/CreateVersion.value.ts"
+import type { StoredTakeBackPreview } from "./values/StoredTakeBackPreview.value.ts"
+import { CountedPreview, NotConfirmedPreview, StillWritingPreview } from "./values/StoredTakeBackPreview.value.ts"
 import { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
 import type { ConfirmStanding, CreatedInReach, ReplacedInReach, TakeBackReach } from "./values/TakeBackReach.value.ts"
 
@@ -89,12 +91,14 @@ const rowsOf =
   }
 
 /**
- * What a take-back of every confirm in force would do now, or none where the model holds no confirm of the import.
+ * What a take-back of every confirm in force would do now: counted, not countable while one of them is being written,
+ * or nothing where the model holds no confirm of the import.
  *
  * **Details**
  *
  * A confirm is in force until its take-back's walk has recorded its numbers. While any confirm in force is still having
- * its items written, the confirms are listed and nothing of them is counted. An item two confirms in force both reached,
+ * its items written, however many others are written, the answer is `StillWriting`: the confirms are listed and nothing
+ * of them is counted. An item two confirms in force both reached,
  * created and then replaced or replaced twice, is judged as the walk leaves it: with nobody's change since, each replace is
  * put back and the create removed. An item an earlier take-back kept is one its
  * confirm created that is off its create's version, or one it replaced that was not put back.
@@ -111,14 +115,14 @@ const rowsOf =
  * const writing = ConfirmStanding.make({ id, created: O.none(), removed: O.none() })
  * const reach = TakeBackReach.make({ confirms: [writing], created: [], replaced: [] })
  *
- * O.map(takeBackPreviewOf(reach), ({ confirms, removable }) => [confirms.length, removable]) // => O.some([1, 0])
- * takeBackPreviewOf(TakeBackReach.make({ confirms: [], created: [], replaced: [] })) // => O.none()
+ * takeBackPreviewOf(reach).kind // => "StillWriting"
+ * takeBackPreviewOf(TakeBackReach.make({ confirms: [], created: [], replaced: [] })).kind // => "NotConfirmed"
  * ```
  *
  * @category getters
  */
-export const takeBackPreviewOf = (reach: TakeBackReach): O.Option<TakeBackPreviewRead> => {
-  if (A.isReadonlyArrayEmpty(reach.confirms)) return O.none()
+export const takeBackPreviewOf = (reach: TakeBackReach): StoredTakeBackPreview => {
+  if (A.isReadonlyArrayEmpty(reach.confirms)) return NotConfirmedPreview.make({})
   const inForce = A.filter(reach.confirms, ({ removed }) => O.isNone(removed))
   const writing = A.some(inForce, ({ created }) => O.isNone(created))
   const ofInForce = rowsOf(writing ? [] : inForce)
@@ -135,17 +139,16 @@ export const takeBackPreviewOf = (reach: TakeBackReach): O.Option<TakeBackPrevie
     ...A.filter(ofTakenBack(reach.created), P.not(asCreated(now))),
     ...ofTakenBack(reach.replaced)
   ])
-  return O.some(
-    TakeBackPreviewRead.make({
-      confirms: A.map(inForce, ({ id }) => id),
-      removable: created.length - changedCreated.length,
-      restorable: replaced.length - changedReplaced.length,
-      changed: named(changed),
-      changedCount: changed.length,
-      kept: named(kept),
-      keptCount: kept.length,
-      changedCreatedCount: changedCreated.length,
-      changedReplacedCount: changedReplaced.length
-    })
-  )
+  const preview = TakeBackPreviewRead.make({
+    confirms: A.map(inForce, ({ id }) => id),
+    removable: created.length - changedCreated.length,
+    restorable: replaced.length - changedReplaced.length,
+    changed: named(changed),
+    changedCount: changed.length,
+    kept: named(kept),
+    keptCount: kept.length,
+    changedCreatedCount: changedCreated.length,
+    changedReplacedCount: changedReplaced.length
+  })
+  return writing ? StillWritingPreview.make({ preview }) : CountedPreview.make({ preview })
 }

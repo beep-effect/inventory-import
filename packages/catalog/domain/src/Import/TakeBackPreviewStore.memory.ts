@@ -13,7 +13,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
-import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -25,6 +24,8 @@ import { memoryConfirms } from "../internal/memoryConfirms.ts"
 import { createdRowsOf } from "../internal/memoryState.ts"
 import type { TakeBackPreviewStoreShape } from "./TakeBackPreviewStore.port.ts"
 import { TakeBackPreviewStore } from "./TakeBackPreviewStore.port.ts"
+import type { StoredTakeBackPreview } from "./values/StoredTakeBackPreview.value.ts"
+import { CountedPreview, NotConfirmedPreview } from "./values/StoredTakeBackPreview.value.ts"
 import { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
 
 /**
@@ -43,16 +44,16 @@ export const TakeBackPreviewStoreMemory: Layer.Layer<TakeBackPreviewStore, never
       Effect.fnUntraced(function* (
         self: string,
         organizationId: OrganizationId
-      ): Effect.fn.Return<O.Option<TakeBackPreviewRead>, StorageUnavailable> {
+      ): Effect.fn.Return<StoredTakeBackPreview, StorageUnavailable> {
         const held = yield* Ref.get(ref)
         const confirmed = A.some(
           held.confirms,
           (confirm) => confirm.organizationId === organizationId && confirm.importId === self
         )
-        if (!confirmed) return O.none()
+        if (!confirmed) return NotConfirmedPreview.make({})
         const state = yield* confirms.takeBackState(self, organizationId)
         const counts = yield* confirms.takeBackCounts(self, organizationId)
-        return O.some(TakeBackPreviewRead.fromState({ state, counts }))
+        return CountedPreview.make({ preview: TakeBackPreviewRead.fromState({ state, counts }) })
       })
     )
     const created: TakeBackPreviewStoreShape["created"] = Effect.fnUntraced(function* ({

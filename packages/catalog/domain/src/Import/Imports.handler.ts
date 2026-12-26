@@ -120,6 +120,7 @@ import { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import { LineKept, takeBackLineKept } from "./values/LineKept.value.ts"
 import { outcomeWord } from "./values/OutcomeWord.value.ts"
 import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
+import { StoredTakeBackPreview } from "./values/StoredTakeBackPreview.value.ts"
 import { TakeBackHeld } from "./values/TakeBackHeld.value.ts"
 import { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
 import { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
@@ -512,7 +513,11 @@ export const importsEndpoints = Effect.gen(function* () {
   }): Effect.fn.Return<O.Option<TakeBackPreviewRead>, StorageUnavailable> {
     const confirmed = A.some(history, ImportEvent.guards.Confirmed)
     const late = A.some(A.filter(history, ImportEvent.guards.TakenBack), ({ finishedLate }) => finishedLate)
-    const read = confirmed && !late ? yield* previews.preview(draft.id, actor.organizationId) : O.none()
+    const held =
+      confirmed && !late
+        ? yield* previews.preview(draft.id, actor.organizationId)
+        : StoredTakeBackPreview.cases.NotConfirmed.make({})
+    const read = StoredTakeBackPreview.shown(held)
     const tookBack = O.exists(A.last(history), ImportEvent.guards.TakenBack)
     const behind = ({ confirms }: TakeBackPreviewRead): boolean => tookBack && A.isReadonlyArrayNonEmpty(confirms)
     return O.filter(read, P.not(behind))

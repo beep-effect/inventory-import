@@ -39,6 +39,7 @@ import { Import } from "./Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "./Import.rejection.ts"
 import { requireReader } from "./ImportReader.rules.ts"
 import { TakeBackPreviewStore } from "./TakeBackPreviewStore.port.ts"
+import { StoredTakeBackPreview } from "./values/StoredTakeBackPreview.value.ts"
 import { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
 
 /** What the store read of an import: with no confirm of it read, the preview of nothing. */
@@ -101,7 +102,7 @@ export const TakeBackPreviewLive = TakeBackPreview.toLayer(
     }): Effect.fn.Return<TakeBackPreviewRead, ImportNotFound | StorageUnavailable, CurrentActor> {
       const actor = yield* requireReader({ state: yield* imports.get(Import.ref(importId)), sessions })
       const read = yield* store.preview(importId, OrganizationId.make(actor.organizationId))
-      const { preview } = Answered.make(R.getSomes({ preview: read }))
+      const { preview } = Answered.make(R.getSomes({ preview: StoredTakeBackPreview.shown(read) }))
       return TakeBackPreviewRead.make(preview)
     })
   })

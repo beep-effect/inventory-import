@@ -9,13 +9,12 @@
 
 import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
-import type * as O from "effect/Option"
 
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
-import type { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
+import type { StoredTakeBackPreview } from "./values/StoredTakeBackPreview.value.ts"
 
 /**
  * What `TakeBackPreviewStore` does.
@@ -26,8 +25,9 @@ export interface TakeBackPreviewStoreShape {
   /**
    * What a take-back of every confirm of the import still in force would do now, in the organization named: the items
    * it removes and puts back, the changed items it keeps (20 by name, all counted, and counted apart by what the
-   * confirms did to them), and the items earlier take-backs kept. None where the model holds no confirm of the import in
-   * that organization. The caller decides who may ask before it reads.
+   * confirms did to them), and the items earlier take-backs kept. `StillWriting`, with nothing counted, while any of
+   * those confirms is still having its items written, and `NotConfirmed` where the model holds no confirm of the import
+   * in that organization. The caller decides who may ask before it reads.
    */
   readonly preview: {
     /**
@@ -37,7 +37,6 @@ export interface TakeBackPreviewStoreShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
-     * import * as O from "effect/Option"
      * import { OrganizationId } from "@inventory/kernel/Ids"
      * import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
      * import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
@@ -51,10 +50,10 @@ export interface TakeBackPreviewStoreShape {
      * })
      * const after = await Effect.runPromise(program.pipe(Effect.provide(takeBackPreviewMemory)))
      *
-     * after // => O.none()
+     * after.kind // => "NotConfirmed"
      * ```
      */
-    (organizationId: OrganizationId): (self: string) => Effect.Effect<O.Option<TakeBackPreviewRead>, StorageUnavailable>
+    (organizationId: OrganizationId): (self: string) => Effect.Effect<StoredTakeBackPreview, StorageUnavailable>
     /**
      * Data-first. Pass the input before the other arguments.
      *
@@ -62,7 +61,6 @@ export interface TakeBackPreviewStoreShape {
      *
      * ```ts
      * import * as Effect from "effect/Effect"
-     * import * as O from "effect/Option"
      * import { OrganizationId } from "@inventory/kernel/Ids"
      * import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
      * import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
@@ -76,10 +74,10 @@ export interface TakeBackPreviewStoreShape {
      * })
      * const after = await Effect.runPromise(program.pipe(Effect.provide(takeBackPreviewMemory)))
      *
-     * after // => O.none()
+     * after.kind // => "NotConfirmed"
      * ```
      */
-    (self: string, organizationId: OrganizationId): Effect.Effect<O.Option<TakeBackPreviewRead>, StorageUnavailable>
+    (self: string, organizationId: OrganizationId): Effect.Effect<StoredTakeBackPreview, StorageUnavailable>
   }
   /**
    * The rows of the file whose items the import's confirms created and that are still stored, by row then part (0 when
