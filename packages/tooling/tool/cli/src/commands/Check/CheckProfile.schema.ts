@@ -665,6 +665,11 @@ export const rootSettings: ReadonlyArray<RootSetting> = [
     why: "OpenCode MCP config read by PlanCheck tests and root laws"
   }),
   setting({
+    path: "t3.json",
+    kinds: ["Laws"],
+    why: "T3 Code project file checked by root format and conflict laws"
+  }),
+  setting({
     path: "LICENSE",
     kinds: ["Laws"],
     why: "repository license checked by root format laws"
