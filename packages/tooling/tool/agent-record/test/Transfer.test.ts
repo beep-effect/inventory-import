@@ -219,7 +219,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       assertTrue(archived)
       yield* sendCli
       const second = yield* deliver
-      deepStrictEqual(second, { runs: 0, objects: 0, bytes: 0, heldUntil: O.none() })
+      deepStrictEqual(second, { runs: 0, objects: 0, bytes: 0, cleared: 0, heldUntil: O.none() })
       const list = `${url}/rebuild/evidence`
       for (const credential of [token, admin]) {
         strictEqual((yield* call({ method: "GET", target: list, credential })).status, 401)

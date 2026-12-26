@@ -193,3 +193,38 @@ export const trimRun = Effect.fn("agents.trimRun")(function* (input: {
   if (A.isReadonlyArrayEmpty(kept)) yield* fs.remove(file)
   return segments.length - kept.length
 })
+
+/**
+ * Take the refused sessions out of this machine's copy of one sent run, and give how many of its segments they were.
+ *
+ * **When to use**
+ *
+ * Only for a run that was sent whole. In a queued run the manifest has to change first, which `trimRun` does.
+ *
+ * **Details**
+ *
+ * The refused segments go first and the manifest that names them last. A clearing that stops is seen by the next one,
+ * and a run whose receipts cannot be read has lost their text all the same. A run with nothing refused is not touched.
+ *
+ * @category programs
+ */
+export const clearCopy = Effect.fn("agents.clearCopy")(function* (input: {
+  readonly dir: string
+  readonly staging: string
+  readonly refused: Refused
+}): Effect.fn.Return<number, Failure, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const { dir, refused } = input
+  const manifest = yield* manifestOf(path.join(dir, "manifest.json"))
+  const segments = segmentsIn(manifest)
+  const kept = keptOf({ segments, refused })
+  if (kept.length === segments.length) return 0
+  const named = HashSet.fromIterable(A.map(kept, segmentFile))
+  yield* Effect.forEach(
+    A.filter(A.map(segments, segmentFile), (name) => !HashSet.has(named, name)),
+    (name) => fs.remove(path.join(dir, "segments", name), { force: true }),
+    { concurrency: 1, discard: true }
+  )
+  return yield* trimRun(input)
+})
