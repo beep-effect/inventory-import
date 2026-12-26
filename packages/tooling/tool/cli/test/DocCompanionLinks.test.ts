@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -22,7 +23,7 @@ import { vi } from "vitest"
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { checkChanged } from "../src/commands/Check/CheckChanged.command.ts"
-import { DocExtractorLive } from "../src/commands/Docs/DocExtract.service.ts"
+import { DocExtractorLive, inventorySession } from "../src/commands/Docs/DocExtract.service.ts"
 import { companionBatches, companionBatchesWith } from "../src/commands/Docs/DocInventory.task.ts"
 import { checkCompanions, workspaceCompanions } from "../src/commands/Laws/DocCompanionLinks.task.ts"
 import { documentationLaw, documentationLedgers } from "../src/commands/Laws/DocLaw.task.ts"
@@ -93,7 +94,7 @@ describe("companion link callers", () => {
       Effect.gen(function* () {
         const repo = yield* Repo
         const extractor = yield* Layer.build(DocExtractorLive)
-        const compare = Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+        const compare = Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo | Scope.Scope> {
           const changed = O.none<ReadonlyArray<string>>()
           const legacy = yield* companionBatchesWith({
             changed,
@@ -109,6 +110,10 @@ describe("companion link callers", () => {
           }).pipe(Effect.provideContext(extractor))
           const shared = yield* companionBatches(changed).pipe(Effect.provideContext(extractor))
           expect(shared).toEqual(legacy)
+          // A scan too large to keep its parsed files parses them again for the next group, and reads the same.
+          const compile = yield* inventorySession({ root: repo.root, parsedFiles: 0 })
+          const released = yield* companionBatchesWith({ changed, compile }).pipe(Effect.provideContext(extractor))
+          expect(released).toEqual(legacy)
           expect(A.flatMap(shared, (batch) => batch.directions)).toHaveLength(2)
           expect(A.flatMap(shared, (batch) => A.map(batch.files, (item) => item.file))).toEqual(
             expect.arrayContaining(["build.js", "packages/fixture/test/Read.test.ts"])
