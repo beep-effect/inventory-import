@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:65857f5a4443a9d101e175162d5f6c0e0e5c93fbbf8f390e8840827f881c4d89",
+  "review_key": "similar-code:review:v1:82d0005b4e9b4591389ee5d993abd542d68b8e70c7870f81671ff5b72a853d8a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "owedThreads (Tell rules) decides from the tell's record which red jobs each thread a route found has not been told, before any log is read. threadTells (Tell task) runs after the logs are read: it takes those owed threads, keeps the jobs whose log this pass read, counts the ones left out and writes each thread's message. It takes owedThreads' answer as its input. What they share is the shape of a map over threads that drops the ones with no job."
+}

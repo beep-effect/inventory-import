@@ -106,7 +106,7 @@ const ROW_JSON =
 
 layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sources", (it) => {
   it.effect(
-    "a sub-agent under T3 is named by its root thread: the root's id and title, never its own task",
+    "a sub-agent under T3 is named by its root thread's id and title, with its own thread beside it as the helper",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const found = yield* detecting(
         { ...T3, ...CLAUDE },
@@ -131,6 +131,9 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
       )
       assertSome(found.facts.threadId, "root-thread")
       assertSome(found.facts.threadTitle, "Session Title in PR Provenance Footer")
+      const helper = O.getOrThrow(found.facts.helper)
+      expect(helper.threadId).toBe("child-thread")
+      assertSome(helper.title, "Explore the hook matrix (sub-agent task)")
       assertSome(found.facts.sessionName, "quality-5")
       assertSome(found.facts.sessionId, "claude-1")
       expect(A.filter(found.asked, Str.startsWith("t3 "))).toEqual(["t3 child-thread", "t3 root-thread"])
@@ -156,7 +159,7 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
   )
 
   it.effect(
-    "a walk that fails at the parent publishes no title at all, never the sub-agent's",
+    "a walk that fails at the parent keeps the parent's id and the sub-agent as its helper, and publishes no title for it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
       const found = yield* detecting(T3, {
         t3: {
@@ -167,7 +170,38 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
         }
       })
       assertNone(found.facts.threadTitle)
-      assertSome(found.facts.threadId, "child-thread")
+      assertSome(found.facts.threadId, "root-thread")
+      const helper = O.getOrThrow(found.facts.helper)
+      expect(helper.threadId).toBe("child-thread")
+      assertSome(helper.title, "Sub-agent task description")
+    })
+  )
+
+  it.effect(
+    "a walk that runs out of time at the parent keeps the parent's id and the sub-agent as its helper",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
+      const waiting = yield* Deferred.make<void>()
+      const sources = yield* SessionSources
+      const t3Thread: (typeof sources)["t3Thread"] = (lookup) =>
+        (lookup.threadId === "root-thread" ? Deferred.succeed(waiting, undefined) : Effect.void).pipe(
+          Effect.andThen(sources.t3Thread(lookup))
+        )
+      const fiber = yield* detecting(T3, {
+        t3: {
+          "child-thread": { ok: thread({ threadId: "child-thread", title: "The lane", parent: "root-thread" }) },
+          "root-thread": "Hangs"
+        }
+      }).pipe(
+        Effect.provideService(SessionSources, { ...sources, t3Thread }),
+        Effect.forkChild({ startImmediately: true })
+      )
+      yield* Deferred.await(waiting)
+      yield* TestClock.adjust(LOOKUP_BUDGET)
+      const found = yield* Fiber.join(fiber)
+      assertSome(found.facts.threadId, "root-thread")
+      assertNone(found.facts.threadTitle)
+      expect(O.getOrThrow(found.facts.helper).threadId).toBe("child-thread")
+      expect(A.some(found.notes, Str.includes("took longer than 3s"))).toBe(true)
     })
   )
 
@@ -219,9 +253,26 @@ layer(sessionFixtureLayer, { buildPerTest: true })("detection over stand-in sour
       assertNone(found.facts.threadTitle)
       assertNone(found.facts.sessionName)
       assertSome(found.facts.threadId, "child-thread")
+      assertNone(found.facts.helper)
       assertSome(found.facts.model, "claude-fable-5-2")
       expect(A.contains(found.asked, "claudeTitle")).toBe(false)
       expect(found.notes).toEqual([])
+    })
+  )
+
+  it.effect(
+    "with titles off a helper is named by its thread alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, SessionSources | SessionFixture> {
+      const found = yield* detecting(T3, {
+        titlesSetting: { ok: O.some("off") },
+        t3: {
+          "child-thread": { ok: thread({ threadId: "child-thread", title: "A title", parent: "root-thread" }) },
+          "root-thread": { ok: thread({ threadId: "root-thread", title: "The root" }) }
+        }
+      })
+      const helper = O.getOrThrow(found.facts.helper)
+      expect(helper.threadId).toBe("child-thread")
+      assertNone(helper.title)
     })
   )
 

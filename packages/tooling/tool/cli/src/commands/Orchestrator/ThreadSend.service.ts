@@ -9,7 +9,8 @@
  * long report fits and no shell reads it.
  *
  * `steer` gives a busy thread the message inside its running turn, so an owner whose turn does not end still reads it;
- * a CLI whose `thread send --help` does not offer `--steer`, or whose help cannot be read, queues it as `send` does.
+ * a CLI whose `thread send --help` does not offer `--steer`, or whose help cannot be read in time, queues it as `send`
+ * does.
  *
  * @packageDocumentation
  */
@@ -23,7 +24,7 @@ import { $I } from "../../internal/identity.ts"
 import { sendSteers } from "./T3Cli.rules.ts"
 import { runT3 } from "./T3Cli.task.ts"
 import { tellLookup } from "./TellLookup.task.ts"
-import { ThreadSendFailed } from "./Wake.errors.ts"
+import { ThreadGone, ThreadSendFailed } from "./Wake.errors.ts"
 import type { ThreadPost } from "./Wake.schema.ts"
 import { ThreadShow } from "./Wake.schema.ts"
 
@@ -35,6 +36,8 @@ import { ThreadShow } from "./Wake.schema.ts"
 export interface ThreadSendShape {
   /** Gives the message to the thread as its next turn; a busy thread gets it when its turn ends. */
   readonly send: (post: ThreadPost) => Effect.Effect<void, ThreadSendFailed>
+  /** Fails with `ThreadGone` if the T3 CLI says the thread is missing or it is archived, else if it cannot be read. */
+  readonly find: (threadId: string) => Effect.Effect<void, ThreadSendFailed | ThreadGone>
   /** Fails if the thread is waiting for the operator or its pending request count cannot be read. */
   readonly checkReady: (threadId: string) => Effect.Effect<void, ThreadSendFailed>
   /** Gives the message to a busy thread inside its running turn when the CLI can, and as its next turn when not. */
@@ -61,23 +64,27 @@ export class ThreadSend extends Context.Service<ThreadSend, ThreadSendShape>()($
         failed: (said) => ThreadSendFailed.make({ said })
       }).pipe(Effect.asVoid, Effect.provideService(Repo, repo))
     const send: ThreadSendShape["send"] = (post) => sendWith({ post, flags: [] })
-    const canSteer = runT3({
-      args: ["thread", "send", "--help"],
-      stdin: "",
-      failed: (said) => ThreadSendFailed.make({ said })
+    const canSteer = tellLookup({
+      read: runT3({
+        args: ["thread", "send", "--help"],
+        stdin: "",
+        failed: (said) => ThreadSendFailed.make({ said })
+      }).pipe(Effect.provideService(Repo, repo)),
+      timedOut: (seconds) =>
+        ThreadSendFailed.make({ said: `t3 thread send --help did not answer within ${seconds} seconds` })
     }).pipe(
       Effect.map(sendSteers),
-      Effect.orElseSucceed(() => false),
-      Effect.provideService(Repo, repo)
+      Effect.orElseSucceed(() => false)
     )
-    const checkReady: ThreadSendShape["checkReady"] = Effect.fn("ThreadSend.checkReady")(function* (
+    const show = Effect.fn("ThreadSend.show")(function* (
       threadId: string
-    ): Effect.fn.Return<void, ThreadSendFailed, never> {
-      const answer = yield* tellLookup({
-        read: runT3({
+    ): Effect.fn.Return<ThreadShow["thread"], ThreadSendFailed | ThreadGone, never> {
+      const answer = yield* tellLookup<string, ThreadSendFailed | ThreadGone>({
+        read: runT3<ThreadSendFailed | ThreadGone>({
           args: ["thread", "show", threadId, "--messages", "0", "--json"],
           stdin: "",
-          failed: (said) => ThreadSendFailed.make({ said })
+          failed: (said) => ThreadSendFailed.make({ said }),
+          missing: (said) => ThreadGone.make({ said })
         }).pipe(Effect.provideService(Repo, repo)),
         timedOut: (seconds) =>
           ThreadSendFailed.make({
@@ -86,6 +93,20 @@ export class ThreadSend extends Context.Service<ThreadSend, ThreadSendShape>()($
       })
       const { thread } = yield* ThreadShow.FromJson.decodeEffect(answer).pipe(
         Effect.mapError(() => ThreadSendFailed.make({ said: "t3 thread show returned no valid pending request count" }))
+      )
+      return thread
+    })
+    const find: ThreadSendShape["find"] = Effect.fn("ThreadSend.find")(function* (
+      threadId: string
+    ): Effect.fn.Return<void, ThreadSendFailed | ThreadGone, never> {
+      const thread = yield* show(threadId)
+      if (thread.archived) return yield* ThreadGone.make({ said: "the thread is archived" })
+    })
+    const checkReady: ThreadSendShape["checkReady"] = Effect.fn("ThreadSend.checkReady")(function* (
+      threadId: string
+    ): Effect.fn.Return<void, ThreadSendFailed, never> {
+      const thread = yield* show(threadId).pipe(
+        Effect.catchTag("ThreadGone", (gone) => Effect.fail(ThreadSendFailed.make({ said: gone.said })))
       )
       if (thread.pendingRequestCount > 0) {
         return yield* ThreadSendFailed.make({ said: "the thread is waiting for the operator" })
@@ -98,6 +119,6 @@ export class ThreadSend extends Context.Service<ThreadSend, ThreadSendShape>()($
       yield* checkReady(post.threadId)
       return yield* sendWith({ post, flags: steers ? ["--steer"] : [] })
     })
-    return ThreadSend.of({ send, checkReady, steer })
+    return ThreadSend.of({ send, find, checkReady, steer })
   }).pipe(Layer.effect(ThreadSend))
 }

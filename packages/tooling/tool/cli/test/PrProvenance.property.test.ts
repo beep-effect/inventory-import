@@ -19,6 +19,7 @@ import {
   Role,
   Session,
   SessionFacts,
+  SessionHelper,
   SessionKey,
   Slug,
   Title,
@@ -54,6 +55,7 @@ generates("Harness", Harness)
 generates("Role", Role)
 generates("PacketRoot", PacketRoot)
 generates("Packet", Packet)
+generates("SessionHelper", SessionHelper)
 generates("SessionFacts", SessionFacts)
 generates("Session", Session)
 generates("Footer", Footer)
