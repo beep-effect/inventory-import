@@ -116,7 +116,8 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
         who: Members.marcus,
         id: staged.id,
         set: { "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }) },
-        opening: 1
+        opening: 1,
+        saw: 0
       })
       const answered = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       const second = yield* client.imports

@@ -393,6 +393,40 @@ it.effect(
   })
 )
 
+/** The import's second confirm, after it was opened again. */
+const secondConfirm = ConfirmId.make("00000000-0000-4000-8000-000000000224")
+
+/** The story of an import whose confirms staged these plans, each after the change its screen had seen. */
+const storyOver = (
+  confirms: ReadonlyArray<{ readonly commandId: ConfirmId; readonly seen: number; readonly plan: ConfirmPlan }>
+) => {
+  const plans = ConfirmPlanStoreMemory.pipe(
+    Layer.tap((context) =>
+      Effect.forEach(
+        confirms,
+        (of) =>
+          Context.get(context, ConfirmPlanStore).stage({
+            organizationId,
+            plan: StagedConfirmPlan.make({
+              ...of,
+              planAt: 0,
+              shown: "reviewed",
+              digest: "reviewed",
+              replacements: []
+            })
+          }),
+        { concurrency: 1, discard: true }
+      ).pipe(Effect.orDie)
+    )
+  )
+  return Story.make(HistoryAfterCutover, {
+    layer: Layer.mergeAll(TakeBackItemsLive, ItemRowsLive, TakeBackItemsOnTakenBackLive).pipe(
+      Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
+      Layer.provide(plans)
+    )
+  })
+}
+
 /**
  * An import taken back a second time. Its first confirm created the crate and the bolt, and another import replaced the
  * bolt, so the first take-back removed the crate and kept the bolt. The other import was then taken back, which put the
@@ -403,7 +437,6 @@ it.effect(
 const secondTakeBack = Effect.fnUntraced(function* (input: {
   readonly replaces: boolean
 }): Effect.fn.Return<void, StoryFailure> {
-  const secondConfirm = ConfirmId.make("00000000-0000-4000-8000-000000000224")
   const crate = yield* A.findFirst(plan.rows, PlannedRow.guards.Ready).pipe(Effect.fromOption, Effect.orDie)
   const bolt = yield* A.findFirst(plan.rows, PlannedRow.guards.Update).pipe(Effect.fromOption, Effect.orDie)
   const older = yield* A.findFirst(confirmStock, (item) => item.sku === bolt.sku).pipe(Effect.fromOption, Effect.orDie)
@@ -416,36 +449,10 @@ const secondTakeBack = Effect.fnUntraced(function* (input: {
     plan.rows,
     (row) => PlannedRow.guards.Ready(row) || (input.replaces && PlannedRow.guards.Update(row))
   )
-  const staged = (of: { readonly commandId: ConfirmId; readonly seen: number; readonly plan: ConfirmPlan }) => ({
-    organizationId,
-    plan: StagedConfirmPlan.make({
-      commandId: of.commandId,
-      seen: of.seen,
-      planAt: 0,
-      shown: "reviewed",
-      digest: "reviewed",
-      plan: of.plan,
-      replacements: []
-    })
-  })
-  const plans = ConfirmPlanStoreMemory.pipe(
-    Layer.tap((context) =>
-      Effect.forEach(
-        [
-          staged({ commandId: confirmId, seen: 0, plan: firstPlan }),
-          staged({ commandId: secondConfirm, seen: 3, plan: ConfirmPlan.make({ draft: importId, rows: secondRows }) })
-        ],
-        (one) => Context.get(context, ConfirmPlanStore).stage(one),
-        { concurrency: 1, discard: true }
-      ).pipe(Effect.orDie)
-    )
-  )
-  const story = Story.make(HistoryAfterCutover, {
-    layer: Layer.mergeAll(TakeBackItemsLive, ItemRowsLive, TakeBackItemsOnTakenBackLive).pipe(
-      Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
-      Layer.provide(plans)
-    )
-  })
+  const story = storyOver([
+    { commandId: confirmId, seen: 0, plan: firstPlan },
+    { commandId: secondConfirm, seen: 3, plan: ConfirmPlan.make({ draft: importId, rows: secondRows }) }
+  ])
   const life = Import.ref(importId)
   const crateLife = Item.ref(`${organizationId}/${crate.sku}`)
   const boltLife = Item.ref(`${organizationId}/${bolt.sku}`)
@@ -529,6 +536,101 @@ const secondTakeBack = Effect.fnUntraced(function* (input: {
     )
   )
 })
+
+/**
+ * One take-back of an import whose two confirms both replaced the bolt: the first put it from its first version on the
+ * second, the import was opened again without a take-back, its row was changed, and the second confirm put the bolt on
+ * the third. The bolt goes back a version at a time, the latest replace first: the other way round, the first restore
+ * finds a version it did not write, keeps the bolt, and leaves it on the second.
+ */
+const replacedTwice = Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryFailure> {
+  const update = yield* A.findFirst(plan.rows, PlannedRow.guards.Update).pipe(Effect.fromOption, Effect.orDie)
+  const older = yield* A.findFirst(confirmStock, (item) => item.sku === update.sku).pipe(
+    Effect.fromOption,
+    Effect.orDie
+  )
+  const changed = PlannedRow.cases.Update.make(
+    Struct.assign(update, { item: ItemFields.make(Struct.assign(update.item, { name: "Changed after the reopen" })) })
+  )
+  const first = { version: "reviewed", fields: yield* itemText.encodeEffect(fieldsOf(older)).pipe(Effect.orDie) }
+  const second = {
+    version: `${confirmId}/${update.rowNumber}/0`,
+    fields: yield* itemText.encodeEffect(update.item).pipe(Effect.orDie)
+  }
+  const third = {
+    version: `${secondConfirm}/${update.rowNumber}/0`,
+    fields: yield* itemText.encodeEffect(changed.item).pipe(Effect.orDie)
+  }
+  const story = storyOver([
+    { commandId: confirmId, seen: 0, plan: ConfirmPlan.make({ draft: importId, rows: [update] }) },
+    { commandId: secondConfirm, seen: 2, plan: ConfirmPlan.make({ draft: importId, rows: [changed] }) }
+  ])
+  const life = Import.ref(importId)
+  const boltLife = Item.ref(`${organizationId}/${update.sku}`)
+  const counts = { created: 0, updated: 1, already: 0, notImported: 0 }
+  const walk = { removed: 0, restored: 2, kept: 0, keptReplaced: 0 }
+  yield* story(
+    Story.given(
+      boltLife,
+      ItemCreated.Event.make({
+        ...first,
+        organizationId,
+        createdBy: by,
+        importId: seedImport,
+        confirm: "seed",
+        row: 1,
+        part: 0
+      }),
+      ItemReplaced.Event.make({
+        ...second,
+        importId,
+        confirm: confirmId,
+        was: first.fields,
+        wasVersion: first.version,
+        by
+      }),
+      ItemReplaced.Event.make({
+        ...third,
+        importId,
+        confirm: secondConfirm,
+        was: second.fields,
+        wasVersion: second.version,
+        by
+      })
+    ),
+    Story.given(
+      life,
+      ImportStaged.Event.make({ organizationId, by, rows: 1, fileName: "twice.csv", columns: "by heading" }),
+      ImportConfirmed.Event.make({ ...counts, change: 1, plan: confirmId, by }),
+      ItemsWritten.Event.make({ plan: confirmId, created: 0, updated: 1, skipped: [] }),
+      ImportReopened.Event.make({ change: 2, by }),
+      ImportConfirmed.Event.make({ ...counts, change: 3, plan: secondConfirm, by }),
+      ItemsWritten.Event.make({ plan: secondConfirm, created: 0, updated: 1, skipped: [] })
+    ),
+    Story.provide(CurrentActor, owner),
+    Story.when(TakeBackImport.Command.make({ importId, seen: 3, kept: 0, keptReplaced: 0 })),
+    Story.then(
+      life,
+      ImportTakenBack.Event.make({ ...walk, by, change: 4, since: 0 }),
+      ItemsTakenBack.Event.make({ ...walk, by, takeBack: 4, keptRows: [] })
+    ),
+    Story.then(
+      boltLife,
+      ItemRestored.Event.make({ ...second, importId }),
+      ItemRestored.Event.make({ ...first, importId })
+    ),
+    Story.state(boltLife, { ...first, status: "Stored" }),
+    Story.saga(
+      TakeBackItems,
+      `takeback:${importId}:4`,
+      WalkStatus.Completed({ result: TakeBackWalk.make({ ...walk, keptRows: [] }) })
+    )
+  )
+})
+
+it.effect("one take-back puts back an item two confirms of the import replaced, the latest replace first", () =>
+  replacedTwice()
+)
 
 describe("TakeBackItems, an import taken back a second time", () => {
   it.effect("an item the first take-back kept, already there at the second confirm, stays stored", () =>

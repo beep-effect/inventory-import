@@ -2,7 +2,8 @@
  * A person's decisions on an open import, sent to the catalog's model as the screen sends a row's act (`DecideRow`),
  * one act a row, and waited for until `DraftRows` has written them where the review reads its rows. A test that needs
  * a colleague's decision stored before a confirm sends it here. The one thing not to break: each row is sent as the
- * first act on it (nothing seen there, no group, no match yet), so it is for a row nobody decided before.
+ * first act on it (no group, no match yet), so a row decided before is sent again only with the change its last
+ * decision was recorded at (`saw`).
  *
  * @packageDocumentation
  */
@@ -34,10 +35,13 @@ export const savedIn = Effect.fn("test.savedIn")(function* (input: {
   readonly id: ImportId
   readonly set: SavedDecisions
   readonly opening: number
+  /** The change the decision already on the rows was recorded at, or 0 for rows nobody decided. */
+  readonly saw: number
 }): Effect.fn.Return<number, S.SchemaError, Models | Scope.Scope> {
   const models = yield* Models
   const member = yield* models.catalogMember
   const headers = R.singleton(actingAsHeader, input.who.id)
+  const { saw } = input
   const sent = yield* Effect.forEach(
     R.toEntries(input.set),
     ([row, decision]) =>
@@ -47,12 +51,12 @@ export const savedIn = Effect.fn("test.savedIn")(function* (input: {
             {
               importId: input.id,
               row: RowId.make(row),
-              step: `saved-${input.who.id}-${row}`,
+              step: `saved-${input.who.id}-${row}-${saw}`,
               sawGroup: 0,
               covered: false,
               asItReads: false,
               opening: input.opening,
-              saw: 0,
+              saw,
               sawUndone: 0,
               flags,
               madeOn: 0,
@@ -77,4 +81,4 @@ export const savedIn = Effect.fn("test.savedIn")(function* (input: {
 
 /** `savedIn` on an import never confirmed: its first opening. */
 export const savedBy = (input: { readonly who: Member; readonly id: ImportId; readonly set: SavedDecisions }) =>
-  savedIn({ who: input.who, id: input.id, set: input.set, opening: 0 })
+  savedIn({ who: input.who, id: input.id, set: input.set, opening: 0, saw: 0 })
