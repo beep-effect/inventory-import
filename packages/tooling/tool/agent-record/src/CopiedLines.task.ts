@@ -11,6 +11,7 @@ import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as Iterable from "effect/Iterable"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 
@@ -18,11 +19,11 @@ import type { Segment } from "@beep/agent-record-model/Evidence"
 import { CopiedLine } from "@beep/agent-record-model/Message"
 
 import type { ReadLine, TranscriptPart } from "./ClaudeWitness.task.ts"
-import { costIn, readTranscript, resultsIn } from "./ClaudeWitness.task.ts"
+import { costIn, linesIn, resultsIn } from "./ClaudeWitness.task.ts"
 import type { Copies, FoundCopy, HeldFile } from "./CopiedLines.rules.ts"
 import { fileOfSource, noCopies, sortCopies, sourceOf } from "./CopiedLines.rules.ts"
+import type { LeftOut } from "./RefusedSessions.rules.ts"
 import { refusesFile } from "./RefusedSessions.rules.ts"
-import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 
 /** How many sources' names are held at once. A session is copied into few others, and those lie close together. */
 const heldAtOnce = 32
@@ -38,33 +39,34 @@ const heldIn = ({
   readonly parts: ReadonlyArray<TranscriptPart>
   readonly isErased: IsErased
 }): HeldFile => {
-  const lines = A.map(readTranscript(parts), (line) => ({
-    line,
-    source: O.flatMap(line.name, (name) => sourceOf({ name, file, isErased }))
-  }))
+  // Each line is let go before the next one is read. Only its ids are kept.
+  const read = pipe(
+    linesIn(parts),
+    Iterable.map((line) => ({
+      uuid: O.flatMap(line.name, ({ uuid }) => uuid),
+      source: O.flatMap(line.name, (name) => sourceOf({ name, file, isErased })),
+      results: resultsIn(line),
+      cost: costIn(line)
+    })),
+    A.fromIterable
+  )
   const names = A.filterMap(
-    lines,
-    Filter.fromPredicateOption(({ line, source }) =>
-      line.name.pipe(
-        O.flatMap(({ uuid }) => uuid),
-        O.map(
-          (uuid) =>
-            [
-              uuid,
-              O.map(source, (from) =>
-                CopiedLine.make({ session: from.session, line: O.getOrElse(from.line, () => uuid) })
-              )
-            ] as const
-        )
+    read,
+    Filter.fromPredicateOption(({ uuid, source }) =>
+      O.map(
+        uuid,
+        (id) =>
+          [
+            id,
+            O.map(source, (from) => CopiedLine.make({ session: from.session, line: O.getOrElse(from.line, () => id) }))
+          ] as const
       )
     )
   )
   return {
     lines: HashMap.fromIterable(names),
-    results: HashSet.fromIterable(A.flatMap(lines, ({ line }) => resultsIn(line))),
-    costs: HashSet.fromIterable(
-      A.flatMap(lines, ({ line, source }) => (O.isSome(source) ? [] : O.toArray(costIn(line))))
-    )
+    results: HashSet.fromIterable(A.flatMap(read, ({ results }) => results)),
+    costs: HashSet.fromIterable(A.flatMap(read, ({ source, cost }) => (O.isSome(source) ? [] : O.toArray(cost))))
   }
 }
 
@@ -93,8 +95,8 @@ export const makeCopyReader = Effect.fnUntraced(function* <E>({
 }: {
   /** The parts of a transcript, from every machine that sent it, without those of an erased session. */
   readonly open: (file: string) => Effect.Effect<ReadonlyArray<TranscriptPart>, E>
-  /** The store's list of erased sessions, or none where it has no list. */
-  readonly refused: O.Option<Pick<RefusedSessions, "entries">>
+  /** The erased sessions that this machine knows of, or none where it has no list. */
+  readonly refused: O.Option<LeftOut>
 }): Effect.fn.Return<
   (input: { readonly segment: Segment; readonly lines: ReadonlyArray<ReadLine> }) => Effect.Effect<Copies, E>
 > {

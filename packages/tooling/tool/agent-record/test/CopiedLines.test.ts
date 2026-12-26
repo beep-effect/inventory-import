@@ -207,6 +207,24 @@ layer(services)("Copied lines in a rebuild", (it) => {
   )
 
   it.effect(
+    "takes an answer that another session asked for as a copy, which goes with that session when it is erased",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const copied = { ...answered({ uuid: "s2", session: "later", tokens: 5 }), requestSessionId: "source" }
+      const later: Transcript = { session: "later", lines: [copied, asked({ uuid: "l1", session: "later" })] }
+      const held = yield* rebuilt({ transcripts: [source, later] })
+      assertTrue(Str.includes("(session 2, turn 4, modelCall 1, toolCall 1,")(held.said), held.said)
+      const erased = yield* rebuilt({ transcripts: [later], erased: "source" })
+      assertTrue(Str.includes("(session 1, turn 1, modelCall 0, toolCall 0,")(erased.said), erased.said)
+      assertTrue(Str.endsWith(" Copied lines of erased sessions left out: 1.")(erased.said), erased.said)
+      const forked = { ...copied, forkedFrom: from({ session: "middle", line: "m2" }) }
+      const last: Transcript = { session: "later", lines: [forked, asked({ uuid: "l1", session: "later" })] }
+      const through = yield* rebuilt({ transcripts: [last], erased: "source" })
+      assertTrue(Str.includes("(session 1, turn 1, modelCall 0, toolCall 0,")(through.said), through.said)
+      assertTrue(Str.endsWith(" Copied lines of erased sessions left out: 1.")(through.said), through.said)
+    })
+  )
+
+  it.effect(
     "keeps the result of a copied tool use where the source stopped before it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const { said, rows } = yield* rebuilt({
@@ -424,22 +442,24 @@ layer(services)("Copied lines in a rebuild", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const before = { timestamp: "2030-12-31T10:00:00Z", cwd: "/sample/source", gitBranch: "source-branch" }
       const written = { cwd: "/sample/fork", gitBranch: "fork-branch" }
-      const { rows } = yield* rebuilt({
-        transcripts: [
-          { session: "source", lines: A.map(source.lines, (line) => ({ ...line, ...before })) },
-          {
-            session: "fork",
-            lines: [
-              ...A.map(A.take(fork.lines, 3), (line) => ({ ...line, ...before })),
-              { ...asked({ uuid: "f4", session: "fork" }), ...written }
-            ]
-          }
+      const first: Transcript = {
+        session: "source",
+        lines: A.map(source.lines, (line) => ({ ...line, ...before }))
+      }
+      const second: Transcript = {
+        session: "fork",
+        lines: [
+          ...A.map(A.take(fork.lines, 3), (line) => ({ ...line, ...before })),
+          { ...asked({ uuid: "f4", session: "fork" }), ...written }
         ]
-      })
-      const described = yield* rows(
-        "SELECT date::VARCHAR, worktree.value, branch.value, settings.modelAnswered.kind FROM read_parquet('{tables}/session/*/*.parquet', hive_partitioning = true) WHERE session.sessionId = 'fork'"
-      )
-      deepStrictEqual(described, [["2031-01-01", "/sample/fork", "fork-branch", "Unknown"]])
+      }
+      for (const transcripts of [[first, second], [second]]) {
+        const { rows } = yield* rebuilt({ transcripts })
+        const described = yield* rows(
+          "SELECT date::VARCHAR, worktree.value, branch.value, settings.modelAnswered.kind FROM read_parquet('{tables}/session/*/*.parquet', hive_partitioning = true) WHERE session.sessionId = 'fork'"
+        )
+        deepStrictEqual(described, [["2031-01-01", "/sample/fork", "fork-branch", "Unknown"]])
+      }
     })
   )
 

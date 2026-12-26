@@ -190,7 +190,7 @@ layer(services)("an erase and the list of erased sessions", (it) => {
       const captured = Command.runWith(agentsCaptureCommand, { version: "0.0.0" })([]).pipe(store.atHome, withLines)
       const sent = Command.runWith(sendCommand, { version: "0.0.0" })([]).pipe(listOn(store.field), store.atHome)
       yield* store.setUp
-      yield* Command.runWith(enrollCommand, { version: "0.0.0" })([
+      const enrolled = yield* Command.runWith(enrollCommand, { version: "0.0.0" })([
         "--worker",
         store.url,
         "--person",
@@ -199,7 +199,8 @@ layer(services)("an erase and the list of erased sessions", (it) => {
         "studio",
         "--repository",
         "invented/widgets=/invented/widgets"
-      ]).pipe(store.atHome)
+      ]).pipe(store.atHome, withLines)
+      assertTrue(says("private-models.json is missing or holds no list.")(enrolled.lines))
       yield* listPrivateModels(`${store.home}/.config/agent-record`)
 
       yield* appendBoth
@@ -350,24 +351,27 @@ layer(services)("an erase and the list of erased sessions", (it) => {
   )
 
   it.effect(
-    "has the session on the list and the store held before it starts, and says so when the same erase runs again",
+    "has the session on the list, the store held and no messages kept before it starts, and says so when it runs again",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Needs> {
       const store = yield* eraseStore()
       yield* store.setUp
       yield* store.plant({ machine: "one", files: [fileOf("session"), fileOf("keep")] })
-      const seen = yield* Ref.make(O.none<{ readonly ids: ReadonlyArray<string>; readonly holds: number }>())
+      const before = yield* oldTable(store.messages)
+      const seen = yield* Ref.make(
+        O.none<{ readonly ids: ReadonlyArray<string>; readonly holds: number; readonly isLeft: boolean }>()
+      )
       const erased = yield* store.erase({
         args: erasing("session"),
         onTheWay: atStart(({ answer }) =>
-          store.list.pipe(
-            Effect.flatMap((list) => Ref.set(seen, O.some(list))),
+          Effect.all({ list: store.list, isLeft: Effect.orDie(before.isLeft) }, { concurrency: 1 }).pipe(
+            Effect.flatMap(({ list, isLeft }) => Ref.set(seen, O.some({ ...list, isLeft }))),
             Effect.andThen(answer)
           )
         )
       })
       assertSuccess(erased.value, undefined)
       const atTheStart = yield* Ref.get(seen)
-      deepStrictEqual(atTheStart, O.some({ ids: ["session"], holds: 1 }))
+      deepStrictEqual(atTheStart, O.some({ ids: ["session"], holds: 1, isLeft: false }))
       const after = yield* store.list
       deepStrictEqual(after, { ids: ["session"], holds: 0 })
       const table = yield* oldTable(store.messages)

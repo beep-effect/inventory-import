@@ -20,6 +20,7 @@ import type { MessageQuery, MessageSearchShape } from "@beep/agent-record-model/
 import { FoundMessage, MessageCoverage, MessagesFound } from "@beep/agent-record-model/MessageSearch"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { sameLetters } from "./MessageLines.rules.ts"
 import { messagesTable } from "./Messages.task.ts"
 import { openParquet } from "./Parquet.task.ts"
 import { refusedKeys, refusedSources } from "./RefusedSessions.rules.ts"
@@ -43,7 +44,14 @@ interface Condition {
 }
 
 /** A text as the search compares it: letters without case or accent, and any space or line break as one space. */
-const plain = (text: string) => String.raw`regexp_replace(strip_accents(lower(${text})), '[\s\p{Z}]+', ' ', 'g')`
+const plain = (text: string): string => {
+  const letters = A.reduce(
+    sameLetters,
+    `strip_accents(lower(${text}))`,
+    (sql, [from, to]) => `replace(${sql}, '${from}', '${to}')`
+  )
+  return String.raw`regexp_replace(${letters}, '[\s\p{Z}]+', ' ', 'g')`
+}
 
 /** The conditions a message has to meet. Every value is bound, so no character of a word acts as a pattern. */
 const conditions = (query: MessageQuery): ReadonlyArray<Condition> => [

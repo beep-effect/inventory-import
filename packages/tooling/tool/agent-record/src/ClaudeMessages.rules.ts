@@ -59,17 +59,30 @@ export interface Said {
   readonly text: MessageText
 }
 
+/**
+ * What is kept of a line for the messages: its words, and what the line says of itself
+ *
+ * @category models
+ */
+export interface Spoken {
+  /** The harness's own id of the line. */
+  readonly id: O.Option<string>
+  readonly at: O.Option<DateTime.Utc>
+  readonly said: ReadonlyArray<Said>
+  /** Every session that the line says is in one thread with its own. */
+  readonly joins: ReadonlyArray<string>
+}
+
 const notice = ByHarness.make({ sign: "Notice" })
 const plan = ByOtherAgent.make({ sign: "Plan" })
 const subAgentTask = ByOtherAgent.make({ sign: "SubAgentTask" })
 const otherProgram = ByUnknown.make({ sign: "OtherProgram" })
 
-/** The programs in which a person types, and nobody else. */
+/** The programs that a person types into. */
 const prompts: ReadonlyArray<string> = ["cli", "claude-desktop", "claude-vscode"]
 
 /** Where T3 Code can go over to another author inside one message. */
-const changes =
-  /(?=\n\n\[T3 Code: (?:the agent in T3 thread|scheduled task|this message came through) |\n\nThe thread you launched, .*, ended: |\n\nUser message:\n)/
+const changes = /(?=\n\n\[T3 Code: |\n\nThe thread you launched, .*, ended: |\n\nUser message:\n)/
 
 /** A stretch of a message, with its author where it was put in. */
 interface Piece {
@@ -206,6 +219,25 @@ const inT3Code =
       : otherProgram
   }
 
+/** Who gave an answer that nothing marks. T3 Code marks messages and no answer, so there a missing mark shows less. */
+const inAnswer =
+  (usual: Reading["usual"]): Reading["usual"] =>
+  (unmarked) => {
+    const author = usual(unmarked)
+    return author.sign === "UnmarkedInT3" ? ByPerson.make({ sign: "AnsweredInT3" }) : author
+  }
+
+/**
+ * Who wrote words that nothing marks in a program that a person types into. A `claude -p` that an agent runs in the
+ * terminal gives the terminal as its program too, and only what its prompt came through tells it from a person's.
+ */
+const atPrompt = ({ entrypoint, promptSource }: SignLine): MessageAuthor => {
+  if (O.contains(promptSource, "suggestion_accepted")) return ByPerson.make({ sign: "SuggestionAccepted" })
+  return O.contains(entrypoint, "cli") && O.contains(promptSource, "sdk")
+    ? otherProgram
+    : ByPerson.make({ sign: "TypedAtPrompt" })
+}
+
 /** Who wrote words that nothing marks, by the program that recorded them. */
 const byProgram = (line: SignLine): Reading["usual"] => {
   const always = (author: MessageAuthor) => () => author
@@ -213,7 +245,7 @@ const byProgram = (line: SignLine): Reading["usual"] => {
   return O.match(line.entrypoint, {
     onNone: () => always(ByUnknown.make({ sign: "NoProgram" })),
     onSome: (program) => {
-      if (A.contains(prompts, program)) return always(ByPerson.make({ sign: "TypedAtPrompt" }))
+      if (A.contains(prompts, program)) return always(atPrompt(line))
       return program === "t3-code" ? inT3Code(line) : always(otherProgram)
     }
   })
@@ -264,7 +296,7 @@ export const saidIn = ({
       : { isInT3: SignLine.isInT3(line), usual: byPrompt }
   const [, parts] = A.mapAccum(said, nobody, (sender, { words, isReply }) => {
     if (isReply) {
-      const [, answer] = authored({ words, reading: { isInT3: false, usual: byPrompt }, before: nobody })
+      const [, answer] = authored({ words, reading: { isInT3: false, usual: inAnswer(byPrompt) }, before: nobody })
       return [sender, joined(answer)]
     }
     const [after, found] = authored({ words, reading, before: sender })
@@ -273,3 +305,32 @@ export const saidIn = ({
   })
   return A.map(A.flatten(parts), settled(line))
 }
+
+/** A sub-agent's file lies in a folder, or beside its parent's under a name of its own. */
+const isMain = (file: string): boolean => !/\/|^agent-/.test(file)
+
+/**
+ * What a line says and names, or nothing where it is of no known kind.
+ *
+ * **Details**
+ *
+ * It needs no other line. Nothing else of the record is kept, so a tool's answer can be let go once the line is read.
+ *
+ * @see {@link saidIn} for who wrote each part
+ * @category converting
+ */
+export const spokenIn = ({
+  record,
+  file
+}: {
+  /** The line as plain data. */
+  readonly record: unknown
+  /** The transcript it stands in, by its path under the projects folder. */
+  readonly file: string
+}): O.Option<Spoken> =>
+  O.map(SignLine.decodeUnknownOption(record), (line) => ({
+    id: O.filter(line.uuid, Str.isNonEmpty),
+    at: SignLine.writtenAt(line),
+    said: saidIn({ line, isMain: isMain(file) }),
+    joins: SignLine.joins(line)
+  }))

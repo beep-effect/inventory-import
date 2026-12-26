@@ -46,8 +46,8 @@ import { grokParserVersion, grokSessionOf, parseGrok } from "./GrokWitness.task.
 import { messagesIn } from "./MessageRows.rules.ts"
 import type { MessageStage } from "./Messages.task.ts"
 import { openParquet, writePartition } from "./Parquet.task.ts"
+import type { LeftOut } from "./RefusedSessions.rules.ts"
 import { refusesEvidence, withoutRefusedName } from "./RefusedSessions.rules.ts"
-import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 import { unpackSegment } from "./SegmentBytes.rules.ts"
 import { t3ThreadFile, t3ThreadOf } from "./T3Capture.schema.ts"
 import { parseT3, t3ParserVersion } from "./T3Witness.task.ts"
@@ -361,8 +361,8 @@ interface RebuildInput {
     readonly file: string
   }) => Effect.Effect<void, Failure>
   readonly senders?: HashMap.HashMap<string, { readonly person: GitHubLogin; readonly machine: MachineName }>
-  /** The store's list of erased sessions. What it refuses is never opened or named, and the summary counts it. */
-  readonly refused?: Pick<RefusedSessions, "entries">
+  /** The erased sessions that are known. What they refuse is never opened or named, and the summary counts it. */
+  readonly refused?: LeftOut
   /** Takes what was said in each transcript. A rebuild that is given none keeps no message. */
   readonly messages?: Pick<MessageStage, "take" | "fold">
 }

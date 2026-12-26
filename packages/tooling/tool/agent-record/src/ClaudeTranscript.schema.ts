@@ -60,6 +60,13 @@ class SpawnResult extends S.Opaque<SpawnResult, { readonly brand: unique symbol 
 ) {
   static readonly decodeUnknownOption = S.decodeUnknownOption(SpawnResult)
 }
+/** A tool's result can be as large as a file. Only the child that it names is kept, where it names one. */
+const spawned = S.optionalKey(S.Unknown).pipe(
+  S.decodeTo(S.optionalKey(SpawnResult), {
+    decode: SchemaGetter.transformOptional(O.flatMap(SpawnResult.decodeUnknownOption)),
+    encode: SchemaGetter.passthroughSubtype()
+  })
+)
 class ChildProgress extends S.Opaque<ChildProgress, { readonly brand: unique symbol }>()(
   S.Struct({
     // literal-case: Claude Code writes these transcript progress types.
@@ -109,7 +116,7 @@ class TranscriptLine extends S.Opaque<TranscriptLine, { readonly brand: unique s
     ultracode: flag,
     route: text,
     message: S.optionalKey(Message),
-    toolUseResult: S.optionalKey(S.Unknown)
+    toolUseResult: spawned
   }).pipe($I.annotate("TranscriptLine", { description: "One dated record of a Claude Code transcript" }))
 ) {
   static readonly decodeUnknownOption = S.decodeUnknownOption(TranscriptLine)
@@ -154,18 +161,13 @@ export const readTranscriptLine = (input: unknown) => TranscriptLine.decodeUnkno
  * @category converting
  */
 export const readUsage = (input: unknown) => RecordedUsage.decodeUnknownOption(input)
-/**
- * The tool result names the actual agent, whose ID can differ from the tool use ID.
- *
- * @category converting
- */
-export const readSpawn = (input: unknown) => SpawnResult.decodeUnknownOption(input)
 
 const name = S.OptionFromOptionalKey(S.NonEmptyString)
 class LineName extends S.Opaque<LineName, { readonly brand: unique symbol }>()(
   S.Struct({
     uuid: name,
     sessionId: name,
+    requestSessionId: name,
     forkedFrom: S.OptionFromOptionalKey(S.Struct({ sessionId: S.NonEmptyString, messageUuid: name }))
   }).pipe(
     $I.annotate("LineName", {

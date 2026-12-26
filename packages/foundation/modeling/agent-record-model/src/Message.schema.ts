@@ -52,9 +52,13 @@ export declare namespace AuthorKind {
 }
 
 // literal-case: these are this record's own signs.
-const PersonSign = LiteralKit(["TypedAtPrompt", "UnmarkedInT3", "SetApartInT3"]).pipe(
-  $I.annotate("PersonSign", { description: "What shows that the person wrote it" })
-)
+const PersonSign = LiteralKit([
+  "TypedAtPrompt",
+  "SuggestionAccepted",
+  "UnmarkedInT3",
+  "SetApartInT3",
+  "AnsweredInT3"
+]).pipe($I.annotate("PersonSign", { description: "What shows that the person wrote it" }))
 
 /**
  * The person wrote it, as far as the sign can show
@@ -62,13 +66,17 @@ const PersonSign = LiteralKit(["TypedAtPrompt", "UnmarkedInT3", "SetApartInT3"])
  * **Details**
  *
  * `TypedAtPrompt` is the strong sign: nothing marks the words as anybody else's, and only people type into the program
- * that recorded them. The other two are weaker. With `UnmarkedInT3` the words came through T3 Code, which marks what
- * agents and schedules send. With `SetApartInT3` its words for a person's message stand before them.
+ * that recorded them. The others are weaker. With `SuggestionAccepted` the harness worded the message and the person
+ * sent it, so it shows what they agreed to and never how they say a thing. With `UnmarkedInT3` the words came through
+ * T3 Code, which marks what agents and schedules send. With `SetApartInT3` its words for a person's message stand
+ * before them. With `AnsweredInT3` they came with a refusal there, and T3 Code has no mark for who refused.
  *
  * **Gotchas**
  *
- * T3 Code puts no mark on what it tells the agents of a workflow, so that reads as `UnmarkedInT3`. An agent that quotes
- * T3 Code's words for a person's message gives `SetApartInT3`. Neither proves alone that a person wrote the words.
+ * T3 Code puts no mark on what it tells the agents of a workflow, nor on a suggestion that a person took over in it. An
+ * agent that runs `claude -p` in one of its threads leaves no mark either. All of these read as `UnmarkedInT3`. An
+ * agent that quotes T3 Code's words for a person's message gives `SetApartInT3`. Neither proves alone that a person
+ * wrote the words.
  *
  * @see {@link ByPerson.Encoded} for the `kind` and `sign` fields
  * @category models
@@ -89,7 +97,7 @@ export declare namespace ByPerson {
    */
   export interface Encoded {
     readonly kind: "Person"
-    readonly sign: "TypedAtPrompt" | "UnmarkedInT3" | "SetApartInT3"
+    readonly sign: "TypedAtPrompt" | "SuggestionAccepted" | "UnmarkedInT3" | "SetApartInT3" | "AnsweredInT3"
   }
 }
 
@@ -188,18 +196,24 @@ export declare namespace ByHarness {
   }
 }
 
-const UnknownSign = LiteralKit(["Scheduled", "ThroughTools", "PerhapsPlan", "OtherProgram", "NoProgram"]).pipe(
-  $I.annotate("UnknownSign", { description: "Why nobody can tell who wrote it" })
-)
+const UnknownSign = LiteralKit([
+  "Scheduled",
+  "ThroughTools",
+  "NotUserInput",
+  "PerhapsPlan",
+  "OtherProgram",
+  "NoProgram"
+]).pipe($I.annotate("UnknownSign", { description: "Why nobody can tell who wrote it" }))
 
 /**
  * The transcript does not say who wrote it
  *
  * **Details**
  *
- * T3 Code marked it as sent by a schedule or through its tools, which a person or an agent can have set up. Or it opens
- * as the harness's own message for an approved plan does, and nothing else shows such a plan. Or nothing marks it, and the
- * program that recorded it is none that only a person types into, or is not named.
+ * T3 Code marked it as sent by a schedule or through its tools, which a person or an agent can have set up. Or a mark
+ * says that no user typed it, and not who did (`NotUserInput`). Or it opens as the harness's own message for an
+ * approved plan does, and nothing else shows such a plan. Or nothing marks it, and it did not come from the prompt of a
+ * program that only a person types into, or no program is named.
  *
  * @see {@link ByUnknown.Encoded} for the `kind` and `sign` fields
  * @category models
@@ -220,7 +234,7 @@ export declare namespace ByUnknown {
    */
   export interface Encoded {
     readonly kind: "Unknown"
-    readonly sign: "Scheduled" | "ThroughTools" | "PerhapsPlan" | "OtherProgram" | "NoProgram"
+    readonly sign: "Scheduled" | "ThroughTools" | "NotUserInput" | "PerhapsPlan" | "OtherProgram" | "NoProgram"
   }
 }
 

@@ -26,8 +26,6 @@ import * as Str from "effect/String"
 import { LineBytes, Message } from "@beep/agent-record-model/Message"
 import { ParserVersion, SessionKey } from "@beep/agent-record-model/Witness"
 
-import { SignLine } from "./ClaudeLine.schema.ts"
-import { saidIn } from "./ClaudeMessages.rules.ts"
 import type { ReadLine } from "./ClaudeWitness.task.ts"
 import type { Copies } from "./CopiedLines.rules.ts"
 import { CopyFate } from "./CopiedLines.rules.ts"
@@ -59,9 +57,6 @@ export interface FileMessages {
   readonly unreadLines: number
 }
 
-/** A sub-agent's file lies in a folder, or beside its parent's under a name of its own. */
-const isMain = (file: string): boolean => !/\/|^agent-/.test(file)
-
 /** Two captures of one file, or two copies of one missing line, give the same name. */
 const nameOf = ({ session, copiedFrom, line, file, place }: Message): string =>
   pipe(
@@ -81,10 +76,10 @@ const sessionIn = (lines: ReadonlyArray<ReadLine>): O.Option<string> =>
     return O.orElse(byLines, () => byPath)
   })
 
-/** The sessions that a line itself names: the one it was written in, and the one it was copied from. */
+/** The sessions that a line itself names: the ones it was written in, asked for in and copied from. */
 const namedBy = ({ name }: Pick<ReadLine, "name">): ReadonlyArray<string> =>
-  A.flatMap(O.toArray(name), ({ sessionId, forkedFrom }) =>
-    A.getSomes([sessionId, O.map(forkedFrom, (source) => source.sessionId)])
+  A.flatMap(O.toArray(name), ({ sessionId, requestSessionId, forkedFrom }) =>
+    A.getSomes([sessionId, requestSessionId, O.map(forkedFrom, (source) => source.sessionId)])
   )
 
 /**
@@ -95,7 +90,7 @@ const namedBy = ({ name }: Pick<ReadLine, "name">): ReadonlyArray<string> =>
  * A line that another session's transcript holds is left out, and so is one copied from an erased session. Their links
  * still count, because the two sessions are one thread.
  *
- * @see {@link saidIn} for who wrote each part of a line
+ * @see {@link ReadLine} for what is known of each line
  * @category converting
  */
 export const messagesIn = ({
@@ -110,37 +105,32 @@ export const messagesIn = ({
     const { source, file, writer } = segment
     yield* O.liftPredicate(file, Str.endsWith(".jsonl"))
     const session = yield* sessionIn(lines)
-    const read = A.map(lines, (line) => ({ ...line, sign: O.flatMap(line.record, SignLine.decodeUnknownOption) }))
-    const signs = A.filterMap(
-      read,
-      Filter.fromPredicateOption(({ sign }) => sign)
-    )
-    const [, said] = A.mapAccum(read, 0, (place, line, at) => {
+    const [, said] = A.mapAccum(lines, 0, (place, line, at) => {
       const fate = copies.fates.pipe(
         HashMap.get(at),
         O.getOrElse(() => CopyFate.Kept({ copied: O.none(), through: [] }))
       )
-      const written = O.all({ sign: line.sign, bytes: line.bytes })
+      const written = O.all({ spoken: line.spoken, bytes: line.bytes })
       if (O.isNone(written) || !CopyFate.$is("Kept")(fate)) return [place, O.none<SaidLine>()]
-      const { sign, bytes } = written.value
+      const { spoken, bytes } = written.value
       const behind = pipe(
         [...namedBy(line), ...O.toArray(sessionOf({ harness: source.harness, file })), ...fate.through],
         A.filter((other) => other !== session),
         A.dedupe
       )
-      const messages = A.map(saidIn({ line: sign, isMain: isMain(file) }), ({ author, text }, index) =>
+      const messages = A.map(spoken.said, ({ author, text }, index) =>
         Message.make({
           session: SessionKey.make({ harness: source.harness, sessionId: session }),
           writer,
           repository: source.repository,
           file,
           place: place + index,
-          at: SignLine.writtenAt(sign),
+          at: spoken.at,
           author,
           text,
           segment: line.segment.sha256,
           bytes: LineBytes.make(bytes),
-          line: O.filter(sign.uuid, Str.isNonEmpty),
+          line: spoken.id,
           copiedFrom: fate.copied,
           behind,
           parsedBy
@@ -155,13 +145,11 @@ export const messagesIn = ({
     })
     return {
       session,
-      sameThreadAs: A.dedupe(A.flatMap(signs, SignLine.joins)),
+      sameThreadAs: A.dedupe(
+        A.flatMap(lines, ({ spoken }) => O.match(spoken, { onNone: () => [], onSome: ({ joins }) => joins }))
+      ),
       lines: A.getSomes(said),
-      // A record of another kind says nothing. One of a known kind that does not decode is unread, as broken JSON is.
-      unreadLines: A.filter(
-        read,
-        ({ sign, record }) => O.isNone(sign) && !O.exists(record, (value) => !SignLine.isJudged(value))
-      ).length
+      unreadLines: A.countBy(lines, ({ isUnread }) => isUnread)
     }
   })
 

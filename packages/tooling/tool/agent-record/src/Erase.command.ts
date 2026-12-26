@@ -262,7 +262,10 @@ const finishErase = Effect.fnUntraced(
     yield* applyAll({ client, operation })
     // One that read the evidence before the edits may have gathered it only now.
     yield* forgetMessages(messages)
-    const refused = yield* holdIfPossible({ hold, jobs: [started.job] })
+    const list = yield* holdIfPossible({ hold, jobs: [started.job] })
+    const { entries } = O.getOrElse(list, () => ({ entries: [] }))
+    // The list may lack this session: this machine may have no list, and a resumed erase may not know the sender.
+    const refused = O.some({ entries: [...entries, ...O.toArray(sessionOfJob(started.job))] })
     const published = yield* publishSharedRebuild({ url: hold.url, kept, messages, refused, erase: true }).pipe(
       Effect.scoped
     )

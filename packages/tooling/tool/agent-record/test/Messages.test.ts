@@ -26,14 +26,14 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 import * as TestClock from "effect/testing/TestClock"
 
-import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
+import { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { forgetMessages, stageMessages } from "../src/Messages.task.ts"
+import { forgetMessages, stageMessages, whyUnwritten } from "../src/Messages.task.ts"
 import { rebuild } from "../src/Rebuild.task.ts"
 import { eraseStore, onRoute, unavailable } from "./support/EraseStore.fixture.ts"
 import { withLines } from "./support/Lines.fixture.ts"
-import { coverageKept, keep, messagesKept, typed } from "./support/Messages.fixture.ts"
+import { coverageKept, groupsKept, keep, messagesKept, typed } from "./support/Messages.fixture.ts"
 import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
 
 type Needs =
@@ -161,6 +161,37 @@ layer(services)("the private table of messages", (it) => {
   )
 
   it.effect(
+    "keeps every message of three parts, and does not gather them all in one group",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      const folder = `${data}/messages`
+      // Each of the first two fills a part by itself.
+      const long = Str.repeat(8_000_000)("x")
+      yield* keep({
+        data,
+        files: [
+          { file: "first.jsonl", lines: [typed({ session: "first", uuid: "line-1", says: `one ${long}` })] },
+          { file: "second.jsonl", lines: [typed({ session: "second", uuid: "line-2", says: `two ${long}` })] },
+          { file: "third.jsonl", lines: [typed({ session: "third", uuid: "line-3", says: "six" })] }
+        ]
+      })
+      const messages = yield* stageMessages(folder)
+      yield* rebuild({ data, messages })
+      yield* messages.commit
+      const rows = yield* messagesKept(folder)
+      const begun = A.map(rows, ([, session, text]) => [session, Str.slice(0, 3)(String(text))])
+      deepStrictEqual(begun, [
+        ["first", "one"],
+        ["second", "two"],
+        ["third", "six"]
+      ])
+      const groups = yield* groupsKept(folder)
+      assertTrue(groups > 1)
+    })
+  )
+
+  it.effect(
     "keeps the table in use when a build ends without its commit, and nothing of that build",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
@@ -208,6 +239,55 @@ layer(services)("the private table of messages", (it) => {
   )
 
   it.effect(
+    "says that its messages were removed when an erase takes its folder before they are written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      const folder = `${data}/messages`
+      const messages = yield* stageMessages(folder)
+      yield* forgetMessages(folder)
+      const folded = yield* messages.fold({ repeated: 0, ofErased: 0, unresolved: 0 }).pipe(Effect.result)
+      assertFailure(
+        folded,
+        RebuildStopped.make({
+          reason:
+            "The messages that this build had gathered were removed meanwhile, by an erase or by another build " +
+            "that was published first. Nothing was published. Run this again."
+        })
+      )
+    })
+  )
+
+  it("tells too little memory from too little disk, and repeats nothing of what the engine said", () => {
+    const why = (engine: string) => whyUnwritten({ engine, isThere: true })
+    const memory = why("Error: Out of Memory Error: could not allocate block of size 256.0 KiB for private words")
+    const spill = why("Error: Out of Memory Error: failed to offload. See the 'max_temp_directory_size' setting.")
+    const disk = why("Error: IO Error: No space left on device")
+    assertTrue(Str.includes("More free space does not help.")(memory))
+    assertTrue(!Str.includes("private words")(memory))
+    assertTrue(Str.includes("Check the free space")(disk))
+    deepStrictEqual(spill, disk)
+  })
+
+  it.effect(
+    "removes what a build that began earlier left once its own table is in place, and not what a later one gathers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const data = yield* fs.makeTempDirectoryScoped()
+      const folder = `${data}/messages`
+      yield* fs.makeDirectory(`${folder}/.stage-killed`, { recursive: true })
+      const scope = yield* Scope.make()
+      const messages = yield* stageMessages(folder).pipe(Scope.provide(scope))
+      yield* fs.makeDirectory(`${folder}/.stage-later`)
+      yield* messages.fold({ repeated: 0, ofErased: 0, unresolved: 0 })
+      yield* messages.commit
+      yield* Scope.close(scope, Exit.void)
+      const left = yield* builds(folder)
+      deepStrictEqual(left, [".stage-later"])
+    })
+  )
+
+  it.effect(
     "removes the folder that a killed build left a day ago, and not the one of a build at work",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
@@ -238,6 +318,17 @@ const fileOf = (session: string) =>
   )
 const erasing = ["--session", "session", "--reason", "fixture cleanup"]
 
+/** A Worker that does not confirm the publication, so that an erase stops with its journal open. */
+const stopsAtPublication = onRoute({
+  method: "PUT",
+  path: "/rebuild/current",
+  change: ({ request }) => request.pipe(unavailable, Effect.succeed)
+})
+const unpublished = {
+  tag: "RebuildStopped",
+  reason: "Could not confirm publication of the Witness generation. Check the Worker and retry."
+}
+
 layer(services)("an erase and the private table of messages", (it) => {
   it.effect(
     "removes the messages of this machine when it begins, and keeps those of the other sessions when it ends",
@@ -250,24 +341,39 @@ layer(services)("an erase and the private table of messages", (it) => {
       const messages = yield* stageMessages(store.messages)
       yield* messages.fold({ repeated: 0, ofErased: 0, unresolved: 0 })
       yield* messages.commit
-      const stopped = yield* store.erase({
-        args: erasing,
-        onTheWay: onRoute({
-          method: "PUT",
-          path: "/rebuild/current",
-          change: ({ request }) => request.pipe(unavailable, Effect.succeed)
-        })
-      })
-      assertFailure(stopped.value, {
-        tag: "RebuildStopped",
-        reason: "Could not confirm publication of the Witness generation. Check the Worker and retry."
-      })
+      const stopped = yield* store.erase({ args: erasing, onTheWay: stopsAtPublication })
+      assertFailure(stopped.value, unpublished)
       const isLeft = yield* fs.exists(store.messages)
       assertTrue(!isLeft)
       const resumed = yield* store.erase({ args: erasing })
       assertSuccess(resumed.value, undefined)
       const rows = yield* messagesKept(store.messages)
       deepStrictEqual(rows, [["keep", "keep", "words of keep"]])
+    }),
+    120_000
+  )
+
+  it.effect(
+    "leaves out what another session copied when it goes on without the list and without the sender's name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const store = yield* eraseStore()
+      yield* store.setUp.pipe(Effect.orDie)
+      const kept = yield* fileOf("keep")
+      const from = { sessionId: "session", messageUuid: "line-of-session" }
+      const copied = typed({ session: "keep", uuid: "line-1", says: "words of session", from })
+      const copy = yield* UnknownValue.FromJson.encodeEffect(copied)
+      const files = [yield* fileOf("session"), { ...kept, text: `${copy}\n${kept.text}` }]
+      yield* store.plant({ machine: "one", files })
+      const stopped = yield* store.erase({ args: erasing, onTheWay: stopsAtPublication })
+      assertFailure(stopped.value, unpublished)
+      yield* fs.remove(store.copy)
+      const resumed = yield* store.erase({ args: erasing })
+      assertSuccess(resumed.value, undefined)
+      const rows = yield* messagesKept(store.messages)
+      deepStrictEqual(rows, [["keep", "keep", "words of keep"]])
+      const { copiesOfErased } = yield* coverageKept(store.messages)
+      deepStrictEqual(copiesOfErased, 1)
     }),
     120_000
   )

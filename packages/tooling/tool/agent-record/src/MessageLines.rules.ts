@@ -37,8 +37,26 @@ const unprintable = /[\p{Cc}\p{Cs}\u2028\u2029\u200E\u200F\u202A-\u202E\u2066-\u
 const inOneLine = flow(Str.normalize("NFC"), Str.replace(/\s+/gu, " "), Str.replace(unprintable, ""))
 const oneLine = flow(inOneLine, Str.trim)
 
+/**
+ * Small letters that taking away case and accent leaves apart from their own capital, each with what the search takes
+ * it for. The first of the last pair is the micro sign, and the second the Greek letter.
+ *
+ * @category constants
+ */
+export const sameLetters = [
+  ["ß", "ss"],
+  ["ς", "σ"],
+  ["ı", "i"],
+  ["\u00b5", "\u03bc"]
+] as const
+
 /** One letter without case or accent, as the search compares it. A few letters become several, and a lone mark none. */
-const plainLetter = flow(Str.normalize("NFD"), Str.replace(/\p{M}/gu, ""), Str.normalize("NFC"), Str.toLowerCase)
+const plainLetter = (letter: string): string =>
+  A.reduce(
+    sameLetters,
+    pipe(letter, Str.normalize("NFD"), Str.replace(/\p{M}/gu, ""), Str.normalize("NFC"), Str.toLowerCase),
+    (plainer: string, [from, to]) => Str.replaceAll(from, to)(plainer)
+  )
 
 /** Each letter by itself, since the case of some depends on where they stand in a word. */
 const plain = (text: string): string => A.join(A.map(A.fromIterable(text), plainLetter), "")

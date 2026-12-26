@@ -31,6 +31,19 @@ interface Sender {
   readonly machine: MachineName
 }
 
+/**
+ * The sessions that a rebuild leaves out. The sender is missing where an erase was not told it.
+ *
+ * @category models
+ */
+export interface LeftOut {
+  readonly entries: ReadonlyArray<{
+    readonly harness: Harness
+    readonly sessionId: string
+    readonly sender?: Sender | undefined
+  }>
+}
+
 /** A session by its harness alone. The id comes last, since only it can hold a slash. */
 const sessionKey = (session: { readonly harness: Harness; readonly sessionId: string }): string =>
   `${session.harness}/${session.sessionId}`
@@ -51,7 +64,7 @@ const senderKey = (session: {
  *
  * @category predicates
  */
-export const refusesFile = (list: Pick<RefusedSessions, "entries">): ((file: HarnessFile) => boolean) => {
+export const refusesFile = (list: LeftOut): ((file: HarnessFile) => boolean) => {
   const refused = HashSet.fromIterable(A.map(list.entries, sessionKey))
   return ({ harness, file }) =>
     O.exists(sessionOf({ harness, file }), (sessionId) => HashSet.has(refused, sessionKey({ harness, sessionId })))
@@ -79,14 +92,17 @@ export const namesSession = (
  *
  * **Details**
  *
- * The store knows who sent each segment, so another machine's session with the same id stays.
+ * The store knows who sent each segment, so another machine's session with the same id stays. An entry without a sender
+ * refuses no segment for the same reason.
  *
  * @category predicates
  */
-export const refusesEvidence = (
-  list: Pick<RefusedSessions, "entries">
-): ((segment: HarnessFile & { readonly sender: Sender }) => boolean) => {
-  const refused = HashSet.fromIterable(A.map(list.entries, senderKey))
+export const refusesEvidence = (list: LeftOut): ((segment: HarnessFile & { readonly sender: Sender }) => boolean) => {
+  const refused = HashSet.fromIterable(
+    A.flatMap(list.entries, ({ sender, ...session }) =>
+      sender === undefined ? [] : [senderKey({ ...session, sender })]
+    )
+  )
   return ({ harness, file, sender }) =>
     O.exists(sessionOf({ harness, file }), (sessionId) =>
       HashSet.has(refused, senderKey({ harness, sender, sessionId }))
@@ -131,7 +147,7 @@ export const refusedSources = (list: Pick<RefusedSessions, "entries">): Readonly
  * @category formatting
  */
 export const withoutRefusedName =
-  (list: Pick<RefusedSessions, "entries">): ((reason: string) => string) =>
+  (list: LeftOut): ((reason: string) => string) =>
   (reason) =>
     A.some(list.entries, ({ sessionId }) => Str.includes(sessionId)(reason)) ? "A file could not be read." : reason
 

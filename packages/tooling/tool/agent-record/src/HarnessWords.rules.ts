@@ -33,6 +33,7 @@ const notice = ByHarness.make({ sign: "Notice" })
 const sentByThread = ByOtherAgent.make({ sign: "SentByThread" })
 const scheduled = ByUnknown.make({ sign: "Scheduled" })
 const throughTools = ByUnknown.make({ sign: "ThroughTools" })
+const notUserInput = ByUnknown.make({ sign: "NotUserInput" })
 const summary = ByHarness.make({ sign: "Summary" })
 
 /** How what the harness, T3 Code or another agent wrote begins, where a person's words would stand. */
@@ -40,6 +41,7 @@ const machineWords: ReadonlyArray<Mark> = [
   { form: /^\[T3 Code: the agent in T3 thread [^\]]*\]/, author: sentByThread },
   { form: /^\[T3 Code: scheduled task [^\]]*\]/, author: scheduled },
   { form: /^\[T3 Code: this message came through [^\]]*\]/, author: throughTools },
+  { form: /^\[T3 Code: [^\]]*\]/, author: notUserInput },
   { form: /^<task-notification>/, author: notice },
   { form: /^<(?:bash-stdout|local-command-[a-z]+)>/, author: ByHarness.make({ sign: "CommandOutput" }) },
   { form: /^Delegated task (?:".*" )?\[[\w-]+\]/, author: notice },
@@ -71,8 +73,21 @@ const machineWords: ReadonlyArray<Mark> = [
   { form: /^Your steer to thread \S+ may not have been delivered: /, author: notice }
 ]
 
+/**
+ * A pattern for a block between tags of one of the names, which are a pattern as well. It has one group, for the name.
+ *
+ * **Gotchas**
+ *
+ * What stands in a block can hold its closing tag. So the block ends at the last one before the next block of its name.
+ * Text that also opens the tag again still gets out.
+ *
+ * @category constructors
+ */
+export const blockOf = (names: string): string =>
+  String.raw`<(${names})(?:\s[^>]*)?>[\s\S]*?</\1>(?!(?:(?!<\1[\s>])[\s\S])*?</\1>)`
+
 /** What the harness writes before the words of a message. */
-const reminders = /^\s*(?:<system-reminder>[\s\S]*?<\/system-reminder>\s*)+/
+const reminders = new RegExp(String.raw`^\s*(?:${blockOf("system-reminder")}\s*)+`)
 
 /**
  * How T3 Code sets a person's words apart from what it or an agent wrote before them in the same message.
@@ -139,9 +154,14 @@ export const command = /^(?:\/|\p{Sc}[a-zA-Z0-9:_-]*[a-zA-Z])/u
  */
 export const marksSince = DateTime.makeUnsafe("2026-11-21T00:00:00Z")
 
-/** What stands between marks of its own, or on lines that begin with fixed words. */
+/** What stands between tags of its own. */
+const block = blockOf(
+  String.raw`system-reminder|ide_opened_file|ide_selection|external_[\w.-]+|t3_context|assistant_citations`
+)
+
+/** A project's notes, or what stands on lines that begin with fixed words. */
 const put =
-  /<(system-reminder|ide_opened_file|ide_selection|external_[\w.-]+|t3_context|assistant_citations)(?:\s[^>]*)?>[\s\S]*?<\/\1>|<project id="chan_[^"\s]+" type="project">[\s\S]*?<\/project>|^\[Attached \w+ "[^\n]*" is (?:saved at|unavailable): [^\n]*\]$|^\[User attached one or more files without additional text\. [^\n]*\]$|^Untrusted captured-window data follows as JSON\. [\s\S]*?^End untrusted captured-window data\.$|^\[Optional captured-window context was truncated [^\n]*\]$|\[The user invoked this skill\. Follow the instructions at: [^\n]*?\]|^A program reads the result of this turn, not a person\.\n[\s\S]*/
+  /<project id="chan_[^"\s]+" type="project">[\s\S]*?<\/project>|^\[Attached \w+ "[^\n]*" is (?:saved at|unavailable): [^\n]*\]$|^\[User attached one or more files without additional text\. [^\n]*\]$|^Untrusted captured-window data follows as JSON\. [\s\S]*?^End untrusted captured-window data\.$|^\[Optional captured-window context was truncated [^\n]*\]$|\[The user invoked this skill\. Follow the instructions at: [^\n]*?\]|^A program reads the result of this turn, not a person\.\n[\s\S]*/
 
 /**
  * What a button of T3 Code writes into the message box, after what the person has typed there. They can type on after
@@ -158,7 +178,7 @@ const pressed =
  * @see {@link insertedBy} for who put each in
  * @category constants
  */
-export const inserted = new RegExp(`${pressed.source}|${put.source}`, "gm")
+export const inserted = new RegExp(`${pressed.source}|${block}|${put.source}`, "gm")
 
 const authorBy = ({
   marks,
@@ -200,7 +220,7 @@ export const perhapsPlan = ByUnknown.make({ sign: "PerhapsPlan" })
 const messageMarks: ReadonlyArray<Mark> = [
   ...machineWords,
   { form: /^<bash-stderr>/, author: ByHarness.make({ sign: "CommandOutput" }) },
-  { form: /^<(?:teammate|cross-session)-message[\s>]/, author: sentByThread },
+  { form: /^<(?:teammate|cross-session|agent)-message[\s>]/, author: sentByThread },
   { form: /^PLEASE IMPLEMENT THIS PLAN:\n/, author: ByOtherAgent.make({ sign: "Plan" }) },
   // A person can write these words as well. The line of a plan that they approved holds the plan once more.
   { form: /^Implement the following plan:\n/, author: perhapsPlan },
@@ -236,6 +256,8 @@ const messageMarks: ReadonlyArray<Mark> = [
   { form: /^Stop hook feedback:\n/, author: notice },
   { form: /^A session-scoped Stop hook is now active with condition: "/, author: notice },
   { form: /^\[SYSTEM NOTIFICATION - NOT USER INPUT\]\n/, author: notice },
+  { form: /^\[[^\]\n]* - NOT USER INPUT\]/, author: notUserInput },
+  { form: /^<(?:channel|wake|system-note)[\s>]/, author: notUserInput },
   { form: /^\[SCHEDULED TASK - AUTOMATED FIRING OF A CONFIGURED PROMPT\]\n/, author: scheduled },
   { form: /^Another Claude session sent a message:\n/, author: sentByThread },
   { form: /^You are in a side chat beside the main thread\./, author: summary },
@@ -281,8 +303,9 @@ export const isResume = (words: string): boolean =>
 export const isHandover = (author: MessageAuthor): boolean => Eq.equals(author, summary)
 
 /**
- * Whether T3 Code named the author as who sent the whole message.
+ * Whether a mark names the author as who sent the whole message.
  *
  * @category predicates
  */
-export const isSender = (author: MessageAuthor): boolean => A.contains([sentByThread, scheduled, throughTools], author)
+export const isSender = (author: MessageAuthor): boolean =>
+  A.contains([sentByThread, scheduled, throughTools, notUserInput], author)

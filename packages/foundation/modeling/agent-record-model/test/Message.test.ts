@@ -56,6 +56,10 @@ describe("MessageAuthor", () => {
   it("takes the sign of its own kind only", () => {
     assertTrue(isAuthor({ kind: "Harness", sign: "Reminder" }))
     assertTrue(isAuthor({ kind: "Person", sign: "UnmarkedInT3" }))
+    assertTrue(isAuthor({ kind: "Person", sign: "SuggestionAccepted" }))
+    assertTrue(isAuthor({ kind: "Person", sign: "AnsweredInT3" }))
+    assertTrue(isAuthor({ kind: "Unknown", sign: "NotUserInput" }))
+    assertFalse(isAuthor({ kind: "Person", sign: "NotUserInput" }))
     assertTrue(isAuthor({ kind: "OtherAgent", sign: "Plan" }))
     assertFalse(isAuthor({ kind: "Person", sign: "Reminder" }))
   })

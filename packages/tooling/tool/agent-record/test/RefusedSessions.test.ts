@@ -186,6 +186,9 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
         A.map([one, typed, two], (sender) => refuses({ harness: "ClaudeCode", file: "gone.jsonl", sender })),
         [true, true, false]
       )
+      const unnamed = { entries: [{ harness: "ClaudeCode", sessionId: "gone" } as const] }
+      strictEqual(refusesFile(unnamed)({ harness: "ClaudeCode", file: "gone.jsonl" }), true)
+      strictEqual(refusesEvidence(unnamed)({ harness: "ClaudeCode", file: "gone.jsonl", sender: one }), false)
     })
   )
 

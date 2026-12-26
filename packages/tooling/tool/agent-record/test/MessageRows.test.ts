@@ -6,10 +6,11 @@
  */
 
 import { layer } from "@effect/vitest"
-import { assertEquals, assertNone, deepStrictEqual } from "@effect/vitest/utils"
+import { assertEquals, assertNone, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
+import * as Formatter from "effect/Formatter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -215,6 +216,26 @@ layer(Digest.layerWebCrypto)("the messages of a transcript", (it) => {
   )
 
   it.effect(
+    "name every session that their line names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Needs> {
+      const copied = typed({
+        session: "two",
+        uuid: "b",
+        says: "Said first",
+        from: { sessionId: "fork", messageUuid: "a" }
+      })
+      const [first] = yield* readAll({
+        transcripts: [{ file: "two.jsonl", lines: [{ ...copied, requestSessionId: "first" }] }]
+      })
+      const messages = messagesOf(first?.read ?? O.none())
+      deepStrictEqual(
+        A.map(messages, ({ behind }) => behind),
+        [["first", "fork"]]
+      )
+    })
+  )
+
+  it.effect(
     "share a name where two sessions copied a line that is nowhere",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Needs> {
       const copy = (session: string) => ({
@@ -254,6 +275,30 @@ layer(Digest.layerWebCrypto)("the messages of a transcript", (it) => {
         O.map(first?.read ?? O.none(), ({ unreadLines }) => unreadLines),
         O.some(2)
       )
+    })
+  )
+
+  it.effect(
+    "are kept once their lines are read, and what a tool answered is not",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Needs> {
+      const answer = "A long answer of a tool"
+      const lines = [
+        typed({ session: "one", uuid: "a", says: "Look here" }),
+        {
+          type: "user",
+          sessionId: "one",
+          uuid: "b",
+          timestamp: "2031-01-01T00:00:00Z",
+          message: { content: [{ type: "tool_result", tool_use_id: "use", content: answer }] },
+          toolUseResult: { agentId: "child", content: answer }
+        }
+      ]
+      const texts = yield* Effect.forEach(lines, (line) => UnknownValue.FromJson.encodeEffect(line), { concurrency: 1 })
+      const { segment, bytes } = yield* part({ file: "one.jsonl", text: `${A.join(texts, "\n")}\n`, from: 0 })
+      const kept = Formatter.formatJson(readTranscript([{ segment, bytes: O.some(bytes) }]))
+      assertTrue(Str.includes("Look here")(kept), kept)
+      assertTrue(Str.includes('"agentId":"child"')(kept), kept)
+      assertTrue(!Str.includes(answer)(kept), kept)
     })
   )
 

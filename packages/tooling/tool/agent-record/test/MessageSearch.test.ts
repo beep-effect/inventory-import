@@ -139,6 +139,31 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("agents search"
   )
 
   it.effect(
+    "finds a word whose small letters differ from those of its capitals, either way round",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      // Each two that follow one another are one word.
+      const words = [
+        "\u039f\u0394\u039f\u03a3",
+        "\u03bf\u03b4\u03bf\u03c2",
+        "Stra\u00dfe",
+        "STRASSE",
+        "\u0131\u015f\u0131k",
+        "ISIK",
+        "5 \u00b5s",
+        "5 \u039cS"
+      ]
+      const lines = A.map(words, (says) => typed({ session: "letters", uuid: says, says }))
+      const { search } = yield* machineWith(O.some([{ file: "letters.jsonl", lines }]))
+      const counts = yield* Effect.forEach(
+        words,
+        (word) => search([word]).pipe(Effect.map((found) => said(found).length)),
+        { concurrency: 1 }
+      )
+      deepStrictEqual(counts, [2, 2, 2, 2, 2, 2, 2, 2])
+    })
+  )
+
+  it.effect(
     "shows the newest up to the limit and says how many there are",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const lines = A.makeBy(21, (index) =>
@@ -251,9 +276,11 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("agents search"
       const lastLetter = yield* partOf({
         filler: "word ",
         holds: "\u039f\u0394\u039f\u03a3",
-        word: "\u03bf\u03b4\u03bf\u03c3"
+        word: "\u03bf\u03b4\u03bf\u03c2"
       })
       assertTrue(Str.includes("\u039f\u0394\u039f\u03a3")(lastLetter))
+      const twoLetters = yield* partOf({ filler: "gro\u00df ", holds: "Stra\u00dfe", word: "STRASSE" })
+      assertTrue(Str.includes("Stra\u00dfe")(twoLetters))
     })
   )
 

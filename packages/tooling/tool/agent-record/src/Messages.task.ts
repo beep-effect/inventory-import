@@ -48,12 +48,30 @@ const partSize = 8_000_000
 /** About what a row holds besides its words, in characters. */
 const rowSize = 600
 
-/** What failed is not repeated: the engine's own words can quote a message. */
-const unwritten = () =>
-  RebuildStopped.make({
-    reason:
-      "Could not write the messages of the sessions on this machine. Nothing was published. Check the free space in ~/.cache/agent-record and run this again."
-  })
+/** Whether the engine ran out of memory. It says the same of a full disk, and then names the setting for its files. */
+const lacksMemory = (engine: string): boolean =>
+  Str.includes("Out of Memory Error")(engine) && !Str.includes("max_temp_directory_size")(engine)
+
+/**
+ * Why the messages could not be written, given what the engine said and whether the build still has its own folder.
+ *
+ * **Gotchas**
+ *
+ * The engine's words are never repeated, since they can quote a message.
+ *
+ * @category formatting
+ */
+export const whyUnwritten = ({ engine, isThere }: { readonly engine: string; readonly isThere: boolean }): string => {
+  if (!isThere)
+    return (
+      "The messages that this build had gathered were removed meanwhile, by an erase or by another build that was " +
+      "published first. Nothing was published. Run this again."
+    )
+  const failed = "Could not write the messages of the sessions on this machine. Nothing was published. "
+  return lacksMemory(engine)
+    ? `${failed}Putting them together takes more memory than this step may use. More free space does not help.`
+    : `${failed}Check the free space in ~/.cache/agent-record and run this again.`
+}
 
 /**
  * The folder with the messages of one Worker's sessions.
@@ -97,7 +115,7 @@ export interface MessageStage {
   readonly take: (read: FileMessages) => Effect.Effect<void, Failure>
   /** Put the parts together, each message with its thread. Nothing can be added afterwards. */
   readonly fold: (copies: CopyCounts) => Effect.Effect<void, Failure>
-  /** Put the new table in the place of the one in use. */
+  /** Put the new table in the place of the one in use, and remove what builds that began earlier left. */
   readonly commit: Effect.Effect<void, PlatformError.PlatformError>
 }
 
@@ -118,19 +136,30 @@ const added = ({ state, line }: { readonly state: Gathered; readonly line: SaidL
   size: A.reduce(line.messages, state.size, (size, { text }) => size + text.length + rowSize)
 })
 
-/** Remove the folders that killed builds left. */
+/** Remove the folders of some builds. One that is gone already is passed over. */
+const removeBuilds = ({
+  fs,
+  builds
+}: {
+  readonly fs: FileSystem.FileSystem
+  readonly builds: ReadonlyArray<string>
+}): Effect.Effect<void, PlatformError.PlatformError> =>
+  Effect.forEach(builds, (build) => fs.remove(build, { recursive: true, force: true }), {
+    concurrency: 1,
+    discard: true
+  })
+
+/** Remove the folders that killed builds left a day ago, and name the folder of every build that began before now. */
 const forgetLeftOvers = Effect.fnUntraced(function* (
   folder: string
-): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
+): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const names = yield* fs.readDirectory(folder)
   const builds = A.map(A.filter(names, Str.startsWith(working)), (name) => path.join(folder, name))
   const old = yield* Effect.filter(builds, isLeftOver, { concurrency: 1 })
-  yield* Effect.forEach(old, (left) => fs.remove(left, { recursive: true, force: true }), {
-    concurrency: 1,
-    discard: true
-  })
+  yield* removeBuilds({ fs, builds: old })
+  return builds
 })
 
 /**
@@ -154,7 +183,7 @@ export const stageMessages = Effect.fn("agents.stageMessages")(function* (
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   yield* fs.makeDirectory(folder, { recursive: true, mode: 0o700 })
-  yield* forgetLeftOvers(folder)
+  const earlier = yield* forgetLeftOvers(folder)
   const staging = yield* fs.makeTempDirectoryScoped({ directory: folder, prefix: working })
   const connection = yield* openParquet({
     memory_limit: "1GB",
@@ -166,10 +195,18 @@ export const stageMessages = Effect.fn("agents.stageMessages")(function* (
   const seen = MutableHashSet.empty<string>()
   const gathered = yield* Ref.make(nothing)
 
+  /** Stop with the reason why the engine could not write. */
+  const stopUnwritten = Effect.fnUntraced(function* (
+    error: RebuildStopped | S.SchemaError
+  ): Effect.fn.Return<never, PlatformError.PlatformError | RebuildStopped> {
+    const isThere = yield* fs.exists(staging)
+    return yield* RebuildStopped.make({ reason: whyUnwritten({ engine: error.message, isThere }) })
+  })
+
   const write = Effect.fnUntraced(function* (state: Gathered): Effect.fn.Return<Gathered, Failure> {
     const json = yield* Message.Collection.FromJson.encodeEffect(A.fromIterable(state.waiting))
     const file = path.join(staging, `part-${state.parts}.parquet`)
-    yield* writePartition({ connection, table: "message", file, json }).pipe(Effect.mapError(unwritten))
+    yield* writePartition({ connection, table: "message", file, json }).pipe(Effect.catch(stopUnwritten))
     return { ...state, waiting: Chunk.empty(), size: 0, parts: state.parts + 1 }
   })
 
@@ -207,27 +244,29 @@ export const stageMessages = Effect.fn("agents.stageMessages")(function* (
         copiesOfErased: copies.ofErased
       })
     )
+    // A message can be of any length, so what a group holds in memory is bounded in bytes and not in rows.
     yield* Effect.tryPromise({
       try: () =>
         connection.run(
           "COPY (SELECT t.thread, m AS message FROM read_parquet(?) m JOIN " +
             `(SELECT unnest(from_json(?::JSON, '[{"session":"VARCHAR","thread":"VARCHAR"}]'), recursive := true)) t ` +
-            "ON t.session = m.session.sessionId) TO (?) (FORMAT PARQUET, ROW_GROUP_SIZE 20000, KV_METADATA {coverage: ?})",
+            "ON t.session = m.session.sessionId) TO (?) " +
+            "(FORMAT PARQUET, ROW_GROUP_SIZE_BYTES '8MB', KV_METADATA {coverage: ?})",
           [`${inGlob(staging)}/part-*.parquet`, threads, next, coverage]
         ),
-      catch: unwritten
-    })
+      catch: RebuildStopped.fromError(next)
+    }).pipe(Effect.catch(stopUnwritten))
     yield* fs.chmod(next, 0o600)
   })
 
-  const commit = fs
-    .rename(next, path.join(folder, tableName))
-    .pipe(
-      Effect.catchReason("PlatformError", "NotFound", () =>
-        Effect.logWarning(
-          "The messages of this build were not kept, because an erase removed them meanwhile. The next rebuild gathers them again."
-        )
+  const commit = fs.rename(next, path.join(folder, tableName)).pipe(
+    Effect.catchReason("PlatformError", "NotFound", () =>
+      Effect.logWarning(
+        "The messages of this build were not kept, because an erase removed them meanwhile. The next rebuild gathers them again."
       )
-    )
+    ),
+    // A build that began earlier was killed or can no longer publish, and may hold what was erased since.
+    Effect.andThen(removeBuilds({ fs, builds: earlier }))
+  )
   return { take, fold, commit }
 })

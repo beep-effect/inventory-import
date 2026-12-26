@@ -12,6 +12,7 @@
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
 import * as Filter from "effect/Filter"
+import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -42,8 +43,15 @@ export interface Source {
  * **Details**
  *
  * Without a word on its source, a line that names another session than its file does was copied with its own name. A
- * sub-agent's transcript beside its session's names that session in every line and copies nothing. Its lines still go
- * with an erased session, so there that session is given as the source.
+ * copied answer can name its file's session and still keep the one that asked for it. A sub-agent's transcript beside
+ * its session's names that session in every line and copies nothing. Its lines still go with an erased session, so
+ * there that session is given as the source. An erased session that the line names goes before the one it was copied
+ * from. That one can be missing, and the line would then be kept.
+ *
+ * **Gotchas**
+ *
+ * Only what the line itself says counts. A file can say that it was made from another session, but not which of its
+ * lines were copied. A line of its own session in a sub-agent's file is not compared with that session's transcript.
  *
  * @category getters
  */
@@ -58,18 +66,21 @@ export const sourceOf = ({
   readonly isErased: (session: string) => boolean
 }): O.Option<Source> => {
   const isWrittenHere = (session: string): boolean => isBesideParent(file) && !isErased(session)
-  return O.flatMap(sessionOf({ harness: "ClaudeCode", file }), (own) =>
-    name.forkedFrom.pipe(
+  return O.flatMap(sessionOf({ harness: "ClaudeCode", file }), (own) => {
+    const others = pipe(
+      A.getSomes([name.sessionId, name.requestSessionId]),
+      A.filter((session) => session !== own && !isWrittenHere(session)),
+      A.map((session): Source => ({ session, line: name.uuid }))
+    )
+    const forkedFrom = name.forkedFrom.pipe(
       O.map(({ sessionId, messageUuid }) => ({ session: sessionId, line: O.orElse(messageUuid, () => name.uuid) })),
-      O.orElse(() =>
-        name.sessionId.pipe(
-          O.filter((session) => !isWrittenHere(session)),
-          O.map((session) => ({ session, line: name.uuid }))
-        )
-      ),
       O.filter(({ session }) => session !== own)
     )
-  )
+    return A.findFirst(others, ({ session }) => isErased(session)).pipe(
+      O.orElse(() => forkedFrom),
+      O.orElse(() => A.head(others))
+    )
+  })
 }
 
 /**

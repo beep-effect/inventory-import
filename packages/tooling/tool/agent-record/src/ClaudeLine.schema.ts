@@ -23,7 +23,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { saidByPerson } from "./HarnessWords.rules.ts"
+import { blockOf, saidByPerson } from "./HarnessWords.rules.ts"
 import { $I } from "./internal/identity.ts"
 
 const flag = S.Boolean.pipe(S.withDecodingDefaultTypeKey(Effect.succeed(false)))
@@ -61,7 +61,7 @@ const asksThread = S.decodeUnknownOption(
 
 /** How the harness and T3 Code write down what a person said when they refused a tool's use. */
 const refusal =
-  /^(?:The user doesn't want to[\s\S]*?the user said:|The user declined this tool call and said:\n)([\s\S]+)$/
+  /^(?:The user doesn't want to[\s\S]*?the user said:|Permission for this tool use was denied\.[^\n]*? The user said:|The user declined this tool call and said:\n)([\s\S]+)$/
 
 const asksServer = S.decodeUnknownOption(S.Struct({ server: S.NonEmptyString }))
 
@@ -137,8 +137,7 @@ const Content = S.Union([S.String, S.Array(MessageBlock)]).pipe(
 const ranByPerson = /<bash-input>([\s\S]*?)<\/bash-input>/g
 
 /** What stands before the words that open a thread. What T3 Code brings from another service can name a client. */
-const putBefore =
-  /^\s*(?:(?:<system-reminder>[\s\S]*?<\/system-reminder>|<(external_[\w.-]+)(?:\s[^>]*)?>[\s\S]*?<\/\1>)\s*)+/
+const putBefore = new RegExp(String.raw`^\s*(?:${blockOf(String.raw`system-reminder|external_[\w.-]+`)}\s*)+`)
 
 /** What the harness put beside a message: a file named with `@`, words typed while it worked, or a note of its own. */
 class Attachment extends S.Opaque<Attachment, { readonly brand: unique symbol }>()(

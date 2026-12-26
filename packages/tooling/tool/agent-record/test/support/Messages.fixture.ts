@@ -54,6 +54,18 @@ export const coverageKept = Effect.fnUntraced(function* (
   return yield* MessageCoverage.FromJson.decodeEffect(text ?? "")
 })
 
+/** In how many groups a store's folder holds its messages. Each group was in memory as a whole when it was written. */
+export const groupsKept = Effect.fnUntraced(function* (
+  folder: string
+): Effect.fn.Return<number, RebuildStopped, Path.Path | Scope.Scope> {
+  const table = yield* messagesTable(folder)
+  const connection = yield* openParquet()
+  const rows = yield* Effect.promise(() =>
+    connection.runAndReadAll("SELECT count(DISTINCT row_group_id)::INTEGER AS groups FROM parquet_metadata(?)", [table])
+  )
+  return A.reduce(rows.getRowObjects(), 0, (sum, { groups }) => sum + Number(groups))
+})
+
 type Unkept = PlatformError.PlatformError | S.SchemaError | RebuildStopped
 
 interface Copied {

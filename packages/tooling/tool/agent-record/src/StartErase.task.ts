@@ -328,6 +328,8 @@ const attemptStart = Effect.fnUntraced(function* ({
   }
   // On the list before anything is removed, so that a command killed after this lets no line back in.
   yield* holdBeforeStart({ hold: run.hold, jobs: left })
+  // Gone before the erase is journaled, so that a command killed after this leaves no erased word on this machine.
+  yield* forgetMessages(run.messages)
   return yield* journal({
     run,
     planned: A.headNonEmpty(ready),

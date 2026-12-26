@@ -31,8 +31,8 @@ import { partlyStored } from "./Erase.rules.ts"
 import { fetchEvidence, keptEvidenceFolder } from "./KeptEvidence.task.ts"
 import { messagesFolder, stageMessages } from "./Messages.task.ts"
 import { rebuild } from "./Rebuild.task.ts"
+import type { LeftOut } from "./RefusedSessions.rules.ts"
 import { heldUntil } from "./RefusedSessions.rules.ts"
-import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 import { refusalsAtHand } from "./RefusedSessions.task.ts"
 import { remote } from "./Transfer.task.ts"
 
@@ -198,8 +198,8 @@ export const publishSharedRebuild = Effect.fn("agents.sharedRebuild")(function* 
   /** This machine's folder for the messages of the store's sessions. */
   readonly messages: string
   readonly erase?: true
-  /** The store's list of erased sessions, or nothing when none is set up on this machine. */
-  readonly refused: O.Option<Pick<RefusedSessions, "entries">>
+  /** The store's list of erased sessions, or nothing when none is set up here. An erase adds its own session. */
+  readonly refused: O.Option<LeftOut>
   /** Stops while an erase is at work. The erase's own rebuild gives none. */
   readonly unheld?: Effect.Effect<void, Failure, Services>
   readonly local?: LocalEvidence

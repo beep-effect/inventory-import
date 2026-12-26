@@ -6,6 +6,7 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Iterable from "effect/Iterable"
@@ -40,12 +41,14 @@ import {
 } from "@beep/agent-record-model/Witness"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { SignLine } from "./ClaudeLine.schema.ts"
+import type { Spoken } from "./ClaudeMessages.rules.ts"
+import { spokenIn } from "./ClaudeMessages.rules.ts"
 import type { TranscriptLine as Line, LineName, ProgressLine } from "./ClaudeTranscript.schema.ts"
 import {
   isAssistant,
   readName,
   readProgress,
-  readSpawn,
   readTranscriptLine,
   readUsage,
   roleOf
@@ -86,6 +89,8 @@ type Entry = {
   readonly segment: Segment
   /** The place among all dated lines of the file, whether they count or not. */
   readonly turn: number
+  /** Whether the line was written in this file. A copy that counts here for want of its source was not. */
+  readonly isWrittenHere: boolean
   /** Whether the line counts in this file. A copy of a line that another file holds does not. */
   readonly isOwn: boolean
   /** Whether the cost of the answer counts in this file. That can be so where the line does not, or the reverse. */
@@ -110,11 +115,11 @@ type Held =
   | { readonly nothing: true }
 
 /**
- * A line of a transcript as it was read, with how it is named
+ * A line of a transcript at the moment it is read, with everything in it. It can be large, so it is not to be held
  *
  * @category models
  */
-export interface ReadLine {
+export interface ParsedLine {
   readonly segment: Segment
   /** Where the line stands in its opened segment, unless no line of the segment could be read. */
   readonly bytes: O.Option<{ readonly from: number; readonly length: number }>
@@ -124,8 +129,22 @@ export interface ReadLine {
   readonly held: Held
 }
 
-const readPart = ({ segment, bytes }: TranscriptPart): ReadonlyArray<ReadLine> => {
-  const unread = (reason: string): ReadLine => ({
+/**
+ * What is kept of a line of a transcript once it was read
+ *
+ * @category models
+ */
+export interface ReadLine extends Omit<ParsedLine, "record"> {
+  readonly spoken: O.Option<Spoken>
+  /**
+   * Whether nothing can be told of what the line says. A record of another kind says nothing, and is not unread. One of
+   * a known kind that does not decode is, as broken JSON is.
+   */
+  readonly isUnread: boolean
+}
+
+const readPart = ({ segment, bytes }: TranscriptPart): Iterable<ParsedLine> => {
+  const unread = (reason: string): ParsedLine => ({
     segment,
     bytes: O.none(),
     record: O.none(),
@@ -154,7 +173,7 @@ const readPart = ({ segment, bytes }: TranscriptPart): ReadonlyArray<ReadLine> =
     readonly start: number
     readonly end: number
     readonly lineNumber: number
-  }): ReadLine => {
+  }): ParsedLine => {
     const raw = Result.try(() => decoder.decode(buffer.subarray(start, end)))
     if (Result.isFailure(raw)) return unread(`line ${lineNumber}: invalid UTF-8`)
     const record = UnknownValue.FromJson.decodeUnknownOption(raw.success)
@@ -173,23 +192,35 @@ const readPart = ({ segment, bytes }: TranscriptPart): ReadonlyArray<ReadLine> =
       })
     )
   }
-  return A.fromIterable(
-    Iterable.unfold({ start: 0, lineNumber: 1 }, ({ start, lineNumber }) => {
-      if (lineNumber > 1 && start >= buffer.length) return O.none()
-      let end = start
-      while (end < buffer.length && buffer[end] !== 10) end += 1
-      return O.some([read({ start, end, lineNumber }), { start: end + 1, lineNumber: lineNumber + 1 }])
-    })
-  )
+  return Iterable.unfold({ start: 0, lineNumber: 1 }, ({ start, lineNumber }) => {
+    if (lineNumber > 1 && start >= buffer.length) return O.none()
+    let end = start
+    while (end < buffer.length && buffer[end] !== 10) end += 1
+    return O.some([read({ start, end, lineNumber }), { start: end + 1, lineNumber: lineNumber + 1 }])
+  })
 }
 
 /**
- * Read the lines of one transcript, in the order of its parts.
+ * The lines of one transcript, in the order of its parts, each read only when it is asked for.
+ *
+ * @see {@link readTranscript} for the lines together
+ * @category converting
+ */
+export const linesIn = (parts: ReadonlyArray<TranscriptPart>): Iterable<ParsedLine> => Iterable.flatMap(parts, readPart)
+
+/** Take from a line what is kept of it. */
+const keptOf = ({ record, ...line }: ParsedLine): ReadLine => {
+  const spoken = O.flatMap(record, (value) => spokenIn({ record: value, file: line.segment.file }))
+  return { ...line, spoken, isUnread: O.isNone(spoken) && !O.exists(record, P.not(SignLine.isJudged)) }
+}
+
+/**
+ * Read the lines of one transcript, in the order of its parts, and keep of each what the tables need.
  *
  * @category converting
  */
 export const readTranscript = (parts: ReadonlyArray<TranscriptPart>): ReadonlyArray<ReadLine> =>
-  A.flatMap(parts, readPart)
+  pipe(linesIn(parts), Iterable.map(keptOf), A.fromIterable)
 
 const isOwnLine = ({ isOwn }: Entry): boolean => isOwn
 
@@ -198,7 +229,7 @@ const isOwnLine = ({ isOwn }: Entry): boolean => isOwn
  *
  * @category getters
  */
-export const costIn = ({ held }: ReadLine): O.Option<string> => {
+export const costIn = ({ held }: Pick<ReadLine, "held">): O.Option<string> => {
   if (!("line" in held) || !isAssistant(held.line)) return O.none()
   const { message } = held.line
   return readUsage(message?.usage).pipe(
@@ -217,7 +248,7 @@ export const costIn = ({ held }: ReadLine): O.Option<string> => {
  *
  * @category getters
  */
-export const resultsIn = ({ held }: ReadLine): ReadonlyArray<string> =>
+export const resultsIn = ({ held }: Pick<ReadLine, "held">): ReadonlyArray<string> =>
   "line" in held
     ? A.flatMap(blocks(held.line), ({ type, tool_use_id }) =>
         type === "tool_result" && tool_use_id !== undefined ? [tool_use_id] : []
@@ -288,7 +319,7 @@ const describeSession = ({
   const first = A.headNonEmpty(parts).segment
   const session = SessionKey.make({ harness: "ClaudeCode", sessionId: keyOf(A.headNonEmpty(entries)) })
   // What a copied line records is another session's. A file of copies alone has nothing else to say.
-  const written = A.filter(entries, isOwnLine)
+  const written = A.filter(entries, ({ isWrittenHere }) => isWrittenHere)
   const own = A.isArrayNonEmpty(written) ? written : entries
   const startedAt = A.reduce(own, A.headNonEmpty(own).line.timestamp, (earliest, { line }) =>
     DateTime.min(earliest, line.timestamp)
@@ -353,7 +384,8 @@ const spawnRows = ({
   readonly agentType: string | undefined
   readonly unread: (reason: string) => WitnessUnread
 }): ReadonlyArray<WitnessRow> => {
-  const child = O.flatMap(result, (found) => readSpawn(found.line.toolUseResult))
+  // The result names the agent itself, whose id can differ from the tool use's.
+  const child = O.flatMapNullishOr(result, (found) => found.line.toolUseResult)
   const found =
     updates === undefined ? [] : A.dedupeWith(updates, (a, b) => a.line.data.agentId === b.line.data.agentId)
   const rows = A.map(found, (update) =>
@@ -426,10 +458,10 @@ const entriesIn = ({
   return A.flatMap(dated, ({ line, segment, place }, turn): ReadonlyArray<Entry> => {
     const isPaid = HashSet.has(copies.paid, place)
     return O.match(HashMap.get(copies.fates, place), {
-      onNone: () => [{ line, segment, turn, isOwn: true, isPaid: true }],
+      onNone: () => [{ line, segment, turn, isWrittenHere: true, isOwn: true, isPaid: true }],
       onSome: CopyFate.$match({
-        Kept: () => [{ line, segment, turn, isOwn: true, isPaid }],
-        Repeated: () => [{ line, segment, turn, isOwn: false, isPaid }],
+        Kept: () => [{ line, segment, turn, isWrittenHere: false, isOwn: true, isPaid }],
+        Repeated: () => [{ line, segment, turn, isWrittenHere: false, isOwn: false, isPaid }],
         OfErased: () => []
       })
     })
