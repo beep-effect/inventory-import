@@ -42,6 +42,8 @@ export const importDraft = sqliteTable(
     ...catalogChecks({ table: "importDraft", columns: t }),
     ...actorKeys(t),
     index("importDraft_org").on(t.organizationId, t.status, desc(t.createdAt)),
+    // The same walk by the standing the model's projection writes.
+    index("importDraft_standing").on(t.organizationId, t.draftStanding, desc(t.createdAt)),
     check("importDraft_status_known", sql`${t.status} IN ('Open', 'Imported', 'TakenBack')`),
     check("importDraft_draftStanding_known", sql`${t.draftStanding} IN ('Open', 'Imported', 'TakenBack', 'Removed')`)
   ]

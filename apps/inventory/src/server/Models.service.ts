@@ -63,7 +63,6 @@ import { UploadNotFound } from "@inventory/catalog-contract/Import/Import.reject
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { ViewReaderShape } from "@inventory/catalog-domain/Assistant/ViewReader.port"
 import { ViewReader } from "@inventory/catalog-domain/Assistant/ViewReader.port"
@@ -73,6 +72,7 @@ import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanS
 import { prepareConfirm, pressPicture, waitForDraftRows } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
 import { ConfirmStillSaving } from "@inventory/catalog-domain/Confirm/ConfirmStillSaving.rejection"
 import { CutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.port"
+import { anotherStillWrites } from "@inventory/catalog-domain/Confirm/StillWriting.rules"
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
 import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/ConfirmReplacement.value"
 import type { CutOffConfirm } from "@inventory/catalog-domain/Confirm/values/CutOffConfirm.value"
@@ -125,10 +125,12 @@ import { ItemOrigins } from "@inventory/catalog-domain/Item/ItemOrigins.port"
 import type { ItemPages } from "@inventory/catalog-domain/Item/ItemPages.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { takeBackSeeded as removeSeeded } from "@inventory/catalog-domain/Item/TakeBackSeeded.handler"
+import { VersionedItems } from "@inventory/catalog-domain/Item/VersionedItems.port"
 import * as RemoveItem from "@inventory/catalog-domain/Item/commands/RemoveItem.command"
 import type { ItemInstance } from "@inventory/catalog-domain/Item/values/ItemInstance.value"
 import type { SeededTakeBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
 import { SeededRemoval, nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
+import type { VersionedItem } from "@inventory/catalog-domain/Item/values/VersionedItem.value"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
 import type { Decider } from "@inventory/catalog-domain/Suggestion/Decider.external"
 import type { DeciderStatus } from "@inventory/catalog-domain/Suggestion/DeciderStatus.external"
@@ -1166,29 +1168,29 @@ export const ImportCommandsOverCatalog = Layer.effect(
     const imports = yield* ImportStore
     const drafts = yield* DraftStore
     const plans = yield* ConfirmPlanStore
-    const itemRows = yield* ItemRowStore
+    const versionedItems = yield* VersionedItems
     const heldItems = yield* HeldItems
     const itemOrigins = yield* ItemOrigins
     const cutOffs = yield* CutOffConfirms
     const sessions = yield* SessionLookup
 
-    // The items the review compares the rows against, as stored now, with their ids and revisions.
+    // The items the review compares the rows against, as stored now, with their ids, revisions and versions.
     const storedFor: {
       (
         organizationId: Member["organizationId"]
-      ): (importId: ImportId) => Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
+      ): (importId: ImportId) => Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
       (
         importId: ImportId,
         organizationId: Member["organizationId"]
-      ): Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
+      ): Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
     } = dual(
       2,
       (
         importId: ImportId,
         organizationId: Member["organizationId"]
-      ): Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable> =>
+      ): Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable> =>
         Effect.flatMap(drafts.compared({ importId }), (compared) =>
-          imports.storedAmong(A.dedupe(A.map(compared.storedItems, skuKey)), organizationId)
+          versionedItems.among({ organizationId, keys: A.dedupe(A.map(compared.storedItems, skuKey)) })
         )
     )
     // Waits until `DraftRows` has handled what the receipt recorded. A read that is refused or times out is logged:
@@ -1249,27 +1251,26 @@ export const ImportCommandsOverCatalog = Layer.effect(
       )
     })
 
-    // Whether an import the model holds is still writing one of `items`, which `ItemRows` holds no row of: a confirm
-    // that would replace one is refused until it is written. An item stored before the model is of no import it holds.
+    // Whether another import the model holds is still writing one of `items`: a confirm that would replace one is
+    // refused until it is written. An import the person cannot read is not one this confirm waits for.
     // decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
     const stillWriting = Effect.fnUntraced(function* ({
+      importId,
       organizationId,
       items,
       headers
     }: {
+      readonly importId: ImportId
       readonly organizationId: Member["organizationId"]
       readonly items: ReadonlyArray<ItemInstance>
       readonly headers: Headers.Headers
     }): Effect.fn.Return<boolean, StorageUnavailable, Scope.Scope> {
-      const origins = yield* itemOrigins.heldImports({ organizationId, items })
-      if (A.isReadonlyArrayEmpty(origins)) return false
-      // An import the person cannot read is not one this confirm waits for.
-      const states = yield* Effect.forEach(
-        A.dedupe(A.map(origins, (origin) => origin.importId)),
-        (importId) => readState({ importId, headers, step: "ImportCommands.stillWriting" }),
-        { concurrency: 1 }
-      )
-      return A.some(A.getSomes(states), ImportState.itemsBeingWritten)
+      return yield* anotherStillWrites({
+        importId,
+        organizationId,
+        items,
+        readState: (other) => readState({ importId: other, headers, step: "ImportCommands.stillWriting" })
+      }).pipe(Effect.provideService(ConfirmPlanStore, plans), Effect.provideService(ItemOrigins, itemOrigins))
     }, Effect.scoped)
 
     // The import as the model holds it now, for a bridge that compares it with D1; none if the model has no record or the read fails.
@@ -1352,17 +1353,13 @@ export const ImportCommandsOverCatalog = Layer.effect(
         shown,
         readLastChange: lastChange({ importId, headers }),
         readStoredItems: storedFor(importId, actor.organizationId),
-        readWriting: (items) => stillWriting({ organizationId: actor.organizationId, items, headers }),
+        readWriting: (items) => stillWriting({ importId, organizationId: actor.organizationId, items, headers }),
         readAuthor: (memberId) =>
           Effect.map(
             sessions.memberNow({ id: MemberId.make(memberId), organizationId: actor.organizationId }),
             O.map((member) => member.name)
           )
-      }).pipe(
-        Effect.provideService(DraftStore, drafts),
-        Effect.provideService(ConfirmPlanStore, plans),
-        Effect.provideService(ItemRowStore, itemRows)
-      )
+      }).pipe(Effect.provideService(DraftStore, drafts), Effect.provideService(ConfirmPlanStore, plans))
       yield* namesFlow(commandId)
       const taken = (line: LineKept): ConfirmTaken =>
         ConfirmTaken.make({

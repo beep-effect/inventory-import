@@ -119,6 +119,22 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
         return [saved, HashMap.set(stored, organizationId, staged)]
       })
     })
+    // This store holds no count of the items written, so the import of every plan the sweep has not kept is answered.
+    const unwritten: ConfirmPlanStoreShape["unwritten"] = ({ organizationId, except }) =>
+      plans.pipe(
+        Ref.get,
+        Effect.map((stored) =>
+          stored.pipe(
+            HashMap.get(organizationId),
+            O.getOrElse(HashMap.empty),
+            HashMap.values,
+            A.fromIterable,
+            A.filter(({ kept, key }) => !kept && key.importId !== except),
+            A.map(({ key }) => key.importId),
+            A.dedupe
+          )
+        )
+      )
     const expired: ConfirmPlanStoreShape["expired"] = ({ before, after, take }) =>
       plans.pipe(
         Ref.get,
@@ -158,6 +174,6 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
             : organization
         )
       )
-    return ConfirmPlanStore.of({ stage, get, expired, keepAccepted, removeExpired })
+    return ConfirmPlanStore.of({ stage, get, unwritten, expired, keepAccepted, removeExpired })
   })
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))

@@ -96,6 +96,7 @@ import { ItemOriginsNone } from "@inventory/catalog-domain/Item/ItemOrigins.memo
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
 import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
 import { seedItems } from "@inventory/catalog-domain/Item/SeedItems.handler"
+import { VersionedItemsMemory } from "@inventory/catalog-domain/Item/VersionedItems.memory"
 import type { SeedTotals } from "@inventory/catalog-domain/Item/values/ItemBeforeTheModel.value"
 import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
 import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
@@ -402,6 +403,7 @@ const InMemoryStorage = Layer.mergeAll(
   McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
   KnowledgeOverModel,
   ImportCommandsOverCatalog.pipe(
+    Layer.provide(VersionedItemsMemory),
     Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone, CutOffConfirmsNone))
   ),
   HostedViewReader,
@@ -870,10 +872,11 @@ export const losingAnItemsAnswer = ({ nth, times }: { readonly nth: number; read
           Effect.sync(() => MutableRef.increment(reads)).pipe(Effect.andThen(real.get(key)))
       )
       const stage: ConfirmPlanStoreShape["stage"] = real.stage
+      const unwritten: ConfirmPlanStoreShape["unwritten"] = real.unwritten
       const expired: ConfirmPlanStoreShape["expired"] = real.expired
       const keepAccepted: ConfirmPlanStoreShape["keepAccepted"] = real.keepAccepted
       const removeExpired: ConfirmPlanStoreShape["removeExpired"] = real.removeExpired
-      return ConfirmPlanStore.of({ stage, get, expired, keepAccepted, removeExpired })
+      return ConfirmPlanStore.of({ stage, get, unwritten, expired, keepAccepted, removeExpired })
     })
   ).pipe(Layer.provide(CatalogStoresD1))
   const planReads: Effect.Effect<number> = Effect.sync(() => MutableRef.get(reads))

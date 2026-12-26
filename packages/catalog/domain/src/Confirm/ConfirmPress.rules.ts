@@ -16,7 +16,6 @@ import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -29,9 +28,9 @@ import { notThere } from "../Import/ImportReader.rules.ts"
 import * as ConfirmImport from "../Import/commands/ConfirmImport.command.ts"
 import { ItemsStillBeingWritten } from "../Import/commands/TakeBackImport.command.ts"
 import type { Digest } from "../Import/values/Digest.value.ts"
-import { ItemRowStore } from "../Item/ItemRowStore.port.ts"
 import { itemKeyOf } from "../Item/ItemText.schema.ts"
 import type { ItemInstance } from "../Item/values/ItemInstance.value.ts"
+import type { VersionedItem } from "../Item/values/VersionedItem.value.ts"
 import type { Review } from "../Review/Review.rules.ts"
 import type { Change } from "../values/Change.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
@@ -70,17 +69,19 @@ export const waitForDraftRows = Effect.fn("Confirm.waitForDraftRows")(function* 
 /**
  * What a confirm would do now, as the plan reads it: the rows `DraftRows` has written, reviewed with the facts and
  * what they are compared against, and that review's digest. The plan's builder and the view's press read it through
- * this one function, so a screen shown the view's digest is refused only when something changed in between.
+ * this one function, so a screen shown the view's digest is refused only when something changed in between. The items
+ * are answered with their versions, so what is staged of an item is what its row was compared with.
  */
 const readPicture = Effect.fn("Confirm.readPicture")(function* (input: {
   readonly importId: ImportKey
-  readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
+  readonly readStoredItems: Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
 }): Effect.fn.Return<
   {
     readonly written: DraftRead
     readonly current: Review
     readonly picture: ReadonlyArray<ConfirmPictureRow>
     readonly digest: Digest
+    readonly compared: ReadonlyArray<VersionedItem>
   },
   StorageUnavailable,
   DraftStore
@@ -88,16 +89,17 @@ const readPicture = Effect.fn("Confirm.readPicture")(function* (input: {
   const drafts = yield* DraftStore
   const written = yield* drafts.read(input.importId)
   const facts = yield* drafts.facts(input.importId)
-  const compared = yield* drafts.compared({ importId: input.importId })
-  const storedItems = yield* input.readStoredItems
+  const matched = yield* drafts.compared({ importId: input.importId })
+  const compared = yield* input.readStoredItems
+  const storedItems = A.map(compared, (item) => item.stored)
   const { current } = reviewDraft({
     written,
     facts,
-    compared: { ...compared, storedItems: A.map(storedItems, fieldsOf) }
+    compared: { ...matched, storedItems: A.map(storedItems, fieldsOf) }
   })
   const picture = confirmPicture({ rows: current.rows, storedItems })
   const digest = yield* digestOf(picture)
-  return { written, current, picture, digest }
+  return { written, current, picture, digest, compared }
 })
 
 /**
@@ -108,7 +110,7 @@ const readPicture = Effect.fn("Confirm.readPicture")(function* (input: {
  */
 export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (input: {
   readonly importId: ImportKey
-  readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
+  readonly readStoredItems: Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
 }): Effect.fn.Return<{ readonly seen: Change; readonly shown: Digest }, StorageUnavailable, DraftStore> {
   const { written, digest } = yield* readPicture(input)
   return { seen: written.place.change, shown: digest }
@@ -117,19 +119,21 @@ export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (input: 
 /**
  * Prepare a confirm for an already authorized import. The handler supplies its organization, current aggregate
  * change, stored items with their ids and revisions, and display names for the draft's decision makers.
- * Each replacement is staged with the `Item` aggregate's version of its item as `ItemRowStore` holds it then, read
- * once here and never again, so the batch replaces an item only on the version the person reviewed against.
+ * Each replacement is staged with the `Item` aggregate's version of its item that `readStoredItems` answered with the
+ * values its row is compared with, and no version is read again, so the batch replaces an item only on the version the
+ * person reviewed against: an edit landing after that read is kept.
  * Send the returned command using the same command id. Replays use the first staged input, including its place and
  * digest, even if the first send already advanced the import. `replacements` are the stored items as they were staged:
  * today's write compares with these, so an item edited since is not taken for the one the person saw.
  *
  * **Details**
  *
- * A replacement whose item `ItemRowStore` holds no row of is staged with no version, and the batch then leaves the
- * item as the model holds it. `readWriting` is asked about those items: when one of them is an item an earlier import
- * the model holds is still writing, the confirm is refused with `ItemsStillBeingWritten` and nothing is staged, so the
- * person presses again once that import's items are written. An item stored before the model, which the seed has not
- * reached, goes on as before.
+ * `readWriting` is asked about every item the confirm would replace: when another import is still writing one of them,
+ * the confirm is refused with `ItemsStillBeingWritten` and nothing is staged, so the person presses again once that
+ * import's items are written. It is asked after the items are read, since the rows say which items are replaced. An
+ * import that ends its writing between the two leaves a version older than the values beside it: the batch then leaves
+ * that item as the model holds it, and overwrites nothing. A replacement of an item the model holds no row of, stored
+ * before the model and not reached by the seed, is staged with no version, with the same outcome.
  *
  * decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
  *
@@ -142,19 +146,18 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
   readonly seen: Change
   readonly shown: Digest
   readonly readLastChange: Effect.Effect<Change, E, R>
-  readonly readStoredItems: Effect.Effect<ReadonlyArray<StoredItem>, StorageUnavailable>
+  readonly readStoredItems: Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
   readonly readAuthor: (memberId: string) => Effect.Effect<O.Option<string>, StorageUnavailable>
-  /** Whether any of these items, which `ItemRowStore` holds no row of, is one a held import still writes. */
+  /** Whether any of these items is one that another import is still writing. */
   readonly readWriting: (items: A.NonEmptyReadonlyArray<ItemInstance>) => Effect.Effect<boolean, StorageUnavailable>
   readonly timeout?: Duration.Input
 }): Effect.fn.Return<
   { readonly command: ConfirmImport.Command; readonly replacements: StagedConfirmPlan["replacements"] },
   E | ConfirmStillSaving | ImportNotFound | ItemsStillBeingWritten | StorageUnavailable,
-  R | DraftStore | ConfirmPlanStore | ItemRowStore
+  R | DraftStore | ConfirmPlanStore
 > {
   const drafts = yield* DraftStore
   const plans = yield* ConfirmPlanStore
-  const itemRows = yield* ItemRowStore
   const first = yield* plans.get({ organizationId: input.organizationId, commandId: input.commandId })
   const staged = yield* O.match(first, {
     onSome: Effect.succeed,
@@ -167,7 +170,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
         ...input,
         readPlace: Effect.map(drafts.read(input.importId), (read) => read.place.change)
       })
-      const { written, current, picture, digest } = yield* readPicture(input).pipe(
+      const { written, current, picture, digest, compared } = yield* readPicture(input).pipe(
         Effect.provideService(DraftStore, drafts)
       )
       const names = yield* Effect.forEach(
@@ -188,12 +191,10 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
         )
       )
       const replacedItems = A.dedupe(A.map(replaced, ([, item]) => item))
-      const versions = yield* itemRows.versions(replacedItems, input.organizationId)
-      // An item the model has no row of yet, of an import still writing its items: refused, and nothing staged.
-      const unheld = A.filter(replacedItems, (item) => !HashMap.has(versions, item))
-      if (A.isReadonlyArrayNonEmpty(unheld) && (yield* input.readWriting(unheld))) {
+      if (A.isReadonlyArrayNonEmpty(replacedItems) && (yield* input.readWriting(replacedItems))) {
         return yield* ItemsStillBeingWritten.make({})
       }
+      const versions = HashMap.fromIterable(A.map(compared, (item) => Tuple.make(item.stored.id, item.version)))
       return yield* plans.stage({
         organizationId: input.organizationId,
         plan: StagedConfirmPlan.make({
@@ -203,8 +204,10 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
           planAt: written.place.change,
           digest,
           plan: confirmPlan({ draft: input.importId, review: current, authors }),
-          replacements: A.map(replaced, ([target, item]) =>
-            StagedReplacement.make(Struct.assign(target, { version: HashMap.get(versions, item) }))
+          replacements: A.map(replaced, ([target]) =>
+            StagedReplacement.make(
+              Struct.assign(target, { version: versions.pipe(HashMap.get(target.itemId), O.flatten) })
+            )
           )
         })
       })

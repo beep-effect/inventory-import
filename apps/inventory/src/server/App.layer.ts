@@ -44,6 +44,7 @@ import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { CutOffConfirmsD1 } from "@inventory/catalog-host/CutOffConfirmsD1"
 import { CatalogLive } from "@inventory/catalog-host/Host"
 import { ItemOriginsD1 } from "@inventory/catalog-host/ItemOriginsD1"
+import { VersionedItemsD1 } from "@inventory/catalog-host/VersionedItemsD1"
 import type { Identity } from "@inventory/kernel/Identity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -249,11 +250,11 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   // The catalog: its two stores on D1, and suggestions and the table assistant, which use the model and the allowance.
   const catalog = CatalogLive.pipe(Layer.provide(Layer.merge(base, gateway)))
   const mcpItems = McpItemsFromImports.pipe(Layer.provide(catalog))
-  // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1, and
-  // which import stored an item a confirm would replace that the model's rows do not hold yet, and which confirms were
-  // cut off before today's tables held them.
+  // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1, the
+  // items a confirm compares with, each with its version, which import stored an item a confirm would replace that the
+  // model's rows do not hold yet, and which confirms were cut off before today's tables held them.
   const commands = ImportCommandsOverCatalog.pipe(
-    Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1, ItemOriginsD1, CutOffConfirmsD1))
+    Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1, ItemOriginsD1, VersionedItemsD1, CutOffConfirmsD1))
   )
   const memberCommands = MemberCommandsOverAccess.pipe(Layer.provide(reach))
   // The knowledge routes: who calls, from the request's own credential, and the knowledge model reached as that caller.
