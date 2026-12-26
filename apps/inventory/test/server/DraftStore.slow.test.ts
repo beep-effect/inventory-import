@@ -894,8 +894,19 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       const counts = `'fileName', 'own.csv', 'created', 4, 'updated', 0`
       const undone = `'fileName', 'own.csv', 'removed', 4, 'restored', 0, 'kept', 0`
       const usual = `'fileName', 'usual.csv', 'removed', 4, 'restored', 0, 'kept', 0`
+      const cut = `'fileName', 'cut.csv', 'removed', 4, 'restored', 0, 'kept', 0`
       yield* Effect.forEach(
-        ["own-lost", "own-twice", "own-back-lost", "own-back-twice", "own-living", "own-usual"],
+        [
+          "own-lost",
+          "own-twice",
+          "own-back-lost",
+          "own-back-twice",
+          "own-living",
+          "own-usual",
+          "own-refused",
+          "own-cut",
+          "own-cut-too"
+        ],
         draftConfirmed,
         { concurrency: 1 }
       )
@@ -936,6 +947,30 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       // counts, and its take-back was finished days later.
       yield* both({ of: "own-usual", id: "own-usual-press", at: `${day}T14:00:00.000Z` })
       yield* bothTakenBack({ id: "own-usual-press", back: "own-usual-back", at: `${day}T16:00:00.000Z` })
+      // The model refused the first take-back. Confirmed again, the second one took back both confirms there.
+      yield* both({ of: "own-refused", id: "own-refused-first", at: `${day}T09:00:00.000Z` })
+      yield* batchTakenBack({ id: "own-refused-first", back: "own-refused-back", at: `${day}T09:20:00.000Z` })
+      yield* both({ of: "own-refused", id: "own-refused-second", at: `${day}T11:00:00.000Z` })
+      yield* bothTakenBack({ id: "own-refused-second", back: "own-refused-later", at: `${day}T12:10:00.000Z` })
+      yield* modelTakenBack({ id: "own-refused-first", back: "own-refused-later", at: `${day}T12:10:00.000Z` })
+      // A confirm held under two ids and a usual one, taken back by the model, cut off, and finished under an id of its
+      // own. A removed import had the same file and counts as the second of these imports.
+      for (const { of, finished } of [
+        { of: "own-cut", finished: `${day}T13:20:00.000Z` },
+        { of: "own-cut-too", finished: `${day}T13:25:00.000Z` }
+      ]) {
+        yield* batch({ of, id: `${of}-first-d1`, at: `${day}T09:00:00.000Z` })
+        yield* model({ of, id: `${of}-first-model`, at: `${day}T08:59:30.000Z` })
+        yield* both({ of, id: `${of}-second`, at: `${day}T11:40:00.000Z` })
+        for (const id of [`${of}-first-model`, `${of}-second`]) {
+          yield* modelTakenBack({ id, back: `${of}-back-model`, at: `${day}T12:40:00.000Z` })
+        }
+        for (const id of [`${of}-first-d1`, `${of}-second`]) {
+          yield* batchTakenBack({ id, back: `${of}-back-d1`, at: finished })
+        }
+      }
+      yield* model({ of: "own-gone", id: "own-gone-press", at: `${day}T12:00:00.000Z` })
+      yield* modelTakenBack({ id: "own-gone-press", back: "own-gone-back", at: `${day}T13:00:00.000Z` })
       yield* sql.unsafe(`INSERT INTO importLineRow
         (organizationId, id, actorId, actorName, action, detail, createdAt, fact, pressId) VALUES
         ('${org}', 'own-line-1', '${dana}', 'Dana Whitfield', 'Imported', '', '${day}T13:59:34.000Z',
@@ -943,7 +978,9 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         ('${org}', 'own-line-2', '${dana}', 'Dana Whitfield', 'TookBack', '', '${day}T14:59:34.000Z',
           json_object('_tag', 'TookBack', ${undone}), 'own-living-back-model'),
         ('${org}', 'own-line-3', '${dana}', 'Dana Whitfield', 'TookBack', '', '${day}T16:00:04.000Z',
-          json_object('_tag', 'TookBack', ${usual}), 'own-usual-back')`)
+          json_object('_tag', 'TookBack', ${usual}), 'own-usual-back'),
+        ('${org}', 'own-line-4', '${dana}', 'Dana Whitfield', 'TookBack', '', '${day}T13:00:04.000Z',
+          json_object('_tag', 'TookBack', ${cut}), 'own-gone-back')`)
       yield* sql.unsafe(`INSERT INTO activity
         (organizationId, id, actorId, actorName, action, detail, createdAt, fact, pressId) VALUES
         ('${org}', 'own-1-lost', '${dana}', 'Dana Whitfield', 'Imported', '', '${day}T09:00:00.000Z', NULL,
@@ -963,7 +1000,13 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         ('${org}', 'own-8-gone-back', '${dana}', 'Dana Whitfield', 'TookBack', '', '${day}T15:10:00.000Z',
           json_object('_tag', 'TookBack', ${undone}), NULL),
         ('${org}', 'own-9-gone-late', '${marcus}', 'Marcus Lee', 'FinishedTakeBack', '', '2026-10-14T09:00:00.000Z',
-          json_object('_tag', 'FinishedTakeBack', ${usual}), NULL)`)
+          json_object('_tag', 'FinishedTakeBack', ${usual}), NULL),
+        ('${org}', 'own-late-1-refused', '${marcus}', 'Marcus Lee', 'TookBack', '', '${day}T09:20:00.000Z', NULL, NULL),
+        ('${org}', 'own-late-2-taken', '${marcus}', 'Marcus Lee', 'TookBack', '', '${day}T12:10:00.000Z', NULL, NULL),
+        ('${org}', 'own-late-3-cut', '${marcus}', 'Marcus Lee', 'FinishedTakeBack', '', '${day}T13:20:00.000Z', NULL,
+          NULL),
+        ('${org}', 'own-late-4-cut-too', '${marcus}', 'Marcus Lee', 'FinishedTakeBack', '', '${day}T13:25:00.000Z',
+          json_object('_tag', 'FinishedTakeBack', ${cut}), NULL)`)
       // Run a second time, it changes nothing.
       for (const _ of ["first", "second"]) {
         yield* lateLinesRun
@@ -977,7 +1020,11 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
           { id: "own-6-living-back", pressId: "own-living-back-model" },
           { id: "own-7-gone", pressId: null },
           { id: "own-8-gone-back", pressId: null },
-          { id: "own-9-gone-late", pressId: null }
+          { id: "own-9-gone-late", pressId: null },
+          { id: "own-late-1-refused", pressId: "own-refused-back" },
+          { id: "own-late-2-taken", pressId: "own-refused-later" },
+          { id: "own-late-3-cut", pressId: "own-cut-back-model" },
+          { id: "own-late-4-cut-too", pressId: "own-cut-too-back-model" }
         ])
       }
     })

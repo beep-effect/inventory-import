@@ -39,13 +39,17 @@ UPDATE `activity` SET `pressId` = (
 		AND b.`confirmedAt` = `activity`.`createdAt`
 	HAVING count(*) = 1
 ) WHERE `pressId` IS NULL AND `action` IN ('Imported', 'ImportedItems');--> statement-breakpoint
--- A take-back's line never held its press. The id is the model's where the model recorded the take-back.
+-- A take-back's line never held its press. The id is the model's where the model took back one of the same confirms, no
+-- later than importBatch did: a later one is another take-back, told by its own line. A confirm the model holds under
+-- another id has no take-back of the model beside it, so the other confirms of the same take-back name it. Where two
+-- take-backs fit, in either table, the line stays.
 UPDATE `activity` SET `pressId` = (
-	SELECT max(coalesce(r.`takeBackId`, b.`takeBackId`)) FROM `importBatch` b
+	SELECT coalesce(max(r.`takeBackId`), max(b.`takeBackId`)) FROM `importBatch` b
 	LEFT JOIN `importBatchRow` r ON r.`organizationId` = b.`organizationId` AND r.`id` = b.`id`
+		AND r.`takenBackAt` <= b.`takenBackAt`
 	WHERE b.`organizationId` = `activity`.`organizationId` AND b.`takenBackById` = `activity`.`actorId`
 		AND b.`takenBackAt` = `activity`.`createdAt`
-	HAVING count(DISTINCT coalesce(r.`takeBackId`, b.`takeBackId`)) = 1
+	HAVING count(DISTINCT b.`takeBackId`) = 1 AND count(DISTINCT r.`takeBackId`) <= 1
 ) WHERE `pressId` IS NULL AND `action` IN ('TookBack', 'TookBackAnImport', 'FinishedTakeBack', 'FinishedACutOffTakeBack');--> statement-breakpoint
 -- What is still without one belongs to a removed import, whose importBatch is gone. The model's own line stays: the
 -- nearest within an hour by the same member, of the same file with the same counts, that no other line tells of. A press
