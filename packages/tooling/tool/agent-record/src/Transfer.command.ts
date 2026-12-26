@@ -246,7 +246,9 @@ export const sendCommand = Command.make(
       )
   })
 ).pipe(
-  Command.withDescription("Send queued runs oldest first and archive each acknowledged run"),
+  Command.withDescription(
+    "Send queued runs oldest first, archive each acknowledged run, and take erased sessions out of that archive"
+  ),
   examples([
     {
       words: "--enrollment /home/me/record/enrollment.json --token-file /home/me/record/token --data /home/me/record",

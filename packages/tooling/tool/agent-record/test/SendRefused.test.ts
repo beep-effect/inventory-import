@@ -1,6 +1,7 @@
 /**
  * What a sending does with the list of erased sessions: a run not begun goes without them, a run half sent is finished
- * as it was, and nothing goes while the list cannot be read or an erase holds the queue. Every session is invented.
+ * as it was, and nothing goes while the list cannot be read or an erase holds the queue. Each sending also clears the
+ * copies of what was sent before. Every session is invented.
  *
  * @packageDocumentation
  */
@@ -96,6 +97,10 @@ const takenOf = ({ taken, run }: { readonly taken: Ref.Ref<ReadonlyArray<string>
 /** What a sending says when segments of an erased session went with a run that was begun before. */
 const wentWith = ({ run, segments }: { readonly run: string; readonly segments: number }): string =>
   `Segments of erased sessions that went with ${run}, whose sending had begun before: ${segments}. Erase those sessions again.`
+
+/** What a sending says when it took segments of erased sessions out of the copies of earlier runs. */
+const removedFromCopies = (segments: string): string =>
+  `Removed ${segments} of erased sessions from the copies of what was sent before.`
 
 const segmentsOf = (names: ReadonlyArray<string>) => A.map(A.sort(names, Str.Order), (name) => `segments/${name}`)
 
@@ -247,7 +252,8 @@ layer(services)("sending with a list of erased sessions", (it) => {
         })
         const reads = yield* Ref.make(0)
         const refusals = Ref.getAndUpdate(reads, Num.increment).pipe(
-          Effect.map((count) => O.some(count === 0 ? before : after))
+          // The first two readings are for the copies of earlier runs and for the first run.
+          Effect.map((count) => O.some(count < 2 ? before : after))
         )
         const sent = yield* send({ data: home, url, tokenFile, refusals }).pipe(workerTaking({ taken }))
         const later = yield* takenOf({ taken, run: second })
@@ -325,6 +331,102 @@ layer(services)("sending with a list of erased sessions", (it) => {
       yield* sendAll
       const left = yield* waiting
       deepStrictEqual(left, [])
+    })
+  )
+
+  it.effect(
+    "takes an erased session out of the copies of what was sent, also with nothing queued and an erase at work",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const { home, sending } = yield* setUp()
+      const names = yield* queueRun({
+        data: home,
+        run: first,
+        found: [{ root: "/a", files: ["stays.jsonl", "gone.jsonl", "gone/subagents/agent-a.jsonl"] }]
+      })
+      yield* queueRun({ data: home, run: second, found: [{ root: "/a", files: ["gone.jsonl"] }] })
+      const whole = yield* queueRun({ data: home, run: third, found: [{ root: "/a", files: ["stays.jsonl"] }] })
+      const unlisted = yield* sending({ list: O.none() })
+      strictEqual(unlisted.cleared, 0)
+      const copied = fs.readDirectory(`${home}/sent/${first}/segments`)
+      const before = yield* copied
+      strictEqual(before.length, 3)
+      yield* fs.writeFileString(`${home}/sent/${third}/segments/stray.seg`, "left by a read that failed")
+
+      const list = yield* refusedList({ entries: [erased], heldUntil: "2031-01-02T00:00:00.000Z" })
+      const cleared = yield* withLines(sending({ list: O.some(list) }))
+      strictEqual(cleared.value.cleared, 3)
+      assertTrue(A.contains(cleared.lines, removedFromCopies("3 segments")))
+      const after = yield* copied
+      deepStrictEqual(after, A.take(names, 1))
+      const none = yield* fs.readDirectory(`${home}/sent/${second}/segments`)
+      deepStrictEqual(none, [])
+      const other = yield* fs.readDirectory(`${home}/sent/${third}/segments`)
+      deepStrictEqual(other, whole)
+      const texts = yield* Effect.forEach(
+        [`${first}/receipts.json`, `${first}/manifest.json`, `${second}/receipts.json`],
+        (file) => fs.readFileString(`${home}/sent/${file}`),
+        { concurrency: 1 }
+      )
+      assertTrue(!A.some(texts, Str.includes("gone")))
+      const again = yield* sending({ list: O.some(list) })
+      strictEqual(again.cleared, 0)
+    })
+  )
+
+  it.effect(
+    "says what it removed from the copies when the sending fails after it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { home, sending } = yield* setUp()
+      yield* queueRun({ data: home, run: first, found: [{ root: "/a", files: ["gone.jsonl"] }] })
+      yield* sending({ list: O.none() })
+      yield* queueRun({ data: home, run: second, found: [{ root: "/a", files: ["stays.jsonl"] }] })
+      const list = yield* refusedList({ entries: [erased] })
+      const failsOn = `${second}/receipts.json`
+      const { value, lines } = yield* sending({ list: O.some(list), failsOn }).pipe(Effect.result, withLines)
+      assertFailure(
+        value,
+        TransferStopped.make({
+          reason: `The Worker did not acknowledge ${failsOn}, or an erase is running; the run stays in the outbox.`
+        })
+      )
+      assertTrue(A.contains(lines, removedFromCopies("1 segment")))
+    })
+  )
+
+  it.effect(
+    "names a copy that it cannot clear and sends all the same",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const { home, taken, sending } = yield* setUp()
+      const found = [{ root: "/a", files: ["stays.jsonl", "gone.jsonl"] }]
+      yield* queueRun({ data: home, run: first, found })
+      const names = yield* queueRun({ data: home, run: second, found })
+      yield* sending({ list: O.none() })
+      yield* fs.writeFileString(`${home}/sent/${first}/manifest.json`, "no manifest")
+      yield* fs.writeFileString(`${home}/sent/${second}/receipts.json`, "no receipts")
+      const queued = yield* queueRun({ data: home, run: third, found: [{ root: "/a", files: ["stays.jsonl"] }] })
+      const list = yield* refusedList({ entries: [erased] })
+      const { value, lines } = yield* withLines(sending({ list: O.some(list) }))
+      strictEqual(value.runs, 1)
+      yield* Effect.forEach(
+        [first, second],
+        (run) =>
+          Effect.sync(() =>
+            assertTrue(
+              A.contains(
+                lines,
+                `The copy of ${run} under ${home}/sent could not be cleared of erased sessions. It may still hold some.`
+              )
+            )
+          ),
+        { concurrency: 1, discard: true }
+      )
+      // The text of the session is gone even from the run whose receipts stopped the rest.
+      const left = yield* fs.readDirectory(`${home}/sent/${second}/segments`)
+      deepStrictEqual(left, A.take(names, 1))
+      const later = yield* takenOf({ taken, run: third })
+      deepStrictEqual(later, [...segmentsOf(queued), "receipts.json", "manifest.json"])
     })
   )
 })
