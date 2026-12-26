@@ -1,11 +1,11 @@
 {
-  "base": "603083ec73030c78acdc07eb8c7fe90268c04fe2",
+  "base": "bc98fa491f12c0ba0f2289d328e07ddb9b0c9281",
   "exports": {
     "RootDeclaration:Value:@beep/redaction/Redaction.entropy": "ff1e75ee2ac06a4d3944e55910d115bfed44a0eaba8739ccd65e86fa6075ad2a:54217b0b363c3bf48f6894afd7e003950938626c017e1d97d02674dce1137c60",
     "RootDeclaration:Value:@beep/redaction/Redaction.isHighEntropy": "15ac4997b67225a570c596f4a36c2e88637a143237b60f2c33c1b05ff4eabb2e:4f43c237e5943f25d5318344c17780b8086661d801d882354db664e2e3129e8b",
     "RootDeclaration:Value:@beep/redaction/Redaction.machineSecrets": "0024fa1602821f9bcaa3a676d7689b8e003cc806bc446f50540b4bcfa196725b:284a4f49e99fb5ffec3f10b57c464434d0a9f9d19c788fca4ef692c92ecc7db0",
-    "RootDeclaration:Value:@beep/redaction/Redaction.machineSecretsIn": "438b6a476e4a5bac84097b4be0ef59d6b9c0f8a66ee165811842a3e28fe69ae6:f466133cc2f41ff8c28240fa7de632bef84feea2911f62f2fb53a32b494250a7",
-    "RootDeclaration:Value:@beep/redaction/Redaction.makeRedactor": "77e62cda10ab3cce4f5d124e1dae18d67ef792d970c76a156afdc31dcf8083c1:85126e80560e7106c06072bcdb186170b3af32b9f597908c6e53759750f59119",
+    "RootDeclaration:Value:@beep/redaction/Redaction.machineSecretsIn": "28ba765acd4760a1daf0c3906f41851b32833e7c6645bd973e80a9fc2a570efe:f466133cc2f41ff8c28240fa7de632bef84feea2911f62f2fb53a32b494250a7",
+    "RootDeclaration:Value:@beep/redaction/Redaction.makeRedactor": "030b172720d163f56d6cec5846fcf10fe21cf31e08082eacc3a758510ea87171:85126e80560e7106c06072bcdb186170b3af32b9f597908c6e53759750f59119",
     "RootDeclaration:Value:@beep/redaction/Redaction.placeholder": "213037bbb721d1b404fe76ffaec576d3e9a8c903b3f7bdc1def50e306abbbfbe:a067973c738713a03d0812c17bafa4acb9dca6f970f5acb7799a2a6c8f800c7d",
     "RootDeclaration:Value:@beep/redaction/internal/identity.$I": "a07027f59a68ac2e37c137ce66660ec3e861c79dbb277915269677b8e107298c:c90a2913144013083d2e2ae344dda27d995f7ab2fd278ac5f7c66dcc50829032"
   }

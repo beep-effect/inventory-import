@@ -123,6 +123,67 @@ describe("the redactor", () => {
     })
   )
 
+  it.effect(
+    "replaces a secret that begins right after an escape, and leaves the escape and the line's JSON whole",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { redact } = makeRedactor({ machineSecrets: [machineValue] })
+      const colours = [
+        "\u001b[32m",
+        "\\u001b[32m",
+        "\\\\u001b[32m",
+        "\\u001b[01;31m\\u001b[K",
+        "\\u001b[m",
+        "\\x1b[1;32m"
+      ]
+      const escapes = [
+        "\\n",
+        "\\t",
+        "\\r",
+        "\\/",
+        "\\u000a",
+        "\\\\",
+        "\\\\n",
+        "\\\\u000a",
+        "\\\\\\n",
+        "%3D",
+        ...colours
+      ]
+      const lines = A.flatMap(plants, (plant) =>
+        A.map(escapes, (escape) => ({
+          given: `{"content":"first${escape}${plant.value}${escape}last"}`,
+          hoped: `{"content":"first${escape}${placeholder(plant.kind)}${escape}last"}`
+        }))
+      )
+      const texts = yield* Effect.forEach(
+        lines,
+        ({ given }) => Effect.map(redact(encode(given)), ({ bytes }) => decode(bytes)),
+        { concurrency: 1 }
+      )
+      expect(texts).toStrictEqual(A.map(lines, ({ hoped }) => hoped))
+    })
+  )
+
+  it.effect(
+    "replaces a secret of the shortest length whose own first letter could end an escape",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { redact } = makeRedactor({ machineSecrets: [] })
+      const secret = "nq7Lw2Xv9Kp4Rt6Ym1Nc8Bh3Gd5Fs0Jx"
+      const redacted = yield* Effect.forEach(
+        [`"\\\\${secret}"`, `"\\\\n${secret}"`, `"\\n${secret}"`, `"\\${secret}"`],
+        (text) => Effect.map(redact(encode(text)), ({ bytes }) => decode(bytes)),
+        { concurrency: 1 }
+      )
+      expect(secret).toHaveLength(32)
+      expect(redacted).toStrictEqual([
+        // Behind two backslashes the letter is the secret's own, and behind one it ends the line break.
+        '"\\\\[REDACTED:highEntropy]"',
+        '"\\\\n[REDACTED:highEntropy]"',
+        '"\\n[REDACTED:highEntropy]"',
+        `"\\${secret}"`
+      ])
+    })
+  )
+
   it("reads a hexadecimal hash as below the entropy floor and a random token as above it", () => {
     assertTrue(entropy("0f3c2a9e5b7d1c4a8e6f2b9d0c3a5e7f1b2d4c6a") <= 4)
     assertFalse(isHighEntropy("0f3c2a9e5b7d1c4a8e6f2b9d0c3a5e7f1b2d4c6a"))

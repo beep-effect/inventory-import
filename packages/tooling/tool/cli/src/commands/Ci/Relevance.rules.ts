@@ -448,6 +448,10 @@ export const pathsWhole = (pull: PullRequestRead): boolean => O.contains(pull.fi
 export const fromRoot = (input: { readonly directory: string; readonly path: string }): string =>
   normalizedPath(`${input.directory}/${input.path}`)
 
+/** The last part of a path: what follows its last `/`, or the whole path when it has none. */
+const fileNameOf = (path: string): string =>
+  O.match(Str.lastIndexOf("/")(path), { onNone: () => path, onSome: (at) => Str.slice(at + 1)(path) })
+
 /**
  * The facts of every task of one turbo run for a change: the changed paths among its own inputs and among what every
  * task hashed, the tasks it waits for, whether it was replayed and forced, and when it ran.
@@ -463,6 +467,9 @@ export const taskFactsOf = (input: {
   readonly changed: ReadonlyArray<string>
 }): ReadonlyArray<TaskFacts> => {
   const changed = HashSet.fromIterable(input.changed)
+  // A run's files name hundreds of thousands of inputs, and resolving a path costs far more than comparing its file
+  // name. A path resolves to a changed one only when both end in the same file name, so only those are resolved.
+  const names = HashSet.fromIterable(A.map(input.changed, fileNameOf))
   const forced = Str.includes("--force")(input.run.execution.command)
   const global = A.filter(R.keys(input.run.globalCacheInputs.files), (path) => HashSet.has(changed, path))
   const lockChanged = A.contains(input.changed, lockfile) ? A.of(lockfile) : A.empty<string>()
@@ -471,7 +478,10 @@ export const taskFactsOf = (input: {
       taskId: task.taskId,
       task: task.task,
       touched: A.filter(
-        A.map(R.keys(task.inputs), (path) => fromRoot({ directory: task.directory, path })),
+        A.map(
+          A.filter(R.keys(task.inputs), (path) => HashSet.has(names, fileNameOf(path))),
+          (path) => fromRoot({ directory: task.directory, path })
+        ),
         (path) => HashSet.has(changed, path)
       ),
       globalTouched: A.dedupe(A.appendAll(global, lockChanged)),
