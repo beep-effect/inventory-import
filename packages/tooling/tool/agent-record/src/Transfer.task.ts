@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -266,6 +267,11 @@ export const send = Effect.fn("agents.send")(function* <E = never, R = never>(in
     onNone: () => Effect.succeed(0),
     onSome: (list) => clearSent({ data, refused: list })
   })
+  // Said at once: a sending that fails later gives no total, and the next one finds nothing left to remove.
+  if (cleared > 0)
+    yield* Console.log(
+      `Removed ${cleared} segment${cleared === 1 ? "" : "s"} of erased sessions from the copies of what was sent before.`
+    )
   const { begun, folders } = yield* queueOf(data)
   return yield* Effect.reduce(
     folders,

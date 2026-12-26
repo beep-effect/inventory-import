@@ -204,7 +204,10 @@ export const trimRun = Effect.fn("agents.trimRun")(function* (input: {
  * **Details**
  *
  * The refused segments go first and the manifest that names them last. A clearing that stops is seen by the next one,
- * and a run whose receipts cannot be read has lost their text all the same. A run with nothing refused is not touched.
+ * and a run whose receipts cannot be read has lost their text all the same.
+ *
+ * A read that failed can leave a segment file that no manifest names, and nothing tells whose it is. A list with any
+ * session on it takes such files too, also from a run that names none of its sessions.
  *
  * @category programs
  */
@@ -216,10 +219,10 @@ export const clearCopy = Effect.fn("agents.clearCopy")(function* (input: {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const { dir, refused } = input
+  if (A.isReadonlyArrayEmpty(refused.entries)) return 0
   const manifest = yield* manifestOf(path.join(dir, "manifest.json"))
   const segments = segmentsIn(manifest)
   const kept = keptOf({ segments, refused })
-  if (kept.length === segments.length) return 0
   const named = HashSet.fromIterable(A.map(kept, segmentFile))
   yield* Effect.forEach(
     A.filter(A.map(segments, segmentFile), (name) => !HashSet.has(named, name)),

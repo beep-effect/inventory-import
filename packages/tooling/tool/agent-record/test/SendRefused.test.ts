@@ -98,6 +98,10 @@ const takenOf = ({ taken, run }: { readonly taken: Ref.Ref<ReadonlyArray<string>
 const wentWith = ({ run, segments }: { readonly run: string; readonly segments: number }): string =>
   `Segments of erased sessions that went with ${run}, whose sending had begun before: ${segments}. Erase those sessions again.`
 
+/** What a sending says when it took segments of erased sessions out of the copies of earlier runs. */
+const removedFromCopies = (segments: string): string =>
+  `Removed ${segments} of erased sessions from the copies of what was sent before.`
+
 const segmentsOf = (names: ReadonlyArray<string>) => A.map(A.sort(names, Str.Order), (name) => `segments/${name}`)
 
 const services = Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)
@@ -350,14 +354,15 @@ layer(services)("sending with a list of erased sessions", (it) => {
       yield* fs.writeFileString(`${home}/sent/${third}/segments/stray.seg`, "left by a read that failed")
 
       const list = yield* refusedList({ entries: [erased], heldUntil: "2031-01-02T00:00:00.000Z" })
-      const cleared = yield* sending({ list: O.some(list) })
-      strictEqual(cleared.cleared, 3)
+      const cleared = yield* withLines(sending({ list: O.some(list) }))
+      strictEqual(cleared.value.cleared, 3)
+      assertTrue(A.contains(cleared.lines, removedFromCopies("3 segments")))
       const after = yield* copied
       deepStrictEqual(after, A.take(names, 1))
       const none = yield* fs.readDirectory(`${home}/sent/${second}/segments`)
       deepStrictEqual(none, [])
       const other = yield* fs.readDirectory(`${home}/sent/${third}/segments`)
-      deepStrictEqual(A.sort(other, Str.Order), A.sort([...whole, "stray.seg"], Str.Order))
+      deepStrictEqual(other, whole)
       const texts = yield* Effect.forEach(
         [`${first}/receipts.json`, `${first}/manifest.json`, `${second}/receipts.json`],
         (file) => fs.readFileString(`${home}/sent/${file}`),
@@ -366,6 +371,26 @@ layer(services)("sending with a list of erased sessions", (it) => {
       assertTrue(!A.some(texts, Str.includes("gone")))
       const again = yield* sending({ list: O.some(list) })
       strictEqual(again.cleared, 0)
+    })
+  )
+
+  it.effect(
+    "says what it removed from the copies when the sending fails after it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const { home, sending } = yield* setUp()
+      yield* queueRun({ data: home, run: first, found: [{ root: "/a", files: ["gone.jsonl"] }] })
+      yield* sending({ list: O.none() })
+      yield* queueRun({ data: home, run: second, found: [{ root: "/a", files: ["stays.jsonl"] }] })
+      const list = yield* refusedList({ entries: [erased] })
+      const failsOn = `${second}/receipts.json`
+      const { value, lines } = yield* sending({ list: O.some(list), failsOn }).pipe(Effect.result, withLines)
+      assertFailure(
+        value,
+        TransferStopped.make({
+          reason: `The Worker did not acknowledge ${failsOn}, or an erase is running; the run stays in the outbox.`
+        })
+      )
+      assertTrue(A.contains(lines, removedFromCopies("1 segment")))
     })
   )
 

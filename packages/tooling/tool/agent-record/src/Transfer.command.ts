@@ -240,10 +240,6 @@ export const sendCommand = Command.make(
     yield* Console.log(
       `Sent ${quantity(summary.runs)("run")}, ${quantity(summary.objects)("object")}, ${quantity(summary.bytes)("byte")}.`
     )
-    if (summary.cleared > 0)
-      yield* Console.log(
-        `Removed ${quantity(summary.cleared)("segment")} of erased sessions from the copies of what was sent before.`
-      )
     if (O.isSome(summary.heldUntil))
       yield* Console.log(
         `An erase holds the queue until ${DateTime.formatIso(summary.heldUntil.value)} at the latest. The runs left wait for the next sending.`

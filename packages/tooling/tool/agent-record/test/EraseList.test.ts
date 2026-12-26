@@ -192,6 +192,7 @@ layer(services)("an erase and the list of erased sessions", (it) => {
           erased.lines
         )
       )
+      assertTrue(says("nothing removes a secret from that copy")(erased.lines))
       const removed = yield* store.hashOf(text)
       const left = yield* store.keys("evidence/")
       assertTrue(!A.some(left, Str.includes(removed)))

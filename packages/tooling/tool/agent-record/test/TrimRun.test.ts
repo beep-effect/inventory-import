@@ -167,7 +167,7 @@ layer(services)("taking an erased session out of a queued run", (it) => {
   )
 
   it.effect(
-    "clears a sent run that an earlier clearing left halfway, and leaves one with nothing refused as it was",
+    "clears a sent run that an earlier clearing left halfway, and takes what no manifest names from any other",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
       const half = yield* setUp([{ root: "/a", files: ["stays.jsonl", "gone.jsonl", "gone/subagents/agent-a.jsonl"] }])
@@ -187,12 +187,20 @@ layer(services)("taking an erased session out of a queued run", (it) => {
       const kept = yield* fs.readDirectory(`${half.dir}/segments`)
       deepStrictEqual(kept, A.take(half.names, 1))
 
-      const whole = yield* setUp([{ root: "/a", files: ["stays.jsonl"] }])
+      const whole = yield* setUp([
+        { root: "/a", files: ["stays.jsonl"] },
+        { root: "/b", reason: "Could not read /b/gone.jsonl" }
+      ])
+      const manifest = yield* fs.readFileString(`${whole.dir}/manifest.json`)
       yield* fs.writeFileString(`${whole.dir}/segments/stray.seg`, "left by a read that failed")
       const removed = yield* whole.clear
       strictEqual(removed, 0)
-      const untouched = yield* fs.readDirectory(`${whole.dir}/segments`)
-      strictEqual(untouched.length, 2)
+      const named = yield* fs.readDirectory(`${whole.dir}/segments`)
+      deepStrictEqual(named, whole.names)
+      const receipts = yield* fs.readFileString(`${whole.dir}/receipts.json`)
+      assertTrue(!Str.includes("gone")(receipts))
+      const same = yield* fs.readFileString(`${whole.dir}/manifest.json`)
+      strictEqual(same, manifest)
     })
   )
 })
