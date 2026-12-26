@@ -749,7 +749,7 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 | `bun run beep agents capture` | Capture the enrolled repositories' Claude Code sessions and optional T3 Code, Codex and Grok Build records into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine |
 | `bun run beep agents owners` | Read every Claude Code session on this machine and print how many threads would go to each owner's store, and why. Counts only: it names no thread, writes nothing and sends nothing |
 | `bun run beep agents enroll` | Issue a writer credential using AGENT_RECORD_ADMIN (an op:// reference or injected secret) and save this machine's repository list |
-| `bun run beep agents send` | Send queued runs oldest first and archive each acknowledged run |
+| `bun run beep agents send` | Send queued runs oldest first, archive each acknowledged run, and take erased sessions out of that archive |
 | `bun run beep agents rebuild` | Rebuild date-partitioned Witness tables through the Worker using AGENT_RECORD_REBUILD and report unread records; --data rebuilds a local capture directory |
 | `bun run beep agents erase` | Erase shared evidence by session or secret fingerprint, record a tombstone and rebuild Witness |
 | `bun run beep agents fingerprint` | Print the `agents erase` command for a secret, read from a hidden prompt or a pipe and never shown |

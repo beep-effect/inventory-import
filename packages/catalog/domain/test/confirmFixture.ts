@@ -32,8 +32,9 @@ const noHistory = { table: confirmTable, itemsOf: itemsOfRow, choices: [], creat
 
 export const unstocked = review({ formatters: englishReviewFormatters, ...noHistory, decisions: {}, storedItems: [] })
 
-export const confirmStock = A.map(
-  A.filter(unstocked.rows, (row) => row.rowNumber === 3 || row.rowNumber === 4),
+/** The crate, the bolt and the nut as stored items; the row with no name makes none. */
+const storedThree = A.map(
+  A.filter(unstocked.rows, (row) => row.rowNumber <= 4),
   (row) =>
     StoredItem.make(
       row.item.pipe(
@@ -48,6 +49,12 @@ export const confirmStock = A.map(
       )
     )
 )
+
+/** What is stored before the file is imported: the bolt under an older name, and the nut as the file has it. */
+export const confirmStock = A.drop(storedThree, 1)
+
+/** The same, with the crate stored too, as the file has it. */
+export const stockWithCrate = storedThree
 
 export const reviewForConfirm = (input: { readonly storedItems: ReadonlyArray<StoredItem>; readonly out: boolean }) =>
   review({
