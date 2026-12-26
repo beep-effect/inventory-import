@@ -25,6 +25,7 @@ import * as TestClock from "effect/testing/TestClock"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -316,7 +317,8 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 
         yield* client.imports.reopen({ params }).pipe(as(who.id))
         yield* confirmed({ client, who, id, replace: ["row-4"], opening: 1 })
         const { history, takeBack } = yield* read
-        expect(A.map(history, ({ _tag }) => _tag)).toEqual(["Confirmed", "TakenBack", "Confirmed"])
+        expect(A.map(history, (event) => ImportEvent.guards.Confirmed(event))).toEqual([true, false, true])
+        expect(A.map(history, (event) => ImportEvent.guards.TakenBack(event))).toEqual([false, true, false])
         expect([takeBack.keptCount, A.map(takeBack.kept, ({ sku }) => sku)]).toEqual([1, ["ROD-0001"]])
         // The confirm in force created ROD-0002 again and replaced ROD-0003.
         expect([takeBack.confirms.length, takeBack.removable, takeBack.restorable]).toEqual([1, 1, 1])
