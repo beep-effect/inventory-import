@@ -25,7 +25,7 @@ import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { and, count, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, count, eq, inArray, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
 
 import type { D1Error } from "@beep/d1/D1Error"
@@ -56,6 +56,8 @@ import { importChangeRow } from "./ImportChangeRow.table.ts"
 import { importLineRow } from "./ImportLineRow.table.ts"
 import { importOutcomeRow } from "./ImportOutcomeRow.table.ts"
 import { $I } from "./internal/identity.ts"
+import { confirmActions, takeBackActions } from "./internal/lineActions.ts"
+import { lastConfirmFirst } from "./internal/modelAlone.ts"
 import { outcomeRowsOf } from "./internal/outcomeRows.ts"
 import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
 
@@ -162,7 +164,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client
   Effect.gen(function* () {
     const query = yield* drizzleReads
 
-    // The newest confirm stored under the organization: by when it was recorded, then by its id, as the twin orders.
+    // The import's last confirm stored under the organization, whether or not its items are written.
     const findNewest = SqlSchema.findOneOption({
       Request: Asked,
       Result: NewestRow,
@@ -177,7 +179,7 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client
             })
             .from(importBatchRow)
             .where(and(eq(importBatchRow.organizationId, organizationId), eq(importBatchRow.importId, importId)))
-            .orderBy(desc(importBatchRow.confirmedAt), desc(importBatchRow.id))
+            .orderBy(...lastConfirmFirst(importBatchRow))
             .limit(1)
         )
     })
@@ -223,7 +225,8 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client
     })
 
     // Every confirm of the import with its own Activity line and its take-back's, in one statement, so the counts and
-    // the times are of one moment. A line belongs to its press, and a confirm not taken back has no second one.
+    // the times are of one moment. A press can hold more than one line, so each join names the actions it reads: a
+    // second line of one press never tells its confirm twice. The rows come in the order they were recorded.
     const findConfirms = SqlSchema.findAll({
       Request: Asked,
       Result: ConfirmRow,
@@ -252,17 +255,20 @@ export const ImportResultStoreD1: Layer.Layer<ImportResultStore, never, D1Client
               writtenLine,
               and(
                 eq(writtenLine.organizationId, importBatchRow.organizationId),
-                eq(writtenLine.pressId, importBatchRow.id)
+                eq(writtenLine.pressId, importBatchRow.id),
+                inArray(writtenLine.action, confirmActions)
               )
             )
             .leftJoin(
               walkedLine,
               and(
                 eq(walkedLine.organizationId, importBatchRow.organizationId),
-                eq(walkedLine.pressId, importBatchRow.takeBackId)
+                eq(walkedLine.pressId, importBatchRow.takeBackId),
+                inArray(walkedLine.action, takeBackActions)
               )
             )
             .where(and(eq(importBatchRow.organizationId, organizationId), eq(importBatchRow.importId, importId)))
+            .orderBy(sql`${importBatchRow}.rowid`)
         )
     })
 

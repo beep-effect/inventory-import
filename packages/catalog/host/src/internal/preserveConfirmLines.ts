@@ -21,18 +21,9 @@ import { importBatchRow } from "../ImportBatchRow.table.ts"
 import { importDraft } from "../ImportDraft.table.ts"
 import { importLineRow } from "../ImportLineRow.table.ts"
 import { $I } from "./identity.ts"
+import { confirmActions, takeBackActions } from "./lineActions.ts"
 import type { Selects } from "./modelAlone.ts"
 import { pressHeldByModelAlone } from "./modelAlone.ts"
-
-/**
- * The stored action values on `importLineRow` and `activity` that record a committed confirm.
- *
- * @category constants
- */
-export const confirmActions = ["Imported", "ImportedItems"] as const
-
-// The stored action of a take-back line: the fact's tag, or the title on a line with none.
-const takeBackActions = ["TookBack", "TookBackAnImport"] as const
 
 // The columns of a press the checks for its original line read, on today's table and on the model's.
 type Press = typeof importBatch | typeof importBatchRow
@@ -46,7 +37,7 @@ const noLineOfTakeBack = ({ db, press }: { readonly db: Selects; readonly press:
       .where(
         and(
           eq(activity.organizationId, press.organizationId),
-          inArray(activity.action, [...takeBackActions, "FinishedTakeBack", "FinishedACutOffTakeBack"]),
+          inArray(activity.action, takeBackActions),
           or(
             eq(activity.pressId, press.takeBackId),
             and(

@@ -10,7 +10,8 @@
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import * as Filter from "effect/Filter"
+import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
@@ -35,17 +36,15 @@ import type { ImportResultStoreShape } from "./ImportResultStore.port.ts"
 import { ImportResultStore } from "./ImportResultStore.port.ts"
 import { storedHistoryOf } from "./StoredHistory.rules.ts"
 import type { BatchLine } from "./values/BatchLine.value.ts"
+import { BatchAction } from "./values/BatchLine.value.ts"
 import type { BatchOutcome } from "./values/BatchOutcome.value.ts"
 import type { ImportBatch } from "./values/ImportBatch.value.ts"
 import { StoredEvent } from "./values/StoredEvent.value.ts"
 import type { StoredResult } from "./values/StoredResult.value.ts"
 import { FixedCounts, NotConfirmedResult, WritingResult, WrittenResult } from "./values/StoredResult.value.ts"
 
-/** The newest confirm last: by when it was recorded, then by its id, so two at one moment still have an order. */
-const byConfirm: Order.Order<ImportBatch> = Order.combine(
-  Order.mapInput(DateTime.Order, (batch: ImportBatch) => batch.confirmedAt),
-  Order.mapInput(Order.String, (batch: ImportBatch) => batch.id)
-)
+/** The newest confirm last. Two at one moment keep the order they were recorded in, as the D1 rows' own order does. */
+const byConfirm: Order.Order<ImportBatch> = Order.mapInput(DateTime.Order, (batch: ImportBatch) => batch.confirmedAt)
 
 /** The rows as they are stored on D1: by row, then part. */
 const byRow: Order.Order<BatchOutcome> = Order.combine(
@@ -70,9 +69,9 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
       (asked: Asked): (state: ImportBatchesState) => ReadonlyArray<ImportBatch>
       (state: ImportBatchesState, asked: Asked): ReadonlyArray<ImportBatch>
     } = dual(2, (state: ImportBatchesState, asked: Asked): ReadonlyArray<ImportBatch> =>
-      state.batches.pipe(
-        HashMap.values,
-        A.fromIterable,
+      pipe(
+        state.recorded,
+        A.filterMap(Filter.fromPredicateOption((id: string) => HashMap.get(state.batches, id))),
         A.filter((batch) => batch.importId === asked.importId && batch.organizationId === asked.organizationId),
         A.sort(byConfirm)
       )
@@ -158,13 +157,13 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
         return outcomesPageOf({ rows, after: asked.after, take: asked.take })
       }
     )
-    // When the line of a press was stored, if it is: the lines are the organization's.
+    // When the line a press's confirm or take-back wrote was stored, if it is: the lines are the organization's.
     const lineAt: {
-      (press: string): (lines: ReadonlyArray<BatchLine>) => O.Option<DateTime.Utc>
-      (lines: ReadonlyArray<BatchLine>, press: string): O.Option<DateTime.Utc>
-    } = dual(2, (lines: ReadonlyArray<BatchLine>, press: string): O.Option<DateTime.Utc> =>
+      (of: Pick<BatchLine, "press" | "action">): (lines: ReadonlyArray<BatchLine>) => O.Option<DateTime.Utc>
+      (lines: ReadonlyArray<BatchLine>, of: Pick<BatchLine, "press" | "action">): O.Option<DateTime.Utc>
+    } = dual(2, (lines: ReadonlyArray<BatchLine>, of: Pick<BatchLine, "press" | "action">): O.Option<DateTime.Utc> =>
       O.map(
-        A.findFirst(lines, (line) => line.press === press),
+        A.findFirst(lines, (line) => line.press === of.press && line.action === of.action),
         ({ at }) => at
       )
     )
@@ -179,7 +178,7 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
               by: batch.confirmedByName,
               at: batch.confirmedAt,
               counts: batch.counts,
-              writtenAt: lineAt(lines, batch.id)
+              writtenAt: lineAt(lines, { press: batch.id, action: BatchAction.Enum.ImportedItems })
             }),
             takenBack: O.map(batch.takeBack, (back) =>
               StoredEvent.cases.TakenBack.make({
@@ -188,7 +187,7 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
                 by: back.byName,
                 at: back.at,
                 counts: back.counts,
-                finishedAt: lineAt(lines, back.id)
+                finishedAt: lineAt(lines, { press: back.id, action: BatchAction.Enum.TookBackAnImport })
               })
             )
           }))

@@ -148,10 +148,11 @@ class ConfirmerRow extends S.Opaque<ConfirmerRow, { readonly brand: unique symbo
   S.Struct({
     confirmedById: S.String,
     confirmedByName: S.String,
-    confirmedOperator: S.OptionFromNullOr(DisplayName)
+    confirmedOperator: S.OptionFromNullOr(DisplayName),
+    confirmedAt: D1Instant
   }).pipe(
     $I.annotate("ConfirmerRow", {
-      description: "Who confirmed, as importBatchRow holds them"
+      description: "Who confirmed and when, as importBatchRow holds them"
     })
   )
 ) {}
@@ -306,7 +307,8 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
               .select({
                 confirmedById: importBatchRow.confirmedById,
                 confirmedByName: importBatchRow.confirmedByName,
-                confirmedOperator: importBatchRow.confirmedOperator
+                confirmedOperator: importBatchRow.confirmedOperator,
+                confirmedAt: importBatchRow.confirmedAt
               })
               .from(importBatchRow)
               .where(

@@ -14,6 +14,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { flow } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -226,6 +227,9 @@ layer(ListsApp)("the confirmed imports and the values imports wrote, asked of th
   )
 })
 
+/** When the later confirm of an import is recorded, after every moment of the test's clock. */
+const laterAt = "2027-01-02T00:00:00.000Z"
+
 /** How many confirms the model's own tables have counted, and how many take-backs. */
 const modelCounted = Effect.fn("test.modelCounted")(function* (): Effect.fn.Return<
   { readonly confirms: number; readonly takeBacks: number },
@@ -238,6 +242,20 @@ const modelCounted = Effect.fn("test.modelCounted")(function* (): Effect.fn.Retu
     Result: S.Struct({ confirms: S.Int, takeBacks: S.Int }),
     execute: () => sql`SELECT count(notImported) AS confirms, count(removed) AS takeBacks FROM importBatchRow`
   })(undefined)
+})
+
+/**
+ * A later confirm of `importId`, as the model holds it while its items are being written: the one that is there, under
+ * another id, name and moment, with no counts.
+ */
+const laterConfirm = Effect.fn("test.laterConfirm")(function* (
+  importId: string
+): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+  const sql = yield* SqlClient.SqlClient
+  yield* sql`INSERT INTO importBatchRow
+    (organizationId, id, importId, confirmedById, confirmedByName, confirmedAt)
+    SELECT organizationId, 'later-confirm', importId, 'mem_dana', 'Dana Whitfield', ${laterAt}
+    FROM importBatchRow WHERE importId = ${importId}`
 })
 
 /** The messy sample under SKUs of its own, for an import confirmed before the model ran. */
@@ -309,6 +327,27 @@ layer(ListsApp)("the same two lists once today's tables hold nothing of the impo
       const tomAfter = yield* listsAs({ memberId: "mem_tom", atLeast: [] })
       expect(marcusAfter).toEqual(marcusBefore)
       expect(tomAfter).toEqual(tomBefore)
+
+      // A later confirm still being written changes nothing of the line. Once counted, the name, the moment and what
+      // was not imported are all its own.
+      const lineNow = listsAs({ memberId: "mem_marcus", atLeast: [] }).pipe(
+        Effect.flatMap(({ past }) => Effect.fromOption(A.head(past.imports)))
+      )
+      const first = yield* Effect.fromOption(A.head(marcusBefore.past.imports))
+      yield* laterConfirm(staged.id)
+      const whileWritten = yield* lineNow
+      expect(whileWritten).toEqual(first)
+      const sql = yield* SqlClient.SqlClient
+      yield* sql`UPDATE importBatchRow SET created = 0, updated = 0, already = 0, notImported = 7
+        WHERE id = 'later-confirm'`
+      const onceCounted = yield* lineNow
+      expect(onceCounted).toEqual(
+        Struct.assign(first, {
+          confirmedByName: "Dana Whitfield",
+          confirmedAt: DateTime.makeUnsafe(laterAt),
+          notImported: 7
+        })
+      )
     })
   )
 })

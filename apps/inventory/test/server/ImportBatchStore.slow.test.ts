@@ -767,4 +767,71 @@ layer(storeDatabase)("ImportBatchStore on D1, against its twin", (it) => {
       })
     )
   }
+
+  it.effect(
+    "a second line of a press never tells its confirm or its take-back twice in the history",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SqlError.SqlError | S.SchemaError | StorageUnavailable,
+      Layer.Success<typeof storeDatabase> | Scope.Scope
+    > {
+      const store = yield* ImportBatchStore
+      const results = yield* ImportResultStore
+      const sql = yield* SqlClient.SqlClient
+      const ours: Imported = yield* Effect.sync(() => ({
+        organizationId: prairie,
+        importId: ImportId.make(SecureRandom.uuidV4Unsafe()),
+        plan: ConfirmId.make(SecureRandom.uuidV4Unsafe())
+      }))
+      const table = yield* stage(new File([messy], "items_messy.csv"))
+      const plan = StagedConfirmPlan.make({
+        commandId: ours.plan,
+        seen: 0,
+        shown: "screen digest",
+        planAt: 0,
+        digest: "screen digest",
+        plan: confirmPlan({
+          draft: ours.importId,
+          review: review({
+            formatters: englishReviewFormatters,
+            ...noHistory,
+            table,
+            choices: [],
+            decisions: {},
+            storedItems: []
+          }),
+          authors: {}
+        }),
+        replacements: []
+      })
+      yield* (yield* ConfirmPlanStore).stage({ organizationId: prairie, plan })
+      const w = writesOf({ ...ours, fileName: "items_messy.csv", after: 0 })
+      const walk = TakeBackWalk.make({ removed: 155, restored: 0, kept: 0, keptReplaced: 0, keptRows: [] })
+      for (const write of [w.staged, w.confirmed, w.written(allWritten(plan)), w.tookBack, w.walked(walk)]) {
+        yield* write(store)
+      }
+      const asked = { importId: ours.importId, organizationId: prairie }
+      const before = yield* results.history(asked)
+      expect(toldOf(before)).toEqual([
+        {
+          counts: O.some(BatchCounts.make({ created: 155, updated: 0, already: 0, notImported: 45 })),
+          stored: O.some(writtenAt)
+        },
+        { counts: O.some(TakeBackCounts.make({ removed: 155, restored: 0, kept: 0 })), stored: O.some(walkedAt) }
+      ])
+
+      // One later line of each press, of the other side's action.
+      const takeBack = `take-back-of-${ours.importId}`
+      yield* sql`INSERT INTO importLineRow
+        (organizationId, id, actorId, actorName, action, detail, createdAt, pressId)
+        SELECT organizationId, 'second-' || id, actorId, actorName,
+          CASE action WHEN 'Imported' THEN 'TookBack' ELSE 'Imported' END, detail, '2026-12-01T09:00:00.000Z', pressId
+        FROM importLineRow WHERE organizationId = ${prairie} AND pressId IN ${sql.in([ours.plan, takeBack])}`
+      const added = yield* sql`SELECT count(*) AS n FROM importLineRow
+        WHERE organizationId = ${prairie} AND pressId IN ${sql.in([ours.plan, takeBack])}`
+      expect(added).toEqual([{ n: 4 }])
+      const after = yield* results.history(asked)
+      expect(after).toEqual(before)
+    })
+  )
 })

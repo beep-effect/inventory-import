@@ -72,4 +72,15 @@ describe("an import's history from its confirms' rows", () => {
       ["TakenBack", "b"]
     ])
   })
+
+  it("keeps two confirms of one moment in the order they were recorded, whatever their ids", () => {
+    const events = storedHistoryOf([
+      read({ confirm: "b", at: 1, back: O.none() }),
+      read({ confirm: "a", at: 1, back: O.none() })
+    ])
+    expect(said(events)).toEqual([
+      ["Confirmed", "b"],
+      ["Confirmed", "a"]
+    ])
+  })
 })
