@@ -20,6 +20,7 @@ import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -91,9 +92,22 @@ const oldRows = Effect.fn("test.confirmStillWriting.oldRows")(function* (): Effe
     UNION ALL SELECT 'outcome' FROM importOutcome`
 })
 
-// The clock moved on while `effect` runs, so the model's deliveries land.
+/**
+ * How many steps of 25 milliseconds the clock may still move, for all requests together. A clock moved by every read
+ * would pass the minute after which a confirm counts as finished late, sooner the faster a read is.
+ */
+const stepsLeft = MutableRef.make(0)
+
+/** The clock moved one step on, or left where it is once the steps are spent. */
+const step = Effect.suspend(() => {
+  if (MutableRef.get(stepsLeft) === 0) return Effect.void
+  MutableRef.update(stepsLeft, Num.decrement)
+  return TestClock.adjust("25 millis")
+})
+
+// The clock moved on while `effect` runs and steps are left, then only the reads go on, so the model's deliveries land.
 const whileDelivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.raceFirst(effect, TestClock.adjust("200 millis").pipe(Effect.andThen(oldRows()), Effect.orDie, Effect.forever))
+  Effect.raceFirst(effect, step.pipe(Effect.andThen(oldRows()), Effect.orDie, Effect.forever))
 
 interface OnePage {
   readonly client: Pick<TestClient, "imports">
@@ -137,6 +151,8 @@ layer(testAppWithOn({ ai: noAi, around: O.none(), models: UnreadStates }), { tim
           concurrency: 1,
           discard: true
         })
+        // Thirty seconds while the records are held back: the first press spends ten of them waiting for the draft's row.
+        MutableRef.set(stepsLeft, 1200)
         const answered = yield* press(page)
         expect([answered.status, O.isNone(answered.result)]).toEqual(["Imported", true])
 
@@ -164,6 +180,8 @@ layer(testAppWithOn({ ai: noAi, around: O.none(), models: UnreadStates }), { tim
         )
         expect([standing.status, O.isNone(standing.result)]).toEqual(["Imported", true])
 
+        // Twenty more for the counts: under the minute with the thirty before.
+        MutableRef.set(stepsLeft, 800)
         yield* held.batchesConfirmed.open
         const finished = yield* readAgain(page).pipe(
           Effect.repeat({ until: (one) => O.isSome(one.result), times: 200 })
