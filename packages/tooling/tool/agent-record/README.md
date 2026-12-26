@@ -368,6 +368,25 @@ host in its name under `~/.config/agent-record/refused/`, and run `agents refuse
 before the next capture and the next `agents send`. A capture leaves those sessions out for as long as the copy names
 them. A send also takes them out of the queued runs and of the copies under `sent/`, and nothing brings those back.
 
+## Restore a session
+
+`agents restore <session> --to <folder>` writes one stored Claude Code session back as files: its transcript, its
+sub-agents' and whatever else was captured of it. The folder must not exist yet. It is made for you alone, and it holds the
+transcript in plain text, so remove it when you are done. Each file lies under the name of the machine that captured it,
+at the path it had there.
+
+It reads the store with the credential in `AGENT_RECORD_REBUILD`, and says so and stops while an erase is at work. It
+fetches all the evidence that this machine has not kept from an earlier rebuild, not only the session's, so the first run on a
+machine takes long. Give `--data <folder>` to read a capture folder of this machine instead.
+
+Where the original is still on the machine you run it on, each range is compared with it, after its secrets are
+replaced in the same way. The first line counts the files that are the same, those with nothing to compare and those that
+are different or not whole. Every file with something to say gets a line of its own, with counts and no text. When a file is
+different or not whole the command fails, so that a script notices.
+
+A range can differ though nothing is wrong: the comparison knows the secrets that this machine holds today, and one
+changed since the capture is no longer among them. Only Claude Code sessions can be restored. An erased session is not given back.
+
 ## Verify
 
 Run `bun run check` here to type-check the workspace. Run `bun run test` for the local test suite.

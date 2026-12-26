@@ -439,3 +439,40 @@ export declare namespace ViewStopped {
     readonly reason: string
   }
 }
+
+/**
+ * Restoring a stored session stopped
+ *
+ * @see {@link RestoreStopped.Encoded} for the `_tag` and `reason` fields
+ * @category errors
+ */
+export class RestoreStopped extends S.TaggedError<RestoreStopped, { readonly brand: unique symbol }>(
+  $I.id("RestoreStopped")
+)(
+  "RestoreStopped",
+  { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "Why, in words" })) },
+  { description: "Restoring a stored session stopped" }
+) {
+  /** The reason, in one sentence. */
+  override get message(): string {
+    return this.reason
+  }
+
+  /** The same sentence, which the command line prints once, with no stack. */
+  override get [CliError.userMessage](): string {
+    return this.message
+  }
+}
+
+export declare namespace RestoreStopped {
+  /**
+   * The reason that restoring a session stopped.
+   *
+   * @see {@link RestoreStopped} for the schema that checks the `_tag` and `reason` fields
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "RestoreStopped"
+    readonly reason: string
+  }
+}
