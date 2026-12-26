@@ -5,6 +5,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
@@ -24,7 +25,14 @@ import { $I } from "./internal/identity.ts"
 /** Asks the service account itself, past the local server and the command's own cache. */
 const latestOnly = { OP_AGENT_BACKEND: "sa", OP_CACHE: "false" }
 
-/** What a command printed, or nothing when it fails or gives no answer within a minute. */
+/**
+ * How long `op` may take to answer before it counts as one that does not.
+ *
+ * @category constants
+ */
+export const longestReading = Duration.minutes(1)
+
+/** What a command printed, or nothing when it fails or gives no answer in time. */
 const answerOf = Effect.fnUntraced(
   function* (
     command: ChildProcess.Command
@@ -40,7 +48,7 @@ const answerOf = Effect.fnUntraced(
     return code === 0 ? O.some(value) : O.none()
   },
   Effect.scoped,
-  Effect.timeoutOption("1 minute"),
+  Effect.timeoutOption(longestReading),
   Effect.map(O.flatten)
 )
 

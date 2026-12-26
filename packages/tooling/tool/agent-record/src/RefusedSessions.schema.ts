@@ -82,8 +82,8 @@ export declare namespace RefusedSession {
  *
  * **Details**
  *
- * An erase at work. A machine with the list begins no other run within about a minute of the hold, and finishes one that
- * is under way. The hold of an erase that was killed stops counting at its own time.
+ * An erase at work. A machine with the list begins no other run once it has read the hold, which takes it two minutes at
+ * most, and finishes one that is under way. The hold of an erase that was killed stops counting at its own time.
  *
  * @see {@link RefusalHold.Encoded} for the `id` and `until` fields
  * @category models

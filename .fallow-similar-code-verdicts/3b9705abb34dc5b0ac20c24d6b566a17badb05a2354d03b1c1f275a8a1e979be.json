@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3b9705abb34dc5b0ac20c24d6b566a17badb05a2354d03b1c1f275a8a1e979be",
+  "review_key": "similar-code:review:v1:4b5af365651907be116925a2c734272bd5e9ef4adae56bf669aff6572a4fbe2e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both spell the whole warning that a stopped erase prints for the sessions it names. listed says that they are on the list by now, perhapsListed that they may be, for a stop while the list was being written. The tests tell these two apart, and each expected text stands in full, so that a change to either wording in the source fails its test. One function with a flag would build the sentence the way the source does."
+}
