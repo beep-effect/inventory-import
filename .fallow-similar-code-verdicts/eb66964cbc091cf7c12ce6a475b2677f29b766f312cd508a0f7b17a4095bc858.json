@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eb66964cbc091cf7c12ce6a475b2677f29b766f312cd508a0f7b17a4095bc858",
+  "review_key": "similar-code:review:v1:f1db4f0f7e182dd68bdeb139bd5f56aeb1e077c6cc87e58d8fe9f7e32697ec4f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "valueTakenBack tests one changed value in the model's tables: its confirm taken back, with its item gone or its copy restored. removable tests a whole import in the old tables: open, no item from it and no replace in force. The row judged, the tables and the conditions differ."
+}

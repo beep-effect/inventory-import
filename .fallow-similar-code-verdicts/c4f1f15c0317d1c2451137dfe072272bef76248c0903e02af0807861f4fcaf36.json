@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c4f1f15c0317d1c2451137dfe072272bef76248c0903e02af0807861f4fcaf36",
+  "review_key": "similar-code:review:v1:49fa1cb8b5dcf6c4ef4bfaf22b5377b6e659982ba156cc3f6a602e419aae3065",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readsOf reads what the screens ask today: drafts, decisions, the model's changes, chunks, items and uploads. formerOf reads the outcomes, batches and fixed counts the former confirm and take-back stored in the old tables. They share the way a query is declared, and no query."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d55f4f1761088954aaf30117e1bf6fbc3e2dd6c754cb4a5378fcdfe1cdaf7cd1",
+  "review_key": "similar-code:review:v1:6ced00111a8116899da9d782535107a4367c86537d0bde8848a1c857803ad78e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "valueTakenBack tests a changed value: its confirm was taken back, its item is gone, and no unrestored copy of a stored item remains. draftHeldByModelAlone tests an import: imported, with no old batch. Both use a missing row as evidence, but of different tables and for different facts."
+}

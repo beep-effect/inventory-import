@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:12f5c81b582c45f74c40d73034318c0fbfb949e2a925d2f70da01ae83c7abce8",
+  "review_key": "similar-code:review:v1:eada85c00926ac05e1b69f315982ae6aa74601b57caebaf1c75074d6b9967a15",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "retriedStep makes a journalled activity from a step, with oneTry inside it, and hands that activity to tried. tried is the retry itself: the schedule, the late log line and the defect of spent tries. One calls the other, so the retry rule is written once."
+}

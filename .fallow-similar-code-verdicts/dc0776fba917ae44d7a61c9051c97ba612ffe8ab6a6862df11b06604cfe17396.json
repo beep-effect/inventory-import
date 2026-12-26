@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dc0776fba917ae44d7a61c9051c97ba612ffe8ab6a6862df11b06604cfe17396",
+  "review_key": "similar-code:review:v1:f51e8d1cd4f06521fc49ab4f88712cfb46a0bcc7278233abb91bdbfd12271659",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pressHeldByModelAlone tests whether a model confirm belongs to an import the old batches do not hold. openAtPress tests that a draft is still open at the revision the confirm was pressed on, to guard a write. One is about where an import is kept, the other about a race."
+}

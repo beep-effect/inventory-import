@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:96c811b404fd1c741696d34e690436089325479a2f23e0b3e7741fd63f787042",
+  "review_key": "similar-code:review:v1:7e6125c214ae14430cc6844aae0f98dd37971480214f98208a1dfede19dcd285",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pressHeldByModelAlone tests whether a model confirm belongs to an import the old batches do not hold. removable tests in the old tables whether an import may be deleted: open, no item from it, and no replace still in force. The tables and the questions differ."
+}
