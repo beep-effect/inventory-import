@@ -266,7 +266,8 @@ export declare namespace SweepDelivery {
  *
  * **Details**
  *
- * `successor` is what became of filling the lease, present only when the delivery found it lapsed.
+ * `unrecorded` is why the sweep could not be recorded, present only when it was sent without a record; the delivery is
+ * `Sent` all the same. `successor` is what became of filling the lease, present only when the delivery found it lapsed.
  *
  * @see {@link OrchestratorDelivery.Encoded} for fields such as `report` and `delivery`
  * @category models
@@ -275,6 +276,10 @@ export class OrchestratorDelivery extends S.Opaque<OrchestratorDelivery, { reado
   S.Struct({
     report: OrchestratorSweep,
     delivery: SweepDelivery,
+    unrecorded: S.String.pipe(
+      S.annotateKey({ description: "Why the record of a sweep that was sent could not be written" }),
+      S.OptionFromOptionalKey
+    ),
     successor: S.OptionFromOptionalKey(SuccessorOutcome)
   }).pipe(
     $I.annotate("OrchestratorDelivery", {
@@ -295,6 +300,7 @@ export declare namespace OrchestratorDelivery {
   export interface Encoded {
     readonly report: OrchestratorSweep.Encoded
     readonly delivery: SweepDelivery.Encoded
+    readonly unrecorded?: string
     readonly successor?: SuccessorOutcome.Encoded
   }
 }

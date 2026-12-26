@@ -163,7 +163,10 @@ Merging deploys nothing. This section gives no leave for a deployment, a release
 
 A sweep that does not arrive usually means that nothing changed. When none came for over an hour and you renewed
 nothing in that time, or failing lines stop reaching owners, `bun run beep orchestrator timer status` says whether each
-timer is installed and when it last and next fires. Run `bun run beep orchestrator sweep` yourself until it is back.
+timer is installed and when it last and next fires. While the sweep's timer is down nothing starts a successor for a
+lapsed lease. Until it is back, run `bun run beep orchestrator sweep --deliver` every half hour in DankStation's
+primary clone: it does what one firing does, the message to the holder and the successor included. Without
+`--deliver` the sweep only prints.
 
 ## 3. Hand off
 

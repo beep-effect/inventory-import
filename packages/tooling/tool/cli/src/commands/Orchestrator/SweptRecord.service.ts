@@ -5,8 +5,9 @@
  * **Details**
  *
  * Must not break: a file that is missing, cannot be read or does not decode is no record, so the next sweep is sent
- * rather than kept back. It holds one delivery, which replaces the one before, and the new text is never staged in the
- * checkout, since that can lie on another file system.
+ * rather than kept back. It holds one delivery. The one before is removed ahead of a send and never put back, so a pass
+ * that ends between the send and its record leaves none rather than one that is out of date. The new text is never
+ * staged in the checkout, since that can lie on another file system.
  *
  * @packageDocumentation
  */
@@ -31,6 +32,8 @@ import { SweptEntry } from "./Wake.schema.ts"
 export interface SweptRecordShape {
   /** The last sweep sent; none when no readable record is there. */
   readonly read: Effect.Effect<O.Option<SweptEntry>>
+  /** Removes the record, ahead of a send that will make it out of date; one that is not there is not an error. */
+  readonly forget: Effect.Effect<void, RepoError>
   /** Writes this delivery over the one before. */
   readonly write: (entry: SweptEntry) => Effect.Effect<void, RepoError>
 }
@@ -65,6 +68,10 @@ export class SweptRecord extends Context.Service<SweptRecord, SweptRecordShape>(
       Effect.map(O.flatMap(SweptEntry.FromJson.decodeOption)),
       Effect.withSpan("SweptRecord.read")
     )
+    const forget: SweptRecordShape["forget"] = place.pipe(
+      Effect.flatMap(repo.remove),
+      Effect.withSpan("SweptRecord.forget")
+    )
     const write: SweptRecordShape["write"] = Effect.fn("SweptRecord.write")(function* (
       entry: SweptEntry
     ): Effect.fn.Return<void, RepoError> {
@@ -77,6 +84,6 @@ export class SweptRecord extends Context.Service<SweptRecord, SweptRecordShape>(
         Effect.provideService(FileSystem.FileSystem, fs)
       )
     })
-    return SweptRecord.of({ read, write })
+    return SweptRecord.of({ read, forget, write })
   }).pipe(Layer.effect(SweptRecord))
 }

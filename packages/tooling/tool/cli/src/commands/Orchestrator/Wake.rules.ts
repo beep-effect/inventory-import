@@ -195,8 +195,8 @@ export const deliveryLine = (delivery: SweepDelivery): Line =>
   })
 
 /**
- * The lines `sweep --deliver` prints: the sweep's own, then what became of its delivery, then, when the lease had
- * lapsed, what became of filling it.
+ * The lines `sweep --deliver` prints: the sweep's own, then what became of its delivery, then, on standard error, why a
+ * sweep that was sent could not be recorded, then, when the lease had lapsed, what became of filling it.
  *
  * @category formatting
  */
@@ -204,6 +204,10 @@ export const deliveryLines = (done: OrchestratorDelivery): ReadonlyArray<Line> =
   A.flatten([
     sweepLines(done.report),
     [deliveryLine(done.delivery)],
+    done.unrecorded.pipe(
+      A.fromOption,
+      A.map((said) => err(`The sweep was sent but could not be recorded, so the same one may be sent again: ${said}`))
+    ),
     done.successor.pipe(A.fromOption, A.map(successorLine))
   ])
 
@@ -258,11 +262,14 @@ const unitPair = (ask: { readonly setting: TimerSetting; readonly pair: UnitPair
   ]
 }
 
-/** The sweep's pair: `orchestrator sweep --deliver` every half hour, a firing missed while the machine was off caught up. */
+/**
+ * The sweep's pair: `orchestrator sweep --deliver` every half hour, a firing missed while the machine was off caught up,
+ * and a pass stopped after ten minutes.
+ */
 const sweepPair: UnitPair = {
   service: timerService,
   serviceDescription: "Send the orchestrator sweep to the thread that holds the role",
-  serviceLines: A.empty(),
+  serviceLines: ["TimeoutStartSec=10min"],
   command: "orchestrator sweep --deliver",
   timer: timerUnit,
   timerDescription: "Every half hour, send the orchestrator sweep to the role's holder",
@@ -346,9 +353,10 @@ export const timerStateLine = (ask: {
  * Each service's `PATH` starts with mise's shims (`%h` is the home folder), so `bun` is the clone's pinned one, and
  * `T3CODE_CLI_PATH` is carried over when the installing shell had it. The tell's timer has `AccuracySec=1s`, since
  * systemd otherwise lets a timer fire up to a minute late; a missed firing is not caught up, since the next minute's
- * pass reads the same red jobs. Its service has `TimeoutStartSec=3min`, since a oneshot service has no start timeout and
- * the timer starts no pass while one runs: a pass stuck on a T3 or `gh` call that never returns is stopped, and the
- * next minute's firing starts a fresh one.
+ * pass reads the same red jobs. Both services have a `TimeoutStartSec`, three minutes for the tell and ten for the
+ * sweep, since a oneshot service has no start timeout and the timer starts no pass while one runs: a pass stuck on a T3
+ * or `gh` call that never returns is stopped, and the next firing starts a fresh one, which for the sweep is also what
+ * finds a lapsed lease.
  *
  * @category constructors
  */

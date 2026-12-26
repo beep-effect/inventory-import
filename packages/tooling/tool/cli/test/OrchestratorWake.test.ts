@@ -3,9 +3,9 @@
  * and to nobody when the record is empty, released or lapsed or names no thread; a send the CLI refuses is said on
  * standard error; a lapsed lease starts one successor thread, recorded in the register before it is started, and none
  * while a successor younger than one sweep is on its way or when another session wrote the record first; a sweep that
- * says what the last one sent said is not sent while the lease outlasts the next sweep; the timer's
- * unit files run the sweep in the clone every half hour, and a file on disk is compared
- * with them.
+ * says what the last one sent said is not sent while the lease outlasts the next sweep; a sweep that was sent stands
+ * when it cannot be recorded, and leaves no older record behind; the timer's unit files run the sweep in the clone
+ * every half hour, and a file on disk is compared with them.
  *
  * @packageDocumentation
  */
@@ -115,6 +115,7 @@ type Fakes = {
   readonly send: ThreadSendShape["send"]
   readonly start: ThreadStartShape["start"]
   readonly swept?: Ref.Ref<O.Option<SweptEntry>> | undefined
+  readonly unwritable?: boolean | undefined
 }
 
 /** `sweep --deliver` at `at`, on the account the timer uses, over a GitHub with no open pull request. */
@@ -131,8 +132,12 @@ const deliverAt = Effect.fnUntraced(function* (ask: {
     Layer.mergeAll(
       Layer.sync(SweptRecord, () => {
         const read: SweptRecordShape["read"] = Ref.get(swept)
-        const write: SweptRecordShape["write"] = (entry) => Ref.set(swept, O.some(entry))
-        return SweptRecord.of({ read, write })
+        const forget: SweptRecordShape["forget"] = Ref.set(swept, O.none())
+        const write: SweptRecordShape["write"] = (entry) =>
+          ask.fakes.unwritable === true
+            ? Effect.fail(RepoError.make({ path: "swept.json", message: "swept.json: no space left on device" }))
+            : Ref.set(swept, O.some(entry))
+        return SweptRecord.of({ read, forget, write })
       }),
       Layer.mock(SweepGitHub)({ openPulls: empty, pullThreads: empty }),
       Layer.mock(MergeGitHub)({ mainRun: noRun, nightRun: noRun }),
@@ -173,6 +178,7 @@ const deliveredAt = Effect.fnUntraced(function* (ask: {
   readonly offline?: boolean
   readonly refuse: boolean
   readonly swept?: Ref.Ref<O.Option<SweptEntry>>
+  readonly unwritable?: boolean
 }): Effect.fn.Return<readonly [OrchestratorDelivery, ReadonlyArray<ThreadPost>], never, Scope.Scope> {
   const posts = yield* Ref.make(A.empty<ThreadPost>())
   const send: ThreadSendShape["send"] = (post) =>
@@ -182,6 +188,7 @@ const deliveredAt = Effect.fnUntraced(function* (ask: {
     fakes: {
       offline: ask.offline,
       swept: ask.swept,
+      unwritable: ask.unwritable,
       read: Effect.succeed(RoleTip.make({ commit: O.none(), record: ask.record })),
       write: () => Effect.void,
       send,
@@ -443,15 +450,55 @@ describe("orchestrator sweep --deliver when nothing changed", () => {
   )
 })
 
+describe("orchestrator sweep --deliver when the record cannot be written", () => {
+  it.effect(
+    "stands as sent and says on standard error why it was not recorded",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const [done, sent] = yield* deliveredAt({
+        record: O.some(reachable),
+        at: "2026-12-10T08:01:00Z",
+        refuse: false,
+        unwritable: true
+      })
+      expect(SweepDelivery.guards.Sent(done.delivery)).toBe(true)
+      expect(A.length(sent)).toBe(1)
+      const written: OrchestratorDelivery.Encoded = yield* OrchestratorDelivery.encodeEffect(done)
+      expect(written.unrecorded).toBe("swept.json: no space left on device")
+      assertSome(lastStream(done), "Err")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "sends a sweep that returns to what an earlier one said, since another was sent between them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const swept = yield* Ref.make(O.none<SweptEntry>())
+      const record = O.some(reachable)
+      yield* deliveredAt({ record, at: "2026-12-10T08:01:00Z", refuse: false, swept })
+      yield* deliveredAt({
+        record,
+        at: "2026-12-10T08:02:00Z",
+        refuse: false,
+        offline: true,
+        swept,
+        unwritable: true
+      })
+      const [done] = yield* deliveredAt({ record, at: "2026-12-10T08:03:00Z", refuse: false, swept })
+      expect(SweepDelivery.guards.Sent(done.delivery)).toBe(true)
+      assertNone(done.unrecorded)
+    }, Effect.scoped)
+  )
+})
+
 describe("the record of the last sweep sent", () => {
-  it.effect("keeps one delivery in the git common dir, and reads a file it cannot decode as none", () =>
+  it.effect("keeps one delivery in the git common dir until it is forgotten, and reads a broken file as none", () =>
     inTree(
       {},
       Effect.gen(function* () {
         const repo = yield* Repo
         yield* repo.run("git", ["init", "-q"], { cwd: repo.root })
         const context = yield* Layer.build(SweptRecord.layer)
-        const { read, write } = yield* SweptRecord.pipe(Effect.provideContext(context))
+        const { read, forget, write } = yield* SweptRecord.pipe(Effect.provideContext(context))
+        yield* forget
         const before = yield* read
         assertNone(before)
         const entry = SweptEntry.make({
@@ -463,6 +510,9 @@ describe("the record of the last sweep sent", () => {
         yield* write(entry)
         const kept = yield* read
         assertSome(kept, entry)
+        yield* forget
+        const forgotten = yield* read
+        assertNone(forgotten)
         yield* repo.write(repo.join(repo.root, ".git", "beep", "swept.json"), "{")
         const broken = yield* read
         assertNone(broken)
@@ -693,6 +743,7 @@ describe("orchestrator timer", () => {
           "Type=oneshot",
           "WorkingDirectory=/srv/inventory-import",
           'Environment="PATH=%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin"',
+          "TimeoutStartSec=10min",
           'Environment="T3CODE_CLI_PATH=/opt/t3/bin/t3"',
           "ExecStart=/usr/bin/env bun run beep orchestrator sweep --deliver",
           ""
