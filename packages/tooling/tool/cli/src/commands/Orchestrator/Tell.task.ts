@@ -283,7 +283,13 @@ export const orchestratorTell = Effect.fn("Orchestrator.tell")(function* (ask: {
   // One pull request at a time, its record written before the next one's logs are read: systemd stops a slow pass.
   const passed = yield* Effect.forEach(
     A.filter(routes, ({ pull }) => A.some(read, (job) => job.pull === pull.number)),
-    Effect.fnUntraced(function* (route: TellRoute) {
+    Effect.fnUntraced(function* (
+      route: TellRoute
+    ): Effect.fn.Return<
+      { readonly told: ReadonlyArray<ToldJob>; readonly deliveries: ReadonlyArray<TellDelivery> },
+      RepoError,
+      TellGitHub | ThreadSend | MergeGitHub
+    > {
       const cut = yield* Effect.forEach(
         A.filter(read, (job) => job.pull === route.pull.number),
         toldJob,
