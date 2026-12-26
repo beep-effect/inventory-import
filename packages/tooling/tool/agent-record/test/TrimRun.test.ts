@@ -301,18 +301,37 @@ layer(services)("taking an erased session out of a queued run", (it) => {
   )
 
   it.effect(
-    "keeps the files and the receipts of a sent run that has lost its manifest",
+    "keeps the files and the receipts of a sent run that has lost its manifest, and says that it cannot tell",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
-      const { dir, names, clear } = yield* setUp([{ root: "/a", files: ["stays.jsonl"] }])
-      yield* fs.remove(`${dir}/manifest.json`)
-      const receipts = yield* fs.readFileString(`${dir}/receipts.json`)
-      const cleared = yield* clear
-      deepStrictEqual(cleared, { removed: 0, left: O.none(), unfinished: O.none() })
-      const segments = yield* fs.readDirectory(`${dir}/segments`)
-      deepStrictEqual(segments, names)
-      const after = yield* fs.readFileString(`${dir}/receipts.json`)
-      strictEqual(after, receipts)
+      const lost = TransferStopped.make({
+        reason: "A sent run has segment files and no manifest, so nothing tells whose they are."
+      })
+      const unread = TransferStopped.make({
+        reason: "The receipts of a queued run cannot be read; the run stays in the outbox."
+      })
+      const partly = yield* setUp([{ root: "/a", reason: "1 file could not be read; 1 segment was still kept" }])
+      const partlyRead = yield* fs.readFileString(`${partly.dir}/receipts.json`)
+      for (const { receipts, failure } of [
+        { receipts: O.none(), failure: lost },
+        { receipts: O.some(partlyRead), failure: lost },
+        { receipts: O.some("no receipts"), failure: unread }
+      ]) {
+        const { dir, names, clear } = yield* setUp([{ root: "/a", files: ["stays.jsonl"] }])
+        const file = `${dir}/receipts.json`
+        yield* fs.remove(`${dir}/manifest.json`)
+        yield* receipts.pipe(
+          O.map((text) => fs.writeFileString(file, text)),
+          Effect.transposeOption
+        )
+        const before = yield* fs.readFileString(file)
+        const cleared = yield* Effect.result(clear)
+        assertFailure(cleared, failure)
+        const segments = yield* fs.readDirectory(`${dir}/segments`)
+        deepStrictEqual(segments, names)
+        const after = yield* fs.readFileString(file)
+        strictEqual(after, before)
+      }
     })
   )
 

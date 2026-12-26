@@ -33,7 +33,7 @@ import { heldRefusals, refusalsAtHand, writeRefusals } from "./RefusedSessions.t
  *
  * `id` is the same each time the same command runs, so that a second run takes over the hold of one that was killed.
  * `pause` is how long a machine that has just read the list may still go by it. `listed` follows the sessions that the
- * command puts on the list, so that a stop of any kind can name those it leaves there.
+ * command puts on the list, so that a failure at any point can name those it leaves there.
  *
  * @category models
  */
@@ -107,7 +107,11 @@ const holdOrStop = Effect.fnUntraced(function* (
       RebuildStopped.make({ reason: `${reason} No erase started. Run the same command again.` })
     )
   )
-  if (O.isNone(list)) return yield* RebuildStopped.make({ reason: noList })
+  if (O.isNone(list)) {
+    // Without a list on this machine nothing was written.
+    yield* Ref.update(change.hold.listed, ({ sure }) => ({ sure, unsure: [] }))
+    return yield* RebuildStopped.make({ reason: noList })
+  }
   return list
 })
 

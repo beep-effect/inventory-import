@@ -279,15 +279,20 @@ export interface ClearedCopy {
   readonly unfinished: O.Option<Failure>
 }
 
-/** The segment files of a run without a manifest, when its receipts say that it holds none. */
+/**
+ * The segment files of a run without a manifest, which are left over when its receipts say that it holds none. Any other
+ * receipts leave it open whose they are: one of a source that could not be read whole may have kept some.
+ */
 const leftOver = Effect.fn("agents.leftOverSegments")(function* (
   dir: string
-): Effect.fn.Return<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
+): Effect.fn.Return<ReadonlyArray<string>, Failure, FileSystem.FileSystem | Path.Path> {
   const path = yield* Path.Path
-  const receipts = yield* Effect.result(receiptsOf(path.join(dir, "receipts.json")))
-  const isEmpty =
-    Result.isSuccess(receipts) && !A.some(receipts.success, ({ coverage }) => Coverage.guards.Covered(coverage))
-  return isEmpty ? yield* storedIn(dir) : []
+  const names = yield* storedIn(dir)
+  if (A.isReadonlyArrayEmpty(names)) return names
+  const receipts = yield* receiptsOf(path.join(dir, "receipts.json"))
+  if (A.every(receipts, ({ coverage }) => Coverage.guards.Idle(coverage) || Coverage.guards.Absent(coverage)))
+    return names
+  return yield* stop("A sent run has segment files and no manifest, so nothing tells whose they are.")
 })
 
 /**
@@ -305,8 +310,8 @@ const leftOver = Effect.fn("agents.leftOverSegments")(function* (
  *
  * A read that failed can leave a segment file that no manifest names, and nothing tells whose it is. A list with any
  * session on it takes such files too, also from a run that names none of its sessions. One that cannot be removed does
- * not keep the manifest from being rewritten or removed, and the next clearing takes it. A run without a manifest whose
- * receipts count segments has lost it, and keeps its files.
+ * not keep the manifest from being rewritten or removed. A run that has segment files and no manifest keeps them, and
+ * the clearing fails, unless each of its receipts says that its source gave none.
  *
  * @category programs
  */
