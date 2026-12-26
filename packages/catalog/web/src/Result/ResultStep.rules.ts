@@ -414,7 +414,7 @@ export const importFinishedLateSentence = (view: ImportView): O.Option<string> =
  *
  * @category formatting
  */
-// decision: 2026-12-03-a-second-open-again-or-take-back-says-nothing
+// decision: 2026-12-26-a-second-take-back-says-nothing-on-the-result-step
 export const tookBackSentence = (done: ImportView): O.Option<string> => {
   if (done.alreadyTakenBack) return O.none()
   return A.last(done.history).pipe(

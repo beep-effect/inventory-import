@@ -9,6 +9,7 @@ import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as TestConsole from "effect/testing/TestConsole"
 
@@ -50,17 +51,18 @@ layer(logged)("a saga's stored result", (it) => {
         onResult({ workflow: "CreateItems", executionId: "org_prairie/press", status }).pipe(
           Effect.provideService(RuntimeContext, runtime)
         )
-      yield* tell({ _tag: "Completed", result: {} })
+      yield* tell(Exit.succeed({}).pipe(Workflows.statusOf))
       const quiet = yield* TestConsole.logLines
       expect(quiet).toEqual([])
-      yield* tell({ _tag: "Died", defect: Invariant.make({ message: "the plan is not there" }) })
+      yield* tell(Invariant.make({ message: "the plan is not there" }).pipe(Exit.die, Workflows.statusOf))
       const lines = yield* TestConsole.logLines
       expect(lines).toHaveLength(1)
       const said = A.join(A.map(lines, String), "\n")
       expect(said).toContain("ERROR")
       expect(said).toContain("CreateItems")
       expect(said).toContain("org_prairie/press")
-      expect(said).toContain("the plan is not there")
+      expect(said).toContain("Invariant")
+      expect(said).not.toContain("the plan is not there")
     })
   )
 })

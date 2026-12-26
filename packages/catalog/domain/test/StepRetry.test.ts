@@ -172,7 +172,6 @@ describe("retriedStep on the saga engine", () => {
           {
             level: "Error",
             annotations: {
-              "app.saga": "StepRetryProbe",
               "app.saga.run": id,
               "app.step": "StepRetryProbe.step",
               "error.type": "StorageUnavailable"
@@ -193,7 +192,6 @@ describe("retriedStep on the saga engine", () => {
         const errors = A.filter(said, ({ level }) => level === "Error")
         expect(A.map(errors, ({ annotations }) => annotations)).toEqual([
           {
-            "app.saga": "StepRetryProbe",
             "app.saga.run": id,
             "app.step": "StepRetryProbe.step",
             "error.type": "TypeError"

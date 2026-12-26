@@ -170,15 +170,14 @@ const sayLate = Effect.fnUntraced(function* (step: {
 }): Effect.fn.Return<void, never, WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance> {
   const attempt = yield* Activity.CurrentAttempt
   if (attempt !== lateTry) return
-  const { executionId, workflow } = yield* WorkflowEngine.WorkflowInstance
+  const { executionId } = yield* WorkflowEngine.WorkflowInstance
   yield* Activity.make({
     name: `${step.name}.late`,
     execute: Effect.logError("A saga's step has waited minutes for the platform and is still tried again").pipe(
       Effect.annotateLogs({
-        "app.saga": workflow._tag,
         "app.saga.run": executionId,
         "app.step": step.name,
-        "error.type": NotReady.guards.UnexpectedDefect(step.failed) ? step.failed.type : step.failed._tag
+        "error.type": NotReady.guards.UnexpectedDefect(step.failed) ? step.failed.type : Span.errorType(step.failed)
       })
     )
   })
@@ -190,7 +189,7 @@ const sayLate = Effect.fnUntraced(function* (step: {
  */
 const waitedOut = <E>(cause: Cause.Cause<E>): Effect.Effect<never, E | NotReady> => {
   const defects = A.map(A.filter(cause.reasons, Cause.isDieReason), ({ defect }) => defect)
-  if (Cause.hasInterrupts(cause) || A.some(defects, S.is(Invariant))) return Effect.failCause(cause)
+  if (Cause.hasInterrupts(cause) || A.some(defects, Invariant.is)) return Effect.failCause(cause)
   return O.match(A.head(defects), {
     onNone: () => Effect.failCause(cause),
     onSome: (first) =>
