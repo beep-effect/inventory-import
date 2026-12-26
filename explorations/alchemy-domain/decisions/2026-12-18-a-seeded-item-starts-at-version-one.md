@@ -2,7 +2,7 @@
 type: Decision
 title: "An item seeded into the model starts at version 1"
 date: 2026-12-18
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#4
@@ -11,6 +11,8 @@ options:
   - "Carry the old revision"
 recommended: "Start at 1, accept it"
 answer: "Start at 1, accept it"
+superseded_by:
+  - "decisions/2026-12-26-the-copying-of-older-items-stops"
 ---
 
 Asked for catalog-31 and host-24, after
