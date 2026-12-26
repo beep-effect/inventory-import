@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:90d320402fea3a21738b7537969352acfa75e90e728773ae0f26c0778b4d99f2",
+  "review_key": "similar-code:review:v1:6390a3cb7a3cee37c3ede9fd17e3be617f8cf567ec49905b97aed4b67299befa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both say a session in one line, for different readers. The role's line gives the thread, the harness's own id and the model, and leaves out an id that is missing. The sweep's gives the title and thread only, says when there is no thread and names a helper. One function would need a switch for each part."
+}
