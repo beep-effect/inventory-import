@@ -21,6 +21,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { SignLine } from "./ClaudeLine.schema.ts"
 import { isCommand, markOf } from "./HarnessWords.rules.ts"
+import { lastNewline } from "./LineEnds.rules.ts"
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 
 /**
@@ -170,8 +171,6 @@ export const isAnswered = (lines: string): O.Option<boolean> =>
     return settled || asksModel(line) ? O.some(settled) : O.none()
   })
 
-const newline = 0x0a
-
 /**
  * How many bytes of some whole lines may be kept: up to the last line of which it is known under which model it was
  * written.
@@ -188,7 +187,7 @@ export const settledLength = (bytes: Uint8Array): number => {
   // A typed array, which effect/Array does not take: the lines are looked at from the last one back.
   let end = bytes.length
   while (end > 0) {
-    const start = bytes.subarray(0, end - 1).lastIndexOf(newline) + 1
+    const start = O.match(lastNewline(bytes.subarray(0, end - 1)), { onNone: () => 0, onSome: (at) => at + 1 })
     if (isSettled(new TextDecoder().decode(bytes.subarray(start, end)))) return end
     end = start
   }

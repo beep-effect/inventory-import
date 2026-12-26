@@ -825,7 +825,7 @@ layer(services)("agents capture", (it) => {
       assertTrue(A.contains(files, "s1.jsonl"))
       const request = ReadRequest.make({ source, file: "s1.jsonl", after: O.none() })
       const before = yield* reader.read(request)
-      assertTrue(O.isSome(before))
+      assertSome(O.as(before, "read"), "read")
       yield* fs.writeFileString(path.join(root, "s1/subagents/agent-p.jsonl"), modelLine("private/one"))
       const found = '{"type":"user","message":{"content":[{"type":"tool_result","content":"what it found"}]}}\n'
       yield* fs.writeFileString(path.join(root, "s1.jsonl"), found, { flag: "a" })

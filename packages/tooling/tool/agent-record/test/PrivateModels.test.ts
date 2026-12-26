@@ -8,6 +8,7 @@ import { describe, it } from "@effect/vitest"
 import { assertNone, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { PrivateModelList } from "../src/PrivateModelList.schema.ts"
@@ -68,7 +69,7 @@ describe("the lines that name a private model", () => {
 
   it.effect(
     "compares the beginnings on the list without case and the spaces around them, and refuses a blank one",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const models = yield* PrivateModelList.FromJson.decodeEffect('{"prefixes":[" Private/ "]}')
       deepStrictEqual(models.prefixes, ["private/"])
       assertTrue(namesPrivateModel({ lines: modelLine("PRIVATE/One"), models }))

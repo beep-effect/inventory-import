@@ -54,18 +54,22 @@ const sessionNamed = Str.replace(/\.jsonl$/, "")
  * wait, and are looked at again by the next run. The source is gone where a session whose words it holds has no
  * transcript here or is not named, and the model is unknown where no line names one yet.
  *
+ * @see {@link Standing.Encoded} for the accepted values
  * @category models
  */
 export const Standing = LiteralKit(["Ordinary", "Private", "SourceGone", "ModelUnknown"]).pipe(
   $I.annotate("Standing", { description: "What is known of whether a session may be kept" })
 )
-
-/**
- * One of the four standings
- *
- * @category models
- */
 export type Standing = typeof Standing.Type
+export declare namespace Standing {
+  /**
+   * The encoded form accepted by the `Standing` schema.
+   *
+   * @see {@link Standing} for the schema that checks it
+   * @category models
+   */
+  export type Encoded = Standing
+}
 
 /**
  * A session's transcript and the files in its folder, relative to the root, and whether the session may be kept. Only an

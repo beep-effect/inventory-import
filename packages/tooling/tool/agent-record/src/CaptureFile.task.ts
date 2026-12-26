@@ -18,12 +18,9 @@ import { ByteRange, Cursor } from "@beep/agent-record-model/Evidence"
 import { Chunk } from "@beep/agent-record-model/SourceReader"
 import { UnknownValue } from "@beep/schema/Wire"
 
-const window = 16 * 1024 * 1024
-const newline = 0x0a
+import { lastNewline } from "./LineEnds.rules.ts"
 
-/** The last newline's index, if the bytes hold one. */
-const lastNewline = (bytes: Uint8Array): O.Option<number> =>
-  O.liftPredicate(bytes.lastIndexOf(newline), (at) => at >= 0)
+const window = 16 * 1024 * 1024
 
 /**
  * The byte offset a read of appended evidence starts from: where the last byte cursor ended, or the file's start when
