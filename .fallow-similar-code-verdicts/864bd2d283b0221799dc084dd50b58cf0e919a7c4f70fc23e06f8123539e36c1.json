@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:864bd2d283b0221799dc084dd50b58cf0e919a7c4f70fc23e06f8123539e36c1",
+  "review_key": "similar-code:review:v1:47498fbdcee969bbe839f7276d2b044d4dd77d0e64acbac225b06aad244b3278",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "lineNaming (a test's builder) makes a new footer session from a thread id, with fixed values and no title, name or helper. untitled (Provenance rules) takes an existing session and removes its titles and its helper's title, keeping every other field. One builds test data and one redacts real data; they share the schema's constructor only."
+}

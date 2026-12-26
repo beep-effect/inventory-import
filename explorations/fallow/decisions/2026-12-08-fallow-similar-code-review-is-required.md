@@ -2,7 +2,7 @@
 type: Decision
 title: "The similar-code review is a required check on main"
 date: 2026-12-08
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -12,6 +12,8 @@ options:
 recommended: "Make it required"
 answer: "Make it required"
 decides: "goals/fallow-burndown#10"
+superseded_by:
+  - "explorations/check-selection/decisions/2026-12-26-similar-code-is-reported-at-night-and-blocks-nothing"
 ---
 
 # The similar-code review is a required check on main

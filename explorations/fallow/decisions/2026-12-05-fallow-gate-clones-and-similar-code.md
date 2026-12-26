@@ -14,6 +14,8 @@ answer: "Clones and similar both gate"
 supersedes:
   - "explorations/fallow/decisions/2026-12-04-fallow-new-complexity-gate#clones stay advisory"
 decides: "goals/fallow-burndown#5"
+superseded_by:
+  - "explorations/check-selection/decisions/2026-12-26-similar-code-is-reported-at-night-and-blocks-nothing#a similar-code candidate with no verdict fails the pull request"
 ---
 
 # Gate new clones and new similar code

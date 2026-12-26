@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5a5542f46eb07731b39cf6e1c324dc02d4afb33b8ea66e69dd782f180b9d16ee",
+  "review_key": "similar-code:review:v1:e4bb2771ee141148455358d387b828005ac3c6144b7571c3f38cfb239bede48e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "newJobs reads the record to choose which red jobs a pass tells: not settled for their pull request, no hold, ended within the window, oldest first. recordAfter writes the record once messages were sent: it drops lines older than the keep time and adds a line for each job by what became of its message, per thread where another owner's send failed. One reads and one writes, with a different time limit each. The key both match a job by is shared already: toldKey."
+}

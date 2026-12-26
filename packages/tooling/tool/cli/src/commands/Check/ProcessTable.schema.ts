@@ -840,22 +840,39 @@ const runners = ["bun", "node"]
 /** Bun's words that only say how to run what follows (`bun run check`, `bun x vitest`), so the name is the next. */
 const runnerWords = ["run", "x", "exec"]
 
+/** The names this repository's CLIs are started by, whose first words say which command a process runs. */
+const cliScripts = ["beep", "beep-cli", "bin.main.ts"]
+
+/** The most words of a CLI's command a program's name keeps: a group and its command (`laws schema-operations`). */
+const commandWordsKept = 2
+
+/** A word that can name a command: lower-case letters and hyphens only. A path, flag, ref or value is not one. */
+const isCommandWord = (word: string): boolean => /^[a-z]+(?:-[a-z]+)*$/.test(word)
+
 /**
  * What a program is called in a record: its name, and for `bun` and `node` the base name of the script it runs, the
  * first argument that is not a flag nor one of bun's `run`, `x` and `exec` (`bun vitest` for `bun x vitest run`,
  * `bun check` for `bun run check`, `node tsserver.js`). `cmdline` is `/proc/<pid>/cmdline`, its arguments ended by
  * NUL; none, or one with no script, gives the name alone.
  *
+ * **Details**
+ *
+ * One of the repository's CLIs keeps the command it runs, at most two words (`bun bin.main.ts laws
+ * schema-operations`), since each law is a process of the same script. The words stop at the first that cannot name a
+ * command, so no flag, path or value of a command line reaches a record.
+ *
  * @category getters
  */
 export const programOf = (input: { readonly name: string; readonly cmdline: O.Option<string> }): string => {
   if (!A.contains(runners, input.name)) return input.name
-  const script = O.flatMap(input.cmdline, (cmdline) =>
-    A.findFirst(A.drop(Str.split("\u0000")(cmdline), 1), (argument) =>
-      Str.isNonEmpty(argument) && !Str.startsWith("-")(argument) && !A.contains(runnerWords, argument)
-        ? A.last(Str.split("/")(argument))
-        : O.none()
-    )
+  const [, words] = A.span(
+    A.drop(input.cmdline.pipe(O.match({ onNone: () => A.empty<string>(), onSome: argvOf })), 1),
+    (word) => Str.isEmpty(word) || Str.startsWith("-")(word) || A.contains(runnerWords, word)
   )
-  return O.match(script, { onNone: () => input.name, onSome: (name) => `${input.name} ${name}` })
+  const script = O.flatMap(A.head(words), (word) => A.last(Str.split("/")(word)))
+  if (O.isNone(script)) return input.name
+  const command = A.contains(cliScripts, script.value)
+    ? A.takeWhile(A.take(A.drop(words, 1), commandWordsKept), isCommandWord)
+    : []
+  return A.join([input.name, script.value, ...command], " ")
 }

@@ -21,6 +21,7 @@ import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -35,7 +36,7 @@ import { PositiveIntegerText } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { byteSizeText, cpuSecondsText } from "../../internal/reportFormatting.ts"
 import { CheckTier, RootRun } from "./CheckTier.schema.ts"
-import { Width } from "./HostBudget.schema.ts"
+import { Width, unmeasuredPeakKib } from "./HostBudget.schema.ts"
 
 /** A count of zero or more. */
 const Count0 = S.Int.check(S.isGreaterThanOrEqualTo(0))
@@ -855,7 +856,11 @@ export declare namespace HostSpan {
  */
 export class ProgramPeak extends S.Opaque<ProgramPeak, { readonly brand: unique symbol }>()(
   S.Struct({
-    program: S.String.pipe(S.annotateKey({ description: "The program, as programOf names it: bun vitest, tsrs" })),
+    program: S.String.pipe(
+      S.annotateKey({
+        description: "The program, as programOf names it: bun vitest, bun beep-cli laws schema-operations"
+      })
+    ),
     processesMost: Count0.pipe(S.annotateKey({ description: "Its most processes at one sample" })),
     largestProcess: Bytes.pipe(S.annotateKey({ description: "Its largest VmHWM of one process" })),
     threadsMost: Count0.pipe(S.annotateKey({ description: "Its most threads in one process at one sample" }))
@@ -1721,6 +1726,76 @@ export declare namespace RunStart {
       readonly commit?: string
     }
   }
+}
+
+/** What tells one kind of run from another by the memory it takes: its case, and which tier, laws or step it ran. */
+const sizeKey = RunSubject.match({
+  Tier: ({ tier }) => `Tier ${tier}`,
+  Changed: () => "Changed",
+  Laws: ({ shard }) => `Laws ${shard}`,
+  Packages: () => "Packages",
+  Types: () => "Types",
+  Proofs: ({ nightly }) => `Proofs ${nightly}`,
+  Root: ({ run }) => `Root ${run}`,
+  Command: ({ words }) => `Command ${A.join(words, " ")}`,
+  Push: () => "Push",
+  PushStep: ({ step }) => `PushStep ${step}`
+})
+
+/** How many of the newest runs of a kind known to have done its work reach back over what the next one may hold. */
+const runsWeighed = 20
+
+/** Whether a run of `subject` has turbo run its tasks: every kind does, but a command that is not turbo itself. */
+const runsTurbo = (subject: RunSubject): boolean =>
+  !RunSubject.guards.Command(subject) || O.contains(A.head(subject.words), "turbo")
+
+/** Whether turbo's own counts say it ran at least one task of a run, and did not take them all from the cache. */
+const ranATask = (notes: ReadonlyArray<TurboNote>): boolean =>
+  A.some(notes, (note) => O.exists(note.counts, ({ attempted, cached }) => attempted > cached))
+
+/**
+ * The most private memory a run of `subject` may be expected to hold, in KiB: the most any measured run of its kind
+ * held since the twentieth-newest one known to have done its work, or ever where fewer are known; none when no run of
+ * its kind was measured.
+ *
+ * **Details**
+ *
+ * For a kind that runs turbo, a run is known to have done its work when turbo's counts say it ran at least one task
+ * itself. One that replayed the cache, or was refused before any task, holds almost nothing: it takes no place among
+ * the twenty, so many of them never push a heavy run out. One stopped while turbo worked has no counts either, and may
+ * have held the most of all, so what it held still counts. Where no run is known to have done its work, the answer is
+ * at least `unmeasuredPeakKib`. Every run of a command that is not turbo did its work.
+ *
+ * It takes the most and not the middle, since a run of the same kind may replay most of its tasks and the next one run
+ * them all.
+ *
+ * @category getters
+ */
+export const expectedPeakKib = (input: {
+  readonly lines: ReadonlyArray<CheckRecordLine>
+  readonly subject: RunSubject
+}): O.Option<number> => {
+  const kind = sizeKey(input.subject)
+  const measured = A.filterMap(
+    historyRuns({ lines: input.lines, alive: () => false }),
+    Filter.fromPredicateOption((run) =>
+      HistoryRun.guards.Finished(run) && sizeKey(run.started.subject) === kind
+        ? MemoryUsage.match(run.ended.memory, {
+            Measured: ({ peakAnon }) =>
+              O.map(ByteSize.toNumber(peakAnon), (peak) => ({ peak, turbo: run.ended.turbo })),
+            NotMeasured: () => O.none()
+          })
+        : O.none()
+    )
+  )
+  if (A.isReadonlyArrayEmpty(measured)) return O.none()
+  const worked = runsTurbo(input.subject) ? A.filter(measured, ({ turbo }) => ranATask(turbo)) : measured
+  const recent = O.match(A.get(worked, worked.length - runsWeighed), {
+    onNone: () => measured,
+    onSome: (oldest) => A.dropWhile(measured, (run) => run !== oldest)
+  })
+  const most = A.reduce(recent, 0, (sofar, { peak }) => Math.max(sofar, peak))
+  return O.some(Math.max(A.isReadonlyArrayEmpty(worked) ? unmeasuredPeakKib : 1, Math.ceil(most / 1024)))
 }
 
 /** How many task words a note keeps before it counts the rest. */

@@ -23,8 +23,8 @@ import type { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { localFolderOf } from "../Cache/CacheEnrollment.schema.ts"
 import type { LocalStage } from "../Check/CheckChanged.schema.ts"
-import { recordVariable, recordedByVariable } from "../Check/CheckRecord.schema.ts"
-import { CurrentRecording } from "../Check/CheckRecorder.service.ts"
+import { RunSubject, recordVariable, recordedByVariable } from "../Check/CheckRecord.schema.ts"
+import { CurrentRecording, expectingPeakOf } from "../Check/CheckRecorder.service.ts"
 import { CheckTier } from "../Check/CheckTier.schema.ts"
 import type { PartitionId } from "../Check/CiPartition.schema.ts"
 import { CiPlan, PartitionWork, SlowSetName } from "../Check/CiPartition.schema.ts"
@@ -138,6 +138,9 @@ export const firstStageSteps = (plan: CiPlan): ReadonlyArray<PrePushStep> => {
  */
 export const CurrentPush = Context.Reference<O.Option<PushHost>>($I.id("CurrentPush"), { defaultValue: O.none })
 
+/** A push of no particular ref: the memory it is expected to hold depends only on its being a push. */
+const anyPush = RunSubject.cases.Push.make({ via: "Hook", destination: "HEAD", head: "HEAD", base: "HEAD" })
+
 /**
  * The push joins the host once, for its whole life: its run is counted among the host's until the scope closes, and
  * its steps are told that run's file and the budget file it read, since they run with a home of their own.
@@ -151,7 +154,7 @@ export const pushHost = Effect.fn("PrePush.host")(function* (): Effect.fn.Return
 > {
   const budget = yield* HostBudget
   const readings = yield* budget.readings
-  const run = yield* budget.joined
+  const run = yield* expectingPeakOf(budget.joined, anyPush)
   return PushHost.make({ run, env: hostRunEnv({ readings, run }) })
 })
 

@@ -34,20 +34,29 @@ import { orchestratorSuccessor } from "./Successor.task.ts"
 import type { OrchestratorSweep } from "./Sweep.schema.ts"
 import { orchestratorSweep } from "./Sweep.task.ts"
 import type { SweepGitHub } from "./SweepGitHub.service.ts"
-import { tellService, tellUnit } from "./Tell.schema.ts"
 import type { ThreadSendShape } from "./ThreadSend.service.ts"
 import { ThreadSend } from "./ThreadSend.service.ts"
 import type { ThreadStart } from "./ThreadStart.service.ts"
-import { deliveryMessage, deliveryOf, fileStateLine, fileStateOf, timerFiles } from "./Wake.rules.ts"
+import {
+  deliveryMessage,
+  deliveryOf,
+  fileStateLine,
+  fileStateOf,
+  installCommands,
+  leftLines,
+  pairOf,
+  timerFiles,
+  timerStateLine,
+  timersOf
+} from "./Wake.rules.ts"
 import type { SweepTarget, TimerUnitFile } from "./Wake.schema.ts"
 import {
   OrchestratorDelivery,
   SweepDelivery,
   ThreadPost,
   TimerFileState,
-  TimerSetting,
-  timerService,
-  timerUnit
+  TimerName,
+  TimerSetting
 } from "./Wake.schema.ts"
 
 /** Sends the sweep to the target's thread, and says what became of it; a send that fails is said, never raised. */
@@ -120,11 +129,9 @@ export const orchestratorDeliver = Effect.fn("Orchestrator.deliver")(function* <
 })
 
 /** Each unit file install writes, at its place in the systemd user folder, built from this clone and the T3 CLI. */
-const timerPlace = Effect.fn("Orchestrator.timerPlace")(function* (): Effect.fn.Return<
-  ReadonlyArray<readonly [string, TimerUnitFile]>,
-  RepoError,
-  Repo
-> {
+const timerPlace = Effect.fn("Orchestrator.timerPlace")(function* (
+  names: ReadonlyArray<TimerName>
+): Effect.fn.Return<ReadonlyArray<readonly [string, TimerUnitFile]>, RepoError, Repo> {
   const repo = yield* Repo
   const home = yield* Config.schema(S.NonEmptyString, "HOME").pipe(
     Effect.mapError(() =>
@@ -136,7 +143,7 @@ const timerPlace = Effect.fn("Orchestrator.timerPlace")(function* (): Effect.fn.
   )
   const folder = repo.join(home, ".config", "systemd", "user")
   const setting = TimerSetting.make({ root: repo.root, t3Cli })
-  return A.map(timerFiles(setting), (unit) => Tuple.make(repo.join(folder, unit.name), unit))
+  return A.map(timerFiles({ setting, names }), (unit) => Tuple.make(repo.join(folder, unit.name), unit))
 })
 
 /** A unit file's text on disk, when there is one. */
@@ -190,38 +197,53 @@ const systemdShow = Effect.fn("Orchestrator.systemdShow")(function* (ask: {
   return A.map(lines, (line) => out(`${ask.unit} ${line}`))
 })
 
-/** What install runs after writing the files: systemd reads them again, and the timer is enabled and started. */
-const installCommands: ReadonlyArray<ReadonlyArray<string>> = [
-  ["daemon-reload"],
-  ["enable", "--now", timerUnit],
-  ["enable", "--now", tellUnit]
-]
-
 /**
  * `orchestrator timer install`: write the sweep's and the tell's services and timers into the systemd user folder when
- * they differ, reload systemd and enable and start both timers; with `dryRun`, print the files and the commands and
+ * they differ, reload systemd and enable and start both timers. With `only`, do that for the one timer named and leave
+ * the other as it is; with `dryRun`, print the files and the commands and
  * touch nothing.
  *
  * @category programs
  */
 export const orchestratorTimerInstall = Effect.fn("Orchestrator.timerInstall")(function* (ask: {
   readonly dryRun: boolean
+  readonly only: O.Option<TimerName>
 }): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
-  const placed = yield* timerPlace()
+  const names = timersOf(ask.only)
+  const commands = installCommands(names)
+  const placed = yield* timerPlace(names)
   if (ask.dryRun) {
-    return A.appendAll(
+    return A.flatten([
       A.map(placed, ([file, unit]) => out(`Would write ${file}:\n${unit.text}`)),
-      A.map(installCommands, (words) => out(`Would run: systemctl --user ${A.join(words, " ")}`))
-    )
+      A.map(commands, (words) => out(`Would run: systemctl --user ${A.join(words, " ")}`)),
+      leftLines(names)
+    ])
   }
   const written = yield* Effect.forEach(placed, writeUnit, { concurrency: 1 })
-  const ran = yield* Effect.forEach(installCommands, systemctl, { concurrency: 1 })
-  return A.appendAll(written, ran)
+  const ran = yield* Effect.forEach(commands, systemctl, { concurrency: 1 })
+  return A.flatten([written, ran, leftLines(names)])
+})
+
+/** One timer as systemd has it: whether it is on, its last and next firing, and its service's last result. */
+const timerShown = Effect.fn("Orchestrator.timerShown")(function* (
+  name: TimerName
+): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
+  const units = pairOf(name)
+  const timer = yield* systemdShow({
+    unit: units.timer,
+    properties: ["ActiveState", "LastTriggerUSec", "NextElapseUSecRealtime"]
+  })
+  const service = yield* systemdShow({
+    unit: units.service,
+    properties: ["ActiveState", "Result", "ExecMainStatus", "ExecMainExitTimestamp"]
+  })
+  const state = timerStateLine({ name, shown: A.map(timer, (line) => line.text) })
+  return A.flatten([A.fromOption(state), timer, service])
 })
 
 /**
- * `orchestrator timer status`: whether each unit file is there and as install writes it, then the timer's state, its
- * last and next firing, and the service's last result, and the same for the tell's timer and service, as systemd says them.
+ * `orchestrator timer status`: whether each unit file is there and as install writes it, then for the sweep's timer and
+ * the tell's, whether it is on, its last and next firing and its service's last result, as systemd says them.
  *
  * @category programs
  */
@@ -230,28 +252,13 @@ export const orchestratorTimerStatus = Effect.fn("Orchestrator.timerStatus")(fun
   RepoError,
   Repo
 > {
-  const placed = yield* timerPlace()
+  const placed = yield* timerPlace(TimerName.literals)
   const files = yield* Effect.forEach(
     placed,
     ([file, unit]) =>
       foundText(file).pipe(Effect.map((found) => fileStateLine({ file, state: fileStateOf({ wanted: unit, found }) }))),
     { concurrency: 1 }
   )
-  const timer = yield* systemdShow({
-    unit: timerUnit,
-    properties: ["ActiveState", "LastTriggerUSec", "NextElapseUSecRealtime"]
-  })
-  const service = yield* systemdShow({
-    unit: timerService,
-    properties: ["ActiveState", "Result", "ExecMainStatus", "ExecMainExitTimestamp"]
-  })
-  const tellTimer = yield* systemdShow({
-    unit: tellUnit,
-    properties: ["ActiveState", "LastTriggerUSec", "NextElapseUSecRealtime"]
-  })
-  const tell = yield* systemdShow({
-    unit: tellService,
-    properties: ["ActiveState", "Result", "ExecMainStatus", "ExecMainExitTimestamp"]
-  })
-  return A.flatten([files, timer, service, tellTimer, tell])
+  const timers = yield* Effect.forEach(TimerName.literals, timerShown, { concurrency: 1 })
+  return A.appendAll(files, A.flatten(timers))
 })

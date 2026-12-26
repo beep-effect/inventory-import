@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: Hold the orchestrator role of this repository, the one session that routes red checks, conflicts and review threads to the session that owns each pull request, fixes an inherited red on main once, keeps merging every pull request that is ready through the gate and relays Benjamin's decisions. Three procedures on `bun run beep orchestrator`, for Claude and Codex alike - take over (who, a send check, claim, the broadcast), run (the sweep every 30 minutes, renewing, the event table, keep merging) and hand off (convert in-process units, handover, the brief). Use on /orchestrate, when asked to take over, run or hand off the orchestrator role, when a thread is started with a lapsed record, or when the timer's sweep arrives in this thread.
+description: Hold the orchestrator role of this repository, the one session that routes red checks, conflicts and review threads to the session that owns each pull request, fixes an inherited red on main once, keeps merging every pull request that is ready through the gate and relays Benjamin's decisions. Three procedures on `bun run beep orchestrator`, for Claude and Codex alike - take over (who, a send check, claim, the broadcast), run (renew and read the sweep at every wake, the event table, questions for Benjamin, keep merging) and hand off (convert in-process units, handover, the brief). Use on /orchestrate, when asked to take over, run or hand off the orchestrator role, when a thread is started with a lapsed record, or when a sweep arrives in this thread.
 ---
 
 # Orchestrate
@@ -50,24 +50,31 @@ before a single start, and takes over using the procedure below.
    units are the register's rows of kind `thread` (`bun run beep orchestrator register list`) and the owners of the
    open pull requests (`bun run beep orchestrator sweep`, then `bun run beep orchestrator route <n>` for the call that
    reaches each). One `clientRequestId` per recipient, such as `g7-takeover-<thread>`.
-5. If the timer started this thread (its first message is `/orchestrate` and the lapsed record), the register holds
+5. The sweep timer is off, so no timer starts a successor today. If it is on again and it started this thread (its first message is `/orchestrate` and the lapsed record), the register holds
    a row for it, `orchestrator-successor-<generation>`. Once your claim holds that generation, retire the row:
    `bun run beep orchestrator register retire --id orchestrator-successor-<generation>`. Until then the timer starts
    no other successor for a sweep's interval; after that it starts another.
-6. `bun run beep orchestrator timer status`. The timer should be active and its files as `timer install` writes
-   them. If not, say so in the hand-back; installing it is the owner of goals/orchestrate's step, not part of taking
-   over.
+6. `bun run beep orchestrator timer status`. The tell timer should be active and its files as `timer install` writes
+   them. The sweep timer should be off: Benjamin chose that on 2026-12-26
+   ([decided](../../../goals/orchestrate/decisions/2026-12-26-the-tell-reaches-the-helper-and-only-its-timer-runs.md)).
+   If the tell timer is off, `bun run beep orchestrator timer install --only tell` in DankStation's primary clone turns
+   it on and leaves the sweep timer as it is. Never run `timer install` without `--only`: it turns both on.
 
 ## 2. Run
 
-The timer runs `bun run beep orchestrator sweep --deliver` every 30 minutes and sends the report to the thread the
-record names. The sweep renews nothing. When it arrives:
+Two timers exist, and one runs. `bun run beep orchestrator tell` runs every minute and sends each red job's failing
+lines to the thread that did the work. The sweep timer is off by Benjamin's choice, so no report arrives by itself and
+nothing renews the lease for you. It lapses 60 minutes after the last renewal, and while the sweep timer is off a
+lapsed lease starts no successor: the role stays empty until a session claims it. At every wake (a pull request's
+watch, a child's hand-back, an owner's message, the end of a merge):
 
 1. `bun run beep orchestrator renew`. A refusal (`NotHolder`) means the lease lapsed and another session claimed the
    role: stop acting as the orchestrator, and report to the thread `who` prints. When no command runs at all (the
    shell fails on every call, as E2BIG did on 2026-12-13) but sends still work, renew nothing: say so to the units
-   you route, and the lease lapses and the timer starts a successor within the hour.
-2. Read the report's table. A partial sweep names the reads that failed. Leave incomplete rows for the next sweep.
+   you route and ask one of them to tell Benjamin. The lease lapses within the hour, and a new holder has to be started
+   by hand.
+2. `bun run beep orchestrator sweep`, and read its table. A partial sweep names the reads that failed. Leave
+   incomplete rows for the next sweep.
    When jobs or the main push are unavailable, treat a red result as provisional until the comparison succeeds.
    Act on the remaining lines by the table below.
 3. Delegate any larger read (a run's logs, a long diff, a thread's history) to a child or to the owner, and keep only
@@ -75,17 +82,34 @@ record names. The sweep renews nothing. When it arrives:
 
 | Event | Where it is recorded | What follows |
 | --- | --- | --- |
-| Red introduced on a pull request | the pull request's run | `route <n>`, then send the owner the failing job and the head. The owner fixes it on its branch |
+| Red introduced on a pull request | the pull request's run | `tell` sends the failing lines within a minute or so to the helper the footer names, or to the root thread when it names none or the helper cannot be found, and asks for one push once the run has ended. Do not send those lines again. Nothing else tells the helper that the run is over: when your pull request watch wakes you at the end of the run, send the thread that was told one short "the run has ended" word, once. If the job was not told (its owner has a question open, or it failed over an hour ago), `route <n>` and send the failing job and the head yourself |
 | Red inherited (red on `main`'s last push run too) | the register: one unit owns the fix (`register add --owns "main red: <job>"`) | One owner and one fix for the red on `main`, whose body says `Mends main: <job>`. Tell the other owners it is not theirs and to wait for it |
 | Cancelled and superseded (a "not held" job included) | the pull request's runs | Nothing. The newer run speaks for the head |
 | Conflicting | the pull request | `route <n>`, then ask the owner to merge `main` into its branch and push |
 | Waiting on review threads | the threads on GitHub | `route <n>`, then send the owner the thread count. The owner answers each one on GitHub |
 | Green, no open threads | the pull request | The holder merges it, by "Keep merging" below. The owner may merge its own first; the fence lets either through and refuses everyone else |
-| A decision of Benjamin's | a decision file: the root's `decisions/` for a product decision, the exploration's or goal's `decisions/` for an architecture one (`CLAUDE.md`, "Decisions by dialog") | Send the owner the file's path, never his words alone. Never a second log |
+| A decision of Benjamin's | a decision file: the root's `decisions/` for a product decision, the exploration's or goal's `decisions/` for an architecture one (`CLAUDE.md`, "Decisions by dialog") | Ask him by "Questions for Benjamin" below. Send the owner the file's path, never his words alone. Never a second log |
 | A new lane, before its pull request | the register: `register add --id <name> --kind thread --address <thread> --machine <machine> --owns "<what>" --orphan-plan "<plan>"` | The first row needs an orphan plan: what to do when nobody can reach the unit |
 | A unit silent past its lease (the sweep lists it) | the register | Read its thread (only after your last message), then follow its orphan plan; `register convert` or `register retire` as it says |
 | A unit moved (a new thread, a new machine, an account spent and moved by account-pool) | the register | `register convert --id <name> --address <thread>` (and `--machine`, `--state`) |
 | A unit retiring | the register | `register retire --id <name>`. The ref's history keeps its row |
+
+### Questions for Benjamin
+
+A question open in the holder's thread stops it from merging and routing. So the holder never asks there. It asks
+through a T3 thread of its own
+([decided](../../../goals/orchestrate/decisions/2026-12-26-questions-go-to-one-questions-thread.md)).
+
+1. Find the thread titled "Questions for Benjamin" with `t3_thread_list`. If there is none, launch it with
+   `t3_thread_launch` under that title.
+2. Send it the question with `t3_thread_send`: an id that names the question, its exact words, the options with the
+   recommended one first, and the background he needs to answer. A question must stand on its own there. Ask it to
+   put the question with its ask tool and to send his answer back verbatim, with the id, to your thread.
+3. Go on merging and routing. Hold only the work his answer would change.
+4. When the answer arrives, read that thread (`t3_thread_read`) and check that he gave it there, to that question and
+   in those words. A message alone is not his answer. Then write the decision file and act on it.
+
+The brief of a hand-off names each question still open by its id and the thread's title.
 
 ### Keep merging
 
@@ -136,10 +160,11 @@ hold of Benjamin's names his decision.
 
 Merging deploys nothing. This section gives no leave for a deployment, a release or a merge by any other command.
 
-### When the sweep stops
+### When a timer stops
 
-`bun run beep orchestrator timer status` says whether the timer is installed and when it last and next fires. If the
-sweep stopped arriving, check it there first.
+The sweep timer is off by choice, so a sweep that does not arrive is no fault. Run it yourself. When failing lines stop
+reaching owners, `bun run beep orchestrator timer status` says whether the tell timer is installed and when it last and
+next fires.
 
 ## 3. Hand off
 
@@ -147,7 +172,7 @@ sweep stopped arriving, check it there first.
    a thread of its own, then `bun run beep orchestrator register convert --id <name> --kind thread --address <thread>`.
    Retire what has ended.
 2. `bun run beep orchestrator handover --to <thread> --machine <machine>`. One commit moves the holder, the register
-   and the sweep's target together. The next timer firing reaches the successor with nothing rebound. The successor
+   and the sweep's target together. The timers read the record, so nothing is rebound. The successor
    must be a top-level thread. The CLI refuses delegated T3 targets before moving the lease and refuses writes
    from a delegated T3 thread before looking up its parent.
 3. Send the successor a brief: the promises made, the next actions, the pull requests on `hold` and what each waits

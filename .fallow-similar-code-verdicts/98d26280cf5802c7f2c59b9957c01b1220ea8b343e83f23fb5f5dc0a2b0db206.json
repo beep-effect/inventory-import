@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:98d26280cf5802c7f2c59b9957c01b1220ea8b343e83f23fb5f5dc0a2b0db206",
+  "review_key": "similar-code:review:v1:a8c2212f480d4d5968c5c4a9b2f03fb198f3998b4a9842ea2961f78657e6e9c8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sessionWords (Sweep rules) names a whole session in a few words: its title and its thread. helperWords (Route rules) gives only the clause after the thread: the helper that did the work, or that a helper's root is not known, or nothing. sessionWords calls helperWords for that clause, so the shared part has one implementation."
+}
