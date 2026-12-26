@@ -1,5 +1,5 @@
 {
-  "base": "231ed086c6becc7f4e4d81ba94e4c13fa8341b9d",
+  "base": "b82019b2ec35a4a8a3c0ab9c4b6c3048d5f06752",
   "exports": {
     "NamespaceDeclaration:Type:@beep/agent-record/AgentRecordTool.CaptureInvariant.Encoded": "45487113760e0b140078bd88d57258d2905e819abc9b091c8407253646e4c461:beaac02d029d26d83c727a5fe732086f9b078b092d17868f4f84c278029fb940",
     "NamespaceDeclaration:Type:@beep/agent-record/AgentRecordTool.CaptureStopped.Encoded": "49035beea7cb6a6d43a76a081176769d80dee1da1dbbaaa66d28a1f6c3d8d9b2:7affad51c7fd64e20c4f3c99ee563c0cddb7c5859c38577e8a56ca1aa7a4c5e8",
@@ -148,7 +148,7 @@
     "RootDeclaration:Value:@beep/agent-record/CaptureLedger.lastCapture": "d4d455e0985b862004f7a947426825303ea32e2dc7a8ae3907ea5ef3f0ed0262:634ed5ffe62e700ab02843d8b93a6a1db2922986c79b847a8897a6c026c4c358",
     "RootDeclaration:Value:@beep/agent-record/CaptureLedger.record": "6a54e108a6df4f95575ad2b4988bfd8220b8111ad33b99ce3b016ae12d3fff35:11d11b4a15905df2319b13320aa4bca9f3ba73747e697bd11bae9ea0e82d2b7a",
     "RootDeclaration:Value:@beep/agent-record/CapturePlan.rules.isTranscript": "831954296f2b1758db0c15fe984c7dd0f4ce484b8e3352eb3564642ef7bdab9b:2ce84f6ce0b88589259635f14ff7ff17bebd29fc406b3e38f6a9c40fb216fca7",
-    "RootDeclaration:Value:@beep/agent-record/CapturePlan.rules.oneCopyOfEach": "0c9c77235bbb9459f430c37d31333d9696ff50efd7e3f252be23ae887f0fe9f1:d1fe6bcd3e1d350d650fc010a61280603688add3f610424469abd98da17c8810",
+    "RootDeclaration:Value:@beep/agent-record/CapturePlan.rules.oneCopyOfEach": "0c9c77235bbb9459f430c37d31333d9696ff50efd7e3f252be23ae887f0fe9f1:b58c78071e1d3a248570ca6a0eb64ebedbfe152497dd9f1c4f1083801f52127e",
     "RootDeclaration:Value:@beep/agent-record/CapturePlan.rules.repositoryAmong": "9d624d70f938d621187ece86f154c5621ed36d757f4ef3d7280ff40c9d8c0f23:b456c28e9efe476efae9a5565cdd47240d03db84ad01d8482f2d03bc697df7c9",
     "RootDeclaration:Value:@beep/agent-record/CapturePlan.rules.stampOf": "37e2fb6c2feaf367f96a0b449ccb5dfce85b707618c9da86d870855f886d5d51:6942605ba99f648f18f1bfa3fcbf510e40d96616744dea2bccbbeed497bf5b7f",
     "RootDeclaration:Value:@beep/agent-record/CapturePlan.task.planCapture": "90f4224ce39b679eab610d4e65ab2b938099fc47e0cd93343cf3e833424a45c2:580d8c734dbfef3e3af65cef1df683f28dc4b550043560f5bdf86a5c23f35a0c",
