@@ -27,7 +27,6 @@ import * as Str from "effect/String"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
-import * as TestClock from "effect/testing/TestClock"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -55,6 +54,7 @@ import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
 import { TestDatabase, aroundWrites, as, heldStores, noAi, testAppWithOn } from "./support/app.ts"
+import { delivering } from "./support/delivering.ts"
 import { emptyPlanOf } from "./support/emptyPlan.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
@@ -311,15 +311,6 @@ const sampleWith = (item: { readonly sku: string; readonly name: string; readonl
   return file
 }
 
-/** Runs `effect` while the clock moves on by 25 ms at a time, with a read of the database between. */
-const delivering = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.flatMap(SqlClient.SqlClient, (sql) =>
-    Effect.raceFirst(
-      effect,
-      TestClock.adjust("25 millis").pipe(Effect.andThen(sql`SELECT 1`.pipe(Effect.orDie)), Effect.forever)
-    )
-  )
-
 interface Page {
   readonly client: Pick<TestClient, "imports">
   readonly view: ImportView
@@ -447,7 +438,7 @@ layer(testAppWithOn({ ai: noAi, around: O.some(HeldWrites), models: host.models 
         const table = yield* stage(new File([file], "items_corner.csv"))
         const one = yield* upload({ client, table }).pipe(marcus)
         // The model takes the first press, which then waits before D1's write: no table holds the item.
-        yield* Effect.all([host.itemWriter.close, writesD1.close, reachedD1.close], { discard: true })
+        yield* Effect.all([host.itemWriter.close, writesD1.close, reachedD1.close], { concurrency: 1, discard: true })
         const waiting = yield* press({ client, view: one, payload: ConfirmRequest.make(pressed(one)) }).pipe(
           Effect.forkScoped
         )
