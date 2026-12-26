@@ -1,6 +1,6 @@
 /**
- * Whether another import is still writing one of the items a confirm would replace: what refuses the confirm with
- * `ItemsStillBeingWritten` until that import's items are written.
+ * Whether another import is still writing one of the items a confirm would write, new or replaced: what refuses the
+ * confirm with `ItemsStillBeingWritten` until that import's items are written.
  *
  * @packageDocumentation
  */
@@ -10,16 +10,14 @@ import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 
-import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import * as ImportState from "../Import/Import.state.ts"
 import { ItemOrigins } from "../Item/ItemOrigins.port.ts"
-import { itemKeyOf } from "../Item/ItemText.schema.ts"
 import type { ItemInstance } from "../Item/values/ItemInstance.value.ts"
-import { plannedItems } from "./Confirm.rules.ts"
+import { itemsWrittenBy } from "./Confirm.rules.ts"
 import { ConfirmPlanStore } from "./ConfirmPlanStore.port.ts"
 
 /** Whether the plan staged under `confirm` writes one of the items asked. */
@@ -32,7 +30,7 @@ const plansOneOf = Effect.fnUntraced(function* (input: {
   const plans = yield* ConfirmPlanStore
   const staged = yield* plans.get({ organizationId, commandId: confirm })
   return O.exists(staged, ({ plan }) =>
-    A.some(plannedItems(plan), ({ item }) => HashSet.has(items, itemKeyOf({ organizationId, sku: skuKey(item) })))
+    A.some(itemsWrittenBy({ organizationId, plan }), (item) => HashSet.has(items, item))
   )
 })
 
@@ -43,13 +41,16 @@ const plansOneOf = Effect.fnUntraced(function* (input: {
  *
  * **Details**
  *
- * Each import that may be writing is asked through `readState`, one at a time, and only the plan of one that is
- * writing is read. What ends the answer is the import's own state: its items are written, or its confirm is taken back.
+ * `items` are the ones the asking confirm would write: the stored items it replaces, and the new ones, which no table
+ * may hold yet and which the other import would store first. Each import that may be writing is asked through
+ * `readState`, eight at once, and only the plan of one that is writing is read. A state that cannot be read fails the
+ * press. What ends the answer is the import's own state: its items are written, or its confirm is taken back.
  * An import whose confirm was refused never says it is writing, and one `readState` answers none of (the model holds no
  * record of it, or the person cannot read it) is not waited for. A confirm that was cut off is still written by the
  * model, which ends it the same way; from about a day after its staging only its items without a row count.
  *
  * decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
+ * decision: 2026-12-26-a-confirm-waits-for-new-items-still-being-written-too
  *
  * @category programs
  */
@@ -66,18 +67,20 @@ export const anotherStillWrites = Effect.fn("Confirm.anotherStillWrites")(functi
   const storedBy = A.map(origins, (origin) => origin.importId)
   const staging = yield* plans.unwritten({ organizationId, except: importId })
   const items = HashSet.fromIterable(input.items)
-  const writes = Effect.fnUntraced(function* (
-    other: ImportId
-  ): Effect.fn.Return<boolean, E | StorageUnavailable, R | ConfirmPlanStore> {
-    const state = yield* input.readState(other)
-    const writing = state.pipe(O.filter(ImportState.State.guards.Imported), O.filter(ImportState.itemsBeingWritten))
-    if (O.isNone(writing)) return false
-    if (A.contains(storedBy, other)) return true
-    const confirm = O.flatMap(writing.value.confirmedPlan, ConfirmId.decodeOption)
-    if (O.isNone(confirm)) return false
-    return yield* plansOneOf({ organizationId, confirm: confirm.value, items })
-  })
+  /** The import with the plan it is writing, none when it is not writing. */
+  const writingNow = (other: ImportId) =>
+    Effect.map(input.readState(other), (state) =>
+      state.pipe(
+        O.filter(ImportState.State.guards.Imported),
+        O.filter(ImportState.itemsBeingWritten),
+        O.map((held) => ({ other, confirm: O.flatMap(held.confirmedPlan, ConfirmId.decodeOption) }))
+      )
+    )
   const others = A.filter(A.dedupe(A.appendAll(storedBy, staging)), (other) => other !== importId)
-  const found = yield* Effect.findFirst(others, writes)
+  const states = yield* Effect.forEach(others, writingNow, { concurrency: 8 })
+  const writing = A.getSomes(states)
+  if (A.some(writing, ({ other }) => A.contains(storedBy, other))) return true
+  const confirms = A.getSomes(A.map(writing, ({ confirm }) => confirm))
+  const found = yield* Effect.findFirst(confirms, (confirm) => plansOneOf({ organizationId, confirm, items }))
   return O.isSome(found)
 })

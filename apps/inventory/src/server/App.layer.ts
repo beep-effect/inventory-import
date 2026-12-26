@@ -251,7 +251,7 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   const catalog = CatalogLive.pipe(Layer.provide(Layer.merge(base, gateway)))
   const mcpItems = McpItemsFromImports.pipe(Layer.provide(catalog))
   // Confirm, Take back and Remove send their commands to the catalog's model, reading its rows and plans on D1, the
-  // items a confirm compares with, each with its version, which import stored an item a confirm would replace that the
+  // items a confirm compares with, each with its version, which import stored an item a confirm would write that the
   // model's rows do not hold yet, and which confirms were cut off before today's tables held them.
   const commands = ImportCommandsOverCatalog.pipe(
     Layer.provide(Layer.mergeAll(reach, catalog, CatalogStoresD1, ItemOriginsD1, VersionedItemsD1, CutOffConfirmsD1))

@@ -18,6 +18,7 @@ governs:
   - packages/catalog/domain/src/Confirm/ConfirmPress.rules.ts#prepareConfirm
   - packages/catalog/domain/src/Import/Imports.handler.ts#importsEndpoints
   - packages/catalog/domain/src/Item/ItemOrigins.port.ts#ItemOrigins
+  - packages/catalog/domain/src/Confirm/StillWriting.rules.ts#anotherStillWrites
 ---
 
 **Decision:** the Items page reads the catalog model. A confirm can replace an item the model has no row for yet:

@@ -126,9 +126,8 @@ export const ConfirmPlanStoreMemory: Layer.Layer<ConfirmPlanStore> = Layer.effec
         Effect.map((stored) =>
           stored.pipe(
             HashMap.get(organizationId),
-            O.getOrElse(HashMap.empty),
-            HashMap.values,
-            A.fromIterable,
+            O.toArray,
+            A.flatMap((organization) => pipe(organization, HashMap.values, A.fromIterable)),
             A.filter(({ kept, key }) => !kept && key.importId !== except),
             A.map(({ key }) => key.importId),
             A.dedupe

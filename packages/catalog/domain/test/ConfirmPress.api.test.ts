@@ -27,7 +27,7 @@ import type { RuntimeContext } from "alchemy/RuntimeContext"
 
 import { PressPicture } from "@inventory/catalog-contract/Import/Press.payload"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
-import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { StoredItem, fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
@@ -72,14 +72,16 @@ import { CreatedOn } from "@inventory/catalog-domain/Item/values/CreatedOn.value
 import { ItemOrigin } from "@inventory/catalog-domain/Item/values/ItemOrigin.value"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/values/ItemRowsState.value"
 import { suggestionPassTwins } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
+import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import type { DraftRowsInput } from "../src/Draft/DraftRows.projection.ts"
 import { DraftRows, DraftRowsLive } from "../src/Draft/DraftRows.projection.ts"
 import { itemKeyOf } from "../src/Item/ItemText.schema.ts"
-import { confirmStock, confirmTable, reviewForConfirm, unstocked } from "./confirmFixture.ts"
+import { confirmStock, confirmTable, reviewForConfirm, stockWithCrate, unstocked } from "./confirmFixture.ts"
 import { EveryoneStillIn, sessionAs } from "./session.ts"
+import { stagedTableOf } from "./support.ts"
 
 const importId = ImportId.make("00000000-0000-4000-8000-000000000016")
 const commandId = ConfirmId.make("00000000-0000-4000-8000-000000000017")
@@ -388,6 +390,68 @@ const stillWrites = (input: Asked & { readonly host: Hosted; readonly origins: R
     )
   )
 
+/**
+ * A second import, open while the first is confirmed and written: its press, and the host it reads its draft from. It
+ * holds `table` with `decisions`, over the rest of the first import's draft as the store answered it before that
+ * confirm. Its press asks what the server asks: whether the first import still writes one of the items it names.
+ */
+const secondImport = Effect.fnUntraced(function* (input: {
+  readonly host: Hosted
+  readonly decisions: DraftRead["decisions"]
+  readonly table: typeof confirmTable
+}): Effect.fn.Return<{ readonly open: Hosted; readonly second: PrepareInput }, StorageUnavailable> {
+  const { host, decisions, table } = input
+  const written = yield* host.drafts.read(importId)
+  const facts = yield* host.drafts.facts(importId)
+  const compared = yield* host.drafts.compared({ importId })
+  const read = DraftRead.make(Struct.assign(written, { decisions }))
+  const against = Struct.assign(compared, { table: O.some(table) })
+  return {
+    open: {
+      ...host,
+      drafts: {
+        ...host.drafts,
+        read: () => Effect.succeed(read),
+        facts: () => Effect.succeed(facts),
+        compared: () => Effect.succeed(against)
+      }
+    },
+    second: {
+      ...press(host),
+      importId: laterImport,
+      commandId: laterCommand,
+      readLastChange: Effect.succeed(1),
+      readWriting: (items) =>
+        stillWrites({ host, importId: laterImport, organizationId: ana.organizationId, items, origins: [] })
+    }
+  }
+})
+
+/** The plan staged for the second import's press, if any. */
+const secondStaged = (host: Hosted) =>
+  Effect.map(
+    host.plans.get({ organizationId: ana.organizationId, commandId: laterCommand }),
+    O.map(({ plan }) => plan)
+  )
+
+/** Expects the press to be refused as still being written, with nothing staged under its id. */
+const refusedUnstaged = Effect.fnUntraced(function* (input: {
+  readonly host: Hosted
+  readonly pressed: PrepareInput
+}): Effect.fn.Return<void, Effect.Success<Prepared> | StorageUnavailable> {
+  const { host, pressed } = input
+  const refused = yield* prepare(pressed, host).pipe(Effect.flip)
+  expect(refused).toEqual(ItemsStillBeingWritten.make({}))
+  const unstaged = yield* host.plans.get({
+    organizationId: pressed.organizationId,
+    commandId: pressed.commandId
+  })
+  expect(unstaged).toEqual(O.none())
+})
+
+/** Each planned row as its SKU and what happens to it. */
+const outcomesOf = A.map((row: PlannedRow) => [row.sku, row.status] as const)
+
 describe("preparing a confirm press on the memory host", () => {
   it.effect(
     "the server accepts the prepared command with the review's four counts and replays its receipt",
@@ -576,7 +640,8 @@ describe("preparing a confirm press on the memory host", () => {
       Scope.Scope
     > {
       const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
-      const instance = keyOf("AAA-0002")
+      // Every item the press writes is asked about: the crate it creates and the bolt it replaces.
+      const writes = [keyOf("AAA-0001"), keyOf("AAA-0002")]
       const current = reviewForConfirm({ storedItems: confirmStock, out: false })
       const shown = yield* digestOf(confirmPicture({ rows: current.rows, storedItems: confirmStock }))
       // The earlier import that stored the bolt is still writing it: `ItemRows` holds no row of it yet.
@@ -585,7 +650,7 @@ describe("preparing a confirm press on the memory host", () => {
       const refused = yield* prepare({ ...press(host), shown, readWriting: writing }, host).pipe(Effect.flip)
       expect(refused).toEqual(ItemsStillBeingWritten.make({}))
       const askedAbout = yield* Ref.get(asked)
-      expect(askedAbout).toEqual([[instance]])
+      expect(askedAbout).toEqual([writes])
       const unstaged = yield* host.plans.get({ organizationId: ana.organizationId, commandId })
       expect(unstaged).toEqual(O.none())
       // The earlier import's create lands: the press is staged on the version it gave, and the model takes it.
@@ -594,7 +659,7 @@ describe("preparing a confirm press on the memory host", () => {
       const command = yield* prepare({ ...press(host), shown, readWriting: written }, host)
       // Asked again, though the model holds a row of the bolt now: an import can still be replacing it.
       const askedAgain = yield* Ref.get(asked)
-      expect(askedAgain).toEqual([[instance], [instance]])
+      expect(askedAgain).toEqual([writes, writes])
       const saved = yield* Effect.flatMap(
         host.plans.get({ organizationId: ana.organizationId, commandId }),
         Effect.fromOption
@@ -617,9 +682,20 @@ describe("preparing a confirm press on the memory host", () => {
       const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
       yield* host.itemSent(boltCreated(host))
       const shown = yield* shownDigest
-      // The edit lands as soon as the press has read the items, before it stages anything.
+      // The edit lands as soon as the press has read the items, before it stages anything. A person's edit moves the
+      // item's revision with its version, and the press's second read answers both.
       const edit = host.itemSent(boltEdited(host)).pipe(Effect.orDie)
-      const readStoredItems = press(host).readStoredItems.pipe(Effect.tap(edit))
+      const afterEdit = withVersions({
+        organizationId: ana.organizationId,
+        items: A.map(confirmStock, (item) =>
+          item.id === boltId ? StoredItem.make(Struct.assign(item, { revision: 2 })) : item
+        )
+      }).pipe(Effect.provideService(ItemRowStore, host.itemRows))
+      const reads = yield* Ref.make(0)
+      const readStoredItems = reads.pipe(
+        Ref.getAndUpdate(Num.increment),
+        Effect.flatMap((before) => (before === 0 ? press(host).readStoredItems.pipe(Effect.tap(edit)) : afterEdit))
+      )
       const command = yield* prepare({ ...press(host), shown, readStoredItems }, host)
       const saved = yield* Effect.flatMap(
         host.plans.get({ organizationId: ana.organizationId, commandId }),
@@ -632,6 +708,81 @@ describe("preparing a confirm press on the memory host", () => {
       expect(settled.state).toMatchObject({ status: "Imported", writtenAt: 2, created: 1, updated: 0, notImported: 2 })
       const versions = yield* host.itemRows.versions([keyOf("AAA-0002")], ana.organizationId)
       expect(HashMap.get(versions, keyOf("AAA-0002"))).toEqual(O.some("v2"))
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a press is refused when an import ends writing the bolt after it was read, and the next press takes its version",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PrepareFailure | Effect.Success<Prepared> | NoPlan | Effect.Error<ConfirmEffect> | Effect.Error<ItemCreate>,
+      Scope.Scope
+    > {
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
+      yield* host.itemSent(boltCreated(host))
+      const shown = yield* shownDigest
+      // The other import's version lands at the revision the bolt had, and that import is then no longer writing.
+      const lands = host.itemSent(boltEdited(host)).pipe(Effect.orDie, Effect.as(false))
+      yield* refusedUnstaged({ host, pressed: { ...press(host), shown, readWriting: () => lands } })
+      const command = yield* prepare({ ...press(host), shown }, host)
+      const saved = yield* Effect.flatMap(
+        host.plans.get({ organizationId: ana.organizationId, commandId }),
+        Effect.fromOption
+      )
+      expect(A.map(saved.replacements, (one) => one.version)).toEqual([O.some("v2")])
+      // Refused, it would fail this test.
+      yield* host.server.ConfirmImport(command, { commandId })
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a press is refused when an import stores its new crate after the items were read, and the next reads it as there",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure | Effect.Success<Prepared>, Scope.Scope> {
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
+      const stock = yield* Ref.make<ReadonlyArray<StoredItem>>(confirmStock)
+      const readStoredItems = stock.pipe(
+        Ref.get,
+        Effect.flatMap((items) => withVersions({ organizationId: ana.organizationId, items })),
+        Effect.provideService(ItemRowStore, host.itemRows)
+      )
+      const readWriting = () => stock.pipe(Ref.set<ReadonlyArray<StoredItem>>(stockWithCrate), Effect.as(false))
+      const pressed = { ...press(host), readStoredItems, readWriting }
+      yield* refusedUnstaged({ host, pressed })
+      const again = yield* prepare(pressed, host)
+      expect([again.created, again.updated, again.already]).toEqual([0, 1, 2])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "the plans other imports staged and never confirmed do not hold a press back, however many there are",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PrepareFailure | NoPlan, Scope.Scope> {
+      const host = yield* hosted({ holdGroup: false, beforeWriting: Effect.void })
+      const { decisions } = yield* host.drafts.read(importId)
+      const { open, second } = yield* secondImport({ host, decisions, table: confirmTable })
+      yield* prepare(press(host), host)
+      const saved = yield* Effect.flatMap(
+        host.plans.get({ organizationId: ana.organizationId, commandId }),
+        Effect.fromOption
+      )
+      // More of them than are asked about at once, each naming the crate and the bolt the second import writes.
+      const unconfirmed = A.makeBy(10, (index) => {
+        const last = index + 10
+        const draft = ImportId.make(`00000000-0000-4000-8000-0000000001${last}`)
+        return StagedConfirmPlan.make(
+          Struct.assign(saved, {
+            commandId: ConfirmId.make(`00000000-0000-4000-8000-0000000002${last}`),
+            plan: ConfirmPlan.make(Struct.assign(saved.plan, { draft }))
+          })
+        )
+      })
+      yield* Effect.forEach(unconfirmed, (plan) => host.plans.stage({ organizationId: ana.organizationId, plan }), {
+        concurrency: 1,
+        discard: true
+      })
+      const others = yield* host.plans.unwritten({ organizationId: ana.organizationId, except: laterImport })
+      expect(others).toHaveLength(11)
+      const taken = yield* prepare(second, open)
+      expect([taken.importId, taken.created, taken.updated]).toEqual([laterImport, 1, 1])
     }, Effect.scoped)
   )
 
@@ -691,28 +842,8 @@ describe("preparing a confirm press on the memory host", () => {
     > {
       const { host, started, release } = yield* heldWriting()
       const shown = yield* shownDigest
-      // The second import is of the same file, still open: what the store answered before the first was confirmed.
-      const written = yield* host.drafts.read(importId)
-      const facts = yield* host.drafts.facts(importId)
-      const compared = yield* host.drafts.compared({ importId })
-      const open: Hosted = {
-        ...host,
-        drafts: {
-          ...host.drafts,
-          read: () => Effect.succeed(written),
-          facts: () => Effect.succeed(facts),
-          compared: () => Effect.succeed(compared)
-        }
-      }
-      const second = {
-        ...press(host),
-        shown,
-        importId: laterImport,
-        commandId: laterCommand,
-        readLastChange: Effect.succeed(1),
-        readWriting: (items: Asked["items"]) =>
-          stillWrites({ host, importId: laterImport, organizationId: ana.organizationId, items, origins: [] })
-      }
+      const { decisions } = yield* host.drafts.read(importId)
+      const { open, second } = yield* secondImport({ host, decisions, table: confirmTable })
       const command = yield* prepare({ ...press(host), shown }, host)
       const receipt = yield* host.server.ConfirmImport(command, { commandId })
       const writing = yield* Effect.forkScoped(host.drain)
@@ -722,14 +853,74 @@ describe("preparing a confirm press on the memory host", () => {
         Effect.ensuring(Deferred.succeed(release, undefined))
       )
       expect(refused).toEqual(ItemsStillBeingWritten.make({}))
-      const key = { organizationId: ana.organizationId, commandId: laterCommand }
-      const unstaged = yield* host.plans.get(key)
+      const unstaged = yield* secondStaged(host)
       expect(unstaged).toEqual(O.none())
       yield* Fiber.join(writing)
       yield* itemsWritten({ host, receipt })
       yield* prepare(second, open)
-      const staged = yield* host.plans.get(key)
-      expect(O.map(staged, ({ plan }) => plan.draft)).toEqual(O.some(laterImport))
+      const staged = yield* secondStaged(host)
+      expect(O.map(staged, (plan) => plan.draft)).toEqual(O.some(laterImport))
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a press with a new item the first import is still writing is refused, and reads it as already there once written",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PrepareFailure | Effect.Success<Prepared> | Effect.Error<ConfirmEffect> | SnapshotFailure | NoPlan,
+      Scope.Scope
+    > {
+      const { host, started, release } = yield* heldWriting()
+      const shown = yield* shownDigest
+      // With no decision on the bolt, the crate is the only item the second import writes: a new one, stored nowhere.
+      const { open, second } = yield* secondImport({ host, decisions: [], table: confirmTable })
+      const command = yield* prepare({ ...press(host), shown }, host)
+      const receipt = yield* host.server.ConfirmImport(command, { commandId })
+      const writing = yield* Effect.forkScoped(host.drain)
+      yield* Deferred.await(started)
+      const refused = yield* prepare(second, open).pipe(
+        Effect.flip,
+        Effect.ensuring(Deferred.succeed(release, undefined))
+      )
+      expect(refused).toEqual(ItemsStillBeingWritten.make({}))
+      const unstaged = yield* secondStaged(host)
+      expect(unstaged).toEqual(O.none())
+      yield* Fiber.join(writing)
+      yield* itemsWritten({ host, receipt })
+      // Pressed again under the same id, against what is stored by then.
+      const readStoredItems = withVersions({ organizationId: ana.organizationId, items: stockWithCrate }).pipe(
+        Effect.provideService(ItemRowStore, host.itemRows)
+      )
+      const again = yield* prepare({ ...second, readStoredItems }, open)
+      expect([again.created, again.updated, again.already, again.notImported]).toEqual([0, 0, 2, 2])
+      const staged = yield* Effect.flatMap(secondStaged(host), Effect.fromOption)
+      expect(outcomesOf(staged.rows)).toContainEqual(["AAA-0001", "Already"])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a press with a new item nobody is writing is staged while the first import writes others",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      PrepareFailure | Effect.Error<ConfirmEffect> | NoPlan,
+      Scope.Scope
+    > {
+      const { host, started, release } = yield* heldWriting()
+      const shown = yield* shownDigest
+      const table = stagedTableOf({
+        fileName: "later.csv",
+        headings: ["SKU", "Name", "Category", "Unit", "Cost"],
+        lines: [{ SKU: "AAA-0009", Name: "Washer", Category: "components", Unit: "EA", Cost: "1" }]
+      })
+      const { open, second } = yield* secondImport({ host, decisions: [], table })
+      const command = yield* prepare({ ...press(host), shown }, host)
+      yield* host.server.ConfirmImport(command, { commandId })
+      yield* Effect.forkScoped(host.drain)
+      yield* Deferred.await(started)
+      const taken = yield* prepare(second, open).pipe(Effect.ensuring(Deferred.succeed(release, undefined)))
+      expect(taken.created).toBe(1)
+      const staged = yield* Effect.flatMap(secondStaged(host), Effect.fromOption)
+      expect(outcomesOf(staged.rows)).toEqual([["AAA-0009", "Ready"]])
     }, Effect.scoped)
   )
 

@@ -931,9 +931,10 @@ export const importsEndpoints = Effect.gen(function* () {
   // Confirm and Reopen both wait for the draft rows and for items an earlier import is still writing.
   const pendingWrites = {
     ConfirmStillSaving: (): Effect.Effect<never, DraftBusy> => Effect.fail(keptChanging()),
-    // An item this confirm would replace is still being written by an earlier import: said as a reopen pressed
-    // then is, and the person presses again once it is written.
+    // An item this confirm would create or replace is still being written by an earlier import: said as a reopen
+    // pressed then is, and the person presses again once it is written.
     // decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
+    // decision: 2026-12-26-a-confirm-waits-for-new-items-still-being-written-too
     ItemsStillBeingWritten: (): Effect.Effect<never, DraftBusy> =>
       Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) }))
   }

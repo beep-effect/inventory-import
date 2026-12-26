@@ -26,7 +26,7 @@ import { Version } from "../ItemText.schema.ts"
  */
 export class VersionedItem extends S.Opaque<VersionedItem, { readonly brand: unique symbol }>()(
   S.Struct({
-    stored: StoredItem.pipe(S.annotateKey({ description: "The item's values, id and revision as stored" })),
+    stored: StoredItem,
     version: S.OptionFromNullOr(Version).pipe(
       S.annotateKey({ description: "The version of the model's row of the item; null when it holds none" })
     )

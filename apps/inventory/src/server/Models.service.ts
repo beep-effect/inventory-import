@@ -1251,9 +1251,10 @@ export const ImportCommandsOverCatalog = Layer.effect(
       )
     })
 
-    // Whether another import the model holds is still writing one of `items`: a confirm that would replace one is
-    // refused until it is written. An import the person cannot read is not one this confirm waits for.
+    // Whether another import the model holds is still writing one of `items`: a confirm that would create or
+    // replace one is refused until it is written. An import the person cannot read is not one this confirm waits for.
     // decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
+    // decision: 2026-12-26-a-confirm-waits-for-new-items-still-being-written-too
     const stillWriting = Effect.fnUntraced(function* ({
       importId,
       organizationId,

@@ -7,8 +7,10 @@
 import * as A from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
 import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Schedule from "effect/Schedule"
@@ -35,7 +37,7 @@ import type { Review } from "../Review/Review.rules.ts"
 import type { Change } from "../values/Change.value.ts"
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
-import { confirmPlan, plannedItems } from "./Confirm.rules.ts"
+import { confirmPlan, itemsWrittenBy, plannedItems } from "./Confirm.rules.ts"
 import type { ConfirmPictureRow } from "./ConfirmDigest.rules.ts"
 import { confirmPicture, digestOf } from "./ConfirmDigest.rules.ts"
 import { ConfirmPlanStore } from "./ConfirmPlanStore.port.ts"
@@ -117,6 +119,53 @@ export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (input: 
 })
 
 /**
+ * Whether another import wrote one of the items `writes` names between the two reads: an item stored since, or one on
+ * another version at the revision it had. A person's edit moves the version and the revision together, and is not
+ * taken for an import's write.
+ */
+const writtenMeanwhile = (input: {
+  readonly organizationId: string
+  readonly writes: ReadonlyArray<ItemInstance>
+  readonly before: ReadonlyArray<VersionedItem>
+  readonly now: ReadonlyArray<VersionedItem>
+}): boolean => {
+  const asked = HashSet.fromIterable(input.writes)
+  const compared = HashMap.fromIterable(A.map(input.before, (item) => Tuple.make(item.stored.id, item)))
+  return A.some(
+    input.now,
+    ({ stored, version }) =>
+      HashSet.has(asked, itemKeyOf({ organizationId: input.organizationId, sku: skuKey(stored) }))
+      && compared.pipe(
+        HashMap.get(stored.id),
+        O.match({
+          onNone: () => true,
+          onSome: (was) => was.stored.revision === stored.revision && !Eq.equals(was.version, version)
+        })
+      )
+  )
+}
+
+/**
+ * Refuse the confirm while another import is writing one of the items it would write, or when one wrote such an item
+ * after `compared` was read. `readWriting` answers false for an import that has just finished, so the stored items are
+ * read once more after it.
+ */
+const refuseStillWriting = Effect.fnUntraced(function* (input: {
+  readonly organizationId: string
+  readonly writes: ReadonlyArray<ItemInstance>
+  readonly compared: ReadonlyArray<VersionedItem>
+  readonly readStoredItems: Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
+  readonly readWriting: (items: A.NonEmptyReadonlyArray<ItemInstance>) => Effect.Effect<boolean, StorageUnavailable>
+}): Effect.fn.Return<void, ItemsStillBeingWritten | StorageUnavailable> {
+  const { organizationId, writes, compared } = input
+  if (!A.isReadonlyArrayNonEmpty(writes)) return
+  const writing = yield* input.readWriting(writes)
+  if (writing) return yield* ItemsStillBeingWritten.make({})
+  const now = yield* input.readStoredItems
+  if (writtenMeanwhile({ organizationId, writes, before: compared, now })) return yield* ItemsStillBeingWritten.make({})
+})
+
+/**
  * Prepare a confirm for an already authorized import. The handler supplies its organization, current aggregate
  * change, stored items with their ids and revisions, and display names for the draft's decision makers.
  * Each replacement is staged with the `Item` aggregate's version of its item that `readStoredItems` answered with the
@@ -128,14 +177,19 @@ export const pressPicture = Effect.fn("Confirm.pressPicture")(function* (input: 
  *
  * **Details**
  *
- * `readWriting` is asked about every item the confirm would replace: when another import is still writing one of them,
- * the confirm is refused with `ItemsStillBeingWritten` and nothing is staged, so the person presses again once that
- * import's items are written. It is asked after the items are read, since the rows say which items are replaced. An
- * import that ends its writing between the two leaves a version older than the values beside it: the batch then leaves
- * that item as the model holds it, and overwrites nothing. A replacement of an item the model holds no row of, stored
- * before the model and not reached by the seed, is staged with no version, with the same outcome.
+ * `readWriting` is asked about every item the confirm would write, the new ones as well as those it replaces: when
+ * another import is still writing one of them, the confirm is refused with `ItemsStillBeingWritten` and nothing is
+ * staged, so the person presses again once that import's items are written, and a row counted as new then reads as
+ * already there. It is asked after the items are read, since the plan says which items are written. An import may end
+ * its writing between the two, so the stored items are then read a second time, and the confirm is refused the same
+ * way when one it would write is stored since, or is on another version at the same revision. Staged with the older
+ * version, the model would leave that item as it is while D1, which compares its id and revision only, replaced it. A
+ * person's edit moves the revision too: it goes on, and D1's write refuses it. A replacement of an item the model
+ * holds no row of, stored before the model and not reached by the seed, is staged with no version: the model leaves
+ * it, and D1 replaces it.
  *
  * decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
+ * decision: 2026-12-26-a-confirm-waits-for-new-items-still-being-written-too
  *
  * @category programs
  */
@@ -148,7 +202,7 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
   readonly readLastChange: Effect.Effect<Change, E, R>
   readonly readStoredItems: Effect.Effect<ReadonlyArray<VersionedItem>, StorageUnavailable>
   readonly readAuthor: (memberId: string) => Effect.Effect<O.Option<string>, StorageUnavailable>
-  /** Whether any of these items is one that another import is still writing. */
+  /** Whether another import is still writing any of these items, the ones the confirm would create or replace. */
   readonly readWriting: (items: A.NonEmptyReadonlyArray<ItemInstance>) => Effect.Effect<boolean, StorageUnavailable>
   readonly timeout?: Duration.Input
 }): Effect.fn.Return<
@@ -179,21 +233,19 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
         { concurrency: 1 }
       )
       const authors = R.getSomes(R.fromEntries(names))
-      // The item a replacement names, keyed as the `Item` aggregate keys it (`itemKeyOf` of the SKU's key).
+      const plan = confirmPlan({ draft: input.importId, review: current, authors })
+      const writes = itemsWrittenBy({ organizationId: input.organizationId, plan })
+      yield* refuseStillWriting({
+        organizationId: input.organizationId,
+        writes,
+        compared,
+        readStoredItems: input.readStoredItems,
+        readWriting: input.readWriting
+      })
       const replaced = A.filterMap(
         picture,
-        Filter.fromPredicateOption((row) =>
-          row.update
-            ? O.map(row.compared, ([target, fields]) =>
-                Tuple.make(target, itemKeyOf({ organizationId: input.organizationId, sku: skuKey(fields) }))
-              )
-            : O.none()
-        )
+        Filter.fromPredicateOption((row) => (row.update ? O.map(row.compared, ([target]) => target) : O.none()))
       )
-      const replacedItems = A.dedupe(A.map(replaced, ([, item]) => item))
-      if (A.isReadonlyArrayNonEmpty(replacedItems) && (yield* input.readWriting(replacedItems))) {
-        return yield* ItemsStillBeingWritten.make({})
-      }
       const versions = HashMap.fromIterable(A.map(compared, (item) => Tuple.make(item.stored.id, item.version)))
       return yield* plans.stage({
         organizationId: input.organizationId,
@@ -203,8 +255,8 @@ export const prepareConfirm = Effect.fn("Confirm.prepare")(function* <E, R>(inpu
           shown: input.shown,
           planAt: written.place.change,
           digest,
-          plan: confirmPlan({ draft: input.importId, review: current, authors }),
-          replacements: A.map(replaced, ([target]) =>
+          plan,
+          replacements: A.map(replaced, (target) =>
             StagedReplacement.make(
               Struct.assign(target, { version: versions.pipe(HashMap.get(target.itemId), O.flatten) })
             )

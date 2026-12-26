@@ -67,7 +67,7 @@ const VersionedItemFromRow = VersionedRow.pipe(
 )
 
 /** The most keys one read names: each piece is one bound value json_each reads, so D1's bound-parameter limit holds. */
-const mostAsked = 500
+const mostAsked = 5_000
 
 /**
  * `VersionedItems` on D1.
