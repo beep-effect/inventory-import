@@ -38,7 +38,7 @@ import { catalogKeys } from "../Catalog.data.ts"
 import { catalogModel } from "../Catalog.runtime.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
 import { atLeastShown, importMatching } from "../Import/Imports.atoms.ts"
-import { unwritten } from "./ResultStep.rules.ts"
+import { beingTakenBack, unwritten } from "./ResultStep.rules.ts"
 
 type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type CountsError = Effect.Error<ReturnType<MemberClient["ImportResultCounts"]>>
@@ -71,7 +71,7 @@ export const ResultAnswer = Data.taggedEnum<ResultAnswer>()
 /** Rows asked for a page: the most the query hands out, so a file of 50,000 rows is 100 reads. */
 const pageSize = 500
 
-/** How long the step waits before asking again while the items are being written. */
+/** How long the step waits before asking again while the items are being written or taken back. */
 const writingAskedAgainAfter = "2 seconds"
 
 /** A result made of the counts and the rows, refused unless the counts are the rows of each outcome (`addsUp`). */
@@ -235,6 +235,33 @@ const unwrittenAskedAgainOf = perKey((id: ImportId) =>
   })
 )
 
+/** Whether the page read an import while it was being taken back and has not read its numbers since, kept for the page. */
+const takeBackAwaitedOf = perKey((_id: ImportId) => Atom.make(false).pipe(Atom.keepAlive))
+
+/**
+ * While an import is being taken back, its view is asked again after a short wait, each time it answers so. The first
+ * view that holds the take-back's numbers has the model asked again too: its last answer counts the rows as they were
+ * before, and the import's place, which `followAnswerOf` goes by, does not move when a take-back ends.
+ */
+const takeBackAskedAgainOf = perKey((id: ImportId) =>
+  apiRuntime.atom((get) => {
+    const { registry } = get
+    const view = get(importViewOf(id))
+    if (view.waiting || !AsyncResult.isSuccess(view)) return Effect.void
+    if (beingTakenBack(view.value)) {
+      return Effect.sync(() => registry.set(takeBackAwaitedOf(id), true)).pipe(
+        Effect.andThen(Effect.sleep(writingAskedAgainAfter)),
+        Effect.andThen(Effect.sync(() => registry.refresh(importViewOf(id))))
+      )
+    }
+    return Effect.sync(() => {
+      if (!registry.get(takeBackAwaitedOf(id))) return
+      registry.set(takeBackAwaitedOf(id), false)
+      registry.refresh(modelAnswerOf(id))
+    })
+  })
+)
+
 /** The confirm the import's view was last read again for, by its moment, kept for the page: one confirm asks once. */
 const readAgainForOf = perKey((_id: ImportId) => Atom.make(O.none<DateTime.Utc>()).pipe(Atom.keepAlive))
 
@@ -311,6 +338,7 @@ export const resultAnswerOf = perKey((id: ImportId) =>
     get.mount(read.back)
     get.mount(writingAskedAgainOf(id))
     get.mount(unwrittenAskedAgainOf(id))
+    get.mount(takeBackAskedAgainOf(id))
     get.mount(viewAfterWrittenOf(id))
     const model = get(read)
     // The model holds its first answer back while it writes, so the person is told of the write and not shown a skeleton.

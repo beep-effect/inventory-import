@@ -97,7 +97,7 @@ const createdAt = (of: { readonly at: DateTime.Utc; readonly rows: ReadonlyArray
     updated: 0,
     already: A.filter(of.rows, RowOutcome.guards.Already).length,
     notImported: 0,
-    takenBack: 0,
+    takenBack: A.filter(of.rows, RowOutcome.guards.TakenBack).length,
     rows: of.rows.length,
     fixedRows: 0,
     fixedCells: 0
@@ -122,6 +122,16 @@ const confirmEvent = ImportEvent.cases.Confirmed.make({
   updated: 0,
   already: 0,
   notImported: 0
+})
+
+/** One take-back in an import's history, as `confirmEvent` is one confirm. */
+const tookBackEvent = ImportEvent.cases.TakenBack.make({
+  batchId: confirmEvent.batchId,
+  by: "Dana Whitfield",
+  at: importedAt,
+  removed: 1,
+  restored: 0,
+  kept: 0
 })
 
 /** An import's view, confirmed `confirms` times, naming `removable` items that a take-back would remove. */
@@ -536,6 +546,45 @@ describe("the Result step's read", () => {
       registry.mount(resultAnswerOf(importId))
       yield* settle
       expect([removableOn(registry), MutableRef.get(reads)]).toEqual([O.some(after), 3])
+      yield* TestClock.adjust("1 minute")
+      yield* settle
+      expect(MutableRef.get(reads)).toBe(3)
+    })
+  )
+
+  it.effect(
+    "asks again by itself while the import is being taken back, and shows the model's new counts with its numbers",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const takenBackRow = RowOutcome.cases.TakenBack.make({
+        rowNumber: 2,
+        part: O.none(),
+        sku: "BOLT",
+        name: "Hex bolt"
+      })
+      const rows = MutableRef.make<ReadonlyArray<RowOutcome>>([bolt])
+      const model = yield* resultModelWith({
+        counts: Effect.sync(() => createdAt({ at: importedAt, rows: MutableRef.get(rows) })),
+        get pages() {
+          return [MutableRef.get(rows)]
+        }
+      })
+      // The take-back's end moves neither the import's change nor its revision.
+      const viewWith = (history: ReadonlyArray<ImportEvent>) => viewAt({ revision: 4, status: "TakenBack", history })
+      const running = viewWith([confirmEvent, tookBackEvent, confirmEvent])
+      const { reads, registry } = yield* countedPage({
+        model,
+        first: running,
+        later: [running, viewWith([confirmEvent, tookBackEvent, confirmEvent, tookBackEvent])]
+      })
+      const takenBack = () => O.map(registry.get(shownResultOf(importId)), (shown) => shown.takenBack)
+      expect([takenBack(), MutableRef.get(reads)]).toEqual([O.some(0), 1])
+      yield* TestClock.adjust("2 seconds")
+      yield* settle
+      expect([takenBack(), MutableRef.get(reads)]).toEqual([O.some(0), 2])
+      MutableRef.set(rows, [takenBackRow])
+      yield* TestClock.adjust("2 seconds")
+      yield* settle
+      expect([takenBack(), MutableRef.get(reads)]).toEqual([O.some(1), 3])
       yield* TestClock.adjust("1 minute")
       yield* settle
       expect(MutableRef.get(reads)).toBe(3)

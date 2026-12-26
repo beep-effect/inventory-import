@@ -23,8 +23,7 @@ import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { importRefusalFor } from "../Import/ImportWords.rules.ts"
 import { reopenImport, takeBackImport } from "../Import/Imports.atoms.ts"
 import { chosenFilterOf, refreshTakeBackStatus, takeBackAvailabilityOf } from "./ResultStep.atoms.ts"
-import { tookBackSentence } from "./ResultStep.rules.ts"
-import { ResultFilter } from "./values/ResultFilter.value.ts"
+import { filterAfterTakeBack, tookBackSentence } from "./ResultStep.rules.ts"
 
 /**
  * The registry the press goes through, the import it is about, and the reader's words for a refusal.
@@ -63,7 +62,8 @@ const refused = (input: Pressed & { readonly cause: Cause.Cause<unknown> }): voi
 }
 
 /**
- * Takes the import back when Take back is offered and ready; says what it took back and shows the rows taken back.
+ * Takes the import back when Take back is offered and ready; says what it took back and shows the rows taken
+ * back, or says that it is being taken back.
  *
  * @category programs
  */
@@ -79,7 +79,7 @@ export const takeBackResult = (input: Pressed & { readonly offered: boolean }): 
         onFailure: (cause) => refused({ ...input, cause }),
         onSuccess: (done) => {
           toast.success(tookBackSentence(done))
-          registry.set(chosenFilterOf(view.id), O.some(ResultFilter.Enum.TakenBack))
+          registry.set(chosenFilterOf(view.id), filterAfterTakeBack(done))
         }
       })
   })

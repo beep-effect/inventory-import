@@ -25,6 +25,7 @@ import { ChangedList } from "./ChangedList.component.tsx"
 import { importHistoryOf } from "./ResultStep.atoms.ts"
 import type { HistoryEntry, HistoryLine, takeBackAvailability } from "./ResultStep.rules.ts"
 import {
+  beingTakenBack,
   finishedLateSentence,
   historyLines,
   historyShown,
@@ -147,7 +148,7 @@ function ChangedSince(props: ChangedSinceProps) {
 }
 
 /**
- * The taken-back import whose take-back kept changed items; nothing is drawn otherwise.
+ * The taken-back import whose take-back kept changed items; nothing is drawn otherwise, nor while it is running.
  *
  * @category models
  */
@@ -155,7 +156,7 @@ type KeptItemsProps = { readonly view: ImportView }
 
 function KeptItems(props: KeptItemsProps) {
   const { kept, keptCount } = props.view.takeBack
-  if (keptCount === 0 || !ImportStatus.is.TakenBack(props.view.status)) return null
+  if (keptCount === 0 || !ImportStatus.is.TakenBack(props.view.status) || beingTakenBack(props.view)) return null
   return (
     <div className="px-4 pb-3 sm:px-9">
       <Alert>
