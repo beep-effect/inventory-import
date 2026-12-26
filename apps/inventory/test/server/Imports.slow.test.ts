@@ -80,7 +80,7 @@ import { TestFetch, TypedApp, as, send, testOrigin } from "./support/app.ts"
 import { confirmTwice } from "./support/confirmAgain.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
-import { itemsTakenBack, itemsWritten, recorded, resultWritten } from "./support/model.ts"
+import { itemsTakenBack, recorded, resultWritten } from "./support/model.ts"
 import { pressed, removeOf, takeBackOf } from "./support/press.ts"
 import { resultShown } from "./support/resultShown.ts"
 import { savedBy } from "./support/saved.ts"
@@ -404,7 +404,7 @@ const PurchasingSampleApp = Layer.unwrap(
 ).pipe(Layer.merge(PurchasingSample.layer), Layer.provideMerge(TypedApp))
 
 const waitForMarcus = {
-  written: (importId: ImportId) => itemsWritten({ importId, memberId: "mem_marcus" }),
+  written: (importId: ImportId) => resultWritten({ importId, memberId: "mem_marcus" }),
   takenBack: (importId: ImportId) => itemsTakenBack({ importId, memberId: "mem_marcus" })
 }
 

@@ -1,10 +1,10 @@
 /**
  * A confirm whose D1 batch fails part-way, or loses its answer, after the catalog's model took it is finished for the
  * person: answered as imported, written once, and never said to have failed. So is a take-back: answered as taken back
- * with the counts it stored, its items gone, and said once, also for an import the model has no record of. The one
- * thing not to break: no line says that nothing was written, or changed, of a press the model took, and a refusal
- * leaves none. On the real handlers and SQL, a fresh D1, with a D1 that breaks the store's next batch when a test says:
- * a statement that fails when it runs, put in just before the last, or an answer lost after the batch landed.
+ * with the counts it stored, its items gone, and said once. The one thing not to break: no line says that nothing was
+ * written, or changed, of a press the model took, and a refusal leaves none. On the real handlers and SQL, a fresh D1,
+ * with a D1 that breaks the store's next batch when a test says: a statement that fails when it runs, put in just before
+ * the last, or an answer lost after the batch landed.
  *
  * @packageDocumentation
  */
