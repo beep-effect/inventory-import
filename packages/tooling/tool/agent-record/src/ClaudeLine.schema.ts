@@ -59,6 +59,10 @@ const asksThread = S.decodeUnknownOption(
   })
 )
 
+/** How the harness and T3 Code write down what a person said when they refused a tool's use. */
+const refusal =
+  /^(?:The user doesn't want to[\s\S]*?the user said:|The user declined this tool call and said:\n)([\s\S]+)$/
+
 const asksServer = S.decodeUnknownOption(S.Struct({ server: S.NonEmptyString }))
 
 /** One block of a message: words, or the use of a tool. */
@@ -88,8 +92,8 @@ class MessageBlock extends S.Opaque<MessageBlock, { readonly brand: unique symbo
     pipe(
       content,
       O.filter(P.isString),
-      O.filter((words) => O.contains(is_error, true) && Str.startsWith("The user doesn't want to")(words)),
-      O.flatMapNullishOr((words) => /the user said:([\s\S]+)$/.exec(words)?.[1])
+      O.filter(() => O.contains(is_error, true)),
+      O.flatMapNullishOr((words) => refusal.exec(words)?.[1])
     )
 
   static readonly isToolUse = (self: MessageBlock): boolean => O.exists(self.type, Str.endsWith("tool_use"))
@@ -162,9 +166,29 @@ class Attachment extends S.Opaque<Attachment, { readonly brand: unique symbol }>
     A.map(A.getSomes([filename, path, paths, mentions]), (named) => ({ path: named }))
 }
 
-/** A block and what stands beside a message, as the harness writes them. */
-type BlockWritten = typeof MessageBlock.Encoded
-type AttachmentWritten = typeof Attachment.Encoded
+/** A block of a message, as the harness writes it. */
+interface BlockWritten {
+  readonly type?: string
+  readonly text?: string
+  readonly name?: string
+  readonly input?: unknown
+  readonly content?: unknown
+  readonly is_error?: unknown
+}
+
+/** What stands beside a message, as the harness writes it. */
+interface AttachmentWritten {
+  readonly type?: string
+  readonly commandMode?: string
+  readonly isMeta?: boolean
+  readonly origin?: unknown
+  readonly server?: string
+  readonly prompt?: string | ReadonlyArray<BlockWritten>
+  readonly filename?: unknown
+  readonly path?: unknown
+  readonly paths?: unknown
+  readonly mentions?: unknown
+}
 
 /** T3 Code's name for itself, and the one of any program on the Agent SDK, which it had before. */
 const isOfT3 = (entrypoint: string): boolean => entrypoint === "t3-code" || entrypoint === "sdk-ts"
@@ -205,6 +229,9 @@ export class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol
     origin: origin.pipe(S.annotateKey({ description: "Who sent a message, where the harness says so" })),
     promptSource: S.OptionFromOptionalKey(S.Unknown).pipe(S.annotateKey({ description: "What a prompt came through" })),
     content: S.OptionFromOptionalKey(S.Unknown).pipe(S.annotateKey({ description: "The words of a system line" })),
+    planFeedback: S.OptionFromOptionalKey(S.Unknown).pipe(
+      S.annotateKey({ description: "What a person said when they approved the plan that the message holds" })
+    ),
     forkedFrom: S.OptionFromOptionalKey(S.Struct({ sessionId: S.NonEmptyString })).pipe(
       S.annotateKey({ description: "The session it was copied from" })
     ),
@@ -253,6 +280,13 @@ export class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol
   static readonly isMadeUp = ({ message }: SignLine): boolean =>
     O.exists(message, ({ model }) => O.contains(model, noModel))
 
+  /** Whether T3 Code ran the harness, or may have. */
+  static readonly isInT3 = ({ entrypoint }: SignLine): boolean => O.exists(entrypoint, isOfT3)
+
+  /** Whether the harness says that it wrote the message, to tell the agent of something. */
+  static readonly isNotice = (self: SignLine): boolean =>
+    O.contains(SignLine.sentBy(self), "task-notification") || O.contains(self.promptSource, "system")
+
   /** Who sent it, as the harness names them, where it does. */
   static readonly sentBy = ({ origin: sender, attachment }: SignLine): O.Option<string> =>
     pipe(
@@ -268,16 +302,21 @@ export class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol
     ...SignLine.commanded(self)
   ]
 
-  /** What a person said when they refused the uses of tools. */
-  static readonly refusals = (self: SignLine): ReadonlyArray<string> =>
-    A.filterMap(SignLine.blocks(self), Filter.fromPredicateOption(MessageBlock.refusal))
-
   /** The blocks of its message. */
   static readonly blocks = ({ message }: SignLine): ReadonlyArray<MessageBlock> =>
     O.match(
       O.flatMap(message, ({ content }) => content),
       { onNone: () => [], onSome: Content.blocks }
     )
+
+  /** The words it holds, in their order: a message's, or those beside one. */
+  static readonly said = (self: SignLine): ReadonlyArray<Wording> => {
+    const blocks = SignLine.isUser(self) || SignLine.isAnswer(self) ? SignLine.blocks(self) : SignLine.beside(self)
+    const reply = O.map((words: string): Wording => ({ words, isReply: true }))
+    const inBlock = (block: MessageBlock): ReadonlyArray<Wording> =>
+      A.getSomes([O.map(block.text, (words) => ({ words, isReply: false })), reply(MessageBlock.refusal(block))])
+    return [...A.flatMap(blocks, inBlock), ...self.planFeedback.pipe(O.filter(P.isString), reply, O.toArray)]
+  }
 
   /** A command that a person gave the harness, as `/name and more`, where it is no message to the model. */
   static readonly commanded = ({ subtype, content }: SignLine): ReadonlyArray<MessageBlock> =>
@@ -370,7 +409,7 @@ export class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol
       onOneLine
     )
     return Str.isNonEmpty(words)
-      ? O.some({ words, at: SignLine.writtenAt(self), isInT3: O.exists(self.entrypoint, isOfT3) })
+      ? O.some({ words, at: SignLine.writtenAt(self), isInT3: SignLine.isInT3(self) })
       : O.none()
   }
 
@@ -413,12 +452,25 @@ export declare namespace SignLine {
     readonly origin?: unknown
     readonly promptSource?: unknown
     readonly content?: unknown
+    readonly planFeedback?: unknown
     readonly forkedFrom?: { readonly sessionId: string }
     readonly sessions?: ReadonlyArray<{ readonly id: string | null; readonly via: string }>
     readonly continuedInSessionId?: string
     readonly message?: { readonly model?: unknown; readonly content?: string | ReadonlyArray<BlockWritten> }
     readonly attachment?: AttachmentWritten
   }
+}
+
+/**
+ * Words in a line, and whether they are what a person answered when the agent asked for leave
+ *
+ * @see {@link SignLine.said} for the line they are read from
+ * @category models
+ */
+export interface Wording {
+  readonly words: string
+  /** Such words are a person's wherever they stand, also in a sub-agent's transcript. */
+  readonly isReply: boolean
 }
 
 /**

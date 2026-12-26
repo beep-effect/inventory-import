@@ -51,20 +51,33 @@ export declare namespace AuthorKind {
   export type Encoded = AuthorKind
 }
 
+// literal-case: these are this record's own signs.
+const PersonSign = LiteralKit(["TypedAtPrompt", "UnmarkedInT3", "SetApartInT3"]).pipe(
+  $I.annotate("PersonSign", { description: "What shows that the person wrote it" })
+)
+
 /**
- * The person wrote it, at a prompt where people type
+ * The person wrote it, as far as the sign can show
  *
  * **Details**
  *
- * Nothing marks the words as anybody else's, and the program that recorded them is one that a person types into.
+ * `TypedAtPrompt` is the strong sign: nothing marks the words as anybody else's, and only people type into the program
+ * that recorded them. The other two are weaker. With `UnmarkedInT3` the words came through T3 Code, which marks what
+ * agents and schedules send. With `SetApartInT3` its words for a person's message stand before them.
+ *
+ * **Gotchas**
+ *
+ * T3 Code puts no mark on what it tells the agents of a workflow, so that reads as `UnmarkedInT3`. An agent that quotes
+ * T3 Code's words for a person's message gives `SetApartInT3`. Neither proves alone that a person wrote the words.
  *
  * @see {@link ByPerson.Encoded} for the `kind` and `sign` fields
  * @category models
  */
 export class ByPerson extends S.Opaque<ByPerson, { readonly brand: unique symbol }>()(
-  S.Struct({ kind: S.tag(AuthorKind.Enum.Person), sign: S.tag("TypedAtPrompt") }).pipe(
-    $I.annotate("ByPerson", { description: "The person wrote it, at a prompt where people type" })
-  )
+  S.Struct({
+    kind: S.tag(AuthorKind.Enum.Person),
+    sign: PersonSign.pipe(S.annotateKey({ description: "What shows it" }))
+  }).pipe($I.annotate("ByPerson", { description: "The person wrote it, as far as the sign can show" }))
 ) {}
 
 export declare namespace ByPerson {
@@ -76,7 +89,7 @@ export declare namespace ByPerson {
    */
   export interface Encoded {
     readonly kind: "Person"
-    readonly sign: "TypedAtPrompt"
+    readonly sign: "TypedAtPrompt" | "UnmarkedInT3" | "SetApartInT3"
   }
 }
 
@@ -105,7 +118,7 @@ export declare namespace ByAgent {
   }
 }
 
-const OtherAgentSign = LiteralKit(["SubAgentTask", "SentByThread"]).pipe(
+const OtherAgentSign = LiteralKit(["SubAgentTask", "SentByThread", "Plan"]).pipe(
   $I.annotate("OtherAgentSign", { description: "What shows that another agent wrote it" })
 )
 
@@ -114,8 +127,8 @@ const OtherAgentSign = LiteralKit(["SubAgentTask", "SentByThread"]).pipe(
  *
  * **Details**
  *
- * The words stand where a person's would, in a sub-agent's transcript or under T3 Code's mark that the agent of another
- * thread sent them.
+ * The words stand where a person's would: in a sub-agent's transcript, under T3 Code's mark that the agent of another
+ * thread sent them, or as the plan of an earlier session, which a person approved and an agent wrote.
  *
  * @see {@link ByOtherAgent.Encoded} for the `kind` and `sign` fields
  * @category models
@@ -136,11 +149,11 @@ export declare namespace ByOtherAgent {
    */
   export interface Encoded {
     readonly kind: "OtherAgent"
-    readonly sign: "SubAgentTask" | "SentByThread"
+    readonly sign: "SubAgentTask" | "SentByThread" | "Plan"
   }
 }
 
-const HarnessSign = LiteralKit(["Summary", "Note", "Reminder", "External", "Notice", "CommandOutput"]).pipe(
+const HarnessSign = LiteralKit(["Summary", "Note", "Reminder", "External", "Attached", "Notice", "CommandOutput"]).pipe(
   $I.annotate("HarnessSign", { description: "What shows that the harness or T3 Code wrote it" })
 )
 
@@ -150,7 +163,7 @@ const HarnessSign = LiteralKit(["Summary", "Note", "Reminder", "External", "Noti
  * **Details**
  *
  * A summary of what was said before, a note or a reminder that the harness put in, what T3 Code brought from another
- * service, a notice of finished work, or what a command printed.
+ * service, what the person attached or answered to, a notice of finished work, or what a command printed.
  *
  * @see {@link ByHarness.Encoded} for the `kind` and `sign` fields
  * @category models
@@ -171,7 +184,7 @@ export declare namespace ByHarness {
    */
   export interface Encoded {
     readonly kind: "Harness"
-    readonly sign: "Summary" | "Note" | "Reminder" | "External" | "Notice" | "CommandOutput"
+    readonly sign: "Summary" | "Note" | "Reminder" | "External" | "Attached" | "Notice" | "CommandOutput"
   }
 }
 
