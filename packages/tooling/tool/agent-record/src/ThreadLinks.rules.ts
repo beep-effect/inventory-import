@@ -30,7 +30,9 @@ import * as Struct from "effect/Struct"
 import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import type { Opening, Shown } from "./ThreadSigns.rules.ts"
+import type { Opening } from "./ClaudeLine.schema.ts"
+import { command, handedOver, marksSince, moved, role, thinksLonger } from "./HarnessWords.rules.ts"
+import type { Shown } from "./ThreadSigns.rules.ts"
 import { ThreadPart, grouped } from "./Threads.rules.ts"
 
 /**
@@ -40,26 +42,8 @@ import { ThreadPart, grouped } from "./Threads.rules.ts"
 const OpeningKind = LiteralKit(["Started", "Moved", "HandedOver", "Plain"])
 type OpeningKind = typeof OpeningKind.Type
 
-/** What T3 Code puts before the whole message where the person chose the longest thinking. */
-const thinksLonger = /^Ultrathink: ?/
-
 /** How T3 Code marks a message that an agent, a schedule or a tool sent. */
 const note = /^\[T3 Code: [^\]]*\] ?/
-
-/** How T3 Code begins the task of an agent that it gives a role. */
-const role = /^Act as the .{1,200}? sub-agent for this task\. ?/
-
-/** What T3 Code tells a thread once it stands in its new folder. */
-const moved = /^Handoff succeeded\. You're in the new worktree/
-
-/** How a message begins where T3 Code put before it what was said in another session. That stands before any mark. */
-const handedOver = /^(?:Context handoff \(|You are in a side chat beside the main thread\.)/
-
-/** A command to the harness. T3 Code puts no mark on one, so in it nobody knows whether a person sent it. */
-const command = /^(?:\/|\p{Sc}[a-zA-Z0-9:_-]*[a-zA-Z])/u
-
-/** Threads that began earlier were started by a T3 Code that marked no message, whoever sent it. */
-const marksSince = DateTime.makeUnsafe("2026-11-21T00:00:00Z")
 
 const sender = /^\[T3 Code: the agent in T3 thread "([^"]+)"/
 

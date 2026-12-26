@@ -20,7 +20,6 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -29,27 +28,12 @@ import type { ListedOwner } from "@beep/agent-record-model/Owner"
 import { ClientName, Owner, OwnerList } from "@beep/agent-record-model/Owner"
 import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import type { Beginning } from "./ClaudeLine.schema.ts"
+import { SignLine } from "./ClaudeLine.schema.ts"
 import { makeWrittenPaths } from "./WrittenPaths.rules.ts"
 import { $I } from "./internal/identity.ts"
-
-const flag = S.Boolean.pipe(S.withDecodingDefaultTypeKey(Effect.succeed(false)))
-const text = S.OptionFromOptionalKey(S.String)
-
-// literal-case: Claude Code writes these transcript record types.
-const LineKind = LiteralKit(["user", "assistant", "system", "progress", "attachment", "derived-from", "continued-in"])
-
-/** A session this one was made from, and how. */
-class SessionLink extends S.Opaque<SessionLink, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: S.OptionFromNullOr(S.NonEmptyString).pipe(
-      S.annotateKey({ description: "The other session, or null where the harness did not know it" })
-    ),
-    via: S.String
-  }).pipe($I.annotate("SessionLink", { description: "A session this one was made from, and how" }))
-) {}
 
 /** The ways in which a new session holds what the other one said. Every other way starts a thread of its own. */
 // literal-case: Claude Code writes these words for how a session was made from another.
@@ -57,321 +41,6 @@ const SameThread = LiteralKit(["fork", "branch", "compact", "resume"])
 
 /** How the harness links the empty session that a person cleared the screen for. It holds nothing of the other one. */
 const cleared = "clear"
-
-/** Words on one line with one space between them, so that two ways of breaking a message into lines are the same. */
-const onOneLine = (words: string): string => Str.trim(Str.replace(/\s+/g, " ")(words))
-
-/** The tools of T3 Code that start another thread. */
-const startsThread = /__(?:delegate_task|t3_thread_launch|create_threads)$/
-
-/** The words that each of those tools is given for the thread it starts. */
-const asksThread = S.decodeUnknownOption(
-  S.Struct({
-    task: text,
-    message: text,
-    threads: S.Struct({ prompt: text }).pipe(S.Array, S.withDecodingDefaultTypeKey(Effect.succeed([])))
-  })
-)
-
-const asksServer = S.decodeUnknownOption(S.Struct({ server: S.NonEmptyString }))
-
-/** One block of a message: words, or the use of a tool. */
-class MessageBlock extends S.Opaque<MessageBlock, { readonly brand: unique symbol }>()(
-  S.Struct({
-    type: text,
-    text,
-    name: text,
-    input: S.OptionFromOptionalKey(S.Unknown),
-    content: S.OptionFromOptionalKey(S.Unknown),
-    is_error: S.OptionFromOptionalKey(S.Unknown)
-  }).pipe($I.annotate("MessageBlock", { description: "One block of a message: words, or the use of a tool" }))
-) {
-  /** Plain words as the block that they are short for. */
-  static readonly ofWords = (words: string): MessageBlock =>
-    MessageBlock.make({
-      type: O.some("text"),
-      text: O.some(words),
-      name: O.none(),
-      input: O.none(),
-      content: O.none(),
-      is_error: O.none()
-    })
-
-  /** What a person said when they refused a tool's use. The harness writes it as what the tool answered. */
-  static readonly refusal = ({ content, is_error }: MessageBlock): O.Option<string> =>
-    pipe(
-      content,
-      O.filter(P.isString),
-      O.filter((words) => O.contains(is_error, true) && Str.startsWith("The user doesn't want to")(words)),
-      O.flatMapNullishOr((words) => /the user said:([\s\S]+)$/.exec(words)?.[1])
-    )
-
-  static readonly isToolUse = (self: MessageBlock): boolean => O.exists(self.type, Str.endsWith("tool_use"))
-
-  /**
-   * The server it asks, when it uses a tool of one. The tool's name holds it, as `mcp__<server>__<tool>`. The harness's
-   * own tools for the resources of a server are given it.
-   */
-  static readonly server = ({ name, input }: MessageBlock): O.Option<string> =>
-    O.flatMap(name, (tool) =>
-      Str.includes("McpResource")(tool)
-        ? input.pipe(
-            O.flatMap(asksServer),
-            O.map(({ server }) => server)
-          )
-        : O.fromNullishOr(/^mcp__(.+?)__/.exec(tool)?.[1])
-    )
-
-  /** The words that it starts other threads with, when it uses a tool of T3 Code that does so. */
-  static readonly told = ({ name, input }: MessageBlock): ReadonlyArray<string> =>
-    pipe(
-      O.exists(name, (tool) => startsThread.test(tool)) ? input : O.none(),
-      O.flatMap(asksThread),
-      O.match({
-        onNone: () => [],
-        onSome: ({ task, message, threads }) => A.getSomes([task, message, ...A.map(threads, ({ prompt }) => prompt)])
-      })
-    )
-}
-
-/** What a message holds: one plain text, or blocks. A block that is neither makes its line unread. */
-const Content = S.Union([S.String, S.Array(MessageBlock)]).pipe(
-  $I.annotate("Content", { description: "What a message holds: one plain text, or blocks" }),
-  withStatics(() => ({
-    blocks: (content: string | ReadonlyArray<MessageBlock>): ReadonlyArray<MessageBlock> =>
-      P.isString(content) ? [MessageBlock.ofWords(content)] : content
-  }))
-)
-
-/**
- * How what the harness, T3 Code or another agent wrote begins, where a person's words would stand. Each is as much of
- * the fixed wording as there is, because a person can begin a message with the first few words of it.
- */
-const machineWords = [
-  /^\[T3 Code: (?:the agent in T3 thread|scheduled task|this message came through) [^\]]*\]/,
-  /^<(?:task-notification|bash-stdout|local-command-[a-z]+)>/,
-  /^Delegated task (?:".*" )?\[[\w-]+\]/,
-  /^Delegated task \S+ (?:reached a terminal state|asked a question and is still|is blocked on a question)/,
-  /^Delegated tasks? finished\. (?:Read the result with|Call) task_status /,
-  /^The thread you launched, .*, ended: /,
-  /^Note: (?:the T3 server restarted|the agent runtime process exited), and this background work was cancelled /,
-  /^Update on pull request #\d+ \([^)]*\), which T3 Code is watching for you:/,
-  /^Context handoff \([^)]*\)(?::\s|\. \d+ handoff records;)/
-]
-
-/** A command that a person ran from the prompt. It stands among their words. */
-const ranByPerson = /<bash-input>([\s\S]*?)<\/bash-input>/g
-
-/** What the harness writes before the words of a message. */
-const reminders = /^\s*(?:<system-reminder>[\s\S]*?<\/system-reminder>\s*)+/
-
-/** The same, with what T3 Code brings from another service. That can name a client, so only the opening leaves it out. */
-const putBefore =
-  /^\s*(?:(?:<system-reminder>[\s\S]*?<\/system-reminder>|<(external_[\w.-]+)(?:\s[^>]*)?>[\s\S]*?<\/\1>)\s*)+/
-
-/** How T3 Code sets a person's words apart from what it or an agent wrote before them in the same message. */
-const personSays = "\n\nUser message:\n"
-
-/** What a person said in a message: all of it, or what follows a machine's words in it, or nothing. */
-const saidByPerson = (message: string): O.Option<string> => {
-  const words = pipe(message, Str.replace(reminders, ""), Str.trimStart)
-  return A.some(machineWords, (form) => form.test(words))
-    ? pipe(
-        words,
-        Str.indexOf(personSays),
-        O.flatMap((at) => saidByPerson(Str.slice(at + personSays.length)(words)))
-      )
-    : O.some(words)
-}
-
-/** What the harness put beside a message: a file named with `@`, words typed while it worked, or a note of its own. */
-class Attachment extends S.Opaque<Attachment, { readonly brand: unique symbol }>()(
-  S.Struct({
-    type: text,
-    commandMode: text,
-    isMeta: flag,
-    server: text,
-    prompt: S.OptionFromOptionalKey(Content),
-    filename: S.OptionFromOptionalKey(S.Unknown),
-    path: S.OptionFromOptionalKey(S.Unknown),
-    paths: S.OptionFromOptionalKey(S.Unknown),
-    mentions: S.OptionFromOptionalKey(S.Unknown)
-  }).pipe($I.annotate("Attachment", { description: "What the harness put beside a message" }))
-) {
-  /** The words a person typed while the agent worked. */
-  static readonly typed = ({ type, commandMode, isMeta, prompt }: Attachment): ReadonlyArray<MessageBlock> =>
-    O.contains(type, "queued_command") && O.contains(commandMode, "prompt") && !isMeta
-      ? O.match(prompt, { onNone: () => [], onSome: Content.blocks })
-      : []
-
-  /** The files and folders it put into the thread, as a tool's input would name them. */
-  static readonly opened = ({ filename, path, paths, mentions }: Attachment): ReadonlyArray<unknown> =>
-    A.map(A.getSomes([filename, path, paths, mentions]), (named) => ({ path: named }))
-}
-
-/** T3 Code's name for itself, and the one of any program on the Agent SDK, which it had before. */
-const isOfT3 = (entrypoint: string): boolean => entrypoint === "t3-code" || entrypoint === "sdk-ts"
-
-/** The keys of one transcript line that show whose thread it is. */
-class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol }>()(
-  S.Struct({
-    type: LineKind,
-    subtype: text,
-    uuid: text,
-    timestamp: text,
-    entrypoint: text,
-    cwd: text,
-    sessionId: text,
-    requestSessionId: text,
-    isMeta: flag,
-    isCompactSummary: flag,
-    isSidechain: flag,
-    content: S.OptionFromOptionalKey(S.Unknown),
-    forkedFrom: S.OptionFromOptionalKey(S.Struct({ sessionId: S.NonEmptyString })),
-    sessions: SessionLink.pipe(S.Array, S.withDecodingDefaultTypeKey(Effect.succeed([]))),
-    continuedInSessionId: S.OptionFromOptionalKey(S.NonEmptyString),
-    message: S.OptionFromOptionalKey(S.Struct({ content: S.OptionFromOptionalKey(Content) })),
-    attachment: S.OptionFromOptionalKey(Attachment)
-  }).pipe($I.annotate("SignLine", { description: "The keys of a transcript line that show whose thread it is" }))
-) {
-  static readonly decodeUnknownOption = S.decodeUnknownOption(SignLine)
-
-  /** The blocks of its message. */
-  static readonly blocks = ({ message }: SignLine): ReadonlyArray<MessageBlock> =>
-    O.match(
-      O.flatMap(message, ({ content }) => content),
-      { onNone: () => [], onSome: Content.blocks }
-    )
-
-  /** A command that a person gave the harness, as `/name and more`, where it is no message to the model. */
-  static readonly commanded = ({ subtype, content }: SignLine): ReadonlyArray<MessageBlock> =>
-    O.contains(subtype, "local_command")
-      ? pipe(content, O.filter(P.isString), O.map(MessageBlock.ofWords), O.toArray)
-      : []
-
-  /** The words that a person typed, as far as the line itself tells. */
-  static readonly typed = (self: SignLine): ReadonlyArray<string> => {
-    if (self.isMeta || self.isCompactSummary || self.isSidechain) return []
-    const queued = O.match(self.attachment, { onNone: () => [], onSome: Attachment.typed })
-    return pipe(
-      LineKind.is.user(self.type) ? SignLine.blocks(self) : [...queued, ...SignLine.commanded(self)],
-      A.filterMap(Filter.fromPredicateOption((block) => O.orElse(block.text, () => MessageBlock.refusal(block)))),
-      A.filterMap(Filter.fromPredicateOption(saidByPerson))
-    )
-  }
-
-  /** What opened files in it: each tool's input, a file the harness put in, and a command that a person ran. */
-  static readonly opening = (self: SignLine): ReadonlyArray<unknown> => {
-    const blocks = SignLine.blocks(self)
-    const commands = pipe(
-      LineKind.is.user(self.type) ? blocks : [],
-      A.filterMap(Filter.fromPredicateOption(({ text }) => text)),
-      A.flatMap((words) => A.fromIterable(Str.matchAll(ranByPerson)(words))),
-      A.map(([, command]) => ({ command }))
-    )
-    const inputs = A.filterMap(
-      A.filter(blocks, MessageBlock.isToolUse),
-      Filter.fromPredicateOption(({ input }) => input)
-    )
-    return [...inputs, ...pipe(self.attachment, O.match({ onNone: () => [], onSome: Attachment.opened })), ...commands]
-  }
-
-  /** The servers it asked, by a tool's use or for what the harness put in. */
-  static readonly servers = (self: SignLine): ReadonlyArray<string> => [
-    ...A.filterMap(
-      A.filter(SignLine.blocks(self), MessageBlock.isToolUse),
-      Filter.fromPredicateOption(MessageBlock.server)
-    ),
-    ...pipe(
-      self.attachment,
-      O.flatMap(({ server }) => server),
-      O.toArray
-    )
-  ]
-
-  /** The sessions that it says it was written in, its own among them. */
-  static readonly copyOf = (self: SignLine): ReadonlyArray<string> =>
-    A.getSomes([
-      O.map(self.forkedFrom, ({ sessionId }) => sessionId),
-      // A copied answer keeps the session that asked for it. A copied line can keep its own, and a sub-agent's line
-      // holds its parent's.
-      self.requestSessionId,
-      self.sessionId
-    ])
-
-  /** Whether the harness put a summary here in the place of what was said before. */
-  static readonly isCompaction = ({ subtype, isCompactSummary }: SignLine): boolean =>
-    isCompactSummary || O.contains(subtype, "compact_boundary")
-
-  /** The mark of the compaction made here. Each file that holds this place of the thread has the same one. */
-  static readonly compaction = ({ subtype, uuid }: SignLine): O.Option<string> =>
-    O.contains(subtype, "compact_boundary") ? O.filter(uuid, Str.isNonEmpty) : O.none()
-
-  static readonly writtenAt = ({ timestamp }: SignLine): O.Option<DateTime.Utc> =>
-    pipe(
-      timestamp,
-      O.flatMap((written) => DateTime.make(written)),
-      O.map(DateTime.toUtc)
-    )
-
-  /** The words that it starts other threads with, and when. */
-  static readonly told = (
-    self: SignLine
-  ): ReadonlyArray<{ readonly words: string; readonly at: O.Option<DateTime.Utc> }> =>
-    pipe(
-      A.filter(SignLine.blocks(self), MessageBlock.isToolUse),
-      A.flatMap(MessageBlock.told),
-      A.map((words) => ({ words: onOneLine(words), at: SignLine.writtenAt(self) }))
-    )
-
-  /** The message that opens a thread, where this line can be one: words that a person or another agent gave it. */
-  static readonly opens = (self: SignLine): O.Option<Opening> => {
-    if (!LineKind.is.user(self.type) || self.isMeta || self.isCompactSummary || self.isSidechain) return O.none()
-    const words = pipe(
-      SignLine.blocks(self),
-      A.filterMap(Filter.fromPredicateOption(({ text }) => text)),
-      A.join("\n"),
-      Str.replace(putBefore, ""),
-      onOneLine
-    )
-    return Str.isNonEmpty(words)
-      ? O.some({ words, at: SignLine.writtenAt(self), isInT3: O.exists(self.entrypoint, isOfT3) })
-      : O.none()
-  }
-
-  /** The beginning of a transcript, where this line is one: the harness's summary, or a message that opens a thread. */
-  static readonly beginning = (self: SignLine): O.Option<Beginning> =>
-    SignLine.isCompaction(self)
-      ? O.some({
-          at: SignLine.writtenAt(self),
-          isLaterHalf: true,
-          compaction: SignLine.compaction(self),
-          opening: O.none()
-        })
-      : O.map(SignLine.opens(self), (opening) => ({
-          at: opening.at,
-          isLaterHalf: false,
-          compaction: O.none(),
-          opening: O.some(opening)
-        }))
-}
-
-/**
- * The first words said in a session, on one line, with when, and whether T3 Code ran it or may have
- *
- * @category models
- */
-export interface Opening {
-  readonly words: string
-  readonly at: O.Option<DateTime.Utc>
-  readonly isInT3: boolean
-}
-
-/** Whether a line is of a kind that can show anything. */
-const isJudged = (value: unknown): boolean => P.hasProperty(value, "type") && LineKind.is(value.type)
-
-/** How the harness's own request records begin. They repeat what other lines hold, and most of a file is them. */
-const repeats = [`{"type":"api-request`, `{"type":"data-flow`, `{"type":"call-started"`]
 
 /** Each text once. A session opens thousands of files, too many to compare each with every other. */
 const distinct = (texts: ReadonlyArray<string>): ReadonlyArray<string> => A.fromIterable(HashSet.fromIterable(texts))
@@ -483,14 +152,10 @@ const inWords = (words: string): string =>
 /** A connector known by a number alone. It changes when the connector is added again, so no list can keep up with it. */
 const numbered = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 
-/** The kinds of line that hold what was said, and how the harness writes them. */
-const Spoken = LineKind.pick(["user", "assistant", "system"])
-const spoken = A.map(Spoken.literals, (kind) => `"type":"${kind}"`)
-
 /** The folder that the paths of a line start from. */
 const folderOf = ({ cwd }: SignLine): string => O.getOrElse(cwd, () => "/")
 
-const idsOf = (links: ReadonlyArray<SessionLink>): ReadonlyArray<string> =>
+const idsOf = (links: SignLine["sessions"]): ReadonlyArray<string> =>
   A.filterMap(
     links,
     Filter.fromPredicateOption(({ id }) => id)
@@ -566,12 +231,12 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
   return ({ lines, isMain }) => {
     const values = pipe(
       Str.split(lines, "\n"),
-      A.filter((line) => Str.isNonEmpty(Str.trim(line)) && !A.some(repeats, (start) => Str.startsWith(start)(line))),
+      A.filter((line) => Str.isNonEmpty(Str.trim(line)) && !SignLine.repeats(line)),
       A.map((line) => UnknownValue.FromJson.decodeUnknownOption(line))
     )
     // A record of another kind shows nothing. One of a known kind that does not decode is unread, as broken JSON is.
     const judged = A.map(
-      A.filter(values, (value) => O.isNone(value) || isJudged(value.value)),
+      A.filter(values, (value) => O.isNone(value) || SignLine.isJudged(value.value)),
       O.flatMap(SignLine.decodeUnknownOption)
     )
     const read = A.getSomes(judged)
@@ -627,33 +292,6 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
   }
 })
 
-/** A transcript's line, where it holds what was said. */
-const spokenLine = (line: string): O.Option<SignLine> =>
-  A.some(spoken, (kind) => Str.includes(kind)(line))
-    ? pipe(
-        UnknownValue.FromJson.decodeUnknownOption(line),
-        O.flatMap(SignLine.decodeUnknownOption),
-        O.filter(({ type }) => Spoken.is(type))
-      )
-    : O.none()
-
-/**
- * How a session's own transcript begins
- *
- * @see {@link beginningOf} for the lines it is read from
- * @category models
- */
-export interface Beginning {
-  /** When its first message was written, or the summary that a later half begins with. */
-  readonly at: O.Option<DateTime.Utc>
-  /** Whether the harness's summary stands before any message, so that what came before is in another file. */
-  readonly isLaterHalf: boolean
-  /** The mark of the compaction it begins at. */
-  readonly compaction: O.Option<string>
-  /** Nothing for a later half. The first message in one stands in the middle of its thread. */
-  readonly opening: O.Option<Opening>
-}
-
 /**
  * Read how a transcript begins, or nothing where these lines hold no message.
  *
@@ -666,7 +304,7 @@ export interface Beginning {
  * @category getters
  */
 export const beginningOf = (lines: string): O.Option<Beginning> =>
-  A.findFirst(Str.split(lines, "\n"), (line) => O.flatMap(spokenLine(line), SignLine.beginning))
+  A.findFirst(Str.split(lines, "\n"), (line) => O.flatMap(SignLine.spoken(line), SignLine.beginning))
 
 /**
  * Whose a folder is, by the list and by the remotes of its repository, and the repositories that could not be read

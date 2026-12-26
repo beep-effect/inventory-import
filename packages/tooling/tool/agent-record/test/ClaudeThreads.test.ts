@@ -36,10 +36,10 @@ import {
 import type { TransferStopped, ViewStopped } from "@beep/agent-record/AgentRecordTool"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import type { Beginning } from "../src/ClaudeLine.schema.ts"
 import { readClaudeParts } from "../src/ClaudeThreads.task.ts"
 import { runOutcomeReader } from "../src/Outcomes.task.ts"
 import type { Shown } from "../src/ThreadSigns.rules.ts"
-import type { Beginning } from "../src/ThreadSigns.rules.ts"
 import { beginningOf, makeShownIn, remoteName } from "../src/ThreadSigns.rules.ts"
 import { placeThreads } from "../src/Threads.rules.ts"
 

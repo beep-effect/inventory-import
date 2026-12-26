@@ -35,10 +35,10 @@ import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 
 import type { ViewStopped } from "./AgentRecordTool.errors.ts"
 import { bytesCaptured, readLines, readRest } from "./CaptureFile.task.ts"
+import type { Beginning } from "./ClaudeLine.schema.ts"
 import { makeFolderOwners, withRealFolders } from "./FolderOwners.task.ts"
 import type { StarterCounts } from "./ThreadLinks.rules.ts"
 import { linkThreads } from "./ThreadLinks.rules.ts"
-import type { Beginning } from "./ThreadSigns.rules.ts"
 import { Shown, beginningOf, makeShownIn, signsOf } from "./ThreadSigns.rules.ts"
 import { ThreadPart } from "./Threads.rules.ts"
 
