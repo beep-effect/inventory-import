@@ -1,6 +1,7 @@
 /**
- * Whether another import is still writing one of the items a confirm would write, new or replaced: what refuses the
- * confirm with `ItemsStillBeingWritten` until that import's items are written.
+ * Whether a confirm is still being written: the import's own, while its draft row reads open, and another import's that
+ * writes an item a confirm would write, which refuses that confirm with `ItemsStillBeingWritten`. The one thing not to
+ * break: a reopened import is never read as one whose confirm is being written.
  *
  * @packageDocumentation
  */
@@ -18,6 +19,35 @@ import * as ImportState from "../Import/Import.state.ts"
 import type { ItemInstance } from "../Item/values/ItemInstance.value.ts"
 import { itemsWrittenBy } from "./Confirm.rules.ts"
 import { ConfirmPlanStore } from "./ConfirmPlanStore.port.ts"
+import { ConfirmHeld } from "./values/ConfirmHeld.value.ts"
+
+/**
+ * Whether the model holds a confirm of an import whose draft row still reads open: `Writing` where the model's own state
+ * is imported by one of the presses `waiting`, at a change later than the draft row's.
+ *
+ * **Details**
+ *
+ * `state` may be older than the draft row, since it is read without waiting for the import's last change. After a reopen
+ * it can still say the import is imported, by the confirm that was reopened. The draft row was then written at the later
+ * change, so it is right, and the answer is `NotHeld`. A confirm the draft row does not know yet has the later change.
+ *
+ * @category predicates
+ */
+export const confirmHeldOf = (input: {
+  readonly waiting: ReadonlyArray<ConfirmId>
+  readonly state: O.Option<ImportState.State>
+  readonly change: number
+}): ConfirmHeld => {
+  const { change, state, waiting } = input
+  const standing = state.pipe(
+    O.filter(ImportState.State.guards.Imported),
+    O.filter((held) => held.changes > change),
+    O.flatMap((held) => held.confirmedPlan)
+  )
+  return O.exists(standing, (press) => A.some(waiting, (one) => one === press))
+    ? ConfirmHeld.cases.Writing.make({})
+    : ConfirmHeld.cases.NotHeld.make({})
+}
 
 /** Whether the plan staged under `confirm` writes one of the items asked. */
 const plansOneOf = Effect.fnUntraced(function* (input: {

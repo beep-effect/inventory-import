@@ -143,9 +143,11 @@ export interface ImportCommandsShape {
    * Whether a confirm the model took is still being written (`ConfirmHeld`). The model is asked only while a press of
    * the import is settled neither way. If it cannot be read then, nobody knows whether that press stands: the read
    * fails `StorageUnavailable`, to be tried again, and never answers `NotHeld`. An import the model has no record of
-   * answers `NotHeld`.
+   * answers `NotHeld`, and so does one the model's read shows at a change the draft row is already past: it was reopened.
    */
   readonly heldConfirm: (input: {
+    /** The last change the import's draft row was written at. */
+    readonly change: number
     readonly importId: ImportId
     readonly organizationId: OrganizationId
   }) => Effect.Effect<ConfirmHeld, StorageUnavailable>

@@ -677,7 +677,7 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly draft: Draft
   }): Effect.Effect<ConfirmHeld, StorageUnavailable> =>
     DraftStatus.is.Open(draft.status)
-      ? commands.heldConfirm({ importId: draft.id, organizationId: actor.organizationId })
+      ? commands.heldConfirm({ change: draft.change, importId: draft.id, organizationId: actor.organizationId })
       : Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
   const heldAs = ({ draft, held }: { readonly draft: Draft; readonly held: ConfirmHeld }): Draft =>
     ConfirmHeld.guards.Writing(held)

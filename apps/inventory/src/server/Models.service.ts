@@ -71,7 +71,7 @@ import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanS
 import { prepareConfirm, pressPicture, waitForDraftRows } from "@inventory/catalog-domain/Confirm/ConfirmPress.rules"
 import { ConfirmStillSaving } from "@inventory/catalog-domain/Confirm/ConfirmStillSaving.rejection"
 import { CutOffConfirms } from "@inventory/catalog-domain/Confirm/CutOffConfirms.port"
-import { anotherStillWrites } from "@inventory/catalog-domain/Confirm/StillWriting.rules"
+import { anotherStillWrites, confirmHeldOf } from "@inventory/catalog-domain/Confirm/StillWriting.rules"
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
 import { ConfirmReplacement } from "@inventory/catalog-domain/Confirm/values/ConfirmReplacement.value"
 import { DraftStore } from "@inventory/catalog-domain/Draft/DraftStore.port"
@@ -1424,14 +1424,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
       const headers = yield* carriedNow
       // The model may have refused the press, which leaves its plan staged: only its own state says a confirm stands.
       // Where that read fails, nobody knows whether it does, and the request fails, to be tried again.
-      const held = yield* readState({ importId: asked.importId, headers, step: "ImportCommands.heldConfirm" })
-      const standing = held.pipe(
-        O.filter(ImportState.guards.Imported),
-        O.flatMap((state) => state.confirmedPlan)
-      )
-      return O.exists(standing, (press) => A.some(waiting, (one) => one === press))
-        ? ConfirmHeld.cases.Writing.make({})
-        : ConfirmHeld.cases.NotHeld.make({})
+      const state = yield* readState({ importId: asked.importId, headers, step: "ImportCommands.heldConfirm" })
+      return confirmHeldOf({ change: asked.change, state, waiting })
     }, Effect.scoped)
 
     const reopen: ImportCommandsShape["reopen"] = Effect.fn("ImportCommands.reopen")(function* ({
