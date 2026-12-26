@@ -11,7 +11,6 @@
  */
 
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
@@ -70,7 +69,7 @@ export class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
     compactions: S.Array(S.String).pipe(
       S.annotateKey({ description: "The marks of its compactions, which every file with the same place holds" })
     ),
-    told: S.Array(S.Struct({ words: S.String, at: S.Option(S.DateTimeUtc) })).pipe(
+    told: S.Array(S.Struct({ words: S.String, at: S.OptionFromNullOr(S.DateTimeUtcFromString) })).pipe(
       S.annotateKey({ description: "The words it started other threads with, on one line, and when" })
     ),
     unread: Lines.pipe(S.annotateKey({ description: "Lines that could not be read" }))
@@ -132,7 +131,7 @@ export declare namespace Shown {
     readonly goesOnIn: ReadonlyArray<string>
     readonly startedBy: ReadonlyArray<string>
     readonly compactions: ReadonlyArray<string>
-    readonly told: ReadonlyArray<{ readonly words: string; readonly at: O.Option<DateTime.Utc> }>
+    readonly told: ReadonlyArray<{ readonly words: string; readonly at: string | null }>
     readonly unread: number
   }
 }

@@ -325,7 +325,7 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
   /** The list file's text. */
   static readonly FromJson = S.fromJsonString(OwnerList).pipe(
     $I.annotate("OwnerListFromJson", { description: "The list file's text" }),
-    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
   )
 
   /** Whether a path is in a tool that any thread may run. */

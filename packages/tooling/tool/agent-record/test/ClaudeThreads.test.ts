@@ -36,7 +36,7 @@ import {
 import type { TransferStopped, ViewStopped } from "@beep/agent-record/AgentRecordTool"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import type { Beginning } from "../src/ClaudeLine.schema.ts"
+import { Beginning, Opening } from "../src/ClaudeLine.schema.ts"
 import { readClaudeParts } from "../src/ClaudeThreads.task.ts"
 import { runOutcomeReader } from "../src/Outcomes.task.ts"
 import type { Shown } from "../src/ThreadSigns.rules.ts"
@@ -411,20 +411,26 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
       const boundary = { type: "system", subtype: "compact_boundary", uuid: "mark-1", timestamp: written }
       const words = typed({ says: "go", timestamp: written })
       const later = yield* linesOf([boundary, words])
-      assertSome(beginningOf(later), {
-        at: O.some(DateTime.makeUnsafe(written)),
-        isLaterHalf: true,
-        compaction: O.some("mark-1"),
-        opening: O.none()
-      })
+      assertSome(
+        beginningOf(later),
+        Beginning.make({
+          at: O.some(DateTime.makeUnsafe(written)),
+          isLaterHalf: true,
+          compaction: O.some("mark-1"),
+          opening: O.none()
+        })
+      )
       const notice = { type: "system", subtype: "informational", timestamp: "2030-01-01T00:00:00.000Z" }
       const first = yield* linesOf([notice, words, boundary])
-      assertSome(beginningOf(first), {
-        at: O.some(DateTime.makeUnsafe(written)),
-        isLaterHalf: false,
-        compaction: O.none(),
-        opening: O.some({ words: "go", at: O.some(DateTime.makeUnsafe(written)), isInT3: false })
-      })
+      assertSome(
+        beginningOf(first),
+        Beginning.make({
+          at: O.some(DateTime.makeUnsafe(written)),
+          isLaterHalf: false,
+          compaction: O.none(),
+          opening: O.some(Opening.make({ words: "go", at: O.some(DateTime.makeUnsafe(written)), isInT3: false }))
+        })
+      )
     })
   )
 
@@ -477,11 +483,11 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
       ])
       assertSome(
         O.flatMap(beginningOf(lines), ({ opening }) => opening),
-        {
+        Opening.make({
           words: "Read the handbook and its index",
           at: O.some(DateTime.makeUnsafe(written)),
           isInT3: true
-        }
+        })
       )
     })
   )

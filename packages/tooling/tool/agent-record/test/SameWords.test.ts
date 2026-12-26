@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 import { ClientName } from "@beep/agent-record-model/Owner"
 import { OwnerSigns } from "@beep/agent-record-model/Placement"
 
+import { Opening } from "../src/ClaudeLine.schema.ts"
 import type { SameWordsCounts } from "../src/SameWords.rules.ts"
 import { sameWordsCounts } from "../src/SameWords.rules.ts"
 import type { SessionStart } from "../src/ThreadLinks.rules.ts"
@@ -51,7 +52,9 @@ const session = ({
     size: ByteSize.bytes(100),
     changedAt: start
   }),
-  opening: O.map(A.head(says), ([words, at]) => ({ words: `${mark} ${words}`, at: O.some(after(at)), isInT3: true })),
+  opening: O.map(A.head(says), ([words, at]) =>
+    Opening.make({ words: `${mark} ${words}`, at: O.some(after(at)), isInT3: true })
+  ),
   told: A.map(tells, ([words, at]) => ({ words, at: O.some(after(at)) })),
   hasSource: false
 })

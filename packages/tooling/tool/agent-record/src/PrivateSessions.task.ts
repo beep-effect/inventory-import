@@ -34,8 +34,10 @@ import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { FileType } from "@beep/schema/FileType"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import type { Looked } from "./FileReadings.schema.ts"
+import type { FileReadings } from "./FileReadings.task.ts"
+import { readAnew } from "./FileReadings.task.ts"
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
-import type { Looked } from "./PrivateModels.task.ts"
 import { lookAt } from "./PrivateModels.task.ts"
 import { isBesideParent } from "./SessionFile.rules.ts"
 import { $I } from "./internal/identity.ts"
@@ -116,8 +118,10 @@ export interface PrivateSessions {
 export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (where: {
   readonly projects: string
   readonly models: PrivateModelList
+  /** What earlier runs read. Without it every transcript asked for is read. */
+  readonly readings?: FileReadings
 }): Effect.fn.Return<PrivateSessions, never, FileSystem.FileSystem | Path.Path> {
-  const { projects, models } = where
+  const { projects, models, readings = readAnew } = where
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
 
@@ -125,9 +129,9 @@ export const makePrivateSessions = Effect.fn("makePrivateSessions")(function* (w
     capacity: Number.POSITIVE_INFINITY,
     lookup: (file: string) => {
       const [, name = ""] = Str.split(path.relative(projects, file), path.sep)
-      return lookAt({ file, from: 0, session: sessionNamed(name), models }).pipe(
-        Effect.provideService(FileSystem.FileSystem, fs)
-      )
+      return readings
+        .looked({ file, read: lookAt({ file, from: 0, session: sessionNamed(name), models }) })
+        .pipe(Effect.provideService(FileSystem.FileSystem, fs))
     }
   })
 
