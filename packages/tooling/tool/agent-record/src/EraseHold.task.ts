@@ -21,7 +21,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { RefusalsStopped } from "./AgentRecordTool.errors.ts"
 import { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import type { EraseJob, ListedJobs } from "./EraseWords.rules.ts"
-import { jobsWithout, sessionOfJob, stillListed } from "./EraseWords.rules.ts"
+import { jobsUnlisted, jobsWithout, sessionOfJob, stillListed } from "./EraseWords.rules.ts"
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 import { RefusedSession } from "./RefusedSessions.schema.ts"
 import { heldRefusals, refusalsAtHand, writeRefusals } from "./RefusedSessions.task.ts"
@@ -277,7 +277,7 @@ export const holdBeforeStart = Effect.fn("agents.holdBeforeStart")(function* (in
   yield* Ref.update(hold.listed, ({ sure }) => ({ sure, unsure: jobs }))
   yield* holdFor({ hold, jobs, starting: jobs })
   yield* Ref.update(hold.listed, ({ sure }) => ({
-    sure: A.appendAll(jobsWithout({ jobs: sure, others: jobs }), jobs),
+    sure: A.appendAll(jobsUnlisted({ jobs: sure, listed: jobs }), jobs),
     unsure: []
   }))
   const after = yield* heldByUs(hold)

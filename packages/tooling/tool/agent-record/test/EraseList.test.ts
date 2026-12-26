@@ -96,6 +96,11 @@ const unconfirmed = (session: string) =>
   )
 const unpublished = stopped("Could not confirm publication of the Witness generation. Check the Worker and retry.")
 
+/** The stop when 1Password does not take the list. */
+const unwritten = stopped(
+  "The list of erased sessions could not be written to 1Password and read back. No erase started. Run the same command again."
+)
+
 /** The stop when the list cannot be read back right before the start. */
 const unreadBefore = stopped(
   "The list of erased sessions could not be read from 1Password. No erase started. Run the same command again."
@@ -123,6 +128,13 @@ const erasing = (...sessions: ReadonlyArray<string>) => [
 
 /** Change what happens to the start of an erase. */
 const atStart = (change: OnTheWay) => onRoute({ method: "POST", path: "/erase", change })
+
+/** Take away what the first machine sent, and plant the same session as sent by a second one. */
+const changeSender = (store: Effect.Success<ReturnType<typeof eraseStore>>) =>
+  store.keys("evidence/example/one/").pipe(
+    Effect.flatMap((keys) => Effect.promise(() => store.bucket.delete([...keys]))),
+    Effect.andThen(store.plant({ machine: "two", files: [fileOf("session")] }))
+  )
 
 /** How the erase of a session ends on a machine without a list. */
 const noList = stopped(
@@ -469,6 +481,55 @@ layer(services)("an erase and the list of erased sessions", (it) => {
       )
       const list = yield* store.list
       deepStrictEqual(list, { ids: ["session"], holds: 0 })
+    }),
+    120_000
+  )
+
+  it.effect(
+    "names both senders when the session's sender changes and 1Password then fails",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Needs> {
+      const store = yield* eraseStore()
+      yield* store.setUp
+      yield* store.plant({ machine: "one", files: [fileOf("session")] })
+      yield* store.plant({ machine: "three", files: [fileOf("keep")] })
+      const refused = yield* store.erase({
+        args: erasing("session"),
+        onTheWay: atStart(({ request }) => Effect.as(changeSender(store), conflicting(request))),
+        op: (command) =>
+          editsList(command) && Str.includes("two")(command.stdin) ? Effect.succeedNone : opOver(store.field)(command)
+      })
+      assertFailure(refused.value, unwritten)
+      assertTrue(says(listed("session (example/one)"))(refused.lines))
+      assertTrue(says(perhapsListed("session (example/two)"))(refused.lines))
+      const list = yield* store.list
+      deepStrictEqual(list.ids, ["session"])
+    }),
+    120_000
+  )
+
+  it.effect(
+    "names neither sender once the erase began under the second one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Needs> {
+      const store = yield* eraseStore()
+      yield* store.setUp
+      yield* store.plant({ machine: "one", files: [fileOf("session")] })
+      yield* store.plant({ machine: "three", files: [fileOf("lost"), fileOf("later")] })
+      const starts = yield* Ref.make(0)
+      const lost = yield* store.erase({
+        args: erasing("session", "lost", "later"),
+        onTheWay: atStart(({ answer, request }) =>
+          Ref.getAndUpdate(starts, Num.increment).pipe(
+            Effect.flatMap((before) => {
+              if (before === 0) return Effect.as(changeSender(store), conflicting(request))
+              return before === 1 ? answer : request.pipe(unavailable, Effect.succeed)
+            })
+          )
+        )
+      })
+      assertFailure(lost.value, unconfirmed("lost"))
+      assertTrue(says(listed("later (example/three)"))(lost.lines))
+      const list = yield* store.list
+      deepStrictEqual(list.ids, ["later", "lost", "session", "session"])
     }),
     120_000
   )
