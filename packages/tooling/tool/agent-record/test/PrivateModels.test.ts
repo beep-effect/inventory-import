@@ -5,10 +5,10 @@
  */
 
 import { describe, it } from "@effect/vitest"
-import { assertNone, assertSome, assertTrue, deepStrictEqual } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 
-import { firstModelIsPrivate, namesPrivateModel } from "../src/PrivateModels.rules.ts"
+import { namesPrivateModel, runsPrivately, settledLength } from "../src/PrivateModels.rules.ts"
 import { modelLine } from "./support/ModelLines.fixture.ts"
 
 const typed = '{"type":"user","message":{"content":"go"}}\n'
@@ -20,9 +20,12 @@ const marks = {
   asked: '{"type":"assistant","requestedModel":"private/one","message":{"model":"one","content":[]}}\n',
   answered: '{"type":"assistant","message":{"model":"private/one","content":[]}}\n'
 }
+/** A tool's answer to the model, holding such a name. */
+const toolAnswer =
+  '{"type":"user","message":{"content":[{"type":"tool_result","content":"{\\"model\\":\\"private/one\\"}"}]}}\n'
 /** Lines that hold such a name in other places: a tool's answer, typed words, a cut line and a name further in. */
 const others = [
-  '{"type":"user","message":{"content":[{"type":"tool_result","content":"{\\"model\\":\\"private/one\\"}"}]}}\n',
+  toolAnswer,
   '{"type":"user","toolUseResult":{"type":"api-request","params":{"model":"private/one"}}}\n',
   '{"type":"user","message":{"content":"use private/one"}}\n',
   '{"type":"assistant","message":{"model":"example-model","content":[{"type":"text","text":"private/one"}]}}\n',
@@ -34,7 +37,7 @@ describe("the lines that name a private model", () => {
   it("knows a private model by any one of the harness's own lines", () => {
     for (const mark of [marks.request, marks.identity, marks.asked, marks.answered]) {
       assertTrue(namesPrivateModel(typed + ordinary + mark))
-      assertSome(firstModelIsPrivate(typed + mark + ordinary), true)
+      assertSome(runsPrivately(typed + mark + ordinary), true)
     }
   })
 
@@ -45,13 +48,24 @@ describe("the lines that name a private model", () => {
     )
   })
 
-  it("goes by the first model named, and says nothing where none is named", () => {
-    assertSome(firstModelIsPrivate(typed + others[0] + ordinary + marks.request), false)
-    assertNone(firstModelIsPrivate(""))
-    assertNone(firstModelIsPrivate(typed + others[0]))
+  it("says nothing of lines that name no model, and holds one private model against all the others", () => {
+    assertSome(runsPrivately(typed + toolAnswer + ordinary), false)
+    assertSome(runsPrivately(typed + ordinary + typed + marks.request), true)
+    assertNone(runsPrivately(""))
+    assertNone(runsPrivately(typed + toolAnswer))
     // The harness writes some answers itself, before any model has spoken.
     const own = '{"type":"assistant","message":{"model":"<synthetic>","content":[]}}\n'
-    assertNone(firstModelIsPrivate(typed + own))
-    assertSome(firstModelIsPrivate(typed + own + marks.asked), true)
+    assertNone(runsPrivately(typed + own))
+    assertSome(runsPrivately(typed + own + marks.asked), true)
+  })
+
+  it("settles lines up to the last answer of a model, or of a tool to one, and none that follow it", () => {
+    const settled = (lines: string) => settledLength(new TextEncoder().encode(lines))
+    const closing = '{"type":"system","subtype":"turn_duration"}\n'
+    strictEqual(settled(typed + ordinary), typed.length + ordinary.length)
+    strictEqual(settled(typed + ordinary + closing + typed), typed.length + ordinary.length)
+    strictEqual(settled(toolAnswer + typed), toolAnswer.length)
+    strictEqual(settled(typed), 0)
+    strictEqual(settled(""), 0)
   })
 })

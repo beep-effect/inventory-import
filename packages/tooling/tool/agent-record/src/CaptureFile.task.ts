@@ -11,6 +11,7 @@ import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
+import * as Stream from "effect/Stream"
 
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { ByteRange, Cursor } from "@beep/agent-record-model/Evidence"
@@ -90,18 +91,8 @@ export const readLines = Effect.fn("CaptureFile.readLines")(function* (at: {
   )
 })
 
-/**
- * Read what stands after a file's last newline, if anything does.
- *
- * **When to use**
- *
- * Use it to judge a whole file, where {@link readLines} stops at its last whole line. A writer that was stopped leaves a
- * line without its end.
- *
- * @see {@link readLines} for capture, which waits until the line is whole
- * @category programs
- */
-export const readRest = Effect.fn("CaptureFile.readRest")(function* (at: {
+/** What stands after a file's last newline, if anything does: a writer that was stopped leaves a line without its end. */
+const readRest = Effect.fn("CaptureFile.readRest")(function* (at: {
   readonly file: string
   readonly from: number
 }): Effect.fn.Return<O.Option<Uint8Array>, SourceUnreadable, FileSystem.FileSystem> {
@@ -114,6 +105,34 @@ export const readRest = Effect.fn("CaptureFile.readRest")(function* (at: {
     return yield* handle.readAlloc(length, { position: BigInt(at.from) })
   }).pipe(Effect.scoped, Effect.mapError(SourceUnreadable.fromError(at.file)))
 })
+
+const decoded = (bytes: Uint8Array): string => new TextDecoder().decode(bytes)
+
+/**
+ * The whole of a file in pieces that end with a line, and at last what stands after its last newline.
+ *
+ * **When to use**
+ *
+ * Use it to judge a file by all that it holds. A line that was cut off is judged as any other.
+ *
+ * @see {@link readLines} for capture, which goes on from where it stopped
+ * @category programs
+ */
+export const readPieces = (file: string): Stream.Stream<string, SourceUnreadable, FileSystem.FileSystem> =>
+  Stream.paginate(
+    0,
+    Effect.fnUntraced(function* (
+      from: number
+    ): Effect.fn.Return<readonly [ReadonlyArray<string>, O.Option<number>], SourceUnreadable, FileSystem.FileSystem> {
+      const whole = yield* readLines({ file, from })
+      if (O.isSome(whole)) {
+        const { bytes, cursor } = whole.value
+        return [[decoded(bytes)], O.some(cursor).pipe(bytesCaptured, O.some)]
+      }
+      const rest = yield* readRest({ file, from })
+      return [rest.pipe(O.map(decoded), O.toArray), O.none()]
+    })
+  )
 
 /**
  * A row read from a capture's SQLite store with each named JSON column decoded to its value; a column whose text is

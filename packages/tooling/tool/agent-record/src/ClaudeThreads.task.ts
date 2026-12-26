@@ -34,7 +34,7 @@ import { OwnerList } from "@beep/agent-record-model/Owner"
 import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
 
 import type { ViewStopped } from "./AgentRecordTool.errors.ts"
-import { bytesCaptured, readLines, readRest } from "./CaptureFile.task.ts"
+import { readPieces } from "./CaptureFile.task.ts"
 import type { Beginning } from "./ClaudeLine.schema.ts"
 import { makeFolderOwners, withRealFolders } from "./FolderOwners.task.ts"
 import { namesPrivateModel } from "./PrivateModels.rules.ts"
@@ -367,21 +367,8 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     file,
     isMain
   }: SessionFile): Effect.fn.Return<FileRead, SourceUnreadable, FileSystem.FileSystem> {
-    const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
-    const piece = Effect.fnUntraced(function* (
-      from: number
-    ): Effect.fn.Return<readonly [ReadonlyArray<string>, O.Option<number>], SourceUnreadable, FileSystem.FileSystem> {
-      const whole = yield* readLines({ file, from })
-      if (O.isSome(whole)) {
-        const { bytes, cursor } = whole.value
-        return [[text(bytes)], O.some(cursor).pipe(bytesCaptured, O.some)]
-      }
-      // What stands after the last newline is a line that was cut off, and it is judged as any other.
-      const rest = yield* readRest({ file, from })
-      return [rest.pipe(O.map(text), O.toArray), O.none()]
-    })
     // The first message can stand in a later piece, after a long line. Once it is found, no other piece is looked at.
-    const pieces = Stream.paginate(0, piece).pipe(
+    const pieces = readPieces(file).pipe(
       Stream.mapAccum(
         () => !isMain,
         (isSettled, lines): readonly [boolean, ReadonlyArray<FileRead>] => {

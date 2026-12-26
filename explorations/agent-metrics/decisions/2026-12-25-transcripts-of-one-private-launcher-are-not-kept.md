@@ -33,9 +33,11 @@ long they took and what they cost say nothing of what was said.
   one.
 - A session is recognised by the model that Claude Code itself writes on a line. A name in what a tool answered does not
   count, so an ordinary session that only mentions the provider is kept.
-- A session that names no model yet is held back and counted, until a line names one.
+- One such line anywhere in a session, or in a sub-agent's transcript in its folder, keeps the whole session out.
+- A session that names no model yet is held back and counted, until a line names one. In every session, what follows the
+  last answer waits for the next, since the launcher may give it. The last words that nobody answered are never captured.
 - A session that began on an ordinary model and later goes on under the launcher keeps what was captured before the
-  change. Nothing after it is captured.
+  change. Nothing more of it is captured.
 - What is stored now holds none of it, as far as this machine's list of what it captured shows. If any turns up later,
   removing it is a deletion, and mine to allow.
 - Launchers of other harnesses may be private too. I named only this one; the agent asks me before step 8 reads those

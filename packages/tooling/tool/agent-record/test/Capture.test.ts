@@ -75,11 +75,17 @@ const plant = Effect.fnUntraced(function* (projects: string): Effect.fn.Return<v
   const worktree = projectFolder("/work/widgets/.claude/worktrees/lane")
   yield* write({
     file: `${widgets}/s1.jsonl`,
-    text: line({ type: "user", cwd: "/work/widgets" }) + modelLine() + line({ type: "assistant" })
+    text: line({ type: "user", cwd: "/work/widgets" }) + line({ type: "assistant" }) + modelLine()
   })
-  yield* write({ file: `${widgets}/s1/subagents/agent-a.jsonl`, text: line({ type: "user", cwd: "/work/widgets" }) })
+  yield* write({
+    file: `${widgets}/s1/subagents/agent-a.jsonl`,
+    text: line({ type: "user", cwd: "/work/widgets" }) + modelLine()
+  })
   yield* write({ file: `${widgets}/s1/subagents/agent-a.meta.json`, text: '{"agentType":"general"}' })
-  yield* write({ file: `${widgets}/s1/subagents/workflows/wf_x/agent-b.jsonl`, text: line({ type: "user" }) })
+  yield* write({
+    file: `${widgets}/s1/subagents/workflows/wf_x/agent-b.jsonl`,
+    text: line({ type: "user" }) + modelLine()
+  })
   yield* write({ file: `${widgets}/s1/workflows/wf_x.json`, text: '{"state":"running"}' })
   yield* write({ file: `${widgets}/s4.jsonl`, text: line({ type: "summary" }) })
   yield* write({
@@ -194,15 +200,16 @@ layer(services)("agents capture", (it) => {
       const where = yield* setUp()
       const transcript = path.join(where.projects, projectFolder("/work/widgets"), "s1.jsonl")
       const first = yield* fs.readFileString(transcript)
+      const answered = line({ type: "assistant" }) + modelLine()
       yield* run(where)
       yield* fs.writeFileString(transcript, `${first}{"type":"assist`)
       const half = yield* run(where)
       expect(half.segments).toBe(0)
-      yield* fs.writeFileString(transcript, `${first}{"type":"assistant"}\n`)
+      yield* fs.writeFileString(transcript, first + answered)
       const whole = yield* run(where)
       const manifest = yield* manifestOf(whole)
       expect(A.map(manifest.segments, (segment) => segment.cursor)).toStrictEqual([
-        expect.objectContaining({ kind: "Bytes", from: first.length, to: first.length + 21 })
+        expect.objectContaining({ kind: "Bytes", from: first.length, to: first.length + answered.length })
       ])
     }, Effect.scoped)
   )
@@ -215,7 +222,7 @@ layer(services)("agents capture", (it) => {
       const where = yield* setUp()
       const transcript = path.join(where.projects, projectFolder("/work/widgets"), "s1.jsonl")
       const text = yield* fs.readFileString(transcript)
-      const added = line({ type: "assistant" })
+      const added = line({ type: "assistant" }) + modelLine()
       const reader = yield* makeClaudeCodeReader({ projects: where.projects, enrollment })
       // The session writes one more line just after the first look at its file.
       const growing = SourceReader.of({
@@ -257,7 +264,7 @@ layer(services)("agents capture", (it) => {
       const where = yield* setUp()
       const transcript = path.join(where.projects, projectFolder("/work/widgets"), "s1.jsonl")
       const text = yield* fs.readFileString(transcript)
-      const added = line({ type: "assistant" })
+      const added = line({ type: "assistant" }) + modelLine()
       const stopped = yield* run(where)
       yield* fs.remove(path.join(where.data, "ledger.json"))
       yield* fs.writeFileString(transcript, `${text}${added}`)
@@ -311,7 +318,7 @@ layer(services)("agents capture", (it) => {
       assertTrue(!A.some(receipts, (receipt) => Coverage.guards.Unparsed(receipt.coverage)))
       const transcript = path.join(where.projects, projectFolder("/work/widgets"), "s1.jsonl")
       const text = yield* fs.readFileString(transcript)
-      yield* fs.writeFileString(transcript, `${text}${line({ type: "assistant" })}`)
+      yield* fs.writeFileString(transcript, text + line({ type: "assistant" }) + modelLine())
       const next = yield* run({ ...where, refused })
       expect([next.segments, next.covered]).toStrictEqual([0, 0])
       const others = yield* run(where)
@@ -372,21 +379,63 @@ layer(services)("agents capture", (it) => {
   )
 
   it.effect(
-    "keeps no later line of a session, or of its sub-agent, that goes on under a private model",
+    "keeps nothing more of a session, its folder included, once it or its sub-agent goes on under a private model",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const where = yield* setUp()
-      const folder = path.join(where.projects, projectFolder("/work/widgets"))
-      yield* run(where)
-      const added = line({ type: "user" }) + modelLine("private/one")
-      yield* fs.writeFileString(path.join(folder, "s1.jsonl"), added, { flag: "a" })
-      yield* fs.writeFileString(path.join(folder, "s1/subagents/agent-c.jsonl"), added)
-      const next = yield* run(where)
-      expect(next.segments).toBe(0)
-      yield* fs.writeFileString(path.join(folder, "s1.jsonl"), line({ type: "user" }), { flag: "a" })
-      const last = yield* run(where)
-      expect(last.segments).toBe(0)
+      const typed = line({ type: "user" })
+      yield* Effect.forEach(
+        ["s1.jsonl", "s1/subagents/agent-c.jsonl"],
+        Effect.fnUntraced(function* (goesOn): Effect.fn.Return<void, Fails, Needs> {
+          const where = yield* setUp()
+          const folder = path.join(where.projects, projectFolder("/work/widgets"))
+          const add = ({ file, text }: { readonly file: string; readonly text: string }) =>
+            fs.writeFileString(path.join(folder, file), text, { flag: "a" })
+          yield* run(where)
+          yield* fs.makeDirectory(path.join(folder, "s1/tool-results"))
+          yield* add({ file: goesOn, text: typed + modelLine("private/one") })
+          yield* add({ file: "s1/tool-results/one.txt", text: "what a tool found" })
+          yield* add({ file: "s1/subagents/agent-a.meta.json", text: " " })
+          yield* add({ file: "s1/subagents/workflows/wf_x/journal.jsonl", text: line({ type: "result" }) })
+          const next = yield* run(where)
+          expect([next.segments, next.withheld]).toStrictEqual([0, 1])
+          yield* add({ file: "s1.jsonl", text: typed + modelLine() })
+          const last = yield* run(where)
+          expect([last.segments, last.withheld]).toStrictEqual([0, 1])
+        }),
+        { concurrency: 1, discard: true }
+      )
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "holds back what was typed since the last answer, for a private model may give the next one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const typed = line({ type: "user" })
+      const goOn = Effect.fnUntraced(function* (
+        answer: string
+      ): Effect.fn.Return<readonly [early: number, later: number], Fails, Needs> {
+        const where = yield* setUp()
+        const folder = path.join(where.projects, projectFolder("/work/widgets"))
+        const add = (text: string) =>
+          Effect.forEach(
+            ["s1.jsonl", "s1/subagents/agent-d.jsonl"],
+            (file) => fs.writeFileString(path.join(folder, file), text, { flag: "a" }),
+            { concurrency: 1, discard: true }
+          )
+        yield* run(where)
+        yield* add(typed)
+        const early = yield* run(where)
+        yield* add(answer)
+        const later = yield* run(where)
+        return [early.segments, later.segments]
+      })
+      const underPrivate = yield* goOn(modelLine("private/one"))
+      const underOrdinary = yield* goOn(modelLine())
+      expect(underPrivate).toStrictEqual([0, 0])
+      expect(underOrdinary).toStrictEqual([0, 2])
     }, Effect.scoped)
   )
 
@@ -417,7 +466,10 @@ layer(services)("agents capture", (it) => {
       const machine = A.join(["canary", "-machine-", "value"], "")
       const transcript = path.join(where.projects, projectFolder("/work/widgets"), "s1.jsonl")
       const first = yield* fs.readFileString(transcript)
-      yield* fs.writeFileString(transcript, `${first}{"type":"tool_result","content":"${key} ${machine}"}\n`)
+      yield* fs.writeFileString(
+        transcript,
+        `${first}{"type":"tool_result","content":"${key} ${machine}"}\n${modelLine()}`
+      )
       const summary = yield* run({ ...where, machineSecrets: [machine] })
       const manifest = yield* manifestOf(summary)
       const digest = yield* Digest.Digest

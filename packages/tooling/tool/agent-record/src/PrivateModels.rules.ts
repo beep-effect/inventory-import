@@ -65,7 +65,7 @@ const isPrivate = Str.startsWith(prefix)
 /**
  * Whether any of some lines names a private model.
  *
- * @see {@link firstModelIsPrivate} for a session of which only the beginning is read
+ * @see {@link runsPrivately} for lines that may name no model at all
  * @category predicates
  */
 export const namesPrivateModel = (lines: string): boolean =>
@@ -73,18 +73,62 @@ export const namesPrivateModel = (lines: string): boolean =>
   Str.includes(prefix)(lines) &&
   A.some(Str.split(lines, "\n"), (line) => Str.includes(prefix)(line) && A.some(modelsOf(line), isPrivate))
 
+/** What a tool answered. A model has asked for it, so it stands on that model's side of a change. */
+const toolAnswer = S.decodeUnknownOption(
+  S.Struct({
+    type: S.Literal("user"),
+    message: S.Struct({ content: S.Array(S.Struct({ type: S.String })) })
+  })
+)
+
 /**
- * Whether the first model that some lines name is a private one, or nothing where they name none.
+ * Whether a private model ran in some lines, or nothing where they name no model.
  *
  * **Details**
  *
  * What a person typed first stands before any model. Until a line names one, nobody can say whose the words are.
  *
- * @see {@link namesPrivateModel} for the lines that come later
+ * @see {@link settledLength} for the last lines of a session that has run before
  * @category predicates
  */
-export const firstModelIsPrivate = (lines: string): O.Option<boolean> =>
-  A.findFirst(Str.split(lines, "\n"), (line) => {
-    const models = modelsOf(line)
-    return A.isReadonlyArrayNonEmpty(models) ? O.some(A.some(models, isPrivate)) : O.none()
-  })
+export const runsPrivately = (lines: string): O.Option<boolean> =>
+  namesPrivateModel(lines)
+    ? O.some(true)
+    : O.map(
+        A.findFirst(Str.split(lines, "\n"), (line) => A.isReadonlyArrayNonEmpty(modelsOf(line))),
+        () => false
+      )
+
+/** Whether it is known under which model a line was written: it names one, or gives a tool's answer to one. */
+const isSettled = (line: string): boolean =>
+  A.isReadonlyArrayNonEmpty(modelsOf(line)) ||
+  UnknownValue.FromJson.decodeUnknownOption(line).pipe(
+    O.flatMap(toolAnswer),
+    O.exists(({ message }) => A.some(message.content, ({ type }) => type === "tool_result"))
+  )
+
+const newline = 0x0a
+
+/**
+ * How many bytes of some whole lines may be kept: up to the last line of which it is known under which model it was
+ * written.
+ *
+ * **Details**
+ *
+ * A session can go on under a private model, and the words typed there stand before the first line that names it. So
+ * what follows the last answer waits until the next one.
+ *
+ * @see {@link runsPrivately} for a whole session
+ * @category getters
+ */
+export const settledLength = (bytes: Uint8Array): number => {
+  // A typed array, which effect/Array does not take: the lines are looked at from the last one back.
+  let end = bytes.length
+  while (end > 0) {
+    let start = end - 1
+    while (start > 0 && bytes[start - 1] !== newline) start -= 1
+    if (isSettled(new TextDecoder().decode(bytes.subarray(start, end)))) return end
+    end = start
+  }
+  return 0
+}
