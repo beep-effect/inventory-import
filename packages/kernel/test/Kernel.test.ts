@@ -20,8 +20,6 @@ import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
-import { readerTags } from "@beep/locale/LocaleTag"
-
 import { AccessReason, Forbidden, sayAccessReason } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { DownloadFact } from "@inventory/kernel/ActivityCatalog"
@@ -295,31 +293,30 @@ describe("RequestSource.allows", () => {
 })
 
 describe("a download recorded in Activity", () => {
-  // As a line stored before downloads named the import's change holds it.
+  // As a line stored before downloads named the import's change holds it, with the change's part of it as given.
   const hash = Str.repeat(64)("a")
-  const earlier = {
-    fileName: "items.csv",
-    importId: "imp_1",
-    revision: 7,
-    locale: readerTags.english,
-    catalogHash: hash,
-    csvHash: hash,
-    rows: 2
-  }
-  it.effect.each([{ _tag: "Downloaded", ...earlier } as const, { _tag: "ReviewDownload", ...earlier } as const])(
-    "$_tag still reads with a revision and no change, and is stored back as it was",
-    Effect.fnUntraced(function* (stored): Effect.fn.Return<void, S.SchemaError> {
-      const fact = yield* S.decodeEffect(DownloadFact)(stored)
+  const lineOf = ({ tag, change }: { readonly tag: DownloadFact["_tag"]; readonly change: string }) =>
+    `{"_tag":"${tag}","fileName":"items.csv","importId":"imp_1",${change}"revision":7,"locale":"en-US",` +
+    `"catalogHash":"${hash}","csvHash":"${hash}","rows":2}`
+  const Line = S.fromJsonString(DownloadFact)
+  const parsed = S.decodeEffect(S.fromJsonString(S.Unknown))
+  it.effect.each(["Downloaded", "ReviewDownload"] as const)(
+    "%s still reads with a revision and no change, and is stored back as it was",
+    Effect.fnUntraced(function* (tag): Effect.fn.Return<void, S.SchemaError> {
+      const stored = lineOf({ tag, change: "" })
+      const fact = yield* S.decodeEffect(Line)(stored)
       assertNone(fact.change)
       assertSome(fact.revision, 7)
-      const back = yield* S.encodeEffect(DownloadFact)(fact)
-      expect(back).toStrictEqual(stored)
+      const written = yield* S.encodeEffect(Line)(fact)
+      const back = yield* parsed(written)
+      const before = yield* parsed(stored)
+      expect(back).toStrictEqual(before)
     })
   )
   it.effect(
     "names the change where the line holds one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const fact = yield* S.decodeEffect(DownloadFact)({ _tag: "Downloaded", ...earlier, change: 9 })
+      const fact = yield* S.decodeEffect(Line)(lineOf({ tag: "Downloaded", change: '"change":9,' }))
       assertSome(fact.change, 9)
     })
   )

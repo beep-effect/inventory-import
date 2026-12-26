@@ -85,8 +85,7 @@ import { QueuedReviewAct } from "../Draft/values/QueuedReviewAct.value.ts"
 import { Retry } from "../Draft/values/Retry.value.ts"
 import { ActHeld, ActNotSaved, ActWaiting, ReviewActEntry } from "../Draft/values/ReviewActEntry.value.ts"
 import { Side } from "../Draft/values/Side.value.ts"
-import { importViewOf } from "../Import/ImportView.atoms.ts"
-import { importReviewOf } from "../Import/Imports.atoms.ts"
+import { askImportAgain, importReviewOf } from "../Import/Imports.atoms.ts"
 import { askedWhenRefused } from "../Import/ReaderRefused.runtime.ts"
 import { $I } from "../internal/identity.ts"
 import { toRegionDecisions } from "./ImportReview.rules.ts"
@@ -530,9 +529,8 @@ const takeUp = Effect.fnUntraced(function* ({
 })
 
 const askAgain = ({ registry, id }: { readonly registry: Registry; readonly id: ImportId }): void => {
-  registry.refresh(importReviewOf(id))
+  askImportAgain({ registry, id })
   registry.refresh(history(id))
-  importViewOf(id).askAgain(registry, O.none())
 }
 
 const isGroupUndo = QueuedCommand.guards.UndoGroup

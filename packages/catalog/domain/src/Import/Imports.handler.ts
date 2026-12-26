@@ -1175,7 +1175,9 @@ export const importsEndpoints = Effect.gen(function* () {
 
   // Every row of the import's result, as the Result step lists them. While the confirm's items are still being written
   // there is no whole list, so the download is refused and never made from part of one. An import the model holds no
-  // confirm of is read as the screen reads it, from today's tables, which one batch writes whole.
+  // confirm of is read as the screen reads it, from today's tables, which one batch writes whole. So is one whose
+  // confirm in force is not the confirm the model holds: the model is behind it, or was never given it, and the rows it
+  // holds are an earlier confirm's.
   const outcomesToDownload = Effect.fn("imports.outcomesToDownload")(function* (input: {
     readonly actor: Member
     readonly draft: Draft
@@ -1184,10 +1186,15 @@ export const importsEndpoints = Effect.gen(function* () {
     const todays = imports.outcomes(input.draft.id, organizationId)
     if (O.isNone(results)) return yield* todays
     const latest = yield* results.value.latest({ importId: input.draft.id, organizationId })
+    const history = yield* imports.history(input.draft.id, organizationId)
+    const inForce = O.map(A.findLast(history, ImportEvent.guards.Confirmed), (event): string => event.batchId)
+    const isInForce = (held: { readonly confirm: string }) => O.contains(inForce, held.confirm)
+    const { fileName } = input.draft
+    const stillWriting = DraftBusy.make({ detail: failure.StillWritingDownload.make({ fileName }) })
     return yield* StoredResult.match(latest, {
       NotConfirmed: () => todays,
-      Writing: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) })),
-      Written: ({ outcomes }) => Effect.succeed(outcomes)
+      Writing: (held) => (isInForce(held) ? Effect.fail(stillWriting) : todays),
+      Written: (held) => (isInForce(held) ? Effect.succeed(held.outcomes) : todays)
     })
   })
 

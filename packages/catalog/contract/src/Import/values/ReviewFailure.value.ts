@@ -35,6 +35,7 @@ export const ReviewFailure = S.TaggedUnion({
   BusyDraft: {},
   Retry: {},
   StillWriting: { fileName: FileName },
+  StillWritingDownload: { fileName: FileName },
   StillTakingBack: {},
   MovedTakeBack: { fileName: FileName },
   MovedRemove: { fileName: FileName },
@@ -202,6 +203,25 @@ export declare namespace ReviewFailure {
      * @category models
      */
     export type Encoded = { readonly _tag: "StillWriting"; readonly fileName: string }
+  }
+  /**
+   * Narrows `ReviewFailure` to records whose `_tag` is `"StillWritingDownload"`. Read the decoded payload from `fileName`.
+   *
+   * @category models
+   */
+  export type StillWritingDownload = Extract<ReviewFailure, { readonly _tag: "StillWritingDownload" }>
+  /**
+   * The wire representation of the `StillWritingDownload` case of `ReviewFailure` is available as `Encoded`.
+   *
+   * @category models
+   */
+  export namespace StillWritingDownload {
+    /**
+     * The `StillWritingDownload` case of `ReviewFailure` in its serialized form, with `fileName`.
+     *
+     * @category models
+     */
+    export type Encoded = { readonly _tag: "StillWritingDownload"; readonly fileName: string }
   }
   /**
    * Narrows `ReviewFailure` to records whose `_tag` is `"StillTakingBack"`.
@@ -497,6 +517,7 @@ export declare namespace ReviewFailure {
     | BusyDraft.Encoded
     | Retry.Encoded
     | StillWriting.Encoded
+    | StillWritingDownload.Encoded
     | StillTakingBack.Encoded
     | MovedTakeBack.Encoded
     | MovedRemove.Encoded
