@@ -163,6 +163,21 @@ const noneFixed = O.some(FixedCounts.make({ rows: 0, cells: 0 }))
 const lastConfirm = (history: ReadonlyArray<ImportEvent>): O.Option<string> =>
   O.map(A.findLast(history, ImportEvent.guards.Confirmed), ({ batchId }): string => batchId)
 
+/**
+ * Whether the confirm the model names as in force is an earlier one of the import's history: the model has not come to
+ * the last one yet. An id the history does not hold says nothing of that. It is a press the import store refused and
+ * that was pressed again, so the two keep one confirm under two ids.
+ */
+const namesEarlier = ({
+  history,
+  inForce
+}: {
+  readonly history: ReadonlyArray<ImportEvent>
+  readonly inForce: string
+}): boolean =>
+  A.some(A.filter(history, ImportEvent.guards.Confirmed), ({ batchId }) => batchId === inForce) &&
+  O.exists(lastConfirm(history), (last) => last !== inForce)
+
 /** How many of a review's rows have an outcome. */
 const rowsWith =
   (counts: Review["counts"]) =>
@@ -507,7 +522,8 @@ export const importsEndpoints = Effect.gen(function* () {
   // model's rows of the confirm it names as in force, and none until they are written: the import is then said as being
   // written. That confirm is asked for by the model's own id of it, never the import store's: where a press the import
   // store refused was pressed again as a new one, the two keep the same confirm under two ids. A model that cannot be
-  // read leaves the import store's id to ask with, so the import still opens.
+  // read leaves the import store's id to ask with, so the import still opens. After a reopen and a second confirm it can
+  // still name the first one for a moment: its counts are not said beside the second one's outcomes.
   // After a take-back it is the import store's own count: the model takes the items back a moment later, and until then
   // it still counts the values of rows whose outcomes already say taken back.
   const fixedShown = Effect.fn("imports.fixedShown")(function* ({
@@ -530,6 +546,7 @@ export const importsEndpoints = Effect.gen(function* () {
       const counts = yield* imports.fixed(draft.id, actor.organizationId)
       return O.some(FixedCounts.make(counts))
     }
+    if (namesEarlier({ history, inForce: inForce.value })) return O.none()
     return yield* results.fixed({ importId: draft.id, organizationId: actor.organizationId, confirm: inForce.value })
   })
 
@@ -1220,8 +1237,10 @@ export const importsEndpoints = Effect.gen(function* () {
 
   // Every row of the import's result, as the Result step lists them. While the items of the confirm in force are still
   // being written there is no whole list, so the download is refused and never made from part of one, nor from an
-  // earlier confirm's rows, which the model holds until it comes to this one. Every confirm the model takes gets its
-  // rows, so the refusal ends. An import taken back has no confirm in force, and its last one was written whole.
+  // earlier confirm's rows, which the model holds until it comes to this one. The confirm it names as in force can be
+  // behind as well: it is then an earlier one of the history, or none where the import store says imported (the earlier
+  // one was taken back). Every confirm the model takes gets its rows, so the refusal ends. An import taken back has no
+  // confirm in force, and its last one was written whole.
   const outcomesToDownload = Effect.fn("imports.outcomesToDownload")(function* (input: {
     readonly actor: Member
     readonly draft: Draft
@@ -1229,8 +1248,13 @@ export const importsEndpoints = Effect.gen(function* () {
     const { actor, draft } = input
     const inForce = yield* commands.confirmInForce({ importId: draft.id })
     const latest = yield* results.latest({ importId: draft.id, organizationId: actor.organizationId })
+    const history = yield* imports.history(draft.id, actor.organizationId)
+    const behind = O.match(inForce, {
+      onNone: () => DraftStatus.is.Imported(draft.status),
+      onSome: (confirm) => namesEarlier({ history, inForce: confirm })
+    })
     const earlier = StoredResult.guards.Written(latest) && O.exists(inForce, (confirm) => confirm !== latest.confirm)
-    if (StoredResult.guards.Written(latest) && !earlier) return latest.outcomes
+    if (StoredResult.guards.Written(latest) && !behind && !earlier) return latest.outcomes
     return yield* DraftBusy.make({ detail: failure.StillWritingDownload.make({ fileName: draft.fileName }) })
   })
 
@@ -1319,7 +1343,8 @@ export const importsEndpoints = Effect.gen(function* () {
     )
 
   // Any member may read the list. Each view runs the full review of its file, which is why only the newest
-  // `openImportsShown` are sent and the rest are counted.
+  // `openImportsShown` are sent and the rest are counted. Once the model has forgotten one of the newest, a server that
+  // keeps its models in memory started again and the older ones are forgotten too, so none is counted.
   const open = Effect.fn("imports.open")(function* (): Effect.fn.Return<OpenImports, StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
     const listed = yield* imports.listOpen(
@@ -1343,7 +1368,8 @@ export const importsEndpoints = Effect.gen(function* () {
     )
     const toReview = A.filter(A.getSomes(asTheyStand), (draft) => DraftStatus.is.Open(draft.status))
     const views = yield* Effect.forEach(toReview, (draft) => viewOf(actor, draft), { concurrency: 1 })
-    return OpenImports.make({ views, older: Math.max(0, listed.total - listed.drafts.length) })
+    const older = drafts.length < listed.drafts.length ? 0 : Math.max(0, listed.total - listed.drafts.length)
+    return OpenImports.make({ views, older })
   })
 
   const confirmed = Effect.fn("imports.confirmed")(function* (): Effect.fn.Return<

@@ -134,6 +134,22 @@ describe("what an import created and fixed, in its view", () => {
     )
 
     it.effect(
+      "is not the first confirm's while the model still names that one as in force after a second",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failures, Needs> {
+        const [first, second] = yield* confirmedTwice()
+        const written = yield* lastOf(first)
+        const commands = yield* ImportCommands
+        const confirmInForce: ImportCommandsShape["confirmInForce"] = () => Effect.succeedSome(written)
+        const behind = ImportCommands.of(Struct.assign(commands, { confirmInForce }))
+        const imports = yield* endpointsWhere({ confirmed: true, written }).pipe(
+          Effect.provideService(ImportCommands, behind)
+        )
+        const view = yield* imports.get({ params: { id: second.id }, query: { row: [] } }).pipe(as(marcus))
+        expect(said(view)).toEqual({ ...said(second), fixed: O.none() })
+      })
+    )
+
+    it.effect(
       "is the import store's after a take-back the model has not walked yet, so the import still opens",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, Failures, Needs> {
         const [, second] = yield* confirmedTwice()

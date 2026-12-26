@@ -18,6 +18,7 @@ import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import { openImportsShown } from "@inventory/catalog-contract/Import/Import.read"
 import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { DownloadRequest, RemoveRequest } from "@inventory/catalog-contract/Import/Press.payload"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
@@ -103,6 +104,27 @@ layer(App, { buildPerTest: true })("an import the app holds no longer", (it) => 
       expect(forConfirmed).toEqual(R.map(forConfirmed, () => gone))
       const after = yield* listed(imports)
       expect(after).toEqual({ open: [], past: [] })
+    })
+  )
+
+  it.effect(
+    "is not counted among the older open files either, where more are open than the list shows",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failures, Needs> {
+      const files = A.makeBy(openImportsShown + 3, (n) => `open-${n}.csv`)
+      yield* Effect.forEach(files, (fileName) => stage(tableOf({ fileName, lines: fiveLines })), {
+        concurrency: 1,
+        discard: true
+      }).pipe(as(marcus))
+      const holding = yield* importsEndpoints
+      const before = yield* holding.open().pipe(as(marcus))
+      expect([before.views.length, before.older]).toEqual([openImportsShown, 3])
+
+      const commands = yield* ImportCommands
+      const known: ImportCommandsShape["known"] = () => Effect.succeed(false)
+      const forgetful = ImportCommands.of(Struct.assign(commands, { known }))
+      const imports = yield* importsEndpoints.pipe(Effect.provideService(ImportCommands, forgetful))
+      const after = yield* imports.open().pipe(as(marcus))
+      expect(after).toEqual({ views: [], older: 0 })
     })
   )
 

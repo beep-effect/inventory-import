@@ -1,7 +1,7 @@
 /**
  * The file of the rows not imported, made by the endpoint over the in-memory twins: it holds the rows the Result step
- * lists, it is refused while the import's items are still being written, it never holds an earlier confirm's rows, and it
- * is recorded only when it is given.
+ * lists, it is refused while the import's items are still being written, it never holds an earlier confirm's rows, also
+ * while the model still names that confirm as in force, and it is recorded only when it is given.
  *
  * @packageDocumentation
  */
@@ -39,6 +39,8 @@ import {
   WritingResult,
   WrittenResult
 } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
+import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
+import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { Activity } from "@inventory/kernel/Activity"
@@ -47,7 +49,7 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { catalogOverTwin } from "./modelOverTwin.ts"
-import { as, confirmPress, fiveLines, marcus, stage, tableOf } from "./support.ts"
+import { as, confirmPress, fiveLines, marcus, stage, tableOf, takeBackPress } from "./support.ts"
 
 type Endpoints = Effect.Success<typeof importsEndpoints>
 
@@ -85,6 +87,21 @@ const endpointsWhere = (held: StoredResult) => {
   )
 }
 
+/** The same, where the model names `inForce` as the confirm in force and holds the row `listed` of `held`. */
+const endpointsNaming = Effect.fnUntraced(function* ({
+  held,
+  inForce
+}: {
+  readonly held: Pick<WritingResult, "confirm" | "importedBy" | "importedAt">
+  readonly inForce: O.Option<string>
+}): Effect.fn.Return<Endpoints, never, Effect.Services<typeof importsEndpoints>> {
+  const commands = yield* ImportCommands
+  const confirmInForce: ImportCommandsShape["confirmInForce"] = () => Effect.succeed(inForce)
+  const naming = ImportCommands.of(Struct.assign(commands, { confirmInForce }))
+  const written = WrittenResult.make({ ...held, outcomes: [listed], fixed: FixedCounts.make({ rows: 0, cells: 0 }) })
+  return yield* endpointsWhere(written).pipe(Effect.provideService(ImportCommands, naming))
+})
+
 /** The five lines, confirmed: two of them cannot be imported. */
 const confirmed = Effect.fnUntraced(function* (): Effect.fn.Return<
   ImportView,
@@ -117,6 +134,7 @@ const recordedFor = Effect.fnUntraced(function* (
 type Failures =
   | Effect.Error<ReturnType<typeof confirmed>>
   | Effect.Error<ReturnType<Endpoints["reopen"]>>
+  | Effect.Error<ReturnType<Endpoints["takeBack"]>>
   | S.SchemaError
   | Effect.Error<ReturnType<Endpoints["download"]>>
   | Effect.Success<ReturnType<Endpoints["download"]>>
@@ -205,6 +223,60 @@ describe("the file of the rows not imported", () => {
         expect(csv).not.toContain("AAA-0002")
         const recorded = yield* recordedFor(payload.commandId)
         expect(recorded).toEqual([1, 1])
+      })
+    )
+
+    it.effect(
+      "is refused after a second confirm while the model still names the first one as in force",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failures, Needs> {
+        const first = yield* confirmed()
+        const held = yield* stampOf(first)
+        const params = { id: first.id }
+        const today = yield* importsEndpoints
+        yield* today.reopen({ params }).pipe(as(marcus))
+        const again = yield* today.commit({ params, payload: ConfirmRequest.make(confirmPress()) }).pipe(as(marcus))
+        const imports = yield* endpointsNaming({ held, inForce: O.some(held.confirm) })
+        const payload = pressAt(again)
+        const refused = yield* imports.download({ params, payload }).pipe(as(marcus), Effect.flip)
+        expect(refused).toEqual(
+          DraftBusy.make({ detail: ReviewFailure.cases.StillWritingDownload.make({ fileName: "five.csv" }) })
+        )
+        const recorded = yield* recordedFor(payload.commandId)
+        expect(recorded).toEqual([0, 0])
+      })
+    )
+
+    it.effect(
+      "is refused after a take-back and a second confirm while the model still names none as in force",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failures, Needs> {
+        const first = yield* confirmed()
+        const held = yield* stampOf(first)
+        const params = { id: first.id }
+        const today = yield* importsEndpoints
+        yield* today.takeBack({ params, payload: takeBackPress() }).pipe(as(marcus))
+        yield* today.reopen({ params }).pipe(as(marcus))
+        const again = yield* today.commit({ params, payload: ConfirmRequest.make(confirmPress()) }).pipe(as(marcus))
+        const imports = yield* endpointsNaming({ held, inForce: O.none() })
+        const payload = pressAt(again)
+        const refused = yield* imports.download({ params, payload }).pipe(as(marcus), Effect.flip)
+        expect(refused).toEqual(
+          DraftBusy.make({ detail: ReviewFailure.cases.StillWritingDownload.make({ fileName: "five.csv" }) })
+        )
+        const recorded = yield* recordedFor(payload.commandId)
+        expect(recorded).toEqual([0, 0])
+      })
+    )
+
+    it.effect(
+      "is given where the model keeps the confirm under an id the import's history does not hold",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failures, Needs> {
+        const view = yield* confirmed()
+        const stamp = yield* stampOf(view)
+        const confirm = SecureRandom.uuidV4Unsafe()
+        const held = Struct.assign(stamp, { confirm })
+        const imports = yield* endpointsNaming({ held, inForce: O.some(confirm) })
+        const csv = yield* imports.download({ params: { id: view.id }, payload: pressAt(view) }).pipe(as(marcus))
+        expect(csv).toContain("The reason the Result step lists.")
       })
     )
 
