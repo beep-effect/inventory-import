@@ -113,6 +113,8 @@ const startedBy = (id: string | null) => ({ type: "derived-from", sessions: [{ i
 const sizeOf = (files: number) => Str.padStart(12)(ByteSize.format(ByteSize.bytes(files * size)))
 const noStarters =
   "Starters looked for by a thread's first message: 0 sessions follow theirs. For 0 it was not found, and for 0 it is uncertain, because the same words may belong to another thread or to a person. Those are to sort unless a client's sign settles them."
+const noSameWords =
+  "The same words before: of the 0 sessions that follow theirs, 0 open with words that a thread kept in another store gave a tool earlier too. Those are to sort as well."
 const legend =
   "Active: a line was added in the last twelve hours. As starter: the thread that started it changed where it is kept, or why."
 
@@ -176,6 +178,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
         "Sessions that name no model yet, so they were not looked into: 0.",
         "Could not be read: 0 files, 0 lines and 0 repositories.",
         noStarters,
+        noSameWords,
         legend,
         `Read: ${at("first")}: 4 sessions`,
         `Read: ${at("second")}: 2 sessions`,
@@ -204,17 +207,19 @@ layer(NodeServices.layer)("agents owners", (it) => {
   )
 
   it.effect(
-    "gives no store a session that holds the words of one that is not here, and counts it apart",
+    "sends a session that holds the words of one that is not here to sort, and counts it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const { work, at, plant, run } = yield* makeHome()
       const copied = { ...ran(work), forkedFrom: { sessionId: "session-gone" } }
+      const unfound = "to sort: the thread it is a copy or a later half of was not found"
       yield* plant({ file: "first/-a/session-one.jsonl", hours: 13, records: [ran(work)] })
       yield* plant({ file: "first/-a/session-two.jsonl", hours: 13, records: [copied] })
       const printed = yield* run(["--projects", at("first")])
-      deepStrictEqual(A.take(printed, 6), [
-        "1 sessions are 1 threads. Nothing was written or sent.",
+      deepStrictEqual(A.take(printed, 7), [
+        "2 sessions are 2 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
         `mine                           1${sizeOf(1)}       0            0  it ran mostly in your folders`,
+        `private                        1${sizeOf(1)}       0            0  ${unfound}`,
         "Sessions of the private launcher, which go to no store: 0.",
         "Sessions held back because one whose words they hold was not found: 1.",
         "Sessions that name no model yet, so they were not looked into: 0."
@@ -306,6 +311,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
         "Sessions that name no model yet, so they were not looked into: 0.",
         "Could not be read: 0 files, 0 lines and 0 repositories.",
         noStarters,
+        noSameWords,
         legend,
         `Read: ${at(".claude/projects")}: 1 sessions`,
         `Read: ${at(".claude-old/projects")}: 1 sessions`,
@@ -373,7 +379,7 @@ layer(NodeServices.layer)("agents owners", (it) => {
       yield* plant({ file: `.claude/projects/-a/${sessionFile(1)}`, hours: 13, records: [ran(work)] })
       yield* plant({ file: `.claude/projects/-a/${sessionFile(2)}`, hours: 13, records: [ran(at("acme"))] })
       const printed = yield* noIndex(run([]))
-      deepStrictEqual(A.take(printed, 11), [
+      deepStrictEqual(A.take(printed, 12), [
         "2 sessions are 2 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
         `client-acme                    1${sizeOf(1)}       0            0  it ran in the client's folder or opened its files`,
@@ -383,10 +389,11 @@ layer(NodeServices.layer)("agents owners", (it) => {
         "Sessions that name no model yet, so they were not looked into: 0.",
         "Could not be read: 0 files, 0 lines and 0 repositories.",
         noStarters,
+        noSameWords,
         legend,
         `Read: ${at(".claude/projects")}: 2 sessions`
       ])
-      deepStrictEqual(A.get(printed, 11), O.some(`Not read: ${at("gone")}: it could not be listed`))
+      deepStrictEqual(A.get(printed, 12), O.some(`Not read: ${at("gone")}: it could not be listed`))
     })
   )
 

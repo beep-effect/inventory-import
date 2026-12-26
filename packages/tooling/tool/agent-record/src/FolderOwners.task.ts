@@ -5,7 +5,7 @@
  * **Details**
  *
  * It only reads. The one thing not to break: a repository that may be a client's and cannot be read is named as unread,
- * never taken for one without remotes.
+ * never taken for one without remotes. One that is gone keeps what earlier runs learnt of it.
  *
  * @packageDocumentation
  */
@@ -24,14 +24,16 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { ListedOwner, Owner, OwnerList } from "@beep/agent-record-model/Owner"
 
 import { ViewStopped } from "./AgentRecordTool.errors.ts"
+import { LearntFolder } from "./Learnt.schema.ts"
 import { runOutcomeReader } from "./Outcomes.task.ts"
-import type { FolderOwners } from "./ThreadSigns.rules.ts"
+import type { FolderOwners, GoneFolder, PathOwners } from "./ThreadSigns.rules.ts"
 import { remoteName } from "./ThreadSigns.rules.ts"
 
 /** A repository by its folder and the folder where git keeps its settings. In a bare one they are the same. */
@@ -46,8 +48,17 @@ interface Around {
   readonly unread: ReadonlyArray<string>
 }
 
-/** The addresses of a repository's remotes, or none when git could not read it. */
-const remotesOf = ({ folder, settings }: Repository) =>
+/** The folder that a remote's address names on this machine. Git takes an address with a colon first for another host. */
+const localFolder = (address: string): O.Option<string> =>
+  /^file:\/\//i.test(address)
+    ? O.some(Str.replace(/^file:\/\/[^/]*/i, "")(address))
+    : O.liftPredicate((written: string) => !/^[^/]*:/.test(written))(address)
+
+/** An address without the name and the password in it, which are nobody's to keep. */
+const withoutAccount = Str.replace(/^(https?:\/\/)[^/]*@/i, "$1")
+
+/** The addresses of a repository's remotes, those of `origin` first, or none when git could not read it. */
+const readRemotes = ({ folder, settings }: Repository) =>
   runOutcomeReader({
     program: "git",
     cwd: folder,
@@ -58,7 +69,11 @@ const remotesOf = ({ folder, settings }: Repository) =>
     Effect.map((lines) =>
       A.dedupe(
         A.filterMap(
-          Str.split(lines, "\n"),
+          A.flatten(
+            A.partition(Str.split(lines, "\n"), (line) =>
+              /^origin\s/.test(line) ? Result.succeed(line) : Result.fail(line)
+            )
+          ),
           Filter.fromPredicateOption((line) => O.fromNullishOr(/^\S+\s+(.+?) \((?:fetch|push)\)/.exec(line)?.[1]))
         )
       )
@@ -66,13 +81,11 @@ const remotesOf = ({ folder, settings }: Repository) =>
     Effect.option
   )
 
-/** The folder that a remote's address names on this machine. Git takes an address with a colon first for another host. */
-const localFolder = (address: string): O.Option<string> =>
-  /^file:\/\//i.test(address)
-    ? O.some(Str.replace(/^file:\/\/[^/]*/i, "")(address))
-    : O.liftPredicate((written: string) => !/^[^/]*:/.test(written))(address)
-
 const nobody: FolderOwners = { owners: [], unread: [] }
+const clientsOnly = ({ owners, unread }: FolderOwners): FolderOwners => ({
+  owners: A.filter(owners, Owner.guards.Client),
+  unread
+})
 const together = (several: ReadonlyArray<FolderOwners>): FolderOwners => ({
   owners: A.dedupe(A.flatMap(several, ({ owners }) => owners)),
   unread: A.dedupe(A.flatMap(several, ({ unread }) => unread))
@@ -207,9 +220,26 @@ export const withRealFolders = Effect.fn("withRealFolders")(function* (
     ],
     sharedTools: A.dedupe(A.appendAll(list.sharedTools, A.flatten(tools))),
     sharedServers: list.sharedServers,
-    otherProjects: list.otherProjects
+    otherProjects: list.otherProjects,
+    repositories: list.repositories
   })
 })
+
+/**
+ * What can be told of a folder that a thread ran in or opened a file of
+ *
+ * @category models
+ */
+export interface FolderReader {
+  /** Whose the folder is, and whether it is gone with nothing known of it. */
+  readonly ownersOf: (at: string) => Effect.Effect<PathOwners, never, ChildProcessSpawner.ChildProcessSpawner>
+  /** The addresses of the remotes of the repository it stands in, those of `origin` first. */
+  readonly remotesOf: (
+    at: string
+  ) => Effect.Effect<ReadonlyArray<string>, never, ChildProcessSpawner.ChildProcessSpawner>
+  /** What is known of each repository now: what earlier runs learnt, and what the questions so far added. */
+  readonly learnt: Effect.Effect<ReadonlyArray<LearntFolder>>
+}
 
 /**
  * Make the finder of a path's owners for one list.
@@ -222,17 +252,17 @@ export const withRealFolders = Effect.fn("withRealFolders")(function* (
  * settings in, and a client's repository further out. Each folder is looked at once, and git is asked once for each
  * repository.
  *
+ * A repository that is gone counts by the remotes that earlier runs saw. One that stands counts by those of today, and
+ * by an earlier one only when it was a client's.
+ *
  * @see {@link FolderOwners} for its answer
  * @category constructors
  */
 export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: {
   readonly list: OwnerList
   readonly home: string
-}): Effect.fn.Return<
-  (at: string) => Effect.Effect<FolderOwners, never, ChildProcessSpawner.ChildProcessSpawner>,
-  never,
-  FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
-> {
+  readonly learnt: ReadonlyArray<LearntFolder>
+}): Effect.fn.Return<FolderReader, never, FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner> {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const folderOf = OwnerList.folderOf(input.list)
@@ -292,9 +322,40 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
 
   const remotes = yield* Cache.make({
     capacity: Number.POSITIVE_INFINITY,
-    lookup: (settings: string) =>
-      remotesOf({ settings, folder: path.basename(settings) === ".git" ? path.dirname(settings) : settings })
+    lookup: (settings: string) => {
+      const folder = path.basename(settings) === ".git" ? path.dirname(settings) : settings
+      const whole = (address: string): string =>
+        O.match(localFolder(address), {
+          onNone: () => withoutAccount(address),
+          onSome: (local) => path.resolve(folder, local)
+        })
+      return Effect.map(readRemotes({ settings, folder }), O.map(A.map(whole)))
+    }
   })
+
+  const known = MutableHashMap.fromIterable(A.map(input.learnt, (one) => [one.folder, one] as const))
+  const keep = (now: LearntFolder): Effect.Effect<void> =>
+    Effect.sync(() =>
+      MutableHashMap.set(known, now.folder, LearntFolder.after(MutableHashMap.get(known, now.folder))(now))
+    )
+  const remotesLearnt = (folder: string): ReadonlyArray<string> =>
+    MutableHashMap.get(known, folder).pipe(
+      O.map((one) => one.remotes),
+      O.toArray,
+      A.flatten
+    )
+  /** The nearest repository around a path that earlier runs or this one saw. */
+  const learntAround = (at: string): O.Option<LearntFolder> => {
+    const parent = path.dirname(at)
+    const here = MutableHashMap.get(known, at)
+    return O.isSome(here) || parent === at ? here : learntAround(parent)
+  }
+  /** The repository that a path stood in, where it is gone and only one further out, or none, still stands. */
+  const goneAround = ({ at, standing }: { readonly at: string; readonly standing: O.Option<Repository> }) =>
+    O.filter(
+      learntAround(at),
+      ({ folder }) => !O.exists(standing, (one) => Str.length(one.folder) >= Str.length(folder))
+    )
 
   interface Asked {
     readonly at: string
@@ -310,28 +371,34 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
     return { owners, unread: A.isReadonlyArrayEmpty(owners) && O.exists(name, isNamesake) ? [settings] : [] }
   }
 
-  /** Whose a repository is by its remotes, those that are folders on this machine too. */
-  const byRemotes = ({ settings, folder, met }: Repository & Pick<Asked, "met">): Found =>
+  /** Whose a repository with these remotes is, those that are folders on this machine too. */
+  const ofAddresses = ({
+    addresses,
+    settings,
+    met
+  }: { readonly addresses: ReadonlyArray<string> } & Pick<Repository, "settings"> & Pick<Asked, "met">): Found =>
+    Effect.map(
+      Effect.forEach(
+        addresses,
+        (address) =>
+          O.match(localFolder(address), {
+            onNone: () => Effect.succeed(byName({ address, settings })),
+            onSome: (at) => ofLocalRemote({ at, met: HashSet.add(met, settings) })
+          }),
+        { concurrency: 1 }
+      ),
+      together
+    )
+
+  /** Whose a repository is by the remotes it has now. */
+  const byRemotes = ({ settings, met }: Repository & Pick<Asked, "met">): Found =>
     HashSet.has(met, settings)
       ? Effect.succeed(nobody)
       : Effect.flatMap(
           Cache.get(remotes, settings),
           O.match({
             onNone: () => Effect.succeed({ owners: [], unread: [settings] }),
-            onSome: (addresses) =>
-              Effect.map(
-                Effect.forEach(
-                  addresses,
-                  (address) =>
-                    O.match(localFolder(address), {
-                      onNone: () => Effect.succeed(byName({ address, settings })),
-                      onSome: (local) =>
-                        ofLocalRemote({ at: path.resolve(folder, local), met: HashSet.add(met, settings) })
-                    }),
-                  { concurrency: 1 }
-                ),
-                together
-              )
+            onSome: (addresses) => ofAddresses({ addresses, settings, met })
           })
         )
 
@@ -347,7 +414,9 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
         Effect.orElseSucceed(() => false)
       )
     )
-    if (O.isSome(repository)) return yield* ofPlace({ at: repository.value, met })
+    const learnt = A.findFirst([folder, `${folder}.git`], (one) => MutableHashMap.has(known, one))
+    const source = O.firstSomeOf([repository, learnt])
+    if (O.isSome(source)) return yield* ofPlace({ at: source.value, met })
     const { places } = yield* leadsOf(folder)
     const owners = A.dedupe(A.filterMap(places, Filter.fromPredicateOption(listedOwner)))
     return { owners, unread: isShared(folder) || A.isReadonlyArrayNonEmpty(owners) ? [] : [folder] }
@@ -390,6 +459,29 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
     return O.getOrElse(kept, () => repository)
   })
 
+  /** The addresses of the remotes a repository has now, and the repository that keeps its settings. Both are kept. */
+  const lookAt = Effect.fnUntraced(function* (repository: Repository): Effect.fn.Return<
+    {
+      readonly keeper: Effect.Success<ReturnType<typeof keeperOf>>
+      readonly holder: Repository
+      readonly told: O.Option<ReadonlyArray<string>>
+    },
+    never,
+    ChildProcessSpawner.ChildProcessSpawner
+  > {
+    const keeper = yield* keeperOf(repository)
+    const holder = yield* holderOf({ repository, keeper })
+    const told = yield* Cache.get(remotes, holder.settings)
+    yield* keep(
+      LearntFolder.make({
+        folder: repository.folder,
+        remotes: told.pipe(O.toArray, A.flatten),
+        keptBy: O.map(keeper, ({ at }) => at)
+      })
+    )
+    return { keeper, holder, told }
+  })
+
   /** Whose a repository is: by its remotes, by the one that keeps its settings, and a client's by the ones around it. */
   const ofRepository = Effect.fnUntraced(function* ({
     met,
@@ -397,22 +489,56 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
   }: Repository & Pick<Asked, "met">): Effect.fn.Return<FolderOwners, never, ChildProcessSpawner.ChildProcessSpawner> {
     if (HashSet.has(met, repository.settings)) return nobody
     const further = HashSet.add(met, repository.settings)
-    const keeper = yield* keeperOf(repository)
-    const holder = yield* holderOf({ repository, keeper })
+    const before = remotesLearnt(repository.folder)
+    const { keeper, holder, told } = yield* lookAt(repository)
     const own = yield* byRemotes({ ...holder, met })
+    const isNow = (address: string): boolean => O.exists(told, A.contains(address))
+    const earlier = yield* ofAddresses({
+      addresses: A.filter(before, (address) => !isNow(address)),
+      settings: repository.settings,
+      met
+    })
     const kept = yield* O.match(keeper, {
       onNone: () => Effect.succeed(nobody),
       onSome: ({ at }) => ofPlace({ at, met: further })
     })
     const outer = path.dirname(repository.folder)
-    const { owners, unread } = outer === repository.folder ? nobody : yield* ownersAt({ at: outer, met: further })
-    return together([own, kept, { owners: A.filter(owners, Owner.guards.Client), unread }])
+    const around = outer === repository.folder ? nobody : yield* ownersAt({ at: outer, met: further })
+    return together([own, kept, clientsOnly(earlier), clientsOnly(around)])
+  })
+
+  /** Whose a repository was that is gone: by all its remotes, by the one that kept its settings, and by those around. */
+  const ofGone = Effect.fnUntraced(function* ({
+    folder,
+    met
+  }: Pick<Repository, "folder"> & Pick<Asked, "met">): Effect.fn.Return<
+    FolderOwners,
+    never,
+    ChildProcessSpawner.ChildProcessSpawner
+  > {
+    const settings = path.join(folder, ".git")
+    const learnt = MutableHashMap.get(known, folder)
+    if (HashSet.has(met, settings) || O.isNone(learnt)) return nobody
+    const further = HashSet.add(met, settings)
+    const own = yield* ofAddresses({ addresses: learnt.value.remotes, settings, met })
+    const kept = yield* O.match(learnt.value.keptBy, {
+      onNone: () => Effect.succeed(nobody),
+      onSome: (at) => ofPlace({ at, met: further })
+    })
+    const around = yield* ownersAt({ at: path.dirname(folder), met: further })
+    return together([own, kept, clientsOnly(around)])
   })
 
   /** Whose each repository is that a path stands in. Many paths stand in one. */
   const repositories = yield* Cache.make({
     capacity: Number.POSITIVE_INFINITY,
     lookup: ({ folder, settings }: Repository) => ofRepository({ folder, settings, met: HashSet.empty() })
+  })
+
+  /** Whose each repository was that a path stood in and that is gone. */
+  const goneOnes = yield* Cache.make({
+    capacity: Number.POSITIVE_INFINITY,
+    lookup: (folder: string) => ofGone({ folder, met: HashSet.empty() })
   })
 
   /** Whose a path is as it is written, without following its links. */
@@ -423,17 +549,28 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
     /** Whether the listed folder is the repository's own or one inside it. */
     const isWithin = (repository: string): boolean =>
       O.exists(listed, ({ sign }) => Str.split(path.sep)(sign).length >= Str.split(path.sep)(repository).length)
-    return Effect.flatMap(around(at), ({ repository, unread }) =>
-      O.match(repository, {
-        onNone: () => Effect.succeed({ owners, unread }),
-        onSome: (one) =>
-          isWithin(one.folder)
-            ? Effect.succeed({ owners, unread: [] })
-            : Effect.map(HashSet.isEmpty(met) ? Cache.get(repositories, one) : ofRepository({ ...one, met }), (found) =>
-                together([{ owners, unread }, found])
-              )
-      })
-    )
+    const isFirst = HashSet.isEmpty(met)
+    return Effect.flatMap(around(at), ({ repository, unread }) => {
+      const beside = ({ folder, found }: { readonly folder: string; readonly found: Found }): Found =>
+        isWithin(folder)
+          ? Effect.succeed({ owners, unread: [] })
+          : Effect.map(found, (one) => together([{ owners, unread }, one]))
+      return pipe(
+        goneAround({ at, standing: repository }),
+        O.map(({ folder }) =>
+          beside({ folder, found: isFirst ? Cache.get(goneOnes, folder) : ofGone({ folder, met }) })
+        ),
+        O.orElse(() =>
+          O.map(repository, (one) =>
+            beside({
+              folder: one.folder,
+              found: isFirst ? Cache.get(repositories, one) : ofRepository({ ...one, met })
+            })
+          )
+        ),
+        O.getOrElse(() => Effect.succeed({ owners, unread }))
+      )
+    })
   }
 
   /** Whose a path is, as it is written and where its links lead. */
@@ -447,5 +584,53 @@ export const makeFolderOwners = Effect.fn("makeFolderOwners")(function* (input: 
           )
         )
 
-  return (at) => ofPlace({ at, met: HashSet.empty() })
+  /** The addresses of the remotes that a path's repository has, a linked worktree's from the one that keeps it. */
+  const remotesOf: FolderReader["remotesOf"] = Effect.fnUntraced(function* (at): Effect.fn.Return<
+    ReadonlyArray<string>,
+    never,
+    ChildProcessSpawner.ChildProcessSpawner
+  > {
+    if (!path.isAbsolute(at)) return []
+    const { real } = yield* leadsOf(at)
+    const { repository } = yield* around(real)
+    const gone = goneAround({ at: real, standing: repository })
+    if (O.isSome(gone)) return gone.value.remotes
+    if (O.isNone(repository)) return []
+    yield* lookAt(repository.value)
+    // What git told now stands first, and what earlier runs saw follows, so a repository keeps its name.
+    return remotesLearnt(repository.value.folder)
+  })
+
+  /** Where a path stood that is gone. One that cannot be looked at is not known to be gone. */
+  const isStanding = (at: string): Effect.Effect<boolean> => fs.exists(at).pipe(Effect.orElseSucceed(() => true))
+  const everything = Effect.sync(() =>
+    pipe(
+      A.fromIterable(known),
+      A.map(([, one]) => one)
+    )
+  )
+  const nearestStanding = (at: string): Effect.Effect<string> => {
+    const parent = path.dirname(at)
+    return parent === at
+      ? Effect.succeed(at)
+      : Effect.flatMap(isStanding(parent), (isThere) => (isThere ? Effect.succeed(parent) : nearestStanding(parent)))
+  }
+  /** Whether a path is gone and neither a repository nor an earlier run says anything of it. */
+  const goneOf = Effect.fnUntraced(function* (at: string): Effect.fn.Return<O.Option<GoneFolder>> {
+    const { places, real } = yield* leadsOf(at)
+    if (A.some(places, (one) => isShared(one) || O.isSome(learntAround(one)))) return O.none()
+    const repositoriesAround = yield* Effect.forEach(places, around, { concurrency: 1 })
+    if (A.some(repositoriesAround, ({ repository }) => O.isSome(repository))) return O.none()
+    if (yield* isStanding(real)) return O.none()
+    const standing = yield* nearestStanding(real)
+    return O.some({ around: standing, isFolderGone: standing !== path.dirname(real) })
+  })
+  const ownersOf: FolderReader["ownersOf"] = (at) =>
+    Effect.flatMap(ofPlace({ at, met: HashSet.empty() }), ({ owners, unread }) =>
+      path.isAbsolute(at) && A.isReadonlyArrayEmpty(owners) && A.isReadonlyArrayEmpty(unread)
+        ? Effect.map(goneOf(at), (gone) => ({ owners, unread, gone }))
+        : Effect.succeed({ owners, unread, gone: O.none() })
+    )
+
+  return { ownersOf, remotesOf, learnt: everything }
 })

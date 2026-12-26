@@ -444,25 +444,29 @@ export class SignLine extends S.Opaque<SignLine, { readonly brand: unique symbol
       onOneLine
     )
     return Str.isNonEmpty(words)
-      ? O.some({ words, at: SignLine.writtenAt(self), isInT3: SignLine.isInT3(self) })
+      ? O.some(Opening.make({ words, at: SignLine.writtenAt(self), isInT3: SignLine.isInT3(self) }))
       : O.none()
   }
 
   /** The beginning of a transcript, where this line is one: the harness's summary, or a message that opens a thread. */
   static readonly beginning = (self: SignLine): O.Option<Beginning> =>
     SignLine.isCompaction(self)
-      ? O.some({
-          at: SignLine.writtenAt(self),
-          isLaterHalf: true,
-          compaction: SignLine.compaction(self),
-          opening: O.none()
-        })
-      : O.map(SignLine.opens(self), (opening) => ({
-          at: opening.at,
-          isLaterHalf: false,
-          compaction: O.none(),
-          opening: O.some(opening)
-        }))
+      ? O.some(
+          Beginning.make({
+            at: SignLine.writtenAt(self),
+            isLaterHalf: true,
+            compaction: SignLine.compaction(self),
+            opening: O.none()
+          })
+        )
+      : O.map(SignLine.opens(self), (opening) =>
+          Beginning.make({
+            at: opening.at,
+            isLaterHalf: false,
+            compaction: O.none(),
+            opening: O.some(opening)
+          })
+        )
 }
 
 export declare namespace SignLine {
@@ -509,30 +513,83 @@ export interface Wording {
   readonly isReply: boolean
 }
 
+const writtenAt = S.OptionFromNullOr(S.DateTimeUtcFromString)
+
 /**
  * The first words said in a session, on one line, with when, and whether T3 Code ran it or may have
  *
+ * @see {@link Opening.Encoded} for fields such as `words` and `at`
  * @category models
  */
-export interface Opening {
-  readonly words: string
-  readonly at: O.Option<DateTime.Utc>
-  readonly isInT3: boolean
+export class Opening extends S.Opaque<Opening, { readonly brand: unique symbol }>()(
+  S.Struct({
+    words: S.String.pipe(S.annotateKey({ description: "The words, on one line" })),
+    at: writtenAt.pipe(S.annotateKey({ description: "When they were written, or null where the line does not say" })),
+    isInT3: S.Boolean.pipe(S.annotateKey({ description: "Whether T3 Code ran the session or may have" }))
+  }).pipe(
+    $I.annotate("Opening", {
+      description: "The first words said in a session, on one line, with when, and whether T3 Code ran it or may have"
+    })
+  )
+) {}
+
+export declare namespace Opening {
+  /**
+   * The first words of a session, with the time as text.
+   *
+   * @see {@link Opening} for the schema that checks fields such as `words` and `at`
+   * @category models
+   */
+  export interface Encoded {
+    readonly words: string
+    readonly at: string | null
+    readonly isInT3: boolean
+  }
 }
 
 /**
  * How a session's own transcript begins
  *
  * @see {@link SignLine.beginning} for the line it is read from
+ * @see {@link Beginning.Encoded} for fields such as `at` and `opening`
  * @category models
  */
-export interface Beginning {
-  /** When its first message was written, or the summary that a later half begins with. */
-  readonly at: O.Option<DateTime.Utc>
-  /** Whether the harness's summary stands before any message, so that what came before is in another file. */
-  readonly isLaterHalf: boolean
-  /** The mark of the compaction it begins at. */
-  readonly compaction: O.Option<string>
-  /** Nothing for a later half. The first message in one stands in the middle of its thread. */
-  readonly opening: O.Option<Opening>
+export class Beginning extends S.Opaque<Beginning, { readonly brand: unique symbol }>()(
+  S.Struct({
+    at: writtenAt.pipe(
+      S.annotateKey({
+        description: "When its first message was written, or the summary that a later half begins with"
+      })
+    ),
+    isLaterHalf: S.Boolean.pipe(
+      S.annotateKey({
+        description: "Whether the harness's summary stands before any message, so what came before is in another file"
+      })
+    ),
+    compaction: S.String.pipe(
+      S.OptionFromNullOr,
+      S.annotateKey({ description: "The mark of the compaction it begins at" })
+    ),
+    opening: Opening.pipe(
+      S.OptionFromNullOr,
+      S.annotateKey({
+        description: "Its first message, or null for a later half, where the first stands in the middle of its thread"
+      })
+    )
+  }).pipe($I.annotate("Beginning", { description: "How a session's own transcript begins" }))
+) {}
+
+export declare namespace Beginning {
+  /**
+   * How a transcript begins, with the time as text and an {@link Opening.Encoded}.
+   *
+   * @see {@link Beginning} for the schema that checks fields such as `at` and `opening`
+   * @category models
+   */
+  export interface Encoded {
+    readonly at: string | null
+    readonly isLaterHalf: boolean
+    readonly compaction: string | null
+    readonly opening: Opening.Encoded | null
+  }
 }

@@ -33,18 +33,28 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import { OwnerList } from "@beep/agent-record-model/Owner"
 import { Doubt, OwnerSigns } from "@beep/agent-record-model/Placement"
+import { FileType } from "@beep/schema/FileType"
 
 import type { ViewStopped } from "./AgentRecordTool.errors.ts"
-import { readPieces } from "./CaptureFile.task.ts"
+import { readEnd, readPieces } from "./CaptureFile.task.ts"
 import type { Beginning } from "./ClaudeLine.schema.ts"
+import type { Looked } from "./FileReadings.schema.ts"
+import { FileRead } from "./FileReadings.schema.ts"
+import type { FileReadings } from "./FileReadings.task.ts"
+import { readAnew } from "./FileReadings.task.ts"
 import { makeFolderOwners, withRealFolders } from "./FolderOwners.task.ts"
+import type { LearntSession } from "./Learnt.schema.ts"
+import { Learnt, LearntFile } from "./Learnt.schema.ts"
+import type { SessionNow } from "./LearntSessions.rules.ts"
+import type { Recalled } from "./LearntSessions.rules.ts"
+import { learntNow, matchWith, recallAmong } from "./LearntSessions.rules.ts"
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import { namesPrivateModel } from "./PrivateModels.rules.ts"
-import type { Looked } from "./PrivateModels.task.ts"
 import { lookAt, nextModelIsPrivate } from "./PrivateModels.task.ts"
-import type { StarterCounts } from "./ThreadLinks.rules.ts"
+import type { StarterCounts, WordsMatch } from "./ThreadLinks.rules.ts"
 import { linkThreads } from "./ThreadLinks.rules.ts"
-import { Shown, beginningOf, makeShownIn, signsOf } from "./ThreadSigns.rules.ts"
+import type { PathOwners } from "./ThreadSigns.rules.ts"
+import { Shown, beginningOf, isPlaceGone, makeShownIn, serverSigns, signsOf } from "./ThreadSigns.rules.ts"
 import { ThreadPart } from "./Threads.rules.ts"
 
 /**
@@ -52,6 +62,8 @@ import { ThreadPart } from "./Threads.rules.ts"
  * sub-agent's beside its parent's, as `agent-<id>.jsonl`, and only its lines name the parent.
  */
 interface SessionFile {
+  /** The folder of projects that it was found under. */
+  readonly projects: string
   readonly file: string
   readonly session: string
   readonly isMain: boolean
@@ -63,27 +75,19 @@ interface SessionFile {
   readonly copyOf: string
 }
 
-/** What the reading of a file gave. Only a session's own transcript has a beginning that counts. */
-interface FileRead {
-  readonly shown: Shown
-  readonly beginning: O.Option<Beginning>
-  /** Whether a line names a private model. Then nothing else that the file holds is looked into. */
-  readonly isPrivate: boolean
-}
-
 /** What a file shows that is not looked into. */
-const unseen: FileRead = { shown: Shown.sum([]), beginning: O.none(), isPrivate: false }
+const unseen = FileRead.make({ shown: Shown.sum([]), beginning: O.none(), isPrivate: false })
 
 /** What a file shows that names no model yet: whose words it holds, and where they go on. */
-const linksAlone = ({ holds, hidesSource, goesOnIn, marks }: Looked): FileRead => ({
-  ...unseen,
-  shown: Struct.assign(unseen.shown, {
-    doubts: hidesSource ? [Doubt.Enum.HalfMissing] : [],
-    sameThreadAs: holds,
-    goesOnIn,
-    compactions: marks
+const linksAlone = ({ holds, hidesSource, goesOnIn, marks }: Looked): FileRead =>
+  Struct.assign(unseen, {
+    shown: Struct.assign(unseen.shown, {
+      doubts: hidesSource ? [Doubt.Enum.HalfMissing] : [],
+      sameThreadAs: holds,
+      goesOnIn,
+      compactions: marks
+    })
   })
-})
 
 /** What a file showed, or the doubt alone where it could not be read. */
 const shownOf = ({ got }: { readonly got: O.Option<{ readonly shown: Shown }> }): Shown =>
@@ -93,9 +97,118 @@ const shownOf = ({ got }: { readonly got: O.Option<{ readonly shown: Shown }> })
 const sizeOf = ({ info }: { readonly info: O.Option<FileSystem.File.Info> }): ByteSize.ByteSize =>
   O.match(info, { onNone: () => ByteSize.zero, onSome: ({ size }) => size })
 
+/** The file as the machine described it before it was read, or nothing where it did not. */
+const fileSeen = ({
+  projects,
+  file,
+  info,
+  end = O.none()
+}: Pick<SessionFile, "projects" | "file"> & {
+  readonly info: O.Option<FileSystem.File.Info>
+  readonly end?: O.Option<Uint8Array>
+}): O.Option<FileSeen> =>
+  O.map(info, ({ size, mtime }) => ({
+    ...R.getSomes({ end }),
+    projects,
+    file,
+    size: Number(ByteSize.toBigInt(size)),
+    changedAt: O.match(mtime, { onNone: () => 0, onSome: (at) => at.getTime() })
+  }))
+
+/** A transcript before it is read: how the machine describes it, and how it ends. */
+const beforeReading = Effect.fn("ClaudeThreads.beforeReading")(function* (
+  file: string
+): Effect.fn.Return<
+  { readonly info: O.Option<FileSystem.File.Info>; readonly end: O.Option<Uint8Array> },
+  never,
+  FileSystem.FileSystem
+> {
+  const fs = yield* FileSystem.FileSystem
+  const info = yield* fs.stat(file).pipe(Effect.option)
+  const end = yield* info.pipe(
+    O.map(({ size }) => readEnd({ file, size: Number(ByteSize.toBigInt(size)) })),
+    Effect.transposeOption,
+    Effect.option
+  )
+  return { info, end: end.pipe(O.flatten, O.flatten) }
+})
+
+/** A file of a session that is no transcript, as it was before any was read. */
+interface BesideFile {
+  readonly session: string
+  /** The project folder's name, which is the same in every place that holds a copy. */
+  readonly project: string
+  /** Nothing where the machine did not describe it. */
+  readonly seen: O.Option<FileSeen>
+}
+
+/** The folder that a session's own transcripts begin in, then all the others by how many lines ran there. */
+const foldersInOrder = (ran: { readonly began: Shown["ran"]; readonly all: Shown["ran"] }): ReadonlyArray<string> =>
+  A.dedupe(
+    A.map(
+      [...A.take(ran.began, 1), ...A.sortWith(ran.all, ({ lines }) => lines, Order.flip(Num.Order))],
+      ({ folder }) => folder
+    )
+  )
+
+/** The files of a session that stand in the folder with its name. */
+const childrenAmong = <File extends SessionFile>(files: ReadonlyArray<File>): ReadonlyArray<File> =>
+  A.filter(files, ({ isMain, isLoneChild }) => !isMain && !isLoneChild)
+
+/** The name of the project folder that a file stands in. */
+const projectOf = ({ projects, file }: Pick<SessionFile, "projects" | "file">): string =>
+  Str.replace(/\/.*$/, "")(Str.slice(projects.length + 1)(file))
+
+/**
+ * Whether a session has files in a project folder where its own transcript does not stand. Another session's could have
+ * stood there, so nobody knows whose they are. Which place holds the transcript makes no difference, since one was
+ * copied from another.
+ */
+const isApart = (at: {
+  readonly mains: ReadonlyArray<SessionFile>
+  readonly projects: ReadonlyArray<string>
+}): boolean => {
+  const own = HashSet.fromIterable(A.map(at.mains, projectOf))
+  return A.isReadonlyArrayNonEmpty(at.mains) && A.some(at.projects, (project) => !HashSet.has(own, project))
+}
+
 /** The files of a session by what they are copies of. */
 const byCopy = <File extends SessionFile>(files: ReadonlyArray<File>): ReadonlyArray<A.NonEmptyReadonlyArray<File>> =>
   R.values(A.groupBy(files, ({ copyOf }) => copyOf))
+
+/** A session by its transcripts, each once, with the size of its largest copy. */
+const sessionNow = ({
+  session,
+  own
+}: {
+  readonly session: string
+  readonly own: ReadonlyArray<SessionFile & Parameters<typeof sizeOf>[0] & { readonly got: O.Option<FileRead> }>
+}): SessionNow => ({
+  session,
+  files: A.map(byCopy(own), (copies) =>
+    LearntFile.make({
+      name: copies[0].copyOf,
+      size: Number(ByteSize.toBigInt(A.max(A.map(copies, sizeOf), ByteSize.Order)))
+    })
+  ),
+  isRead: A.every(own, ({ got }) => O.isSome(got))
+})
+
+/** What is said of a path that nobody asked about. */
+const unasked: PathOwners = { owners: [], unread: [], gone: O.none() }
+
+/** The folders among those looked up that are gone, as one session used them. */
+const usesOfGone = ({
+  found,
+  ...use
+}: Pick<GoneUse, "session" | "isRun"> & { readonly found: ReadonlyArray<PathOwners> }): ReadonlyArray<GoneUse> =>
+  A.map(
+    A.filterMap(
+      found,
+      Filter.fromPredicateOption(({ gone }) => gone)
+    ),
+    ({ around }) => ({ ...use, around })
+  )
 
 /** A session that holds the mark of a compaction, and whether it holds what was said before it too. */
 interface Holder {
@@ -236,12 +349,13 @@ const withoutSource = (input: {
 const leftOutAmong = Effect.fn("ClaudeThreads.leftOutAmong")(function* (input: {
   readonly files: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>
   readonly models: PrivateModelList
+  readonly readings: FileReadings
 }): Effect.fn.Return<
   { readonly withheld: HashSet.HashSet<string>; readonly sourceGone: HashSet.HashSet<string> },
   never,
   FileSystem.FileSystem
 > {
-  const { files, models } = input
+  const { files, models, readings } = input
   const isPrivate = ({ got }: { readonly got: O.Option<FileRead> }) => O.exists(got, (read) => read.isPrivate)
   const [open, own] = A.partition(files, (one) => (isPrivate(one) ? Result.fail(one) : Result.succeed(one)))
   const begun = A.filterMap(
@@ -251,7 +365,8 @@ const leftOutAmong = Effect.fn("ClaudeThreads.leftOutAmong")(function* (input: {
   const told = yield* Effect.forEach(
     A.filter(own, ({ isMain }) => isMain),
     // One that can no longer be read is private all the same, and only what follows from it is not known.
-    ({ file, session }) => lookAt({ file, from: 0, session, models }).pipe(Effect.option),
+    ({ file, session }) =>
+      readings.looked({ file, read: lookAt({ file, from: 0, session, models }) }).pipe(Effect.option),
     { concurrency: 1 }
   ).pipe(Effect.map(A.getSomes))
   const privateMarks = HashSet.fromIterable(A.flatMap(told, ({ marks }) => marks))
@@ -355,6 +470,21 @@ const silentAmong = (
 const isLeftToChildren = (own: ReadonlyArray<SessionFile & { readonly got: O.Option<FileRead> }>): boolean =>
   A.some(own, ({ isMain }) => !isMain) && !A.some(own, (one) => one.isMain && canBegin(one))
 
+/** Whether something came before a session, by its files or, now that one of them is gone, by an earlier run. */
+const isSourceKnown = (input: {
+  readonly sources: ReadonlyArray<string>
+  readonly hasFirstHalf: boolean
+  readonly isHalf: boolean
+  readonly recalled: Recalled
+}): boolean =>
+  A.isReadonlyArrayNonEmpty(input.sources) ||
+  input.hasFirstHalf ||
+  ((input.isHalf || !input.recalled.isWhole) && A.isReadonlyArrayNonEmpty(input.recalled.sameThreadAs))
+
+/** Whether nothing was missing before a session when it was learnt. A half missing now means a file went since. */
+const wasWhole = ({ learnt }: Recalled): boolean =>
+  O.exists(learnt, ({ shown }) => !A.contains(shown.doubts, Doubt.Enum.HalfMissing))
+
 /** A session's name as Claude Code gives it. */
 const sessionName = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.jsonl$/
 
@@ -377,11 +507,22 @@ const isMisplaced = (parts: ReadonlyArray<string>): boolean => {
 interface Listing {
   readonly folder: string
   readonly listed: Result.Result<ReadonlyArray<SessionFile>, string>
+  /** The other files of its sessions. */
+  readonly beside: ReadonlyArray<BesideFile>
 }
+
+const unlisted = (at: { readonly folder: string; readonly why: string }): Listing => ({
+  folder: at.folder,
+  listed: Result.fail(at.why),
+  beside: []
+})
 
 /**
  * The transcripts under a folder of projects: `<project>/<session>.jsonl` and all under `<project>/<session>/`. A link
  * in it that leads nowhere is one more folder that was not read, because listing the others says nothing about it.
+ *
+ * The other files under `<project>/<session>/` are described here too, before anything is read. One that is written
+ * later stands beside words that nobody judged.
  */
 const transcriptsIn = Effect.fn("ClaudeThreads.transcriptsIn")(function* (
   projects: string
@@ -395,6 +536,7 @@ const transcriptsIn = Effect.fn("ClaudeThreads.transcriptsIn")(function* (
       const isLoneChild = A.isReadonlyArrayEmpty(inner) && Str.startsWith("agent-")(first)
       const isMain = A.isReadonlyArrayEmpty(inner) && !isLoneChild
       return {
+        projects,
         file: path.join(projects, entry),
         session: Str.replace(/\.jsonl$/, "")(first),
         isMain,
@@ -405,18 +547,29 @@ const transcriptsIn = Effect.fn("ClaudeThreads.transcriptsIn")(function* (
   }
 
   const entries = yield* fs.readDirectory(projects, { recursive: true }).pipe(Effect.option)
-  if (O.isNone(entries)) return [{ folder: projects, listed: Result.fail("it could not be listed") }]
+  if (O.isNone(entries)) return [unlisted({ folder: projects, why: "it could not be listed" })]
   const transcripts = A.filter(entries.value, Str.endsWith(".jsonl"))
   if (A.some(transcripts, (entry) => isMisplaced(partsOf(entry))))
     return [
-      {
-        folder: projects,
-        listed: Result.fail("it is not the folder right around the projects' own, so name that one")
-      }
+      unlisted({ folder: projects, why: "it is not the folder right around the projects' own, so name that one" })
     ]
+  const others = A.filter(entries.value, (entry) => !Str.endsWith(".jsonl")(entry))
+  const described = yield* Effect.forEach(
+    A.filter(others, (entry) => partsOf(entry).length > 2),
+    (entry) =>
+      Effect.map(fs.stat(path.join(projects, entry)).pipe(Effect.option), (info) => {
+        const [project, session = ""] = partsOf(entry)
+        const isFolder = O.exists(info, ({ type }) => !FileType.is.File(type))
+        return {
+          isFolder,
+          one: { session, project, seen: fileSeen({ projects, file: path.join(projects, entry), info }) }
+        }
+      }),
+    { concurrency: 16 }
+  )
   const gone = yield* Effect.filter(
     // A project's folder, a session's and those right in one.
-    A.filter(entries.value, (entry) => !Str.endsWith(".jsonl")(entry) && partsOf(entry).length <= 3),
+    A.filter(others, (entry) => partsOf(entry).length <= 3),
     (entry) =>
       fs.exists(path.join(projects, entry)).pipe(
         Effect.map((isThere) => !isThere),
@@ -425,11 +578,15 @@ const transcriptsIn = Effect.fn("ClaudeThreads.transcriptsIn")(function* (
     { concurrency: 16 }
   )
   return [
-    { folder: projects, listed: Result.succeed(A.filterMap(transcripts, Filter.fromPredicateOption(sessionFileOf))) },
-    ...A.map(gone, (entry): Listing => ({
-      folder: path.join(projects, entry),
-      listed: Result.fail("it leads nowhere")
-    }))
+    {
+      folder: projects,
+      listed: Result.succeed(A.filterMap(transcripts, Filter.fromPredicateOption(sessionFileOf))),
+      beside: A.map(
+        A.filter(described, ({ isFolder }) => !isFolder),
+        ({ one }) => one
+      )
+    },
+    ...A.map(gone, (entry) => unlisted({ folder: path.join(projects, entry), why: "it leads nowhere" }))
   ]
 })
 
@@ -444,18 +601,56 @@ export interface PlaceRead {
 }
 
 /**
+ * A file of a session as it was before any of the session was read
+ *
+ * @category models
+ */
+export interface FileSeen {
+  /** The folder of projects that it was found under. */
+  readonly projects: string
+  readonly file: string
+  readonly size: number
+  /** When it last changed, in milliseconds. */
+  readonly changedAt: number
+  /** The end of a transcript, which stays where it is as long as the transcript is only added to. */
+  readonly end?: Uint8Array
+}
+
+/**
+ * Where a session stands on this machine and which folders it ran in
+ *
+ * @category models
+ */
+export interface SessionSeen {
+  readonly session: string
+  /** Its transcripts that were read, and the other files that stood beside them before that. */
+  readonly files: ReadonlyArray<FileSeen>
+  /** Whether the machine did not describe one of its files, so that it cannot be told what changed since. */
+  readonly isPartUnlisted: boolean
+  /** The folder it began in, then the others by how many lines ran there, each with the remotes of its repository. */
+  readonly ran: ReadonlyArray<{ readonly folder: string; readonly remotes: ReadonlyArray<string> }>
+}
+
+/**
  * The sessions of Claude Code as parts of threads, and how much of them could not be read
  *
  * @category models
  */
 export interface ReadParts {
   readonly parts: ReadonlyArray<ThreadPart>
+  /** What stands on this machine of each part, in the same order. */
+  readonly sessions: ReadonlyArray<SessionSeen>
   readonly places: ReadonlyArray<PlaceRead>
   /** The sessions whose own transcript was read, and not a sub-agent's alone. */
   readonly transcripts: HashSet.HashSet<string>
+  /**
+   * The sessions that go to no store, for one of the three reasons counted below. One whose source is gone is a part all
+   * the same, because what it shows counts for its whole thread.
+   */
+  readonly heldBack: HashSet.HashSet<string>
   /** How many sessions were left out because a private model ran in them. */
   readonly withheld: number
-  /** How many sessions were left out because one whose words they hold has no transcript here. */
+  /** How many sessions are held back because one whose words they hold has no transcript here. */
   readonly sourceGone: number
   /** How many sessions were not looked into because no line of them names a model yet. */
   readonly waiting: number
@@ -464,6 +659,30 @@ export interface ReadParts {
   readonly unreadRepositories: number
   /** What was found of the starters that no line names. */
   readonly starters: StarterCounts
+  /** The sessions that follow a starter by their first message alone. */
+  readonly matches: ReadonlyArray<WordsMatch>
+  /**
+   * The sessions of which nothing stands here any more. They are parts too, by what earlier runs learnt of them, so that
+   * the rest of a thread keeps its owner.
+   */
+  readonly gone: HashSet.HashSet<string>
+  /** The folders that are gone and that nothing is known of, by the session that used one. */
+  readonly goneFolders: ReadonlyArray<GoneUse>
+  /** All that is known now, for the next run. */
+  readonly learnt: Learnt
+}
+
+/**
+ * A folder that is gone and that nothing is known of, as one session used it
+ *
+ * @category models
+ */
+export interface GoneUse {
+  readonly session: string
+  /** The nearest folder that still stands around it. */
+  readonly around: string
+  /** Whether the session ran in it. Otherwise it only opened a file of it. */
+  readonly isRun: boolean
 }
 
 /**
@@ -489,13 +708,16 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   readonly list: OwnerList
   readonly models: PrivateModelList
   readonly home: string
+  /** What earlier runs read. Without it every file is read. */
+  readonly readings?: FileReadings
+  /** What earlier runs learnt of folders and sessions that may be gone. */
+  readonly learnt?: Learnt
 }): Effect.fn.Return<
   ReadParts,
   ViewStopped,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner
 > {
-  const fs = yield* FileSystem.FileSystem
-  const { home, models } = input
+  const { home, models, readings = readAnew, learnt = Learnt.nothing } = input
   const list = yield* withRealFolders(input.list)
   const shownIn = yield* makeShownIn({ list, home })
   const listings = yield* Effect.forEach(input.projects, transcriptsIn, { concurrency: 1 }).pipe(Effect.map(A.flatten))
@@ -515,30 +737,31 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
           if (namesPrivateModel({ lines, models })) {
             // Only its lines say whose a sub-agent's file beside its parent is.
             const { sameThreadAs } = isLoneChild ? shownIn({ lines, isMain }) : unseen.shown
-            return [true, [{ ...unseen, shown: Struct.assign(unseen.shown, { sameThreadAs }), isPrivate: true }]]
+            const shown = Struct.assign(unseen.shown, { sameThreadAs })
+            return [true, [Struct.assign(unseen, { shown, isPrivate: true })]]
           }
           const beginning = isSettled ? O.none<Beginning>() : beginningOf(lines)
           return [
             isSettled || O.isSome(beginning),
-            [{ shown: shownIn({ lines, isMain }), beginning, isPrivate: false }]
+            [FileRead.make({ shown: shownIn({ lines, isMain }), beginning, isPrivate: false })]
           ]
         }
       ),
       Stream.takeUntil(({ isPrivate }) => isPrivate)
     )
     const read = yield* Stream.runCollect(pieces)
-    return {
+    return FileRead.make({
       shown: Shown.sum(A.map(read, ({ shown }) => shown)),
       beginning: A.findFirst(read, ({ beginning }) => beginning),
       isPrivate: A.some(read, ({ isPrivate }) => isPrivate)
-    }
+    })
   })
 
   // Whose the words of a session are is only known once a line names a model. Until then nothing else is looked at.
   const judged = yield* Effect.forEach(
     files,
     (one) =>
-      nextModelIsPrivate({ file: one.file, from: 0, models }).pipe(
+      readings.model({ file: one.file, read: nextModelIsPrivate({ file: one.file, from: 0, models }) }).pipe(
         Effect.option,
         Effect.map((first) => ({ ...one, first }))
       ),
@@ -561,23 +784,20 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     (one) =>
       Effect.all(
         {
-          info: fs.stat(one.file).pipe(Effect.option),
+          before: beforeReading(one.file),
           got: HashSet.has(waiting, one.session)
-            ? lookAt({ file: one.file, from: 0, session: one.session, models }).pipe(
-                Effect.map(linksAlone),
-                Effect.option
-              )
-            : showFile(one).pipe(Effect.option)
+            ? readings
+                .looked({ file: one.file, read: lookAt({ ...one, from: 0, models }) })
+                .pipe(Effect.map(linksAlone), Effect.option)
+            : readings.read({ file: one.file, read: showFile(one) }).pipe(Effect.option)
         },
         { concurrency: 1 }
-      ).pipe(Effect.map(({ info, got }) => ({ ...one, info, got }))),
+      ).pipe(Effect.map(({ before: { info, end }, got }) => ({ ...one, info, end, got }))),
     { concurrency: 1 }
   )
-  const { withheld, sourceGone } = yield* leftOutAmong({ files: looked, models })
-  const leftOut = HashSet.union(withheld, sourceGone)
-  const open = A.filter(looked, ({ session }) => !HashSet.has(leftOut, session))
-  const heldBack = HashSet.union(waiting, sourceGone)
-  const stillWaiting = HashSet.difference(waiting, leftOut)
+  const { withheld, sourceGone } = yield* leftOutAmong({ files: looked, models, readings })
+  const open = A.filter(looked, ({ session }) => !HashSet.has(withheld, session))
+  const stillWaiting = HashSet.difference(waiting, HashSet.union(withheld, sourceGone))
   const read = A.filter(open, ({ session }) => !HashSet.has(waiting, session))
   const holders = holdersOf(read)
   const holding = (mark: string) =>
@@ -587,11 +807,20 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     )
   // A source that names no model yet shows as little as one that holds no message.
   const silent = silentAmong(open)
-  const sessions = A.map(R.toEntries(A.groupBy(read, ({ session }) => session)), ([session, own]) => {
+  const beside = A.groupBy(
+    A.flatMap(listings, (listing) => listing.beside),
+    ({ session }) => session
+  )
+  const grouped = R.toEntries(A.groupBy(read, ({ session }) => session))
+  const recall = recallAmong({
+    learnt: A.filter(learnt.sessions, ({ session }) => !HashSet.has(withheld, session)),
+    now: A.map(grouped, ([session, own]) => sessionNow({ session, own }))
+  })
+  const sessions = A.map(grouped, ([session, own]) => {
     const all = Shown.sum(A.map(own, shownOf))
     const sources = A.filter(all.sameThreadAs, (source) => source !== session)
     // One that waits is no part yet, so what goes on in it is looked for by a later count.
-    const goesOnIn = A.filter(all.goesOnIn, (later) => later !== session && !HashSet.has(heldBack, later))
+    const goesOnIn = A.filter(all.goesOnIn, (later) => later !== session && !HashSet.has(waiting, later))
     // A session can have a transcript in two folders, and one of them may hold what the other leaves out.
     const mains = A.filter(own, ({ isMain }) => isMain)
     const starts = withoutFollowers(mains)
@@ -610,36 +839,56 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       A.every(A.filter(starts, isLaterHalf), (one) =>
         O.exists(compactionOf(one), (mark) => A.some(holding(mark), isFirstHalf))
       )
-    const hasSource = A.isReadonlyArrayNonEmpty(sources) || hasFirstHalf
+    const recalled = recall.of(session)
+    const others = O.getOrElse(R.get(beside, session), () => A.empty<BesideFile>())
     return {
       session,
       own,
+      others,
       mains,
       all,
-      sameThreadAs: A.dedupe([...sources, ...marked, ...goesOnIn]),
-      goesOnIn,
-      hasSource,
+      recalled,
+      belongsWith: A.dedupe([...sources, ...marked, ...recalled.sameThreadAs]),
+      goesOnIn: A.dedupe([...goesOnIn, ...recalled.goesOnIn]),
+      startedBy: A.filter(A.dedupe([...all.startedBy, ...recalled.startedBy]), (starter) => starter !== session),
+      hasSource: isSourceKnown({ sources, hasFirstHalf, isHalf, recalled }),
       beginning: A.head(beginnings),
       isUnordered: areUnordered(beginnings),
+      isApart: isApart({
+        mains,
+        projects: [...A.map(childrenAmong(own), projectOf), ...A.map(others, ({ project }) => project)]
+      }),
       // Where the thread went on says nothing about what came before, and neither does a source that holds nothing.
-      isSourceMissing: needsSource && !hasFirstHalf && A.every(sources, (source) => HashSet.has(silent, source))
+      isSourceMissing:
+        needsSource && !hasFirstHalf && !wasWhole(recalled) && A.every(sources, (source) => HashSet.has(silent, source))
     }
   })
 
-  const ownersOf = yield* makeFolderOwners({ list, home })
+  const folders = yield* makeFolderOwners({ list, home, learnt: learnt.folders })
+  const shownLost = A.map(
+    A.filter(learnt.sessions, ({ session }) => recall.isLost(session)),
+    ({ shown }) => shown
+  )
+  const placesOf = ({ ran, opened, named }: Pick<Shown, "ran" | "opened" | "named">): ReadonlyArray<string> => [
+    ...A.map(ran, ({ folder }) => folder),
+    ...opened,
+    ...named
+  ]
   const asked = yield* Effect.forEach(
-    HashSet.fromIterable(
-      A.flatMap(sessions, ({ all }) => [...A.map(all.ran, ({ folder }) => folder), ...all.opened, ...all.named])
-    ),
-    (at) => Effect.map(ownersOf(at), (found) => [at, found] as const),
+    HashSet.fromIterable([...A.flatMap(sessions, ({ all }) => placesOf(all)), ...A.flatMap(shownLost, placesOf)]),
+    (at) => Effect.map(folders.ownersOf(at), (found) => [at, found] as const),
     { concurrency: 16 }
   )
   const found = HashMap.fromIterable(asked)
-  const signs = signsOf((at) => HashMap.get(found, at).pipe(O.getOrElse(() => ({ owners: [], unread: [] }))))
+  const look = (at: string): PathOwners => HashMap.get(found, at).pipe(O.getOrElse(() => unasked))
+  const signs = signsOf(look)
+  const signsOfServers = serverSigns(list)
+  const signsLearnt = ({ shown }: LearntSession): OwnerSigns =>
+    OwnerSigns.sum([signs(shown), OwnerSigns.make(signsOfServers(shown.servers))])
   /**
    * A session's own transcripts can hold the same lines, so they count as copies do. Its children's are added, each once.
    */
-  const signsOfSession = ({ own, mains, isSourceMissing, isUnordered }: (typeof sessions)[number]) =>
+  const signsToday = ({ own, mains, isSourceMissing, isApart, isUnordered }: (typeof sessions)[number]) =>
     OwnerSigns.sum([
       ...A.match(mains, {
         onEmpty: () => [],
@@ -648,51 +897,143 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       ...A.map(byCopy(A.filter(own, ({ isMain }) => !isMain)), (copies) =>
         OwnerSigns.ofThread(A.map(copies, (one) => signs(shownOf(one))))
       ),
-      ...(isSourceMissing ? [OwnerSigns.make({ doubts: [Doubt.Enum.HalfMissing] })] : []),
+      ...(isSourceMissing || isApart ? [OwnerSigns.make({ doubts: [Doubt.Enum.HalfMissing] })] : []),
       ...(isUnordered ? [OwnerSigns.make({ doubts: [Doubt.Enum.StarterUnknown] })] : []),
       ...(isPlaceUnread ? [OwnerSigns.make({ doubts: [Doubt.Enum.PartUnread] })] : [])
     ])
 
-  const goneOnIn = HashSet.fromIterable(A.flatMap(sessions, ({ goesOnIn }) => goesOnIn))
-  const { parts, starters } = linkThreads(
-    A.map(sessions, (one) => {
-      const { session, own, beginning, all, sameThreadAs, hasSource } = one
-      const infos = A.filterMap(
-        own,
-        Filter.fromPredicateOption(({ info }) => info)
-      )
-      const changes = A.filterMap(
-        infos,
-        Filter.fromPredicateOption(({ mtime }) => O.flatMap(mtime, DateTime.make))
-      )
-      const part = ThreadPart.make({
-        session,
-        sameThreadAs,
-        startedBy: A.filter(all.startedBy, (starter) => starter !== session),
-        signs: signsOfSession(one),
-        // An older copy is shorter, so the longest is the file.
-        size: A.reduce(
-          A.map(byCopy(own), (copies) => A.max(A.map(copies, sizeOf), ByteSize.Order)),
-          ByteSize.zero,
-          ByteSize.sum
-        ),
-        changedAt: A.match(changes, {
-          onEmpty: () => DateTime.makeUnsafe(0),
-          onNonEmpty: A.max(DateTime.Order)
-        }).pipe(DateTime.toUtc)
+  /** Where a file was lost, what it showed counts beside what is left. Both can hold the same lines. */
+  const signsOfSession = (one: (typeof sessions)[number]): OwnerSigns =>
+    one.recalled.learnt.pipe(
+      O.filter(() => !one.recalled.isWhole),
+      O.match({
+        onNone: () => signsToday(one),
+        onSome: (before) => OwnerSigns.ofThread([signsToday(one), signsLearnt(before)])
       })
-      return {
-        part,
-        opening: O.flatMap(beginning, ({ opening }) => opening),
-        told: all.told,
-        hasSource: hasSource || HashSet.has(goneOnIn, session)
-      }
+    )
+
+  const goneOnIn = HashSet.fromIterable([
+    ...A.flatMap(sessions, ({ goesOnIn }) => goesOnIn),
+    ...A.flatMap(recall.gone, ({ shown }) => shown.goesOnIn)
+  ])
+  const begun = A.map(sessions, (one) => {
+    const { session, own, beginning, all, belongsWith, goesOnIn, startedBy, hasSource } = one
+    const infos = A.filterMap(
+      own,
+      Filter.fromPredicateOption(({ info }) => info)
+    )
+    const changes = A.filterMap(
+      infos,
+      Filter.fromPredicateOption(({ mtime }) => O.flatMap(mtime, DateTime.make))
+    )
+    const part = ThreadPart.make({
+      session,
+      sameThreadAs: A.dedupe([...belongsWith, ...goesOnIn]),
+      startedBy,
+      signs: signsOfSession(one),
+      // An older copy is shorter, so the longest is the file.
+      size: A.reduce(
+        A.map(byCopy(own), (copies) => A.max(A.map(copies, sizeOf), ByteSize.Order)),
+        ByteSize.zero,
+        ByteSize.sum
+      ),
+      changedAt: A.match(changes, {
+        onEmpty: () => DateTime.makeUnsafe(0),
+        onNonEmpty: A.max(DateTime.Order)
+      }).pipe(DateTime.toUtc)
+    })
+    return {
+      part,
+      opening: O.flatMap(beginning, ({ opening }) => opening),
+      told: all.told,
+      hasSource: hasSource || HashSet.has(goneOnIn, session)
+    }
+  })
+  const linked = linkThreads(begun)
+  const matchedToday = HashMap.fromIterable(A.map(linked.matches, (one) => [one.session, one] as const))
+  const followed = A.map(sessions, ({ session, recalled }) =>
+    matchWith({
+      session,
+      learnt: O.flatMap(recalled.learnt, ({ matched }) => matched),
+      now: HashMap.get(matchedToday, session),
+      isLost: recall.isLost
+    })
+  )
+  // A starter that is only remembered no longer holds the words, so the part is taken as it was before the search.
+  const parts = A.map(A.zip(A.zip(begun, linked.parts), followed), ([[{ part }, now], follows]) =>
+    follows.pipe(
+      O.filter(({ isRecalled }) => isRecalled),
+      O.match({
+        onNone: () => now,
+        onSome: ({ match }) => ThreadPart.make(Struct.assign(part, { startedBy: [match.starter] }))
+      })
+    )
+  )
+  const partsGone = A.map(recall.gone, (one) =>
+    ThreadPart.make({
+      session: one.session,
+      sameThreadAs: A.dedupe([...one.shown.sameThreadAs, ...one.shown.goesOnIn]),
+      startedBy: A.dedupe([
+        ...one.shown.startedBy,
+        ...one.matched.pipe(
+          O.map(({ starter }) => starter),
+          O.toArray
+        )
+      ]),
+      signs: signsLearnt(one),
+      size: ByteSize.zero,
+      changedAt: DateTime.makeUnsafe(0)
+    })
+  )
+  const learntSessions = A.map(A.zip(A.zip(sessions, parts), followed), ([[one, { signs: placedBy }], follows]) =>
+    learntNow({
+      ...one,
+      now: sessionNow(one),
+      shown: A.map(byCopy(one.own), (copies) => Shown.ofCopies(A.map(copies, shownOf))),
+      signs: placedBy,
+      sameThreadAs: one.belongsWith,
+      match: O.map(follows, ({ match }) => match),
+      look
     })
   )
 
+  const seen = yield* Effect.forEach(
+    sessions,
+    ({ session, own, others, mains, all }) => {
+      const files = [...A.map(own, fileSeen), ...A.map(others, ({ seen: one }) => one)]
+      return Effect.map(
+        Effect.forEach(
+          foldersInOrder({ began: Shown.sum(A.map(mains, shownOf)).ran, all: all.ran }),
+          (folder) => Effect.map(folders.remotesOf(folder), (remotes) => ({ folder, remotes })),
+          { concurrency: 1 }
+        ),
+        (ran): SessionSeen => ({ session, files: A.getSomes(files), isPartUnlisted: A.some(files, O.isNone), ran })
+      )
+    },
+    { concurrency: 16 }
+  )
+
   return {
-    parts,
-    starters,
+    parts: [...parts, ...partsGone],
+    sessions: seen,
+    starters: linked.starters,
+    matches: [
+      ...A.map(A.getSomes(followed), ({ match }) => match),
+      ...A.getSomes(
+        A.map(recall.gone, ({ session, matched }) =>
+          O.map(matched, ({ starter, others }): WordsMatch => ({ session, starter, others }))
+        )
+      )
+    ],
+    gone: HashSet.fromIterable(A.map(recall.gone, ({ session }) => session)),
+    goneFolders: A.flatMap(sessions, ({ session, all }) => [
+      ...usesOfGone({ session, isRun: true, found: A.map(all.ran, ({ folder }) => look(folder)) }),
+      ...usesOfGone({ session, isRun: false, found: A.filter(A.map(all.opened, look), isPlaceGone) })
+    ]),
+    learnt: Learnt.make({
+      folders: yield* folders.learnt,
+      sessions: [...learntSessions, ...recall.gone]
+    }),
     places: A.map(listings, ({ folder, listed }) => ({
       folder,
       sessions: Result.map(listed, (some) => HashSet.size(HashSet.fromIterable(A.map(some, ({ session }) => session))))
@@ -703,6 +1044,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         ({ session }) => session
       )
     ),
+    heldBack: withheld.pipe(HashSet.union(sourceGone), HashSet.union(waiting)),
     withheld: HashSet.size(withheld),
     sourceGone: HashSet.size(sourceGone),
     waiting: HashSet.size(stillWaiting),

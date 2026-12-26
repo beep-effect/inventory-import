@@ -13,6 +13,7 @@ import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -36,7 +37,7 @@ import {
 import type { TransferStopped, ViewStopped } from "@beep/agent-record/AgentRecordTool"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import type { Beginning } from "../src/ClaudeLine.schema.ts"
+import { Beginning, Opening } from "../src/ClaudeLine.schema.ts"
 import { readClaudeParts } from "../src/ClaudeThreads.task.ts"
 import { runOutcomeReader } from "../src/Outcomes.task.ts"
 import type { Shown } from "../src/ThreadSigns.rules.ts"
@@ -411,20 +412,26 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
       const boundary = { type: "system", subtype: "compact_boundary", uuid: "mark-1", timestamp: written }
       const words = typed({ says: "go", timestamp: written })
       const later = yield* linesOf([boundary, words])
-      assertSome(beginningOf(later), {
-        at: O.some(DateTime.makeUnsafe(written)),
-        isLaterHalf: true,
-        compaction: O.some("mark-1"),
-        opening: O.none()
-      })
+      assertSome(
+        beginningOf(later),
+        Beginning.make({
+          at: O.some(DateTime.makeUnsafe(written)),
+          isLaterHalf: true,
+          compaction: O.some("mark-1"),
+          opening: O.none()
+        })
+      )
       const notice = { type: "system", subtype: "informational", timestamp: "2030-01-01T00:00:00.000Z" }
       const first = yield* linesOf([notice, words, boundary])
-      assertSome(beginningOf(first), {
-        at: O.some(DateTime.makeUnsafe(written)),
-        isLaterHalf: false,
-        compaction: O.none(),
-        opening: O.some({ words: "go", at: O.some(DateTime.makeUnsafe(written)), isInT3: false })
-      })
+      assertSome(
+        beginningOf(first),
+        Beginning.make({
+          at: O.some(DateTime.makeUnsafe(written)),
+          isLaterHalf: false,
+          compaction: O.none(),
+          opening: O.some(Opening.make({ words: "go", at: O.some(DateTime.makeUnsafe(written)), isInT3: false }))
+        })
+      )
     })
   )
 
@@ -477,11 +484,11 @@ layer(NodeServices.layer)("what a session shows about its owner", (it) => {
       ])
       assertSome(
         O.flatMap(beginningOf(lines), ({ opening }) => opening),
-        {
+        Opening.make({
           words: "Read the handbook and its index",
           at: O.some(DateTime.makeUnsafe(written)),
           isInT3: true
-        }
+        })
       )
     })
   )
@@ -680,7 +687,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       ])
       deepStrictEqual(A.sort(placed, A.makeOrder(Str.Order)), [
         ["copy+parent", "client-acme", "ClientFiles"],
-        ["gone", "private", "NoOwner"],
+        ["gone", "private", "FolderGone"],
         ["in-site", "client-acme", "ClientFiles"],
         ["plain", "mine", "OwnFolder"],
         ["shut", "private", "PartUnread"]
@@ -1220,6 +1227,48 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
   )
 
   it.effect(
+    "says where a session's transcripts stand and which repositories it ran in, its first folder first",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const path = yield* Path.Path
+      const { root, projects, plant, clone, git } = yield* makePlaces()
+      const at = (folder: string) => path.join(root, folder)
+      yield* clone({ folder: "app", remote: "git@git.example:fork/app.git" })
+      yield* git("-C", "app", "remote", "add", "a-second", "git@git.example:x/second.git")
+      yield* clone({ folder: "lib", remote: "git@git.example:x/lib.git" })
+      yield* plant({
+        file: "-a/one.jsonl",
+        records: [
+          { type: "user", cwd: at("app") },
+          { type: "user", cwd: at("lib") },
+          { type: "user", cwd: at("lib") }
+        ]
+      })
+      yield* plant({ file: "-a/one/subagents/agent-1.jsonl", records: [{ type: "user", cwd: at("lib") }] })
+      const { sessions } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
+      deepStrictEqual(
+        A.map(sessions, ({ session, files, ran }) => ({
+          session,
+          files: A.sort(
+            A.map(files, ({ projects: place, file }) => path.relative(place, file)),
+            Str.Order
+          ),
+          ran
+        })),
+        [
+          {
+            session: "one",
+            files: ["-a/one.jsonl", "-a/one/subagents/agent-1.jsonl"],
+            ran: [
+              { folder: at("app"), remotes: ["git@git.example:fork/app.git", "git@git.example:x/second.git"] },
+              { folder: at("lib"), remotes: ["git@git.example:x/lib.git"] }
+            ]
+          }
+        ]
+      )
+    })
+  )
+
+  it.effect(
     "reads the remotes of a worktree whose entry is gone from the repository that keeps it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
@@ -1282,7 +1331,8 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const { projects, plant, placed } = yield* makePlaces()
       const own = typed({ says: "go" })
-      const elsewhere = { type: "user", cwd: "/srv/elsewhere" }
+      // A folder of nobody that is there.
+      const elsewhere = { type: "user", cwd: projects }
       yield* plant({ file: "-a/twice.jsonl", records: [own, own, elsewhere] })
       yield* plant({ file: "-b/twice.jsonl", records: [own, own, elsewhere] })
       yield* plant({ file: "-a/twice/subagents/agent-1.jsonl", records: [typed({ says: "Ask Acme Corp" })] })
@@ -1604,7 +1654,8 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* write({ file: "-a/both.jsonl", lines: main })
       yield* write({ file: "-a/both/subagents/agent-1.jsonl", lines: child })
       yield* place({ file: "-a/both.jsonl", records: [typed({ says: "go" })] })
-      // The older copy of the child stands in another project's folder, and is shorter.
+      // The older copy of the child stands beside the session's transcript in another project's folder, and is shorter.
+      yield* place({ file: "-b/both.jsonl", records: [typed({ says: "go" })] })
       yield* place({ file: "-b/both/subagents/agent-1.jsonl", records: [typed({ says: "go" })] })
       // Only the older place still holds the child that opened a client's file, and one whole session.
       yield* write({ file: "-a/cleaned.jsonl", lines: main })
@@ -1620,7 +1671,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const both = A.filter(parts, ({ session }) => session === "both")
       deepStrictEqual(
         A.map(both, ({ signs, size }) => [signs.ran.mine, size]),
-        [[3, ByteSize.bytes(Str.length(main) + Str.length(child))]]
+        [[3, ByteSize.bytes(2 * Str.length(main) + Str.length(child))]]
       )
       const placed = A.map(placeThreads(parts), (thread) => [
         A.join(
@@ -1720,7 +1771,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* plant({ file: "-d/both.jsonl", records: [copied("gone"), copied("hidden")] })
       yield* plant({ file: "-e/cleared.jsonl", records: [from({ id: "gone", via: "clear" }), said] })
       yield* plant({ file: "-e/started.jsonl", records: [from({ id: null, via: "launch" }), said] })
-      const { parts, withheld, sourceGone, waiting } = yield* readClaudeParts({
+      const { parts, withheld, sourceGone, waiting, heldBack } = yield* readClaudeParts({
         models: privateModels,
         projects: [projects],
         list,
@@ -1730,7 +1781,9 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
         A.map(parts, ({ session }) => session),
         Str.Order
       )
-      deepStrictEqual(kept, ["cleared", "started"])
+      // One whose source is gone still counts for its thread, and only what was private counts for nothing.
+      deepStrictEqual(kept, ["cleared", "further", "named", "started", "unnamed"])
+      deepStrictEqual(heldBack, HashSet.make("between", "both", "further", "hidden", "named", "unnamed"))
       deepStrictEqual([withheld, sourceGone, waiting], [2, 4, 0])
     })
   )

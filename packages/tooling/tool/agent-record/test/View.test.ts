@@ -18,6 +18,7 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
+import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
@@ -34,6 +35,7 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { ViewerSpan } from "../src/Viewer.schema.ts"
 import { viewerRoute } from "../src/Viewer.task.ts"
 import { listPrivateModels } from "./support/ModelLines.fixture.ts"
+import { listOwners } from "./support/OwnRun.fixture.ts"
 
 const span = { spanId: "1", name: "Session", attributes: [] }
 const viewerSpan = new TestSchema.Asserts(ViewerSpan)
@@ -150,7 +152,7 @@ layer(services)("agents view", (it) => {
     "renders one captured session and releases the listener when the CLI exits",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      PlatformError.PlatformError | PlatformError.BadArgument | HttpClientError.HttpClientError,
+      PlatformError.PlatformError | PlatformError.BadArgument | S.SchemaError | HttpClientError.HttpClientError,
       FileSystem.FileSystem | Path.Path | Scope.Scope | ChildProcessSpawner.ChildProcessSpawner | HttpClient.HttpClient
     > {
       const fs = yield* FileSystem.FileSystem
@@ -165,6 +167,7 @@ layer(services)("agents view", (it) => {
       yield* fs.makeDirectory(widget, { recursive: true })
       yield* fs.writeFileString(enrollmentFile, enrollment)
       yield* listPrivateModels(home)
+      const owners = yield* listOwners({ folder: home, mine: ["/invented/widgets"] })
       yield* fs.writeFileString(path.join(widget, "viewer-fixture.jsonl"), `${A.join(transcript, "\n")}\n`)
       yield* fs.writeFileString(path.join(widget, "another-fixture.jsonl"), other)
       const cli = (args: ReadonlyArray<string>) =>
@@ -174,7 +177,7 @@ layer(services)("agents view", (it) => {
           env: { HOME: home, HTTP_PROXY: "http://127.0.0.1:1", NO_PROXY: "" }
         })
       const capture = yield* spawner.exitCode(
-        cli(["capture", "--data", data, "--projects", projects, "--enrollment", enrollmentFile])
+        cli(["capture", "--data", data, "--owners", owners, "--projects", projects, "--enrollment", enrollmentFile])
       )
       expect(capture).toBe(0)
       const rebuild = yield* spawner.exitCode(cli(["rebuild", "--data", data]))

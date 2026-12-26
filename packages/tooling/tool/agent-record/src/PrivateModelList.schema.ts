@@ -39,7 +39,7 @@ export class PrivateModelList extends S.Opaque<PrivateModelList, { readonly bran
   /** The file's text. */
   static readonly FromJson = S.fromJsonString(PrivateModelList).pipe(
     $I.annotate("PrivateModelListFromJson", { description: "The text of the file that lists the private models" }),
-    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
   )
 }
 

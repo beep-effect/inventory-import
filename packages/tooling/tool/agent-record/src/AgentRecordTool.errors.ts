@@ -422,6 +422,11 @@ export class ViewStopped extends S.TaggedError<ViewStopped, { readonly brand: un
   { reason: S.NonEmptyString.pipe(S.annotateKey({ description: "How to open the viewer" })) },
   { description: "The local viewer stopped" }
 ) {
+  /** The reason, which a run that stops for it says too. */
+  override get message(): string {
+    return this.reason
+  }
+
   override get [CliError.userMessage](): string {
     return this.reason
   }

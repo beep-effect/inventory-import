@@ -84,6 +84,40 @@ export const readLines = Effect.fn("CaptureFile.readLines")(function* (at: {
   )
 })
 
+/** How much of a transcript's end tells it from another one. Its last line's own id and time stand in that. */
+const endLength = 1024
+
+/**
+ * The last bytes of a file as large as it was at some time, or nothing where it held none.
+ *
+ * @category programs
+ */
+export const readEnd = Effect.fn("CaptureFile.readEnd")(function* (at: {
+  readonly file: string
+  readonly size: number
+}): Effect.fn.Return<O.Option<Uint8Array>, SourceUnreadable, FileSystem.FileSystem> {
+  const from = Math.max(0, at.size - endLength)
+  return yield* readRange({ file: at.file, from, to: at.size })
+})
+
+/**
+ * The bytes of a file from one offset to another, or as many of them as it holds.
+ *
+ * @category programs
+ */
+export const readRange = Effect.fn("CaptureFile.readRange")(function* (at: {
+  readonly file: string
+  readonly from: number
+  readonly to: number
+}): Effect.fn.Return<O.Option<Uint8Array>, SourceUnreadable, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  return yield* fs.open(at.file).pipe(
+    Effect.flatMap((handle) => handle.readAlloc(at.to - at.from, { position: BigInt(at.from) })),
+    Effect.scoped,
+    Effect.mapError(SourceUnreadable.fromError(at.file))
+  )
+})
+
 /** What stands after a file's last newline, if anything does: a writer that was stopped leaves a line without its end. */
 const readRest = Effect.fn("CaptureFile.readRest")(function* (at: {
   readonly file: string

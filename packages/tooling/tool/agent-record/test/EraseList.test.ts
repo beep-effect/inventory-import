@@ -46,11 +46,10 @@ import type {
   PrivateModelsUnreadable,
   RebuildStopped,
   RefusalsStopped,
-  TransferStopped
+  TransferStopped,
+  ViewStopped
 } from "@beep/agent-record/AgentRecordTool"
-import { projectFolder } from "@beep/agent-record/ClaudeCodeReader"
 
-import { agentsCaptureCommand } from "../src/Agents.command.ts"
 import { nothingFound } from "../src/EraseWords.rules.ts"
 import { messagesTable } from "../src/Messages.task.ts"
 import { checksumOf } from "../src/RollingChecksum.rules.ts"
@@ -60,6 +59,7 @@ import type { OnTheWay } from "./support/EraseStore.fixture.ts"
 import { conflicting, eraseStore, onRoute, sessionsBuilt, turnOf, unavailable } from "./support/EraseStore.fixture.ts"
 import { withLines } from "./support/Lines.fixture.ts"
 import { listPrivateModels, modelLine } from "./support/ModelLines.fixture.ts"
+import { captureAt, projectFolder } from "./support/OwnRun.fixture.ts"
 import { printed } from "./support/Processes.fixture.ts"
 import { editsList, listOn, opOver, refusedText } from "./support/Refused.fixture.ts"
 
@@ -91,6 +91,7 @@ type Stops =
   | RebuildStopped
   | RefusalsStopped
   | S.SchemaError
+  | ViewStopped
   | TransferStopped
 
 const services = Layer.mergeAll(
@@ -187,7 +188,7 @@ layer(services)("an erase and the list of erased sessions", (it) => {
           { flag: "a" }
         )
       const appendBoth = Effect.forEach(["session", "keep"], append, { concurrency: 1, discard: true })
-      const captured = Command.runWith(agentsCaptureCommand, { version: "0.0.0" })([]).pipe(store.atHome, withLines)
+      const captured = captureAt({ home: store.home, mine: ["/invented/widgets"] }).pipe(store.atHome, withLines)
       const sent = Command.runWith(sendCommand, { version: "0.0.0" })([]).pipe(listOn(store.field), store.atHome)
       yield* store.setUp
       const enrolled = yield* Command.runWith(enrollCommand, { version: "0.0.0" })([
@@ -213,7 +214,7 @@ layer(services)("an erase and the list of erased sessions", (it) => {
 
       yield* appendBoth
       const { lines } = yield* captured
-      assertTrue(says("Files of erased sessions left out: 1.")(lines))
+      assertTrue(says("Sessions of yours that were erased from the store, so left out: 1.")(lines))
       const old = yield* store.keys("evidence/")
       yield* sent
       const all = yield* store.keys("evidence/")

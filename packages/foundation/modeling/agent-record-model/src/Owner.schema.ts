@@ -24,6 +24,7 @@ import * as Tuple from "effect/Tuple"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { EnrolledRepository } from "./LocalEnrollment.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -272,7 +273,7 @@ const eachOnce = (signs: ReadonlyArray<string>): boolean => A.dedupe(signs).leng
  * The longest folder that holds a path decides, so a folder inside a client's can be listed for another owner. A shared
  * tool that happens to sit in an owner's folder shows nothing about who a thread belongs to.
  *
- * @see {@link OwnerList.Encoded} for the `listed`, `sharedTools`, `sharedServers` and `otherProjects` fields
+ * @see {@link OwnerList.Encoded} for fields such as `listed` and `sharedTools`
  * @category models
  */
 export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symbol }>()(
@@ -294,15 +295,25 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
       }),
       S.withConstructorDefault(Effect.succeed([])),
       S.withDecodingDefaultTypeKey(Effect.succeed([]))
+    ),
+    repositories: S.Array(EnrolledRepository).pipe(
+      S.annotateKey({ description: "The names of repositories here whose remotes do not say them" }),
+      S.withConstructorDefault(Effect.succeed([])),
+      S.withDecodingDefaultTypeKey(Effect.succeed([]))
     )
   })
     .check(
       S.makeFilter(
-        (list: { readonly listed: ReadonlyArray<ListedOwner>; readonly sharedServers: ReadonlyArray<string> }) =>
+        (list: {
+          readonly listed: ReadonlyArray<ListedOwner>
+          readonly sharedServers: ReadonlyArray<string>
+          readonly repositories: ReadonlyArray<EnrolledRepository>
+        }) =>
+          eachOnce(A.flatMap(list.repositories, ({ clones }) => clones)) &&
           eachOnce(A.flatMap(list.listed, (entry) => entry.folders)) &&
           eachOnce(A.flatMap(list.listed, (entry) => entry.remotes)) &&
           eachOnce(A.map(A.appendAll(list.sharedServers)(A.flatMap(list.listed, (entry) => entry.servers)), asInTools)),
-        { expected: "each folder, remote and server listed once" }
+        { expected: "each folder, remote, server and clone listed once" }
       )
     )
     .pipe(
@@ -314,7 +325,7 @@ export class OwnerList extends S.Opaque<OwnerList, { readonly brand: unique symb
   /** The list file's text. */
   static readonly FromJson = S.fromJsonString(OwnerList).pipe(
     $I.annotate("OwnerListFromJson", { description: "The list file's text" }),
-    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
   )
 
   /** Whether a path is in a tool that any thread may run. */
@@ -376,7 +387,7 @@ export declare namespace OwnerList {
   /**
    * The list on the machine as its file holds it.
    *
-   * @see {@link OwnerList} for the schema that checks the `listed`, `sharedTools`, `sharedServers` and `otherProjects` fields
+   * @see {@link OwnerList} for the schema that checks fields such as `listed` and `sharedTools`
    * @category models
    */
   export interface Encoded {
@@ -384,5 +395,6 @@ export declare namespace OwnerList {
     readonly sharedTools?: ReadonlyArray<string>
     readonly sharedServers?: ReadonlyArray<string>
     readonly otherProjects?: ReadonlyArray<string>
+    readonly repositories?: ReadonlyArray<EnrolledRepository.Encoded>
   }
 }

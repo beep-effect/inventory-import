@@ -96,10 +96,14 @@ const readOpening = ({ words: said, at, isInT3 }: Opening): OpeningRead => {
 /** Whether the thread began with this message, which is not so where it goes on from another session. */
 const isFirst = ({ kind }: OpeningRead): boolean => OpeningKind.is.Started(kind) || OpeningKind.is.Plain(kind)
 
-/** A message that a thread gave a tool for another one, and between which times that one would open with it. */
-interface Telling {
+/** A message that a thread gave a tool for another one. */
+interface Told {
   readonly thread: string
   readonly words: string
+}
+
+/** Such a message with the times between which the other one would open with it. */
+interface Telling extends Told {
   readonly minimum: DateTime.Utc
   readonly maximum: DateTime.Utc
 }
@@ -238,6 +242,19 @@ export interface StarterCounts {
   readonly uncertain: number
 }
 
+/**
+ * A session that follows its starter by its first message alone, and the other threads that gave a tool the same message
+ * before it, however long ago
+ *
+ * @category models
+ */
+export interface WordsMatch {
+  readonly session: string
+  /** The thread that is followed, by the name of its first session. */
+  readonly starter: string
+  readonly others: ReadonlyArray<string>
+}
+
 /** What was made of one session: its part, and where it was started, whether by one that was found. */
 interface Linked {
   readonly part: ThreadPart
@@ -301,7 +318,11 @@ const begun = (input: {
  */
 export const linkThreads = (
   starts: ReadonlyArray<SessionStart>
-): { readonly parts: ReadonlyArray<ThreadPart>; readonly starters: StarterCounts } => {
+): {
+  readonly parts: ReadonlyArray<ThreadPart>
+  readonly starters: StarterCounts
+  readonly matches: ReadonlyArray<WordsMatch>
+} => {
   const threads = grouped(A.map(starts, ({ part }) => part))
   const threadOf = HashMap.fromIterable(
     A.flatMap(threads, (parts) => A.map(parts, ({ session }) => [session, A.headNonEmpty(parts).session] as const))
@@ -311,21 +332,21 @@ export const linkThreads = (
       HashMap.get(session),
       O.getOrElse(() => session)
     )
-  const heard = heardFrom(
-    A.flatMap(starts, ({ part, told }) =>
-      A.filterMap(
-        told,
-        Filter.fromPredicateOption(({ words, at }) =>
-          O.map(at, (sent) => ({
-            thread: inThread(part),
-            words: withoutThinking(words),
-            minimum: DateTime.subtractDuration(sent, early),
-            maximum: DateTime.addDuration(sent, late)
-          }))
-        )
-      )
+  const allTold = A.flatMap(starts, ({ part, told }) =>
+    A.map(told, ({ words, at }) => ({ at, thread: inThread(part), words: withoutThinking(words) }))
+  )
+  const tellings = A.filterMap(
+    allTold,
+    Filter.fromPredicateOption(({ at, thread, words }) =>
+      O.map(at, (sent): Telling => ({
+        thread,
+        words,
+        minimum: DateTime.subtractDuration(sent, early),
+        maximum: DateTime.addDuration(sent, late)
+      }))
     )
   )
+  const heard = heardFrom(tellings)
   const sessions = A.map(starts, ({ part, opening: first, hasSource }): Candidate => {
     const thread = inThread(part)
     const opening = O.map(first, readOpening)
@@ -359,9 +380,44 @@ export const linkThreads = (
     if (A.isReadonlyArrayNonEmpty(part.startedBy)) return { part, starter: O.none() }
     return begun({ part, kind, candidates, isTrusted: isFollowed(one) && !isDoubted(one) })
   })
+  /**
+   * The threads that gave a tool these words before the message, this session's own and its starter left out. Where either
+   * has no time, it may have been before.
+   */
+  const others = ({ one, starter }: { readonly one: Candidate; readonly starter: string }): ReadonlyArray<string> =>
+    O.match(one.opening, {
+      onNone: () => [],
+      onSome: (read) =>
+        A.dedupe(
+          A.map(
+            A.filter(
+              allTold,
+              ({ thread, words: told, at }) =>
+                thread !== one.thread &&
+                thread !== starter &&
+                !O.exists(O.all([at, read.at]), ([sent, opened]) =>
+                  pipe(opened, DateTime.addDuration(early), DateTime.isLessThan(sent))
+                ) &&
+                opensWith({ read, told })
+            ),
+            ({ thread }) => thread
+          )
+        )
+    })
+  const matches = A.filterMap(
+    A.zip(sessions, linked),
+    Filter.fromPredicateOption(([one, { starter: outcome }]) =>
+      O.map(O.contains(outcome, "found") ? sole(one.candidates) : O.none(), (starter) => ({
+        session: one.part.session,
+        starter,
+        others: others({ one, starter })
+      }))
+    )
+  )
   const countOf = (outcome: keyof StarterCounts) => A.countBy(linked, ({ starter }) => O.contains(starter, outcome))
   return {
     parts: A.map(linked, ({ part }) => part),
-    starters: { found: countOf("found"), unknown: countOf("unknown"), uncertain: countOf("uncertain") }
+    starters: { found: countOf("found"), unknown: countOf("unknown"), uncertain: countOf("uncertain") },
+    matches
   }
 }

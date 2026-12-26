@@ -14,6 +14,7 @@ import * as O from "effect/Option"
 
 import { OwnerSigns } from "@beep/agent-record-model/Placement"
 
+import { Opening } from "../src/ClaudeLine.schema.ts"
 import type { SessionStart } from "../src/ThreadLinks.rules.ts"
 import { linkThreads } from "../src/ThreadLinks.rules.ts"
 import { ThreadPart } from "../src/Threads.rules.ts"
@@ -47,7 +48,7 @@ const session = ({
     changedAt: start,
     ...links
   }),
-  opening: O.map(O.fromUndefinedOr(says), (words) => ({ words, at: O.some(after(at)), isInT3 })),
+  opening: O.map(O.fromUndefinedOr(says), (words) => Opening.make({ words, at: O.some(after(at)), isInT3 })),
   told: A.map(tells, (one) => ({ words: one.words, at: O.some(after(one.at)) })),
   hasSource
 })
@@ -145,7 +146,10 @@ describe("which thread started another", () => {
   it("is to sort when T3 Code did not mark messages yet, unless its starter is found", () => {
     const old = O.some(DateTime.makeUnsafe("2026-11-20T23:59:59Z"))
     const marked = O.some(DateTime.makeUnsafe("2026-11-21T00:00:00Z"))
-    const own = { ...session({ name: "own" }), opening: O.some({ words: "Fix the menu", at: old, isInT3: true }) }
+    const own = {
+      ...session({ name: "own" }),
+      opening: O.some(Opening.make({ words: "Fix the menu", at: old, isInT3: true }))
+    }
     const openings = [
       { at: old, isInT3: true },
       { at: O.none(), isInT3: true },
@@ -155,7 +159,8 @@ describe("which thread started another", () => {
     deepStrictEqual(
       A.map(
         openings,
-        (one) => linkThreads([{ ...own, opening: O.some({ words: "Fix the menu", ...one }) }]).starters.unknown
+        (one) =>
+          linkThreads([{ ...own, opening: O.some(Opening.make({ words: "Fix the menu", ...one })) }]).starters.unknown
       ),
       [1, 1, 0, 0]
     )
@@ -163,7 +168,7 @@ describe("which thread started another", () => {
     deepStrictEqual(
       A.map([task, "Fix the menu"], (words) => {
         const lead = { ...session({ name: "lead" }), told: [{ words, at: old }] }
-        return linkThreads([lead, { ...own, opening: O.some({ words, at: old, isInT3: true }) }]).starters
+        return linkThreads([lead, { ...own, opening: O.some(Opening.make({ words, at: old, isInT3: true })) }]).starters
       }),
       [
         { found: 1, unknown: 0, uncertain: 0 },
@@ -264,7 +269,7 @@ describe("which thread started another", () => {
       ]
     )
     // One without a time may have begun with it too.
-    const untimed = { words: `${byTool} ${task}`, at: O.none(), isInT3: true }
+    const untimed = Opening.make({ words: `${byTool} ${task}`, at: O.none(), isInT3: true })
     deepStrictEqual(
       A.drop(linked(first, second, waited, next, { ...session({ name: "rival" }), opening: O.some(untimed) }), 2),
       [
@@ -276,7 +281,7 @@ describe("which thread started another", () => {
   })
 
   it("does not follow one that has no time, though only one thread gave its message", () => {
-    const untimed = { words: `${sentBy("t-1")} ${task}`, at: O.none(), isInT3: true }
+    const untimed = Opening.make({ words: `${sentBy("t-1")} ${task}`, at: O.none(), isInT3: true })
     deepStrictEqual(
       linkThreads([
         session({ name: "lead", says: "Go", tells: [{ words: task, at: 0 }] }),
