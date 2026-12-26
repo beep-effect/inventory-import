@@ -22,6 +22,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CatalogMemoryRef } from "../Catalog.memory.ts"
 import { memoryConfirms } from "../internal/memoryConfirms.ts"
+import { createdRowsOf } from "../internal/memoryState.ts"
 import type { TakeBackPreviewStoreShape } from "./TakeBackPreviewStore.port.ts"
 import { TakeBackPreviewStore } from "./TakeBackPreviewStore.port.ts"
 import { TakeBackPreviewRead } from "./values/TakeBackPreviewRead.value.ts"
@@ -54,7 +55,14 @@ export const TakeBackPreviewStoreMemory: Layer.Layer<TakeBackPreviewStore, never
         return O.some(TakeBackPreviewRead.fromState({ state, counts }))
       })
     )
-    return TakeBackPreviewStore.of({ preview })
+    const created: TakeBackPreviewStoreShape["created"] = Effect.fnUntraced(function* ({
+      importId,
+      organizationId
+    }): Effect.fn.Return<ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>> {
+      const held = yield* Ref.get(ref)
+      return createdRowsOf(held, organizationId, importId)
+    })
+    return TakeBackPreviewStore.of({ preview, created })
   })
 ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
 

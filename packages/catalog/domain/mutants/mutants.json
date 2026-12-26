@@ -1070,7 +1070,7 @@
       "kind": "Check",
       "file": "src/Import/commands/TakeBackImport.command.ts",
       "anchors": ["const keptFits"],
-      "old": "  if (cmd.kept > s.inForce || cmd.keptReplaced > s.replaced) return yield* MoreKeptThanInForce.make({})\n",
+      "old": "  if (s.keptEarlier + cmd.kept > s.inForce || cmd.keptReplaced > s.replaced) return yield* MoreKeptThanInForce.make({})\n",
       "new": "",
       "proof": "test/Import.prove.test.ts",
       "expect": "Story",
@@ -1838,8 +1838,8 @@
       "file": "src/Import/commands/TakeBackImport.command.ts",
       "anchors": ["Effect.fn(\"Import.TakeBackImport\")", "ImportTakenBack.Event.make({"],
       "until": "})",
-      "old": "removed: s.inForce - cmd.kept,",
-      "new": "removed: s.inForce,",
+      "old": "removed: s.inForce - s.keptEarlier - cmd.kept,",
+      "new": "removed: s.inForce - s.keptEarlier,",
       "proof": "test/Import.prove.test.ts",
       "expect": "Rule",
       "trialRules": ["ATakeBackIsOfEverythingInForce"],
@@ -6260,7 +6260,7 @@
       "kind": "Check",
       "file": "src/Import/commands/MarkItemsTakenBack.command.ts",
       "anchors": ["Effect.fn(\"Import.MarkItemsTakenBack\")"],
-      "old": "    if (cmd.kept > s.rows) return []\n",
+      "old": "    if (s.keptEarlier + cmd.kept > s.rows) return []\n",
       "new": "",
       "proof": "test/Import.prove.test.ts",
       "expect": "Rule",
@@ -6274,8 +6274,8 @@
       "kind": "Nothing",
       "file": "src/Import/commands/MarkItemsTakenBack.command.ts",
       "anchors": ["Effect.fn(\"Import.MarkItemsTakenBack\")"],
-      "old": "    if (cmd.kept > s.rows) return []\n",
-      "new": "    if (cmd.kept > s.rows) return []\n    return []\n",
+      "old": "    if (s.keptEarlier + cmd.kept > s.rows) return []\n",
+      "new": "    if (s.keptEarlier + cmd.kept > s.rows) return []\n    return []\n",
       "proof": "test/Import.prove.test.ts",
       "expect": "Story",
       "trialRules": [],
@@ -6421,7 +6421,7 @@
       "kind": "Field",
       "file": "src/Import/events/ItemsTakenBack.event.ts",
       "anchors": ["ImportState.guards.TakenBack(s)"],
-      "old": "inForce: e.kept",
+      "old": "inForce: s.keptEarlier + e.kept",
       "new": "inForce: s.inForce",
       "proof": "test/Import.prove.test.ts",
       "expect": "Rule",
@@ -7029,6 +7029,52 @@
         "SuggestionDeadline: a pass that never reports is ended ten minutes after its press, and not a millisecond earlier; the next press is taken, and a late report records nothing"
       ],
       "seconds": 5.2
+    },
+    {
+      "key": "confirm-state-kept-earlier",
+      "target": "import",
+      "kind": "Field",
+      "file": "src/Import/events/ImportConfirmed.event.ts",
+      "anchors": ["confirmedAt: e.change,"],
+      "old": "keptEarlier: s.standing === 0 ? s.inForce : s.keptEarlier,",
+      "new": "keptEarlier: s.keptEarlier,",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: an item an earlier take-back kept stays in force after a second one, and the import is not removed",
+        "Review: an item an earlier take-back kept stays in force through two more confirms taken back while open"
+      ]
+    },
+    {
+      "key": "reopen-state-kept-earlier",
+      "target": "import",
+      "kind": "Field",
+      "file": "src/Import/events/ImportReopened.event.ts",
+      "anchors": ["ImportState.Open.make({"],
+      "old": "keptEarlier: s.keptEarlier,",
+      "new": "keptEarlier: 0,",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: an item an earlier take-back kept stays in force through two more confirms taken back while open"
+      ]
+    },
+    {
+      "key": "itemstakenback-open-inforce",
+      "target": "import",
+      "kind": "Field",
+      "file": "src/Import/events/ItemsTakenBack.event.ts",
+      "anchors": ["ImportState.guards.Open(s)"],
+      "old": "s.confirmedAt === 0 ? s.keptEarlier + e.kept : s.inForce",
+      "new": "s.confirmedAt === 0 ? e.kept : s.inForce",
+      "proof": "test/Import.prove.test.ts",
+      "expect": "Story",
+      "trialRules": [],
+      "trialStories": [
+        "Review: an item an earlier take-back kept stays in force through two more confirms taken back while open"
+      ]
     }
   ]
 }

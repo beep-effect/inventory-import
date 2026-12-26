@@ -95,8 +95,12 @@ export const selectSession = (input: {
   })
 }
 
-/** The person and machine as the flags and the messages write them. */
-const senderName = ({ person, machine }: EvidenceSender): string => `${person}/${machine}`
+/**
+ * A sender as a command prints it, "person/machine".
+ *
+ * @category formatting
+ */
+export const senderName = ({ person, machine }: EvidenceSender): string => `${person}/${machine}`
 
 /** Tell whether a name is that of a sender, or of any when none is given. A GitHub login is the same in any case. */
 const namesSender = (sender: EvidenceSender | undefined): ((name: string) => boolean) => {

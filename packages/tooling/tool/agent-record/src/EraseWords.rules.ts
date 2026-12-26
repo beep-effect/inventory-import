@@ -14,7 +14,7 @@ import type { Sha256 } from "@beep/agent-record-model/Common"
 import type { ErasedSession } from "@beep/agent-record-model/Evidence"
 import { Erased } from "@beep/agent-record-model/Evidence"
 
-import { SessionPlan } from "./Erase.rules.ts"
+import { SessionPlan, senderName } from "./Erase.rules.ts"
 import type { Fingerprint } from "./Fingerprint.schema.ts"
 import { namesSession } from "./RefusedSessions.rules.ts"
 import type { RefusedSessions } from "./RefusedSessions.schema.ts"
@@ -61,35 +61,77 @@ export const nameOfJob = (job: Pick<EraseJob, "target">): string =>
   O.match(sessionOfJob(job), { onNone: () => "the secret", onSome: ({ sessionId }) => `session ${sessionId}` })
 
 /**
- * What a stop before the start leaves of the jobs' sessions, or nothing when they erase a secret.
+ * The jobs whose sessions a command put on the list and has not begun to erase.
  *
  * **Details**
  *
- * The sessions go on the list before the erase starts and stay there. `isRead` tells that the list was read back with
- * them on it.
+ * `sure` were read back with the list. `unsure` were being written when the command stopped.
+ *
+ * @category models
+ */
+export interface ListedJobs {
+  readonly sure: ReadonlyArray<EraseJob>
+  readonly unsure: ReadonlyArray<EraseJob>
+}
+
+/**
+ * The jobs that are none of these others, by their requests.
+ *
+ * @category getters
+ */
+export const jobsWithout = ({
+  jobs,
+  others
+}: {
+  readonly jobs: ReadonlyArray<EraseJob>
+  readonly others: ReadonlyArray<Pick<EraseJob, "request">>
+}): ReadonlyArray<EraseJob> => A.filter(jobs, ({ request }) => !A.some(others, (other) => other.request === request))
+
+/** Name the sessions of some jobs, each with the sender that the list has it from. Nothing when they erase a secret. */
+const listedWords = ({ jobs, are }: { readonly jobs: ReadonlyArray<EraseJob>; readonly are: string }) =>
+  A.match(A.filterMap(jobs, Filter.fromPredicateOption(sessionOfJob)), {
+    onEmpty: () => O.none(),
+    onNonEmpty: (sessions) => {
+      const names = A.join(
+        A.map(sessions, ({ sessionId, sender }) =>
+          sender === undefined ? sessionId : `${sessionId} (${senderName(sender)})`
+        ),
+        ", "
+      )
+      return O.some(
+        `Each session named here ${are}, but this command did not remove it and it may still be stored: ${names}. ` +
+          "Run the command again to remove it. If it asks for --person and --machine, the list has the sender shown here."
+      )
+    }
+  })
+
+/**
+ * What a stop leaves of the sessions that the command has put on the list, or nothing when it leaves none.
+ *
+ * **Details**
+ *
+ * They stay on the list, so a session that is still stored is hidden from every table until its erase runs. Another
+ * command can have removed one since the evidence was read, so none of them is said to be stored for certain.
  *
  * @category formatting
  */
-export const stillStored = ({
-  jobs,
-  isRead
-}: {
-  readonly jobs: ReadonlyArray<EraseJob>
-  readonly isRead: boolean
-}): string =>
-  A.match(A.filterMap(jobs, Filter.fromPredicateOption(sessionOfJob)), {
-    onEmpty: () => "",
-    onNonEmpty: (sessions) => {
-      const ids = A.join(
-        A.map(sessions, ({ sessionId }) => sessionId),
-        ", "
-      )
-      const listed = isRead
-        ? "is on the list of erased sessions by now, so its next lines are left out"
-        : "may be on the list of erased sessions by now, and its next lines are then left out"
-      return ` Each session named here ${listed}, but it is still stored: ${ids}. Run the same command again to remove it.`
-    }
-  })
+export const stillListed = ({ sure, unsure }: ListedJobs): O.Option<string> =>
+  O.map(
+    O.liftPredicate(
+      A.getSomes([
+        listedWords({
+          jobs: sure,
+          are: "is on the list of erased sessions by now, so its next lines are left out"
+        }),
+        listedWords({
+          jobs: jobsWithout({ jobs: unsure, others: sure }),
+          are: "may be on the list of erased sessions by now, and its next lines are then left out"
+        })
+      ]),
+      A.isArrayNonEmpty
+    ),
+    A.join(" ")
+  )
 
 /** What to say of the holes a search passed, or nothing when there were none. */
 const holesPassed = (gaps: ReadonlyArray<string>): string =>

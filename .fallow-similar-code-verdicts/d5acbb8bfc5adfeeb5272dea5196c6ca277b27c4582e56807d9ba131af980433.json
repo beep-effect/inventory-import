@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d5acbb8bfc5adfeeb5272dea5196c6ca277b27c4582e56807d9ba131af980433",
+  "review_key": "similar-code:review:v1:741e40c949b38ffdd41ebd8377871b46a5a3a88e35df05edcc8018038040064e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readyLines prints the whole report and calls pullLines for the pull requests' part (count, ready, blocked, queue), or says the list could not be read; it adds main's runs and the ended freezes. A part and its whole."
+}

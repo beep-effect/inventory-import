@@ -420,7 +420,7 @@ layer(services)("sending with a list of erased sessions", (it) => {
       assertTrue(
         A.contains(
           lines,
-          `The segments of erased sessions are gone from the copy of ${second} under ${home}/sent, but its receipts or its manifest could not be rewritten and may still name those sessions.`
+          `The receipts or the manifest of the copy of ${second} under ${home}/sent could not be rewritten and may still name erased sessions.`
         )
       )
       // The text of the session is gone even from the run whose receipts stopped the rest.

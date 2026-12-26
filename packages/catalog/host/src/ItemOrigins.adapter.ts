@@ -43,11 +43,20 @@ class OriginsAsked extends S.Opaque<OriginsAsked, { readonly brand: unique symbo
   )
 ) {}
 
-/** The most items one read names: each piece is one bound value json_each reads, so D1's bound-parameter limit holds. */
-const mostAsked = 500
+/**
+ * The most items one read names: each piece is one bound value json_each reads, so D1's bound-parameter limit holds. A
+ * confirm asks about every item of its file, and few of them are answered, so a piece is long: 50,000 are ten reads.
+ */
+const mostAsked = 5000
 
 // The item's instance as the model keys it.
 const instance: SQL<string> = sql<string>`${item.organizationId} || '/' || ${item.skuKey}`
+
+// The SKU keys of the items asked of the organization. The stored items are found by them, through the unique index on
+// the organization and the key: compared as whole instances, each piece would read every item the organization has.
+const keysAsked = ({ organizationId, items }: { readonly organizationId: string; readonly items: string }): SQL =>
+  sql`(SELECT substr(value, length(${organizationId}) + 2) FROM json_each(${items})
+    WHERE substr(value, 1, length(${organizationId}) + 1) = ${organizationId} || '/')`
 
 // True while the model holds the item's import and `ItemRows` holds no row of the item.
 const heldAndUnwritten: SQL = sql`EXISTS (SELECT 1 FROM ${importDraftFact}
@@ -77,7 +86,7 @@ export const ItemOriginsD1: Layer.Layer<ItemOrigins, never, D1Client.D1Client | 
             .from(item)
             .where(
               sql`${item.organizationId} = ${organizationId}
-                AND ${instance} IN (SELECT value FROM json_each(${items}))
+                AND ${item.skuKey} IN ${keysAsked({ organizationId, items })}
                 AND ${heldAndUnwritten}`
             )
             .orderBy(item.skuKey)

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5a634100df663d2c910a3d5e7f7eec5a51bd4e9d2db37da0c8f46a9316a20b38",
+  "review_key": "similar-code:review:v1:72b26de7642e0565985de140717e533f53994cd88c90e63ba347d748b16e37ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport and says nothing of the counts after; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced, keptEarlier+kept to be what stays in force, and keptEarlier+removed+kept to equal what was in force. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

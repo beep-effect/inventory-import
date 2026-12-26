@@ -77,7 +77,11 @@ const listed = RowOutcome.cases.NotImported.make({
 const endpointsWhere = (held: StoredResult) => {
   const latest: ImportResultStoreShape["latest"] = () => Effect.succeed(held)
   const outcomes: ImportResultStoreShape["outcomes"] = () => Effect.succeed({ entries: [], cursor: null })
-  return importsEndpoints.pipe(Effect.provideService(ImportResultStore, ImportResultStore.of({ latest, outcomes })))
+  const fixed: ImportResultStoreShape["fixed"] = () => Effect.succeedNone
+  const history: ImportResultStoreShape["history"] = () => Effect.succeed([])
+  return importsEndpoints.pipe(
+    Effect.provideService(ImportResultStore, ImportResultStore.of({ latest, fixed, outcomes, history }))
+  )
 }
 
 /** The five lines, confirmed: two of them cannot be imported. */

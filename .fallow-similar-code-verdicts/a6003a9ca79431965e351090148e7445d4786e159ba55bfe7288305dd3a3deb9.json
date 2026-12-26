@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a6003a9ca79431965e351090148e7445d4786e159ba55bfe7288305dd3a3deb9",
+  "review_key": "similar-code:review:v1:543a0d0c5a9726ef18fb884d12ddeebbbc37f87683d45ff92015cd3dce92faef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheMatchingMovesOnlyOnAnOpenImport requires matching to stay as it was on any step from a staged import that is not open; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced, keptEarlier+kept to be what stays in force, and keptEarlier+removed+kept to equal what was in force. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

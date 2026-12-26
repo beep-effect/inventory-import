@@ -37,7 +37,8 @@ layer(NodeServices.layer)("Import", (it) => {
       // first. The item-writing check doubles TakeBackImport from 39 paths to 78; recording a take-back's walk
       // (`MarkItemsTakenBack`, catalog-22) is 78 of its own, and waiting for that walk takes ReopenImport from 50 to 58.
       // RemoveImport also waits, adding one branch on Open (50 paths to 54).
-      // ConfirmImport is 94 with both its later checks: the walk's wait and the fenced plan (`ConfirmPlanExpired`).
+      // ConfirmImport was 94 with both its later checks: the walk's wait and the fenced plan (`ConfirmPlanExpired`).
+      // It is 110 since a confirm tells whether one stands already, to count what earlier take-backs kept.
       // MatchColumn has 50 paths: every press carries the actor's name, so none branches on a name or none.
       // RecordSuggestion has 142: 16 are for the role the person holds beside their agent (`personRole`), one of three
       // words, so each of the eight paths that record for an agent is three.
@@ -50,7 +51,7 @@ layer(NodeServices.layer)("Import", (it) => {
         "RecordSuggestion 142",
         "EndSuggestionPass 50",
         "ExpireSuggestionPass 22",
-        "ConfirmImport 94",
+        "ConfirmImport 110",
         "MarkItemsWritten 62",
         "AuthorizeConfirmPlanExpiry 94",
         "TakeBackImport 78",

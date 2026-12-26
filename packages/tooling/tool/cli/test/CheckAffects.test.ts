@@ -35,6 +35,7 @@ import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { LeftoverHost } from "../src/commands/Leftovers/LeftoverHost.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
+import { ReadyGitHubLive } from "../src/commands/Orchestrator/ReadyGitHub.service.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { SweepGitHubLive } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
 import { TellGitHubLive } from "../src/commands/Orchestrator/TellGitHub.service.ts"
@@ -259,6 +260,7 @@ const runRoot = Effect.gen(function* () {
     LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer)),
     CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer)),
     RoleStore.layer,
+    ReadyGitHubLive,
     SweepGitHubLive,
     TellGitHubLive,
     ToldRecord.layer,

@@ -60,7 +60,6 @@ import { ReviewOutcome } from "@inventory/catalog-contract/Import/values/ReviewO
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import { OutcomeReason, RowOutcome, sayOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
-import type { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBackState.value"
 import { skuKey } from "@inventory/catalog-contract/Item/SkuKey.rules"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -94,6 +93,7 @@ import { ConfirmHeld } from "../Confirm/values/ConfirmHeld.value.ts"
 import { ConfirmReplacement } from "../Confirm/values/ConfirmReplacement.value.ts"
 import { skipKeyOf } from "../Draft/ImportBatches.rules.ts"
 import { ImportResultStore } from "../Draft/ImportResultStore.port.ts"
+import type { FixedCounts } from "../Draft/values/StoredResult.value.ts"
 import { StoredResult } from "../Draft/values/StoredResult.value.ts"
 import { ItemsOfRow } from "../Review/ItemsOfRow.reference.ts"
 import { notImportedCsv } from "../Review/NotImported.rules.ts"
@@ -106,6 +106,7 @@ import { UploadCommands } from "../Upload/UploadCommands.port.ts"
 import { $I } from "../internal/identity.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
+import { splitPartOf } from "../values/SplitPart.value.ts"
 import { importRows } from "./Import.metrics.ts"
 import type { ImportCommandsShape } from "./ImportCommands.port.ts"
 import { ImportCommands } from "./ImportCommands.port.ts"
@@ -157,6 +158,22 @@ type ServerReview = {
   readonly authors: R.ReadonlyRecord<string, string>
   readonly current: Review
 }
+
+/** A row a confirm created an item from: its row in the file, and its part when the row holds several items. */
+type CreatedFrom = { readonly rowNumber: number; readonly part: O.Option<number> }
+
+/** The same from a stored row, whose part is 0 when it holds one item. */
+const createdFrom = ({ rowNumber, part }: { readonly rowNumber: number; readonly part: number }): CreatedFrom => ({
+  rowNumber,
+  part: splitPartOf(part)
+})
+
+/** What the model's rows say an import created and still has, and what the rules fixed in its last confirm. */
+type WrittenByModel = { readonly created: ReadonlyArray<CreatedFrom>; readonly fixed: FixedCounts }
+
+/** The id of the confirm in force or last taken back: the last one of the import's history. */
+const lastConfirm = (history: ReadonlyArray<ImportEvent>): O.Option<string> =>
+  O.map(A.findLast(history, ImportEvent.guards.Confirmed), ({ batchId }): string => batchId)
 
 /** How many of a review's rows have an outcome. */
 const rowsWith =
@@ -435,20 +452,34 @@ export const importsEndpoints = Effect.gen(function* () {
   // The one place a review is worked out on the server, so the commit applies decisions exactly as the screen did.
   // The stored draft is normalised first: a lossless fix the person did not take is held back, whatever was saved.
   // `known` is the staged table when the caller already holds it (an upload that just finished), saving a read.
+  // `created` is what earlier confirms of the import created, from the store its caller reads.
   const reviewOf: {
-    (draft: Draft, table: StagedTable): (actor: Member) => Effect.Effect<ServerReview, StorageUnavailable>
-    (actor: Member, draft: Draft, table: StagedTable): Effect.Effect<ServerReview, StorageUnavailable>
+    (
+      draft: Draft,
+      table: StagedTable,
+      created: ReadonlyArray<CreatedFrom>
+    ): (actor: Member) => Effect.Effect<ServerReview, StorageUnavailable>
+    (
+      actor: Member,
+      draft: Draft,
+      table: StagedTable,
+      created: ReadonlyArray<CreatedFrom>
+    ): Effect.Effect<ServerReview, StorageUnavailable>
   } = dual(
-    3,
+    4,
     // Its span says the import, its rows by outcome and the cells the rules fixed. Never a row's value.
     Effect.fn("imports.reviewOf")(
-      function* (actor: Member, draft: Draft, table: StagedTable): Effect.fn.Return<ServerReview, StorageUnavailable> {
+      function* (
+        actor: Member,
+        draft: Draft,
+        table: StagedTable,
+        created: ReadonlyArray<CreatedFrom>
+      ): Effect.fn.Return<ServerReview, StorageUnavailable> {
         const choices = yield* imports.choices(draft)
         const stored = yield* imports.decisions(draft.id, actor.organizationId)
         const compared = yield* storedFor(actor, table, choices, stored.decisions)
         const storedItems = A.map(compared, fieldsOf)
-        const created = yield* imports.createdRows(draft.id, actor.organizationId)
-        const createdIds = A.map(created, (row) => rowId({ rowNumber: row.rowNumber, part: O.some(row.part) }))
+        const createdIds = A.map(created, rowId)
         // The rows behind them, as the view has always said them: one number per row, however many items it holds.
         const createdRows = A.dedupe(A.map(created, (item) => item.rowNumber))
         const decisions = carryDecisions({ table, choices, decisions: stored.decisions, mode: ruleFixes, itemsOf })
@@ -490,13 +521,25 @@ export const importsEndpoints = Effect.gen(function* () {
     )
   )
 
-  // What the view says a take-back would do, read from the model's rows. The import store answers instead for an import
-  // the model holds no confirm of, so its Take back button stays, and in two more cases. One is an import with any
-  // take-back finished late, however many confirms and take-backs followed: such a take-back can keep an item changed
-  // since that the model's walk had already removed, and only the store still names it. The other is a last event that
-  // is a take-back whose walk the model has not recorded yet, though the take-back is done for the person and its items
-  // kept are named at once. An import never confirmed asks the model nothing.
-  const takeBackShown = Effect.fn("imports.takeBackShown")(function* ({
+  // The rows the import's confirms created an item from, as the import store keeps them.
+  const createdInStore = Effect.fnUntraced(function* ({
+    actor,
+    draft
+  }: {
+    readonly actor: Member
+    readonly draft: Draft
+  }): Effect.fn.Return<ReadonlyArray<CreatedFrom>, StorageUnavailable> {
+    const rows = yield* imports.createdRows(draft.id, actor.organizationId)
+    return A.map(rows, createdFrom)
+  })
+
+  // What the model's rows say of the import, where they are the ones to show. The import store answers instead for an
+  // import the model holds no confirm of, so its Take back button stays, and in two more cases. One is an import with
+  // any take-back finished late, however many confirms and take-backs followed: such a take-back can keep an item
+  // changed since that the model's walk had already removed, and only the store still names it. The other is a last
+  // event that is a take-back whose walk the model has not recorded yet, though the take-back is done for the person
+  // and its items kept are named at once. An import never confirmed asks the model nothing.
+  const heldByModel = Effect.fn("imports.heldByModel")(function* ({
     actor,
     draft,
     history
@@ -504,7 +547,7 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly actor: Member
     readonly draft: Draft
     readonly history: ReadonlyArray<ImportEvent>
-  }): Effect.fn.Return<TakeBackState, StorageUnavailable> {
+  }): Effect.fn.Return<O.Option<TakeBackPreviewRead>, StorageUnavailable> {
     const confirmed = A.some(history, ImportEvent.guards.Confirmed)
     const late = A.some(A.filter(history, ImportEvent.guards.TakenBack), ({ finishedLate }) => finishedLate)
     const read =
@@ -513,13 +556,31 @@ export const importsEndpoints = Effect.gen(function* () {
         : O.none()
     const tookBack = O.exists(A.last(history), ImportEvent.guards.TakenBack)
     const behind = ({ confirms }: TakeBackPreviewRead): boolean => tookBack && A.isReadonlyArrayNonEmpty(confirms)
-    return yield* read.pipe(
-      O.filter(P.not(behind)),
-      O.match({
-        onNone: () => imports.takeBackState(draft.id, actor.organizationId),
-        onSome: (known) => Effect.succeed(TakeBackPreviewRead.toState(known))
-      })
-    )
+    return O.filter(read, P.not(behind))
+  })
+
+  // The rows whose items the import created and still has, and what the rules fixed in its last confirm, from the
+  // model's rows. The rows are read from the items, not from the last confirm's outcomes, which say "already there" of
+  // an item an earlier confirm created. None where `heldByModel` is none, and none until the model has written that very
+  // confirm's items: what it holds before is an earlier confirm's.
+  const writtenByModel = Effect.fn("imports.writtenByModel")(function* ({
+    actor,
+    draft,
+    history,
+    held
+  }: {
+    readonly actor: Member
+    readonly draft: Draft
+    readonly history: ReadonlyArray<ImportEvent>
+    readonly held: O.Option<TakeBackPreviewRead>
+  }): Effect.fn.Return<O.Option<WrittenByModel>, StorageUnavailable> {
+    const last = lastConfirm(history)
+    if (O.isNone(held) || O.isNone(previews) || O.isNone(results) || O.isNone(last)) return O.none()
+    const asked = { importId: draft.id, organizationId: actor.organizationId }
+    const fixed = yield* results.value.fixed(Struct.assign(asked, { confirm: last.value }))
+    if (O.isNone(fixed)) return O.none()
+    const rows = yield* previews.value.created(asked)
+    return O.some({ created: A.map(rows, createdFrom), fixed: fixed.value })
   })
 
   const reviewView = Effect.fn("imports.reviewView")(function* ({
@@ -532,18 +593,32 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly requested: ReadonlyArray<RowId>
   }): Effect.fn.Return<ImportView, StorageUnavailable> {
     const table = yield* imports.table(draft, actor.organizationId)
+    const history = yield* imports.history(draft.id, actor.organizationId)
+    const held = yield* heldByModel({ actor, draft, history })
+    const written = yield* writtenByModel({ actor, draft, history, held })
+    const created = yield* O.match(written, {
+      onNone: () => createdInStore({ actor, draft }),
+      onSome: (known) => Effect.succeed(known.created)
+    })
     const { storedItems, decisions, current, choices, createdRows, createdIds, suggestions } = yield* reviewOf(
       actor,
       draft,
-      table
+      table,
+      created
     )
     const confirmed = !DraftStatus.is.Open(draft.status)
     const outcomes = confirmed ? yield* imports.outcomes(draft.id, actor.organizationId) : []
-    const history = yield* imports.history(draft.id, actor.organizationId)
-    const takeBack = yield* takeBackShown({ actor, draft, history })
+    const takeBack = yield* O.match(held, {
+      onNone: () => imports.takeBackState(draft.id, actor.organizationId),
+      onSome: (known) => Effect.succeed(TakeBackPreviewRead.toState(known))
+    })
     // What matches took back is named only while the import is open: once confirmed there is nothing left to decide.
     const takenBack = confirmed ? [] : draft.takenBack
-    const fixed = confirmed ? yield* imports.fixed(draft.id, actor.organizationId) : { rows: 0, cells: 0 }
+    const storedFixed = O.match(written, {
+      onNone: () => imports.fixed(draft.id, actor.organizationId),
+      onSome: ({ fixed }) => Effect.succeed(fixed)
+    })
+    const fixed = confirmed ? yield* storedFixed : { rows: 0, cells: 0 }
     // What a press names when the server can read the model's picture of the import.
     const press = O.isSome(commands)
       ? yield* commands.value.press({ importId: draft.id, actor })
@@ -822,7 +897,8 @@ export const importsEndpoints = Effect.gen(function* () {
       yield* Span.note({ "import.revision": draft.revision })
       if (!DraftStatus.is.Open(draft.status)) return yield* closed(draft)
       const table = yield* imports.table(draft, actor.organizationId)
-      const { current, authors, storedItems, compared } = yield* reviewOf(actor, draft, table)
+      const created = yield* createdInStore({ actor, draft })
+      const { current, authors, storedItems, compared } = yield* reviewOf(actor, draft, table, created)
       yield* Span.note(rowCounts(current.counts))
       const plan = confirmPlan({ draft: draft.id, review: current, authors })
       // The confirm's id is the press's own, so a press sent again finds it stored; the ids of each item it creates are
@@ -973,9 +1049,10 @@ export const importsEndpoints = Effect.gen(function* () {
   // Confirm and Reopen both wait for the draft rows and for items an earlier import is still writing.
   const pendingWrites = {
     ConfirmStillSaving: (): Effect.Effect<never, DraftBusy> => Effect.fail(keptChanging()),
-    // An item this confirm would replace is still being written by an earlier import: said as a reopen pressed
-    // then is, and the person presses again once it is written.
+    // An item this confirm would create or replace is still being written by an earlier import: said as a reopen
+    // pressed then is, and the person presses again once it is written.
     // decision: 2026-12-15-a-confirm-waits-for-the-items-still-being-written
+    // decision: 2026-12-26-a-confirm-waits-for-new-items-still-being-written-too
     ItemsStillBeingWritten: (): Effect.Effect<never, DraftBusy> =>
       Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) }))
   }
@@ -1225,8 +1302,7 @@ export const importsEndpoints = Effect.gen(function* () {
     if (O.isNone(results)) return yield* todays
     const latest = yield* results.value.latest({ importId: input.draft.id, organizationId })
     const history = yield* imports.history(input.draft.id, organizationId)
-    const inForce = O.map(A.findLast(history, ImportEvent.guards.Confirmed), (event): string => event.batchId)
-    const isInForce = (held: { readonly confirm: string }) => O.contains(inForce, held.confirm)
+    const isInForce = (held: { readonly confirm: string }) => O.contains(lastConfirm(history), held.confirm)
     const { fileName } = input.draft
     const stillWriting = DraftBusy.make({ detail: failure.StillWritingDownload.make({ fileName }) })
     return yield* StoredResult.match(latest, {

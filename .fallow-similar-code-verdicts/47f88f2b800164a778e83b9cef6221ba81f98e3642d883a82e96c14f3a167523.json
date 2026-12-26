@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:47f88f2b800164a778e83b9cef6221ba81f98e3642d883a82e96c14f3a167523",
+  "review_key": "similar-code:review:v1:e36f8d5009a89f6b20ee1aef17cb1c18ad1a5c9a5fd1384842582996181b64a4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AndOfEverythingReplaced requires each ImportTakenBack event's restored+keptReplaced to equal replaced: it counts replacements, not created items; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced, keptEarlier+kept to be what stays in force, and keptEarlier+removed+kept to equal what was in force. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

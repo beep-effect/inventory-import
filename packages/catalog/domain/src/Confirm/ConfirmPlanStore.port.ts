@@ -9,6 +9,7 @@ import type * as Effect from "effect/Effect"
 import type * as O from "effect/Option"
 
 import type { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
@@ -31,6 +32,16 @@ export interface ConfirmPlanStoreShape {
     readonly organizationId: string
     readonly commandId: ConfirmId
   }) => Effect.Effect<O.Option<StagedConfirmPlan>, StorageUnavailable>
+  /**
+   * Read the organization's imports, other than `except`, that may still be writing a plan: each has one whose items
+   * are not counted yet and which the sweep has not kept. A plan is staged before its confirm is sent, so an import
+   * is not missed in the first day of its writing. One whose confirm was refused, or that has just ended, can be among
+   * them, so the caller asks each import whether it is still writing.
+   */
+  readonly unwritten: (asked: {
+    readonly organizationId: string
+    readonly except: ImportId
+  }) => Effect.Effect<ReadonlyArray<ImportId>, StorageUnavailable>
   /** Read the next page of unchecked plans in tenant, staging time, and command order. */
   readonly expired: (
     input: ConfirmPlanExpiryPage

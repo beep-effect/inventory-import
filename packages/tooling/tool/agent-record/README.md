@@ -215,9 +215,10 @@ These stop it before anything is removed from the store:
   rebuild counts the lines they share twice. Erase the session that the message points to instead.
 - A range is missing or ambiguous, or an object cannot be opened. The message gives its key.
 
-The erase puts its sessions on the list right before it starts. A stop at that point leaves them there, and the message
-names them: their next lines are left out and their copies under `sent/` go at each machine's next `agents send`, while
-the store still holds them. Run the same command again to remove them.
+The erase puts its sessions on the list right before it starts. A stop at that point leaves them there: their next lines
+are left out and their copies under `sent/` go at each machine's next `agents send`, while the store still holds them.
+The message names the sessions that this run put on the list. It does not name those of an earlier run that was killed.
+Run the same command again to remove them all.
 
 If it stops after that, run the same command again to finish. It names the session that it was at work on. When only the
 last answer of the Worker was lost, the erase is complete, and the command finds nothing more to erase.

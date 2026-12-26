@@ -24,14 +24,18 @@ const sayLeft = ({
 }: {
   readonly copy: string
   readonly cleared: Pick<ClearedCopy, "left" | "unfinished">
-}): Effect.Effect<void> => {
-  if (O.isSome(cleared.left))
-    return Effect.logWarning(`The copy of ${copy} could not be cleared of erased sessions. It may still hold some.`)
-  if (O.isNone(cleared.unfinished)) return Effect.void
-  return Effect.logWarning(
-    `The segments of erased sessions are gone from the copy of ${copy}, but its receipts or its manifest could not be rewritten and may still name those sessions.`
+}): Effect.Effect<void> =>
+  Effect.forEach(
+    A.getSomes([
+      O.as(cleared.left, `The copy of ${copy} could not be cleared of erased sessions. It may still hold some.`),
+      O.as(
+        cleared.unfinished,
+        `The receipts or the manifest of the copy of ${copy} could not be rewritten and may still name erased sessions.`
+      )
+    ]),
+    (words: string) => Effect.logWarning(words),
+    { concurrency: 1, discard: true }
   )
-}
 
 /**
  * Clear the sessions on a list from every run under `sent`, and give how many segments that removed.
