@@ -445,7 +445,8 @@ of each press), `packages/catalog/host/src/TakeBackPreviewStore.adapter.ts` (the
   replaced one back, and keeps one somebody changed. When the last has answered, the import records how many it
   removed, restored and kept, and which it kept. Until then the Result step says the import is being taken back, and
   Confirm, Open again and Remove are refused in words. A walk that is cut off goes on where it stopped, and a record it
-  already visited is not counted twice. The numbers the person reads are what the walk recorded.
+  already visited is not counted twice (`packages/catalog/domain/test/TakeBackItems.test.ts` stops one after its first
+  piece). The numbers the person reads are what the walk recorded.
 - **When nothing can be taken back** (every record changed since), the screen says so and offers no button; the
   server writes nothing.
 - **Who may**: an editor or above (`requireRole`); another organization gets 404, never 403, so it learns nothing.

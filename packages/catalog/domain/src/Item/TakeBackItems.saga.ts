@@ -39,7 +39,7 @@ import { TakeBackStep, Walked } from "../internal/catalogueSteps.ts"
 import { $I } from "../internal/identity.ts"
 import { itemSagaServices } from "../internal/itemSagaServices.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
-import { historySchedule, retriedStep, stepSchedule } from "../internal/stepRetry.ts"
+import { retriedStep, stepSchedule } from "../internal/stepRetry.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
@@ -423,7 +423,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           success: S.Void,
           execute: history.value.write({ entry }).pipe(Effect.asVoid),
           why: "the Git Worker did not acknowledge the take-back",
-          schedule: historySchedule
+          schedule: stepSchedule
         })
       }
       return done

@@ -54,8 +54,10 @@ disagreement to settle and no half-done second write to finish.
 - [Tables of its own for `ImportBatches`](2026-11-30-import-batches-writes-tables-of-its-own.md) stands. Only its
   part about today's confirm, take-back and Result step ends, which it called "a later step of its own".
 - [The slow test of the take-back's one batch](../../verification-ladder/decisions/2026-12-10-the-take-backs-batch-gets-a-slow-test-now.md)
-  goes with the batch. A take-back now removes its items one by one, and `TakeBack.slow.test.ts` and
-  `TakeBackStanding.slow.test.ts` hold what it must keep, name and count.
+  goes with the batch. Its rule stays: a take-back stopped midway goes on, and counts nothing twice. A take-back now
+  removes its items one by one, a piece at a time. The test "a take-back stopped for twenty minutes after its first
+  piece takes the rest back, and nothing is counted twice" (`packages/catalog/domain/test/TakeBackItems.test.ts`)
+  holds the rule. `TakeBack.slow.test.ts` and `TakeBackStanding.slow.test.ts` hold what a take-back must keep and name.
 
 **How to reverse.** A new decision, before step 10 drops the older tables. Imports confirmed after this change have no
 rows there, so going back would first copy them from the model's tables.

@@ -24,7 +24,6 @@ import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
-import { storageInBackground } from "@inventory/kernel/Storage"
 
 import { Actor, CurrentActor } from "../Actor/Actor.context.ts"
 import { Import } from "../Import/Import.aggregate.ts"
@@ -37,7 +36,7 @@ import { WriteOutcome } from "../internal/catalogueSteps.ts"
 import { $I } from "../internal/identity.ts"
 import { itemSagaServices } from "../internal/itemSagaServices.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
-import { historySchedule, retriedStep, stepSchedule } from "../internal/stepRetry.ts"
+import { retriedStep, stepSchedule, untilReady } from "../internal/stepRetry.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
@@ -159,7 +158,7 @@ export const CreateItemsLive = CreateItems.toLayer(
           success: S.Void,
           execute: history.value.write({ entry }).pipe(Effect.asVoid),
           why: "the Git Worker did not acknowledge the confirmation",
-          schedule: historySchedule
+          schedule: stepSchedule
         })
       }
     })
@@ -174,7 +173,14 @@ export const CreateItemsLive = CreateItems.toLayer(
       RuntimeContext | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
     > {
       const change = yield* acceptedPress({ importId, organizationId, confirmId })
-      const staged = yield* plans.get({ organizationId, commandId: confirmId }).pipe(storageInBackground)
+      // Read outside an activity: the plan and its items never enter the run's journal.
+      const staged = yield* plans.get({ organizationId, commandId: confirmId }).pipe(
+        untilReady({
+          name: "CreateItems.plan",
+          why: "the staged plan could not be read",
+          schedule: stepSchedule
+        })
+      )
       const missing = Effect.die(Invariant.make({ message: "The confirmed import has no matching staged plan" }))
       if (O.isNone(staged)) {
         // Departure deletes the import before it sweeps its plans. Only an already completed

@@ -6,6 +6,7 @@
 
 import { expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
@@ -501,16 +502,17 @@ type ManyConfirmed = {
 
 /**
  * Builds the writer's model on `memory` over `rows`, stages and confirms the seventy items of `manyTable` and starts
- * `CreateItems` for the confirm. Nothing is delivered yet: the caller drains.
+ * `CreateItems` for the confirm, which reads the plan from `plans`. Nothing is delivered yet: the caller drains.
  */
 const manyConfirmed = Effect.fnUntraced(function* (input: {
   readonly memory: ReturnType<typeof InMemory.make>
+  readonly plans: Layer.Layer<ConfirmPlanStore>
   readonly rows: Layer.Layer<ItemRowStore | ItemRowsMemory>
 }): Effect.fn.Return<ManyConfirmed, StorageUnavailable, Scope.Scope> {
   const model = yield* Layer.build(
     CreateItemsModel.layer(Layer.mergeAll(CreateItemsLive, ItemRowsLive, WriteOnConfirmLive)).pipe(
       Layer.provide(input.memory.layer),
-      Layer.provideMerge(Layer.merge(ConfirmPlanStoreMemory, input.rows))
+      Layer.provideMerge(Layer.merge(input.plans, input.rows))
     )
   ).pipe(Effect.orDie)
   const imports = Context.get(model, Import)
@@ -604,7 +606,7 @@ it.effect(
       Layer.effect(ItemRowStore),
       Layer.provideMerge(itemRowsMemory)
     )
-    const many = yield* manyConfirmed({ memory, rows: countedRows })
+    const many = yield* manyConfirmed({ memory, plans: ConfirmPlanStoreMemory, rows: countedRows })
     // Each round delivers what was sent to `ItemRows` and lets the waits look again.
     const round = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
     yield* Effect.repeat(round, { times: 6 })
@@ -629,7 +631,7 @@ it.effect(
     const memory = InMemory.make({ manual: true })
     const held = yield* heldItemRows()
     yield* held.hold
-    const many = yield* manyConfirmed({ memory, rows: held.layer })
+    const many = yield* manyConfirmed({ memory, plans: ConfirmPlanStoreMemory, rows: held.layer })
     const owner = Actor.make({
       organizationId: "org_prairie",
       memberId: "ana",
@@ -659,13 +661,52 @@ it.effect(
   }, Effect.scoped)
 )
 
+/** The confirm plans of `ConfirmPlanStoreMemory`, whose reads are refused while `away` says the store is away. */
+const plansAway = (away: Ref.Ref<boolean>): Layer.Layer<ConfirmPlanStore> =>
+  ConfirmPlanStore.pipe(
+    Effect.service,
+    Effect.map((inner) => {
+      const get: Context.Service.Shape<typeof ConfirmPlanStore>["get"] = (key) =>
+        away.pipe(
+          Ref.get,
+          Effect.flatMap((out) => (out ? Effect.fail(StorageUnavailable.make({ during: "Read" })) : inner.get(key)))
+        )
+      return ConfirmPlanStore.of({ ...inner, get })
+    }),
+    Layer.effect(ConfirmPlanStore),
+    Layer.provide(ConfirmPlanStoreMemory)
+  )
+
 it.effect(
-  "a piece whose rows ItemRows held past its minute of patience is tried again, and the import is marked written",
+  "a confirm whose plan could not be read for twenty minutes is written once the store is back",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
-    const memory = InMemory.make({ manual: true })
+    const clock = yield* Clock.Clock
+    const memory = InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() })
+    const away = yield* Ref.make(true)
+    const many = yield* manyConfirmed({ memory, plans: plansAway(away), rows: itemRowsMemory })
+    const moment = Effect.yieldNow
+    yield* memory.control.drain.pipe(Effect.andThen(moment), Effect.forever, Effect.forkScoped)
+    yield* Effect.repeat(TestClock.adjust("5 seconds").pipe(Effect.andThen(moment)), { times: 240 })
+    const waiting = yield* many.imports.get(Import.ref(manyImport))
+    expect(waiting).toMatchObject({ confirmedAt: 1, writtenAt: 0 })
+    expect(memory.control.deaths).toEqual([])
+    yield* Ref.set(away, false)
+    const written = yield* many.imports.get(Import.ref(manyImport)).pipe(
+      Effect.tap(() => TestClock.adjust("1 second").pipe(Effect.andThen(moment))),
+      Effect.repeat({ until: (state) => P.hasProperty(state, "writtenAt") && state.writtenAt === 1, times: 300 })
+    )
+    expect(written).toMatchObject({ writtenAt: 1, created: 70 })
+  }, Effect.scoped)
+)
+
+it.effect(
+  "a piece whose rows ItemRows held for twenty minutes is tried until they are there, and the import is marked written",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+    const clock = yield* Clock.Clock
+    const memory = InMemory.make({ manual: true, now: () => clock.currentTimeMillisUnsafe() })
     const held = yield* heldItemRows()
     yield* held.hold
-    const many = yield* manyConfirmed({ memory, rows: held.layer })
+    const many = yield* manyConfirmed({ memory, plans: ConfirmPlanStoreMemory, rows: held.layer })
     const owner = Actor.make({
       organizationId: "org_prairie",
       memberId: "ana",
@@ -677,17 +718,18 @@ it.effect(
     // this one moves the clock, each step yielding to the drain.
     const moment = Effect.yieldNow
     yield* memory.control.drain.pipe(Effect.andThen(moment), Effect.forever, Effect.forkScoped)
-    // Twenty steps of five seconds: the first piece's wait gives up at its minute, and `stepSchedule` tries the piece
-    // again 10 s later. Before the retry schedule, that give-up failed the run and the import was never marked written.
-    yield* Effect.repeat(TestClock.adjust("5 seconds").pipe(Effect.andThen(moment)), { times: 20 })
+    // Each try of the first piece waits its minute for the rows, and `stepSchedule` tries it again ever later. A
+    // schedule that ended would fail the run here, and the import would never be marked written.
+    yield* Effect.repeat(TestClock.adjust("5 seconds").pipe(Effect.andThen(moment)), { times: 240 })
     const waiting = yield* many.imports.get(Import.ref(manyImport))
     expect(waiting).toMatchObject({ confirmedAt: 1, writtenAt: 0 })
-    // `ItemRows` let through within the second try's minute: the organization's next item event hands it the batch.
+    expect(memory.control.deaths).toEqual([])
+    // `ItemRows` let through: the organization's next item event hands it the batch, and the next try finds the rows.
     yield* held.letThrough
     const nudge = yield* nudgeOf({ organizationId: "org_prairie", item: many.first })
     yield* many.items.send(nudge).pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
     const written = yield* many.imports.get(Import.ref(manyImport)).pipe(
-      Effect.tap(() => TestClock.adjust("100 millis").pipe(Effect.andThen(moment))),
+      Effect.tap(() => TestClock.adjust("2 seconds").pipe(Effect.andThen(moment))),
       Effect.repeat({ until: (state) => P.hasProperty(state, "writtenAt") && state.writtenAt === 1, times: 300 })
     )
     expect(written).toMatchObject({ writtenAt: 1, created: 70 })

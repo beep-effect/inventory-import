@@ -1,9 +1,9 @@
 /**
  * The retry schedule of the platform's sagas (`stepSchedule`) and the step that runs it (`retriedStep`). The schedule
- * is read on the test clock: four more tries, 10 s, 30 s, 90 s and 270 s apart, the last two waits above Effect's
- * in-memory threshold of 60 s. The step runs on the saga engine's in-memory layer: a step that is not ready twice is
- * tried again and succeeds on its third try, a finished run resumed does not try again, and a step whose tries are
- * spent fails the run.
+ * is read on the test clock over thirty days: tries ever further apart, at most an hour, without an end. The step runs
+ * on the saga engine's in-memory layer: a step that is not ready twice is tried again and succeeds on its third try, a
+ * finished run resumed does not try again, a step that is still not ready at its fifth try says so once in the log, and
+ * on a schedule that ends a step whose tries are spent fails the run.
  *
  * The one thing not to break: a step that found the platform not ready is tried again, never failed at the first try,
  * and a try that finished is never run twice.
@@ -12,16 +12,17 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertExitFailure, assertExitSuccess } from "@effect/vitest/utils"
+import { assertExitSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as References from "effect/References"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as TestClock from "effect/testing/TestClock"
@@ -37,7 +38,7 @@ import { retriedStep, stepSchedule } from "../src/internal/stepRetry.ts"
 
 describe("stepSchedule", () => {
   it.effect(
-    "tries four more times, 10 s, 30 s, 90 s and 270 s after the try before, then gives up",
+    "tries 10 s, 30 s, 90 s and 270 s after the try before and so on, then once an hour, and never gives up",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const at = yield* Ref.make<ReadonlyArray<number>>([])
       const notReady = Clock.currentTimeMillis.pipe(
@@ -45,11 +46,14 @@ describe("stepSchedule", () => {
         Effect.andThen(Effect.fail(StorageUnavailable.make({ during: "Read" })))
       )
       const fiber = yield* Effect.forkChild(notReady.pipe(Effect.retry(stepSchedule), Effect.exit))
-      yield* TestClock.adjust("400 seconds")
-      const exit = yield* Fiber.join(fiber)
+      yield* TestClock.adjust("30 days")
       const tries = yield* Ref.get(at)
-      assertExitFailure(exit, Cause.fail(StorageUnavailable.make({ during: "Read" })))
-      expect(tries).toEqual([0, 10_000, 40_000, 130_000, 400_000])
+      expect(A.take(tries, 9)).toEqual([
+        0, 10_000, 40_000, 130_000, 400_000, 1_210_000, 3_640_000, 7_240_000, 10_840_000
+      ])
+      expect(tries.length).toBeGreaterThan(700)
+      expect(fiber.pollUnsafe()).toBeUndefined()
+      yield* Fiber.interrupt(fiber)
     })
   )
 })
@@ -67,6 +71,16 @@ let tries = 0
 /** A short schedule of the same kind, so the engine's real clock passes it in milliseconds: three more tries. */
 const quick = Schedule.max([Schedule.spaced("10 millis"), Schedule.recurs(3)])
 
+/** The same with seven more tries: past the fifth, which says it is late. */
+const longer = Schedule.max([Schedule.spaced("10 millis"), Schedule.recurs(7)])
+
+/** Every line the probe's runs logged. */
+const said: Array<{ readonly level: string; readonly annotations: Readonly<Record<string, unknown>> }> = []
+
+const keeping = Logger.make(({ fiber, logLevel }) => {
+  said.push({ level: logLevel, annotations: { ...fiber.getRef(References.CurrentLogAnnotations) } })
+})
+
 const probe = Probe.toLayer(
   Effect.fnUntraced(function* ({
     failures,
@@ -83,10 +97,10 @@ const probe = Probe.toLayer(
         return Effect.fail(StorageUnavailable.make({ during: "Read" }))
       }),
       why: "the probe's store was not reached",
-      schedule: quick
+      schedule: run === "late" ? longer : quick
     })
   })
-).pipe(Layer.provideMerge(Domain.InMemory))
+).pipe(Layer.provideMerge(Domain.InMemory), Layer.provideMerge(Logger.layer([keeping])))
 
 const awaitComplete = (id: string) =>
   Probe.poll(id).pipe(
@@ -127,6 +141,28 @@ describe("retriedStep on the saga engine", () => {
         const invalid = yield* Probe.execute({ failures: 1, run: "invariant" }, { discard: true })
         const stopped = yield* awaitComplete(invalid)
         expect({ failed: Exit.isFailure(stopped.exit), tries }).toEqual({ failed: true, tries: 1 })
+      })
+    )
+
+    it.effect(
+      "a step still not ready at its fifth try is one error in the log, and goes through when it is ready",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, string, WorkflowEngine.WorkflowEngine> {
+        tries = 0
+        said.length = 0
+        const id = yield* Probe.execute({ failures: 6, run: "late" }, { discard: true })
+        const done = yield* awaitComplete(id)
+        assertExitSuccess(done.exit, 7)
+        expect(A.filter(said, ({ level }) => level === "Error")).toEqual([
+          {
+            level: "Error",
+            annotations: {
+              "app.saga": "StepRetryProbe",
+              "app.saga.run": id,
+              "app.step": "StepRetryProbe.step",
+              "error.type": "StorageUnavailable"
+            }
+          }
+        ])
       })
     )
 

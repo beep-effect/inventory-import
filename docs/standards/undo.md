@@ -22,9 +22,10 @@ stops being true.
   records as they were before it. Once someone has changed one of them, the screen says so and why it can no longer be
   taken back ("2 of these records were edited after the import"). The press is recorded once, with who made it; then its
   records go one by one, and the screen says the import is being taken back until the last has gone. A walk that is cut
-  off goes on where it stopped; a second press changes nothing; a viewer cannot do it and another organization cannot
-  see it. The import's take-back is the worked example (`TakeBackItems` in
-  `packages/catalog/domain/src/Item/TakeBackItems.saga.ts`, the Result step). Check: import the sample, edit one
+  off goes on where it stopped and counts nothing twice; a second press changes nothing; a viewer cannot do it and
+  another organization cannot see it. The import's take-back is the worked example (`TakeBackItems` in
+  `packages/catalog/domain/src/Item/TakeBackItems.saga.ts`, the Result step), and its test
+  `packages/catalog/domain/test/TakeBackItems.test.ts` stops a walk after its first piece. Check: import the sample, edit one
   record on the Records page, take the import back from its result: the others go, the edited one stays and is named,
   and the history's take-back line is read back from what is stored; import a file of one row, edit that record, and the
   result says the import can no longer be taken back.

@@ -28,6 +28,7 @@ import {
   startScheduledConfirmPlanSweep
 } from "./ConfirmPlanSweep.host.ts"
 import { closeDaysOnCron, dayCloseCron } from "./DayClose.host.ts"
+import { DiedRunsLogged } from "./DiedRuns.layer.ts"
 import { modelServices } from "./ModelServices.layer.ts"
 import { HostedModels, modelsWorker } from "./Models.host.ts"
 import { modelRetention } from "./Retention.data.ts"
@@ -35,12 +36,12 @@ import { modelRetention } from "./Retention.data.ts"
 /**
  * The platform of every model of the Worker: Cloudflare's Durable Objects, one set of options (receipts kept for
  * ever, `Retention.data.ts`; a deploy waits up to the stated time for a new view to be filled, `BackfillWait.data.ts`), with the
- * Web Crypto random source, which `Domain.InMemory` provides itself to a test.
+ * Web Crypto random source, which `Domain.InMemory` provides itself to a test. A saga's run that died is logged.
  */
 const DurableObjects = DomainCloudflare.layerDurableObjects({
   retention: modelRetention,
   backfillTimeout: backfillWait
-}).pipe(Layer.provideMerge(SecureRandom.layerWebCrypto))
+}).pipe(Layer.provide(DiedRunsLogged), Layer.provideMerge(SecureRandom.layerWebCrypto))
 
 /** The runtime's work, in the scope `modelRuntime` opens for it. */
 const runtimeIn = Effect.gen(function* () {
