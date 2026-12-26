@@ -18,7 +18,6 @@ import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as Ref from "effect/Ref"
-import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -81,6 +80,7 @@ const services = Layer.mergeAll(
 
 const stopped = (reason: string) => ({ tag: "RebuildStopped", reason })
 const unconfirmed = stopped("Could not confirm the erase journal. Rerun the same command to check its state.")
+const unpublished = stopped("Could not confirm publication of the Witness generation. Check the Worker and retry.")
 
 /** The file of an invented session, with one turn in it. */
 const fileOf = (session: string) => ({ file: `${session}.jsonl`, text: turnOf(session) })
@@ -188,9 +188,9 @@ layer(services)("an erase and the list of erased sessions", (it) => {
       })
       assertSuccess(erased.value, undefined)
       assertTrue(
-        says(
-          "No machine was asked to wait, because the list of erased sessions is not set up here or could not be written."
-        )(erased.lines)
+        says("The other machines may not be waiting, because the list of erased sessions is not set up here")(
+          erased.lines
+        )
       )
       const removed = yield* store.hashOf(text)
       const left = yield* store.keys("evidence/")
@@ -424,6 +424,62 @@ layer(services)("an erase and the list of erased sessions", (it) => {
   )
 
   it.effect(
+    "takes over an erase of the same command that removed the first session before this run read the evidence",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Needs> {
+      const context = yield* Effect.context<Needs>()
+      // With one session nothing is left to start. With two the Worker refuses to start the second.
+      const removedMeanwhile = Effect.fnUntraced(function* (
+        sessions: ReadonlyArray<string>
+      ): Effect.fn.Return<void, Stops, Needs> {
+        const store = yield* eraseStore()
+        yield* store.setUp
+        yield* store.plant({ machine: "one", files: A.map([...sessions, "keep"], fileOf) })
+        const asked = yield* Ref.make(0)
+        // The first run stops between its edits and its new tables.
+        const first = store
+          .erase({
+            args: erasing(...sessions),
+            onTheWay: onRoute({
+              method: "PUT",
+              path: "/rebuild/current",
+              change: ({ request }) => request.pipe(unavailable, Effect.succeed)
+            })
+          })
+          .pipe(
+            Effect.map(({ value }) => assertFailure(value, unpublished)),
+            Effect.orDie,
+            Effect.provideContext(context)
+          )
+        // The second run hears that nothing is under way, and then the first one starts.
+        const second = yield* store.erase({
+          args: erasing(...sessions),
+          onTheWay: onRoute({
+            method: "GET",
+            path: "/erase",
+            change: ({ answer }) =>
+              Effect.tap(answer, () =>
+                Ref.updateAndGet(asked, Num.increment).pipe(
+                  Effect.flatMap((count) => (count === 2 ? first : Effect.void))
+                )
+              )
+          })
+        })
+        assertSuccess(second.value, undefined)
+        assertTrue(says("Erase complete. ")(second.lines))
+        const finished = yield* store.keys("erase/complete/")
+        strictEqual(finished.length, sessions.length)
+        const built = yield* sessionsBuilt(store)
+        deepStrictEqual(built, [["keep", "one"]])
+        const list = yield* store.list
+        deepStrictEqual(list, { ids: sessions, holds: 0 })
+      })
+      yield* removedMeanwhile(["session"])
+      yield* removedMeanwhile(["first", "second"])
+    }),
+    120_000
+  )
+
+  it.effect(
     "names a machine whose run is only partly stored, and calls no session gone while such a run may hold it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Stops, Needs> {
       const store = yield* eraseStore()
@@ -567,8 +623,8 @@ layer(services)("an erase and the list of erased sessions", (it) => {
       const manifests = yield* store.manifests
       assertTrue(!Str.includes("first.jsonl")(manifests))
       assertTrue(Str.includes("second.jsonl")(manifests))
-      const active = yield* store.keys("erase/current")
-      deepStrictEqual(active, [])
+      const finished = yield* store.keys("erase/complete/")
+      strictEqual(finished.length, 1)
     }),
     120_000
   )
@@ -588,7 +644,7 @@ layer(services)("an erase and the list of erased sessions", (it) => {
           change: ({ request }) => request.pipe(unavailable, Effect.succeed)
         })
       })
-      assertTrue(Result.isFailure(interrupted.value))
+      assertFailure(interrupted.value, unpublished)
       // Someone put an empty list in the field, and this machine's copy is gone too.
       const empty = yield* refusedText({ entries: [] })
       yield* Ref.set(store.field, O.some(empty))

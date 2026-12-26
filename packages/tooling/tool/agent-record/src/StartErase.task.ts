@@ -253,7 +253,7 @@ interface AttemptInput {
   readonly begun: boolean
 }
 
-/** The erase that an earlier run of this command journaled after this one had looked for it. */
+/** The erase that another run of this command journaled after this one had looked for it. */
 const ownJournal = ({
   jobs,
   state
@@ -261,12 +261,25 @@ const ownJournal = ({
   readonly jobs: ReadonlyArray<EraseJob>
   readonly state: EraseStatus
 }): O.Option<NextErase> =>
-  O.map(O.fromUndefinedOr(state.operation), (operation) => {
+  O.flatMap(O.fromUndefinedOr(state.operation), (operation) => {
     const [mine, left] = A.partition(jobs, (job) =>
       job.request === state.request ? Result.succeed({ job, operation, gaps: A.empty<string>() }) : Result.fail(job)
     )
-    return { started: A.head(mine), left, gone: [] }
+    return O.map(A.head(mine), (started) => ({ started: O.some(started), left, gone: [] }))
   })
+
+/** Look for an erase of these jobs that is under way already. An erase of another command stops this one. */
+const findOwn = ({
+  run,
+  jobs
+}: Pick<AttemptInput, "run" | "jobs">): Effect.Effect<
+  { readonly own: O.Option<NextErase>; readonly revision: Sha256 | undefined },
+  RebuildStopped
+> =>
+  Effect.map(eraseState({ client: run.client, requests: A.map(jobs, ({ request }) => request) }), (state) => ({
+    own: ownJournal({ jobs, state }),
+    revision: state.revision
+  }))
 
 /** Read the evidence, plan every job, and journal the first. */
 const attemptStart = Effect.fnUntraced(function* ({
@@ -275,10 +288,8 @@ const attemptStart = Effect.fnUntraced(function* ({
   patient,
   begun
 }: AttemptInput): Effect.fn.Return<Attempt, Failure, Services | Scope.Scope> {
-  const state = yield* eraseState({ client: run.client, requests: A.map(jobs, ({ request }) => request) })
-  const own = ownJournal({ jobs, state })
+  const { own, revision } = yield* findOwn({ run, jobs })
   if (O.isSome(own)) return Attempt.Done({ next: own.value })
-  const { revision } = state
   if (revision === undefined) return yield* stop("The Worker did not supply an evidence revision. No erase started.")
   const snapshot = yield* eraseSnapshot({ url: run.hold.url, kept: run.kept })
   const partly = snapshot.objects.pipe(HashMap.keys, partlyStored)
@@ -294,7 +305,11 @@ const attemptStart = Effect.fnUntraced(function* ({
   if (A.isReadonlyArrayNonEmpty(refusals)) return yield* stop(A.headNonEmpty(refusals))
   const gone = A.map(unplanned, ({ job }) => job)
   const left = A.map(ready, ({ job }) => job)
-  if (!A.isReadonlyArrayNonEmpty(ready)) return Attempt.Done({ next: { started: O.none(), left, gone } })
+  if (!A.isReadonlyArrayNonEmpty(ready)) {
+    // Another run of this command may have removed these sessions since, and not have finished.
+    const now = yield* findOwn({ run, jobs })
+    return Attempt.Done({ next: O.getOrElse(now.own, () => ({ started: O.none(), left, gone })) })
+  }
   // On the list before anything is removed, so that a command killed after this lets no line back in.
   yield* holdBeforeStart({ hold: run.hold, jobs: left })
   return yield* journal({ run, planned: A.headNonEmpty(ready), revision, rest: { left: A.drop(left, 1), gone } })
@@ -324,7 +339,8 @@ const tryStart = Effect.fnUntraced(function* (
  * **Details**
  *
  * Every job is planned each time, and one that cannot be erased stops them all before anything is journaled. A stop
- * lifts the hold. When the Worker's state is not known the hold stays, since the erase may have started.
+ * lifts the hold, unless another run of the same command has an erase under way: that one is taken over, since the two
+ * share the hold. When the Worker's state is not known the hold stays, since the erase may have started.
  *
  * @category programs
  */
@@ -332,7 +348,15 @@ export const startNext = Effect.fn("agents.startNextErase")(function* (
   input: AttemptInput
 ): Effect.fn.Return<NextErase, Failure, Services> {
   const { hold } = input.run
-  const next = yield* tryStart({ ...input, attempts: 3 }).pipe(Effect.tapError(() => liftAfterStop(hold)))
+  const next = yield* tryStart({ ...input, attempts: 3 }).pipe(
+    Effect.catch((error) =>
+      findOwn(input).pipe(
+        Effect.map(({ own }) => own),
+        Effect.catch(() => Effect.succeedNone),
+        Effect.filterOrElse(O.isSome, () => Effect.andThen(liftAfterStop(hold), Effect.fail(error)))
+      )
+    )
+  )
   if (O.isSome(next)) return next.value
   yield* sayStillHeld(hold)
   return yield* stop("Could not confirm the erase journal. Rerun the same command to check its state.")

@@ -132,8 +132,7 @@ export const heldByUs = Effect.fn("agents.heldByUs")(function* (
   const copy = yield* heldRefusals(hold.url).pipe(
     Effect.catch(() =>
       Effect.logWarning(
-        "This machine's copy of the list of erased sessions could not be read. `bun run beep agents refused` with " +
-          "--reference sets it up again."
+        "This machine's copy of the list of erased sessions could not be read. `bun run beep agents refused` with --reference sets it up again."
       ).pipe(Effect.andThen(Effect.succeedNone))
     )
   )
@@ -156,8 +155,7 @@ export const sayStillHeld = (hold: EraseHold): Effect.Effect<void, never, Servic
         onNone: () => Effect.void,
         onSome: (until) =>
           Effect.logWarning(
-            `Machines with the list of erased sessions send nothing until ${DateTime.formatIso(until)}. Running the ` +
-              "same command again takes the hold over and lifts it at the end."
+            `Machines with the list of erased sessions send nothing until ${DateTime.formatIso(until)}. Running the same command again takes the hold over and lifts it at the end.`
           )
       })
     )
@@ -191,8 +189,7 @@ export const liftAfterStop = (hold: EraseHold): Effect.Effect<void, never, Servi
     Effect.asVoid,
     Effect.catch(() =>
       Effect.logWarning(
-        "This erase may still hold the store. If it does, machines with the list of erased sessions send nothing for " +
-          "up to two hours. Running the same command again takes the hold over and lifts it at the end."
+        "This erase may still hold the store. If it does, machines with the list of erased sessions send nothing for up to two hours. Running the same command again takes the hold over and lifts it at the end."
       )
     )
   )
@@ -219,7 +216,7 @@ export const askToWait = Effect.fn("agents.askToWait")(function* (input: {
   const held = yield* heldByUs(hold)
   if (O.isNone(held))
     return yield* Effect.logWarning(
-      "No machine was asked to wait, because the list of erased sessions is not set up here or could not be written."
+      "The other machines may not be waiting, because the list of erased sessions is not set up here or 1Password did not confirm this erase's hold. If the hold was written, they send nothing for up to two hours."
     )
   if (A.isReadonlyArrayNonEmpty(starting)) yield* pauseFor(hold)
 })
