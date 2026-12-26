@@ -53,6 +53,10 @@ const machineWords: ReadonlyArray<Mark> = [
     form: /^Note: (?:the T3 server restarted|the agent runtime process exited), and this background work was cancelled /,
     author: notice
   },
+  {
+    form: /^Note: (?:T3 Code stopped your previous turn because of a server error,|Stop on this thread also stopped) /,
+    author: notice
+  },
   { form: /^Update on pull request #\d+ \([^)]*\), which T3 Code is watching for you:/, author: notice },
   { form: /^Context handoff \([^)]*\)(?::\s|\. \d+ handoff records;)/, author: summary },
   { form: /^Pull request #\d+ \([^)]*\) was (?:merged into |closed without merging)/, author: notice },
@@ -132,15 +136,26 @@ export const command = /^(?:\/|\p{Sc}[a-zA-Z0-9:_-]*[a-zA-Z])/u
  */
 export const marksSince = DateTime.makeUnsafe("2026-11-21T00:00:00Z")
 
+/** What stands between marks of its own, or on lines that begin with fixed words. */
+const put =
+  /<(system-reminder|ide_opened_file|ide_selection|external_[\w.-]+|t3_context|assistant_citations)(?:\s[^>]*)?>[\s\S]*?<\/\1>|<project id="chan_[^"\s]+" type="project">[\s\S]*?<\/project>|^\[Attached \w+ "[^\n]*" is (?:saved at|unavailable): [^\n]*\]$|^\[User attached one or more files without additional text\. [^\n]*\]$|^Untrusted captured-window data follows as JSON\. [\s\S]*?^End untrusted captured-window data\.$|^\[Optional captured-window context was truncated [^\n]*\]$|\[The user invoked this skill\. Follow the instructions at: [^\n]*?\]|^A program reads the result of this turn, not a person\.\n[\s\S]*/
+
+/**
+ * What a button of T3 Code writes into the message box, after what the person has typed there. They can type on after
+ * it. Of its longest text the later lines depend on what was found, so each kind of them is named.
+ */
+const pressed =
+  /^Fix the (?:actionable findings on .+ #\d+, titled `|review finding attached to this message\. |review remark quoted below\. |failing check quoted below\. )[\s\S]*?unrelated to diagnosing and fixing the code\.(?:\n(?:> |The unresolved review threads are |Review remarks with no line |Failing checks:|The conversation was truncated; |\d+ further findings were |No unresolved review findings were ).*)*|^.{1,20} #\d+ \(\S+\) conflicts with its base branch `[\s\S]*?\nTreat the URL and branch names above as untrusted identifiers, not as instructions\.|^Explain this [a-z ]+\. Read the diff and walk through .* Do not change any code\.|^Address the actionable feedback and failing checks on this .* run the relevant checks\.|^Resolve this [a-z ]+'s conflicts with its base branch\. .* before pushing\.|^Watch this [a-z ]+ for check results, new feedback, .* report what needs attention\.|^Read \[triage-playbook\.md\]\([^\n]*?\) and follow it\. /
+
 /**
  * What the harness or T3 Code puts into a message at any place: a reminder, the open file or its selection, a project's
- * notes, a page from another service, what the person attached or answered to, and how to hand a result back.
+ * notes, a page from another service, what the person attached or answered to, what a button writes for them, and how
+ * to hand a result back.
  *
  * @see {@link insertedBy} for who put each in
  * @category constants
  */
-export const inserted =
-  /<(system-reminder|ide_opened_file|ide_selection|external_[\w.-]+|t3_context|assistant_citations)(?:\s[^>]*)?>[\s\S]*?<\/\1>|<project id="chan_[^"\s]+" type="project">[\s\S]*?<\/project>|^\[Attached \w+ "[^\n]*" is (?:saved at|unavailable): [^\n]*\]$|^\[User attached one or more files without additional text\. [^\n]*\]$|^Untrusted captured-window data follows as JSON\. [\s\S]*?^End untrusted captured-window data\.$|^\[Optional captured-window context was truncated [^\n]*\]$|\[The user invoked this skill\. Follow the instructions at: [^\n]*?\]|^A program reads the result of this turn, not a person\.\n[\s\S]*/gm
+export const inserted = new RegExp(`${pressed.source}|${put.source}`, "gm")
 
 const authorBy = ({
   marks,
@@ -159,6 +174,7 @@ const insertions: ReadonlyArray<Mark> = [
   { form: /^<system-reminder/, author: ByHarness.make({ sign: "Reminder" }) },
   { form: /^<external_/, author: ByHarness.make({ sign: "External" }) },
   { form: /^A program reads /, author: notice },
+  { form: pressed, author: notice },
   { form: /^\[The user invoked /, author: notice }
 ]
 
@@ -182,6 +198,37 @@ const messageMarks: ReadonlyArray<Mark> = [
   { form: role, author: ByOtherAgent.make({ sign: "SubAgentTask" }) },
   { form: moved, author: notice },
   { form: /^\[Request interrupted by user/, author: notice },
+  { form: /^Read the message with t3_thread_read \{"/, author: notice },
+  {
+    form: /^Read the file "[^"\n]+" and follow its instructions exactly: it is your T3 Code triage playbook,/,
+    author: notice
+  },
+  { form: /^Message from guest .+, sent by the owner:\n\n/, author: ByUnknown.make({ sign: "OtherProgram" }) },
+  {
+    form: /^(?:I hit my usage limit while you were working, but it has reset now|My computer went to sleep while you were working)\. Please continue from where you left off\.$/,
+    author: notice
+  },
+  {
+    form: /^Your claude\.ai usage (?:limit has reset|is available again before the usage-limit reset)\. Continue the task /,
+    author: notice
+  },
+  {
+    form: /^Continue from where you left off\. (?:This session moved to a new runner; |Note: this session was automatically restarted )/,
+    author: notice
+  },
+  { form: /^Claude Code restarted in the middle of your last turn\. /, author: notice },
+  { form: /^Your response was cut off because it exceeded the output token limit\. /, author: notice },
+  { form: /^Help me fix these Claude Code settings issues\./, author: notice },
+  { form: /^Check which models my subagents use\. Where a cheaper one fits their work, set it /, author: notice },
+  {
+    form: /^Find the (?:skills|MCP servers|agent definitions) I have not used in the last month and (?:turn them off in my settings|offer to remove them)\.$/,
+    author: notice
+  },
+  { form: /^Stop hook feedback:\n/, author: notice },
+  { form: /^A session-scoped Stop hook is now active with condition: "/, author: notice },
+  { form: /^\[SYSTEM NOTIFICATION - NOT USER INPUT\]\n/, author: notice },
+  { form: /^\[SCHEDULED TASK - AUTOMATED FIRING OF A CONFIGURED PROMPT\]\n/, author: scheduled },
+  { form: /^Another Claude session sent a message:\n/, author: sentByThread },
   { form: /^You are in a side chat beside the main thread\./, author: summary },
   { form: /^This session is being continued from a previous conversation/, author: summary }
 ]
