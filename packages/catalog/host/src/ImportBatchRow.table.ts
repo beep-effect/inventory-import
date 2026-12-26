@@ -43,6 +43,9 @@ export const importBatchRow = sqliteTable(
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     index("importBatchRow_import").on(t.organizationId, t.importId, t.confirmedAt),
+    index("importBatchRow_unwritten")
+      .on(t.organizationId, t.importId)
+      .where(sql`${t.created} IS NULL`),
     check("importBatchRow_created_count", sql`${t.created} >= 0`),
     check("importBatchRow_updated_count", sql`${t.updated} >= 0`),
     check("importBatchRow_already_count", sql`${t.already} >= 0`),

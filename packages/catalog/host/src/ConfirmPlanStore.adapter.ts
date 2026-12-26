@@ -194,14 +194,15 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
 
     // A plan is kept by the sweep a day after its staging, so the partial index of the plans not kept holds these. The
     // bound on `stagedAt` is true of every plan: it has SQLite read that index and not the primary key, which also
-    // starts with the organization and holds every plan it ever staged.
+    // starts with the organization and holds every plan it ever staged. A confirm is read from its own row too, for as
+    // long as that row has no counts: its plan may be kept by then, and it has no row before the model has written one.
     const findUnwritten = SqlSchema.findAll({
       Request: UnwrittenAsked,
       Result: S.Struct({ importId: ImportId }),
       execute: ({ organizationId, except }) =>
         query((db) =>
           db
-            .selectDistinct({ importId: confirmPlan.importId })
+            .select({ importId: confirmPlan.importId })
             .from(confirmPlan)
             .where(
               and(
@@ -223,6 +224,18 @@ export const ConfirmPlanStoreD1: Layer.Layer<ConfirmPlanStore, never, D1 | D1Cli
                     )
                 )
               )
+            )
+            .union(
+              db
+                .select({ importId: importBatchRow.importId })
+                .from(importBatchRow)
+                .where(
+                  and(
+                    eq(importBatchRow.organizationId, organizationId),
+                    sql`${importBatchRow.created} IS NULL`,
+                    ne(importBatchRow.importId, except)
+                  )
+                )
             )
             .orderBy(asc(confirmPlan.importId))
         )

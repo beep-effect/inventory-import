@@ -14,6 +14,7 @@
 
 import type { SQL } from "drizzle-orm"
 import { and, desc, eq, inArray, isNotNull, notExists, sql } from "drizzle-orm"
+import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core"
 import { alias } from "drizzle-orm/sqlite-core"
 
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
@@ -34,6 +35,25 @@ export type Selects = Pick<DrizzleBuilders, "select">
 
 const heldBatch = alias(importBatch, "heldBatch")
 const laterPress = alias(importBatchRow, "laterPress")
+
+/** A table whose rows are confirms: today's or the model's, under its own name or another. */
+type Confirms = SQLiteTable & { readonly confirmedAt: SQLiteColumn }
+
+/**
+ * The one order that decides which confirm of an import is its last: the one confirmed last, and of two at the same
+ * moment the one recorded later. Every read of an import's last confirm orders by it and takes the first row.
+ *
+ * **Gotchas**
+ *
+ * It ranks every confirm it is given. A read that must leave out one still being written, or one told to the person as
+ * failed, says so in its own condition.
+ *
+ * @category getters
+ */
+export const lastConfirmFirst = (confirms: Confirms): readonly [SQL, SQL] => [
+  desc(confirms.confirmedAt),
+  sql`${confirms}.rowid DESC`
+]
 
 // A press whose failure line is in the trail was told to the person as failed: the line's id is the press's own.
 const notRefused = ({
@@ -88,8 +108,9 @@ export const pressHeldByModelAlone = (db: Selects): SQL | undefined =>
   )
 
 /**
- * True for the row of `importBatchRow` that is its import's last confirm: the one `importDraft.importedBy` and
- * `importedAt` name. Of two at the same moment it is the later written.
+ * True for the row of `importBatchRow` that is its import's last confirm with its counts written and never told to the
+ * person as failed. While a later confirm is still being written the earlier one stays the last, with its own name,
+ * moment and counts. Which of two is later is decided by `lastConfirmFirst`.
  *
  * @category predicates
  */
@@ -105,5 +126,5 @@ export const lastPressOfModel = (db: Selects): SQL =>
         notRefused({ db, press: laterPress })
       )
     )
-    .orderBy(desc(laterPress.confirmedAt), sql`${laterPress}.rowid DESC`)
+    .orderBy(...lastConfirmFirst(laterPress))
     .limit(1)}`

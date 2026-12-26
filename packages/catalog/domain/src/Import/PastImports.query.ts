@@ -14,8 +14,7 @@
  * line and its status are in `importDraft`, which `DraftRows` writes, so `waitsFor` names it. The confirm's own row
  * (`importBatch`) and the items it counts (`item`) are written by the Confirm and Take back endpoints' own batches,
  * which are no projection, view or stream, so no receipt waits for them: those endpoints answer after their batch. An
- * import with no `importBatch` left is read from the row `ImportBatches` writes. No press leaves one that way while
- * those batches are written, so `waitsFor` does not name it.
+ * import with no `importBatch` left is read from the row `ImportBatches` writes, so `waitsFor` names that too.
  *
  * @packageDocumentation
  */
@@ -32,6 +31,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { DraftRows } from "../Draft/DraftRows.projection.ts"
+import { ImportBatches } from "../Draft/ImportBatches.projection.ts"
 import { $I } from "../internal/identity.ts"
 import { ImportListStore } from "./ImportListStore.port.ts"
 import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
@@ -41,8 +41,8 @@ import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
  *
  * **Details**
  *
- * Asked with a command's receipt as `atLeast`, it waits until `DraftRows` has handled that command's events, and fails
- * `ConsistencyTimeout` after 10 seconds when it has not, with the command still committed.
+ * Asked with a command's receipt as `atLeast`, it waits until `DraftRows` and `ImportBatches` have handled that
+ * command's events, and fails `ConsistencyTimeout` after 10 seconds when they have not, with the command still committed.
  *
  * @category models
  */
@@ -50,7 +50,7 @@ export class PastImports extends Domain.Query(
   "PastImports",
   {
     success: PastImportList,
-    waitsFor: [DraftRows],
+    waitsFor: [DraftRows, ImportBatches],
     middleware: [Session],
     rejects: [StorageUnavailable]
   },

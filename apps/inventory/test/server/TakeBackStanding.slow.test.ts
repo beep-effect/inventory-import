@@ -24,6 +24,10 @@ import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEve
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+import {
+  NotConfirmedPreview,
+  StoredTakeBackPreview
+} from "@inventory/catalog-domain/Import/values/StoredTakeBackPreview.value"
 import type { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -49,7 +53,7 @@ const standing = Effect.fn("test.standing")(function* (
 ): Effect.fn.Return<TakeBackPreviewRead, StorageUnavailable | Cause.NoSuchElementError, TakeBackPreviewStore> {
   const previews = yield* TakeBackPreviewStore
   const read = yield* previews.preview(id, organization)
-  return yield* Effect.fromOption(read)
+  return yield* Effect.fromOption(StoredTakeBackPreview.shown(read))
 })
 
 /** The same once the walk of the import's take-back is recorded in the model's rows. */
@@ -203,7 +207,7 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 
         yield* sql`DELETE FROM importBatchRow WHERE organizationId = ${organization} AND importId = ${id}`
         const previews = yield* TakeBackPreviewStore
         const read = yield* previews.preview(id, organization)
-        expect(read).toEqual(O.none())
+        expect(read).toEqual(NotConfirmedPreview.make({}))
         const shown = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(as(who.id))
         expect([shown.takeBack.confirms.length, shown.takeBack.removable]).toEqual([1, 1])
       })

@@ -46,14 +46,16 @@ import { BatchTakeBack, ImportBatch, TakeBackCounts } from "./values/ImportBatch
 import type { InputPlace } from "./values/InputPlace.value.ts"
 
 /**
- * What the batches in memory hold: each import's staging, each confirm by its plan's key, each import's outcomes in the order written, every
- * changed value, every line, and the place of every write already made.
+ * What the batches in memory hold: each import's staging, each confirm by its plan's key and in the order recorded, each
+ * import's outcomes in the order written, every changed value, every line, and the place of every write already made.
  *
  * @category models
  */
 export type ImportBatchesState = {
   readonly files: HashMap.HashMap<string, BatchStaged>
   readonly batches: HashMap.HashMap<string, ImportBatch>
+  /** The confirms' ids in the order they were recorded, as the rows of a table have one. */
+  readonly recorded: ReadonlyArray<string>
   readonly outcomes: HashMap.HashMap<string, ReadonlyArray<BatchOutcome>>
   readonly changes: ReadonlyArray<BatchChange>
   readonly lines: ReadonlyArray<BatchLine>
@@ -68,6 +70,7 @@ export type ImportBatchesState = {
 export const emptyBatches: ImportBatchesState = {
   files: HashMap.empty(),
   batches: HashMap.empty(),
+  recorded: [],
   outcomes: HashMap.empty(),
   changes: [],
   lines: [],
@@ -215,6 +218,7 @@ export const confirmedOnce: {
       ? now
       : {
           ...now,
+          recorded: A.append(now.recorded, write.plan),
           batches: HashMap.set(
             now.batches,
             write.plan,

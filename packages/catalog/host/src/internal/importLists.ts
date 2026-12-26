@@ -16,7 +16,7 @@ import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import type { SQL } from "drizzle-orm"
-import { and, desc, eq, exists, inArray, isNotNull, not, or, sql } from "drizzle-orm"
+import { and, eq, exists, inArray, isNotNull, not, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/sqlite-core"
 
 import type { Pending } from "@beep/d1/D1"
@@ -45,7 +45,7 @@ import type { ImportStoreKit } from "./importKit.ts"
 import { ItemsGuard, ListName, Scope, listCodecs } from "./importKit.ts"
 import type { ImportReads } from "./importReads.ts"
 import type { Selects } from "./modelAlone.ts"
-import { lastPressOfModel, pressHeldByModelAlone } from "./modelAlone.ts"
+import { lastConfirmFirst, lastPressOfModel, pressHeldByModelAlone } from "./modelAlone.ts"
 import { storageRefused } from "./storage.ts"
 import { wholeSuggestionWhere } from "./suggestionRows.ts"
 
@@ -383,7 +383,7 @@ export const listsOf = Effect.fnUntraced(function* (
       S.Opaque<PastImport>()(PastImport.annotateKey({ description: "One confirmed import read from the database" }))
     )
   )
-  // The last confirm of each import: the one confirmed last, the later written of two at the same moment.
+  // The last confirm of each import.
   const last = alias(importBatch, "x")
   const lastBatch = (db: Selects) =>
     and(
@@ -393,7 +393,7 @@ export const listsOf = Effect.fnUntraced(function* (
         .select({ at: sql`${last}.rowid` })
         .from(last)
         .where(and(eq(last.organizationId, importDraft.organizationId), eq(last.importId, importDraft.id)))
-        .orderBy(desc(last.confirmedAt), sql`${last}.rowid DESC`)
+        .orderBy(...lastConfirmFirst(last))
         .limit(1)}`
     )
   // A draft of the organization, staged through the model, with a last confirm: today's, or the model's where today's
@@ -433,11 +433,11 @@ export const listsOf = Effect.fnUntraced(function* (
             fileName: importDraft.fileName,
             rowCount: importDraft.rowCount,
             status: importDraft.status,
-            // The draft keeps the name and the moment of the confirm that was committed, written at the press.
-            confirmedByName: sql`coalesce(${importBatch.confirmedByName}, ${importDraft.importedBy})`.as(
+            // The name, the moment and what was not imported are one confirm's: only one of the two tables is joined.
+            confirmedByName: sql`coalesce(${importBatch.confirmedByName}, ${importBatchRow.confirmedByName})`.as(
               "confirmedByName"
             ),
-            confirmedAt: sql`coalesce(${importBatch.confirmedAt}, ${importDraft.importedAt})`.as("confirmedAt"),
+            confirmedAt: sql`coalesce(${importBatch.confirmedAt}, ${importBatchRow.confirmedAt})`.as("confirmedAt"),
             notImported: sql`coalesce(${importBatch.notImported}, ${importBatchRow.notImported})`.as("notImported"),
             items: sql`${db
               .select({ n: sql`COUNT(*)` })
@@ -451,7 +451,7 @@ export const listsOf = Effect.fnUntraced(function* (
           .leftJoin(importBatchRow, and(pressHeldByModelAlone(db), lastPressOfModel(db)))
           .where(confirmedIn(organizationId))
           .orderBy(
-            sql`coalesce(${importBatch.confirmedAt}, ${importDraft.importedAt}) DESC`,
+            sql`coalesce(${importBatch.confirmedAt}, ${importBatchRow.confirmedAt}) DESC`,
             sql`coalesce(${importBatch}.rowid, ${importBatchRow}.rowid) DESC`
           )
         return O.match(limit, { onNone: () => all, onSome: (most) => all.limit(most) })

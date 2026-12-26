@@ -21,9 +21,15 @@ import { TakeBackState } from "@inventory/catalog-contract/Import/values/TakeBac
 import { UnusedColumn } from "@inventory/catalog-contract/Import/values/UnusedColumn.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import {
+  beingTakenBack,
+  filterAfterTakeBack,
+  filterOf,
+  finishedLateSentence,
+  headerLineSentence,
   importFinishedLateSentence,
   noLongerTakenBack,
   omittedSentence,
+  resultTitle,
   resultViews,
   takeBackOffered,
   tookBackSentence,
@@ -161,6 +167,60 @@ describe("the Result step's sentences", () => {
     })
     expect(tookBackSentence(viewAt({ revision: 1, history: [event] }))).toBe("Took back 3 items from items.csv, kept 1")
     expect(tookBackSentence(viewAt({ revision: 1 }))).toBe("items.csv has nothing left to take back")
+  })
+
+  it("says a second take-back is being taken back until its own numbers are there, never the first one's", () => {
+    const confirmed = ImportEvent.cases.Confirmed.make({
+      batchId: confirm,
+      by: "Dana",
+      at,
+      created: 3,
+      updated: 0,
+      already: 0,
+      notImported: 0
+    })
+    const tookBack = (removed: number) =>
+      ImportEvent.cases.TakenBack.make({
+        batchId: confirm,
+        by: "Dana",
+        at,
+        removed,
+        restored: 0,
+        kept: 0,
+        finishedLate: true
+      })
+    const said = (history: ReadonlyArray<ImportEvent>) => {
+      const view = viewAt({ revision: 4, status: "TakenBack", history })
+      return {
+        running: beingTakenBack(view),
+        title: resultTitle(view),
+        line: headerLineSentence({ view, result }),
+        late: O.isSome(finishedLateSentence(view)),
+        toast: tookBackSentence(view),
+        after: filterAfterTakeBack(view),
+        opens: filterOf({ view, result: resultOf(["Created"]), chosen: O.none() })
+      }
+    }
+    const running = "items.csv is being taken back. The numbers show here when that is done."
+    expect(said([confirmed, tookBack(3), confirmed])).toEqual({
+      running: true,
+      title: "Taking back items.csv",
+      line: running,
+      late: false,
+      toast: running,
+      after: O.none(),
+      opens: "All"
+    })
+    const done = said([confirmed, tookBack(3), confirmed, tookBack(2)])
+    expect(done).toEqual({
+      running: false,
+      title: "Took back items.csv",
+      line: expect.stringContaining("removed 2 items"),
+      late: true,
+      toast: "Took back 2 items from items.csv",
+      after: O.some("TakenBack"),
+      opens: "TakenBack"
+    })
   })
 
   it("says an import took longer than usual only when it was finished late and is still in force", () => {

@@ -10,10 +10,8 @@
  *
  * Where it reads: today's `importChange`, through `ImportListStore`, with whether a value was taken back worked out
  * from its confirm and its item. `importChange` is written by the Confirm endpoint's own batch, which is no projection,
- * view or stream, so the query names nothing in `waitsFor` and a receipt passed as `atLeast` waits for nothing: the
- * endpoint answers after its batch. The values of an import with no `importBatch` left are read from the rows
- * `ImportBatches` writes. No press leaves an import that way while those batches are written, so `waitsFor` does not
- * name `ImportBatches` either.
+ * view or stream, so no receipt waits for it: the endpoint answers after its batch. The values of an import with no
+ * `importBatch` left are read from the rows `ImportBatches` writes, so `waitsFor` names that projection.
  *
  * @packageDocumentation
  */
@@ -29,11 +27,17 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
+import { ImportBatches } from "../Draft/ImportBatches.projection.ts"
 import { $I } from "../internal/identity.ts"
 import { ImportListStore } from "./ImportListStore.port.ts"
 
 /**
  * Every value the organization's imports wrote that differs from its file, newest first: what the file said, what was stored and who decided it
+ *
+ * **Details**
+ *
+ * Asked with a command's receipt as `atLeast`, it waits until `ImportBatches` has handled that command's events, and
+ * fails `ConsistencyTimeout` after 10 seconds when it has not, with the command still committed.
  *
  * **Gotchas**
  *
@@ -48,6 +52,7 @@ export class ImportChanges extends Domain.Query(
       description:
         "Every value the organization's imports wrote that differs from its file, newest first, at most 5,000 of them"
     }),
+    waitsFor: [ImportBatches],
     middleware: [Session],
     rejects: [StorageUnavailable]
   },

@@ -11,6 +11,7 @@ import type * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -170,7 +171,48 @@ export const historyLines = (input: {
 export const historyShown = (lines: ReadonlyArray<HistoryLine>): boolean => lines.length >= 2
 
 /**
- * The view the result opens on until the person picks one: what was taken back, else what was left out, else all.
+ * Whether a take-back of the import was pressed and its numbers are not stored yet.
+ *
+ * **Details**
+ *
+ * The import stands taken back while the last line of its history is something else. An earlier take-back, from before
+ * a reopen, says nothing of the one that is running.
+ *
+ * @category predicates
+ */
+export const beingTakenBack = (view: ImportView): boolean =>
+  ImportStatus.is.TakenBack(view.status) && O.exists(A.last(view.history), P.not(ImportEvent.guards.TakenBack))
+
+/**
+ * What the step says of an import that is being taken back, in its header line and its toast.
+ *
+ * @category formatting
+ */
+export const beingTakenBackSentence = (view: ImportView): string =>
+  `${view.fileName} is being taken back. The numbers show here when that is done.`
+
+/**
+ * The step's title: what was done with the file last, or that it is being taken back.
+ *
+ * @category formatting
+ */
+export const resultTitle = (view: ImportView): string => {
+  if (beingTakenBack(view)) return `Taking back ${view.fileName}`
+  return ImportStatus.is.TakenBack(view.status) ? `Took back ${view.fileName}` : `Imported ${view.fileName}`
+}
+
+/**
+ * The view a finished press of Take back puts the step on. While the take-back is running it is none: the step then
+ * opens on a view of its own, and moves to Taken back once the numbers are there.
+ *
+ * @category getters
+ */
+export const filterAfterTakeBack = (done: ImportView): O.Option<ResultFilter> =>
+  beingTakenBack(done) ? O.none() : O.some(ResultFilter.Enum.TakenBack)
+
+/**
+ * The view the result opens on until the person picks one: what was taken back, once that is done, else what was left
+ * out, else all.
  *
  * @category getters
  */
@@ -182,7 +224,7 @@ export const filterOf = (input: {
   O.match(input.chosen, {
     onSome: (chosen) => chosen,
     onNone: () =>
-      ImportStatus.is.TakenBack(input.view.status)
+      ImportStatus.is.TakenBack(input.view.status) && !beingTakenBack(input.view)
         ? ResultFilter.Enum.TakenBack
         : input.result.notImported > 0
           ? ResultFilter.Enum.NotImported
@@ -309,19 +351,22 @@ const importedLine = (result: ImportResult) => {
 }
 
 /**
- * The grey line under the title: who took the import back, when and what it did, else who imported it and when.
+ * The grey line under the title: who took the import back, when and what it did, or that it is being taken back, else
+ * who imported it and when.
  *
  * @category formatting
  */
 export const headerLineSentence = (input: { readonly view: ImportView; readonly result: ImportResult }): string =>
-  A.findLast(input.view.history, ImportEvent.guards.TakenBack).pipe(
-    O.filter(() => ImportStatus.is.TakenBack(input.view.status)),
-    O.match({
-      onSome: (event) =>
-        `${event.by} · ${when(event.at)} · removed ${items(event.removed)}${event.restored > 0 ? ` · restored ${event.restored}` : ""}`,
-      onNone: () => importedLine(input.result)
-    })
-  )
+  beingTakenBack(input.view)
+    ? beingTakenBackSentence(input.view)
+    : A.findLast(input.view.history, ImportEvent.guards.TakenBack).pipe(
+        O.filter(() => ImportStatus.is.TakenBack(input.view.status)),
+        O.match({
+          onSome: (event) =>
+            `${event.by} · ${when(event.at)} · removed ${items(event.removed)}${event.restored > 0 ? ` · restored ${event.restored}` : ""}`,
+          onNone: () => importedLine(input.result)
+        })
+      )
 
 /**
  * What the Result step says of a take-back whose request was cut off and that the server finished later
@@ -334,13 +379,13 @@ export const headerLineSentence = (input: { readonly view: ImportView; readonly 
  *
  * The import's last take-back, when it was finished late (`finishedLate`), in one sentence with the counts the
  * history reads ("The take-back of items_messy.csv was interrupted and has now finished: removed 155 items."); none for a
- * take-back its own press finished, and none once the import is open again.
+ * take-back its own press finished, none while a later one is running, and none once the import is open again.
  *
  * @category formatting
  */
 export const finishedLateSentence = (view: ImportView): O.Option<string> =>
   A.findLast(view.history, ImportEvent.guards.TakenBack).pipe(
-    O.filter((event) => event.finishedLate && ImportStatus.is.TakenBack(view.status)),
+    O.filter((event) => event.finishedLate && ImportStatus.is.TakenBack(view.status) && !beingTakenBack(view)),
     O.map(
       (event) =>
         `The take-back of ${view.fileName} was interrupted and has now finished: removed ${items(event.removed)}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}.`
@@ -364,7 +409,7 @@ export const importFinishedLateSentence = (view: ImportView): O.Option<string> =
   )
 
 /**
- * The toast after a take-back: the whole take-back's numbers, over every confirm it undid.
+ * The toast after a take-back: the whole take-back's numbers, over every confirm it undid, or that it is running.
  *
  * @category formatting
  */
@@ -374,6 +419,7 @@ export const tookBackSentence = (done: ImportView): string =>
     O.match({
       onSome: (event) =>
         `Took back ${items(event.removed)} from ${done.fileName}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}`,
-      onNone: () => `${done.fileName} has nothing left to take back`
+      onNone: () =>
+        beingTakenBack(done) ? beingTakenBackSentence(done) : `${done.fileName} has nothing left to take back`
     })
   )

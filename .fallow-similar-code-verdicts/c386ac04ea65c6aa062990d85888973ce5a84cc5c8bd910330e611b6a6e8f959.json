@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c386ac04ea65c6aa062990d85888973ce5a84cc5c8bd910330e611b6a6e8f959",
+  "review_key": "similar-code:review:v1:26bd7a336e48db833dd5ce25de3b8b279ef2655fa40a24ca23f7ad8cf6df0363",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both read the last take-back while the import stands taken back. The header line always has text, with the running take-back and the import itself as its other cases. The alert is there only for a take-back that finished late, and names the file and what was kept. They differ in condition, result type and words."
+}

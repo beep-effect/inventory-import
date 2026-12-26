@@ -12,7 +12,6 @@ import * as Result from "effect/Result"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
-import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { registryOf } from "@inventory/client/Api.atoms"
 import { readerWording } from "@inventory/client/Reader.atoms"
@@ -25,7 +24,7 @@ import { ResultActions } from "./ResultActions.component.tsx"
 import { ResultNotices } from "./ResultNotices.component.tsx"
 import { ResultParts } from "./ResultParts.component.tsx"
 import { chosenFilterOf, noTakeBack, takeBackAvailabilityOf } from "./ResultStep.atoms.ts"
-import { filterOf, headerLineSentence, resultViews, takeBackOffered } from "./ResultStep.rules.ts"
+import { filterOf, headerLineSentence, resultTitle, resultViews, takeBackOffered } from "./ResultStep.rules.ts"
 import { reopenResult, takeBackResult } from "./ResultStep.runtime.ts"
 import { resultBindingOf } from "./ResultTable.atoms.ts"
 import type { ResultFilter } from "./values/ResultFilter.value.ts"
@@ -52,7 +51,6 @@ export type ResultStepProps = {
  */
 export function ResultStep(props: ResultStepProps) {
   const { view, result } = props
-  const takenBack = ImportStatus.is.TakenBack(view.status)
   // The stored preview still decides whether a take-back would affect any items.
   const offered = takeBackOffered({ view, canImport: props.canImport })
   const availability = useAtomValue(offered ? takeBackAvailabilityOf(view.id) : noTakeBack)
@@ -67,7 +65,7 @@ export function ResultStep(props: ResultStepProps) {
     <div className="flex h-full flex-col">
       <PageHeader>
         <PageHeaderContent>
-          <PageHeaderTitle>{takenBack ? `Took back ${view.fileName}` : `Imported ${view.fileName}`}</PageHeaderTitle>
+          <PageHeaderTitle>{resultTitle(view)}</PageHeaderTitle>
           <PageHeaderLine>{headerLineSentence({ view, result })}</PageHeaderLine>
         </PageHeaderContent>
         <ResultActions

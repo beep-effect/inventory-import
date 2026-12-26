@@ -2,9 +2,10 @@
  * `ImportListStore` on a fresh D1, the store `PastImports` reads: with one confirmed import more than the first screen
  * lists, the newest 50 are listed, last confirmed first, and the total counts the one left out; the other
  * organization's list holds none of them. Said plainly: a test of the store; what `PastImports` answers from it is
- * tested on the model in memory. An import today's tables no longer hold is listed from the model's by the name and the
- * moment its press wrote, and its changed values say what was taken back; while today's tables hold it, theirs is
- * what is read. The one thing not to break: a list holds the organization it names and no other.
+ * tested on the model in memory. An import today's tables no longer hold is listed from the model's last counted
+ * confirm, its name, moment and count all from that one row, and its changed values say what was taken back; while
+ * today's tables hold it, theirs is what is read. The one thing not to break: a list holds the organization it names and
+ * no other.
  *
  * @packageDocumentation
  */
@@ -48,6 +49,9 @@ const listed = Layer.merge(ImportStoreD1, ImportListStoreD1).pipe(Layer.provideM
 /** What the store answers for a list of confirmed imports. */
 type ImportListStorePast = Effect.Success<ReturnType<ImportListStore["Service"]["past"]>>
 
+/** One line of that list. */
+type PastLine = ImportListStorePast["imports"][number]
+
 /** A confirmed import and the press that confirmed it. */
 type Pressed = { readonly draft: ImportId; readonly press: ConfirmId }
 
@@ -87,9 +91,28 @@ const pastOf = Effect.fnUntraced(function* (
   return yield* lists.past(PastImportListQuery.make({ organizationId: editor.organizationId, limit: O.some(most) }))
 })
 
+/** The line of one import as the model's row written by `heldByTheModel` tells it, and the other lines as they were. */
+const toldByTheModel = (asked: {
+  readonly lines: ReadonlyArray<PastLine>
+  readonly draft: ImportId
+  readonly at: string
+  readonly notImported: number
+}): { readonly told: ReadonlyArray<PastLine>; readonly others: ReadonlyArray<PastLine> } => ({
+  told: A.map(
+    A.filter(asked.lines, (line) => line.id === asked.draft),
+    (line) =>
+      Struct.assign(line, {
+        confirmedByName: "A former member",
+        confirmedAt: DateTime.makeUnsafe(asked.at),
+        notImported: asked.notImported
+      })
+  ),
+  others: A.filter(asked.lines, (line) => line.id !== asked.draft)
+})
+
 /**
- * Writes the model's row of a press as its projection does: stamped when the projection met the event, under the name
- * the member record held by then. `counted` false is a confirm still being written.
+ * Writes the model's row of a press as its projection does: the moment is the confirm event's own, the name the one the
+ * member record held once the projection met it. `counted` false is a confirm still being written.
  */
 const heldByTheModel = Effect.fnUntraced(function* (
   row: Pressed & { readonly at: string; readonly notImported: number; readonly counted: boolean }
@@ -149,7 +172,7 @@ layer(listed)("D1 lists of confirmed imports", (it) => {
 
 layer(listed)("D1 lists of imports the catalog's model holds", (it) => {
   it.effect(
-    "lists an import today's tables no longer hold as it was, by the name and the moment of its press",
+    "lists an import today's tables no longer hold by the name, the moment and the count of the model's one row",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       StorageUnavailable | SqlError.SqlError,
@@ -160,13 +183,16 @@ layer(listed)("D1 lists of imports the catalog's model holds", (it) => {
       yield* confirmedOne(3)
       const before = yield* pastOf(10)
       expect([A.map(before.imports, (line) => line.id)[1], before.total]).toEqual([held.draft, 3])
-      // The model's row of the press carries another name and a later moment, and neither may reach the list.
-      yield* heldByTheModel({ ...held, at: "2031-01-01T00:00:00.000Z", notImported: 1, counted: true })
+      // The model's row carries another name, moment and count than the draft: the line is that row's, and its place too.
+      const at = "2031-01-01T00:00:00.000Z"
+      yield* heldByTheModel({ ...held, at, notImported: 7, counted: true })
       yield* emptiedOfToday(held.draft)
+      const { told, others } = toldByTheModel({ lines: before.imports, draft: held.draft, at, notImported: 7 })
+      const expected = [...told, ...others]
       const after = yield* pastOf(10)
-      expect(after).toEqual(before)
+      expect([after.imports, after.total]).toEqual([expected, 3])
       const two = yield* pastOf(2)
-      expect([two.imports, two.total]).toEqual([A.take(before.imports, 2), 3])
+      expect([two.imports, two.total]).toEqual([A.take(expected, 2), 3])
     })
   )
 })
@@ -196,16 +222,23 @@ layer(listed)("D1 lists while a confirm is written, and where the two records di
       const uncounted = yield* pastOf(10)
       expect([A.some(uncounted.imports, (line) => line.id === writing.draft), uncounted.total]).toEqual([false, 2])
 
-      // An earlier press that was counted still speaks for the import while a later one is written.
+      // An earlier press that was counted speaks for the import while a later one is written: its own moment and place.
+      const earlierAt = "1969-12-31T00:00:00.000Z"
       yield* heldByTheModel({
         draft: writing.draft,
         press: ConfirmId.make(SecureRandom.uuidV4Unsafe()),
-        at: "1969-12-31T00:00:00.000Z",
+        at: earlierAt,
         notImported: 1,
         counted: true
       })
       const reconfirming = yield* pastOf(10)
-      expect(reconfirming).toEqual(before)
+      const { told, others } = toldByTheModel({
+        lines: before.imports,
+        draft: writing.draft,
+        at: earlierAt,
+        notImported: 1
+      })
+      expect([reconfirming.imports, reconfirming.total]).toEqual([[...others, ...told], 3])
 
       // A press told to the person as failed is no confirm, whatever the model counted for it.
       yield* sql`INSERT INTO activity (organizationId, id, actorId, actorName, action, detail, createdAt)

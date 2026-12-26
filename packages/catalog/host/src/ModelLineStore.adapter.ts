@@ -52,7 +52,8 @@ import { DisplayName } from "@inventory/kernel/Text"
 import { importBatch } from "./ImportBatch.table.ts"
 import { importLineRow } from "./ImportLineRow.table.ts"
 import { $I } from "./internal/identity.ts"
-import { confirmActions, noOriginalTakeBack } from "./internal/preserveConfirmLines.ts"
+import { confirmActions, takeBackActions } from "./internal/lineActions.ts"
+import { noOriginalTakeBack } from "./internal/preserveConfirmLines.ts"
 import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
 
 /** One organization's newest lines, as many as asked. */
@@ -105,8 +106,6 @@ export const ModelLineStoreD1: Layer.Layer<ModelLineStore, never, D1Client.D1Cli
   Effect.gen(function* () {
     const query = yield* drizzleReads
 
-    // The stored action of a take-back line: the fact's tag, or the title on a line with none.
-    const takeBackActions = ["TookBack", "TookBackAnImport"]
     const takeBacksRead = LineKept.is.ByTheModel(takeBackLineKept)
     // A confirm's line whose confirm today's tables hold; a take-back's whose take-back they hold.
     const confirmHeld = and(inArray(importLineRow.action, confirmActions), eq(importBatch.id, importLineRow.pressId))

@@ -33,10 +33,11 @@ export interface ConfirmPlanStoreShape {
     readonly commandId: ConfirmId
   }) => Effect.Effect<O.Option<StagedConfirmPlan>, StorageUnavailable>
   /**
-   * Read the organization's imports, other than `except`, that may still be writing a plan: each has one whose items
-   * are not counted yet and which the sweep has not kept. A plan is staged before its confirm is sent, so an import
-   * is not missed in the first day of its writing. One whose confirm was refused, or that has just ended, can be among
-   * them, so the caller asks each import whether it is still writing.
+   * Read the organization's imports, other than `except`, that may still be writing a plan: each has a recorded confirm
+   * whose items are not counted yet, or a plan with no counts that the sweep has not kept. A plan is staged before its
+   * confirm is sent, so an import is not missed before the model has recorded its confirm, and the confirm answers it
+   * however long its writing takes. One whose confirm was refused, or that has just ended, can be among them, so the
+   * caller asks each import whether it is still writing.
    */
   readonly unwritten: (asked: {
     readonly organizationId: string

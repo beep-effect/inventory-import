@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4cd92857a044cb3a3652af6b974a8e02b152b1d29ea158e313e16b459832b740",
+  "review_key": "similar-code:review:v1:d05dffa807a400bd984325b75aa375bb6ee769adabe5a415cc2b8a5ef9081792",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "One holds when no line of the take-back is stored, matched by the take-back's id or by member and moment. The other holds when no failure line of the confirm is stored, matched by the line's own id. They share only the shape of a not-exists query; the actions and the keys they match differ."
+}

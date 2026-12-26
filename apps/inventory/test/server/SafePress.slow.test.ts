@@ -158,7 +158,7 @@ layer(database, { timeout: "60 seconds" })("what a press reads on D1", (it) => {
   )
 
   it.effect(
-    "the imports that may be writing are those with a plan neither counted nor kept, of the asking organization",
+    "the imports that may be writing are those with an uncounted confirm or a plan neither counted nor kept, of the asking organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       S.SchemaError | SqlError.SqlError | StorageUnavailable,
@@ -173,11 +173,16 @@ layer(database, { timeout: "60 seconds" })("what a press reads on D1", (it) => {
       const writing = importOf("12")
       const written = importOf("13")
       const kept = importOf("14")
-      // Kept first, while its plan is the only one there is.
-      yield* plans.stage({
-        organizationId: prairie,
-        plan: emptyPlanOf({ importId: kept, commandId: confirmOf("24"), digest: "digest" })
-      })
+      const keptWriting = importOf("16")
+      // Kept first, while their plans are the only ones there are.
+      yield* Effect.forEach(
+        [
+          { importId: kept, commandId: confirmOf("24") },
+          { importId: keptWriting, commandId: confirmOf("27") }
+        ],
+        (one) => plans.stage({ organizationId: prairie, plan: emptyPlanOf({ ...one, digest: "digest" }) }),
+        { concurrency: 1, discard: true }
+      )
       const now = yield* DateTime.now
       const page = ConfirmPlanExpiryPage.make({
         before: DateTime.add(now, { milliseconds: 1 }),
@@ -185,7 +190,7 @@ layer(database, { timeout: "60 seconds" })("what a press reads on D1", (it) => {
         take: 10
       })
       const expired = yield* plans.expired(page)
-      expect(expired).toHaveLength(1)
+      expect(expired).toHaveLength(2)
       yield* Effect.forEach(expired, plans.keepAccepted, { concurrency: 1, discard: true })
       const calls = [
         { organizationId: prairie, importId: own, commandId: confirmOf("20") },
@@ -206,17 +211,20 @@ layer(database, { timeout: "60 seconds" })("what a press reads on D1", (it) => {
         }
       )
       yield* sql`INSERT INTO importBatchRow (organizationId,id,importId,confirmedById,confirmedByName,confirmedAt)
-      VALUES (${prairie},${idOf("22")},${writing},'mem_dana','Dana Whitfield',${at})`
+      VALUES (${prairie},${idOf("22")},${writing},'mem_dana','Dana Whitfield',${at}),
+        (${prairie},${idOf("27")},${keptWriting},'mem_dana','Dana Whitfield',${at})`
       yield* sql`INSERT INTO importBatchRow (organizationId,id,importId,confirmedById,confirmedByName,confirmedAt,created,updated,already,notImported)
       VALUES (${prairie},${idOf("23")},${written},'mem_dana','Dana Whitfield',${at},1,0,0,0)`
       const found = yield* plans.unwritten({ organizationId: prairie, except: own })
-      expect(found).toEqual([unsent, writing])
+      // An import confirmed more than a day ago and still being written has a kept plan, and its confirm no counts.
+      expect(found).toEqual([unsent, writing, keptWriting])
 
       const read = yield* plansOf(plans.unwritten({ organizationId: prairie, except: own }))
       expect(read).toHaveLength(1)
       for (const plan of read) {
         expect(plan).toContain("confirmPlan USING INDEX confirmPlanExpiry (organizationId=? AND stagedAt>?)")
         expect(plan).toMatch(/SEARCH importBatchRow USING INDEX \S+ \(organizationId=\? AND id=\?\)/)
+        expect(plan).toContain("importBatchRow USING INDEX importBatchRow_unwritten (organizationId=?)")
       }
     })
   )

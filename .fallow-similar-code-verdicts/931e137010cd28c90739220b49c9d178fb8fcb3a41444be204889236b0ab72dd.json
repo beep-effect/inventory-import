@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:931e137010cd28c90739220b49c9d178fb8fcb3a41444be204889236b0ab72dd",
+  "review_key": "similar-code:review:v1:d73663bbeededc907b309deb975c4d9dce167b9b6ac59aa9796bf827920f90c3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The header line says who took the import back, or who imported it, only from the last take-back while the import stands taken back. The toast answers a press from the newest history event, names the file, and says what was kept or that nothing was left. Both already hand a running take-back to the one shared sentence; the rest differs in event, condition and words."
+}

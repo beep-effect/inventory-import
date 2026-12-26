@@ -12,7 +12,6 @@ import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
-import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
@@ -26,7 +25,7 @@ import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import { takeBackPreviewOf } from "@inventory/catalog-domain/Import/TakeBackPreview.rules"
 import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
-import type { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
+import type { StoredTakeBackPreview } from "@inventory/catalog-domain/Import/values/StoredTakeBackPreview.value"
 import {
   ConfirmStanding,
   CreatedInReach,
@@ -130,10 +129,7 @@ export const TakeBackPreviewStoreD1: Layer.Layer<TakeBackPreviewStore, never, D1
     const preview: TakeBackPreviewStoreShape["preview"] = dual(
       2,
       Effect.fn("TakeBackPreviewStore.preview")(
-        function* (
-          self: string,
-          organizationId: OrganizationId
-        ): Effect.fn.Return<O.Option<TakeBackPreviewRead>, D1Error> {
+        function* (self: string, organizationId: OrganizationId): Effect.fn.Return<StoredTakeBackPreview, D1Error> {
           const asked = ReachAsked.make({ organizationId, importId: self })
           const [confirms, created, replaced] = yield* batch([confirmsOf(asked), createdBy(asked), replacedBy(asked)])
           return takeBackPreviewOf(TakeBackReach.make({ confirms, created, replaced }))

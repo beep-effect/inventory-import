@@ -43,6 +43,7 @@ import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredI
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+import { StoredTakeBackPreview } from "@inventory/catalog-domain/Import/values/StoredTakeBackPreview.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules"
 import { TakeBackPreviewStoreD1 } from "@inventory/catalog-host/TakeBackPreviewStoreD1"
@@ -517,7 +518,9 @@ layer(TakeBackPreviewStoreD1.pipe(Layer.provideMerge(TypedApp)))(
         const store = yield* ImportStore
         const org = OrganizationId.make("org_prairie")
         const previews = yield* TakeBackPreviewStore
-        const previewOf = previews.preview(second.id, org).pipe(Effect.flatMap(Effect.fromOption))
+        const previewOf = previews
+          .preview(second.id, org)
+          .pipe(Effect.map(StoredTakeBackPreview.shown), Effect.flatMap(Effect.fromOption))
         const before = yield* previewOf
         const stateBefore = yield* store.takeBackState(second.id, org)
         expect(takeBackNamed(before)).toEqual(takeBackNamed(stateBefore))

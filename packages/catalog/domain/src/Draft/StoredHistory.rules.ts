@@ -24,15 +24,13 @@ export type ConfirmRead = {
   readonly takenBack: O.Option<StoredEvent.TakenBack>
 }
 
-/** The confirms in the order they were recorded, by id where two share a moment. */
-const byConfirm: Order.Order<ConfirmRead> = Order.combine(
-  Order.mapInput(DateTime.Order, ({ confirmed }: ConfirmRead) => confirmed.at),
-  Order.mapInput(Order.String, ({ confirmed }: ConfirmRead) => confirmed.confirm)
-)
+/** The confirms in the order they were pressed. */
+const byConfirm: Order.Order<ConfirmRead> = Order.mapInput(DateTime.Order, ({ confirmed }: ConfirmRead) => confirmed.at)
 
 /**
  * The import's events in the order they happened: each confirm, and each take-back once, as the first confirm it
- * reversed holds it.
+ * reversed holds it. Two confirms of one moment keep the order they are given in, so a store hands them over in the
+ * order it recorded them.
  *
  * **Example** (Tell one take-back of two confirms once)
  *

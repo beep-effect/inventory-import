@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6fcfb4fbcf7584dd88dd324f21642c0359ee50ecce7e173f845973c91e8695b7",
+  "review_key": "similar-code:review:v1:802963127048181ca19f6f665900a6390cca5ce19c6a497c161547b0a17227ab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "One finds a confirm's activity line by its press, over the confirm actions. The other finds a take-back's line by the take-back's id, and an older line without a press by member and moment, over the take-back actions. A confirm has no such fallback, so one function for both would need a switch that changes which lines match."
+}

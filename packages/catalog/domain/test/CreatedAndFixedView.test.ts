@@ -27,6 +27,11 @@ import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
 import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+import type { StoredTakeBackPreview } from "@inventory/catalog-domain/Import/values/StoredTakeBackPreview.value"
+import {
+  CountedPreview,
+  NotConfirmedPreview
+} from "@inventory/catalog-domain/Import/values/StoredTakeBackPreview.value"
 import { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 
@@ -53,13 +58,15 @@ const endpointsWhere = Effect.fnUntraced(function* (model: {
   readonly confirmed: boolean
   readonly written: string
 }): Effect.fn.Return<Endpoints, never, Needs> {
-  const read: O.Option<TakeBackPreviewRead> = model.confirmed ? O.some(TakeBackPreviewRead.nothing()) : O.none()
+  const read: StoredTakeBackPreview = model.confirmed
+    ? CountedPreview.make({ preview: TakeBackPreviewRead.nothing() })
+    : NotConfirmedPreview.make({})
   const preview: TakeBackPreviewStoreShape["preview"] = dual(
     2,
     Effect.fnUntraced(function* (
       _self: string,
       _organizationId: OrganizationId
-    ): Effect.fn.Return<O.Option<TakeBackPreviewRead>> {
+    ): Effect.fn.Return<StoredTakeBackPreview> {
       return yield* Effect.succeed(read)
     })
   )
