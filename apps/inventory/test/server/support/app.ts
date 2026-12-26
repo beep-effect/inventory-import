@@ -88,6 +88,7 @@ import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultS
 import type { DraftWrite } from "@inventory/catalog-domain/Draft/values/DraftWrite.value"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
+import { TakeBackPreviewStoreMemory } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.memory"
 import type { TeamChannelWriterShape } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { TeamChannelSettingEmpty, TeamChannelWriter } from "@inventory/catalog-domain/Import/TeamChannelSetting.port"
 import { HeldItemsMemory } from "@inventory/catalog-domain/Item/HeldItems.memory"
@@ -95,12 +96,8 @@ import type { HeldItemsShape } from "@inventory/catalog-domain/Item/HeldItems.po
 import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemOriginsNone } from "@inventory/catalog-domain/Item/ItemOrigins.memory"
 import { itemRowsMemory } from "@inventory/catalog-domain/Item/ItemRowStore.memory"
-import { ItemsBeforeTheModel } from "@inventory/catalog-domain/Item/ItemsBeforeTheModel.port"
-import { seedItems } from "@inventory/catalog-domain/Item/SeedItems.handler"
 import { VersionedItemsMemory } from "@inventory/catalog-domain/Item/VersionedItems.memory"
-import type { SeedTotals } from "@inventory/catalog-domain/Item/values/ItemBeforeTheModel.value"
 import { suggestionPassMemory } from "@inventory/catalog-domain/Suggestion/SuggestionPass.memory"
-import { ItemsBeforeTheModelD1 } from "@inventory/catalog-host/ItemsBeforeTheModelD1"
 import { ModelAllowanceViaUsage } from "@inventory/catalog-host/ModelAllowance"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityId } from "@inventory/kernel/Ids"
@@ -113,7 +110,7 @@ import { StorageUnavailable, storageInBackground } from "@inventory/kernel/Stora
 import { KnowledgeModelStoresMemory } from "@inventory/knowledge-domain/Knowledge.memory"
 import { AccessStoresD1 } from "@inventory/model-app/AccessHost"
 import { CatalogStoresD1 } from "@inventory/model-app/CatalogHost"
-import { HostedModels, departureOn, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
+import { departureOn, modelsOn, processReceiptKey } from "@inventory/model-app/Models"
 
 import worker from "../../../cloudflare.config.ts"
 import type { Api } from "../../../src/api/v1/Api.contract.ts"
@@ -128,12 +125,14 @@ import {
   ImportCommandsOverCatalog,
   MemberCommandsOverAccess,
   ModelAllowanceOverUsage,
-  Models
+  Models,
+  UploadCommandsOverCatalog
 } from "../../../src/server/Models.service.ts"
 import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
 import { devToolsSettings } from "../../../src/server/Settings.config.ts"
 import { UsernameDirectoryMemory } from "../../../src/server/UsernameDirectory.layer.ts"
+import { StageUploadOverTwins } from "./twinModel.ts"
 
 const migrations = new URL("../../../migrations/", import.meta.url)
 // The two test organizations and their people: a seed, not a migration, so a production database starts empty.
@@ -261,56 +260,6 @@ const modelsWithMemberRows = (platform: typeof clockedPlatform) =>
     )
   )
 
-/** The seed `ModelsSeeding` holds for the test: set when that Layer is built, none before. */
-const seeding = MutableRef.make(O.none<Effect.Effect<SeedTotals, StorageUnavailable>>())
-
-/**
- * The site's models on the fixture's D1, as `ModelsInMemory`, with the seed of the items stored before the model at
- * hand (`seedNow`): what the model Worker's cron sends, which no endpoint of the site sends. Slow: name the file
- * `*.slow.test.ts`, and give it to `testAppOn`.
- */
-export const ModelsSeeding = Layer.unwrap(
-  Effect.clockWith((clock) => {
-    const memory = InMemoryPlatform.make({ now: () => clock.currentTimeMillisUnsafe() })
-    // Every delivery the seed queued has run: `ItemRows` has written each item it created.
-    const quiet = Effect.yieldNow.pipe(Effect.andThen(memory.control.idle), Effect.repeat({ until: (idle) => idle }))
-    const kept = Layer.effectDiscard(
-      Effect.gen(function* () {
-        const { catalog } = yield* HostedModels
-        const before = yield* ItemsBeforeTheModel
-        const seed = seedItems().pipe(
-          Effect.provideContext(catalog),
-          Effect.provideService(ItemsBeforeTheModel, before),
-          Effect.tap(() => quiet)
-        )
-        yield* Effect.sync(() => MutableRef.set(seeding, O.some(seed)))
-      })
-    ).pipe(Layer.provide(ItemsBeforeTheModelD1))
-    return Effect.succeed(
-      Models.overHosted().pipe(
-        Layer.merge(kept),
-        Layer.provide(Models.hostedInMemory({ platform: memory.layer, catalogStores: CatalogStoresD1 }))
-      )
-    )
-  })
-)
-
-/**
- * Runs the model Worker's seed once over the app `ModelsSeeding` built, and waits until `ItemRows` has written what it
- * created.
- *
- * @category programs
- */
-export const seedNow: Effect.Effect<SeedTotals, StorageUnavailable> = Effect.suspend(() =>
-  seeding.pipe(
-    MutableRef.get,
-    Effect.fromOption,
-    Effect.mapError(() => Invariant.make({ message: "seedNow runs only in an app built with ModelsSeeding" })),
-    Effect.orDie,
-    Effect.flatten
-  )
-)
-
 /** The whole app on a fresh test database, as the Worker composes it, with the header identity naming the actor. */
 export const TestApp = makeApp({
   access: AccessLive,
@@ -386,8 +335,7 @@ const InMemoryStores = Layer.mergeAll(ImportStoreMemory, SuggestionStoreMemory, 
  * The catalog's stores for the in-memory app: its twins, on one state of their own. The model, the table assistant's
  * model and the allowance are the real adapters, on the test's model service and the in-memory models. Confirm, Take
  * back and Remove send their commands to the in-memory models as the Worker's do, over the same twins of the model's
- * rows. An upload here is not recorded in the model, so its confirm is refused unless the test records it there first
- * (`stagedInTheModel`).
+ * rows, and an upload is recorded in both (`StageUploadOverTwins`).
  * The knowledge routes reach the in-memory knowledge model as the Worker's do.
  */
 const InMemoryStorage = Layer.mergeAll(
@@ -409,6 +357,9 @@ const InMemoryStorage = Layer.mergeAll(
   ),
   // The rows the in-memory models write of a confirm, which the download of the rows not imported reads.
   Layer.effect(ImportResultStore, ImportResultStore).pipe(Layer.provide(CatalogTwins)),
+  StageUploadOverTwins.pipe(Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins))),
+  UploadCommandsOverCatalog,
+  TakeBackPreviewStoreMemory.pipe(Layer.provide(InMemoryStores)),
   HostedViewReader,
   ModelAllowanceViaUsage
 )
@@ -496,7 +447,7 @@ export const inMemoryHandlers = <E, R>({
     Layer.provide(SignedOutAuth),
     Layer.provide(ai),
     Layer.provideMerge(HttpServer.layerServices),
-    // Merged, so a test gives the model's review what it compares an import with (`stagedInTheModel`).
+    // Merged, so a test gives the model's review what it compares an import with (`StageUploadOverTwins`).
     Layer.provideMerge(DraftRowsMemory.layer)
   )
 }
@@ -616,11 +567,11 @@ export const aroundWrites = (wrap: {
       const find: ImportStoreShape["find"] = P.isUndefined(wrap.find) ? inner.find : wrap.find(inner.find)
       const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
       const listPast: ImportStoreShape["listPast"] = inner.listPast
-      const remove: ImportStoreShape["remove"] = inner.remove
+      const removePastTheModel: ImportStoreShape["removePastTheModel"] = inner.removePastTheModel
       const decisions: ImportStoreShape["decisions"] = inner.decisions
       const choices: ImportStoreShape["choices"] = inner.choices
       const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
-      const reopen: ImportStoreShape["reopen"] = inner.reopen
+      const finishReopen: ImportStoreShape["finishReopen"] = inner.finishReopen
       const table: ImportStoreShape["table"] = inner.table
       const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
       const fixed: ImportStoreShape["fixed"] = inner.fixed
@@ -645,11 +596,11 @@ export const aroundWrites = (wrap: {
         find,
         listOpen,
         listPast,
-        remove,
+        removePastTheModel,
         decisions,
         choices,
         createdRows,
-        reopen,
+        finishReopen,
         table,
         storedAmong,
         fixed,

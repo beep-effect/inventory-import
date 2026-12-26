@@ -1,6 +1,6 @@
 /**
  * One import's Result as the step reads it: the model's numbers and rows once the confirm's items are written, "Writing
- * your items" while they are being written, or the stored result an import the model has no record of keeps. The one
+ * your items" while they are being written, or the result its view keeps when no confirm of it is in force. The one
  * thing not to break: nothing is counted before it is stored, and a result whose counts are not its rows is refused,
  * never shown.
  *
@@ -43,7 +43,7 @@ import { unwritten } from "./ResultStep.rules.ts"
 type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type CountsError = Effect.Error<ReturnType<MemberClient["ImportResultCounts"]>>
 type OutcomesError = Effect.Error<ReturnType<MemberClient["ImportOutcomes"]>>
-/** What the model's read can fail with: every refusal but `ImportNotFound`, which keeps today's read. */
+/** What the model's read can fail with: every refusal but `ImportNotFound`, which the import's own read says. */
 type ModelReadError = Exclude<CountsError, { readonly _tag: "ImportNotFound" }> | OutcomesError | S.SchemaError
 /** What today's read of the import can fail with. */
 type ViewReadError = Atom.Failure<ReturnType<typeof importViewOf>>
@@ -62,7 +62,7 @@ export type ResultAnswer = Data.TaggedEnum<{
  * `Counted` is the model's answer once the confirm's items are written: its counts and every row, made into the
  * `ImportResult` the step draws. `Writing` is the model's answer while they are being written, with who confirmed and
  * when, and no count; none of the two when the model's wait for its projection ran out, which is still a write in
- * progress. `Stored` is today's read of the import (`ImportView.result`), for an import the model has no record of.
+ * progress. `Stored` is today's read of the import (`ImportView.result`), for an import with no confirm in force.
  *
  * @category models
  */
@@ -97,9 +97,8 @@ const everyRow = (input: {
   ).pipe(Stream.runCollect)
 
 /**
- * The model's answer for one import, or none where the step keeps today's read: the model has no record of the import
- * (`ImportNotFound`: it was confirmed before Confirm went through the model, or by the fallback that finishes it
- * without one), or no confirm of it yet.
+ * The model's answer for one import, or none where the step keeps today's read: the model has no confirm of the import
+ * in force, or no record of it (`ImportNotFound`), and then that read fails the same way and the step says it is gone.
  */
 const modelAnswer = Effect.fnUntraced(function* (input: {
   readonly client: MemberClient
@@ -296,9 +295,10 @@ const viewAfterWrittenOf = perKey((id: ImportId) =>
 )
 
 /**
- * One import's Result as the step shows it: the model's answer when the model has the import, today's stored result
- * when it has none, and "Writing your items" while the model's wait ran out or neither holds the result of a confirmed
- * import yet, said from today's read alone until the model's first answer. Any other failure is the read's failure.
+ * One import's Result as the step shows it: the model's answer when the model has a confirm of it, the result its view
+ * keeps when it has none, and "Writing your items" while the model's wait ran out or neither holds the result of a
+ * confirmed import yet, said from today's read alone until the model's first answer. Any other failure is the read's
+ * failure.
  *
  * @category constructors
  */

@@ -9,7 +9,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { BoolKeyDefaultFalse } from "@beep/schema/SchemaUtils/withKeyDefaults"
 import { emptyWhenLeftOut, nullAsNone } from "@beep/schema/Wire"
 
 import { Instant } from "@inventory/kernel/Text"
@@ -120,10 +119,6 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
       description:
         "What each match of this open import took back from the stored decisions, oldest first: what a screen names as taken back. Empty once the import is confirmed"
     }),
-    legacyReview: BoolKeyDefaultFalse.annotateKey({
-      description:
-        "The import was started before an update and the catalog's model has no record of it: its page offers no Confirm and says to load the file again"
-    }),
     press: PressPicture.pipe(
       nullAsNone({
         description:
@@ -184,7 +179,6 @@ export declare namespace ImportView {
     readonly history: ReadonlyArray<ImportEvent.Encoded>
     readonly takeBack: TakeBackState.Encoded
     readonly takenBack: ReadonlyArray<MatchTakeBack.Encoded>
-    readonly legacyReview?: boolean
     readonly press: PressPicture.Encoded | null
   }
 }

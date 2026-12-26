@@ -5,7 +5,7 @@
  * first. After a take-back the import is still listed, its items counted as stored now, and a value whose item went with
  * the take-back reads taken back while one whose item was kept, because someone changed it since, reads not. Both lists
  * read the same once today's tables hold nothing of the imports the model has, and an import the model has no record of
- * keeps its lines. The one thing not to break: a member reads only their own organization's lines.
+ * is in neither. The one thing not to break: a member reads only their own organization's lines.
  *
  * @packageDocumentation
  */
@@ -48,8 +48,9 @@ import { ModelsInMemory, as, testAppOn } from "./support/app.ts"
 import { confirmedBeforeTheModel } from "./support/confirmedBefore.ts"
 import { stage } from "./support/files.ts"
 import { marcus as marcusMember } from "./support/members.ts"
-import { itemsTakenBack, resultWritten } from "./support/model.ts"
+import { itemsTakenBack } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { resultShown } from "./support/resultShown.ts"
 import { editAsMarcus, itemsAs } from "./support/stored.ts"
 import { stagedBeforeTheModel, upload } from "./support/upload.ts"
 
@@ -143,13 +144,12 @@ const confirmedAs = Effect.fn("test.confirmedAs")(function* (input: {
   const { client, memberId } = input
   const acting = as(memberId)
   const staged = yield* upload({ client, table: yield* stage(new File([messy], `${memberId}.csv`)) }).pipe(acting)
-  const confirmed = yield* client.imports
+  yield* client.imports
     .commit({
       params: { id: staged.id },
       payload: ConfirmRequest.make(pressed(staged))
     })
     .pipe(acting)
-  const result = yield* Effect.fromOption(confirmed.result)
   const atLeast = MutableRef.getAndSet(confirmation, [])
   assertTrue(A.isReadonlyArrayNonEmpty(atLeast), "the handler must send ConfirmImport and receive its commits")
   const { past } = yield* listsAs({ memberId, atLeast })
@@ -157,7 +157,7 @@ const confirmedAs = Effect.fn("test.confirmedAs")(function* (input: {
     A.some(past.imports, (line) => line.id === staged.id),
     "the import must already be listed at its confirm receipt"
   )
-  yield* resultWritten({ importId: staged.id, memberId })
+  const { result } = yield* resultShown({ client, importId: staged.id, memberId })
   return { staged, created: result.created }
 })
 
@@ -263,7 +263,7 @@ const emptiedOfModelled = Effect.fn("test.emptiedOfModelled")(function* (): Effe
 
 layer(ListsApp)("the same two lists once today's tables hold nothing of the imports the model has", (it) => {
   it.effect(
-    "read as they did, for an import in force, for one taken back in part and for one the model never held",
+    "read as they did, for an import in force and for one taken back in part, and never name one the model does not hold",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Failure,
@@ -296,11 +296,11 @@ layer(ListsApp)("the same two lists once today's tables hold nothing of the impo
 
       const marcusBefore = yield* listsAs({ memberId: "mem_marcus", atLeast: [] })
       const tomBefore = yield* listsAs({ memberId: "mem_tom", atLeast: [] })
-      const oldBefore = A.filter(marcusBefore.changes, (record) => record.importId === old)
-      assertTrue(A.isReadonlyArrayNonEmpty(oldBefore), "the import D1 alone holds must have changed values")
+      expect(A.filter(marcusBefore.changes, (record) => record.importId === old)).toEqual([])
+      expect(A.filter(marcusBefore.past.imports, (line) => line.id === old)).toEqual([])
       const modelled = A.filter(marcusBefore.changes, (record) => record.importId === staged.id)
       expect(A.dedupe(A.map(modelled, (record) => record.takenBack)).length).toBe(2)
-      expect([marcusBefore.past.imports.length, tomBefore.past.imports.length]).toEqual([2, 1])
+      expect([marcusBefore.past.imports.length, tomBefore.past.imports.length]).toEqual([1, 1])
 
       yield* emptiedOfModelled()
       const inToday = yield* changesStored("org_prairie")

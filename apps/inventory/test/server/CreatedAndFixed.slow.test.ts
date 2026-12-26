@@ -8,6 +8,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -238,23 +239,24 @@ layer(ModelReads.pipe(Layer.provideMerge(TypedApp)), { timeout: "60 seconds" })(
     )
 
     it.effect(
-      "an import the model holds no confirm of reads as before",
+      "an import whose confirm the model's rows do not hold yet says the rows created and leaves its result out",
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
-        ConfirmFailure | StorageUnavailable | SqlError.SqlError,
+        ConfirmFailure | Cause.NoSuchElementError | StorageUnavailable | SqlError.SqlError,
         ReadNeeds | SqlClient.SqlClient
       > {
         const client = yield* HttpApiTest.groups(Api, ["imports"])
         const { id } = yield* imported({ client, who, items: { "PIN-0001": " Steel Pin" }, replace: [] })
         const read = client.imports.get({ query: { row: [] }, params: { id } }).pipe(as(who.id))
         const before = yield* read
+        yield* Effect.fromOption(before.result)
         const sql = yield* SqlClient.SqlClient
         yield* sql`DELETE FROM importBatchRow WHERE organizationId = ${organizationId} AND importId = ${id}`
         const events = yield* told(id)
         expect(events).toEqual([])
         const after = yield* read
         expect(after.createdIds).toEqual(["row-2"])
-        expect(after.result).toEqual(before.result)
+        assertNone(after.result)
         expect(after.history).toEqual(before.history)
       })
     )

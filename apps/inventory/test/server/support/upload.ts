@@ -98,7 +98,8 @@ export const sendChunk = (input: Parameters<typeof putChunk>[0]) => Effect.flatM
 
 /**
  * An upload of `table` sent as the browser sends it, then finished in D1 alone, as `member`: the catalog's model
- * records nothing of it (no `ImportStaged`), as of an import staged before the model ran. Answers the import's id.
+ * records nothing of it (no `ImportStaged`), as of an import staged before the model ran, or before a server that keeps
+ * its models in memory restarted. Answers the import's id.
  */
 export const stagedBeforeTheModel = Effect.fn("stagedBeforeTheModel")(function* (input: {
   readonly client: Client

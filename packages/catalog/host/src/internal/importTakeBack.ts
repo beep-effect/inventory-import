@@ -1,7 +1,7 @@
 /**
  * Taking a confirm back, the import's history and what these tables say a take-back would do now: a part of
  * `ImportStore.adapter.ts`. The import's view reads what a take-back would do from the model's rows
- * (`TakeBackPreviewStore.adapter.ts`); this part answers it for an import the model holds no confirm of, and tells the
+ * (`TakeBackPreviewStore.adapter.ts`); this part tells the
  * acts what these tables still hold. The one thing not to break: a take-back is the only statement that deletes from
  * `item` or puts a replaced item back, one atomic batch that acts only on the confirms it names that are still in
  * force, and marks them last.

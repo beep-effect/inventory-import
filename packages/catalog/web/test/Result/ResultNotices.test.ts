@@ -34,8 +34,7 @@ it.effect(
       fixed: { rows: 0, cells: 0 },
       rows: []
     })
-    // An import from before the model keeps its history in the view, so nothing else is asked for.
-    const view = viewAt({ revision: 1, status: "Imported", legacyReview: true })
+    const view = viewAt({ revision: 1, status: "Imported" })
     const registry = yield* registryOnTestClock({ ...registryStart, endpoints: { imports: {} } })
     yield* settle
     const drawn = Effect.suspend(() =>

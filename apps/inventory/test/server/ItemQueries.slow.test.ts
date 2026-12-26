@@ -38,6 +38,7 @@ import { TypedApp, as } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { itemsSettled, itemsWritten } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
+import { resultShown } from "./support/resultShown.ts"
 import { editAsMarcus, itemsAs } from "./support/stored.ts"
 import { upload } from "./support/upload.ts"
 
@@ -71,13 +72,13 @@ layer(TypedApp)("the Items queries as members of two organizations on D1", (it) 
         const acting = as(memberId)
         const table = yield* stage(new File([sample], `${memberId}.csv`))
         const staged = yield* upload({ client, table }).pipe(acting)
-        const confirmed = yield* client.imports
+        yield* client.imports
           .commit({
             params: { id: staged.id },
             payload: ConfirmRequest.make(pressed(staged))
           })
           .pipe(acting)
-        const result = yield* Effect.fromOption(confirmed.result)
+        const { result } = yield* resultShown({ client, importId: staged.id, memberId })
         expect([staged.progress.rows, result.created, result.notImported]).toEqual([
           created + leftOut,
           created,

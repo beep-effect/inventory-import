@@ -122,6 +122,7 @@ const FailingModels = Layer.effect(
     const knowledgeMember: ModelsShape["knowledgeMember"] = real.knowledgeMember
     const removeOrganization: ModelsShape["removeOrganization"] = real.removeOrganization
     const found: ModelsShape["found"] = real.found
+    const forgets: ModelsShape["forgets"] = real.forgets
     return Models.of({
       assistant,
       usageServer,
@@ -134,7 +135,8 @@ const FailingModels = Layer.effect(
       knowledgeServer,
       knowledgeMember,
       removeOrganization,
-      found
+      found,
+      forgets
     })
   })
 ).pipe(Layer.provide(ModelsInMemory))

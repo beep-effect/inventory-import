@@ -53,13 +53,13 @@ export const instrumentedImports = Layer.effect(
         const find: ImportStoreShape["find"] = imports.find
         const listOpen: ImportStoreShape["listOpen"] = imports.listOpen
         const listPast: ImportStoreShape["listPast"] = imports.listPast
-        const remove: ImportStoreShape["remove"] = imports.remove
+        const removePastTheModel: ImportStoreShape["removePastTheModel"] = imports.removePastTheModel
         const decisions: ImportStoreShape["decisions"] = dual(2, (...args: Parameters<ImportStoreShape["decisions"]>) =>
           MutableRef.get(importStore).decisions(...args)
         )
         const choices: ImportStoreShape["choices"] = imports.choices
         const createdRows: ImportStoreShape["createdRows"] = imports.createdRows
-        const reopen: ImportStoreShape["reopen"] = imports.reopen
+        const finishReopen: ImportStoreShape["finishReopen"] = imports.finishReopen
         const table: ImportStoreShape["table"] = imports.table
         const storedAmong: ImportStoreShape["storedAmong"] = imports.storedAmong
         const fixed: ImportStoreShape["fixed"] = imports.fixed
@@ -87,11 +87,11 @@ export const instrumentedImports = Layer.effect(
           find,
           listOpen,
           listPast,
-          remove,
+          removePastTheModel,
           decisions,
           choices,
           createdRows,
-          reopen,
+          finishReopen,
           table,
           storedAmong,
           fixed,

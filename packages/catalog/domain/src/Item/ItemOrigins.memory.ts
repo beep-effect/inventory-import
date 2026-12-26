@@ -1,6 +1,5 @@
 /**
- * `ItemOrigins` where no record of an item is kept beside the model's own rows: the in-memory app, whose uploads the
- * model does not record, so every item it stores is of an import the model has no record of.
+ * `ItemOrigins` over the in-memory twins, which keep no record of the imports whose items the model is still writing.
  *
  * @packageDocumentation
  */
@@ -14,7 +13,7 @@ import { ItemOrigins } from "./ItemOrigins.port.ts"
 import type { ItemOrigin } from "./values/ItemOrigin.value.ts"
 
 /**
- * `ItemOrigins` that answers no item: none was stored by an import the model holds.
+ * `ItemOrigins` that answers no item, so no confirm waits for the items of another import.
  *
  * @category layers
  */

@@ -40,7 +40,7 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { catalogFixtures } from "./support/catalogTables.ts"
 import { databaseServices, editor } from "./support/database.ts"
-import { confirm, startDraft } from "./support/imports.ts"
+import { confirm, markHeld, startDraft } from "./support/imports.ts"
 
 /** The import store the fixtures confirm through, and the list store read back, on one database. */
 const listed = Layer.merge(ImportStoreD1, ImportListStoreD1).pipe(Layer.provideMerge(databaseServices))
@@ -54,9 +54,14 @@ type Pressed = { readonly draft: ImportId; readonly press: ConfirmId }
 /** Stages an import of the editor's organization and confirms it a second after the last, leaving its one row out. */
 const confirmedOne = Effect.fnUntraced(function* (
   n: number
-): Effect.fn.Return<Pressed, StorageUnavailable, ImportStore | SecureRandom.SecureRandom> {
+): Effect.fn.Return<
+  Pressed,
+  StorageUnavailable | SqlError.SqlError,
+  ImportStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+> {
   yield* TestClock.adjust("1 second")
   const draft = yield* startDraft
+  yield* markHeld()
   const press = yield* confirm({
     draft,
     itemIds: [],
@@ -116,8 +121,8 @@ layer(listed)("D1 lists of confirmed imports", (it) => {
     "lists the newest 50, last confirmed first, counts the one left out, and holds none for another organization",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      StorageUnavailable,
-      ImportStore | ImportListStore | SecureRandom.SecureRandom
+      StorageUnavailable | SqlError.SqlError,
+      ImportStore | ImportListStore | SecureRandom.SecureRandom | SqlClient.SqlClient
     > {
       const lists = yield* ImportListStore
       const confirmed = yield* Effect.forEach(A.range(1, pastImportsShown + 1), confirmedOne, { concurrency: 1 })

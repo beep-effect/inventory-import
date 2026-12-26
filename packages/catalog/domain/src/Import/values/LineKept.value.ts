@@ -14,8 +14,8 @@ import { $I } from "../../internal/identity.ts"
  *
  * **Details**
  *
- * `WithTheWrite`: the write puts it in `activity`, in its own batch, as before the model kept lines: an import the
- * catalog's model has no record of, a take-back the model did not record, or a server that runs no model.
+ * `WithTheWrite`: the write puts it in `activity`, in its own batch: a confirm the catalog's model let
+ * through while it still holds an earlier press's, or a take-back it did not record.
  * `ByTheModel`: the model took the press, and `ImportBatches` keeps its line in `importLineRow` once the items are
  * written; the write puts none in `activity`.
  *

@@ -12,8 +12,6 @@ options:
 recommended: "Seed run repairs it"
 answer: "Seed run repairs it"
 decides: goals/alchemy-domain-uptake#4
-governs:
-  - apps/inventory/test/server/TakeBackSeeded.slow.test.ts
 superseded_by:
   - "decisions/2026-12-26-the-copying-of-older-items-stops"
 ---

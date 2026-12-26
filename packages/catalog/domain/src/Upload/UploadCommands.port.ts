@@ -1,7 +1,6 @@
 /**
  * How the upload endpoints record an upload's beginning and its cancelling in the catalog's model, as the signed-in
- * person, before they write or delete its pieces. The site's Worker gives it; a server run without a model gives none,
- * and the endpoints then write only the pieces. The one thing not to break: the fact is recorded first and the rows
+ * person, before they write or delete its pieces. The one thing not to break: the fact is recorded first and the rows
  * follow, so a piece is never stored for an upload the model does not know.
  *
  * @packageDocumentation

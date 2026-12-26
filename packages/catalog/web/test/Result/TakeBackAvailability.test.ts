@@ -123,14 +123,12 @@ describe("taking back from the Result", () => {
     expect(takeBackAvailability({ view, status: snapshot(written) })).toBe("Ready")
   })
 
-  it("keeps the legacy D1 path and the retry after the model already accepted take-back", () => {
-    const legacy = viewAt(Struct.assign(view, { legacyReview: true, press: O.none() }))
+  it("keeps the retry after the model already accepted take-back", () => {
     const takenBack = ImportTakenBack.evolve(
       written,
       ImportTakenBack.Event.make({ change: 5, removed: 1, kept: 0, restored: 0, keptReplaced: 0, by: "ana" })
     )
     const retry = viewAt(Struct.assign(view, { press: O.some(PressPicture.make({ seen: 5, shown: "new" })) }))
-    expect(takeBackAvailability({ view: legacy, status: AsyncResult.initial() })).toBe("Ready")
     expect(takeBackAvailability({ view, status: snapshot(takenBack) })).toBe("Refresh")
     expect(takeBackAvailability({ view: retry, status: snapshot(takenBack) })).toBe("Ready")
   })

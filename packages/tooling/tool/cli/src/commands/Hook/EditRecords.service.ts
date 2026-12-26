@@ -25,7 +25,7 @@ import type * as PlatformError from "effect/PlatformError"
 import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { RepoError } from "../../Cli.errors.ts"
+import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { EditRecord } from "./EditOnce.schema.ts"
@@ -63,6 +63,26 @@ export const commonDirFile = Effect.fn("EditRecords.commonDirFile")(function* (
   const common = Str.trim(answer.stdout)
   if (answer.code !== 0 || Str.isEmpty(common)) return O.none()
   return O.some(repo.join(common, "beep", name))
+})
+
+/**
+ * Writes a record file of the clone whole: to a file beside it, which is then renamed over it, so a write that fails
+ * leaves the record that was there. `Repo.replace` stages the text in the checkout instead, and a linked worktree can
+ * lie on another file system than the git common dir, where that move is refused.
+ *
+ * @category programs
+ */
+export const replaceCommonDirFile = Effect.fn("EditRecords.replaceCommonDirFile")(function* (ask: {
+  readonly file: string
+  readonly text: string
+}): Effect.fn.Return<void, RepoError, Repo | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
+  const beside = `${ask.file}.writing`
+  yield* repo.write(beside, ask.text)
+  yield* fs
+    .rename(beside, ask.file)
+    .pipe(Effect.mapError((failure) => RepoError.make({ path: ask.file, message: failure.message })))
 })
 
 /** The clone's record file: `beep/edit-hook.ndjson` in the git common dir; none when git cannot name that dir. */

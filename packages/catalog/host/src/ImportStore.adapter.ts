@@ -109,10 +109,10 @@ export const ImportStoreD1 = Layer.effect(
     const takeBackState: ImportStoreShape["takeBackState"] = takeBacks.takeBackState
     const takeBackCounts: ImportStoreShape["takeBackCounts"] = takeBacks.takeBackCounts
     const decisions: ImportStoreShape["decisions"] = staged.decisions
-    const reopen: ImportStoreShape["reopen"] = lists.reopen
+    const finishReopen: ImportStoreShape["finishReopen"] = lists.finishReopen
     const listOpen: ImportStoreShape["listOpen"] = lists.listOpen
     const listPast: ImportStoreShape["listPast"] = lists.listPast
-    const remove: ImportStoreShape["remove"] = removing.remove
+    const removePastTheModel: ImportStoreShape["removePastTheModel"] = removing.removePastTheModel
     const choices: ImportStoreShape["choices"] = columns.choices
     const createdRows: ImportStoreShape["createdRows"] = columns.createdRows
     const find: ImportStoreShape["find"] = dual(
@@ -223,10 +223,10 @@ export const ImportStoreD1 = Layer.effect(
       takeBackState,
       takeBackCounts,
       decisions,
-      reopen,
+      finishReopen,
       listOpen,
       listPast,
-      remove,
+      removePastTheModel,
       choices,
       createdRows,
       find,

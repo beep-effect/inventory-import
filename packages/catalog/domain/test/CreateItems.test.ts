@@ -42,7 +42,7 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ItemId } from "@inventory/catalog-contract/values/ItemId.id"
 import { RowId } from "@inventory/catalog-contract/values/RowId.id"
 import { Actor, CurrentActor } from "@inventory/catalog-domain/Actor/Actor.context"
-import { CatalogMemoryRef, catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import { CatalogMemoryRef } from "@inventory/catalog-domain/Catalog.memory"
 import { confirmPlan } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import { ConfirmPlanStoreMemory } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.memory"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
@@ -87,6 +87,7 @@ import { CreateItems, CreateItemsLive } from "../src/Item/CreateItems.saga.ts"
 import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
 import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
 import { confirmStock, confirmTable, reviewForConfirm, unstocked } from "./confirmFixture.ts"
+import { catalogOverTwin } from "./modelOverTwin.ts"
 import { as, heldItemRows, marcus, nudgeOf, stage, stagedTableOf, storedOfActor } from "./support.ts"
 
 type ItemRun = ReturnType<Context.Service.Shape<typeof CreateItems>["get"]>
@@ -697,7 +698,7 @@ it.effect(
   }, Effect.scoped)
 )
 
-layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confirm write", (it) => {
+layer(Layer.merge(catalogOverTwin, SecureRandom.layerWebCrypto))("the memory confirm write", (it) => {
   it.effect(
     "pairs each supplied item id with the item from the corresponding ready row",
     Effect.fnUntraced(function* (): Effect.fn.Return<

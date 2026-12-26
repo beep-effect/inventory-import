@@ -130,8 +130,7 @@ export declare namespace Fields {
  * **Details**
  *
  * The aisle label as the item's blocks hold it: the text an edit gives, at most 64 characters, and the empty text
- * while no edit gave one. The seed keeps an existing label. An import starts it empty, and a replace and a restore
- * leave it as it is. It is kept beside the record and never inside it, so an import's row, which holds no aisle
+ * while no edit gave one. An import starts it empty, and a replace and a restore leave it as it is. It is kept beside the record and never inside it, so an import's row, which holds no aisle
  * label, never clears one.
  *
  * **Gotchas**

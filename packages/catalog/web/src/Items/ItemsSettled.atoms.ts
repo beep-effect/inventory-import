@@ -15,7 +15,6 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { invalidate } from "@inventory/client/Api.runtime"
 import { keptOfMember, member } from "@inventory/client/Member.atoms"
 import type { OrganizationId } from "@inventory/kernel/Ids"
@@ -88,17 +87,9 @@ export const itemsSettledFollowed: Atom.Atom<void> = Atom.readable((get) => {
  * of them, and the last may be written before the first count arrives. A page that saw a count already needs nothing:
  * the next one differs.
  *
- * **Gotchas**
- *
- * An import staged before the model is never counted, and needs nothing: its items were written with the confirm.
- *
  * @category programs
  */
-export const expectItemsSettled = (input: {
-  readonly registry: AtomRegistry.AtomRegistry
-  readonly view: ImportView
-}): void => {
-  const { registry, view } = input
-  if (view.legacyReview || O.isSome(registry.get(lastSeen))) return
+export const expectItemsSettled = (registry: AtomRegistry.AtomRegistry): void => {
+  if (O.isSome(registry.get(lastSeen))) return
   registry.set(lastSeen, O.some(0))
 }

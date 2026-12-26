@@ -35,12 +35,10 @@ export interface ConfirmedTwice {
 }
 
 /** Stages `table`, confirms it, takes it back, opens it again and confirms it again, every press as `acting` says. */
-export const confirmTwice = Effect.fn("confirmTwice")(function* <RW = never, RR = never>(input: {
+export const confirmTwice = Effect.fn("confirmTwice")(function* <RW = never>(input: {
   readonly client: Client
   readonly table: StagedTable
   readonly acting: Acting
-  /** Tells the catalog's model of the upload, where the app's own upload does not: the twins. The import is read again. */
-  readonly recorded?: (importId: ImportId) => Effect.Effect<void, never, RR>
   /** What has to be finished in the model after the confirm, and after the take-back, before the next press. */
   readonly wait: {
     readonly written: (importId: ImportId) => Effect.Effect<void, never, RW>
@@ -54,16 +52,11 @@ export const confirmTwice = Effect.fn("confirmTwice")(function* <RW = never, RR 
   | Effect.Error<ReturnType<Imports["commit"]>>
   | Effect.Error<ReturnType<Imports["takeBack"]>>
   | Effect.Error<ReturnType<Imports["reopen"]>>,
-  Effect.Services<ReturnType<typeof upload>> | RW | RR
+  Effect.Services<ReturnType<typeof upload>> | RW
 > {
   const { client, table, acting, wait } = input
-  const uploaded = yield* upload({ client, table }).pipe(acting)
-  const params = { id: uploaded.id }
-  const staged = yield* O.match(O.fromUndefinedOr(input.recorded), {
-    onNone: () => Effect.succeed(uploaded),
-    onSome: (recorded) =>
-      Effect.andThen(recorded(uploaded.id), client.imports.get({ params, query: { row: [] } }).pipe(acting))
-  })
+  const staged = yield* upload({ client, table }).pipe(acting)
+  const params = { id: staged.id }
   const confirmed = yield* client.imports
     .commit({
       params,
@@ -71,16 +64,20 @@ export const confirmTwice = Effect.fn("confirmTwice")(function* <RW = never, RR 
     })
     .pipe(acting)
   yield* wait.written(staged.id)
+  // A confirm answers before the model has written its items, so its result is read once they are in.
+  const first = yield* client.imports.get({ params, query: { row: [] } }).pipe(acting)
   const back = yield* client.imports.takeBack({ params, payload: takeBackOf(confirmed) }).pipe(acting)
   assertTrue(back.status === "TakenBack", "expected the first confirm taken back")
   yield* wait.takenBack(staged.id)
   const reopened = yield* client.imports.reopen({ params }).pipe(acting)
-  const again = yield* client.imports
+  yield* client.imports
     .commit({
       params,
       payload: ConfirmRequest.make(pressed(reopened))
     })
     .pipe(acting)
-  assertTrue(O.isSome(confirmed.result) && O.isSome(again.result), "expected both confirms to have a result")
-  return { first: confirmed.result.value, again: again.result.value }
+  yield* wait.written(staged.id)
+  const again = yield* client.imports.get({ params, query: { row: [] } }).pipe(acting)
+  assertTrue(O.isSome(first.result) && O.isSome(again.result), "expected both confirms to have a result")
+  return { first: first.result.value, again: again.result.value }
 })

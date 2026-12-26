@@ -74,8 +74,7 @@ const takeBackReadOf = perKey((id: ImportId) =>
   Atom.readable((get): ReturnType<typeof takeBackAvailability> => {
     const read = get(importViewOf(id))
     if (!AsyncResult.isSuccess(read) || read.waiting) return "Checking"
-    const view = read.value
-    return takeBackAvailability({ view, status: view.legacyReview ? AsyncResult.initial() : get(statusOnFocus(id)) })
+    return takeBackAvailability({ view: read.value, status: get(statusOnFocus(id)) })
   })
 )
 

@@ -70,7 +70,7 @@ export function ResultShown(props: ResultShownProps) {
       ResultAnswer.$match(answer, {
         Counted: ({ result }) => props.drawResult(result),
         Writing: ({ confirmed }) => <ResultWriting fileName={props.fileName} confirmed={confirmed} />,
-        // An import the model has no record of keeps the result it stored; one with none draws nothing, as before.
+        // An import with no confirm in force shows the result its view keeps; one with none draws nothing.
         Stored: ({ result }) => O.match(result, { onNone: () => null, onSome: props.drawResult })
       })
   })

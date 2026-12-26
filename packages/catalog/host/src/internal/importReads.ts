@@ -81,7 +81,13 @@ export const readsOf = (kit: ImportStoreKit) => {
         db
           .select(draftColumns)
           .from(importDraft)
-          .where(and(eq(importDraft.organizationId, org), eq(importDraft.status, "Open")))
+          .where(
+            and(
+              eq(importDraft.organizationId, org),
+              eq(importDraft.status, "Open"),
+              isNotNull(importDraft.draftUploadJson)
+            )
+          )
           // The order they were written in breaks a tie: no declared column holds it.
           .orderBy(desc(importDraft.createdAt), sql`rowid DESC`)
           .limit(limit)
@@ -95,7 +101,13 @@ export const readsOf = (kit: ImportStoreKit) => {
         db
           .select({ n: sql<number>`COUNT(*)` })
           .from(importDraft)
-          .where(and(eq(importDraft.organizationId, org), eq(importDraft.status, "Open")))
+          .where(
+            and(
+              eq(importDraft.organizationId, org),
+              eq(importDraft.status, "Open"),
+              isNotNull(importDraft.draftUploadJson)
+            )
+          )
       )
   })
   const findDecisions = SqlSchema.findAll({
@@ -124,7 +136,8 @@ export const readsOf = (kit: ImportStoreKit) => {
   })
   // A value counts as taken back when its confirm was taken back and the item it went into is gone with it, or,
   // for a replace, was put back as it was; an item that was kept because someone had changed it still holds it.
-  // An import today's tables no longer hold is read from the model's, by the same rule.
+  // An import today's tables no longer hold is read from the model's, by the same rule. One the model never held, whose
+  // draft it wrote no upload on, has none.
   const selectChanges = SqlSchema.findAll({
     Request: OrganizationId,
     Result: S.Unknown,
@@ -189,7 +202,7 @@ export const readsOf = (kit: ImportStoreKit) => {
             importBatch,
             and(eq(importBatch.organizationId, importChange.organizationId), eq(importBatch.id, importChange.batchId))
           )
-          .where(eq(importChange.organizationId, org))
+          .where(and(eq(importChange.organizationId, org), isNotNull(importDraft.draftUploadJson)))
         // The answer's own names: a union is ordered by its columns, whichever table a row came from.
         return fromToday
           .unionAll(changesOfModel({ db, org }))

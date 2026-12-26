@@ -325,21 +325,6 @@ export declare namespace ItemsGuard {
   }
 }
 
-class ReopenRequest extends S.Opaque<ReopenRequest, { readonly brand: unique symbol }>()(
-  S.Struct({
-    ...Acting.fields,
-    id: S.String,
-    activity: S.String,
-    fact: S.fromJsonString(ActivityFact),
-    at: D1Instant,
-    operator: S.OptionFromNullOr(S.String)
-  }).pipe(
-    $I.annotate("ReopenRequest", {
-      description: "The import to reopen and the actor, activity and fact recorded with it."
-    })
-  )
-) {}
-
 class RemoveRequest extends S.Opaque<RemoveRequest, { readonly brand: unique symbol }>()(
   S.Struct({
     ...Acting.fields,
@@ -401,7 +386,6 @@ const shared = {
   now,
   UploadScope,
   ItemsGuard,
-  ReopenRequest,
   RemoveRequest,
   CommitScope,
   TakeBackScope

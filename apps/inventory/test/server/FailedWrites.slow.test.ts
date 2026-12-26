@@ -1,10 +1,10 @@
 /**
  * A confirm whose D1 batch fails part-way, or loses its answer, after the catalog's model took it is finished for the
  * person: answered as imported, written once, and never said to have failed. So is a take-back: answered as taken back
- * with the counts it stored, its items gone, and said once, also for an import the model has no record of. The one
- * thing not to break: no line says that nothing was written, or changed, of a press the model took, and a refusal
- * leaves none. On the real handlers and SQL, a fresh D1, with a D1 that breaks the store's next batch when a test says:
- * a statement that fails when it runs, put in just before the last, or an answer lost after the batch landed.
+ * with the counts it stored, its items gone, and said once. The one thing not to break: no line says that nothing was
+ * written, or changed, of a press the model took, and a refusal leaves none. On the real handlers and SQL, a fresh D1,
+ * with a D1 that breaks the store's next batch when a test says: a statement that fails when it runs, put in just before
+ * the last, or an answer lost after the batch landed.
  *
  * @packageDocumentation
  */
@@ -53,16 +53,15 @@ import clean from "../../public/samples/items_clean.csv?raw"
 import { Api } from "../../src/api/v1/Api.contract.ts"
 import type { Models } from "../../src/server/Models.service.ts"
 import type { TestApiNeeds, TestClient } from "./support/app.ts"
-import { ModelsSeeding, as, noAi, seedNow, testAppAround, testAppWithOn } from "./support/app.ts"
-import { confirmedBeforeTheModel } from "./support/confirmedBefore.ts"
+import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
 import { itemsWritten } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
-import { itemsAs, storedItems } from "./support/stored.ts"
+import { storedItems } from "./support/stored.ts"
 import { trailHolding } from "./support/trail.ts"
-import { stagedBeforeTheModel, upload } from "./support/upload.ts"
+import { upload } from "./support/upload.ts"
 
 /** The defect a lost answer is, here: the batch landed, and what it answered never came back. */
 class AnswerLost extends S.TaggedError<AnswerLost, { readonly brand: unique symbol }>()("AnswerLost", {
@@ -188,11 +187,11 @@ const Around = Layer.effect(
     const find: ImportStoreShape["find"] = inner.find
     const listOpen: ImportStoreShape["listOpen"] = inner.listOpen
     const listPast: ImportStoreShape["listPast"] = inner.listPast
-    const remove: ImportStoreShape["remove"] = inner.remove
+    const removePastTheModel: ImportStoreShape["removePastTheModel"] = inner.removePastTheModel
     const decisions: ImportStoreShape["decisions"] = inner.decisions
     const choices: ImportStoreShape["choices"] = inner.choices
     const createdRows: ImportStoreShape["createdRows"] = inner.createdRows
-    const reopen: ImportStoreShape["reopen"] = inner.reopen
+    const finishReopen: ImportStoreShape["finishReopen"] = inner.finishReopen
     const table: ImportStoreShape["table"] = inner.table
     const storedAmong: ImportStoreShape["storedAmong"] = inner.storedAmong
     const fixed: ImportStoreShape["fixed"] = inner.fixed
@@ -218,11 +217,11 @@ const Around = Layer.effect(
       find,
       listOpen,
       listPast,
-      remove,
+      removePastTheModel,
       decisions,
       choices,
       createdRows,
-      reopen,
+      finishReopen,
       table,
       storedAmong,
       fixed,
@@ -454,36 +453,3 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
     })
   )
 })
-
-// The model has no record of the import, so D1's batch holds the take-back's own Activity line, and the copies the seed
-// made of its items leave the model only after that write.
-layer(testAppWithOn({ ai: noAi, around: O.some(Around), models: ModelsSeeding }))(
-  "a take-back of an import confirmed before the model, whose batch landed and then lost its answer",
-  (it) => {
-    // decision: 2026-12-15-a-take-back-removes-the-seeded-items-too
-    it.effect(
-      "keeps the counts it stored, is said once, and its seeded copies leave the Items page",
-      Effect.fnUntraced(function* (): Effect.fn.Return<
-        void,
-        TakeBackFailure | Effect.Error<ReturnType<typeof stagedBeforeTheModel>>,
-        // literal-case: HttpApi group names.
-        TestApiNeeds<"activity" | "imports"> | Models | ImportStore
-      > {
-        const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
-        const marcus = as("mem_marcus")
-        const prefix = "OLD-"
-        const table = yield* stage(underPrefix(prefix).file)
-        const id = yield* stagedBeforeTheModel({ client, table, member: Members.marcus }).pipe(marcus)
-        yield* confirmedBeforeTheModel({ id, member: Members.marcus })
-        const confirmed = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(marcus)
-        const seeded = yield* seedNow
-        expect(seeded.created).toBe(25)
-        const listed = yield* itemsAs("mem_marcus")
-        expect(listed.length).toBe(25)
-        yield* expectTakenBackOnce({ client, confirmed, how: "Afterward", prefix })
-        const left = yield* itemsAs("mem_marcus")
-        expect(left).toEqual([])
-      })
-    )
-  }
-)

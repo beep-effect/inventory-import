@@ -37,21 +37,18 @@ import { DraftBusy } from "@inventory/catalog-contract/Import/Import.rejection"
 import { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ModelAllowance } from "@inventory/catalog-domain/Answer/ModelAllowance.port"
-import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
 import { ConfirmHeld } from "@inventory/catalog-domain/Confirm/values/ConfirmHeld.value"
 import { StillBeingTakenBack } from "@inventory/catalog-domain/Import/Import.rejection"
 import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
-import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
 import { ConfirmTaken } from "@inventory/catalog-domain/Import/values/ConfirmTaken.value"
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
-import { nothingTakenBack } from "@inventory/catalog-domain/Item/values/SeededTakeBack.value"
-import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { catalogOverTwin } from "./modelOverTwin.ts"
 import { as, confirmPress, fiveLines, marcus, stage, storedOfActor, tableOf, takeBackPress } from "./support.ts"
 
 /** The catalog's model while it still walks the take-back: every send goes through, a reopen is refused. */
@@ -60,22 +57,24 @@ const press: ImportCommandsShape["press"] = () => Effect.succeedNone
 const confirm: ImportCommandsShape["confirm"] = () =>
   Effect.succeed(ConfirmTaken.make({ line: LineKept.Enum.ByTheModel, replacements: [] }))
 const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
-const takeBackSeeded: ImportCommandsShape["takeBackSeeded"] = () => Effect.succeed(nothingTakenBack)
 // Still walking, with D1's take-back written by the twins: a reopen has nothing to finish first.
 const heldTakenBack: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.NotHeld)
 // Every confirm here is written by the request that pressed it.
 const heldConfirm: ImportCommandsShape["heldConfirm"] = () => Effect.succeed(ConfirmHeld.cases.NotHeld.make({}))
 const reopen: ImportCommandsShape["reopen"] = () => Effect.fail(StillBeingTakenBack.make({}))
 const remove: ImportCommandsShape["remove"] = () => Effect.void
+const known: ImportCommandsShape["known"] = () => Effect.succeed(true)
+const confirmInForce: ImportCommandsShape["confirmInForce"] = () => Effect.succeedNone
 const stillWalking = ImportCommands.of({
   press,
   confirm,
   takeBack,
-  takeBackSeeded,
   heldTakenBack,
   heldConfirm,
   reopen,
-  remove
+  remove,
+  known,
+  confirmInForce
 })
 
 /**
@@ -89,11 +88,12 @@ const viewBehind = (reopens: Ref.Ref<number>) => {
     press,
     confirm,
     takeBack,
-    takeBackSeeded,
     heldTakenBack: heldWalking,
     heldConfirm,
     reopen: counted,
-    remove
+    remove,
+    known,
+    confirmInForce
   })
 }
 
@@ -103,14 +103,15 @@ const stillWriting = ImportCommands.of({
   press,
   confirm,
   takeBack,
-  takeBackSeeded,
   heldTakenBack,
   heldConfirm: beingWritten,
   reopen,
-  remove
+  remove,
+  known,
+  confirmInForce
 })
 
-const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
+const App = Layer.mergeAll(catalogOverTwin, SecureRandom.layerWebCrypto)
 
 describe("Reopen while the import is still being taken back", () => {
   layer(App, { buildPerTest: true })("over the twins", (it) => {
@@ -128,7 +129,7 @@ describe("Reopen while the import is still being taken back", () => {
         | ImportView
         | Cause.NoSuchElementError
         | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance
+        Effect.Services<typeof importsEndpoints> | ModelAllowance
       > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "walking.csv", lines: fiveLines })).pipe(as(marcus))
@@ -165,7 +166,7 @@ describe("Reopen while the import is still being taken back", () => {
         | ImportView
         | Cause.NoSuchElementError
         | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance
+        Effect.Services<typeof importsEndpoints> | ModelAllowance
       > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "cut-off.csv", lines: fiveLines })).pipe(as(marcus))
@@ -202,7 +203,7 @@ describe("Reopen while the import is still being taken back", () => {
         | ImportView
         | Cause.NoSuchElementError
         | StorageUnavailable,
-        SecureRandom.SecureRandom | ImportStore | SuggestionStore | ModelAllowance
+        Effect.Services<typeof importsEndpoints> | ModelAllowance
       > {
         const imports = yield* importsEndpoints
         const view = yield* stage(tableOf({ fileName: "again.csv", lines: fiveLines })).pipe(as(marcus))

@@ -118,7 +118,7 @@ const restoreChain = Effect.fnUntraced(function* (): Effect.fn.Return<
       if (rowNumber > 2) {
         const previous = yield* store.find(draft, editor.organizationId)
         const present = yield* Effect.fromOption(previous)
-        yield* store.reopen(present, editor, { audit: true })
+        yield* store.finishReopen(present, editor.organizationId)
       }
       const name = `Replacement on row ${rowNumber}`
       const item = ItemFields.make(Struct.assign(original, { name }))
@@ -216,7 +216,7 @@ layer(stores)("D1 take-back", (it) => {
       })
       const firstDraft = yield* store.find(replacement, editor.organizationId)
       assertTrue(O.isSome(firstDraft), "the first replacement draft must exist")
-      yield* store.reopen(firstDraft.value, editor, { audit: true })
+      yield* store.finishReopen(firstDraft.value, editor.organizationId)
       const secondConfirm = yield* confirm({
         draft: replacement,
         itemIds: [],
@@ -241,11 +241,11 @@ layer(stores)("D1 take-back", (it) => {
 
       const confirmed = yield* store.find(replacement, editor.organizationId)
       assertTrue(O.isSome(confirmed), "the replacement draft must exist")
-      yield* store.reopen(confirmed.value, editor, { audit: true })
+      yield* store.finishReopen(confirmed.value, editor.organizationId)
       const reopened = yield* store.find(replacement, editor.organizationId)
       assertTrue(O.isSome(reopened), "the reopened replacement must exist")
       expect(reopened.value.status).toBe("Open")
-      const removed = yield* store.remove(reopened.value, editor)
+      const removed = yield* store.removePastTheModel(reopened.value, editor)
       expect(removed).toBe(false)
       const removalLines = yield* sql`SELECT id FROM activity WHERE organizationId = ${editor.organizationId}
         AND action IN ('RemovedOpen', 'RemovedAfterTakeBack')`

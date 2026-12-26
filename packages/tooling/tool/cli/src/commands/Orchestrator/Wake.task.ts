@@ -6,8 +6,11 @@
  * **Details**
  *
  * Must not break: a delivery reads the record when it sends, so a handover needs nothing rebound, and it renews
- * nothing. A lapsed lease starts at most one successor thread a sweep's interval, however many timers find it. Install writes a unit file only when its text differs from what is there, and a dry run writes nothing and
- * runs nothing.
+ * nothing. The record of the last sweep sent is removed before a send and written after it, so a send that is refused,
+ * or taken and then not recorded, costs at most one message sent twice and never one kept back; a record that cannot
+ * be written is said beside the delivery, which stands. A lapsed lease starts at most one successor thread a sweep's
+ * interval, however many timers find it. Install writes a unit file only when its text differs from what is there, and
+ * a dry run writes nothing and runs nothing.
  *
  * @packageDocumentation
  */
@@ -34,10 +37,13 @@ import { orchestratorSuccessor } from "./Successor.task.ts"
 import type { OrchestratorSweep } from "./Sweep.schema.ts"
 import { orchestratorSweep } from "./Sweep.task.ts"
 import type { SweepGitHub } from "./SweepGitHub.service.ts"
+import type { SweptRecordShape } from "./SweptRecord.service.ts"
+import { SweptRecord } from "./SweptRecord.service.ts"
 import type { ThreadSendShape } from "./ThreadSend.service.ts"
 import { ThreadSend } from "./ThreadSend.service.ts"
 import type { ThreadStart } from "./ThreadStart.service.ts"
 import {
+  alreadySaid,
   deliveryMessage,
   deliveryOf,
   fileStateLine,
@@ -45,11 +51,12 @@ import {
   installCommands,
   leftLines,
   pairOf,
+  sweptOf,
   timerFiles,
   timerStateLine,
   timersOf
 } from "./Wake.rules.ts"
-import type { SweepTarget, TimerUnitFile } from "./Wake.schema.ts"
+import type { SweepTarget, SweptEntry, TimerUnitFile } from "./Wake.schema.ts"
 import {
   OrchestratorDelivery,
   SweepDelivery,
@@ -83,9 +90,41 @@ const sendTo = (ask: {
     })
   )
 
+/** What became of a sweep that was to be sent, and why its record could not be written when it was sent without one. */
+type Recorded = { readonly delivery: SweepDelivery; readonly unrecorded: O.Option<string> }
+
+/**
+ * Sends the sweep with no record of an earlier one left, and records it once it was sent. The send stands whatever
+ * becomes of the record: a removal that failed matters only when the write that would have replaced the file failed too.
+ */
+const sendRecorded = Effect.fn("Orchestrator.sendRecorded")(function* (ask: {
+  readonly threads: ThreadSendShape
+  readonly record: SweptRecordShape
+  readonly report: OrchestratorSweep
+  readonly target: SweepTarget
+  readonly swept: SweptEntry
+}): Effect.fn.Return<Recorded> {
+  const forgotten = yield* Effect.result(ask.record.forget)
+  const delivery = yield* sendTo(ask)
+  if (!SweepDelivery.guards.Sent(delivery)) return { delivery, unrecorded: O.none() }
+  const written = yield* Effect.result(ask.record.write(ask.swept))
+  const kept = forgotten.pipe(
+    Result.getFailure,
+    A.fromOption,
+    A.map((failed) => `; the record of an earlier sweep could not be removed either: ${failed.message}`),
+    A.join("")
+  )
+  const unrecorded = written.pipe(
+    Result.getFailure,
+    O.map((failed) => `${failed.message}${kept}`)
+  )
+  return { delivery, unrecorded }
+})
+
 /**
  * `orchestrator sweep --deliver`: the sweep, then the record read again and the sweep sent to the thread of the
- * generation held now; an empty, released or lapsed record, or a holder with no thread, is said instead. A lapsed
+ * generation held now, unless it says what the last one sent said and the holder's lease outlasts the next sweep; an
+ * empty, released or lapsed record, or a holder with no thread, is said instead. A lapsed
  * lease is then filled: one successor thread is started on the account given, unless one started less than a sweep
  * ago.
  *
@@ -96,21 +135,40 @@ export const orchestratorDeliver = Effect.fn("Orchestrator.deliver")(function* <
 }): Effect.fn.Return<
   OrchestratorDelivery,
   RepoError,
-  SweepGitHub | MergeGitHub | RoleStore | ThreadSend | ThreadStart | R
+  SweepGitHub | MergeGitHub | RoleStore | SweptRecord | ThreadSend | ThreadStart | R
 > {
   const report = yield* orchestratorSweep()
   const store = yield* RoleStore
   const threads = yield* ThreadSend
+  const sweptRecord = yield* SweptRecord
   const now = yield* DateTime.now
   const tip = yield* Effect.result(store.read)
   const target = tip.pipe(
     Result.mapError((failed) => SweepDelivery.cases.RecordUnread.make({ said: failed.said })),
     Result.flatMap((read) => deliveryOf({ current: read.record, now }))
   )
-  const delivery = yield* target.pipe(
+  const { delivery, unrecorded } = yield* target.pipe(
     Result.match({
-      onFailure: (unsent) => Effect.succeed(unsent),
-      onSuccess: (found) => sendTo({ threads, report, target: found })
+      onFailure: (unsent) => Effect.succeed<Recorded>({ delivery: unsent, unrecorded: O.none() }),
+      onSuccess: Effect.fnUntraced(function* (found): Effect.fn.Return<Recorded> {
+        const swept = sweptOf({ report, target: found, now })
+        const last = yield* sweptRecord.read
+        const record = tip.pipe(
+          Result.getSuccess,
+          O.flatMap((read) => read.record)
+        )
+        const said = alreadySaid({ last, swept, record })
+        if (O.isSome(said)) {
+          const unchanged = SweepDelivery.cases.Unchanged.make({
+            generation: found.generation,
+            threadId: found.threadId,
+            machine: found.machine,
+            sentAt: said.value.sentAt
+          })
+          return { delivery: unchanged, unrecorded: O.none() }
+        }
+        return yield* sendRecorded({ threads, record: sweptRecord, report, target: found, swept })
+      })
     })
   )
   const successor = yield* tip.pipe(
@@ -125,7 +183,7 @@ export const orchestratorDeliver = Effect.fn("Orchestrator.deliver")(function* <
           : Effect.succeedNone
     })
   )
-  return OrchestratorDelivery.make({ report, delivery, successor })
+  return OrchestratorDelivery.make({ report, delivery, unrecorded, successor })
 })
 
 /** Each unit file install writes, at its place in the systemd user folder, built from this clone and the T3 CLI. */

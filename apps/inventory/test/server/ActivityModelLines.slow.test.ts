@@ -1,11 +1,11 @@
 /**
  * Activity reads the catalog model's confirm lines beside today's trail, on the real handlers, the catalog's model and
  * a fresh D1: a confirm the model took is said once, by the model's line, and today's confirm writes none; an import
- * the model has no record of keeps today's line; a recorded take-back shows its model line unless D1 already wrote one;
- * a press whose D1 write was refused is said once, by the model's line, once the import is finished; a press once said to
- * have failed shows that line and no model line; a removed import keeps each of its lines once, also when only the
- * model's tables hold it; and a page of both keeps the newest 500 in order. The one thing not to break: every confirm
- * and take-back is said once, and only once D1 holds it.
+ * the model has no record of is gone and keeps today's line; a recorded take-back shows its model line unless D1 already
+ * wrote one; a press whose D1 write was refused is said once, by the model's line, once the import is finished; a press
+ * once said to have failed shows that line and no model line; a removed import keeps each of its lines once, also when
+ * only the model's tables hold it; and a page of both keeps the newest 500 in order. The one thing not to break: every
+ * confirm and take-back is said once, and only once D1 holds it.
  *
  * @packageDocumentation
  */
@@ -29,6 +29,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
@@ -149,8 +150,9 @@ layer(TypedApp)("an import the catalog's model has no record of", (it) => {
       const unrecorded = yield* statusOf({ importId: id, memberId: "mem_marcus" })
       assertNone(unrecorded)
 
-      const confirmed = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(marcus)
-      expect(confirmed.status).toBe("Imported")
+      // The import is gone from the app. What was done stays in the organization's trail.
+      const gone = yield* client.imports.get({ query: { row: [] }, params: { id } }).pipe(marcus, Effect.flip)
+      expect(ImportNotFound.is(gone)).toBe(true)
       const trail = yield* client.activity.recent().pipe(marcus)
       expect(A.filter(trail, importedFrom("fallback.csv")).length).toBe(1)
       const own = yield* ownLines({ actions: ["Imported", "ImportedItems"], fileName: "fallback.csv" })
