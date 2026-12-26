@@ -48,7 +48,8 @@ UPDATE `activity` SET `pressId` = (
 	HAVING count(DISTINCT coalesce(r.`takeBackId`, b.`takeBackId`)) = 1
 ) WHERE `pressId` IS NULL AND `action` IN ('TookBack', 'TookBackAnImport', 'FinishedTakeBack', 'FinishedACutOffTakeBack');--> statement-breakpoint
 -- What is still without one belongs to a removed import, whose importBatch is gone. The model's own line stays: the
--- nearest within an hour by the same member, of the same file with the same counts, that no other line tells of.
+-- nearest within an hour by the same member, of the same file with the same counts, that no other line tells of. A press
+-- of an import importBatch still holds is that import's own, whatever its file and counts.
 UPDATE `activity` SET `pressId` = (
 	SELECT l.`pressId` FROM `importLineRow` l
 	JOIN `importBatchRow` r ON r.`organizationId` = l.`organizationId` AND r.`id` = l.`pressId`
@@ -58,6 +59,7 @@ UPDATE `activity` SET `pressId` = (
 		AND json_extract(l.`fact`, '$.created') = json_extract(`activity`.`fact`, '$.created')
 		AND json_extract(l.`fact`, '$.updated') = json_extract(`activity`.`fact`, '$.updated')
 		AND abs(julianday(r.`confirmedAt`) - julianday(`activity`.`createdAt`)) * 24 <= 1
+		AND NOT EXISTS (SELECT 1 FROM `importBatch` h WHERE h.`organizationId` = r.`organizationId` AND h.`importId` = r.`importId`)
 		AND NOT EXISTS (SELECT 1 FROM `activity` a WHERE a.`organizationId` = l.`organizationId` AND a.`pressId` = l.`pressId`
 			AND a.`action` IN ('Imported', 'ImportedItems'))
 	ORDER BY abs(julianday(r.`confirmedAt`) - julianday(`activity`.`createdAt`)) LIMIT 1
@@ -72,18 +74,21 @@ UPDATE `activity` SET `pressId` = (
 		AND json_extract(l.`fact`, '$.restored') = json_extract(`activity`.`fact`, '$.restored')
 		AND json_extract(l.`fact`, '$.kept') = json_extract(`activity`.`fact`, '$.kept')
 		AND abs(julianday(r.`takenBackAt`) - julianday(`activity`.`createdAt`)) * 24 <= 1
+		AND NOT EXISTS (SELECT 1 FROM `importBatch` h WHERE h.`organizationId` = r.`organizationId` AND h.`importId` = r.`importId`)
 		AND NOT EXISTS (SELECT 1 FROM `activity` a WHERE a.`organizationId` = l.`organizationId` AND a.`pressId` = l.`pressId`
 			AND a.`action` IN ('TookBack', 'TookBackAnImport', 'FinishedTakeBack', 'FinishedACutOffTakeBack'))
 	ORDER BY abs(julianday(r.`takenBackAt`) - julianday(`activity`.`createdAt`)) LIMIT 1
 ) WHERE `pressId` IS NULL AND `action` IN ('TookBack', 'TookBackAnImport', 'FinishedTakeBack', 'FinishedACutOffTakeBack');--> statement-breakpoint
 -- A confirm the model holds under another id than importBatch: the model's one press of the same import within an hour,
--- before any take-back of it, that no other line tells of. Where two presses or two confirms fit, the line stays.
+-- before any take-back of it, that no other line tells of. A press importBatch holds under the same id is a confirm of
+-- its own, told by the model's line. Where two presses or two confirms fit, the line stays.
 UPDATE `activity` SET `pressId` = coalesce((
 	SELECT max(r.`id`) FROM `importBatch` b
 	JOIN `importBatchRow` r ON r.`organizationId` = b.`organizationId` AND r.`importId` = b.`importId`
 	WHERE b.`organizationId` = `activity`.`organizationId` AND b.`id` = `activity`.`pressId`
 		AND abs(julianday(r.`confirmedAt`) - julianday(b.`confirmedAt`)) * 24 <= 1
 		AND (b.`takenBackAt` IS NULL OR r.`confirmedAt` < b.`takenBackAt`)
+		AND NOT EXISTS (SELECT 1 FROM `importBatch` h WHERE h.`organizationId` = r.`organizationId` AND h.`id` = r.`id`)
 		AND NOT EXISTS (SELECT 1 FROM `activity` a WHERE a.`organizationId` = r.`organizationId` AND a.`pressId` = r.`id`
 			AND a.`action` IN ('Imported', 'ImportedItems'))
 		AND NOT EXISTS (SELECT 1 FROM `importBatch` o WHERE o.`organizationId` = b.`organizationId`
@@ -94,12 +99,14 @@ UPDATE `activity` SET `pressId` = coalesce((
 ), `pressId`) WHERE `pressId` IS NOT NULL AND `action` IN ('Imported', 'ImportedItems')
 	AND NOT EXISTS (SELECT 1 FROM `importBatchRow` m WHERE m.`organizationId` = `activity`.`organizationId` AND m.`id` = `activity`.`pressId`);--> statement-breakpoint
 -- A take-back cut off after the model took it was finished in importBatch under an id of its own, whenever somebody next
--- opened the import: the model's one take-back of the same import before then that no other line tells of.
+-- opened the import: the model's one take-back of the same import before then that no other line tells of, and that
+-- importBatch does not hold itself.
 UPDATE `activity` SET `pressId` = coalesce((
 	SELECT max(r.`takeBackId`) FROM `importBatch` b
 	JOIN `importBatchRow` r ON r.`organizationId` = b.`organizationId` AND r.`importId` = b.`importId`
 	WHERE b.`organizationId` = `activity`.`organizationId` AND b.`takeBackId` = `activity`.`pressId`
 		AND r.`takenBackAt` <= b.`takenBackAt`
+		AND NOT EXISTS (SELECT 1 FROM `importBatch` h WHERE h.`organizationId` = r.`organizationId` AND h.`takeBackId` = r.`takeBackId`)
 		AND NOT EXISTS (SELECT 1 FROM `activity` a WHERE a.`organizationId` = r.`organizationId` AND a.`pressId` = r.`takeBackId`
 			AND a.`action` IN ('TookBack', 'TookBackAnImport', 'FinishedTakeBack', 'FinishedACutOffTakeBack'))
 	HAVING count(DISTINCT r.`takeBackId`) = 1
@@ -118,6 +125,7 @@ UPDATE `activity` SET `pressId` = (
 		AND json_extract(l.`fact`, '$.restored') = json_extract(`activity`.`fact`, '$.restored')
 		AND json_extract(l.`fact`, '$.kept') = json_extract(`activity`.`fact`, '$.kept')
 		AND r.`takenBackAt` <= `activity`.`createdAt`
+		AND NOT EXISTS (SELECT 1 FROM `importBatch` h WHERE h.`organizationId` = r.`organizationId` AND h.`importId` = r.`importId`)
 		AND NOT EXISTS (SELECT 1 FROM `activity` a WHERE a.`organizationId` = l.`organizationId` AND a.`pressId` = l.`pressId`
 			AND a.`action` IN ('TookBack', 'TookBackAnImport', 'FinishedTakeBack', 'FinishedACutOffTakeBack'))
 	HAVING count(DISTINCT l.`pressId`) = 1

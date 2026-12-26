@@ -90,6 +90,78 @@ const removed = {
   detail: "draft-rows.csv: 2 rows, every item it created had been taken back"
 } as const
 
+/** Runs the migration of late lines over the rows a test wrote. */
+const lateLinesRun = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+  yield* Effect.forEach(Str.split(lateImportLines, "--> statement-breakpoint"), (statement) => sql.unsafe(statement), {
+    concurrency: 1,
+    discard: true
+  })
+})
+
+/** The lines of the trail whose id starts with `prefix`, each with the press it tells of. */
+const pressesTold = Effect.fnUntraced(function* (
+  prefix: string
+): Effect.fn.Return<ReadonlyArray<unknown>, SqlError.SqlError, SqlClient.SqlClient> {
+  const sql = yield* SqlClient.SqlClient
+  return yield* sql`SELECT id, pressId FROM activity
+    WHERE organizationId = ${org} AND id LIKE ${`${prefix}-%`} ORDER BY id`
+})
+
+/** An import's draft, confirmed. */
+const draftConfirmed = Effect.fnUntraced(function* (
+  id: string
+): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+  const sql = yield* SqlClient.SqlClient
+  yield* sql`INSERT INTO importDraft
+    (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt)
+    VALUES (${org}, ${id}, ${dana}, 'Dana Whitfield', 'ids.csv', '{}', 2, 'Imported', '2026-10-07T08:00:00.000Z')`
+})
+
+/** Dana's confirm `id` of the import `of`, in the old table. */
+const batch = Effect.fnUntraced(function* (row: {
+  readonly of: string
+  readonly id: string
+  readonly at: string
+}): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+  const sql = yield* SqlClient.SqlClient
+  yield* sql`INSERT INTO importBatch (organizationId, id, importId, confirmedById, confirmedByName, confirmedAt)
+    VALUES (${org}, ${row.id}, ${row.of}, ${dana}, 'Dana Whitfield', ${row.at})`
+})
+
+/** Marcus's take-back `back` of the confirm `id`, in the old table. */
+const batchTakenBack = Effect.fnUntraced(function* (row: {
+  readonly id: string
+  readonly back: string
+  readonly at: string
+}): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+  const sql = yield* SqlClient.SqlClient
+  yield* sql`UPDATE importBatch SET takeBackId = ${row.back}, takenBackById = ${marcus},
+    takenBackByName = 'Marcus Lee', takenBackAt = ${row.at} WHERE organizationId = ${org} AND id = ${row.id}`
+})
+
+/** Dana's confirm `id` of the import `of`, in the model's table. */
+const model = Effect.fnUntraced(function* (row: {
+  readonly of: string
+  readonly id: string
+  readonly at: string
+}): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+  const sql = yield* SqlClient.SqlClient
+  yield* sql`INSERT INTO importBatchRow (organizationId, id, importId, confirmedById, confirmedByName, confirmedAt)
+    VALUES (${org}, ${row.id}, ${row.of}, ${dana}, 'Dana Whitfield', ${row.at})`
+})
+
+/** Dana's take-back `back` of the confirm `id`, in the model's table. */
+const modelTakenBack = Effect.fnUntraced(function* (row: {
+  readonly id: string
+  readonly back: string
+  readonly at: string
+}): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+  const sql = yield* SqlClient.SqlClient
+  yield* sql`UPDATE importBatchRow SET takeBackId = ${row.back}, takeBackChange = 2, takenBackById = ${dana},
+    takenBackByName = 'Dana Whitfield', takenBackAt = ${row.at} WHERE organizationId = ${org} AND id = ${row.id}`
+})
+
 const rowTwo = RowId.make("row-2")
 const rowThree = RowId.make("row-3")
 const accept = RowDecision.fromFlags(RowDecisionFlags.make({ accepted: ["uom"] }))
@@ -742,13 +814,6 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         ('${org}', 'late-7-upload', '${dana}', 'Dana Whitfield', 'UploadedAFile', 'late.csv', '${pressed}', NULL, NULL)`)
       const lines = sql`SELECT * FROM importLineRow WHERE organizationId = ${org} ORDER BY id`
       const before = yield* lines
-      const run = Effect.forEach(
-        Str.split(lateImportLines, "--> statement-breakpoint"),
-        (statement) => sql.unsafe(statement),
-        { concurrency: 1, discard: true }
-      )
-      const presses = sql`SELECT id, pressId FROM activity
-        WHERE organizationId = ${org} AND id LIKE 'late-%' ORDER BY id`
       const told = [
         { id: "late-1-confirm", pressId: "late-press" },
         { id: "late-2-back", pressId: "late-back-model" },
@@ -760,9 +825,9 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       ]
       // Run a second time, it changes nothing.
       for (const _ of ["first", "second"]) {
-        yield* run
+        yield* lateLinesRun
         const linesAfter = yield* lines
-        const pressesAfter = yield* presses
+        const pressesAfter = yield* pressesTold("late")
         expect(linesAfter).toEqual(before)
         expect(pressesAfter).toEqual(told)
       }
@@ -774,41 +839,23 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
       const sql = yield* SqlClient.SqlClient
       const day = "2026-10-07"
       const undone = `'fileName', 'ids.csv', 'removed', 3, 'restored', 0, 'kept', 0`
-      const batch = (row: { readonly of: string; readonly at: string }) =>
-        sql`INSERT INTO importBatch (organizationId, id, importId, confirmedById, confirmedByName, confirmedAt)
-          VALUES (${org}, ${`${row.of}-d1`}, ${row.of}, ${dana}, 'Dana Whitfield', ${row.at})`
-      const batchTakenBack = (row: { readonly of: string; readonly at: string }) =>
-        sql`UPDATE importBatch SET takeBackId = ${`${row.of}-back-d1`}, takenBackById = ${marcus},
-          takenBackByName = 'Marcus Lee', takenBackAt = ${row.at} WHERE importId = ${row.of}`
-      const model = (row: { readonly of: string; readonly id: string; readonly at: string }) =>
-        sql`INSERT INTO importBatchRow (organizationId, id, importId, confirmedById, confirmedByName, confirmedAt)
-          VALUES (${org}, ${row.id}, ${row.of}, ${dana}, 'Dana Whitfield', ${row.at})`
-      const modelTakenBack = (row: { readonly id: string; readonly at: string }) =>
-        sql`UPDATE importBatchRow SET takeBackId = ${`${row.id}-back`}, takeBackChange = 2, takenBackById = ${dana},
-          takenBackByName = 'Dana Whitfield', takenBackAt = ${row.at} WHERE id = ${row.id}`
-      yield* Effect.forEach(
-        ["ids-one", "ids-two", "ids-again"],
-        (id) => sql`INSERT INTO importDraft
-          (organizationId, id, actorId, actorName, fileName, headJson, rowCount, status, createdAt)
-          VALUES (${org}, ${id}, ${dana}, 'Dana Whitfield', 'ids.csv', '{}', 2, 'Imported', ${`${day}T08:00:00.000Z`})`,
-        { concurrency: 1 }
-      )
+      yield* Effect.forEach(["ids-one", "ids-two", "ids-again"], draftConfirmed, { concurrency: 1 })
       // Held under two ids, and its take-back finished two days later by somebody else.
-      yield* batch({ of: "ids-one", at: `${day}T09:00:00.000Z` })
-      yield* batchTakenBack({ of: "ids-one", at: "2026-10-09T09:00:00.000Z" })
+      yield* batch({ of: "ids-one", id: "ids-one-d1", at: `${day}T09:00:00.000Z` })
+      yield* batchTakenBack({ id: "ids-one-d1", back: "ids-one-back-d1", at: "2026-10-09T09:00:00.000Z" })
       yield* model({ of: "ids-one", id: "ids-one-model", at: `${day}T08:59:30.000Z` })
-      yield* modelTakenBack({ id: "ids-one-model", at: `${day}T10:00:00.000Z` })
+      yield* modelTakenBack({ id: "ids-one-model", back: "ids-one-model-back", at: `${day}T10:00:00.000Z` })
       // Two presses of the model fit one confirm.
-      yield* batch({ of: "ids-two", at: `${day}T09:00:00.000Z` })
+      yield* batch({ of: "ids-two", id: "ids-two-d1", at: `${day}T09:00:00.000Z` })
       yield* model({ of: "ids-two", id: "ids-two-first", at: `${day}T08:59:30.000Z` })
       yield* model({ of: "ids-two", id: "ids-two-second", at: `${day}T08:59:40.000Z` })
       // Confirmed again after a take-back: the model's press is a later one, not this.
-      yield* batch({ of: "ids-again", at: `${day}T09:00:00.000Z` })
-      yield* batchTakenBack({ of: "ids-again", at: `${day}T09:10:00.000Z` })
+      yield* batch({ of: "ids-again", id: "ids-again-d1", at: `${day}T09:00:00.000Z` })
+      yield* batchTakenBack({ id: "ids-again-d1", back: "ids-again-back-d1", at: `${day}T09:10:00.000Z` })
       yield* model({ of: "ids-again", id: "ids-again-model", at: `${day}T09:20:00.000Z` })
       // Removed since: only the model's tables know the import.
       yield* model({ of: "ids-gone", id: "ids-gone-model", at: `${day}T09:00:00.000Z` })
-      yield* modelTakenBack({ id: "ids-gone-model", at: `${day}T10:00:00.000Z` })
+      yield* modelTakenBack({ id: "ids-gone-model", back: "ids-gone-model-back", at: `${day}T10:00:00.000Z` })
       yield* sql.unsafe(`INSERT INTO importLineRow
         (organizationId, id, actorId, actorName, action, detail, createdAt, fact, pressId)
         VALUES ('${org}', 'ids-line', '${dana}', 'Dana Whitfield', 'TookBack', '', '${day}T10:00:04.000Z',
@@ -825,22 +872,112 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
           'ids-again-d1'),
         ('${org}', 'ids-5-gone-back', '${marcus}', 'Marcus Lee', 'FinishedTakeBack', '', '2026-10-10T09:00:00.000Z',
           json_object('_tag', 'FinishedTakeBack', ${undone}), NULL)`)
-      const run = Effect.forEach(
-        Str.split(lateImportLines, "--> statement-breakpoint"),
-        (statement) => sql.unsafe(statement),
-        { concurrency: 1, discard: true }
-      )
       // Run a second time, it changes nothing.
       for (const _ of ["first", "second"]) {
-        yield* run
-        const presses = yield* sql`SELECT id, pressId FROM activity
-          WHERE organizationId = ${org} AND id LIKE 'ids-%' ORDER BY id`
+        yield* lateLinesRun
+        const presses = yield* pressesTold("ids")
         expect(presses).toEqual([
           { id: "ids-1-confirm", pressId: "ids-one-model" },
           { id: "ids-2-back", pressId: "ids-one-model-back" },
           { id: "ids-3-two-fit", pressId: "ids-two-d1" },
           { id: "ids-4-again", pressId: "ids-again-d1" },
           { id: "ids-5-gone-back", pressId: "ids-gone-model-back" }
+        ])
+      }
+    })
+  )
+  it.effect(
+    "the migration of late lines leaves a press both tables hold to its own line, and ties a doubled one past it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+      const sql = yield* SqlClient.SqlClient
+      const day = "2026-10-12"
+      const counts = `'fileName', 'own.csv', 'created', 4, 'updated', 0`
+      const undone = `'fileName', 'own.csv', 'removed', 4, 'restored', 0, 'kept', 0`
+      const usual = `'fileName', 'usual.csv', 'removed', 4, 'restored', 0, 'kept', 0`
+      yield* Effect.forEach(
+        ["own-lost", "own-twice", "own-back-lost", "own-back-twice", "own-living", "own-usual"],
+        draftConfirmed,
+        { concurrency: 1 }
+      )
+      const both = Effect.fnUntraced(function* (
+        row: Parameters<typeof batch>[0]
+      ): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+        yield* batch(row)
+        yield* model(row)
+      })
+      const bothTakenBack = Effect.fnUntraced(function* (
+        row: Parameters<typeof batchTakenBack>[0]
+      ): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+        yield* batchTakenBack(row)
+        yield* modelTakenBack(row)
+      })
+      // The model never took the first confirm. Twenty minutes later the import was confirmed again, as usual.
+      yield* batch({ of: "own-lost", id: "own-lost-first", at: `${day}T09:00:00.000Z` })
+      yield* both({ of: "own-lost", id: "own-lost-second", at: `${day}T09:20:00.000Z` })
+      // A usual confirm, and within the hour one held under two ids.
+      yield* both({ of: "own-twice", id: "own-twice-first", at: `${day}T09:00:00.000Z` })
+      yield* batch({ of: "own-twice", id: "own-twice-d1", at: `${day}T09:30:00.000Z` })
+      yield* model({ of: "own-twice", id: "own-twice-model", at: `${day}T09:29:30.000Z` })
+      // Each was confirmed and taken back as usual, and confirmed again. The model never took the second take-back of
+      // the one, and holds that of the other under an id of its own.
+      for (const of of ["own-back-lost", "own-back-twice"]) {
+        yield* both({ of, id: `${of}-first`, at: `${day}T09:00:00.000Z` })
+        yield* bothTakenBack({ id: `${of}-first`, back: `${of}-first-back`, at: `${day}T09:10:00.000Z` })
+        yield* both({ of, id: `${of}-second`, at: `${day}T11:00:00.000Z` })
+        yield* batchTakenBack({ id: `${of}-second`, back: `${of}-d1`, at: `${day}T11:40:00.000Z` })
+      }
+      yield* modelTakenBack({ id: "own-back-twice-second", back: "own-back-twice-model", at: `${day}T11:30:00.000Z` })
+      // Still there, confirmed and taken back under two ids each. A removed import had the same file and counts.
+      yield* batch({ of: "own-living", id: "own-living-d1", at: `${day}T14:00:00.000Z` })
+      yield* batchTakenBack({ id: "own-living-d1", back: "own-living-back-d1", at: `${day}T15:00:00.000Z` })
+      yield* model({ of: "own-living", id: "own-living-model", at: `${day}T13:59:30.000Z` })
+      yield* modelTakenBack({ id: "own-living-model", back: "own-living-back-model", at: `${day}T14:59:30.000Z` })
+      // Still there, and taken back as usual: only the model's line tells of it. A removed import had the same file and
+      // counts, and its take-back was finished days later.
+      yield* both({ of: "own-usual", id: "own-usual-press", at: `${day}T14:00:00.000Z` })
+      yield* bothTakenBack({ id: "own-usual-press", back: "own-usual-back", at: `${day}T16:00:00.000Z` })
+      yield* sql.unsafe(`INSERT INTO importLineRow
+        (organizationId, id, actorId, actorName, action, detail, createdAt, fact, pressId) VALUES
+        ('${org}', 'own-line-1', '${dana}', 'Dana Whitfield', 'Imported', '', '${day}T13:59:34.000Z',
+          json_object('_tag', 'Imported', ${counts}), 'own-living-model'),
+        ('${org}', 'own-line-2', '${dana}', 'Dana Whitfield', 'TookBack', '', '${day}T14:59:34.000Z',
+          json_object('_tag', 'TookBack', ${undone}), 'own-living-back-model'),
+        ('${org}', 'own-line-3', '${dana}', 'Dana Whitfield', 'TookBack', '', '${day}T16:00:04.000Z',
+          json_object('_tag', 'TookBack', ${usual}), 'own-usual-back')`)
+      yield* sql.unsafe(`INSERT INTO activity
+        (organizationId, id, actorId, actorName, action, detail, createdAt, fact, pressId) VALUES
+        ('${org}', 'own-1-lost', '${dana}', 'Dana Whitfield', 'Imported', '', '${day}T09:00:00.000Z', NULL,
+          'own-lost-first'),
+        ('${org}', 'own-2-twice', '${dana}', 'Dana Whitfield', 'Imported', '', '${day}T09:30:00.000Z', NULL,
+          'own-twice-d1'),
+        ('${org}', 'own-3-back-lost', '${marcus}', 'Marcus Lee', 'TookBack', '', '${day}T11:40:00.000Z', NULL,
+          'own-back-lost-d1'),
+        ('${org}', 'own-4-back-twice', '${marcus}', 'Marcus Lee', 'FinishedTakeBack', '', '${day}T11:40:00.000Z', NULL,
+          'own-back-twice-d1'),
+        ('${org}', 'own-5-living', '${dana}', 'Dana Whitfield', 'Imported', '', '${day}T14:00:00.000Z', NULL,
+          'own-living-d1'),
+        ('${org}', 'own-6-living-back', '${marcus}', 'Marcus Lee', 'TookBack', '', '${day}T15:00:00.000Z', NULL,
+          'own-living-back-d1'),
+        ('${org}', 'own-7-gone', '${dana}', 'Dana Whitfield', 'Imported', '', '${day}T14:10:00.000Z',
+          json_object('_tag', 'Imported', ${counts}), NULL),
+        ('${org}', 'own-8-gone-back', '${dana}', 'Dana Whitfield', 'TookBack', '', '${day}T15:10:00.000Z',
+          json_object('_tag', 'TookBack', ${undone}), NULL),
+        ('${org}', 'own-9-gone-late', '${marcus}', 'Marcus Lee', 'FinishedTakeBack', '', '2026-10-14T09:00:00.000Z',
+          json_object('_tag', 'FinishedTakeBack', ${usual}), NULL)`)
+      // Run a second time, it changes nothing.
+      for (const _ of ["first", "second"]) {
+        yield* lateLinesRun
+        const presses = yield* pressesTold("own")
+        expect(presses).toEqual([
+          { id: "own-1-lost", pressId: "own-lost-first" },
+          { id: "own-2-twice", pressId: "own-twice-model" },
+          { id: "own-3-back-lost", pressId: "own-back-lost-d1" },
+          { id: "own-4-back-twice", pressId: "own-back-twice-model" },
+          { id: "own-5-living", pressId: "own-living-model" },
+          { id: "own-6-living-back", pressId: "own-living-back-model" },
+          { id: "own-7-gone", pressId: null },
+          { id: "own-8-gone-back", pressId: null },
+          { id: "own-9-gone-late", pressId: null }
         ])
       }
     })
