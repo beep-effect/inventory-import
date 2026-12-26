@@ -2,7 +2,7 @@
 type: Decision
 title: "The seed of items stored before the model runs every ten minutes"
 date: 2026-12-15
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -12,6 +12,8 @@ options:
 recommended: "Every 10 minutes"
 answer: "Every 10 minutes"
 decides: goals/alchemy-domain-uptake#4
+superseded_by:
+  - "decisions/2026-12-26-the-copying-of-older-items-stops"
 ---
 
 **Decision:** items stored before the catalog model reach the Items page through a copy into the model. How does the
