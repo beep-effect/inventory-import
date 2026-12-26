@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:781ef6ca8cb0d1ee68712e3180a7fa1b17f45cf15ce7276618d401218ffd8ff1",
+  "review_key": "similar-code:review:v1:77905a69e7e46d3dda4ba297048391224373115c1c8a967ee15712649ac0bde9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both move the test clock and read again until a take-back is recorded, but they read different stores and stop on different facts. takenBack reads the take-back preview and stops when no confirm is left to reverse. walked reads the import's history and stops when a take-back event carries its counts. Only the 25 ms step and the 2000 tries are shared."
+}

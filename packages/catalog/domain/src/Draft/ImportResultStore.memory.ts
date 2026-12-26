@@ -33,8 +33,11 @@ import type { ImportBatchStore } from "./ImportBatchStore.port.ts"
 import { outcomesPageOf, rowOutcomeOf } from "./ImportResult.rules.ts"
 import type { ImportResultStoreShape } from "./ImportResultStore.port.ts"
 import { ImportResultStore } from "./ImportResultStore.port.ts"
+import { storedHistoryOf } from "./StoredHistory.rules.ts"
+import type { BatchLine } from "./values/BatchLine.value.ts"
 import type { BatchOutcome } from "./values/BatchOutcome.value.ts"
 import type { ImportBatch } from "./values/ImportBatch.value.ts"
+import { StoredEvent } from "./values/StoredEvent.value.ts"
 import type { StoredResult } from "./values/StoredResult.value.ts"
 import { FixedCounts, NotConfirmedResult, WritingResult, WrittenResult } from "./values/StoredResult.value.ts"
 
@@ -62,19 +65,23 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
   ImportResultStore,
   Effect.gen(function* () {
     const { ref } = yield* ImportBatchesMemory
-    // The import's newest confirm stored under the organization, if any.
-    const newest: {
-      (asked: Asked): (state: ImportBatchesState) => O.Option<ImportBatch>
-      (state: ImportBatchesState, asked: Asked): O.Option<ImportBatch>
-    } = dual(2, (state: ImportBatchesState, asked: Asked): O.Option<ImportBatch> =>
+    // The import's confirms stored under the organization, the newest last.
+    const confirmsOf: {
+      (asked: Asked): (state: ImportBatchesState) => ReadonlyArray<ImportBatch>
+      (state: ImportBatchesState, asked: Asked): ReadonlyArray<ImportBatch>
+    } = dual(2, (state: ImportBatchesState, asked: Asked): ReadonlyArray<ImportBatch> =>
       state.batches.pipe(
         HashMap.values,
         A.fromIterable,
         A.filter((batch) => batch.importId === asked.importId && batch.organizationId === asked.organizationId),
-        A.sort(byConfirm),
-        A.last
+        A.sort(byConfirm)
       )
     )
+    // The newest of them, if any.
+    const newest: {
+      (asked: Asked): (state: ImportBatchesState) => O.Option<ImportBatch>
+      (state: ImportBatchesState, asked: Asked): O.Option<ImportBatch>
+    } = dual(2, (state: ImportBatchesState, asked: Asked): O.Option<ImportBatch> => A.last(confirmsOf(state, asked)))
     // The import's rows, by row then part; the store keeps one outcome a row, the newest confirm's.
     const rowsOf: {
       (asked: Asked): (state: ImportBatchesState) => ReadonlyArray<BatchOutcome>
@@ -133,6 +140,15 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
         })
       }
     )
+    const fixed: ImportResultStoreShape["fixed"] = Effect.fn("ImportResultStore.fixed")(
+      function* (asked): Effect.fn.Return<O.Option<FixedCounts>> {
+        const state = yield* Ref.get(ref)
+        return newest(state, asked).pipe(
+          O.filter((batch) => batch.id === asked.confirm && O.isSome(batch.counts)),
+          O.map((batch) => fixedOf(state, batch, rowsOf(state, asked)))
+        )
+      }
+    )
     const outcomes: ImportResultStoreShape["outcomes"] = Effect.fn("ImportResultStore.outcomes")(
       function* (asked): Effect.fn.Return<ReturnType<typeof outcomesPageOf>> {
         const state = yield* Ref.get(ref)
@@ -142,7 +158,44 @@ export const ImportResultStoreMemory: Layer.Layer<ImportResultStore, never, Impo
         return outcomesPageOf({ rows, after: asked.after, take: asked.take })
       }
     )
-    return ImportResultStore.of({ latest, outcomes })
+    // When the line of a press was stored, if it is: the lines are the organization's.
+    const lineAt: {
+      (press: string): (lines: ReadonlyArray<BatchLine>) => O.Option<DateTime.Utc>
+      (lines: ReadonlyArray<BatchLine>, press: string): O.Option<DateTime.Utc>
+    } = dual(2, (lines: ReadonlyArray<BatchLine>, press: string): O.Option<DateTime.Utc> =>
+      O.map(
+        A.findFirst(lines, (line) => line.press === press),
+        ({ at }) => at
+      )
+    )
+    const history: ImportResultStoreShape["history"] = Effect.fn("ImportResultStore.history")(
+      function* (asked): Effect.fn.Return<ReadonlyArray<StoredEvent>> {
+        const state = yield* Ref.get(ref)
+        const lines = A.filter(state.lines, (line) => line.organizationId === asked.organizationId)
+        return storedHistoryOf(
+          A.map(confirmsOf(state, asked), (batch) => ({
+            confirmed: StoredEvent.cases.Confirmed.make({
+              confirm: batch.id,
+              by: batch.confirmedByName,
+              at: batch.confirmedAt,
+              counts: batch.counts,
+              writtenAt: lineAt(lines, batch.id)
+            }),
+            takenBack: O.map(batch.takeBack, (back) =>
+              StoredEvent.cases.TakenBack.make({
+                takeBack: back.id,
+                confirm: batch.id,
+                by: back.byName,
+                at: back.at,
+                counts: back.counts,
+                finishedAt: lineAt(lines, back.id)
+              })
+            )
+          }))
+        )
+      }
+    )
+    return ImportResultStore.of({ latest, fixed, outcomes, history })
   })
 )
 

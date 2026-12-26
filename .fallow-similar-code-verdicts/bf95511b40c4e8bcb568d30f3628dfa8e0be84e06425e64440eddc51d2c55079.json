@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bf95511b40c4e8bcb568d30f3628dfa8e0be84e06425e64440eddc51d2c55079",
+  "review_key": "similar-code:review:v1:ecfb93c27aa634c14656db188ccc5da68db6fb737c0565ac95e48b1ec11ee1e2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "confirmReadOf decodes a stored D1 row: counts and a take-back exist only when every nullable column of theirs does. read is a test fixture that builds the same type from a confirm's id and minutes, with a fixed name, no confirm counts, no write times and the same take-back totals each time. The rule's test must state its input itself, not go through the D1 adapter, which the domain package may not import."
+}

@@ -234,11 +234,13 @@ export const fallowGroups: ReadonlyArray<FallowGroup> = [
     id: "catalog-14",
     root: catalog,
     files: [
+      "src/Draft/StoredHistory.rules.ts",
       "src/Draft/values/BatchOutcome.value.ts",
       "src/Draft/values/BatchTookBack.value.ts",
       "src/Draft/values/DraftFact.value.ts",
       "src/Draft/values/DraftStart.value.ts",
       "src/Draft/values/DraftWrite.value.ts",
+      "src/Draft/values/StoredEvent.value.ts",
       "src/Draft/values/StoredResult.value.ts",
       "src/Import/events/ItemsWritten.event.ts",
       "src/Review/Acting.transition.ts",
