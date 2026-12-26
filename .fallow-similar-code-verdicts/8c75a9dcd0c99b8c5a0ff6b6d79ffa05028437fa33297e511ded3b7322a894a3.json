@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8c75a9dcd0c99b8c5a0ff6b6d79ffa05028437fa33297e511ded3b7322a894a3",
+  "review_key": "similar-code:review:v1:2e07965a0000470c316c01d6bdff96dfc75ca2e26c7a1fb40d1327719df981f2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "mergeBlockers reads GitHub's mergeability and the pull request's place in or removal from the merge queue. checkBlockers reads the checks of the head: none, no CI run, and the names of those red, cancelled or running. Both list blockers with the shared `when`; no condition or blocker is common."
+}
