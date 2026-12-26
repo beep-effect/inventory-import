@@ -16,10 +16,9 @@ import * as Flag from "effect/cli/Flag"
 import { example, examples } from "../../Door.data.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
 import { PrePushLeases } from "../Ci/PrePushLeases.service.ts"
-import { mergeFence } from "../Orchestrator/MergeFence.task.ts"
+import { fencedMerge } from "../Orchestrator/MergeFence.task.ts"
 import { openerClaims } from "./OpenerClaims.task.ts"
 import { openPr, openRequest, outcomeLines, previewFooter, replaceBody } from "./Pr.task.ts"
-import { mergeThroughGate } from "./PrMerge.task.ts"
 import { publishDraft, readyAfterPreflight } from "./PrPublication.task.ts"
 import { PrNumber } from "./Provenance.schema.ts"
 
@@ -177,11 +176,7 @@ export const prMergeCommand = Command.make(
       Flag.optional
     )
   },
-  (args) =>
-    mergeFence(args.number).pipe(
-      Effect.andThen(mergeThroughGate({ number: args.number, wait: args.wait, head: args.head })),
-      Effect.flatMap(Console.log)
-    )
+  (args) => fencedMerge({ number: args.number, wait: args.wait, head: args.head }).pipe(Effect.flatMap(Console.log))
 ).pipe(
   Command.withShortDescription(
     "Submit a checked pull request to main's merge queue, or merge it where there is none, at its checked head, and report the result GitHub confirms"

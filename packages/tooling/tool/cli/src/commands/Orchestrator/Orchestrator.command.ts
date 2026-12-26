@@ -1,7 +1,7 @@
 /**
- * `orchestrator who`, `claim`, `renew`, `release`, `handover`, `register`, `route`, `sweep`, `tell` and `timer`: the one
+ * `orchestrator who`, `claim`, `renew`, `release`, `handover`, `register`, `route`, `sweep`, `ready`, `tell` and `timer`: the one
  * record of who holds the orchestrator role and the units it coordinates, on the ref `roleRef` of `origin`, the owner of
- * a pull request, the picture of every open pull request, the red jobs told to their owners, and the timers that run
+ * a pull request, the picture of every open pull request, the ones ready to merge, the red jobs told to their owners, and the timers that run
  * the sweep and the tell.
  *
  * @packageDocumentation
@@ -30,6 +30,8 @@ import {
   orchestratorRenew,
   orchestratorWho
 } from "./Orchestrator.task.ts"
+import { readyLines } from "./Ready.rules.ts"
+import { orchestratorQueue, orchestratorReady } from "./Ready.task.ts"
 import { roleSentence } from "./Role.rules.ts"
 import {
   MachineName,
@@ -425,6 +427,37 @@ export const orchestratorSweepCommand = Command.make(
 )
 
 /**
+ * Prints every open pull request as ready or with everything that blocks it and, with `--queue`, sends each ready one
+ * through the merge gate.
+ *
+ * @category programs
+ */
+export const orchestratorReadyCommand = Command.make(
+  "ready",
+  {
+    queue: Flag.Boolean("queue").pipe(
+      Flag.withDescription(
+        "Also send every ready pull request through the merge gate, one after another, reading each again just before; only for the session that holds the orchestrator role"
+      ),
+      Flag.withDefault(false)
+    )
+  },
+  (flags) =>
+    flags.queue
+      ? orchestratorQueue()
+      : Effect.flatMap(orchestratorReady(), (report) => emit<Line>(identity)(readyLines(report)))
+).pipe(
+  Command.withShortDescription("Every open pull request as ready to merge, or with everything that blocks it"),
+  Command.withDescription(
+    "Read every open pull request with all that decides whether it is ready (one GraphQL query, 5 points a page of ten, one more REST call for each pull request that renames a file or changes more than a hundred), main's last push run and last night run as the merge gate reads them, and the role's record, and print one line per pull request: ready at a head, or blocked with everything that blocks it and its owner as `orchestrator route` finds it. Ready means all of this: its branch is in this repository, not in a fork; it is open into main, not a draft, without the `hold` label, without a conflict and not in the merge queue already; no review thread is unresolved; every check on its current head has ended and none is red or cancelled, commit statuses and other apps' checks included, where a run that a newer run of the same workflow on the head replaced does not count; CI has run on that head; it changes no file that FrozenFiles.data.ts freezes until a later time; and main's push run and night are not red, unless its body says it mends main (`Mends main: <job>`), as the gate itself decides. A read that fails or comes back in part makes a pull request not known, never ready. Then the merge queue's entries with their state, naming one GitHub marked UNMERGEABLE, main's two runs, and each freeze whose time has ended, which can be removed. Writes nothing without --queue. With --queue, only the session that holds the orchestrator role goes on; it prints the same list, then takes the ready pull requests one after another: it reads each again (1 point), leaves it when anything blocks it now, and otherwise runs what `bun run beep pr merge <n> --head <sha>` runs, the fence and the gate, with the head it has just read. It prints what was queued and what was refused in the gate's own words, goes on after a refusal and then exits 1, and does not wait for the merge queue. The holder runs it at a wake; no timer does"
+  ),
+  examples([
+    { does: "Prints what is ready and what blocks the rest, and writes nothing" },
+    { words: "--queue", does: "Prints the same, then submits each ready pull request through the merge gate" }
+  ])
+)
+
+/**
  * Tells the owner of each open pull request the lines its red jobs refused with while the jobs are recent.
  *
  * @category programs
@@ -511,14 +544,14 @@ export const orchestratorTimerCommand = Command.make("timer").pipe(
 )
 
 /**
- * Groups the commands for the orchestrator role's record, the owner of a pull request, the sweep, the tell and the
- * timers.
+ * Groups the commands for the orchestrator role's record, the owner of a pull request, the sweep, the ready list, the
+ * tell and the timers.
  *
  * @category programs
  */
 export const orchestratorCommand = Command.make("orchestrator").pipe(
   Command.withDescription(
-    "The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin, the owner of a pull request, the sweep of every open pull request, the red jobs told to their owners, and the timers that send the sweep to the holder and run the tell"
+    "The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin, the owner of a pull request, the sweep of every open pull request, the pull requests ready to merge, the red jobs told to their owners, and the timers that send the sweep to the holder and run the tell"
   ),
   example({ words: "--help", does: "Lists the orchestrator commands" }),
   Command.withSubcommands(
@@ -532,6 +565,7 @@ export const orchestratorCommand = Command.make("orchestrator").pipe(
       orchestratorRouteCommand,
       launchPlanCommand,
       orchestratorSweepCommand,
+      orchestratorReadyCommand,
       orchestratorTellCommand,
       orchestratorTimerCommand
     )
