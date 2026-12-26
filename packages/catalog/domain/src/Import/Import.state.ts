@@ -69,7 +69,17 @@ const staged = {
     }),
     S.withDecodingDefaultTypeKey(zero)
   ),
-  inForce: S.Natural.pipe(S.annotateKey({ description: "Items its confirms created that are in force" })),
+  inForce: S.Natural.pipe(
+    S.annotateKey({
+      description: "Items its confirms created that are in force, those its earlier take-backs kept included"
+    })
+  ),
+  keptEarlier: S.Natural.pipe(
+    S.annotateKey({
+      description: "Items in force that earlier take-backs kept: no later take-back reaches them, so they stay in force"
+    }),
+    S.withDecodingDefaultTypeKey(zero)
+  ),
   replaced: S.Natural.pipe(
     S.annotateKey({
       description: "Replacements its confirms made that were not put back: a count of replacements, not of items"
@@ -100,6 +110,7 @@ declare namespace Staged {
     readonly tookBackAt?: Change.Encoded
     readonly walkedAt?: Change.Encoded
     readonly inForce: number
+    readonly keptEarlier?: number
     readonly replaced: number
     readonly standing: number
     readonly lastGroup: Change.Encoded
@@ -186,6 +197,7 @@ export class Open extends S.Opaque<Open, { readonly brand: unique symbol }>()(
     tookBackAt: staged.tookBackAt.pipe(S.withConstructorDefault(zero)),
     walkedAt: staged.walkedAt.pipe(S.withConstructorDefault(zero)),
     inForce: staged.inForce.pipe(S.withConstructorDefault(zero)),
+    keptEarlier: staged.keptEarlier.pipe(S.withConstructorDefault(zero)),
     replaced: staged.replaced.pipe(S.withConstructorDefault(zero)),
     standing: staged.standing.pipe(S.withConstructorDefault(zero)),
     lastGroup: staged.lastGroup.pipe(S.withConstructorDefault(zero)),
@@ -281,7 +293,7 @@ export declare namespace Imported {
  * **Details**
  *
  * Only a take-back of a confirmed import leads here; a take-back of an open import leaves it open. Nothing stands
- * after it, and what is in force is what it kept.
+ * after it, and what is in force is what it kept with what the take-backs before it kept.
  *
  * **Gotchas**
  *
@@ -640,8 +652,9 @@ export const NoMoreInForceThanRows = (s: State): boolean =>
 export const NothingStandsThatWasTakenBack = (s: State): boolean => !State.guards.TakenBack(s) || s.standing === 0
 
 /**
- * What a taken-back import has in force is what its take-back kept.
+ * What a taken-back import has in force is what its take-back kept, with what the take-backs before it kept.
  *
  * @category properties
  */
-export const WhatIsInForceThenIsWhatWasKept = (s: State): boolean => !State.guards.TakenBack(s) || s.inForce === s.kept
+export const WhatIsInForceThenIsWhatWasKept = (s: State): boolean =>
+  !State.guards.TakenBack(s) || s.inForce === s.keptEarlier + s.kept

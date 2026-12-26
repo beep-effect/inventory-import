@@ -85,6 +85,7 @@ export const evolve = evolveBy((s: ImportState.State, e: Event): ImportState.Sta
         pendingCreates: ImportState.guards.Imported(s) && s.writtenAt !== s.confirmedAt ? s.created : 0,
         pendingUpdates: ImportState.guards.Imported(s) && s.writtenAt !== s.confirmedAt ? s.updated : 0,
         inForce: s.inForce,
+        keptEarlier: s.keptEarlier,
         replaced: s.replaced,
         standing: s.standing,
         lastGroup: s.lastGroup,
