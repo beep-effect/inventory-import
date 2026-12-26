@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "34df7a46-bf32-48db-be5d-266bbe52c2e3",
+  "id": "4ddb5166-1c03-4918-a360-22f8a5ae6653",
   "prevIds": [
-    "23e29161-b69c-4c4a-9428-2087ff9efd3e"
+    "ff55ee50-3d1e-4164-9003-b5dc921edaef"
   ],
   "ddl": [
     {
@@ -6147,6 +6147,36 @@
       "entityType": "columns"
     },
     {
+      "table": "itemRow",
+      "name": "changedById",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "itemRow",
+      "name": "changedBy",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "itemRow",
+      "name": "changedAt",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "itemRowCopy",
       "name": "organizationId",
       "type": "text",
@@ -6253,6 +6283,36 @@
       "notNull": true,
       "autoincrement": false,
       "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "changedById",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "changedBy",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "changedAt",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
       "generated": null,
       "entityType": "columns"
     },
@@ -7609,6 +7669,24 @@
       "entityType": "indexes"
     },
     {
+      "table": "itemRow",
+      "name": "itemRow_import",
+      "columns": [
+        {
+          "value": "organizationId",
+          "isExpression": false
+        },
+        {
+          "value": "importId",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "itemRowCopy",
       "name": "itemRowCopy_restoring",
       "columns": [
@@ -7630,6 +7708,28 @@
         },
         {
           "value": "replacedBy",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_import",
+      "columns": [
+        {
+          "value": "organizationId",
+          "isExpression": false
+        },
+        {
+          "value": "importId",
+          "isExpression": false
+        },
+        {
+          "value": "restored",
           "isExpression": false
         }
       ],
@@ -13505,6 +13605,24 @@
     },
     {
       "table": "itemRow",
+      "name": "itemRow_changedById_encoded",
+      "value": "\"changedById\" IS NULL OR typeof(\"changedById\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRow",
+      "name": "itemRow_changedBy_encoded",
+      "value": "\"changedBy\" IS NULL OR typeof(\"changedBy\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRow",
+      "name": "itemRow_changedAt_encoded",
+      "value": "\"changedAt\" IS NULL OR typeof(\"changedAt\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRow",
       "name": "itemRow_sourceRow_count",
       "value": "\"sourceRow\" >= 1",
       "entityType": "checks"
@@ -13579,6 +13697,24 @@
       "table": "itemRowCopy",
       "name": "itemRowCopy_restored_encoded",
       "value": "typeof(\"restored\") = 'integer' AND \"restored\" IN (0, 1)",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_changedById_encoded",
+      "value": "\"changedById\" IS NULL OR typeof(\"changedById\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_changedBy_encoded",
+      "value": "\"changedBy\" IS NULL OR typeof(\"changedBy\") = 'text'",
+      "entityType": "checks"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_changedAt_encoded",
+      "value": "\"changedAt\" IS NULL OR typeof(\"changedAt\") = 'text'",
       "entityType": "checks"
     },
     {
