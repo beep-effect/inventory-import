@@ -28,6 +28,12 @@ const when: {
   (found: boolean, sentence: string): O.Option<string>
 } = dual(2, (found: boolean, sentence: string): O.Option<string> => (found ? O.some(sentence) : O.none()))
 
+/** Missing probes have their own message. A supplied probe must witness the clearance's reason. */
+const mismatchedClearance = (claim: ProposePayload): boolean =>
+  claim.state === BlockerState.Enum.Cleared &&
+  A.isReadonlyArrayNonEmpty(claim.probes) &&
+  !A.some(claim.probes, matchesDependency(claim.reason))
+
 /**
  * Every problem of an agent's claim that needs no site to see, each with what to do; none for a claim ready to send.
  *
@@ -73,9 +79,7 @@ export const problemsOf = ({
       "An agent's clearance or refutation needs a probe. When no probe fits the reason, leave it to Benjamin."
     ),
     when(
-      claim.state === BlockerState.Enum.Cleared &&
-        A.isReadonlyArrayNonEmpty(claim.probes) &&
-        !A.some(claim.probes, matchesDependency(claim.reason)),
+      mismatchedClearance(claim),
       "No probe matches the reason. Use its matching probe. For a step or a wait on Benjamin, leave it to Benjamin."
     ),
     when(

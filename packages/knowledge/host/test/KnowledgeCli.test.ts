@@ -51,6 +51,7 @@ import { MyProposalPage } from "@inventory/knowledge-domain/WorkItem/values/MyPr
 import { knowledgeCommand } from "@inventory/knowledge-host/KnowledgeCli"
 import { KnowledgeRoutes } from "@inventory/knowledge-host/KnowledgeRoutes"
 
+import { KnowledgeNotGranted } from "../src/internal/deviceGrant.ts"
 import {
   citedPullRequest,
   emptyPage,
@@ -435,6 +436,15 @@ layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
       expect(asked).toContain('"scope":"knowledge:read"')
       expect(asked).not.toContain("knowledge:propose")
     }, Effect.scoped)
+  )
+
+  it.effect(
+    "a grant failure encodes only its tag and reason",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const denied = KnowledgeNotGranted.make({ end: "Denied" })
+      const encoded: KnowledgeNotGranted.Encoded = yield* KnowledgeNotGranted.encodeEffect(denied)
+      expect(encoded).toEqual(Struct.pick(denied, ["_tag", "end"]))
+    })
   )
 
   it.effect(

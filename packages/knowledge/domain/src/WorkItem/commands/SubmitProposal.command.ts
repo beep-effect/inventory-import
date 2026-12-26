@@ -142,6 +142,17 @@ const requiresProbe = (cmd: Command) =>
   !Proposer.isAnyOf(["Person"])(cmd.proposer) &&
   (cmd.state === BlockerState.Enum.Cleared || O.exists(cmd.correction, Correction.guards.Refuted))
 
+const checkClearance = Effect.fn("WorkItem.checkClearance")(function* ({
+  state,
+  cmd
+}: Submission): Effect.fn.Return<void, SubmissionFailure, CurrentActor> {
+  const actor = yield* CurrentActor
+  if (!eligibleClearance({ state, claim: cmd, reviewer: mayRule(actor) ? O.some(actor.memberId) : O.none() })) {
+    if (Proposer.isAnyOf(["Person"])(cmd.proposer)) return yield* Rejection.NotPermitted.make({})
+    return yield* Rejection.ProbeNotForThisBlocker.make({})
+  }
+})
+
 const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
   state,
   cmd,
@@ -158,11 +169,7 @@ const checkProbes = Effect.fn("WorkItem.checkProbes")(function* ({
     !targetsBlocker({ current, probes: cmd.probes })
   )
     return yield* Rejection.ProbeNotForThisBlocker.make({})
-  const actor = yield* CurrentActor
-  if (!eligibleClearance({ state, claim: cmd, reviewer: mayRule(actor) ? O.some(actor.memberId) : O.none() })) {
-    if (Proposer.isAnyOf(["Person"])(cmd.proposer)) return yield* Rejection.NotPermitted.make({})
-    return yield* Rejection.ProbeNotForThisBlocker.make({})
-  }
+  yield* checkClearance({ state, cmd })
   if (!allHold(cmd.probes)) return yield* Rejection.ProbeDoesNotHold.make({})
 })
 

@@ -65,6 +65,9 @@ export class KnowledgeNotGranted extends S.TaggedError<KnowledgeNotGranted, { re
   { end: SignInEnd.annotateKey({ description: "Why there is no grant" }) },
   { description: "Asking for a grant ended without one" }
 ) {
+  /** Encode the public failure without the device request or token. */
+  static readonly encodeEffect = S.encodeEffect(this)
+
   /** What happened, and what to do next. */
   override get message(): string {
     return SignInEnd.match(this.end, {
