@@ -155,7 +155,14 @@ Two things come before the migrations run on such a database:
 1. **Stop the old Worker**, and let the writes it has begun finish. An older Worker that still runs breaks in two
    ways. `20261225035128_drop_draft_saves` removes columns the older code writes, so its saves fail. And an older
    Worker moves an item's row in the model (`itemRow`) on without saying who changed the item, so the row keeps the
-   name and time of an earlier change, or none, and a take-back then puts those back.
+   name and time of an earlier change, or none, and a take-back then puts those back. After
+   `20261226225348_old_import_tables_gone` an older Worker fails outright: that migration drops `item`, `itemSearch`,
+   `importBatch`, `importOutcome`, `importChange`, `importReplaced` and `importWriteList`, and takes `status`,
+   `revision`, `importedBy` and `importedAt` out of `importDraft`. Code from before 2026-12-26 reads or clears them when
+   it lists, opens, confirms or removes an import and when an organization leaves. What those tables held of imports
+   the model has no record of is not copied and cannot be read afterwards
+   ([decision](../decisions/2026-12-25-imports-the-model-has-no-record-of-are-retired.md)). A browser tab opened before
+   the update cannot read an import, and says to reload.
 2. **Have a restore that was tried out**: a copy of that database, loaded into another one, with its rows compared.
    The migrations have no way back. [A dump of a stage's database](operations.md#a-dump-of-a-stages-database) says
    how a copy is taken and loaded, and what it leaves out.

@@ -460,7 +460,7 @@ checkpoint during cutover. Keep staging exports through verification of transfer
 `--dry-run` prints the steps without contacting the provider.
 
 **What is in it.** One `INSERT` for each row of every table that holds the app's rows, and no schema. Left out are
-the search index (`itemSearch` and the tables SQLite keeps for it), SQLite's own tables and the migrations'
+the search index (`itemRowSearch` and the tables SQLite keeps for it), SQLite's own tables and the migrations'
 ledger: D1 refuses to export a database that has a full-text index unless the tables are named, and a new
 database has all three from its own migrations.
 
