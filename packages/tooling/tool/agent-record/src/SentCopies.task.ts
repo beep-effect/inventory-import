@@ -33,7 +33,7 @@ const sayLeft = ({
         `The receipts or the manifest of the copy of ${copy} could not be rewritten and may still name erased sessions.`
       )
     ]),
-    (words) => Effect.logWarning(words),
+    (words: string) => Effect.logWarning(words),
     { concurrency: 1, discard: true }
   )
 

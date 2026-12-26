@@ -269,18 +269,25 @@ layer(services)("taking an erased session out of a queued run", (it) => {
   )
 
   it.effect(
-    "rewrites the manifest of a sent run around a file that no manifest names and that cannot be removed",
+    "goes around a file of a sent run that cannot be removed, and takes it once it can be",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
       const off = PlatformError.badArgument({ module: "FileSystem", method: "remove" })
       const remove = (file: string) => (Str.endsWith("stray.seg")(file) ? Effect.fail(off) : fs.remove(file))
       const stopping = FileSystem.FileSystem.of(Struct.assign(fs, { remove }))
-      for (const { files, kinds } of [
-        { files: ["stays.jsonl", "gone.jsonl"], kinds: ["Covered"] as const },
-        { files: ["gone.jsonl"], kinds: ["Idle"] as const }
+      // The read that failed left the file behind, so the receipt of its source says that it was not read whole.
+      const partly = { root: "/b", reason: "1 file could not be read; 0 segments were still kept" }
+      for (const { found, kinds } of [
+        { found: [{ root: "/a", files: ["stays.jsonl", "gone.jsonl"] }], kinds: ["Covered"] as const },
+        {
+          found: [{ root: "/a", files: ["stays.jsonl", "gone.jsonl"] }, partly],
+          kinds: ["Covered", "Unparsed"] as const
+        },
+        { found: [{ root: "/a", files: ["gone.jsonl"] }], kinds: ["Idle"] as const },
+        { found: [{ root: "/a", files: ["gone.jsonl"] }, partly], kinds: ["Idle", "Unparsed"] as const }
       ]) {
-        const { dir, names, clear } = yield* setUp([{ root: "/a", files }])
-        const kept = A.take(names, files.length - 1)
+        const { dir, names, clear } = yield* setUp(found)
+        const kept = A.take(names, names.length - 1)
         yield* fs.writeFileString(`${dir}/segments/stray.seg`, "left by a read that failed")
         const cleared = yield* clear.pipe(Effect.provideService(FileSystem.FileSystem, stopping))
         deepStrictEqual(cleared, { removed: 1, left: O.some(off), unfinished: O.none() })
@@ -288,15 +295,33 @@ layer(services)("taking an erased session out of a queued run", (it) => {
         deepStrictEqual(A.sort(between, Order.String), A.sort([...kept, "stray.seg"], Order.String))
         const seen = yield* coverageAt(dir)
         deepStrictEqual(seen, kinds)
-        const hasManifest = yield* fs.exists(`${dir}/manifest.json`)
-        strictEqual(hasManifest, A.isReadonlyArrayNonEmpty(kept))
-        const manifest = hasManifest ? yield* fs.readFileString(`${dir}/manifest.json`) : ""
-        assertTrue(!Str.includes("gone")(manifest))
         const rest = yield* clear
         deepStrictEqual(rest, { removed: 0, left: O.none(), unfinished: O.none() })
         const after = yield* fs.readDirectory(`${dir}/segments`)
         deepStrictEqual(after, kept)
+        const same = yield* coverageAt(dir)
+        deepStrictEqual(same, kinds)
+        const hasManifest = yield* fs.exists(`${dir}/manifest.json`)
+        strictEqual(hasManifest, A.isReadonlyArrayNonEmpty(kept))
+        const manifest = hasManifest ? yield* fs.readFileString(`${dir}/manifest.json`) : ""
+        assertTrue(!Str.includes("gone")(manifest))
       }
+    })
+  )
+
+  it.effect(
+    "leaves a queued run that has lost its manifest as it is",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const { dir, names, trim } = yield* setUp([{ root: "/a", files: ["stays.jsonl", "gone.jsonl"] }])
+      yield* fs.remove(`${dir}/manifest.json`)
+      const before = yield* fs.readFileString(`${dir}/receipts.json`)
+      const removed = yield* trim
+      strictEqual(removed, 0)
+      const segments = yield* fs.readDirectory(`${dir}/segments`)
+      deepStrictEqual(A.sort(segments, Order.String), A.sort(names, Order.String))
+      const after = yield* fs.readFileString(`${dir}/receipts.json`)
+      strictEqual(after, before)
     })
   )
 

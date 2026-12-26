@@ -177,7 +177,7 @@ export const sayListed = ({ listed }: Pick<EraseHold, "listed">): Effect.Effect<
   listed.pipe(
     Ref.get,
     Effect.flatMap((jobs) =>
-      O.match(stillListed(jobs), { onNone: () => Effect.void, onSome: (words) => Effect.logWarning(words) })
+      O.match(stillListed(jobs), { onNone: () => Effect.void, onSome: (words: string) => Effect.logWarning(words) })
     )
   )
 

@@ -95,7 +95,6 @@ export const selectSession = (input: {
   })
 }
 
-/** The person and machine as the flags and the messages write them. */
 /**
  * A sender as a command prints it, "person/machine".
  *

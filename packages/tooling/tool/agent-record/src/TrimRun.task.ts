@@ -235,7 +235,8 @@ const trimAround = Effect.fn("agents.trimAround")(function* (input: {
   if (O.isNone(manifest)) return 0
   if (A.isReadonlyArrayNonEmpty(kept)) yield* trimManifest({ file, staging, manifest: manifest.value, kept, stored })
   yield* removeSegments({ dir, names: A.difference(unnamed({ stored, kept }), stuck) })
-  if (A.isReadonlyArrayEmpty(kept)) yield* fs.remove(file)
+  // With a file still there the manifest stays too: without it, nothing tells the next clearing whose that file is.
+  if (A.isReadonlyArrayEmpty([...kept, ...stuck])) yield* fs.remove(file)
   return segments.length - kept.length
 })
 
@@ -310,8 +311,9 @@ const leftOver = Effect.fn("agents.leftOverSegments")(function* (
  *
  * A read that failed can leave a segment file that no manifest names, and nothing tells whose it is. A list with any
  * session on it takes such files too, also from a run that names none of its sessions. One that cannot be removed does
- * not keep the manifest from being rewritten or removed. A run that has segment files and no manifest keeps them, and
- * the clearing fails, unless each of its receipts says that its source gave none.
+ * not keep the manifest from being rewritten. When the run keeps no segment, its manifest stays as it is until that file
+ * is gone. A run that has segment files and no manifest keeps them, and the clearing fails, unless each of its receipts
+ * says that its source gave none.
  *
  * @category programs
  */
