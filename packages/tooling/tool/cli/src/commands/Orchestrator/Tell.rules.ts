@@ -5,7 +5,7 @@
  *
  * **Details**
  *
- * Must not break: a recorded job is never repeated, and only jobs within the window qualify, so a new holder's machine, whose
+ * Must not break: a recorded job is never repeated to a thread that read it, and only jobs within the window qualify, so a new holder's machine, whose
  * record is empty, does not tell old red jobs again. A pass reads at most `TELL_LOG_READS` logs and never more than
  * half of the core quota left, as the census's guard allows; the jobs over that wait for the next pass, untold.
  *
@@ -25,7 +25,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { CoreQuota } from "../Ci/CensusQuota.schema.ts"
 import { SessionKey } from "../Pr/Provenance.schema.ts"
-import { helperLostWords } from "./Route.rules.ts"
+import { helperLostWords, rootUnknownWords, threadLostWords } from "./Route.rules.ts"
 import { RouteFinding } from "./Route.schema.ts"
 import type { FailedJob, JobAnnotation, TellPull } from "./Tell.schema.ts"
 import { AnnotationLevel, OrchestratorTell, TellDelivery, ToldEntry, ToldJob, ToldOutcome } from "./Tell.schema.ts"
@@ -223,9 +223,13 @@ const endedFirst = Order.mapInput(DateTime.Order, (job: FailedJob) => job.endedA
 /** A job as told to one pull request's owner: a job on the head of two pull requests is told to each. */
 const toldKey = (job: { readonly pull: number; readonly jobId: number }): string => `${job.pull}:${job.jobId}`
 
+/** The keys of the jobs some lines of the record settle. */
+const settledKeys = (entries: ReadonlyArray<ToldEntry>): HashSet.HashSet<string> =>
+  HashSet.fromIterable(A.map(entries, toldKey))
+
 /**
- * The red jobs to tell: those not in the tell's record for their pull request that ended within the window, oldest
- * first, a hold's left out.
+ * The red jobs to tell: those the tell's record does not settle for their pull request that ended within the window,
+ * oldest first, a hold's left out. A line that settles a job for one thread only does not count here.
  *
  * @category getters
  */
@@ -234,7 +238,7 @@ export const newJobs = (ask: {
   readonly told: ReadonlyArray<ToldEntry>
   readonly now: DateTime.Utc
 }): ReadonlyArray<FailedJob> => {
-  const known = HashSet.fromIterable(A.map(ask.told, toldKey))
+  const known = settledKeys(A.filter(ask.told, (entry) => O.isNone(entry.threadId)))
   const since = DateTime.subtract(ask.now, { minutes: TELL_WINDOW_MINUTES })
   return A.sort(
     A.filter(
@@ -268,6 +272,16 @@ export const readsAllowed = (ask: { readonly wanted: number; readonly quota: Cor
     : Num.max(0, Num.min(Num.min(ask.wanted, TELL_LOG_READS), Math.floor(ask.quota.remaining / 2)))
 
 /**
+ * A thread, and the red jobs of one pull request it has not been told.
+ *
+ * @category models
+ */
+export interface OwedThread {
+  readonly threadId: SessionKey
+  readonly jobs: ReadonlyArray<FailedJob>
+}
+
+/**
  * The T3 threads a route found, each once, in the order found.
  *
  * @category getters
@@ -281,6 +295,25 @@ export const reachedThreads = (findings: ReadonlyArray<RouteFinding>): ReadonlyA
     )
   )
 
+/**
+ * What each thread a route found still has to be told of a pull request's jobs: a thread that read a job already, in a
+ * pass whose message to another owner failed, is not told it again, and one that read them all is left out.
+ *
+ * @category getters
+ */
+export const owedThreads = (ask: {
+  readonly findings: ReadonlyArray<RouteFinding>
+  readonly jobs: ReadonlyArray<FailedJob>
+  readonly told: ReadonlyArray<ToldEntry>
+}): ReadonlyArray<OwedThread> =>
+  A.filter(
+    A.map(reachedThreads(ask.findings), (threadId) => {
+      const read = settledKeys(A.filter(ask.told, (entry) => O.contains(entry.threadId, threadId)))
+      return { threadId, jobs: A.filter(ask.jobs, (job) => !HashSet.has(read, toldKey(job))) }
+    }),
+    (owed) => A.isReadonlyArrayNonEmpty(owed.jobs)
+  )
+
 /** One job's part of a message: what ended red, where, and the lines that refused. */
 const jobPart = (told: ToldJob): string => {
   const job = told.job
@@ -292,6 +325,13 @@ const jobPart = (told: ToldJob): string => {
     : `${head} Its log held no line to quote.`
 }
 
+/** How many red jobs a message leaves out, as words that end the request for one push; empty when it names them all. */
+const leftOutWords = (left: number): string => {
+  if (left === 0) return ""
+  const jobs = left === 1 ? "1 more red job that is" : `${left} more red jobs that are`
+  return ` That includes ${jobs} not in this message, because a pass reads at most ${TELL_LOG_READS} logs or a log could not be read. Look for them on the pull request's checks if no later message brings them.`
+}
+
 /** How far the run is, and what that asks of the owner: one push that fixes everything, once every check has ended. */
 const runningWords = (running: number): string => {
   if (running === 0) return "None of its checks is still running: fix everything that is red in one push."
@@ -300,8 +340,8 @@ const runningWords = (running: number): string => {
 }
 
 /**
- * The message an owner reads: the pull request, how many of its checks still run, why a helper's message went to the
- * root thread when it did, then each red job with the lines that refused.
+ * The message an owner reads: the pull request, how many of its checks still run, how many red jobs the message leaves
+ * out, what became of the other threads its route names, then each red job with the lines that refused.
  *
  * @category formatting
  */
@@ -309,22 +349,26 @@ export const tellMessage = (ask: {
   readonly pull: Pick<TellPull, "number" | "running">
   readonly jobs: ReadonlyArray<ToldJob>
   readonly findings: ReadonlyArray<RouteFinding>
+  readonly left: number
 }): string =>
   A.join(
     A.flatten([
       [
         `Red on #${ask.pull.number}, told by \`bun run beep orchestrator tell\` with the lines from the job's log, so there is no need to ask GitHub for them.`,
-        runningWords(ask.pull.running)
+        `${runningWords(ask.pull.running)}${leftOutWords(ask.left)}`
       ],
       A.map(A.filter(ask.findings, RouteFinding.guards.HelperLost), helperLostWords),
+      A.map(A.filter(ask.findings, RouteFinding.guards.RootUnknown), rootUnknownWords),
+      A.map(A.filter(ask.findings, RouteFinding.guards.ThreadLost), threadLostWords),
       A.map(ask.jobs, jobPart)
     ]),
     "\n\n"
   )
 
-/** Whether a delivery leaves its pull request's jobs for the next pass: a failure, a stale target or a dry run. */
+/** Whether a delivery leaves its pull request's jobs for the next pass: a failure, nobody there, a stale target or a dry run. */
 const unfinished = (delivery: TellDelivery): boolean =>
   TellDelivery.guards.SendFailed(delivery) ||
+  TellDelivery.guards.Lost(delivery) ||
   TellDelivery.guards.Drafted(delivery) ||
   TellDelivery.guards.Skipped(delivery)
 
@@ -336,8 +380,8 @@ const keysOf = (deliveries: ReadonlyArray<TellDelivery>): HashSet.HashSet<string
 
 /**
  * The tell's record after a pass: the lines kept younger than `TELL_KEEP_HOURS`, and one line for each job of a pull
- * request whose every message reached its thread, or that found no thread. A pull request with any send that failed
- * has none of its jobs recorded, so a later pass can retry every thread while the jobs are within the window.
+ * request whose every message reached its thread, or that names no thread. Where a send of a pull request failed, each
+ * thread that did get the message has its own line for each job, so a later pass retries only the others.
  *
  * @category constructors
  */
@@ -352,22 +396,38 @@ export const recordAfter = (ask: {
   const finals = A.filter(ask.deliveries, (delivery) => !HashSet.has(open, delivery.pull))
   const sent = keysOf(A.filter(finals, TellDelivery.guards.Sent))
   const done = keysOf(finals)
+  const lineOf = (line: {
+    readonly job: FailedJob
+    readonly outcome: ToldOutcome
+    readonly threadId?: O.Option<SessionKey>
+  }) =>
+    ToldEntry.make({
+      jobId: line.job.jobId,
+      pull: line.job.pull,
+      job: line.job.job,
+      endedAt: line.job.endedAt,
+      toldAt: ask.now,
+      outcome: line.outcome,
+      threadId: line.threadId ?? O.none()
+    })
   const fresh = A.map(
     A.filter(ask.jobs, (job) => HashSet.has(done, toldKey(job))),
     (job) =>
-      ToldEntry.make({
-        jobId: job.jobId,
-        pull: job.pull,
-        job: job.job,
-        endedAt: job.endedAt,
-        toldAt: ask.now,
-        outcome: HashSet.has(sent, toldKey(job)) ? ToldOutcome.Enum.Sent : ToldOutcome.Enum.Unreachable
-      })
+      lineOf({ job, outcome: HashSet.has(sent, toldKey(job)) ? ToldOutcome.Enum.Sent : ToldOutcome.Enum.Unreachable })
   )
-  return A.appendAll(
+  const partial = A.flatMap(ask.deliveries, (delivery) =>
+    TellDelivery.guards.Sent(delivery) && HashSet.has(open, delivery.pull)
+      ? A.map(
+          A.filter(ask.jobs, (job) => job.pull === delivery.pull && A.contains(delivery.jobs, job.jobId)),
+          (job) => lineOf({ job, outcome: ToldOutcome.Enum.Sent, threadId: O.some(delivery.threadId) })
+        )
+      : A.empty<ToldEntry>()
+  )
+  return A.flatten([
     A.filter(ask.kept, (entry) => DateTime.isGreaterThanOrEqualTo(entry.toldAt, since)),
-    fresh
-  )
+    fresh,
+    partial
+  ])
 }
 
 /** Job ids as a list in words. */
@@ -390,6 +450,10 @@ const deliveryLine = (delivery: TellDelivery): Line =>
     Unreachable: (none) =>
       out(
         `#${none.pull}: no T3 thread to tell of jobs ${jobWords(none.jobs)} (owner: ${none.owner}); recorded, and not tried again.`
+      ),
+    Lost: (lost) =>
+      out(
+        `#${lost.pull}: nobody can be reached to tell of jobs ${jobWords(lost.jobs)} (owner: ${lost.owner}). ${lost.said} Nothing is recorded, so the next pass looks again.`
       )
   })
 
@@ -421,7 +485,7 @@ export const tellLines = (pass: OrchestratorTell): ReadonlyArray<Line> =>
         ran.waiting > 0
           ? A.of(
               out(
-                `${ran.waiting} red jobs wait because of pending or unreadable thread requests, log read limits or unreadable logs. Jobs older than ${TELL_WINDOW_MINUTES} minutes expire untold.`
+                `${ran.waiting} red jobs wait because of pending or unreadable thread requests, owners that are gone, log read limits or unreadable logs. Jobs older than ${TELL_WINDOW_MINUTES} minutes expire untold.`
               )
             )
           : A.empty()

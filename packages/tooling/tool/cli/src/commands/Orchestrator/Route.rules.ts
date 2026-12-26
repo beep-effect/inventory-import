@@ -8,7 +8,9 @@
  * row names it. A footer session with no T3 thread is said to have none; no thread is guessed. A session's machine
  * comes from the role's record (its holder, or a register row reached at the session's id) and is otherwise said to
  * be unrecorded, since a footer carries no machine. A footer that names the helper which did the work is reached at the
- * helper, with the root thread beside it for when the helper is gone; the root still owns the pull request.
+ * helper, with the root thread beside it for when the helper is gone; the root still owns the pull request. A stamp
+ * that could not look its thread up wrote a delegated thread where the root belongs: that thread is a helper's, and
+ * its root is said to be unknown.
  *
  * @packageDocumentation
  */
@@ -25,7 +27,7 @@ import type { FooterPlace } from "../Pr/Provenance.rules.ts"
 import { readTwin } from "../Pr/Provenance.rules.ts"
 import type { PrNumber, Session } from "../Pr/Provenance.schema.ts"
 import { Harness, Role } from "../Pr/Provenance.schema.ts"
-import { titleOf } from "./Role.rules.ts"
+import { isDelegatedThread, titleOf } from "./Role.rules.ts"
 import type { MachineName, RegisterUnit, RoleRecord } from "./Role.schema.ts"
 import { RegisterKind } from "./Role.schema.ts"
 import { FooterLack, RouteFinding } from "./Route.schema.ts"
@@ -70,15 +72,23 @@ const reachOf = (session: Session): O.Option<RouteFinding> =>
     onSome: (helper) => O.some(RouteFinding.cases.Reach.make({ threadId: helper.threadId, root: session.threadId }))
   })
 
+/** The thread a footer names as a session's root although T3 made it for a helper, so the real root is not known. */
+const unrootedThread = (session: Pick<Session, "threadId" | "helper">): O.Option<string> =>
+  O.isSome(session.helper) ? O.none() : O.filter(session.threadId, isDelegatedThread)
+
 /** A footer session's lines: who it is and where it runs, then the call that reaches its thread, if it names one. */
 const ownerFindings = (ask: {
   readonly session: Session
   readonly current: O.Option<RoleRecord>
 }): ReadonlyArray<RouteFinding> =>
-  A.prepend(
-    A.fromOption(reachOf(ask.session)),
-    RouteFinding.cases.Owner.make({ session: ask.session, machine: machineOf(ask) })
-  )
+  A.flatten([
+    [RouteFinding.cases.Owner.make({ session: ask.session, machine: machineOf(ask) })],
+    unrootedThread(ask.session).pipe(
+      O.map((threadId) => RouteFinding.cases.RootUnknown.make({ threadId })),
+      A.fromOption
+    ),
+    A.fromOption(reachOf(ask.session))
+  ])
 
 /** A register row's lines: the unit, then the call that reaches it when it is a T3 thread. */
 const unitFindings = (unit: RegisterUnit): ReadonlyArray<RouteFinding> =>
@@ -143,13 +153,14 @@ const lackWords = FooterLack.match({
 })
 
 /**
- * The helper that did a session's work, as words that follow the session's thread; empty when the root did it.
+ * The helper that did a session's work, as words that follow the session's thread; empty when the root did it. A
+ * thread that is itself a helper's is said to be one whose root is not known.
  *
  * @category formatting
  */
-export const helperWords = (session: Pick<Session, "helper">): string =>
+export const helperWords = (session: Pick<Session, "threadId" | "helper">): string =>
   O.match(session.helper, {
-    onNone: () => "",
+    onNone: () => (O.isSome(unrootedThread(session)) ? ", a helper whose root thread is not known" : ""),
     onSome: (helper) => {
       const title = O.match(helper.title, { onNone: () => "", onSome: (known) => `"${known}", ` })
       return `, its helper ${title}thread ${helper.threadId}`
@@ -163,6 +174,22 @@ export const helperWords = (session: Pick<Session, "helper">): string =>
  */
 export const helperLostWords = (lost: Extract<RouteFinding, { readonly _tag: "HelperLost" }>): string =>
   `The helper's thread ${lost.threadId} did this work and could not be found (${lost.said}), so the root thread ${lost.root} answers for it.`
+
+/**
+ * That a helper's root thread is not known, so nothing stands in for the helper.
+ *
+ * @category formatting
+ */
+export const rootUnknownWords = (unknown: Extract<RouteFinding, { readonly _tag: "RootUnknown" }>): string =>
+  `The thread ${unknown.threadId} is a helper's, and its root thread was not known when the footer was written, so there is no other thread to turn to.`
+
+/**
+ * That a thread is gone and gets no message.
+ *
+ * @category formatting
+ */
+export const threadLostWords = (lost: Extract<RouteFinding, { readonly _tag: "ThreadLost" }>): string =>
+  `The thread ${lost.threadId} could not be found (${lost.said}), so no message goes to it.`
 
 /** A footer session in one line: its part, title, harness, ids and model, and its machine. */
 const ownerWords = (owner: { readonly session: Session; readonly machine: O.Option<MachineName> }): string => {
@@ -211,6 +238,8 @@ export const routeSentence = (finding: RouteFinding): Line =>
         `Reach it: t3_thread_send({ threadId: "${reach.threadId}", message: "..." }), or from a shell: t3 thread send ${reach.threadId} "..."`
       ),
     HelperLost: (lost) => out(helperLostWords(lost)),
+    RootUnknown: (unknown) => out(rootUnknownWords(unknown)),
+    ThreadLost: (lost) => out(threadLostWords(lost)),
     NoOwner: (none) =>
       err(
         `#${none.number}: no owner found. ${Str.capitalize(lackWords(none.footer))}, and no unit in the register names #${none.number} in what it owns.`

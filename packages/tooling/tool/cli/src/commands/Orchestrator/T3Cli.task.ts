@@ -32,7 +32,8 @@ import { mountedCli, runningServerMount, serverOwnsDatabase } from "./T3Cli.rule
 /**
  * Runs `t3 <args>` with `stdin` on its standard input and gives what it printed on standard output; a CLI that is not
  * set or cannot be started, or exits other than 0 for any reason but the running server owning the database (the call
- * then goes through that server's own CLI), fails with `failed` of its words, on one line.
+ * then goes through that server's own CLI), fails with `failed` of its words, on one line. Where the caller gives
+ * `refused`, a CLI that ran and exited other than 0 fails with that instead.
  *
  * **Details**
  *
@@ -45,6 +46,7 @@ export const runT3 = Effect.fn("T3Cli.run")(function* <E>(call: {
   readonly args: ReadonlyArray<string>
   readonly stdin: string
   readonly failed: (said: string) => E
+  readonly refused?: (said: string) => E
 }): Effect.fn.Return<string, E, Repo> {
   const repo = yield* Repo
   const cli = yield* Config.schema(S.NonEmptyString, "T3CODE_CLI_PATH").pipe(
@@ -56,9 +58,15 @@ export const runT3 = Effect.fn("T3Cli.run")(function* <E>(call: {
   if (answer.code === 0) return answer.stdout
   const said = saidOf(answer)
   if (!serverOwnsDatabase(said))
-    return yield* Effect.fail(call.failed(refusal({ args: call.args, code: answer.code, said })))
+    return yield* Effect.fail(refusedBy(call)(refusal({ args: call.args, code: answer.code, said })))
   return yield* throughServer({ call, first: { code: answer.code, said } })
 })
+
+/** The caller's failure for a CLI that ran and refused: its own when it gives one, else the one for every failure. */
+const refusedBy = <E>(call: {
+  readonly failed: (said: string) => E
+  readonly refused?: (said: string) => E
+}): ((said: string) => E) => call.refused ?? call.failed
 
 /** What a run that exited other than 0 said: its standard error, or its standard output when that is empty. */
 const saidOf = (answer: { readonly stdout: string; readonly stderr: string }): string =>
@@ -74,6 +82,7 @@ const throughServer = Effect.fn("T3Cli.throughServer")(function* <E>(retry: {
     readonly args: ReadonlyArray<string>
     readonly stdin: string
     readonly failed: (said: string) => E
+    readonly refused?: (said: string) => E
   }
   readonly first: { readonly code: number; readonly said: string }
 }): Effect.fn.Return<string, E, Repo> {
@@ -95,5 +104,5 @@ const throughServer = Effect.fn("T3Cli.throughServer")(function* <E>(retry: {
     .run(program, A.prepend(call.args, entry), { stdin: call.stdin, env: R.singleton("ELECTRON_RUN_AS_NODE", "1") })
     .pipe(Effect.mapError((failure) => call.failed(LookupFailed.reasonLine(failure.message))))
   if (answer.code === 0) return answer.stdout
-  return yield* Effect.fail(call.failed(refusal({ args: call.args, code: answer.code, said: saidOf(answer) })))
+  return yield* Effect.fail(refusedBy(call)(refusal({ args: call.args, code: answer.code, said: saidOf(answer) })))
 })

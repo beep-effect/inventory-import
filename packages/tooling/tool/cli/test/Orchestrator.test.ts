@@ -48,11 +48,13 @@ import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { routeOf, routeSentence } from "../src/commands/Orchestrator/Route.rules.ts"
 import { RouteFinding } from "../src/commands/Orchestrator/Route.schema.ts"
 import { settledRoute } from "../src/commands/Orchestrator/Route.task.ts"
+import type { ThreadSendShape } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import { ThreadSendFailed } from "../src/commands/Orchestrator/Wake.errors.ts"
 import { findFooter, renderFooter } from "../src/commands/Pr/Provenance.rules.ts"
 import { Footer, Session, SessionFacts, SessionHelper } from "../src/commands/Pr/Provenance.schema.ts"
 import { SessionSources } from "../src/commands/Pr/SessionSources.service.ts"
+import { archivedOnly } from "./support/threads.ts"
 import { inTree } from "./support/tree.ts"
 
 const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
@@ -575,12 +577,13 @@ const withThreadLane = (owns: string): RoleRecord => {
   )
 }
 
-/** The route of a pull request whose footer names a helper, settled by a T3 CLI that answers `find`. */
-const settledTexts = Effect.fnUntraced(function* (
-  find: Effect.Effect<void, ThreadSendFailed>
-): Effect.fn.Return<ReadonlyArray<string>, S.SchemaError, Scope.Scope> {
-  const body = yield* bodyNaming(withHelper)
-  const built = yield* Layer.build(Layer.mock(ThreadSend)({ find: () => find }))
+/** The route of a pull request whose footer names `owner`, settled by a T3 CLI that answers `find`. */
+const settledTexts = Effect.fnUntraced(function* (ask: {
+  readonly owner: RoleHolder
+  readonly find: ThreadSendShape["find"]
+}): Effect.fn.Return<ReadonlyArray<string>, S.SchemaError, Scope.Scope> {
+  const body = yield* bodyNaming(ask.owner)
+  const built = yield* Layer.build(Layer.mock(ThreadSend)({ find: ask.find }))
   const settled = yield* settledRoute(
     routeOf({ number: 12, place: findFooter(body), record: Result.succeed(O.none()) })
   ).pipe(Effect.provideContext(built))
@@ -612,7 +615,7 @@ describe("route", () => {
   it.effect(
     "a footer that names a helper reaches the helper's thread while it can be found",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
-      const texts = yield* settledTexts(Effect.void)
+      const texts = yield* settledTexts({ owner: withHelper, find: () => Effect.void })
       expect(A.length(texts)).toBe(3)
       expect(
         O.exists(A.get(texts, 1), Str.includes('T3 thread thread-a, its helper "The lane", thread thread-child'))
@@ -624,8 +627,7 @@ describe("route", () => {
   it.effect(
     "a helper that cannot be found gives way to the root thread, and the route says so",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
-      const gone = Effect.fail(ThreadSendFailed.make({ said: "the thread is archived" }))
-      const all = yield* settledTexts(gone)
+      const all = yield* settledTexts({ owner: withHelper, find: archivedOnly(["thread-child"]) })
       const texts = A.drop(all, 2)
       expect(A.get(texts, 0)).toStrictEqual(
         O.some(
@@ -634,6 +636,49 @@ describe("route", () => {
       )
       expect(O.exists(A.get(texts, 1), Str.includes('threadId: "thread-a"'))).toBe(true)
       expect(A.length(texts)).toBe(2)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a helper and a root that are both gone leave no thread to reach, and the route says so of each",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const all = yield* settledTexts({ owner: withHelper, find: archivedOnly(["thread-child", "thread-a"]) })
+      expect(A.drop(all, 2)).toStrictEqual([
+        "The thread thread-child could not be found (the thread is archived), so no message goes to it.",
+        "The thread thread-a could not be found (the thread is archived), so no message goes to it."
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a footer's own thread that is archived is said to be gone, and one that could not be read stays to reach",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const gone = yield* settledTexts({ owner: first, find: archivedOnly(["thread-a"]) })
+      expect(A.drop(gone, 2)).toStrictEqual([
+        "The thread thread-a could not be found (the thread is archived), so no message goes to it."
+      ])
+      const unread = yield* settledTexts({
+        owner: first,
+        find: () => Effect.fail(ThreadSendFailed.make({ said: "no answer" }))
+      })
+      expect(O.exists(A.get(unread, 2), Str.includes('threadId: "thread-a"'))).toBe(true)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "an older footer that names a helper's thread as if it were the root still routes, and says its root is not known",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
+      const child = "thread:delegated-task:invented"
+      const texts = yield* settledTexts({
+        owner: holder({ threadId: child, machine: "DankStation" }),
+        find: () => Effect.void
+      })
+      expect(A.length(texts)).toBe(4)
+      expect(O.exists(A.get(texts, 1), Str.includes(`${child}, a helper whose root thread is not known`))).toBe(true)
+      expect(O.exists(A.get(texts, 2), Str.includes("its root thread was not known when the footer was written"))).toBe(
+        true
+      )
+      expect(O.exists(A.get(texts, 3), Str.includes(`threadId: "${child}"`))).toBe(true)
     }, Effect.scoped)
   )
 

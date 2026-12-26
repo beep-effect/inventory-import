@@ -82,7 +82,7 @@ watch, a child's hand-back, an owner's message, the end of a merge):
 
 | Event | Where it is recorded | What follows |
 | --- | --- | --- |
-| Red introduced on a pull request | the pull request's run | `tell` sends the failing lines within a minute or so to the helper the footer names, or to the root thread when it names none or the helper cannot be found, and asks for one push once the run has ended. Send nothing twice. If the job was not told (its owner has a question open, or it failed over an hour ago), `route <n>` and send the failing job and the head yourself |
+| Red introduced on a pull request | the pull request's run | `tell` sends the failing lines within a minute or so to the helper the footer names, or to the root thread when it names none or the helper cannot be found, and asks for one push once the run has ended. Do not send those lines again. Nothing else tells the helper that the run is over: when your pull request watch wakes you at the end of the run, send the thread that was told one short "the run has ended" word, once. If the job was not told (its owner has a question open, or it failed over an hour ago), `route <n>` and send the failing job and the head yourself |
 | Red inherited (red on `main`'s last push run too) | the register: one unit owns the fix (`register add --owns "main red: <job>"`) | One owner and one fix for the red on `main`, whose body says `Mends main: <job>`. Tell the other owners it is not theirs and to wait for it |
 | Cancelled and superseded (a "not held" job included) | the pull request's runs | Nothing. The newer run speaks for the head |
 | Conflicting | the pull request | `route <n>`, then ask the owner to merge `main` into its branch and push |

@@ -391,6 +391,14 @@ const untitled = (session: Session): Session =>
     })
   )
 
+/** Whether a line named by its thread alone is the helper of the other: a stamp that could not look its root up. */
+const isHelperOf = (pair: {
+  readonly alone: Pick<Session, "threadId" | "helper">
+  readonly helped: Pick<Session, "threadId" | "helper">
+}): boolean =>
+  O.isNone(pair.alone.helper) &&
+  O.exists(pair.helped.helper, (helper) => O.contains(pair.alone.threadId, helper.threadId))
+
 /** The helper after a stamp: this stamp's, with the title already known for the same thread, else the one before. */
 const helperAfter = (stamp: {
   readonly found: O.Option<SessionHelper>
@@ -412,7 +420,8 @@ const helperAfter = (stamp: {
 /**
  * The footer after a stamp: the existing one's sessions with the current session added newest first, or its line
  * refreshed (titles, name, model and entrypoint where this stamp found them; `opened` is never turned back into
- * `pushed`). A stamp from the root thread itself keeps the helper already named. A line that did not change keeps its
+ * `pushed`). A stamp from the root thread itself keeps the helper already named. A helper whose root one stamp could not
+ * look up is one line with the stamp that knew it, and the line keeps the root. A line that did not change keeps its
  * place and its time, so a stamp with nothing new changes nothing.
  *
  * @category constructors
@@ -472,16 +481,20 @@ export const merged: {
 } = dual(2, (self: O.Option<Footer>, context: StampContext): Footer => {
   const existing = O.match(self, { onNone: () => A.empty<Session>(), onSome: (footer) => footer.sessions })
   const key = keyOf(context.facts)
-  const matches = (session: Session) => O.makeEquivalence(Str.Equivalence)(keyOf(session), key)
+  const { facts } = context
+  const sameKey = (session: Session) => O.makeEquivalence(Str.Equivalence)(keyOf(session), key)
+  const sameHelper = (session: Session) =>
+    isHelperOf({ alone: session, helped: facts }) || isHelperOf({ alone: facts, helped: session })
   const fresh = Session.make(Struct.assign(context.facts, { role: context.role, stampedAt: context.now }))
-  const found = O.flatMap(A.findFirstIndex(existing, matches), (index) =>
-    O.map(A.get(existing, index), (old) => ({ index, old }))
+  const found = A.findFirstIndex(existing, sameKey).pipe(
+    O.orElse(() => A.findFirstIndex(existing, sameHelper)),
+    O.flatMap((index) => O.map(A.get(existing, index), (old) => ({ index, old })))
   )
   const sessions = O.match(found, {
     onNone: () => A.prepend(existing, fresh),
     onSome: ({ index, old }) => {
       const refreshed = Session.make({
-        threadId: context.facts.threadId,
+        threadId: isHelperOf({ alone: facts, helped: old }) ? old.threadId : facts.threadId,
         sessionId: context.facts.sessionId,
         threadTitle: O.orElse(context.facts.threadTitle, () => old.threadTitle),
         helper: helperAfter({ found: context.facts.helper, old: old.helper }),

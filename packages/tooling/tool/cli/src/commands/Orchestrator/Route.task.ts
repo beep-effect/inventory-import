@@ -5,8 +5,8 @@
  * **Details**
  *
  * The record is read even when the footer names the owner, since it is where a session's machine is known. A record
- * that cannot be read does not stop a footer's answer; it is said only when the register was needed. A helper's thread
- * is looked up with the T3 CLI before it is named as the one to reach, since a finished helper may be gone.
+ * that cannot be read does not stop a footer's answer; it is said only when the register was needed. Every thread is
+ * looked up with the T3 CLI before it is named as one to reach, since a finished session may be gone.
  *
  * @packageDocumentation
  */
@@ -25,28 +25,43 @@ import { routeOf } from "./Route.rules.ts"
 import { RouteFinding } from "./Route.schema.ts"
 import { ThreadSend } from "./ThreadSend.service.ts"
 
-/** One finding settled: a helper's thread that cannot be found gives way to its root thread, and says so. */
-const settledFinding = Effect.fn("Orchestrator.settledFinding")(function* (
-  finding: RouteFinding
-): Effect.fn.Return<ReadonlyArray<RouteFinding>, never, ThreadSend> {
-  if (!RouteFinding.guards.Reach(finding) || O.isNone(finding.root)) return A.of(finding)
-  const root = finding.root.value
+/** A thread with nothing in its place: gone is said, and one that could not be read stays, since it may answer later. */
+const settledThread = Effect.fn("Orchestrator.settledThread")(function* (
+  threadId: string
+): Effect.fn.Return<RouteFinding, never, ThreadSend> {
   const threads = yield* ThreadSend
-  return yield* threads.find(finding.threadId).pipe(
-    Effect.match({
-      onSuccess: () => A.of<RouteFinding>(finding),
-      onFailure: (failed) =>
-        A.make<[RouteFinding, RouteFinding]>(
-          RouteFinding.cases.HelperLost.make({ threadId: finding.threadId, root, said: failed.said }),
-          RouteFinding.cases.Reach.make({ threadId: root })
-        )
+  const reach = RouteFinding.cases.Reach.make({ threadId })
+  return yield* threads.find(threadId).pipe(
+    Effect.as<RouteFinding>(reach),
+    Effect.catchTags({
+      ThreadGone: (gone) =>
+        Effect.succeed<RouteFinding>(RouteFinding.cases.ThreadLost.make({ threadId, said: gone.said })),
+      ThreadSendFailed: () => Effect.succeed<RouteFinding>(reach)
     })
   )
 })
 
+/** One finding settled: a helper that cannot be found gives way to its root, and a thread that is gone is said to be. */
+const settledFinding = Effect.fn("Orchestrator.settledFinding")(function* (
+  finding: RouteFinding
+): Effect.fn.Return<ReadonlyArray<RouteFinding>, never, ThreadSend> {
+  if (!RouteFinding.guards.Reach(finding)) return A.of(finding)
+  if (O.isNone(finding.root)) return yield* settledThread(finding.threadId).pipe(Effect.map(A.of))
+  const root = finding.root.value
+  const threads = yield* ThreadSend
+  const helper = yield* Effect.result(threads.find(finding.threadId))
+  if (Result.isSuccess(helper)) return A.of(finding)
+  const lost = { threadId: finding.threadId, said: helper.failure.said }
+  const instead = yield* settledThread(root)
+  return RouteFinding.guards.Reach(instead)
+    ? [RouteFinding.cases.HelperLost.make({ ...lost, root }), instead]
+    : [RouteFinding.cases.ThreadLost.make(lost), instead]
+})
+
 /**
  * A route whose every thread to reach is there: a helper that is deleted, archived or unreadable gives way to the root
- * thread, with a line that says so. A thread that is not a helper's is not looked up.
+ * thread, with a line that says so, and any other thread that is deleted or archived gives way to a line that says it
+ * is gone. A thread that could not be read for another reason stays one to reach.
  *
  * @category programs
  */

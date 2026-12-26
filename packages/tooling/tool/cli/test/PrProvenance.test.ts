@@ -349,6 +349,24 @@ describe("merging the current session", () => {
     expect(helperOf(replaced)).toStrictEqual(other)
   })
 
+  it("a stamp that could not look its root up and one that could are one line, in either order", () => {
+    const helper = O.some(SessionHelper.make({ threadId: "t-child", title: O.some("The lane") }))
+    const alone = { threadId: O.some("t-child") }
+    const whole = { threadId: O.some("t-root"), helper }
+    for (const [before, after] of [
+      [alone, whole],
+      [whole, alone]
+    ] as const) {
+      const footer = merged(
+        O.some(footerOf([line(before, "Opened", 0)], {})),
+        context({ role: "Pushed", now: at(5), facts: facts(after) })
+      )
+      expect(A.map(footer.sessions, (session) => [session.threadId, session.helper, session.role])).toStrictEqual([
+        [O.some("t-root"), helper, "Opened"]
+      ])
+    }
+  })
+
   it("titles off takes the helper's title out and keeps its thread", () => {
     const named = O.some(SessionHelper.make({ threadId: "t-child", title: O.some("The lane") }))
     const before = O.some(footerOf([line({ helper: named }, "Opened", 0)], {}))

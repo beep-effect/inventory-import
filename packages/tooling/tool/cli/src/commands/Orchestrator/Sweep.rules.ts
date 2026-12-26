@@ -374,6 +374,8 @@ const ownerPart = (finding: RouteFinding): O.Option<string> =>
     Unit: (found) => O.some(`register unit ${found.unit.id}`),
     Reach: () => O.none(),
     HelperLost: () => O.none(),
+    RootUnknown: () => O.none(),
+    ThreadLost: () => O.none(),
     NoOwner: () => O.some("none found"),
     RegisterUnreadable: () => O.some("not known: no footer, and the register could not be read")
   })

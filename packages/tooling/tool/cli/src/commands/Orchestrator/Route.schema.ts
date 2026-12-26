@@ -7,6 +7,8 @@
  * Must not break: every route says its source, the pull request's provenance footer or the register, and a thread is
  * named only when the footer or a register row names it. Nothing here guesses a thread. Where the footer names the
  * helper that did the work, the helper is the thread to reach, and the session's root thread is the one it falls back to.
+ * A helper whose root the footer does not know is said to have none to fall back to, and a thread that is gone is said
+ * to be lost, never given as one to reach.
  *
  * @packageDocumentation
  */
@@ -82,6 +84,15 @@ export const RouteFinding = S.TaggedUnion({
     root: S.String.pipe(S.annotateKey({ description: "The root thread reached instead" })),
     said: S.String.pipe(S.annotateKey({ description: "Why the helper's thread could not be found, on one line" }))
   },
+  RootUnknown: {
+    threadId: S.String.pipe(
+      S.annotateKey({ description: "The helper's T3 thread, which the footer names without its root" })
+    )
+  },
+  ThreadLost: {
+    threadId: S.String.pipe(S.annotateKey({ description: "The T3 thread that is gone, with none in its place" })),
+    said: S.String.pipe(S.annotateKey({ description: "Why the thread could not be found, on one line" }))
+  },
   NoOwner: { number: numberKey, footer: lackKey },
   RegisterUnreadable: {
     number: numberKey,
@@ -106,6 +117,8 @@ export declare namespace RouteFinding {
     | { readonly _tag: "Unit"; readonly unit: RegisterUnit.Encoded }
     | { readonly _tag: "Reach"; readonly threadId: string; readonly root?: string }
     | { readonly _tag: "HelperLost"; readonly threadId: string; readonly root: string; readonly said: string }
+    | { readonly _tag: "RootUnknown"; readonly threadId: string }
+    | { readonly _tag: "ThreadLost"; readonly threadId: string; readonly said: string }
     | { readonly _tag: "NoOwner"; readonly number: number; readonly footer: FooterLack.Encoded }
     | {
         readonly _tag: "RegisterUnreadable"

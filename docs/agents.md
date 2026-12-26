@@ -107,9 +107,11 @@ leaves the other laws in place. The optional `typeServer` field identifies one s
 The orchestrator's minute timer runs `bun run beep orchestrator tell`. It sends failed job lines to
 the sessions that own the pull request: the helper's thread when the footer names one, else the
 root thread. The message says how many checks are still running and asks for one push once the run
-has ended. If any owner has a pending request or its count cannot be
-read, the timer defers the entire pull request before reading logs. Jobs can age out untold an hour
-after they fail. Read any lines you received before requesting a log.
+has ended, and how many red jobs the message leaves out. The orchestrator sends one short word when
+the run ends. A thread that is deleted or archived is left out while another owner can be reached.
+When nobody can be reached, the pass says so and records nothing. If any owner that is left has a
+pending request or its count cannot be read, the timer defers the entire pull request before reading
+logs. Jobs can age out untold an hour after they fail. Read any lines you received before requesting a log.
 
 ### Check which edit hook a session used
 

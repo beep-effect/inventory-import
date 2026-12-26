@@ -4,13 +4,14 @@
  *
  * **Details**
  *
- * Must not break: a recorded job is never repeated. The kept line is what makes it so, and it holds the job's id, its pull request,
- * its name and two instants, never a log line or a path. A message goes only to a thread that `orchestrator route`
+ * Must not break: a recorded job is never repeated to a thread that read it. The kept line is what makes it so, and it
+ * holds the job's id, its pull request, its name, two instants and at most a thread, never a log line or a path. A message goes only to a thread that `orchestrator route`
  * finds for the pull request; nothing here names a thread of its own.
  *
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -41,6 +42,8 @@ const endedKey = S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When
 const threadKey = SessionKey.pipe(S.annotateKey({ description: "The owner's T3 thread the message went to" }))
 const jobsKey = S.Array(S.Int).pipe(S.annotateKey({ description: "The ids of the jobs the message names" }))
 const saidKey = S.String.pipe(S.annotateKey({ description: "What the T3 CLI or GitHub said, on one line" }))
+
+const ownerKey = S.String.pipe(S.annotateKey({ description: "Who owns it, as the route found it, in words" }))
 
 /**
  * A job that ended red on the head of an open pull request
@@ -227,7 +230,8 @@ export declare namespace ToldJob {
  *
  * `Skipped` when the pull request closed or changed head. `Sent` when the T3 CLI took the message and `Drafted`
  * when a dry run wrote it. `SendFailed` names a thread that deferred the pull request or a failed lookup or send.
- * Those jobs can be retried until they age out. `Unreachable` means the route found no T3 thread.
+ * Those jobs can be retried until they age out. `Unreachable` means the route names no T3 thread, and `Lost` that every
+ * thread it names is gone.
  *
  * @see {@link TellDelivery.Encoded} for the cases tagged `Sent` and `Drafted` among others
  * @category models
@@ -245,8 +249,9 @@ export const TellDelivery = S.TaggedUnion({
   Unreachable: {
     pull: pullKey,
     jobs: jobsKey,
-    owner: S.String.pipe(S.annotateKey({ description: "Who owns it, as the route found it, in words" }))
-  }
+    owner: ownerKey
+  },
+  Lost: { pull: pullKey, jobs: jobsKey, owner: ownerKey, said: saidKey }
 }).pipe($I.annotate("TellDelivery", { description: "What became of one message about a pull request's red jobs" }))
 
 export type TellDelivery = typeof TellDelivery.Type
@@ -287,6 +292,13 @@ export declare namespace TellDelivery {
         readonly jobs: ReadonlyArray<number>
         readonly owner: string
       }
+    | {
+        readonly _tag: "Lost"
+        readonly pull: number
+        readonly jobs: ReadonlyArray<number>
+        readonly owner: string
+        readonly said: string
+      }
 }
 
 /**
@@ -317,7 +329,9 @@ export declare namespace ToldOutcome {
  * **Details**
  *
  * Kept in `<git common dir>/beep/told.ndjson`. `endedAt` is when the check refused and `toldAt` when its lines
- * reached the owner's thread: the refusal's read, for a job the record says was sent.
+ * reached the owner's thread: the refusal's read, for a job the record says was sent. A line with a `threadId` settles
+ * the job for that thread only, because the message to another owner of the pull request failed; a line without one
+ * settles it for the pull request.
  *
  * @see {@link ToldEntry.Encoded} for fields such as `jobId` and `pull`
  * @category models
@@ -329,7 +343,12 @@ export class ToldEntry extends S.Opaque<ToldEntry, { readonly brand: unique symb
     job: jobKey,
     endedAt: endedKey,
     toldAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the message about it was sent" })),
-    outcome: ToldOutcome.pipe(S.annotateKey({ description: "Whether it reached a thread or had none to reach" }))
+    outcome: ToldOutcome.pipe(S.annotateKey({ description: "Whether it reached a thread or had none to reach" })),
+    threadId: threadKey.pipe(
+      S.annotateKey({ description: "The one thread it reached, while another owner still waits for it" }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   }).pipe($I.annotate("ToldEntry", { description: "One line of the tell's record: a job told" }))
 ) {
   static readonly FromJson = S.fromJsonString(ToldEntry).pipe(
@@ -351,6 +370,7 @@ export declare namespace ToldEntry {
     readonly endedAt: string
     readonly toldAt: string
     readonly outcome: ToldOutcome.Encoded
+    readonly threadId?: string
   }
 }
 
