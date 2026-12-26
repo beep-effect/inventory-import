@@ -115,6 +115,11 @@ layer(listed, { timeout: "60 seconds" })("the planner on the migrations", (it) =
         "imp"
       ])
       expect(created).toContain("itemRow USING INDEX itemRow_import (organizationId=? AND importId=?)")
+      const rows = yield* planOf(
+        "SELECT sourceRow, sourcePart FROM itemRow WHERE organizationId = ? AND importId = ? ORDER BY sourceRow, sourcePart",
+        ["org", "imp"]
+      )
+      expect(rows).toContain("itemRow USING INDEX itemRow_import (organizationId=? AND importId=?)")
       const replaced = yield* planOf(
         "SELECT itemRow.item, itemRowCopy.version FROM itemRowCopy INNER JOIN itemRow ON itemRow.organizationId = itemRowCopy.organizationId AND itemRow.item = itemRowCopy.item WHERE itemRowCopy.organizationId = ? AND itemRowCopy.importId = ? AND itemRowCopy.restored = ? ORDER BY itemRowCopy.rowid",
         ["org", "imp", 0]

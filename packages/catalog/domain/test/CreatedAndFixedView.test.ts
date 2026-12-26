@@ -1,0 +1,143 @@
+/**
+ * Where the import's view reads which rows it created and what the rules fixed: from the model's rows once they hold the
+ * confirm in force, and from the import store otherwise. The one thing not to break: the view never gives an earlier
+ * confirm's numbers, nor none at all, for a confirm the model has not written yet.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, layer } from "@effect/vitest"
+import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+
+import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
+import { catalogMemory } from "@inventory/catalog-domain/Catalog.memory"
+import type { ImportResultStoreShape } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
+import { ImportResultStore } from "@inventory/catalog-domain/Draft/ImportResultStore.port"
+import { FixedCounts, NotConfirmedResult } from "@inventory/catalog-domain/Draft/values/StoredResult.value"
+import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+import { TakeBackPreviewStore } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+import { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
+import type { OrganizationId } from "@inventory/kernel/Ids"
+
+import { as, confirmPress, fiveLines, marcus, stage, tableOf } from "./support.ts"
+
+type Endpoints = Effect.Success<typeof importsEndpoints>
+type Needs = Effect.Services<typeof importsEndpoints>
+type Failures =
+  | Effect.Error<ReturnType<typeof stage>>
+  | Effect.Error<ReturnType<Endpoints["commit"]>>
+  | Effect.Error<ReturnType<Endpoints["reopen"]>>
+  | Effect.Error<ReturnType<Endpoints["get"]>>
+  | Cause.NoSuchElementError
+
+const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
+
+/** Numbers no confirm of the five lines has, so a view that says them read them from the model. */
+const ofTheModel = FixedCounts.make({ rows: 1, cells: 9 })
+
+/** The endpoints of a server whose model holds `written` as the import's last confirm, or no confirm of it. */
+const endpointsWhere = Effect.fnUntraced(function* (model: {
+  readonly confirmed: boolean
+  readonly written: string
+}): Effect.fn.Return<Endpoints, never, Needs> {
+  const read: O.Option<TakeBackPreviewRead> = model.confirmed ? O.some(TakeBackPreviewRead.nothing()) : O.none()
+  const preview: TakeBackPreviewStoreShape["preview"] = dual(
+    2,
+    Effect.fnUntraced(function* (
+      _self: string,
+      _organizationId: OrganizationId
+    ): Effect.fn.Return<O.Option<TakeBackPreviewRead>> {
+      return yield* Effect.succeed(read)
+    })
+  )
+  const created: TakeBackPreviewStoreShape["created"] = () => Effect.succeed([{ rowNumber: 3, part: 0 }])
+  const latest: ImportResultStoreShape["latest"] = () => Effect.succeed(NotConfirmedResult.make({}))
+  const fixed: ImportResultStoreShape["fixed"] = ({ confirm }) =>
+    Effect.succeed(confirm === model.written ? O.some(ofTheModel) : O.none())
+  const outcomes: ImportResultStoreShape["outcomes"] = () => Effect.succeed({ entries: [], cursor: null })
+  const history: ImportResultStoreShape["history"] = () => Effect.succeed([])
+  return yield* importsEndpoints.pipe(
+    Effect.provideService(TakeBackPreviewStore, TakeBackPreviewStore.of({ preview, created })),
+    Effect.provideService(ImportResultStore, ImportResultStore.of({ latest, fixed, outcomes, history }))
+  )
+})
+
+/** The confirm in force of a view. */
+const lastOf = ({ history }: ImportView) =>
+  A.findLast(history, ImportEvent.guards.Confirmed).pipe(
+    Effect.fromOption,
+    Effect.map(({ batchId }): string => batchId)
+  )
+
+/** The five lines confirmed, opened again and confirmed a second time: the views after each confirm. */
+const confirmedTwice = Effect.fnUntraced(function* (): Effect.fn.Return<
+  readonly [ImportView, ImportView],
+  Failures,
+  Needs
+> {
+  const imports = yield* importsEndpoints
+  const staged = yield* stage(tableOf({ fileName: "five.csv", lines: fiveLines })).pipe(as(marcus))
+  const params = { id: staged.id }
+  const first = yield* imports.commit({ params, payload: ConfirmRequest.make(confirmPress()) }).pipe(as(marcus))
+  yield* imports.reopen({ params }).pipe(as(marcus))
+  const second = yield* imports.commit({ params, payload: ConfirmRequest.make(confirmPress()) }).pipe(as(marcus))
+  return [first, second] as const
+})
+
+/** What a view says the import created and the rules fixed. */
+const said = (view: ImportView) => ({
+  createdIds: view.createdIds,
+  createdRows: view.createdRows,
+  fixed: O.map(view.result, ({ fixed }) => Struct.pick(fixed, ["rows", "cells"]))
+})
+
+describe("what an import created and fixed, in its view", () => {
+  layer(App, { buildPerTest: true })("with a model", (it) => {
+    it.effect(
+      "is the model's where it holds the confirm in force",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failures, Needs> {
+        const [, second] = yield* confirmedTwice()
+        const written = yield* lastOf(second)
+        const imports = yield* endpointsWhere({ confirmed: true, written })
+        const view = yield* imports.get({ params: { id: second.id }, query: { row: [] } }).pipe(as(marcus))
+        expect(said(view)).toEqual({
+          createdIds: ["row-3"],
+          createdRows: [3],
+          fixed: O.some({ rows: 1, cells: 9 })
+        })
+      })
+    )
+
+    it.effect(
+      "is the import store's while the model holds an earlier confirm, or none of the import",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Failures, Needs> {
+        const [first, second] = yield* confirmedTwice()
+        const earlier = yield* lastOf(first)
+        const last = yield* lastOf(second)
+        expect(second.createdIds).not.toEqual(["row-3"])
+        yield* Effect.forEach(
+          [
+            { confirmed: true, written: earlier },
+            { confirmed: false, written: last }
+          ],
+          Effect.fnUntraced(function* (model): Effect.fn.Return<void, Failures, Needs> {
+            const imports = yield* endpointsWhere(model)
+            const view = yield* imports.get({ params: { id: second.id }, query: { row: [] } }).pipe(as(marcus))
+            expect(said(view)).toEqual(said(second))
+          }),
+          { concurrency: 1 }
+        )
+      })
+    )
+  })
+})
