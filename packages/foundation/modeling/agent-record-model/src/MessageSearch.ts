@@ -23,6 +23,7 @@ import { $I } from "./internal/identity.ts"
  *
  * One of only spaces and accents is refused, since the search leaves accents out and nearly every message holds a space.
  *
+ * @see {@link SearchPhrase.Encoded} for the word or phrase supplied as a string
  * @see {@link MessageQuery} for the search it is part of
  * @category models
  */

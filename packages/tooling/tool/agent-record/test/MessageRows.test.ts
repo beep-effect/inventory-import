@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -148,7 +149,7 @@ layer(Digest.layerWebCrypto)("the messages of a transcript", (it) => {
         { concurrency: 1 }
       )
       deepStrictEqual(
-        A.map(cut, (line) => (line as { readonly uuid: string }).uuid),
+        A.map(cut, (line) => P.hasProperty(line, "uuid") && line.uuid),
         ["a", "b"]
       )
     })

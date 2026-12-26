@@ -32,22 +32,28 @@ export interface LinesToJudge {
 
 /** A request as the harness wrote it down. */
 const request = S.decodeUnknownOption(
+  // literal-case: Claude Code writes these transcript record types.
   S.Struct({ type: S.Literal("api-request"), params: S.Struct({ model: S.NonEmptyString }) })
 )
 
 /** The model that the harness told the session it runs on. It stands before the first answer. */
 const identity = S.decodeUnknownOption(
   S.Struct({
+    // literal-case: Claude Code writes these transcript record types.
     type: S.Literal("attachment"),
     attachment: S.Struct({ identity: S.Struct({ modelId: S.NonEmptyString }) })
   })
 )
 
 /** The model that an answer was asked of. */
-const asked = S.decodeUnknownOption(S.Struct({ type: S.Literal("assistant"), requestedModel: S.NonEmptyString }))
+const asked = S.decodeUnknownOption(
+  // literal-case: Claude Code writes these transcript record types.
+  S.Struct({ type: S.Literal("assistant"), requestedModel: S.NonEmptyString })
+)
 
 /** The model that an answer came from, which older versions wrote down alone. */
 const answered = S.decodeUnknownOption(
+  // literal-case: Claude Code writes these transcript record types.
   S.Struct({ type: S.Literal("assistant"), message: S.Struct({ model: S.NonEmptyString }) })
 )
 
@@ -90,6 +96,7 @@ export const namesPrivateModel = ({ lines, models }: LinesToJudge): boolean =>
 /** What a tool answered. A model has asked for it, so it stands on that model's side of a change. */
 const toolAnswer = S.decodeUnknownOption(
   S.Struct({
+    // literal-case: Claude Code writes these transcript record types.
     type: S.Literal("user"),
     message: S.Struct({ content: S.Array(S.Struct({ type: S.String })) })
   })

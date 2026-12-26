@@ -27,6 +27,7 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
@@ -441,7 +442,7 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
           if (namesPrivateModel({ lines, models })) {
             // Only its lines say whose a sub-agent's file beside its parent is.
             const { sameThreadAs } = isLoneChild ? shownIn({ lines, isMain }) : unseen.shown
-            return [true, [{ ...unseen, shown: { ...unseen.shown, sameThreadAs }, isPrivate: true }]]
+            return [true, [{ ...unseen, shown: Struct.assign(unseen.shown, { sameThreadAs }), isPrivate: true }]]
           }
           const beginning = isSettled ? O.none<Beginning>() : beginningOf(lines)
           return [
