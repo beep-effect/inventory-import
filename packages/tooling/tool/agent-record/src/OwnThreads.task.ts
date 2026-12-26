@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -19,6 +20,7 @@ import { ViewStopped } from "./AgentRecordTool.errors.ts"
 import type { ReadParts } from "./ClaudeThreads.task.ts"
 import { readClaudeParts } from "./ClaudeThreads.task.ts"
 import type { FileReadings } from "./FileReadings.task.ts"
+import type { Learnt } from "./Learnt.schema.ts"
 import type { PrivateModelList } from "./PrivateModelList.schema.ts"
 import type { TrustedThreads } from "./SameWords.rules.ts"
 import { placeTrusted } from "./SameWords.rules.ts"
@@ -47,7 +49,7 @@ export const readOwners = Effect.fn("agents.readOwners")(function* (
  *
  * @category models
  */
-export interface MachineThreads extends ReadParts, TrustedThreads {
+export interface MachineThreads extends Omit<ReadParts, "gone">, TrustedThreads {
   /** The folders of projects that were read. */
   readonly projects: ReadonlyArray<string>
   /** The places that were not read, or nothing where only chosen folders were asked for. */
@@ -73,6 +75,8 @@ export const machineThreads = Effect.fn("agents.machineThreads")(function* (inpu
   readonly chosen: ReadonlyArray<string>
   /** What earlier runs read. Without it every transcript is read. */
   readonly readings?: FileReadings
+  /** What earlier runs learnt of sessions and folders. Without it, only what stands on this machine now counts. */
+  readonly learnt?: Learnt
 }): Effect.fn.Return<
   MachineThreads,
   Config.ConfigError | SourceUnreadable | ViewStopped,
@@ -89,5 +93,12 @@ export const machineThreads = Effect.fn("agents.machineThreads")(function* (inpu
     onNone: () => read.parts,
     onSome: ({ sessions }) => A.map(read.parts, ThreadPart.unreadIn(sessions))
   })
-  return { ...read, ...placeTrusted({ parts, matches: read.matches }), parts, projects, others }
+  const { gone } = read
+  return {
+    ...read,
+    ...placeTrusted({ parts, matches: read.matches, gone }),
+    parts: A.filter(parts, ({ session }) => !HashSet.has(gone, session)),
+    projects,
+    others
+  }
 })

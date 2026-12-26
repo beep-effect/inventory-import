@@ -1,5 +1,5 @@
 {
-  "base": "231ed086c6becc7f4e4d81ba94e4c13fa8341b9d",
+  "base": "184553ae6a7928696bd7ac0be86a698625a46bfc",
   "exports": {
     "NamespaceDeclaration:Type:@beep/agent-record-model/AgentRecord.CandidateStoreFailed.Encoded": "737668f5575ede847a395c35cf3e09f750e6e5e62b6f16636423da9f6cbfe3f5:48873e118cb992de5596083c33622a9b96eda5d88b25eac94e12b71672324b47",
     "NamespaceDeclaration:Type:@beep/agent-record-model/AgentRecord.EvidenceMissing.Encoded": "41a40604e2c35c0b4d100b64047189e7d1702cfcf1b9eb4088fe82d7346b2cba:7eba130ef7106cac1488db866a013fb99e16c762a52116a9c08a5d263120600a",
@@ -308,7 +308,7 @@
     "RootDeclaration:Value:@beep/agent-record-model/Owner.Owner": "1a00a40a7653704232dc21dcecb47c7f3c5a042c34a3188fa412f1718b739a00:66c50b37ca098e0fadeca260f85716705e41a58bee7949ebe1c27d9ca3d8ed50",
     "RootDeclaration:Value:@beep/agent-record-model/Owner.OwnerList": "e383cef0a16443062659e141548f36d14728a27fc54219ad36320215986ae35b:9b93b0f0b999de718ae7ff97609888674a1a81c5fa90367953ae84a8ac52aa6e",
     "RootDeclaration:Value:@beep/agent-record-model/Owner.PrivateOwner": "7298252baa2e310c0212b151752d7dc493d4d68859bf31ecb5fd0c9e9fb09947:d7707443a8f308e39d1895549e7db4ced2dad677a032b0110036ebf4354af4bc",
-    "RootDeclaration:Value:@beep/agent-record-model/Placement.Doubt": "4ddec90c1e91892686069024223c50e7cc8856b27603a93cdb3e5487f3aaddfc:0930ba33d8a0bdeade499e58ff965c548677cae01df8773a8adff7be7e3d9ffd",
+    "RootDeclaration:Value:@beep/agent-record-model/Placement.Doubt": "da92753eee530650db9b1c9614459c2f6d80d7112a21e4fc24233d8b1fbbf939:e341023d231467f4c9840b3dac7079adbe5be9e8741509fe02abd72f45e11100",
     "RootDeclaration:Value:@beep/agent-record-model/Placement.OwnerSigns": "8520c95f4d83d6367e30b12b2826eac5a75ac2fc034fe91c6d6c2cc343422c88:8cdb0c292e30333f9a5f7ac7941002a1b36849d36067859d567e48d341ea0f5f",
     "RootDeclaration:Value:@beep/agent-record-model/Placement.Placement": "0b1876db8e155989e2cb1e4fbda9094b913af9fdb40c034309326ce9d86d912d:9e0f6414db3781261d0b489a4ae709ad5f8ec9e3697e4f6e8a2e53276c62bb32",
     "RootDeclaration:Value:@beep/agent-record-model/Placement.PlacementRule": "63c2db9491bc19e72531704ed10fe03b256287eb219ad4129642ba9b1fcfb56e:2e3a90b2ec2a8afd0beb2e73ee0ddff79ef70066651c83a53ed41c852bfc5296",

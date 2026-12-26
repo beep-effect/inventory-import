@@ -32,15 +32,19 @@ interface Seen {
 const stampOf = ({ size, quiet }: Seen) =>
   SessionStamp.make({ files: 1, size, changedAt: DateTime.toEpochMillis(hoursAgo(quiet)) })
 
-/** What a run takes of these sessions, after it captured the ones in `before`, the last daily run so many hours ago. */
+const notedOf = A.map((one: Seen) => CapturedSession.make({ session: one.session, stamp: stampOf(one) }))
+
+/** What a run takes of these sessions, after others captured some or held them back, the last daily run so long ago. */
 const due = ({
   seen,
   before = [],
+  heldBack = [],
   dailyHoursAgo,
   atMost
 }: {
   readonly seen: ReadonlyArray<Seen>
   readonly before?: ReadonlyArray<Seen>
+  readonly heldBack?: ReadonlyArray<Seen>
   readonly dailyHoursAgo?: number
   readonly atMost?: number
 }) =>
@@ -60,7 +64,8 @@ const due = ({
     stamps: HashMap.fromIterable(A.map(seen, (one) => [one.session, stampOf(one)] as const)),
     captured: CapturedSessions.make({
       dailyAt: O.map(O.fromUndefinedOr(dailyHoursAgo), hoursAgo),
-      sessions: A.map(before, (one) => CapturedSession.make({ session: one.session, stamp: stampOf(one) }))
+      sessions: notedOf(before),
+      heldBack: notedOf(heldBack)
     }),
     now,
     ...(atMost === undefined ? {} : { atMost })
@@ -76,14 +81,16 @@ describe("what one run captures", () => {
         ],
         dailyHoursAgo: 23
       }),
-      { sessions: ["quiet"], threads: 1, later: 0, active: 1, isDaily: false }
+      { sessions: ["quiet"], threads: 1, later: 0, held: 0, active: 1, isDaily: false }
     )
   })
 
   it("takes the active ones too, once a day and on the first run", () => {
     const busy = [{ session: "busy", size: 10, quiet: 0 }]
-    const taken = { sessions: ["busy"], threads: 1, later: 0, active: 0, isDaily: true }
+    const taken = { sessions: ["busy"], threads: 1, later: 0, held: 0, active: 0, isDaily: true }
     deepStrictEqual(due({ seen: busy, dailyHoursAgo: 24 }), taken)
+    // A clock that was wrong noted a day that is still to come.
+    deepStrictEqual(due({ seen: busy, dailyHoursAgo: -1 }), taken)
     deepStrictEqual(due({ seen: busy }), taken)
   })
 
@@ -109,9 +116,24 @@ describe("what one run captures", () => {
       sessions: ["old", "middle"],
       threads: 2,
       later: 1,
+      held: 0,
       active: 0,
       isDaily: true
     })
+  })
+
+  it("tries what was held back once a day, after all others and only in the room they leave", () => {
+    const huge = { session: "huge", size: 1000, quiet: 90 }
+    const small = { session: "small", size: 10, quiet: 50 }
+    const seen = [huge, small]
+    const told = ({ sessions, later, held }: ReturnType<typeof due>) => ({ sessions, later, held })
+    const hourly = { seen, heldBack: [huge], atMost: 15 }
+    deepStrictEqual(told(due({ ...hourly, dailyHoursAgo: 1 })), { sessions: ["small"], later: 0, held: 1 })
+    deepStrictEqual(told(due(hourly)), { sessions: ["small", "huge"], later: 0, held: 0 })
+    deepStrictEqual(told(due({ ...hourly, atMost: 10 })), { sessions: ["small"], later: 0, held: 1 })
+    // One that changed since is like any other.
+    const grown = { seen: [{ ...huge, size: 1001 }, small], heldBack: [huge], dailyHoursAgo: 1 }
+    deepStrictEqual(told(due({ ...grown, atMost: 15 })), { sessions: ["huge"], later: 1, held: 0 })
   })
 
   it("counts only what was added to a session it has captured before", () => {
@@ -134,17 +156,25 @@ describe("the note of what was captured", () => {
     const noted = pipe(
       CapturedSessions.make({
         dailyAt: O.none(),
-        sessions: [entry({ session: "a", size: 1 }), entry({ session: "b", size: 1 })]
+        sessions: [entry({ session: "a", size: 1 }), entry({ session: "b", size: 1 })],
+        heldBack: [entry({ session: "c", size: 1 }), entry({ session: "d", size: 1 })]
       }),
-      CapturedSessions.noting({ sessions: [entry({ session: "a", size: 2 })], dailyAt: O.some(now) })
+      CapturedSessions.noting({
+        sessions: [entry({ session: "a", size: 2 }), entry({ session: "c", size: 3 })],
+        heldBack: [entry({ session: "b", size: 4 })],
+        dailyAt: O.some(now)
+      })
     )
     deepStrictEqual(
       CapturedSessions.stamps(noted),
       HashMap.make(
         ["a", SessionStamp.make({ files: 1, size: 2, changedAt: 1 })],
-        ["b", SessionStamp.make({ files: 1, size: 1, changedAt: 1 })]
+        ["b", SessionStamp.make({ files: 1, size: 1, changedAt: 1 })],
+        ["c", SessionStamp.make({ files: 1, size: 3, changedAt: 1 })]
       )
     )
+    // One that was tried again is held back as it is now, or not any more.
+    deepStrictEqual(noted.heldBack, [entry({ session: "d", size: 1 }), entry({ session: "b", size: 4 })])
     deepStrictEqual(noted.dailyAt, O.some(now))
   })
 })

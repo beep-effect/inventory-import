@@ -14,6 +14,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
@@ -25,14 +26,23 @@ import * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
+import * as Digest from "effect/crypto/Digest"
 
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
-import { AppendOnly, ByteRange, CaptureMethod, Rewritten, Source, WholeFile } from "@beep/agent-record-model/Evidence"
+import {
+  AppendOnly,
+  ByteRange,
+  CaptureMethod,
+  Cursor,
+  Rewritten,
+  Source,
+  WholeFile
+} from "@beep/agent-record-model/Evidence"
 import type { ReadRequest, SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles, SourceReader } from "@beep/agent-record-model/SourceReader"
 
-import { bytesCaptured, readLines } from "./CaptureFile.task.ts"
-import type { StandingFile } from "./CapturePlan.rules.ts"
+import { bytesCaptured, readLines, readRange } from "./CaptureFile.task.ts"
+import type { ChosenFile } from "./CapturePlan.rules.ts"
 import { isTranscript } from "./CapturePlan.rules.ts"
 import type { CapturePlan } from "./CapturePlan.task.ts"
 import type { FileReadings } from "./FileReadings.task.ts"
@@ -84,10 +94,11 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
   readonly models: PrivateModelList
   /** What earlier runs read. Without it every transcript asked for is read. */
   readonly readings?: FileReadings
-}): Effect.fn.Return<ClaudeCodeReader, never, FileSystem.FileSystem | Path.Path> {
+}): Effect.fn.Return<ClaudeCodeReader, never, FileSystem.FileSystem | Path.Path | Digest.Digest> {
   const { plan, ...reading } = options
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
+  const digest = yield* Digest.Digest
   const sessionsJudged = yield* makePrivateSessions({ ...reading, projects: plan.places })
   const held = yield* Ref.make(HashSet.empty<string>())
   const holdBack = (session: string) => Ref.update(held, HashSet.add(session))
@@ -110,25 +121,35 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
       A.filter(plan.sources, ({ root, repository }) => root === source.root && repository === source.repository),
       A.flatMap((one) => one.files)
     )
-    // The entry of the project folder that a file is of: a transcript, or the folder of a session's other files.
-    const entries = A.groupBy(own, ({ file }) => Str.replace(/(?:\.jsonl)?(?:\/.*)?$/, "")(file))
+    // The entry of the project folder that a file is of: a transcript, or the folder of a session's other files. Each
+    // copy is judged where it stands.
+    const entries = A.groupBy(own, ({ root, file }) => `${root}\n${Str.replace(/(?:\.jsonl)?(?:\/.*)?$/, "")(file)}`)
     const looked = yield* Effect.forEach(
       R.toEntries(entries),
-      ([entry, [{ session }]]) =>
-        sessionsJudged.judge({ root: source.root, transcript: `${entry}.jsonl` }).pipe(
+      ([, some]) => {
+        const [{ session, root, file }] = some
+        const transcript = `${Str.replace(/(?:\.jsonl)?(?:\/.*)?$/, "")(file)}.jsonl`
+        return sessionsJudged.judge({ root, transcript }).pipe(
           Effect.tapError(() => holdBack(session)),
           Effect.tap(({ standing }) => (standing === Standing.Enum.Ordinary ? Effect.void : holdBack(session))),
+          Effect.map((judged) => ({
+            standing: judged.standing,
+            files: A.filter(
+              A.map(some, (one) => one.file),
+              (one) => A.contains(judged.held, one)
+            )
+          })),
           Effect.result
-        ),
+        )
+      },
       { concurrency: 1 }
     )
     // Nobody can say whose a session is while a transcript of it cannot be read, so all of it waits.
     const sessions = A.getSuccesses(looked)
-    const all = HashSet.fromIterable(A.flatMap(sessions, (one) => one.held))
     const transcriptsOnly = CaptureMethod.guards.AppendOnly(source.capture)
-    const kept = pipe(
-      A.map(own, ({ file }) => file),
-      A.filter((file) => HashSet.has(all, file) && isTranscript(file) === transcriptsOnly)
+    const kept = A.filter(
+      A.flatMap(sessions, (one) => one.files),
+      (file) => isTranscript(file) === transcriptsOnly
     )
     // What is left out is counted once, by the source of the transcripts.
     if (!transcriptsOnly) return SourceFiles.make({ files: kept, unjudged: 0 })
@@ -174,9 +195,8 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
    * file has to wait for the session's next answer. The transcripts are looked at after the file was read, so what is
    * given out was there before.
    */
-  const stillOrdinary = (given: { readonly request: ReadRequest; readonly chunk: O.Option<Chunk> }) => {
-    const { root } = given.request.source
-    const { file } = given.request
+  const stillOrdinary = (given: { readonly planned: ChosenFile; readonly chunk: O.Option<Chunk> }) => {
+    const { root, file } = given.planned
     return O.match(given.chunk, {
       onNone: () => Effect.succeedNone,
       onSome: (chunk) =>
@@ -186,42 +206,89 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
     })
   }
 
+  /**
+   * Stops at a transcript that was not only added to: since the last capture of it or of another copy, or since it was
+   * judged. The offset of that capture says nothing about it then, and nobody judged its text.
+   */
+  const onlyAddedTo = Effect.fn("ClaudeCodeReader.onlyAddedTo")(function* (given: {
+    readonly planned: ChosenFile
+    readonly from: number
+  }): Effect.fn.Return<void, SourceUnreadable> {
+    const { planned: before, from } = given
+    const file = path.join(before.root, before.file)
+    const read = (range: { readonly from: number; readonly to: number }) =>
+      readRange({ file, ...range }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
+    const isCaptured = yield* before.last.pipe(
+      O.filter(({ cursor }) => Cursor.guards.Bytes(cursor) && cursor.to === from),
+      O.map((last) =>
+        Cursor.guards.Bytes(last.cursor)
+          ? Effect.flatMap(read(last.cursor), (bytes) =>
+              digest
+                .digestHex(
+                  Digest.sha256,
+                  O.getOrElse(bytes, () => new Uint8Array())
+                )
+                .pipe(
+                  Effect.mapBoth({
+                    onFailure: SourceUnreadable.fromError(file),
+                    onSuccess: (hash) => hash === last.read
+                  })
+                )
+            )
+          : Effect.succeed(true)
+      ),
+      O.getOrElse(() => Effect.succeed(true))
+    )
+    const isJudged = yield* O.match(O.fromUndefinedOr(before.end), {
+      onNone: () => Effect.succeed(true),
+      onSome: (end) =>
+        read({ from: before.size - end.length, to: before.size }).pipe(
+          Effect.map(O.exists((now) => Bytes.Equivalence(now, end)))
+        )
+    })
+    if (isCaptured && isJudged) return
+    return yield* SourceUnreadable.make({
+      file,
+      reason: `it was not only appended to since it was ${isCaptured ? "judged" : "captured"}`
+    })
+  })
+
   /** The whole lines that a transcript held when it was planned, past an offset, or none when none can be kept. */
   const readTranscript = Effect.fn("ClaudeCodeReader.readTranscript")(function* (given: {
     readonly request: ReadRequest
-    readonly size: number
+    readonly planned: ChosenFile
   }): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
-    const { request, size } = given
-    const file = path.join(request.source.root, request.file)
+    const { request, planned: before } = given
+    const { size } = before
+    const file = path.join(before.root, before.file)
     const from = bytesCaptured(request.after)
+    yield* onlyAddedTo({ planned: before, from })
     const chunk = yield* readLines({ file, from }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
     // The session can have gone on since its files were judged.
     const ordinary = chunk.pipe(
       O.flatMap(wholeLinesWithin(size - from)),
       O.filter(({ bytes }) => !namesPrivateModel({ lines: new TextDecoder().decode(bytes), models: options.models }))
     )
-    if (!isConversation(request.file)) return yield* stillOrdinary({ request, chunk: ordinary })
+    if (!isConversation(before.file)) return yield* stillOrdinary({ planned: before, chunk: ordinary })
     const settled = yield* ordinary.pipe(
       O.map((whole) => settledIn({ file, from, whole })),
       Effect.transposeOption,
       Effect.map(O.flatten)
     )
-    return yield* stillOrdinary({ request, chunk: settled })
+    return yield* stillOrdinary({ planned: before, chunk: settled })
   })
 
   /** A file that is written whole, or nothing where it was written again since it was planned. */
-  const readRewritten = Effect.fn("ClaudeCodeReader.readRewritten")(function* (given: {
-    readonly request: ReadRequest
-    readonly planned: StandingFile
-  }): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
-    const { request, planned: before } = given
-    const file = path.join(request.source.root, request.file)
+  const readRewritten = Effect.fn("ClaudeCodeReader.readRewritten")(function* (
+    before: ChosenFile
+  ): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
+    const file = path.join(before.root, before.file)
     const [bytes, { mtime }] = yield* fs
       .readFile(file)
       .pipe(Effect.zip(fs.stat(file)), Effect.mapError(SourceUnreadable.fromError(file)))
     const isSame = bytes.length === before.size && O.exists(mtime, (at) => at.getTime() === before.changedAt)
     const chunk = Chunk.make({ cursor: WholeFile.make({}), bytes, isLast: true })
-    return yield* stillOrdinary({ request, chunk: isSame ? O.some(chunk) : O.none() })
+    return yield* stillOrdinary({ planned: before, chunk: isSame ? O.some(chunk) : O.none() })
   })
 
   /** What a planned file held when its session was judged, past the last capture of it. */
@@ -231,8 +298,8 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
     const one = HashMap.get(planned, path.join(request.source.root, request.file))
     if (O.isNone(one)) return O.none()
     const given = CaptureMethod.guards.AppendOnly(request.source.capture)
-      ? readTranscript({ request, size: one.value.size })
-      : readRewritten({ request, planned: one.value })
+      ? readTranscript({ request, planned: one.value })
+      : readRewritten(one.value)
     return yield* given.pipe(Effect.tapError(() => holdBack(one.value.session)))
   })
 

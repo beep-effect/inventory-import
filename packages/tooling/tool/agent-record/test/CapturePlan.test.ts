@@ -12,38 +12,21 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
-import type * as PlatformError from "effect/PlatformError"
-import type * as S from "effect/Schema"
-import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
-import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import { GitHubLogin, MachineName, RepositoryName, Sha256 } from "@beep/agent-record-model/Common"
-import { ByteRange, Cursor, Manifest, WholeFile } from "@beep/agent-record-model/Evidence"
-import { Redactor } from "@beep/agent-record-model/Redactor"
-import { SourceReader } from "@beep/agent-record-model/SourceReader"
-import { capture } from "@beep/agent-record/Capture"
+import { RepositoryName, Sha256 } from "@beep/agent-record-model/Common"
+import { ByteRange, WholeFile } from "@beep/agent-record-model/Evidence"
 import { LedgerEntry } from "@beep/agent-record/CaptureLedger"
-import { EnrolledRepository, LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
-import { makeRedactor } from "@beep/agent-record/Redaction"
 
 import type { StandingFile } from "../src/CapturePlan.rules.ts"
-import { oneCopyOfEach, repositoryAmong } from "../src/CapturePlan.rules.ts"
-import type { OwnCapture } from "../src/OwnCapture.task.ts"
+import { lastOfAnyCopy, oneCopyOfEach, repositoryAmong } from "../src/CapturePlan.rules.ts"
 import { leftLines } from "../src/OwnCapture.task.ts"
-import { modelLine } from "./support/ModelLines.fixture.ts"
-import type { RunFails } from "./support/OwnRun.fixture.ts"
-import { nextRun, projectFolder } from "./support/OwnRun.fixture.ts"
+import type { PlannedFails, PlannedNeeds } from "./support/PlannedRun.fixture.ts"
+import { machine, named, plannedAt, plant, runAt, taken, taking, transcriptOf } from "./support/PlannedRun.fixture.ts"
 import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
-
-/** What a test may fail with, and what it runs with. */
-type Fails = PlatformError.PlatformError | S.SchemaError | RunFails
-type Needs = FileSystem.FileSystem | Path.Path | Scope.Scope | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
-
-const named = ({ repository, folder }: { readonly repository: string; readonly folder: string }) =>
-  EnrolledRepository.make({ repository: RepositoryName.make(repository), clones: [folder] })
 
 describe("the repository of a session", () => {
   const nameOf = repositoryAmong({
@@ -80,151 +63,80 @@ describe("the repository of a session", () => {
 })
 
 describe("one copy of each file", () => {
-  const file = (fields: { readonly place: string; readonly file?: string; readonly size: number }): StandingFile => ({
+  const file = (fields: {
+    readonly place: string
+    readonly file?: string
+    readonly size?: number
+    readonly changedAt?: number
+  }): StandingFile => ({
     root: `${fields.place}/-work-widgets`,
     file: fields.file ?? "s1.jsonl",
-    size: fields.size,
-    changedAt: 0
+    size: fields.size ?? 10,
+    changedAt: fields.changedAt ?? 0
   })
   const read = Sha256.make(Str.repeat(64)("a"))
   const chosen = ({
     files,
-    entries = []
+    entries = [],
+    changedBefore = O.none()
   }: {
     readonly files: ReadonlyArray<StandingFile>
     readonly entries?: ReadonlyArray<LedgerEntry>
+    readonly changedBefore?: O.Option<number>
   }) =>
     pipe(
-      oneCopyOfEach({
-        files,
-        places: ["/now", "/older"],
-        captured: (at) => A.findFirst(entries, (entry) => entry.root === at.root && entry.file === at.file)
-      }),
-      A.map(({ root, size }) => [root, size])
+      oneCopyOfEach({ files, captured: lastOfAnyCopy({ entries }), changedBefore }),
+      A.map(({ root, under }) => [root, under])
     )
 
-  it("is the largest transcript, and the first of any other file", () => {
-    deepStrictEqual(chosen({ files: [file({ place: "/now", size: 10 }), file({ place: "/older", size: 30 })] }), [
-      ["/older/-work-widgets", 30]
-    ])
+  const now = "/now/-work-widgets"
+  const older = "/older/-work-widgets"
+
+  it("is the largest transcript, the latest of any other file, and the first of equal ones", () => {
     const beside = "s1/workflows/wf_x.json"
-    deepStrictEqual(
-      chosen({
-        files: [file({ place: "/now", file: beside, size: 10 }), file({ place: "/older", file: beside, size: 30 })]
-      }),
-      [["/now/-work-widgets", 10]]
-    )
+    deepStrictEqual(chosen({ files: [file({ place: "/now", size: 10 }), file({ place: "/older", size: 30 })] }), [
+      [older, older]
+    ])
+    const versions = (changedAt: number) => [
+      file({ place: "/now", file: beside, size: 10, changedAt: 2 }),
+      file({ place: "/older", file: beside, size: 30, changedAt })
+    ]
+    deepStrictEqual(chosen({ files: versions(1) }), [[now, now]])
+    deepStrictEqual(chosen({ files: versions(2) }), [[now, now]])
+    deepStrictEqual(chosen({ files: versions(3) }), [[older, older]])
   })
 
-  it("is none where as much of another copy was captured, and the longer one where less was", () => {
-    const captured = (to: number) => [
+  it("goes on in another copy under the folder it was captured from, unless that copy ends earlier", () => {
+    const entries = A.map([20, 15], (to) =>
       LedgerEntry.make({
-        root: "/now/-work-widgets",
+        root: to === 20 ? now : "/link/-work-widgets",
         file: "s1.jsonl",
         cursor: ByteRange.make({ from: 0, to }),
         read
       })
-    ]
-    const older = file({ place: "/older", size: 30 })
-    deepStrictEqual(chosen({ files: [older], entries: captured(30) }), [])
-    deepStrictEqual(chosen({ files: [older], entries: captured(20) }), [["/older/-work-widgets", 30]])
-    const whole = { root: "/now/-work-widgets", file: "s1/a.json", cursor: WholeFile.make({}), read }
-    deepStrictEqual(
-      chosen({ files: [file({ place: "/older", file: "s1/a.json", size: 30 })], entries: [LedgerEntry.make(whole)] }),
-      []
     )
+    const copy = (size: number) => chosen({ files: [file({ place: "/older", size })], entries })
+    deepStrictEqual([copy(19), copy(20), copy(30)], [[], [[older, now]], [[older, now]]])
+    // One that became shorter where it stands is read, so that the run says it.
+    deepStrictEqual(chosen({ files: [file({ place: "/now", size: 5 })], entries }), [[now, now]])
+  })
+
+  it("is no copy of another file that is as old as what was captured", () => {
+    const at = { file: "s1/a.json", changedAt: 5 }
+    const entries = [LedgerEntry.make({ root: now, file: at.file, cursor: WholeFile.make({}), read })]
+    const copyOf = (changedBefore: O.Option<number>) =>
+      chosen({ files: [file({ place: "/older", ...at })], entries, changedBefore })
+    deepStrictEqual([copyOf(O.some(5)), copyOf(O.some(4)), copyOf(O.none())], [[], [[older, now]], [[older, now]]])
+    deepStrictEqual(chosen({ files: [file({ place: "/now", ...at })], entries, changedBefore: O.some(5) }), [
+      [now, now]
+    ])
   })
 })
-
-/** One session of a day in 1970, since the clock of a test begins there. */
-interface Planted {
-  readonly session: string
-  /** The folder it ran in. */
-  readonly folder?: string
-  /** How many times it was asked to go on. */
-  readonly turns?: number
-  /** The hour it last changed at, from the clock's beginning. */
-  readonly hour?: number
-}
-
-const transcriptOf = ({ session, folder = "/work/widgets", turns = 1 }: Planted): string =>
-  pipe(
-    A.makeBy(turns, (turn) => {
-      const user = `{"type":"user","uuid":"${session}-${turn}","cwd":"${folder}","message":{"content":"Go on ${turn}."}}\n`
-      return user + modelLine()
-    }),
-    A.join("")
-  )
-
-/** Write a session into a folder of projects. Gives its transcript. */
-const plant = Effect.fnUntraced(function* (
-  at: Planted & { readonly projects: string }
-): Effect.fn.Return<string, Fails, Needs> {
-  const { projects, session, folder = "/work/widgets", hour = 0 } = at
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const root = path.join(projects, projectFolder(folder))
-  const file = path.join(root, `${session}.jsonl`)
-  yield* fs.makeDirectory(root, { recursive: true })
-  yield* fs.writeFileString(file, transcriptOf(at))
-  yield* fs.utimes(file, hour * 3600, hour * 3600)
-  return file
-})
-
-const enrollment = LocalEnrollment.make({
-  person: GitHubLogin.make("octocat"),
-  machine: MachineName.make("test-machine"),
-  repositories: [named({ repository: "example/widgets", folder: "/work/widgets" })]
-})
-
-/** A machine with one folder of projects, an older copy of it and a folder for what is captured. */
-const machine = Effect.fnUntraced(function* (): Effect.fn.Return<
-  { readonly projects: string; readonly copies: readonly [string]; readonly data: string },
-  Fails,
-  Needs
-> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const root = yield* fs.makeTempDirectoryScoped()
-  const projects = path.join(root, "now")
-  const older = path.join(root, "older")
-  yield* fs.makeDirectory(projects)
-  yield* fs.makeDirectory(older)
-  return { projects, copies: [older], data: path.join(root, "data") }
-})
-
-type Where = Omit<Parameters<typeof nextRun>[0], "enrollment" | "mine"> & { readonly mine?: ReadonlyArray<string> }
-
-const plannedAt = ({ mine = ["/work"], ...where }: Where) => nextRun({ ...where, enrollment, mine })
-
-/** Capture what a run planned and note it. Gives each file kept something of, with how far it was read. */
-const taking = Effect.fnUntraced(function* (at: {
-  readonly own: OwnCapture
-  readonly data: string
-}): Effect.fn.Return<ReadonlyArray<readonly [file: string, to: number]>, Fails, Needs> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const { run } = yield* capture({ enrollment, data: at.data }).pipe(
-    Effect.provideService(SourceReader, at.own.reader),
-    Effect.provideService(Redactor, makeRedactor({ machineSecrets: [] }))
-  )
-  yield* at.own.note
-  const file = path.join(run, "manifest.json")
-  const isThere = yield* fs.exists(file)
-  if (!isThere) return []
-  const manifest = yield* Effect.flatMap(fs.readFileString(file), Manifest.FromJson.decodeEffect)
-  return A.map(manifest.segments, ({ file: from, cursor }) => [from, Cursor.guards.Bytes(cursor) ? cursor.to : 0])
-})
-
-const runAt = (where: Where) =>
-  Effect.flatMap(plannedAt(where), (own) => Effect.map(taking({ own, data: where.data }), (files) => ({ own, files })))
-
-const taken = ({ plan }: OwnCapture): ReadonlyArray<string> => A.map(plan.sessions, ({ session }) => session)
 
 layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the plan of one run", (it) => {
   it.effect(
     "takes a session again only once it changed and was quiet for twelve hours, or a day after the last such run",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
       const where = yield* machine()
       yield* plant({ ...where, session: "s1" })
       yield* plant({ ...where, session: "s2" })
@@ -253,7 +165,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the plan of one r
 
   it.effect(
     "takes a transcript as far as it was when its session was judged, and the rest at a later run",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
       const fs = yield* FileSystem.FileSystem
       const where = yield* machine()
       const session = { ...where, session: "s1" }
@@ -277,7 +189,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the plan of one r
 
   it.effect(
     "takes a session that only another place holds, and nothing again from the copy of one that was cleared away",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
       const fs = yield* FileSystem.FileSystem
       const where = yield* machine()
       const [older] = where.copies
@@ -297,7 +209,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the plan of one r
 
   it.effect(
     "takes everything again where the notes stayed and the ledger is gone",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const where = yield* machine()
@@ -311,7 +223,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the plan of one r
 
   it.effect(
     "names the folder of a session whose repository has no name, and takes it once the list gives one",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
       const where = yield* machine()
       yield* plant({ ...where, session: "s1", folder: "/work/notes" })
       const unnamed = yield* plannedAt(where)
@@ -330,7 +242,7 @@ layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("the plan of one r
 
   it.effect(
     "leaves out an erased session, and counts one that was captured before and is not the person's any more",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PlannedFails, PlannedNeeds> {
       const where = yield* machine()
       yield* plant({ ...where, session: "s1" })
       yield* plant({ ...where, session: "s2" })

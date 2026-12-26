@@ -10,9 +10,10 @@
  */
 
 import * as A from "effect/Array"
-import type * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
@@ -81,7 +82,7 @@ export declare namespace CapturedSession {
 /**
  * The sessions this machine captured, and when it last took those that never rest
  *
- * @see {@link CapturedSessions.Encoded} for the `dailyAt` and `sessions` fields
+ * @see {@link CapturedSessions.Encoded} for the `dailyAt`, `sessions` and `heldBack` fields
  * @category models
  */
 export class CapturedSessions extends S.Opaque<CapturedSessions, { readonly brand: unique symbol }>()(
@@ -89,7 +90,11 @@ export class CapturedSessions extends S.Opaque<CapturedSessions, { readonly bran
     dailyAt: S.OptionFromNullOr(S.DateTimeUtcFromString).pipe(
       S.annotateKey({ description: "When a run last took every thread that had changed, the active ones too" })
     ),
-    sessions: S.Array(CapturedSession).pipe(S.annotateKey({ description: "One entry for each session captured" }))
+    sessions: S.Array(CapturedSession).pipe(S.annotateKey({ description: "One entry for each session captured" })),
+    heldBack: S.Array(CapturedSession).pipe(
+      S.withConstructorDefault(Effect.succeed([])),
+      S.annotateKey({ description: "One entry for each session that the last run to try it could not take" })
+    )
   }).pipe(
     $I.annotate("CapturedSessions", {
       description: "The sessions this machine captured, and when it last took those that never rest"
@@ -112,30 +117,41 @@ export class CapturedSessions extends S.Opaque<CapturedSessions, { readonly bran
   static readonly stamps = (self: CapturedSessions): HashMap.HashMap<string, SessionStamp> =>
     HashMap.fromIterable(A.map(self.sessions, ({ session, stamp }) => [session, stamp] as const))
 
+  /** Each session that was held back, with its files as they were then. */
+  static readonly heldBackAt = (self: CapturedSessions): HashMap.HashMap<string, SessionStamp> =>
+    HashMap.fromIterable(A.map(self.heldBack, ({ session, stamp }) => [session, stamp] as const))
+
   /** The sessions with those given noted over the ones of the same name, and the time of the last daily run. */
   static readonly noting =
-    (noted: { readonly sessions: ReadonlyArray<CapturedSession>; readonly dailyAt: O.Option<DateTime.Utc> }) =>
-    (self: CapturedSessions): CapturedSessions =>
-      CapturedSessions.make({
+    (noted: Pick<CapturedSessions, "sessions" | "heldBack" | "dailyAt">) =>
+    (self: CapturedSessions): CapturedSessions => {
+      const tried = HashSet.fromIterable(A.map(A.appendAll(noted.sessions, noted.heldBack), ({ session }) => session))
+      return CapturedSessions.make({
         dailyAt: noted.dailyAt,
         sessions: pipe(
           noted.sessions,
           A.reduce(CapturedSessions.stamps(self), (stamps, { session, stamp }) => HashMap.set(stamps, session, stamp)),
           HashMap.toEntries,
           A.map(([session, stamp]) => CapturedSession.make({ session, stamp }))
+        ),
+        heldBack: A.appendAll(
+          A.filter(self.heldBack, ({ session }) => !HashSet.has(tried, session)),
+          noted.heldBack
         )
       })
+    }
 }
 
 export declare namespace CapturedSessions {
   /**
-   * The time as text or null, and an array of {@link CapturedSession.Encoded} records.
+   * The time as text or null, and two arrays of {@link CapturedSession.Encoded} records.
    *
-   * @see {@link CapturedSessions} for the schema that checks the `dailyAt` and `sessions` fields
+   * @see {@link CapturedSessions} for the schema that checks the `dailyAt`, `sessions` and `heldBack` fields
    * @category models
    */
   export interface Encoded {
     readonly dailyAt: string | null
     readonly sessions: ReadonlyArray<CapturedSession.Encoded>
+    readonly heldBack: ReadonlyArray<CapturedSession.Encoded>
   }
 }

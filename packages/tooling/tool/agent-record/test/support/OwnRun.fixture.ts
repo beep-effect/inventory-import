@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -65,6 +66,8 @@ export const nextRun = Effect.fnUntraced(function* (input: {
   readonly mine: ReadonlyArray<string>
   /** The names that the list of owners gives. */
   readonly repositories?: ReadonlyArray<EnrolledRepository>
+  /** The whole list of owners, in the place of one that says only what is the person's own. */
+  readonly list?: OwnerList
   readonly refused?: Pick<RefusedSessions, "entries">
   /** How long after the last run this one is. */
   readonly wait?: Duration.Input
@@ -79,7 +82,7 @@ export const nextRun = Effect.fnUntraced(function* (input: {
     home: "/work",
     data: input.data,
     enrollment: input.enrollment,
-    list: ownedBy(input),
+    list: O.getOrElse(O.fromUndefinedOr(input.list), () => ownedBy(input)),
     models: privateModels,
     refused: O.getOrElse(O.fromUndefinedOr(input.refused), () => ({ entries: [] })),
     chosen: [input.projects, ...copies]
@@ -100,16 +103,21 @@ export const listOwners = Effect.fnUntraced(function* (at: {
 
 const captureCommand = Command.runWith(agentsCaptureCommand, { version: "0.0.0" })
 
-/** The next day's `agents capture` in an invented home folder, whose threads in the given folders are the person's own. */
+/** The next `agents capture` in an invented home folder, a day later unless said, whose threads in the given folders are the person's own. */
 export const captureAt = Effect.fnUntraced(function* (at: {
   readonly home: string
   readonly mine: ReadonlyArray<string>
+  /** Other folders of projects, read after the home folder's own. */
+  readonly copies?: ReadonlyArray<string>
+  readonly wait?: Duration.Input
 }): Effect.fn.Return<
   void,
   Effect.Error<ReturnType<typeof captureCommand>> | S.SchemaError,
   Effect.Services<ReturnType<typeof captureCommand>>
 > {
-  const owners = yield* listOwners({ folder: at.home, mine: at.mine })
-  yield* TestClock.adjust("1 day")
-  yield* captureCommand(["--owners", owners, "--projects", `${at.home}/.claude/projects`])
+  const { home, mine, copies = [], wait = "1 day" } = at
+  const owners = yield* listOwners({ folder: home, mine })
+  yield* TestClock.adjust(wait)
+  const places = A.flatMap([`${home}/.claude/projects`, ...copies], (projects) => ["--projects", projects])
+  yield* captureCommand(["--owners", owners, ...places])
 })

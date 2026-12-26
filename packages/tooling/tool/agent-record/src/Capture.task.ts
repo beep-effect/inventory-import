@@ -10,12 +10,15 @@
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Filter from "effect/Filter"
+import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as Random from "effect/Random"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -89,13 +92,7 @@ export class CaptureSummary extends S.Opaque<CaptureSummary, { readonly brand: u
     `Sources: ${self.covered} covered, ${self.idle} idle, ${self.unparsed} could not be read, ${self.absent} absent. ` +
     `Sessions left out because their repository could not be told: ${self.unjudged}. ` +
     (self.refused === 0 ? "" : `Files of erased sessions left out: ${self.refused}. `) +
-    // Also when there are none, so that a list that fits no name is seen.
-    `Sessions of the private launcher left out: ${self.withheld}. ` +
-    (self.sourceGone === 0
-      ? ""
-      : `Sessions held back because one whose words they hold is not here: ${self.sourceGone}. `) +
-    (self.waiting === 0 ? "" : `Sessions held back until a line names their model: ${self.waiting}. `) +
-    "Nothing left the machine."
+    `${A.join(leftOutSentences(self), " ")} Nothing left the machine.`
 }
 
 export declare namespace CaptureSummary {
@@ -120,6 +117,22 @@ export declare namespace CaptureSummary {
     readonly waiting: number
   }
 }
+
+/**
+ * What was left out of a run by what its lines show, one sentence for each kind. That of the private launcher is there
+ * also when there are none, so that a list that fits no name is seen.
+ *
+ * @category converting
+ */
+export const leftOutSentences = (
+  counts: Pick<CaptureSummary, "withheld" | "sourceGone" | "waiting">
+): ReadonlyArray<string> => [
+  `Sessions of the private launcher left out: ${counts.withheld}.`,
+  ...(counts.sourceGone === 0
+    ? []
+    : [`Sessions held back because one whose words they hold is not here: ${counts.sourceGone}.`]),
+  ...(counts.waiting === 0 ? [] : [`Sessions held back until a line names their model: ${counts.waiting}.`])
+]
 
 /** What capturing one source gave, and how much of it was left out by each reason. The receipt is sent; those counts are not. */
 interface SourceCapture extends Pick<SourceFiles, "unjudged" | "withheld" | "sourceGone" | "waiting"> {
@@ -147,6 +160,45 @@ export const readLedger = Effect.fn("agents.readLedger")(function* (
   return yield* fs
     .readFileString(file)
     .pipe(Effect.flatMap(CaptureLedger.FromJson.decodeEffect), Effect.mapError(LedgerUnreadable.fromError(file)))
+})
+
+/** The form of a run's own folder, which no other folder is taken for. */
+const runFolder = /^\d{4}-\d{2}-\d{2}T[\d-]+Z-[0-9a-f]{6}$/
+
+/** How long a run's folder has to stand unchanged before it counts as left behind. No run takes that long over a file. */
+const leftBehind = Duration.days(1)
+
+/** Removes what runs that failed left in the folder they gather their segments in. One that may still go on is kept. */
+const removeLeftBehind = Effect.fn("capture.removeLeftBehind")(function* (
+  capturing: string
+): Effect.fn.Return<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const now = yield* DateTime.now
+  if (!(yield* fs.exists(capturing).pipe(Effect.orElseSucceed(() => false)))) return
+  const names = yield* fs.readDirectory(capturing)
+  yield* Effect.forEach(
+    A.filter(names, (name) => runFolder.test(name)),
+    Effect.fnUntraced(function* (name): Effect.fn.Return<void, PlatformError.PlatformError> {
+      const folder = path.join(capturing, name)
+      // A segment is written into the folder below, which leaves the time of the one above as it was.
+      const changed = yield* Effect.forEach(
+        [folder, path.join(folder, "segments")],
+        (at) =>
+          fs.stat(at).pipe(
+            Effect.map(({ mtime }) => mtime),
+            Effect.orElseSucceed(O.none)
+          ),
+        { concurrency: 1 }
+      )
+      const times = A.getSomes(changed)
+      const isOld = A.every(times, (at) =>
+        Duration.isGreaterThan(pipe(at, DateTime.fromDateUnsafe, DateTime.distance(now)), leftBehind)
+      )
+      if (isOld && A.isReadonlyArrayNonEmpty(times)) yield* fs.remove(folder, { recursive: true })
+    }),
+    { discard: true, concurrency: 1 }
+  )
 })
 
 /** What capturing one file gave: its segments, their redaction counts, and its ledger entry when it moved on. */
@@ -194,12 +246,14 @@ export const capture = Effect.fn("capture")(function* (input: {
   const ledger = yield* readLedger(input.data)
   const index = CaptureLedger.byFile(ledger)
   const lastOf = lastCapture(index)
+  const capturing = path.join(input.data, "capturing")
+  yield* removeLeftBehind(capturing).pipe(Effect.mapError(OutboxUnwritable.fromError(capturing)))
 
   const draw = yield* Random.nextIntBetween(0, 0xffffff)
   const suffix = Str.padStart(6, "0")(draw.toString(16))
   const stamp = now.pipe(DateTime.formatIso, Str.replace(/[:.]/g, "-"))
   const run = path.join(input.data, "outbox", `${stamp}-${suffix}`)
-  const staging = path.join(input.data, "capturing", path.basename(run))
+  const staging = path.join(capturing, path.basename(run))
   const segmentsFolder = path.join(staging, "segments")
   yield* fs
     .makeDirectory(segmentsFolder, { recursive: true })
@@ -297,10 +351,13 @@ export const capture = Effect.fn("capture")(function* (input: {
       sourceGone: 0,
       waiting: 0
     }
-    if (!(yield* fs.exists(source.root).pipe(Effect.orElseSucceed(() => false)))) {
+    const isThere = yield* fs.exists(source.root).pipe(Effect.orElseSucceed(() => false))
+    const listed: Result.Result<SourceFiles, SourceUnreadable> = yield* Effect.result(reader.files(source))
+    // Files of a folder that was cleared away can still be read from their copies in another place.
+    const isElsewhere = Result.isSuccess(listed) && A.isReadonlyArrayNonEmpty(listed.success.files)
+    if (!isThere && !isElsewhere) {
       return { ...nothing, receipt: receipt(Absent.make({})) }
     }
-    const listed: Result.Result<SourceFiles, SourceUnreadable> = yield* Effect.result(reader.files(source))
     if (Result.isFailure(listed)) {
       return { ...nothing, receipt: receipt(Unparsed.make({ reason: listed.failure.message })) }
     }

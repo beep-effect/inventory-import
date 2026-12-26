@@ -15,6 +15,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -27,6 +28,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import type { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import type { OwnerList } from "@beep/agent-record-model/Owner"
+import { PlacementRule } from "@beep/agent-record-model/Placement"
 import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 
 import type { LedgerUnreadable, OutboxUnwritable, ViewStopped } from "./AgentRecordTool.errors.ts"
@@ -35,10 +37,13 @@ import type { CaptureSummary } from "./Capture.task.ts"
 import { readLedger } from "./Capture.task.ts"
 import type { CapturePlan } from "./CapturePlan.task.ts"
 import { planCapture } from "./CapturePlan.task.ts"
+import type { CapturedSession } from "./CapturedSessions.schema.ts"
 import { CapturedSessions } from "./CapturedSessions.schema.ts"
 import { makeClaudeCodeReader } from "./ClaudeCodeReader.service.ts"
 import type { KeptReadings } from "./FileReadings.task.ts"
 import { keepReadings, readAnew, readBy } from "./FileReadings.task.ts"
+import { Learnt, LearntSession } from "./Learnt.schema.ts"
+import { readLearnt, saveLearnt } from "./Learnt.task.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 import type { MachineThreads } from "./OwnThreads.task.ts"
 import { machineThreads } from "./OwnThreads.task.ts"
@@ -54,6 +59,10 @@ import type { RefusedSessions } from "./RefusedSessions.schema.ts"
 export interface OwnCapture {
   readonly read: MachineThreads
   readonly plan: CapturePlan
+  /** Whether the notes of earlier runs were damaged, so that every thread counts as changed. */
+  readonly isWithoutNotes: boolean
+  /** Whether threads were captured before and nothing is left of what was learnt about their owners. */
+  readonly isLearningAnew: boolean
   readonly reader: SourceReaderShape
   /** Note what was taken, for the next run. It is for after the capture. */
   readonly note: Effect.Effect<void, CaptureStopped, FileSystem.FileSystem | Path.Path>
@@ -72,22 +81,40 @@ const readingsIn = Effect.fn("OwnCapture.readingsIn")(function* (input: {
 > {
   const { data, ...settings } = input
   const path = yield* Path.Path
-  const madeBy = yield* readBy({ ...settings, code: import.meta.dirname })
+  const madeBy = yield* readBy({ ...settings, code: path.dirname(import.meta.dirname) })
   return yield* O.match(madeBy, {
     onNone: () => Effect.succeed({ readings: readAnew, save: Effect.void }),
     onSome: (made) => keepReadings({ folder: path.join(data, "readings"), madeBy: made })
   })
 })
 
-/** The sessions that earlier runs captured, by the file in the capture folder, or none before the first run. */
+/**
+ * The sessions that earlier runs captured, by the file in the capture folder, or nothing where its text is damaged. The
+ * notes only save work: without them each session is looked at again, and the ledger still says what was taken.
+ */
 const readCaptured = Effect.fn("OwnCapture.readCaptured")(function* (
   file: string
-): Effect.fn.Return<CapturedSessions, PlatformError.PlatformError | S.SchemaError, FileSystem.FileSystem> {
+): Effect.fn.Return<O.Option<CapturedSessions>, PlatformError.PlatformError, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const isThere = yield* fs.exists(file)
-  if (!isThere) return CapturedSessions.nothing
-  return yield* Effect.flatMap(fs.readFileString(file), CapturedSessions.FromJson.decodeEffect)
+  if (!isThere) return O.some(CapturedSessions.nothing)
+  return yield* Effect.flatMap(fs.readFileString(file), (text) =>
+    Effect.option(CapturedSessions.FromJson.decodeEffect(text))
+  )
 })
+
+/** What was learnt, with the repository that each session is captured under. */
+const withRepositories =
+  (repositories: CapturePlan["repositories"]) =>
+  ({ folders, sessions }: Learnt): Learnt =>
+    Learnt.make({
+      folders,
+      sessions: A.map(sessions, (one) =>
+        LearntSession.make(
+          Struct.assign(one, { repository: O.firstSomeOf([HashMap.get(repositories, one.session), one.repository]) })
+        )
+      )
+    })
 
 const stopped = (error: { readonly message: string }): CaptureStopped => CaptureStopped.make({ reason: error.message })
 
@@ -118,23 +145,33 @@ export const ownCapture = Effect.fn("agents.ownCapture")(function* (input: {
   const noted = yield* readCaptured(capturedFile).pipe(Effect.mapError(stopped))
   const ledger = yield* readLedger(data)
   // Without a ledger no capture stands behind the notes, so everything is taken again.
-  const captured = A.isReadonlyArrayEmpty(ledger.entries) ? CapturedSessions.nothing : noted
+  const captured = A.isReadonlyArrayEmpty(ledger.entries)
+    ? CapturedSessions.nothing
+    : O.getOrElse(noted, () => CapturedSessions.nothing)
+  const kept = yield* readLearnt(data).pipe(Effect.mapError(stopped))
+  const learnt = O.getOrElse(kept, () => Learnt.nothing)
   const { readings, save } = yield* readingsIn({ data, home, list, models }).pipe(Effect.mapError(stopped))
-  const read = yield* machineThreads({ home, list, models, chosen, readings })
+  const read = yield* machineThreads({ home, list, models, chosen, readings, learnt })
   const plan = yield* planCapture({ read, enrollment, list, captured, ledger, refused })
   // Kept before the capture too, so that a run stopped in it has not read everything for nothing.
   yield* save.pipe(Effect.mapError(stopped))
+  // Before the capture as well: what is captured now stays under its repository also when its folder is gone by the next
+  // run.
+  yield* saveLearnt({ data, learnt: withRepositories(plan.repositories)(read.learnt) }).pipe(Effect.mapError(stopped))
   const claude = yield* makeClaudeCodeReader({ plan, models, readings })
 
   const note = Effect.gen(function* () {
     const held = yield* claude.heldBack
     const now = yield* DateTime.now
+    const isHeld = ({ session }: CapturedSession) => HashSet.has(held, session)
     const text = yield* pipe(
       captured,
       CapturedSessions.noting({
-        sessions: A.filter(plan.sessions, ({ session }) => !HashSet.has(held, session)),
-        // A daily run that left threads for the next one is not done, so the next one is daily too.
-        dailyAt: plan.isDaily && plan.later === 0 ? O.some(now) : captured.dailyAt
+        sessions: A.filter(plan.sessions, (one) => !isHeld(one)),
+        heldBack: A.filter(plan.sessions, isHeld),
+        // A daily run that left threads for the next one is not done, and neither is one that could not look at every
+        // place, so the next one is daily too.
+        dailyAt: plan.isDaily && plan.later === 0 && plan.isLookedAt ? O.some(now) : captured.dailyAt
       }),
       CapturedSessions.FromJson.encodeEffect
     )
@@ -142,7 +179,14 @@ export const ownCapture = Effect.fn("agents.ownCapture")(function* (input: {
     yield* save
   }).pipe(Effect.scoped, Effect.mapError(stopped))
 
-  return { read, plan, reader: claude.reader, note }
+  return {
+    read,
+    plan,
+    isWithoutNotes: O.isNone(noted),
+    isLearningAnew: O.isNone(kept) && A.isReadonlyArrayNonEmpty(ledger.entries),
+    reader: claude.reader,
+    note
+  }
 })
 
 /**
@@ -169,15 +213,29 @@ export const countingAll =
  *
  * @category converting
  */
-export const leftLines = ({ plan, read }: Pick<OwnCapture, "plan" | "read">): ReadonlyArray<string> => {
+export const leftLines = ({
+  plan,
+  read,
+  isWithoutNotes,
+  isLearningAnew
+}: Pick<OwnCapture, "plan" | "read" | "isWithoutNotes" | "isLearningAnew">): ReadonlyArray<string> => {
   const unread = O.match(read.others, { onNone: () => 0, onSome: ({ places }) => places.length })
+  const gone = A.countBy(read.threads, ({ placement: { rule } }) => rule === PlacementRule.Enum.FolderGone)
   const left = A.flatMap(
     [
       [plan.later, `Threads of yours that wait for the next run, as this one was full: ${plan.later}.`],
+      [plan.held, `Sessions of yours that were held back before and did not change since: ${plan.held}.`],
       [plan.active, `Threads of yours that are still active, taken once quiet or a day has passed: ${plan.active}.`],
       [plan.refused, `Sessions of yours that were erased from the store, so left out: ${plan.refused}.`],
       [plan.unlisted, `Sessions of yours that wait because their files could not be listed: ${plan.unlisted}.`],
-      [plan.elsewhere, `Sessions captured before that belong to another store now: ${plan.elsewhere}.`],
+      [
+        plan.elsewhere,
+        `Sessions captured before that are not taken any more, as they are held back or not known to be yours: ${plan.elsewhere}.`
+      ],
+      [
+        gone,
+        `Threads to sort because a folder they used is gone and nobody is listed for it: ${gone}. "agents owners" says where those folders stood.`
+      ],
       [read.unreadFiles, `Transcripts that could not be read: ${read.unreadFiles}.`],
       [unread, `Places that hold threads and were not read: ${unread}. "agents owners" names them.`]
     ] as const,
@@ -190,5 +248,20 @@ export const leftLines = ({ plan, read }: Pick<OwnCapture, "plan" | "read">): Re
       Result.map(() => `Could not be listed, so none of your sessions is taken: ${folder}`)
     )
   )
-  return A.flatten([left, unlisted, unnamed])
+  const isIndexRead = O.match(read.others, { onNone: () => true, onSome: (rest) => rest.isIndexRead })
+  const first = A.flatMap(
+    [
+      [isWithoutNotes, "The notes of earlier runs in captured.json were damaged, so every thread was looked at again."],
+      [
+        isLearningAnew,
+        "Threads were captured before, and learnt.json, which keeps what was learnt about their owners, is not there. What it said of folders and sessions that are gone is lost."
+      ],
+      [
+        !isIndexRead,
+        "The index of this machine's files gave no answer, so nobody knows where else your sessions stand and none is taken."
+      ]
+    ] as const,
+    ([is, line]) => (is ? [line] : [])
+  )
+  return A.flatten([first, left, unlisted, unnamed])
 }

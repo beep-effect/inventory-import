@@ -38,6 +38,20 @@ const distinct = (texts: ReadonlyArray<string>): ReadonlyArray<string> => A.from
 
 const Lines = S.Natural.pipe(S.annotateKey({ description: "How many lines" }))
 
+/** Each folder once, with its counts made into one. */
+const inEachFolder = (input: {
+  readonly several: ReadonlyArray<{ readonly ran: ReadonlyArray<{ readonly folder: string; readonly lines: number }> }>
+  readonly count: (lines: ReadonlyArray<number>) => number
+}): ReadonlyArray<{ readonly folder: string; readonly lines: number }> =>
+  pipe(
+    A.groupBy(
+      A.flatMap(input.several, ({ ran }) => ran),
+      ({ folder }) => folder
+    ),
+    R.toEntries,
+    A.map(([folder, ran]) => ({ folder, lines: input.count(A.map(ran, ({ lines }) => lines)) }))
+  )
+
 /**
  * What files of one session show about whose thread it is
  *
@@ -60,6 +74,7 @@ export class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
       S.annotateKey({ description: "The files and folders it was given, without those of shared tools" })
     ),
     named: S.Array(S.String).pipe(S.annotateKey({ description: "The files and folders that a person typed" })),
+    servers: S.Array(S.String).pipe(S.annotateKey({ description: "The servers it asked" })),
     doubts: S.Array(Doubt).pipe(S.annotateKey({ description: "What makes its owner uncertain" })),
     sameThreadAs: S.Array(S.NonEmptyString).pipe(
       S.annotateKey({ description: "Sessions it is a copy or the continuation of" })
@@ -78,17 +93,11 @@ export class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
   /** What several files, or several pieces of one, show together. */
   static readonly sum = (several: ReadonlyArray<Shown>): Shown =>
     Shown.make({
-      ran: pipe(
-        A.groupBy(
-          A.flatMap(several, ({ ran }) => ran),
-          ({ folder }) => folder
-        ),
-        R.toEntries,
-        A.map(([folder, ran]) => ({ folder, lines: Num.sumAll(A.map(ran, ({ lines }) => lines)) }))
-      ),
+      ran: inEachFolder({ several, count: Num.sumAll }),
       clients: A.dedupe(A.flatMap(several, ({ clients }) => clients)),
       opened: distinct(A.flatMap(several, ({ opened }) => opened)),
       named: distinct(A.flatMap(several, ({ named }) => named)),
+      servers: A.dedupe(A.flatMap(several, ({ servers }) => servers)),
       doubts: A.dedupe(A.flatMap(several, ({ doubts }) => doubts)),
       sameThreadAs: A.dedupe(A.flatMap(several, ({ sameThreadAs }) => sameThreadAs)),
       goesOnIn: A.dedupe(A.flatMap(several, ({ goesOnIn }) => goesOnIn)),
@@ -98,12 +107,24 @@ export class Shown extends S.Opaque<Shown, { readonly brand: unique symbol }>()(
       unread: Num.sumAll(A.map(several, ({ unread }) => unread))
     })
 
+  /** What several copies of one file show together. They hold the same lines, so the most in one folder count. */
+  static readonly ofCopies = (several: ReadonlyArray<Shown>): Shown => {
+    const { ran: _, unread: __, ...all } = Shown.sum(several)
+    const most = (counts: ReadonlyArray<number>): number => A.reduce(counts, 0, Num.max)
+    return Shown.make({
+      ...all,
+      ran: inEachFolder({ several, count: most }),
+      unread: most(A.map(several, ({ unread }) => unread))
+    })
+  }
+
   /** Nothing but the doubt, for a file that could not be read. */
   static readonly unread: Shown = Shown.make({
     ran: [],
     clients: [],
     opened: [],
     named: [],
+    servers: [],
     doubts: [Doubt.Enum.PartUnread],
     sameThreadAs: [],
     goesOnIn: [],
@@ -126,6 +147,7 @@ export declare namespace Shown {
     readonly clients: ReadonlyArray<ClientName.Encoded>
     readonly opened: ReadonlyArray<string>
     readonly named: ReadonlyArray<string>
+    readonly servers: ReadonlyArray<string>
     readonly doubts: ReadonlyArray<Doubt.Encoded>
     readonly sameThreadAs: ReadonlyArray<string>
     readonly goesOnIn: ReadonlyArray<string>
@@ -158,6 +180,25 @@ const clientOf: (owner: Owner) => O.Option<ClientName> = Owner.match({
   Private: () => O.none()
 })
 
+/**
+ * What the servers that a session asked say about its owner, by today's list: the clients whose they are, and a doubt
+ * where one is shared or known by a number alone.
+ *
+ * @category combinators
+ */
+export const serverSigns = (
+  list: OwnerList
+): ((servers: ReadonlyArray<string>) => Pick<Shown, "clients" | "doubts">) => {
+  const ofServer = OwnerList.ofServer(list)
+  const isSharedServer = OwnerList.isSharedServer(list)
+  return (servers) => ({
+    clients: A.dedupe(A.filterMap(A.map(servers, ofServer), Filter.fromPredicateOption(O.flatMap(clientOf)))),
+    doubts: A.some(servers, (server) => isSharedServer(server) || (numbered.test(server) && O.isNone(ofServer(server))))
+      ? [Doubt.Enum.SharedServer]
+      : []
+  })
+}
+
 /** A question on a path that keeps each answer. The same few paths come up in every command, and the list is long. */
 const remembered = <Answer>(ask: (at: string) => Answer): ((at: string) => Answer) => {
   const answers = MutableHashMap.empty<string, Answer>()
@@ -189,7 +230,6 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
   const path = yield* Path.Path
   const { list, home } = input
   const ofPath = remembered(OwnerList.ofPath(list))
-  const ofServer = OwnerList.ofServer(list)
   const names = A.map(
     A.flatMap(list.listed, (entry) => entry.names),
     inWords
@@ -209,9 +249,7 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
     isListed: (at) => O.isSome(ofPath(at)) || isSharedTool(at),
     isClients: isOfClient
   })
-  const isSharedServer = OwnerList.isSharedServer(list)
-  const isShared = (server: string): boolean =>
-    isSharedServer(server) || (numbered.test(server) && O.isNone(ofServer(server)))
+  const signsOfServers = serverSigns(list)
   /** What a person typed in a line: whether it names a client for certain or perhaps, and the paths in it. */
   const typedIn = (line: SignLine) =>
     A.map(SignLine.typed(line), (words) => {
@@ -241,24 +279,24 @@ export const makeShownIn = Effect.fn("makeShownIn")(function* (input: {
     const paths = distinct(A.flatMap(given, (one) => one.paths))
     const typed = isMain ? A.flatMap(read, typedIn) : []
     const servers = A.dedupe(A.flatMap(read, SignLine.servers))
+    const asked = signsOfServers(servers)
     const started = A.flatMap(read, SignLine.starters)
     return Shown.make({
       ran: A.map(R.toEntries(A.groupBy(folders, (folder) => folder)), ([folder, ran]) => ({
         folder,
         lines: ran.length
       })),
-      clients: A.dedupe(
-        A.filterMap(
-          A.appendAll(A.map(paths, ofPath), A.map(servers, ofServer)),
-          Filter.fromPredicateOption(O.flatMap(clientOf))
-        )
-      ),
+      clients: A.dedupe([
+        ...A.filterMap(A.map(paths, ofPath), Filter.fromPredicateOption(O.flatMap(clientOf))),
+        ...asked.clients
+      ]),
       opened: A.filter(paths, (one) => !isSharedTool(one)),
       named: A.filter(distinct(A.flatMap(typed, ({ paths }) => paths)), (one) => !isSharedTool(one)),
+      servers,
       doubts: A.getSomes([
         A.some(started, ({ id }) => O.isNone(id)) ? O.some(Doubt.Enum.StarterUnknown) : O.none(),
         A.some(read, SignLine.hidesSource) ? O.some(Doubt.Enum.HalfMissing) : O.none(),
-        A.some(servers, isShared) ? O.some(Doubt.Enum.SharedServer) : O.none(),
+        A.head(asked.doubts),
         A.some(given, ({ isUnclear }) => isUnclear) ? O.some(Doubt.Enum.FolderUnclear) : O.none(),
         A.some(typed, ({ namesClient }) => namesClient) ? O.some(Doubt.Enum.ClientNamed) : O.none()
       ]),
@@ -302,6 +340,34 @@ export interface FolderOwners {
   readonly unread: ReadonlyArray<string>
 }
 
+/**
+ * Whose a path is, and where it stood when nothing tells whose it is any more
+ *
+ * @category models
+ */
+export interface PathOwners extends FolderOwners {
+  readonly gone: O.Option<GoneFolder>
+}
+
+/**
+ * The nearest folder that still stands around a path that is gone, and whether the path's own folder is gone too
+ *
+ * @category models
+ */
+export interface GoneFolder {
+  readonly around: string
+  readonly isFolderGone: boolean
+}
+
+/**
+ * Whether a file that was opened leaves its owner in doubt because its place is gone. A tool is often given a file that
+ * never was, so its folder must be gone too, and something of the way to it must stand.
+ *
+ * @category predicates
+ */
+export const isPlaceGone = ({ gone }: Pick<PathOwners, "gone">): boolean =>
+  O.exists(gone, ({ around, isFolderGone }) => isFolderGone && around !== "/")
+
 /** Lines that ran in a folder, by whose it is. A folder that is private by any sign is private. */
 const ranIn = ({ owners, lines }: { readonly owners: ReadonlyArray<Owner>; readonly lines: number }) => {
   const none = { mine: 0, listedPrivate: 0, elsewhere: 0 }
@@ -317,16 +383,19 @@ const ranIn = ({ owners, lines }: { readonly owners: ReadonlyArray<Owner>; reado
  *
  * A folder can have several owners: the one it is listed for, and those of its repository's remotes. A client among them
  * is a sign of that client. A file it was given is a sign of a client only, never of the person or of what is private. A
- * path that a person typed only makes the owner uncertain, because nobody opened it.
+ * path that a person typed only makes the owner uncertain, because nobody opened it. A place that is gone and that
+ * nothing is known of makes it uncertain too, unless a person only typed it.
  *
  * @see {@link OwnerSigns} for what a thread is placed by
  * @category converting
  */
 export const signsOf =
-  (look: (at: string) => FolderOwners) =>
+  (look: (at: string) => PathOwners) =>
   (shown: Shown): OwnerSigns => {
     const ran = A.map(shown.ran, ({ folder, lines }) => ({ ...look(folder), lines }))
-    const seen: ReadonlyArray<FolderOwners> = [...ran, ...A.map(shown.opened, look)]
+    const opened = A.map(shown.opened, look)
+    const seen: ReadonlyArray<FolderOwners> = [...ran, ...opened]
+    const isGone = A.some(ran, ({ gone }) => O.isSome(gone)) || A.some(opened, isPlaceGone)
     const typed = A.map(shown.named, look)
     const isWhole =
       shown.unread === 0 && A.every(A.appendAll(seen, typed), ({ unread }) => A.isReadonlyArrayEmpty(unread))
@@ -341,7 +410,8 @@ export const signsOf =
         doubts: [
           ...shown.doubts,
           ...(A.isReadonlyArrayNonEmpty(clientsAmong(typed)) ? [Doubt.Enum.ClientNamed] : []),
-          ...(isWhole ? [] : [Doubt.Enum.PartUnread])
+          ...(isWhole ? [] : [Doubt.Enum.PartUnread]),
+          ...(isGone ? [Doubt.Enum.FolderGone] : [])
         ]
       }),
       ...A.map(ran, (one) => OwnerSigns.make({ ran: ranIn(one) }))

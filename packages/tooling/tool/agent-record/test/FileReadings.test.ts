@@ -187,49 +187,88 @@ layer(NodeServices.layer)("what was read of a transcript", (it) => {
 })
 
 layer(Layer.merge(NodeServices.layer, Digest.layerWebCrypto))("what transcripts are read by", (it) => {
+  type GitFails = Effect.Error<ReturnType<typeof runOutcomeReader>> | PlatformError.PlatformError
+  type GitNeeds = Effect.Services<ReturnType<typeof runOutcomeReader>>
+
   it.effect(
-    "changes with the code and with the list, and is not known while the code has changes of its own",
+    "changes with its package, one that it needs and the list, and is not known while those have changes of their own",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      Effect.Error<ReturnType<typeof readBy>> | Effect.Error<ReturnType<typeof runOutcomeReader>>,
-      Effect.Services<ReturnType<typeof readBy>> | Scope.Scope
+      Effect.Error<ReturnType<typeof readBy>> | GitFails,
+      Effect.Services<ReturnType<typeof readBy>> | GitNeeds | Scope.Scope
     > {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
-      const code = yield* fs.makeTempDirectoryScoped()
+      const top = yield* fs.makeTempDirectoryScoped()
       const git = (...args: ReadonlyArray<string>) =>
         runOutcomeReader({
           program: "git",
-          cwd: code,
+          cwd: top,
           args: ["-c", "user.name=t", "-c", "user.email=t@t.example", "-c", "commit.gpgsign=false", ...args]
         })
-      const source = path.join(code, "packages/one.ts")
-      const commit = Effect.fnUntraced(function* (
-        text: string
-      ): Effect.fn.Return<
-        void,
-        Effect.Error<ReturnType<typeof runOutcomeReader>> | PlatformError.PlatformError,
-        Effect.Services<ReturnType<typeof runOutcomeReader>>
-      > {
-        yield* fs.writeFileString(source, text)
-        yield* git("add", ".")
+      const write = Effect.fnUntraced(function* (at: {
+        readonly file: string
+        readonly text: string
+      }): Effect.fn.Return<void, PlatformError.PlatformError> {
+        const file = path.join(top, at.file)
+        yield* fs.makeDirectory(path.dirname(file), { recursive: true })
+        yield* fs.writeFileString(file, at.text)
+      })
+      const commit = Effect.fnUntraced(function* (at: {
+        readonly file: string
+        readonly text: string
+      }): Effect.fn.Return<void, GitFails, GitNeeds> {
+        yield* write(at)
+        yield* git("add", "packages")
         yield* git("commit", "-m", "one")
       })
-      yield* fs.makeDirectory(path.dirname(source))
       yield* git("init")
-      yield* commit("1")
-      const list = OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: [code] }] })
-      const read = (one: OwnerList) => readBy({ code, home: code, list: one, models: privateModels })
+      // The reader needs one package, which needs another. Nobody needs the last.
+      yield* write({
+        file: "packages/reads/package.json",
+        text: '{"dependencies":{"@x/needed":"workspace:*","y":"1"}}'
+      })
+      yield* write({ file: "packages/needed/package.json", text: '{"dependencies":{"@x/deep":"workspace:*"}}' })
+      yield* write({ file: "packages/deep/package.json", text: "{}" })
+      yield* Effect.forEach(
+        ["reads", "needed", "deep", "apart"],
+        (name) => write({ file: `packages/${name}/src/one.ts`, text: "1" }),
+        { concurrency: 1 }
+      )
+      yield* fs.makeDirectory(path.join(top, "node_modules/@x"), { recursive: true })
+      yield* Effect.forEach(
+        ["needed", "deep"],
+        (name) => fs.symlink(path.join(top, "packages", name), path.join(top, "node_modules/@x", name)),
+        { concurrency: 1 }
+      )
+      yield* commit({ file: "packages/apart/src/one.ts", text: "2" })
+
+      const code = path.join(top, "packages/reads")
+      const list = OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: [top] }] })
+      const read = (one: OwnerList) => readBy({ code, home: top, list: one, models: privateModels })
       const first = yield* read(list)
+      yield* commit({ file: "packages/apart/src/one.ts", text: "3" })
       const same = yield* read(list)
-      const other = yield* read(OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: [`${code}/x`] }] }))
-      yield* fs.writeFileString(source, "2")
-      const changed = yield* read(list)
-      yield* commit("2")
-      const next = yield* read(list)
       deepStrictEqual(same, first)
-      assertNone(changed)
-      strictEqual(A.dedupe(A.getSomes([first, other, next])).length, 3)
-    })
+      const other = yield* read(OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: [`${top}/x`] }] }))
+
+      const after = Effect.fnUntraced(function* (
+        file: string
+      ): Effect.fn.Return<
+        Effect.Success<ReturnType<typeof readBy>>,
+        GitFails | Effect.Error<ReturnType<typeof readBy>>,
+        GitNeeds | Effect.Services<ReturnType<typeof readBy>>
+      > {
+        yield* write({ file, text: "changed" })
+        const changed = yield* read(list)
+        assertNone(changed)
+        yield* commit({ file, text: "changed" })
+        return yield* read(list)
+      })
+      const own = yield* after("packages/reads/src/one.ts")
+      const needed = yield* after("packages/needed/src/one.ts")
+      const deep = yield* after("packages/deep/src/one.ts")
+      strictEqual(A.dedupe(A.getSomes([first, other, own, needed, deep])).length, 5)
+    }, Effect.scoped)
   )
 })

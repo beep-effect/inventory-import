@@ -11,12 +11,12 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { RepositoryName } from "@beep/agent-record-model/Common"
-import { Cursor } from "@beep/agent-record-model/Evidence"
 
 import { bytesCaptured } from "./CaptureFile.task.ts"
-import type { LedgerEntry } from "./CaptureLedger.schema.ts"
+import type { CaptureLedger, LedgerEntry } from "./CaptureLedger.schema.ts"
 import type { SessionSeen } from "./ClaudeThreads.task.ts"
 import { EnrolledRepository } from "./LocalEnrollment.schema.ts"
 import { remoteName } from "./ThreadSigns.rules.ts"
@@ -70,16 +70,45 @@ export interface StandingFile {
   readonly size: number
   /** When it last changed, in milliseconds. */
   readonly changedAt: number
+  /** The end of a transcript as it was judged, which tells one that was added to from one that was replaced. */
+  readonly end?: Uint8Array
+}
+
+/**
+ * The copy of a file that a run reads, and what was captured of any copy before
+ *
+ * @category models
+ */
+export interface ChosenFile extends StandingFile {
+  /** The project folder that its captures are kept under, which is the one it was first captured from. */
+  readonly under: string
+  readonly last: O.Option<LedgerEntry>
 }
 
 /** The file by its project folder's name, which is the same in every place that holds a copy. */
-const nameOf = ({ root, file }: StandingFile): string => `${Str.replace(/^.*\//, "")(root)}/${file}`
+const nameOf = ({ root, file }: { readonly root: string; readonly file: string }): string =>
+  `${Str.replace(/^.*\//, "")(root)}/${file}`
 
-/** Whether a capture of a copy that stood elsewhere holds all that this one does. */
-const isHeldBy =
-  (size: number) =>
-  ({ cursor }: LedgerEntry): boolean =>
-    Cursor.guards.Whole(cursor) || bytesCaptured(O.some(cursor)) >= size
+const reached = ({ cursor }: LedgerEntry): number => bytesCaptured(O.some(cursor))
+
+/**
+ * The last capture of a file, whichever of its copies that was made from.
+ *
+ * **Details**
+ *
+ * A folder can also be written in two ways, through a link and without it. Where a ledger has several entries of one
+ * file, the one that reached the furthest counts.
+ *
+ * @category getters
+ */
+export const lastOfAnyCopy = ({
+  entries
+}: Pick<CaptureLedger, "entries">): ((file: Pick<StandingFile, "root" | "file">) => O.Option<LedgerEntry>) => {
+  const furthest = R.map(A.groupBy(entries, nameOf), (some) =>
+    A.reduce(A.tailNonEmpty(some), some[0], (last, one) => (reached(one) >= reached(last) ? one : last))
+  )
+  return (file) => R.get(furthest, nameOf(file))
+}
 
 /**
  * One copy of each file, of those that stand in several places.
@@ -87,37 +116,45 @@ const isHeldBy =
  * **Details**
  *
  * Of a transcript it is the largest one, since a copy made earlier holds a part of it. Of every other file it is the one
- * in the first place. Nothing is taken of a file when a capture holds as much of a copy that stood in another place, so a
- * file that was cleared away where it was read first is not captured again from its copy.
+ * that changed last. Of equal ones it is the first. What was captured counts for every copy, so a file that was cleared
+ * away where it was read first goes on from there in its copy.
  *
+ * Nothing is taken of a transcript's copy that ends before the last capture did. The same holds for a copy of any other
+ * file that is older than the last capture of its session, because that one may have taken a later version. A file that
+ * stands where it was captured from is always taken, and the capture itself finds out whether it changed.
+ *
+ * @see {@link lastOfAnyCopy} for what was captured before
  * @category getters
  */
 export const oneCopyOfEach = (input: {
   /** In the order of the places. */
   readonly files: ReadonlyArray<StandingFile>
-  readonly places: ReadonlyArray<string>
-  readonly captured: (file: { readonly root: string; readonly file: string }) => O.Option<LedgerEntry>
-}): ReadonlyArray<StandingFile> => {
-  const isHeld = (one: StandingFile): boolean => {
-    const folder = Str.replace(/^.*\//, "")(one.root)
-    const elsewhere = pipe(
-      A.map(input.places, (place) => `${place}/${folder}`),
-      A.filter((root) => root !== one.root),
-      A.map((root) => input.captured({ root, file: one.file })),
-      A.getSomes
-    )
-    return A.some(elsewhere, isHeldBy(one.size))
-  }
+  readonly captured: (file: Pick<StandingFile, "root" | "file">) => O.Option<LedgerEntry>
+  /** When the session had last changed as it was captured before, in milliseconds. */
+  readonly changedBefore: O.Option<number>
+}): ReadonlyArray<ChosenFile> => {
+  const isBehind =
+    (one: StandingFile) =>
+    (last: LedgerEntry): boolean =>
+      last.root !== one.root &&
+      (isTranscript(one.file)
+        ? reached(last) > one.size
+        : O.exists(input.changedBefore, (before) => one.changedAt <= before))
   return pipe(
     A.groupBy(input.files, nameOf),
     R.values,
-    A.map((copies) =>
-      isTranscript(copies[0].file)
-        ? A.reduce(A.tailNonEmpty(copies), copies[0], (largest, copy) => (copy.size > largest.size ? copy : largest))
-        : copies[0]
-    ),
-    A.filter((one) => !isHeld(one)),
-    A.sort(Order.mapInput(Str.Order, ({ root, file }: StandingFile) => `${root}/${file}`))
+    A.map((copies) => {
+      const measure = isTranscript(copies[0].file)
+        ? (one: StandingFile) => one.size
+        : (one: StandingFile) => one.changedAt
+      return A.reduce(A.tailNonEmpty(copies), copies[0], (best, copy) => (measure(copy) > measure(best) ? copy : best))
+    }),
+    A.map((one): ChosenFile => {
+      const last = input.captured(one)
+      return Struct.assign(one, { last, under: O.match(last, { onNone: () => one.root, onSome: ({ root }) => root }) })
+    }),
+    A.filter((one) => !O.exists(one.last, isBehind(one))),
+    A.sort(Order.mapInput(Str.Order, ({ under, file }: ChosenFile) => `${under}/${file}`))
   )
 }
 

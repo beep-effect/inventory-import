@@ -13,6 +13,7 @@ import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -686,7 +687,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       ])
       deepStrictEqual(A.sort(placed, A.makeOrder(Str.Order)), [
         ["copy+parent", "client-acme", "ClientFiles"],
-        ["gone", "private", "NoOwner"],
+        ["gone", "private", "FolderGone"],
         ["in-site", "client-acme", "ClientFiles"],
         ["plain", "mine", "OwnFolder"],
         ["shut", "private", "PartUnread"]
@@ -1245,10 +1246,10 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* plant({ file: "-a/one/subagents/agent-1.jsonl", records: [{ type: "user", cwd: at("lib") }] })
       const { sessions } = yield* readClaudeParts({ models: privateModels, projects: [projects], list, home })
       deepStrictEqual(
-        A.map(sessions, ({ session, transcripts, ran }) => ({
+        A.map(sessions, ({ session, files, ran }) => ({
           session,
           files: A.sort(
-            A.map(transcripts, ({ projects: place, file }) => path.relative(place, file)),
+            A.map(files, ({ projects: place, file }) => path.relative(place, file)),
             Str.Order
           ),
           ran
@@ -1330,7 +1331,8 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const { projects, plant, placed } = yield* makePlaces()
       const own = typed({ says: "go" })
-      const elsewhere = { type: "user", cwd: "/srv/elsewhere" }
+      // A folder of nobody that is there.
+      const elsewhere = { type: "user", cwd: projects }
       yield* plant({ file: "-a/twice.jsonl", records: [own, own, elsewhere] })
       yield* plant({ file: "-b/twice.jsonl", records: [own, own, elsewhere] })
       yield* plant({ file: "-a/twice/subagents/agent-1.jsonl", records: [typed({ says: "Ask Acme Corp" })] })
@@ -1652,7 +1654,8 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* write({ file: "-a/both.jsonl", lines: main })
       yield* write({ file: "-a/both/subagents/agent-1.jsonl", lines: child })
       yield* place({ file: "-a/both.jsonl", records: [typed({ says: "go" })] })
-      // The older copy of the child stands in another project's folder, and is shorter.
+      // The older copy of the child stands beside the session's transcript in another project's folder, and is shorter.
+      yield* place({ file: "-b/both.jsonl", records: [typed({ says: "go" })] })
       yield* place({ file: "-b/both/subagents/agent-1.jsonl", records: [typed({ says: "go" })] })
       // Only the older place still holds the child that opened a client's file, and one whole session.
       yield* write({ file: "-a/cleaned.jsonl", lines: main })
@@ -1668,7 +1671,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       const both = A.filter(parts, ({ session }) => session === "both")
       deepStrictEqual(
         A.map(both, ({ signs, size }) => [signs.ran.mine, size]),
-        [[3, ByteSize.bytes(Str.length(main) + Str.length(child))]]
+        [[3, ByteSize.bytes(2 * Str.length(main) + Str.length(child))]]
       )
       const placed = A.map(placeThreads(parts), (thread) => [
         A.join(
@@ -1768,7 +1771,7 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
       yield* plant({ file: "-d/both.jsonl", records: [copied("gone"), copied("hidden")] })
       yield* plant({ file: "-e/cleared.jsonl", records: [from({ id: "gone", via: "clear" }), said] })
       yield* plant({ file: "-e/started.jsonl", records: [from({ id: null, via: "launch" }), said] })
-      const { parts, withheld, sourceGone, waiting } = yield* readClaudeParts({
+      const { parts, withheld, sourceGone, waiting, heldBack } = yield* readClaudeParts({
         models: privateModels,
         projects: [projects],
         list,
@@ -1778,7 +1781,9 @@ layer(NodeServices.layer)("the sessions of a projects folder", (it) => {
         A.map(parts, ({ session }) => session),
         Str.Order
       )
-      deepStrictEqual(kept, ["cleared", "started"])
+      // One whose source is gone still counts for its thread, and only what was private counts for nothing.
+      deepStrictEqual(kept, ["cleared", "further", "named", "started", "unnamed"])
+      deepStrictEqual(heldBack, HashSet.make("between", "both", "further", "hidden", "named", "unnamed"))
       deepStrictEqual([withheld, sourceGone, waiting], [2, 4, 0])
     })
   )

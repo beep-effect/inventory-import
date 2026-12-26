@@ -13,8 +13,13 @@ import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
+import * as HashMap from "effect/HashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -28,6 +33,9 @@ import type { PrivateModelsUnreadable } from "./AgentRecordTool.errors.ts"
 import type { ViewStopped } from "./AgentRecordTool.errors.ts"
 import type { PlaceRead } from "./ClaudeThreads.task.ts"
 import { examples } from "./Door.data.ts"
+import { Learnt } from "./Learnt.schema.ts"
+import { readLearnt } from "./Learnt.task.ts"
+import type { MachineThreads } from "./OwnThreads.task.ts"
 import { machineThreads, readOwners } from "./OwnThreads.task.ts"
 import { readPrivateModels } from "./PrivateModels.task.ts"
 import type { unreadPlaces } from "./ThreadPlaces.task.ts"
@@ -43,6 +51,7 @@ const why = PlacementRule.match({
   FolderUnclear: () => "to sort: a tool was given what may be a client's folder",
   ClientNamed: () => "to sort: a listed name or folder was typed in it",
   PartUnread: () => "to sort: a part of it, or a place that may hold one, was not read",
+  FolderGone: () => "to sort: it used a folder that is gone and that nobody is listed for",
   ListedPrivate: () => "it ran in a folder listed private",
   OwnFolder: () => "it ran mostly in your folders",
   NoOwner: () => "it ran mostly in folders nobody is listed for"
@@ -105,6 +114,52 @@ const placeRead = ({ folder, sessions }: PlaceRead): string =>
   })
 
 /**
+ * Where the folders stood that are gone and leave a thread to sort, a line for each folder that still stands around them.
+ *
+ * **Details**
+ *
+ * A thread is counted once for each such folder. A thread that is to sort only because of its starter names none itself.
+ *
+ * @category converting
+ */
+export const goneLines = ({
+  threads,
+  goneFolders
+}: Pick<MachineThreads, "threads" | "goneFolders">): ReadonlyArray<string> => {
+  const doubted = A.filter(threads, ({ placement: { rule } }) => rule === PlacementRule.Enum.FolderGone)
+  if (A.isReadonlyArrayEmpty(doubted)) return []
+  const threadOf = HashMap.fromIterable(
+    A.flatMap(doubted, ({ parts }, index) => A.map(parts, ({ session }) => [session, index] as const))
+  )
+  const uses = A.flatMap(goneFolders, ({ session, around, isRun }) =>
+    HashMap.get(threadOf, session).pipe(
+      O.map((thread) => ({ thread, around, isRun })),
+      O.toArray
+    )
+  )
+  const threadsOf = (some: ReadonlyArray<(typeof uses)[number]>): number =>
+    A.dedupe(A.map(some, ({ thread }) => thread)).length
+  const places = pipe(
+    A.groupBy(uses, ({ around }) => around),
+    R.toEntries,
+    A.map(([around, some]) => ({
+      around,
+      count: threadsOf(some),
+      ran: threadsOf(A.filter(some, ({ isRun }) => isRun))
+    })),
+    A.sort(Order.flip(Order.mapInput(Num.Order, ({ count }: { readonly count: number }) => count)))
+  )
+  const byOthers = doubted.length - threadsOf(uses)
+  return [
+    `Threads to sort because a folder they used is gone and nobody is listed for it: ${doubted.length}.`,
+    ...(byOthers === 0
+      ? []
+      : [`Of those, only because of the thread that started them or of a session that is gone: ${byOthers}.`]),
+    ...A.map(places, ({ around, count, ran }) => `Gone below ${around}: ${count} threads, of which ${ran} ran there.`)
+  ]
+}
+
+/**
  * What the search for more places says, a line for each that holds threads and was not read.
  *
  * @category converting
@@ -130,6 +185,12 @@ export const ownersCommand = Command.make(
       ),
       Flag.optional
     ),
+    data: Flag.String("data").pipe(
+      Flag.withDescription(
+        "The folder the captures are kept in, an absolute path: what they learnt of folders and sessions that are gone counts here too (default ~/.local/share/agent-record)"
+      ),
+      Flag.optional
+    ),
     projects: Flag.String("projects").pipe(
       Flag.withDescription(
         "A Claude Code projects folder, an absolute path, to read in the place of every one on this machine; give it once for each"
@@ -147,11 +208,26 @@ export const ownersCommand = Command.make(
     const file = O.getOrElse(args.owners, () => path.join(home, ".config", "agent-record", "owners.json"))
     const list = yield* readOwners(file)
     const models = yield* readPrivateModels(file)
-    const { parts, threads, matched, doubted, places, starters, withheld, sourceGone, waiting, others, ...unread } =
-      yield* machineThreads({ home, list, models, chosen: args.projects })
+    const data = O.getOrElse(args.data, () => path.join(home, ".local", "share", "agent-record"))
+    const learnt = yield* readLearnt(data).pipe(Effect.map(O.getOrElse(() => Learnt.nothing)))
+    const {
+      goneFolders,
+      parts,
+      threads,
+      matched,
+      doubted,
+      places,
+      starters,
+      withheld,
+      sourceGone,
+      waiting,
+      others,
+      ...unread
+    } = yield* machineThreads({ home, list, models, chosen: args.projects, learnt })
     const now = yield* DateTime.now
     yield* Console.log(`${parts.length} sessions are ${threads.length} threads. Nothing was written or sent.`)
     yield* sayAll(countLines(storeCounts({ threads, now })))
+    yield* sayAll(goneLines({ threads, goneFolders }))
     yield* Console.log(`Sessions of the private launcher, which go to no store: ${withheld}.`)
     yield* Console.log(`Sessions held back because one whose words they hold was not found: ${sourceGone}.`)
     yield* Console.log(`Sessions that name no model yet, so they were not looked into: ${waiting}.`)

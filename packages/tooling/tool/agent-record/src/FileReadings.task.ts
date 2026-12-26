@@ -23,7 +23,8 @@ import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
-import type * as S from "effect/Schema"
+import * as R from "effect/Record"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
@@ -206,14 +207,60 @@ export const keepReadings = Effect.fn("agents.keepReadings")(function* (kept: {
   }
 })
 
+/** The packages that one needs, each with the version it asks for. */
+const PackageNeeds = S.fromJsonString(
+  S.Struct({ dependencies: S.optionalKey(S.Record(S.String, S.String)) }).annotate({
+    description: "The packages that a package needs"
+  })
+)
+
+/** The folder of a package and those of every package of the workspace that it needs, itself or through another. */
+const workspaceFolders = Effect.fn("FileReadings.workspaceFolders")(function* (at: {
+  /** The folder that the workspace's packages are linked in. */
+  readonly linked: string
+  readonly found: ReadonlyArray<string>
+  readonly next: ReadonlyArray<string>
+}): Effect.fn.Return<
+  ReadonlyArray<string>,
+  S.SchemaError | PlatformError.PlatformError,
+  FileSystem.FileSystem | Path.Path
+> {
+  const { linked, next } = at
+  if (A.isReadonlyArrayEmpty(next)) return at.found
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const needed = yield* Effect.forEach(
+    next,
+    Effect.fnUntraced(function* (folder): Effect.fn.Return<
+      ReadonlyArray<string>,
+      S.SchemaError | PlatformError.PlatformError
+    > {
+      const text = yield* fs.readFileString(path.join(folder, "package.json"))
+      const { dependencies = {} } = yield* S.decodeEffect(PackageNeeds)(text)
+      const names = R.keys(R.filter(dependencies, Str.startsWith("workspace:")))
+      return yield* Effect.forEach(names, (name) => fs.realPath(path.join(linked, name)), { concurrency: 8 })
+    }),
+    { concurrency: 8 }
+  )
+  const found = A.appendAll(at.found, next)
+  const fresh = A.filter(A.dedupe(A.flatten(needed)), (folder) => !A.contains(found, folder))
+  return yield* workspaceFolders({ linked, found, next: fresh })
+})
+
 /**
  * The hash of the code and the settings that a transcript is read by, or nothing while the code has changes that are not
  * committed.
+ *
+ * **Details**
+ *
+ * The code is the source of the package given and of the packages of the workspace that it needs. A commit to any other
+ * package leaves the readings as they are, and so does another version of a package from elsewhere.
  *
  * @see {@link keepReadings} for what is kept under it
  * @category getters
  */
 export const readBy = Effect.fn("agents.readBy")(function* (input: {
+  /** The folder of the package that reads. */
   readonly code: string
   readonly home: string
   readonly list: OwnerList
@@ -224,11 +271,17 @@ export const readBy = Effect.fn("agents.readBy")(function* (input: {
   FileSystem.FileSystem | Path.Path | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
 > {
   const digest = yield* Digest.Digest
+  const path = yield* Path.Path
   const git = (args: ReadonlyArray<string>) => runOutcomeReader({ program: "git", cwd: input.code, args })
-  const version = yield* git(["rev-parse", "HEAD:packages"]).pipe(
-    Effect.zip(git(["status", "--porcelain", "--", ":/packages"])),
-    Effect.option
-  )
+  const version = yield* Effect.gen(function* () {
+    const top = yield* git(["rev-parse", "--show-toplevel"])
+    const linked = path.join(top, "node_modules")
+    const folders = yield* workspaceFolders({ linked, found: [], next: [input.code] })
+    const sources = A.map(folders, (folder) => path.relative(top, path.join(folder, "src")))
+    return yield* git(["rev-parse", ...A.map(sources, (source) => `HEAD:${source}`)]).pipe(
+      Effect.zip(git(["status", "--porcelain", "--", ...A.map(sources, (source) => `:/${source}`)]))
+    )
+  }).pipe(Effect.option)
   const committed = O.filter(version, ([, changes]) => Str.isEmpty(Str.trim(changes)))
   if (O.isNone(committed)) return O.none()
   const list = yield* Effect.flatMap(withRealFolders(input.list), OwnerList.FromJson.encodeEffect)

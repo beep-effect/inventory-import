@@ -21,14 +21,38 @@ and stay on the machine. The enrollment's repositories choose what is taken of T
 - A thread is taken once nothing was added to it for twelve hours, and an active one once a day. One that did not change since it
   was captured is not taken again. One run takes about two GiB, the thread that changed longest ago first, and says how
   many threads wait for the next.
-- A transcript is read as far as it reached when the thread was judged. What was written since is judged by a later run.
+- Every file of a session is listed before the session is judged. What was added or written since is judged by a later
+  run, and a transcript that was replaced since is not captured in this one.
+- Where a session stands in several places, one copy of each file is captured and the others are not. When that copy is
+  cleared away, the capture goes on from another one, from where it stopped.
 - A session whose repository has no GitHub remote waits, and the command names its folder. Give the repository its
-  `owner/name` under `repositories` in the list.
+  `owner/name` under `repositories` in the list. A session stays under the repository it was first captured under, also
+  when its folder is gone.
+- A session that was held back, or that could not be read, is tried again once a day while it does not change. It comes
+  after every other thread and takes only the room they leave.
 - What was taken is noted in `captured.json`, and what was read of each transcript in `readings/`, both in the capture
-  folder. A changed list, a changed list of private models or an update of this package reads everything again. A checkout
-  whose changes to this package are not committed keeps no readings, so each of its runs reads everything.
+  folder. Both only save work: where `captured.json` is damaged, every thread is looked at again. A changed list, a
+  changed list of private models, or an update of this package or of a workspace package it needs reads everything again.
+  A checkout whose changes to one of these are not committed keeps no readings, so each of its runs reads everything.
 - The command prints how many threads it left and why, and each folder that could not be listed. Until such a folder is
-  read again nothing is captured. None of this is sent.
+  read again nothing is captured. The same holds while the machine's file index gives no answer, because nobody knows then
+  where else a session stands. None of this is sent.
+- What a failed run left in `capturing/` is removed by a run more than a day later.
+
+**What is learnt about owners stays.** A client's clone can be deleted, and Claude Code clears old transcripts away. So
+each run writes to `learnt.json`, in the capture folder, which remotes each repository had, what each session showed about
+its owner, and the repository it is captured under. It holds paths, addresses and the ids of sessions, and none of their
+text. A sign of a client or of doubt is therefore never lost because a folder or a transcript is gone. Only a change of
+the list moves such a thread back.
+
+- `learnt.json` cannot be worked out again. If it is damaged, the run stops, names it and captures nothing: put a good copy
+  back. If it is missing although threads were captured before, the run says so and goes on by what is on the machine.
+- A thread is to sort when it ran in a folder that is gone and of which nothing was learnt, unless the list names that
+  folder. So is one that opened a file there, when the folder around the file is gone too. `agents owners` counts these
+  threads by the nearest folder that still stands. If all below such a folder is yours, name it in the list.
+- `agents owners` reads `learnt.json` and never writes it. `--data` names the capture folder when it is not the usual one.
+- What was learnt of a session that is gone was judged by the list of its day. A client who is added to the list later is
+  not found in it.
 
 `agents schedule` installs a timer that captures and sends every hour. After an update of the checkout, run it again with
 `--apply` where the timer was installed by an older version, which ran once a day.

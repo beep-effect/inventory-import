@@ -96,10 +96,14 @@ const readOpening = ({ words: said, at, isInT3 }: Opening): OpeningRead => {
 /** Whether the thread began with this message, which is not so where it goes on from another session. */
 const isFirst = ({ kind }: OpeningRead): boolean => OpeningKind.is.Started(kind) || OpeningKind.is.Plain(kind)
 
-/** A message that a thread gave a tool for another one, and between which times that one would open with it. */
-interface Telling {
+/** A message that a thread gave a tool for another one. */
+interface Told {
   readonly thread: string
   readonly words: string
+}
+
+/** Such a message with the times between which the other one would open with it. */
+interface Telling extends Told {
   readonly minimum: DateTime.Utc
   readonly maximum: DateTime.Utc
 }
@@ -328,17 +332,18 @@ export const linkThreads = (
       HashMap.get(session),
       O.getOrElse(() => session)
     )
-  const tellings = A.flatMap(starts, ({ part, told }) =>
-    A.filterMap(
-      told,
-      Filter.fromPredicateOption(({ words, at }) =>
-        O.map(at, (sent) => ({
-          thread: inThread(part),
-          words: withoutThinking(words),
-          minimum: DateTime.subtractDuration(sent, early),
-          maximum: DateTime.addDuration(sent, late)
-        }))
-      )
+  const allTold = A.flatMap(starts, ({ part, told }) =>
+    A.map(told, ({ words, at }) => ({ at, thread: inThread(part), words: withoutThinking(words) }))
+  )
+  const tellings = A.filterMap(
+    allTold,
+    Filter.fromPredicateOption(({ at, thread, words }) =>
+      O.map(at, (sent): Telling => ({
+        thread,
+        words,
+        minimum: DateTime.subtractDuration(sent, early),
+        maximum: DateTime.addDuration(sent, late)
+      }))
     )
   )
   const heard = heardFrom(tellings)
@@ -375,7 +380,10 @@ export const linkThreads = (
     if (A.isReadonlyArrayNonEmpty(part.startedBy)) return { part, starter: O.none() }
     return begun({ part, kind, candidates, isTrusted: isFollowed(one) && !isDoubted(one) })
   })
-  /** The threads that gave a tool these words before the message, this session's own and its starter left out. */
+  /**
+   * The threads that gave a tool these words before the message, this session's own and its starter left out. Where either
+   * has no time, it may have been before.
+   */
   const others = ({ one, starter }: { readonly one: Candidate; readonly starter: string }): ReadonlyArray<string> =>
     O.match(one.opening, {
       onNone: () => [],
@@ -383,11 +391,13 @@ export const linkThreads = (
         A.dedupe(
           A.map(
             A.filter(
-              tellings,
-              ({ thread, words: told, minimum }) =>
+              allTold,
+              ({ thread, words: told, at }) =>
                 thread !== one.thread &&
                 thread !== starter &&
-                O.exists(read.at, DateTime.isGreaterThanOrEqualTo(minimum)) &&
+                !O.exists(O.all([at, read.at]), ([sent, opened]) =>
+                  pipe(opened, DateTime.addDuration(early), DateTime.isLessThan(sent))
+                ) &&
                 opensWith({ read, told })
             ),
             ({ thread }) => thread

@@ -207,17 +207,19 @@ layer(NodeServices.layer)("agents owners", (it) => {
   )
 
   it.effect(
-    "gives no store a session that holds the words of one that is not here, and counts it apart",
+    "sends a session that holds the words of one that is not here to sort, and counts it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const { work, at, plant, run } = yield* makeHome()
       const copied = { ...ran(work), forkedFrom: { sessionId: "session-gone" } }
+      const unfound = "to sort: the thread it is a copy or a later half of was not found"
       yield* plant({ file: "first/-a/session-one.jsonl", hours: 13, records: [ran(work)] })
       yield* plant({ file: "first/-a/session-two.jsonl", hours: 13, records: [copied] })
       const printed = yield* run(["--projects", at("first")])
-      deepStrictEqual(A.take(printed, 6), [
-        "1 sessions are 1 threads. Nothing was written or sent.",
+      deepStrictEqual(A.take(printed, 7), [
+        "2 sessions are 2 threads. Nothing was written or sent.",
         "Store                    Threads        Size  Active   As starter  Why",
         `mine                           1${sizeOf(1)}       0            0  it ran mostly in your folders`,
+        `private                        1${sizeOf(1)}       0            0  ${unfound}`,
         "Sessions of the private launcher, which go to no store: 0.",
         "Sessions held back because one whose words they hold was not found: 1.",
         "Sessions that name no model yet, so they were not looked into: 0."

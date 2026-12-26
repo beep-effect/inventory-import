@@ -54,7 +54,7 @@ import { CaptureStopped, EnrollmentUnreadable, RebuildStopped, TransferStopped }
 import { briefingReadsCommand } from "./BriefingReads.command.ts"
 import { briefingsCommand } from "./Briefings.command.ts"
 import { buildRepositoryBriefings } from "./BuildBriefings.task.ts"
-import { CaptureSummary, capture } from "./Capture.task.ts"
+import { CaptureSummary, capture, leftOutSentences } from "./Capture.task.ts"
 import { makeCodexReader } from "./CodexReader.service.ts"
 import { door, example, examples } from "./Door.data.ts"
 import { eraseCommand } from "./Erase.command.ts"
@@ -203,7 +203,10 @@ export const agentsCaptureCommand = Command.make(
     const left = leftLines(own)
     const isIdle = A.isReadonlyArrayEmpty(own.plan.sources) && readers.length === 1
     if (isIdle) {
-      yield* Console.log("No thread of yours is due, so nothing was captured.")
+      yield* own.note
+      yield* Console.log(
+        A.join(["No thread of yours is due, so nothing was captured.", ...leftOutSentences(own.read)], " ")
+      )
       return yield* Effect.forEach(left, (line) => Console.log(line), { discard: true, concurrency: 1 })
     }
     const summary = yield* capture({ enrollment, data: where.data, refused }).pipe(

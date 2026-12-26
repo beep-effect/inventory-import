@@ -9,6 +9,7 @@ import { deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as DateTime from "effect/DateTime"
+import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 
 import { ClientName, Owner } from "@beep/agent-record-model/Owner"
@@ -41,7 +42,8 @@ const session = ({
   readonly name: string
   readonly signs?: OwnerSigns
   readonly says?: ReadonlyArray<readonly [words: string, at: number]>
-  readonly tells?: ReadonlyArray<readonly [words: string, at: number]>
+  /** A message whose line has no time gives none. */
+  readonly tells?: ReadonlyArray<readonly [words: string, at?: number]>
 }): SessionStart => ({
   part: ThreadPart.make({
     session: name,
@@ -54,13 +56,13 @@ const session = ({
   opening: O.map(A.head(says), ([words, at]) =>
     Opening.make({ words: `${mark} ${words}`, at: O.some(after(at)), isInT3: true })
   ),
-  told: A.map(tells, ([words, at]) => ({ words, at: O.some(after(at)) })),
+  told: A.map(tells, ([words, at]) => ({ words, at: O.map(O.fromUndefinedOr(at), after) })),
   hasSource: false
 })
 
 /** Each session with the store it goes to and whether it is to sort, then how many matches there are and are in doubt. */
 const placed = (...sessions: ReadonlyArray<SessionStart>) => {
-  const { threads, matched, doubted } = placeTrusted(linkThreads(sessions))
+  const { threads, matched, doubted } = placeTrusted({ ...linkThreads(sessions), gone: HashSet.empty() })
   return {
     stores: A.flatMap(threads, ({ parts, placement }) =>
       A.map(parts, ({ session: name }) => [name, Owner.storeName(placement.owner), Placement.isToSort(placement)])
@@ -85,6 +87,11 @@ describe("words that several threads gave", () => {
       matched: 1,
       doubted: 1
     })
+  })
+
+  it("sends a thread to sort when a thread of another owner gave the same words at a time that nobody knows", () => {
+    const { stores, doubted } = placed(lead, child, session({ name: "other", tells: [[task]] }))
+    deepStrictEqual([stores[1], doubted], [["child", "private", true], 1])
   })
 
   it("follows the starter past the same words in the same store, later words, other words and a thread that quotes them", () => {

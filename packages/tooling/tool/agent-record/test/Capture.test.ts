@@ -15,6 +15,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertEquals, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
@@ -109,6 +110,11 @@ const plant = Effect.fnUntraced(function* (projects: string): Effect.fn.Return<v
     text: line({ type: "user", cwd: "/work/other" }) + modelLine()
   })
 })
+
+/** What a run says of the two sessions that ran in folders of no owner, which are not on this disk. */
+const elsewhereGone =
+  "Threads to sort because a folder they used is gone and nobody is listed for it: 2. " +
+  '"agents owners" says where those folders stood.'
 
 /** A temporary folder holding the projects folder and the data folder. */
 const setUp = Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -400,6 +406,42 @@ layer(services)("agents capture", (it) => {
   )
 
   it.effect(
+    "removes the folder a failed run left a day ago or longer, and no younger one, nor one that is not a run's",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const where = yield* setUp()
+      const capturing = path.join(where.data, "capturing")
+      // The next run comes a day after now.
+      const now = yield* DateTime.now
+      const leave = Effect.fnUntraced(function* (at: {
+        readonly name: string
+        /** How many hours from now it was begun, and how many from now it wrote its last segment. */
+        readonly begun: number
+        readonly wrote: number
+      }): Effect.fn.Return<void, Fails> {
+        const segments = path.join(capturing, at.name, "segments")
+        yield* fs.makeDirectory(segments, { recursive: true })
+        yield* fs.writeFileString(path.join(segments, "a.seg"), "left")
+        const inHours = (hours: number) => DateTime.toEpochMillis(now) / 1000 + hours * 3600
+        yield* fs.utimes(segments, inHours(at.wrote), inHours(at.wrote))
+        yield* fs.utimes(path.join(capturing, at.name), inHours(at.begun), inHours(at.begun))
+      })
+      yield* leave({ name: "2031-01-01T00-00-00-000Z-00000a", begun: -2, wrote: -1 })
+      yield* leave({ name: "2031-01-01T00-00-00-000Z-00000b", begun: 1, wrote: 2 })
+      yield* leave({ name: "2031-01-01T00-00-00-000Z-00000c", begun: -2, wrote: 23 })
+      yield* leave({ name: "notes", begun: -2, wrote: -1 })
+      yield* run(where)
+      const names = yield* fs.readDirectory(capturing)
+      expect(A.sort(names, Str.Order)).toStrictEqual([
+        "2031-01-01T00-00-00-000Z-00000b",
+        "2031-01-01T00-00-00-000Z-00000c",
+        "notes"
+      ])
+    }, Effect.scoped)
+  )
+
+  it.effect(
     "keeps a segment whose bytes a file that failed held too",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
       const fs = yield* FileSystem.FileSystem
@@ -439,7 +481,10 @@ layer(services)("agents capture", (it) => {
       const where = yield* setUp()
       const refused = yield* refusedList({ entries: [refusedSession({ sessionId: "s1" })] })
       const own = yield* planned({ ...where, refused })
-      expect(leftLines(own)).toStrictEqual(["Sessions of yours that were erased from the store, so left out: 1."])
+      expect(leftLines(own)).toStrictEqual([
+        "Sessions of yours that were erased from the store, so left out: 1.",
+        elsewhereGone
+      ])
       const summary = yield* run({ ...where, refused })
       const manifest = yield* manifestOf(summary)
       expect(A.map(manifest.segments, (segment) => segment.file)).toStrictEqual(["s2.jsonl"])
@@ -647,8 +692,8 @@ layer(services)("agents capture", (it) => {
       const summary = yield* run(where)
       const files = yield* filesOf(summary)
       expect(files).toStrictEqual(["s2.jsonl", "s6.jsonl"])
-      const { read, plan } = yield* planned(where)
-      expect(leftLines({ read, plan })).toStrictEqual(["Transcripts that could not be read: 1."])
+      const own = yield* planned(where)
+      expect(leftLines(own)).toStrictEqual([elsewhereGone, "Transcripts that could not be read: 1."])
     }, Effect.scoped)
   )
 
@@ -864,7 +909,7 @@ layer(services)("agents capture", (it) => {
       const files = yield* filesOf(summary)
       assertTrue(A.contains(files, "s1.jsonl"))
       const own = yield* planned(where)
-      expect(leftLines(own)).toStrictEqual(["Transcripts that could not be read: 1."])
+      expect(leftLines(own)).toStrictEqual([elsewhereGone, "Transcripts that could not be read: 1."])
     }, Effect.scoped)
   )
 
@@ -874,9 +919,7 @@ layer(services)("agents capture", (it) => {
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       // A link to itself is there and cannot be read.
-      const besideLoop = Effect.fnUntraced(function* (
-        loop: string
-      ): Effect.fn.Return<Pick<OwnCapture, "plan" | "read">, Fails, Needs> {
+      const besideLoop = Effect.fnUntraced(function* (loop: string): Effect.fn.Return<OwnCapture, Fails, Needs> {
         const where = yield* setUp()
         const at = path.join(where.projects, loop)
         yield* fs.symlink(at, at)
@@ -885,7 +928,7 @@ layer(services)("agents capture", (it) => {
       const taken = ({ plan }: Pick<OwnCapture, "plan">) => A.map(plan.sessions, ({ session }) => session)
       const transcript = yield* besideLoop(`${projectFolder("/work/other")}/s1.jsonl`)
       expect(taken(transcript)).toStrictEqual(["s2"])
-      expect(leftLines(transcript)).toStrictEqual(["Transcripts that could not be read: 1."])
+      expect(leftLines(transcript)).toStrictEqual([elsewhereGone, "Transcripts that could not be read: 1."])
       // Any session may have gone on in a project's folder that cannot be listed.
       const project = yield* besideLoop("-loop")
       expect(project.plan.sources).toStrictEqual([])
