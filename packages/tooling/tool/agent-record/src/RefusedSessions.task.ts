@@ -5,11 +5,11 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
@@ -29,6 +29,13 @@ const stop = (reason: string) => RefusalsStopped.make({ reason })
 
 type Failure = Config.ConfigError | PlatformError.PlatformError | RefusalsStopped
 
+/** The folder with this machine's copies, one file for each store. */
+const copyFolder = Effect.fnUntraced(function* (): Effect.fn.Return<string, Config.ConfigError, Path.Path> {
+  const path = yield* Path.Path
+  const home = yield* Config.String("HOME")
+  return path.join(home, ".config", "agent-record", "refused")
+})
+
 /** The file with this machine's copy of one store's list. An address with no host has no file of its own. */
 const copyFile = Effect.fn("agents.refusedCopyFile")(function* (
   url: string
@@ -38,8 +45,22 @@ const copyFile = Effect.fn("agents.refusedCopyFile")(function* (
     return yield* stop(
       `The Worker's address "${url}" is not one that starts with https://. Correct it in the enrollment.`
     )
-  const home = yield* Config.String("HOME")
-  return path.join(home, ".config", "agent-record", "refused", `${storeName(url)}.json`)
+  const folder = yield* copyFolder()
+  return path.join(folder, `${storeName(url)}.json`)
+})
+
+const readCopy = Effect.fnUntraced(function* ({
+  file,
+  text
+}: {
+  readonly file: string
+  readonly text: string
+}): Effect.fn.Return<RefusedCopy, RefusalsStopped> {
+  return yield* RefusedCopy.FromJson.decodeEffect(text).pipe(
+    Effect.mapError(() =>
+      stop(`The copy of the list of erased sessions at ${file} cannot be read. Set it up again with --reference.`)
+    )
+  )
 })
 
 /**
@@ -60,14 +81,44 @@ export const heldRefusals = Effect.fn("agents.heldRefusals")(function* (
     Effect.asSome,
     Effect.catchReason("PlatformError", "NotFound", () => Effect.succeedNone)
   )
-  return yield* pipe(
-    text,
-    O.map(RefusedCopy.FromJson.decodeEffect),
-    Effect.transposeOption,
-    Effect.mapError(() =>
-      stop(`The copy of the list of erased sessions at ${file} cannot be read. Set it up again with --reference.`)
-    )
+  return yield* O.match(text, {
+    onNone: () => Effect.succeedNone,
+    onSome: (copy) => readCopy({ file, text: copy }).pipe(Effect.asSome)
+  })
+})
+
+/**
+ * Every session that some store's list on this machine names as erased.
+ *
+ * **Details**
+ *
+ * A capture folder does not say which store it is sent to, so the lists of all of them count for it. A copy that cannot
+ * be read stops, as it does for one store.
+ *
+ * @see {@link heldRefusals} for one store's list
+ * @category programs
+ */
+export const everyHeldRefusal = Effect.fn("agents.everyHeldRefusal")(function* (): Effect.fn.Return<
+  Pick<RefusedSessions, "entries">,
+  Failure,
+  FileSystem.FileSystem | Path.Path
+> {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const folder = yield* copyFolder()
+  const names = yield* fs
+    .readDirectory(folder)
+    .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(A.empty<string>())))
+  const copies = yield* Effect.forEach(
+    A.filter(names, Str.endsWith(".json")),
+    Effect.fnUntraced(function* (name): Effect.fn.Return<RefusedCopy, Failure> {
+      const file = path.join(folder, name)
+      const text = yield* fs.readFileString(file)
+      return yield* readCopy({ file, text })
+    }),
+    { concurrency: 1 }
   )
+  return { entries: A.flatMap(copies, ({ list }) => list.entries) }
 })
 
 /** The list as 1Password has it now, with the text its field holds. The text never reaches a message. */

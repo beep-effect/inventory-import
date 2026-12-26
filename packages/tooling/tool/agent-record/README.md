@@ -103,8 +103,8 @@ An erase on this machine removes the table before it begins, and gathers it agai
 done. If the erase stops on the way, or the Worker does not take it, there is no table until the same erase runs to its
 end or `agents build-briefings` runs. Another machine's table keeps the erased words until that machine gathers again,
 which also removes what a killed build had gathered there. Until then its search leaves out every session on its own
-copy of the list of erased sessions, which `agents refused`, a send and a rebuild from the Worker refresh. A capture
-only reads it. Erasing by fingerprint puts nothing on that list.
+copy of the list of erased sessions, which `agents refused`, a send, a rebuild and a restore from the Worker refresh. A
+capture only reads it. Erasing by fingerprint puts nothing on that list.
 
 Lines that another session copied from an erased one come back at a later rebuild on a machine without the list. The
 erase itself and each rebuild with the list leave them out of every table, and the rebuild and the search say how
@@ -367,6 +367,44 @@ undo that, delete the copy, which is the file with the store's
 host in its name under `~/.config/agent-record/refused/`, and run `agents refused` again with the right reference. Do so
 before the next capture and the next `agents send`. A capture leaves those sessions out for as long as the copy names
 them. A send also takes them out of the queued runs and of the copies under `sent/`, and nothing brings those back.
+
+## Restore a session
+
+`agents restore <session> --to <folder>` writes one stored Claude Code session back as files: its transcript, its
+sub-agents' and whatever else was captured of it. The folder must not exist yet. It is made for you alone, and it holds the
+transcript in plain text, so remove it when you are done. Each file lies at `<person>/<machine>/<its path there>`, by the
+person and machine that captured it. Nothing is written over: should two stored files belong at one place, the restore
+stops at the second.
+
+It reads the store with the credential in `AGENT_RECORD_REBUILD`, and says so and stops while an erase is at work. It
+fetches all the evidence that this machine has not kept from an earlier rebuild, not only the session's, so the first run on a
+machine takes long. Give `--data <folder>` to read a capture folder of this machine instead.
+
+An erased session is not given back. For the Worker's store that takes its [list of erased
+sessions](#keep-an-erased-session-out) as it is now: the restore reads it from 1Password before the fetch and again
+after it. When it cannot be read, or none is set up on this machine, the restore stops and writes nothing. This
+machine's older copy is not enough, since a session erased after the copy was made would come back. A capture folder
+does not say which store it is sent to, so `--data` refuses a session that any list on this machine names. On a machine
+with no list, `--data` knows of no erase. Lines that another session copied from an erased one come back with that other
+session.
+
+A file that this machine captured is compared with its original, after the original's secrets are replaced in the same
+way. The enrollment gives this machine's name: `~/.config/agent-record/enrollment.json`, or another file with
+`--enrollment`. A file that another machine captured is not compared, since a file at the same path here is another one.
+Nor is one whose original is gone or cannot be read. The first line counts the files that are the same, those that were not
+compared and those that are different or not whole. Every file with something to say gets a line of its own, with counts and
+no text. When a file is different or not whole the command fails, so that a script notices.
+
+Something in the store that cannot be read gets a line too. The command also fails when that may hold more of the session: a
+run whose manifest is missing or damaged, which a run that is being sent at that moment looks like as well, or a sub-agent's
+file beside the session of which nothing opens. A stored range that no manifest names, and receipts that cannot be read, are
+said and are no fault. What a capture of another harness could not read is not said.
+
+A range can differ though nothing is wrong: the comparison knows the secrets that this machine holds today, and one
+changed since the capture is no longer among them. The rules that find secrets also change, so a range captured under older
+rules can differ from one replaced today. A file that is rewritten, and so stored whole, no longer says what was stored
+once it was written again. One that differs and was written to after its capture counts as not compared, and its line says
+why. Only Claude Code sessions can be restored.
 
 ## Verify
 

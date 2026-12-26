@@ -576,6 +576,12 @@ credential still refers to an active writer enrollment for the requested reposit
 Each tool call checks the enrollment and generation again. To rebuild a local capture directory, pass `--data <folder>` and read its
 `tables/<table>/date=*/*.parquet` files.
 
+`bun run beep agents restore <session> --to <folder>` writes one stored Claude Code session back as files and compares what
+this machine captured with the originals it still has. It reads through the same Worker and
+credential as the rebuild, or a local capture directory with `--data <folder>`, and it writes nothing to the store. From the
+Worker, a session on the store's list of erased ones is refused, and the command stops when that list cannot be read now.
+With `--data`, a session on any list that this machine holds is refused. A machine without a list checks nothing there.
+
 `bun run beep agents erase` uses `AGENT_RECORD_ERASE` to edit evidence and the rebuild credential to publish the
 result. The Worker records the erasing operator from its `ERASE_PERSON` and `ERASE_MACHINE` bindings. If a session
 belongs to several senders, pass both `--person` and `--machine` to select one. For fingerprint erasure pass the
