@@ -147,41 +147,42 @@ export const ItemRowStoreD1: Layer.Layer<ItemRowStore, never, D1Client.D1Client 
       unmarked({ db, projection, at })
 
     const author = { at: WriteAt, by: MemberId, committed: D1Instant }
-    // What a replace and an edit both write beside the record: one more revision, and who made it and when.
-    const changedNow = (r: {
+    // What a replace and an edit both write: the record and the version it made, one more revision, and who made it and
+    // when.
+    const recorded = { ...author, fields: ItemRow.fields.fields, version: ItemRow.fields.version }
+    const changedTo = (r: {
       readonly db: DrizzleBuilders
-      readonly at: WriteAt.Encoded
-      readonly by: string
-      readonly committed: string
-    }) => ({
-      revision: sql`${itemRow.revision} + 1`,
-      changedById: r.by,
-      changedBy: memberNameOf({ db: r.db, organizationId: r.at.organizationId, by: r.by }),
-      changedAt: r.committed
-    })
+      readonly write: {
+        readonly at: WriteAt.Encoded
+        readonly by: string
+        readonly committed: string
+        readonly fields: string
+        readonly version: string
+      }
+      readonly label: { readonly aisle?: string }
+    }) =>
+      r.db
+        .update(itemRow)
+        .set({
+          ...r.label,
+          fields: r.write.fields,
+          version: r.write.version,
+          revision: sql`${itemRow.revision} + 1`,
+          changedById: r.write.by,
+          changedBy: memberNameOf({ db: r.db, organizationId: r.write.at.organizationId, by: r.write.by }),
+          changedAt: r.write.committed
+        })
+        .where(and(item(r.write.at), fresh({ db: r.db, at: r.write.at })))
     const replace = yield* Drizzle.statement({
-      Request: S.Struct({ ...author, fields: ItemRow.fields.fields, version: ItemRow.fields.version }),
+      Request: S.Struct(recorded),
       Result: NoRows,
-      build: ({ request: { at, by, committed, fields, version }, db }) =>
-        db
-          .update(itemRow)
-          .set({ fields, version, ...changedNow({ db, at, by, committed }) })
-          .where(and(item(at), fresh({ db, at })))
+      build: ({ request, db }) => changedTo({ db, write: request, label: {} })
     })
     // A person's edit: the record, the aisle label and the version it made. A replace and a restore leave the label.
     const edit = yield* Drizzle.statement({
-      Request: S.Struct({
-        ...author,
-        fields: ItemRow.fields.fields,
-        aisle: ItemRow.fields.aisle,
-        version: ItemRow.fields.version
-      }),
+      Request: S.Struct({ ...recorded, aisle: ItemRow.fields.aisle }),
       Result: NoRows,
-      build: ({ request: { at, by, committed, fields, aisle, version }, db }) =>
-        db
-          .update(itemRow)
-          .set({ fields, aisle, version, ...changedNow({ db, at, by, committed }) })
-          .where(and(item(at), fresh({ db, at })))
+      build: ({ request, db }) => changedTo({ db, write: request, label: Struct.pick(request, ["aisle"]) })
     })
     // Read from the row just updated. A missing row produces no line, whereas a missing member fails the batch.
     const editedLine = yield* Drizzle.statement({

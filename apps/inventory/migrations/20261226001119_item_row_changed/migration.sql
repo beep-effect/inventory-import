@@ -1,6 +1,7 @@
 -- Add who last changed an item and when to itemRow, and to itemRowCopy the same three as the row held them before the
 -- replace that made the copy, so a take-back can put them back. The columns are added in place, each with its named
--- check: no row is emptied, no rowid moves, and the search triggers stay (they follow `fields` alone).
+-- check: no row is emptied, no rowid moves, and the search triggers stay (they follow `fields` alone). Last come the two
+-- indexes that find what an import created and replaced by the import.
 ALTER TABLE `itemRow` ADD COLUMN `changedById` text CONSTRAINT "itemRow_changedById_encoded" CHECK("changedById" IS NULL OR typeof("changedById") = 'text');--> statement-breakpoint
 ALTER TABLE `itemRow` ADD COLUMN `changedBy` text CONSTRAINT "itemRow_changedBy_encoded" CHECK("changedBy" IS NULL OR typeof("changedBy") = 'text');--> statement-breakpoint
 ALTER TABLE `itemRow` ADD COLUMN `changedAt` text CONSTRAINT "itemRow_changedAt_encoded" CHECK("changedAt" IS NULL OR typeof("changedAt") = 'text');--> statement-breakpoint
@@ -23,4 +24,6 @@ UPDATE `itemRowCopy` SET (`changedById`, `changedBy`, `changedAt`) = (
   WHERE i.`organizationId` = `itemRowCopy`.`organizationId`
     AND i.`skuKey` = substr(`itemRowCopy`.`item`, length(`itemRowCopy`.`organizationId`) + 2)
     AND i.`organizationId` || '/' || i.`skuKey` = `itemRowCopy`.`item`
-);
+);--> statement-breakpoint
+CREATE INDEX `itemRow_import` ON `itemRow` (`organizationId`,`importId`);--> statement-breakpoint
+CREATE INDEX `itemRowCopy_import` ON `itemRowCopy` (`organizationId`,`importId`,`restored`);

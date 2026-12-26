@@ -119,25 +119,23 @@ const changedOnce: {
     )
 )
 
-/** The change a replace found on its item, kept under the version it made, as D1 keeps it on the copy. */
-const beforeReplace = (r: {
+/** The change a replace found on its item, kept under its import and the version it made, as D1 keeps it on the copy. */
+const beforeReplace = ({
+  state,
+  write: { copy, version }
+}: {
   readonly state: ItemRowsState
   readonly write: ItemRowWrite.Replaced
-}): ItemRowsState["before"] =>
-  HashMap.get(r.state.standing, r.write.copy.item).pipe(
+}): ItemRowsState["before"] => {
+  const replace = ReplaceKey.make({ item: copy.item, importId: copy.importId, version })
+  return HashMap.get(state.standing, copy.item).pipe(
     O.flatMap(Struct.get("changed")),
     O.match({
-      onNone: () => r.state.before,
-      onSome: (changed) =>
-        HashMap.set(r.state.before, ReplaceKey.make({ item: r.write.copy.item, version: r.write.version }), changed)
+      onNone: () => state.before,
+      onSome: (changed) => HashMap.set(state.before, replace, changed)
     })
   )
-
-/** The change a restore puts back: the one kept for the replace that made the version the row is on. */
-const changePutBack = (r: { readonly state: ItemRowsState; readonly item: ItemInstance }): RowStanding["changed"] =>
-  HashMap.get(r.state.rows, r.item).pipe(
-    O.flatMap(({ version }) => HashMap.get(r.state.before, ReplaceKey.make({ item: r.item, version })))
-  )
+}
 
 /** One write made on the state, as its statements are on D1. */
 const applied: {
@@ -157,12 +155,18 @@ const applied: {
         before: beforeReplace({ state, write: w }),
         copies: A.append(state.copies, w.copy)
       }),
-    Restored: (w) =>
-      Struct.assign(state, {
-        rows: withRecord(state.rows, w.item, w),
-        standing: changedOnce(state.standing, w.item, changePutBack({ state, item: w.item })),
+    Restored: (w) => {
+      const { importId, item } = w
+      // The change kept for this import's replace that made the version the row is on. With no such replace, none.
+      const putBack = HashMap.get(state.rows, item).pipe(
+        O.flatMap(({ version }) => HashMap.get(state.before, ReplaceKey.make({ item, importId, version })))
+      )
+      return Struct.assign(state, {
+        rows: withRecord(state.rows, item, w),
+        standing: changedOnce(state.standing, item, putBack),
         copies: restoring(state, w)
-      }),
+      })
+    },
     Removed: (w) =>
       Struct.assign(state, {
         rows: HashMap.remove(state.rows, w.item),

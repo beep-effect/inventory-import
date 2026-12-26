@@ -19,6 +19,7 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import { ImportLine } from "@inventory/kernel/ImportLine"
 
 import { $I } from "../../internal/identity.ts"
+import { ImportKey } from "../../values/ImportKey.id.ts"
 import { Version } from "../ItemText.schema.ts"
 import { ItemInstance } from "./ItemInstance.value.ts"
 import { ItemRow } from "./ItemRow.value.ts"
@@ -55,18 +56,20 @@ export declare namespace RowChange {
 }
 
 /**
- * The replace a kept copy belongs to: the item and the version the replace made
+ * The replace a kept copy belongs to: the item, the import that replaced it and the version the replace made
  *
- * @see {@link ReplaceKey.Encoded} for the `item` and `version` fields
+ * @see {@link ReplaceKey.Encoded} for the `item`, `importId` and `version` fields
  * @category models
  */
 export class ReplaceKey extends S.Opaque<ReplaceKey, { readonly brand: unique symbol }>()(
   S.Struct({
     item: ItemInstance.pipe(S.annotateKey({ description: "The item replaced" })),
+    importId: ImportKey.pipe(S.annotateKey({ description: "The import that replaced it" })),
     version: Version.pipe(S.annotateKey({ description: "The version the replace made" }))
   }).pipe(
     $I.annotate("ReplaceKey", {
-      description: "The replace a kept copy belongs to: the item and the version the replace made"
+      description:
+        "The replace a kept copy belongs to: the item, the import that replaced it and the version the replace made"
     })
   )
 ) {}
@@ -74,11 +77,12 @@ export declare namespace ReplaceKey {
   /**
    * The `ReplaceKey` shape as it is encoded.
    *
-   * @see {@link ReplaceKey} for the schema that checks the `item` and `version` fields
+   * @see {@link ReplaceKey} for the schema that checks the `item`, `importId` and `version` fields
    * @category models
    */
   export interface Encoded {
     readonly item: ItemInstance.Encoded
+    readonly importId: ImportKey.Encoded
     readonly version: Version.Encoded
   }
 }

@@ -39,15 +39,12 @@ import { ActivityId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { TestDatabase } from "./support/app.ts"
+import { asFirst, asSecond, firstImport, itemOf, secondImport } from "./support/itemWrites.ts"
 
 const prairie = "org_prairie"
 const northline = "org_northline"
 const organizations = [prairie, northline] as const
-const firstImport = ImportId.make("00000000-0000-4000-8000-000000000001")
-const secondImport = ImportId.make("00000000-0000-4000-8000-000000000002")
 const thirdImport = ImportId.make("00000000-0000-4000-8000-000000000003")
-const asFirst = '{"sku":"BLT-0042","name":"Steel Bolt","unitCost":"3"}'
-const asSecond = '{"sku":"BLT-0042","name":"Steel Bolt M8","unitCost":"3.25"}'
 const asThird = '{"sku":"BLT-0042","name":"Steel Bolt M8 zinc","unitCost":"3.40"}'
 // The record after a person's edit, which also says where the item is kept.
 const asEdited =
@@ -68,84 +65,6 @@ type Held = {
 }
 
 const byItem = Order.mapInput(Order.String, (row: ItemRow): string => row.item)
-
-/** One item of one organization, under a SKU no other case uses, and the writes its events make. */
-const itemOf = (of: { readonly organizationId: string; readonly sku: string }) => {
-  const item = `${of.organizationId}/${of.sku}`
-  const at = (seq: number) => WritePlace.make({ stream: `Item/${item}`, seq })
-  const created = (seq: number) =>
-    ItemRowWrite.cases.Created.make({
-      place: at(seq),
-      at: DateTime.makeUnsafe("2026-12-15T00:00:00Z"),
-      row: ItemRow.make({
-        item,
-        organizationId: of.organizationId,
-        createdBy: "mem_dana",
-        importId: firstImport,
-        confirm: "confirm-1",
-        row: 2,
-        part: 0,
-        fields: asFirst,
-        version: "v1"
-      })
-    })
-  const replaced = (r: {
-    readonly seq: number
-    readonly importId: ImportId
-    readonly was: string
-    readonly wasVersion: string
-    readonly fields: string
-    readonly version: string
-  }) =>
-    ItemRowWrite.cases.Replaced.make({
-      place: at(r.seq),
-      at: DateTime.makeUnsafe("2026-12-18T09:00:00Z"),
-      fields: r.fields,
-      version: r.version,
-      copy: ReplacedCopy.make({
-        item,
-        importId: r.importId,
-        confirm: `confirm-of-${r.importId}`,
-        by: "mem_marcus",
-        fields: r.was,
-        version: r.wasVersion,
-        replacedBy: r.version,
-        restored: false
-      })
-    })
-  const restored = (r: {
-    readonly seq: number
-    readonly importId: ImportId
-    readonly fields: string
-    readonly version: string
-  }) =>
-    ItemRowWrite.cases.Restored.make({
-      place: at(r.seq),
-      item,
-      importId: r.importId,
-      fields: r.fields,
-      version: r.version
-    })
-  const removed = (seq: number) => ItemRowWrite.cases.Removed.make({ place: at(seq), item })
-  const edited = (e: {
-    readonly seq: number
-    readonly fields: string
-    readonly aisle: string
-    readonly version: string
-  }) =>
-    ItemRowWrite.cases.Edited.make({
-      place: at(e.seq),
-      item,
-      by: "mem_dana",
-      at: DateTime.makeUnsafe("2026-12-19T13:00:00Z"),
-      audit: O.some(EditAudit.make({ operator: "Casey" })),
-      fields: e.fields,
-      aisle: e.aisle,
-      version: e.version
-    })
-  const secondOverFirst = { importId: secondImport, was: asFirst, wasVersion: "v1", fields: asSecond, version: "v2" }
-  return { item, created, replaced, restored, removed, edited, secondOverFirst }
-}
 
 /** One call of `write`: one organization's writes, of one item or several, as `ItemRows` hands a batch of its key. */
 type Call = { readonly organizationId: string; readonly writes: ReadonlyArray<ItemRowWrite> }

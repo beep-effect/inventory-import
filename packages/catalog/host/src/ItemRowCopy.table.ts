@@ -39,6 +39,8 @@ export const itemRowCopy = sqliteTable(
     primaryKey({ columns: [t.organizationId, t.item, t.stream, t.seq] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
     index("itemRowCopy_restoring").on(t.organizationId, t.item, t.importId, t.restored, t.replacedBy),
+    // What an import replaced and no take-back put back, as its view and its take-back read it.
+    index("itemRowCopy_import").on(t.organizationId, t.importId, t.restored),
     check("itemRowCopy_restored_bit", sql`${t.restored} IN (0, 1)`)
   ]
 )

@@ -1,10 +1,11 @@
 {
-  "version": "7",
   "dialect": "sqlite",
-  "id": "eb1f17d7-ede6-47e0-ba20-078e3c8266c5",
+  "version": "7",
+  "id": "ff55ee50-3d1e-4164-9003-b5dc921edaef",
   "prevIds": [
     "23e29161-b69c-4c4a-9428-2087ff9efd3e"
   ],
+  "renames": [],
   "ddl": [
     {
       "name": "accessProjectionMarker",
@@ -7647,6 +7648,24 @@
       "entityType": "indexes"
     },
     {
+      "table": "itemRow",
+      "name": "itemRow_import",
+      "columns": [
+        {
+          "value": "organizationId",
+          "isExpression": false
+        },
+        {
+          "value": "importId",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
       "table": "itemRowCopy",
       "name": "itemRowCopy_restoring",
       "columns": [
@@ -7668,6 +7687,28 @@
         },
         {
           "value": "replacedBy",
+          "isExpression": false
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "itemRowCopy",
+      "name": "itemRowCopy_import",
+      "columns": [
+        {
+          "value": "organizationId",
+          "isExpression": false
+        },
+        {
+          "value": "importId",
+          "isExpression": false
+        },
+        {
+          "value": "restored",
           "isExpression": false
         }
       ],
@@ -13787,6 +13828,5 @@
       "value": "typeof(\"state\") = 'text'",
       "entityType": "checks"
     }
-  ],
-  "renames": []
+  ]
 }
