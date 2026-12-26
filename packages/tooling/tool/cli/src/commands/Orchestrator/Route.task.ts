@@ -14,8 +14,8 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 
 import type { RepoError } from "../../Cli.errors.ts"
 import { MergeGitHub } from "../Pr/MergeGitHub.service.ts"
@@ -25,6 +25,7 @@ import { RoleStore } from "./RoleStore.service.ts"
 import { routeOf } from "./Route.rules.ts"
 import { RouteFinding } from "./Route.schema.ts"
 import { ThreadSend } from "./ThreadSend.service.ts"
+import { ThreadGone } from "./Wake.errors.ts"
 
 /** A thread with nothing in its place: gone is said, and one that could not be read stays, since it may answer later. */
 const settledThread = Effect.fn("Orchestrator.settledThread")(function* (
@@ -58,7 +59,7 @@ const settledFinding = Effect.fn("Orchestrator.settledFinding")(function* (
   const lost = { threadId: finding.threadId, said: helper.failure.said }
   const instead = yield* settledThread(root)
   if (RouteFinding.guards.Reach(instead)) return [RouteFinding.cases.HelperLost.make({ ...lost, root }), instead]
-  return P.isTagged(helper.failure, "ThreadGone")
+  return S.is(ThreadGone)(helper.failure)
     ? [RouteFinding.cases.ThreadLost.make(lost), instead]
     : [RouteFinding.cases.Reach.make({ threadId: finding.threadId }), instead]
 })

@@ -20,7 +20,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 import * as Schedule from "effect/Schedule"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -62,7 +62,7 @@ import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
 import type { ToldRecordShape } from "../src/commands/Orchestrator/ToldRecord.service.ts"
 import { ToldRecord } from "../src/commands/Orchestrator/ToldRecord.service.ts"
-import { ThreadSendFailed } from "../src/commands/Orchestrator/Wake.errors.ts"
+import { ThreadGone, ThreadSendFailed } from "../src/commands/Orchestrator/Wake.errors.ts"
 import { ThreadPost } from "../src/commands/Orchestrator/Wake.schema.ts"
 import { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
 import { MergeTarget } from "../src/commands/Pr/PrMerge.schema.ts"
@@ -1150,7 +1150,7 @@ esac
             ConfigProvider.fromUnknown({ T3CODE_CLI_PATH: repo.join(repo.root, "t3") })
           )
         )
-        expect(A.map(failures, (failed) => failed._tag)).toStrictEqual(["ThreadGone", "ThreadSendFailed"])
+        expect(A.map(failures, S.is(ThreadGone))).toStrictEqual([true, false])
       })
     )
   )
