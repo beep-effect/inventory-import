@@ -6,6 +6,7 @@
  */
 
 import type * as Config from "effect/Config"
+import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
@@ -26,7 +27,7 @@ import type {
   OutboxUnwritable,
   ViewStopped
 } from "@beep/agent-record/AgentRecordTool"
-import type { LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
+import type { EnrolledRepository, LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 
 import { agentsCaptureCommand } from "../../src/Agents.command.ts"
 import type { OwnCapture } from "../../src/OwnCapture.task.ts"
@@ -37,8 +38,8 @@ import { privateModels } from "./ModelLines.fixture.ts"
 /** The name Claude Code gives the folder of a working directory: a hyphen for all but a letter or a digit. */
 export const projectFolder = (directory: string): string => Str.replace(/[^A-Za-z0-9]/g, "-")(directory)
 
-const ownedBy = (mine: ReadonlyArray<string>): OwnerList =>
-  OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: mine }] })
+const ownedBy = (mine: ReadonlyArray<string>, repositories: ReadonlyArray<EnrolledRepository> = []): OwnerList =>
+  OwnerList.make({ listed: [{ owner: MineOwner.make({}), folders: mine }], repositories })
 
 /** What planning a run may fail with. */
 export type RunFails =
@@ -49,27 +50,34 @@ export type RunFails =
   | SourceUnreadable
   | ViewStopped
 
-/** The next day's run over one folder of projects, whose threads in the given folders are the person's own. */
+/** The next run over some folders of projects, a day later unless said, whose threads in the given folders are the person's own. */
 export const nextRun = Effect.fnUntraced(function* (input: {
   readonly projects: string
+  /** Other folders of projects, read after that one. */
+  readonly copies?: ReadonlyArray<string>
   readonly data: string
   readonly enrollment: LocalEnrollment
   readonly mine: ReadonlyArray<string>
+  /** The names that the list of owners gives. */
+  readonly repositories?: ReadonlyArray<EnrolledRepository>
   readonly refused?: Pick<RefusedSessions, "entries">
+  /** How long after the last run this one is. */
+  readonly wait?: Duration.Input
 }): Effect.fn.Return<
   OwnCapture,
   RunFails,
   FileSystem.FileSystem | Path.Path | Digest.Digest | ChildProcessSpawner.ChildProcessSpawner
 > {
-  yield* TestClock.adjust("1 day")
+  const { copies = [], wait = "1 day" } = input
+  yield* TestClock.adjust(wait)
   return yield* ownCapture({
     home: "/work",
     data: input.data,
     enrollment: input.enrollment,
-    list: ownedBy(input.mine),
+    list: ownedBy(input.mine, input.repositories),
     models: privateModels,
     refused: O.getOrElse(O.fromUndefinedOr(input.refused), () => ({ entries: [] })),
-    chosen: [input.projects]
+    chosen: [input.projects, ...copies]
   })
 })
 
