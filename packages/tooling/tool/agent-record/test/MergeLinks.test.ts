@@ -28,6 +28,7 @@ import { projectFolder } from "@beep/agent-record/ClaudeCodeReader"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { sessionMergeLinks } from "../src/MergeLinks.rules.ts"
+import { modelLine } from "./support/ModelLines.fixture.ts"
 
 layer(NodeServices.layer)("session merge links", (it) => {
   it.effect(
@@ -126,7 +127,7 @@ exec "${gitExecutable}" "$@"
             ...(id === "unknown-settings" ? {} : { model: "example-model" })
           }
         })
-        yield* fs.writeFileString(path.join(folder, id + ".jsonl"), record + "\n")
+        yield* fs.writeFileString(path.join(folder, id + ".jsonl"), record + "\n" + modelLine())
       }
       yield* cli("capture", "--data", data, "--projects", projects, "--enrollment", enrollment)
       yield* cli("rebuild", "--data", data)

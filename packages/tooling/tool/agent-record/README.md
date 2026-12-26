@@ -14,6 +14,12 @@ Each segment is redacted, compressed with zstd and then named by the hash of wha
 before compression still opens as it is. Update the checkout that rebuilds, erases and runs the weekly loop before any
 checkout that captures: an older reader takes a compressed segment for damaged text.
 
+`agents capture` leaves out every Claude Code session that one private launcher ran, with its sub-agents, and so does
+`agents owners`. It knows them by the model that Claude Code itself writes on a line, never by a name in what a tool
+answered. Capture also holds back a session that names no model yet, until a line does, since the first words stand before
+any model. Its report counts both kinds. When an ordinary session goes on under that launcher, what was captured before stays, and
+the piece of the transcript that names the private model is not captured, nor is anything after it.
+
 The briefing rebuild stages enrolled Witness partitions and digest-verified redacted segments under
 `~/.local/share/agent-record`. After the Worker confirms publication, a single rename switches the
 `tables` link to the complete generation. The weekly reader resolves that link once for a replay cut.

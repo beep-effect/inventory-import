@@ -37,6 +37,7 @@ import type { ViewStopped } from "./AgentRecordTool.errors.ts"
 import { bytesCaptured, readLines, readRest } from "./CaptureFile.task.ts"
 import type { Beginning } from "./ClaudeLine.schema.ts"
 import { makeFolderOwners, withRealFolders } from "./FolderOwners.task.ts"
+import { namesPrivateModel } from "./PrivateModels.rules.ts"
 import type { StarterCounts } from "./ThreadLinks.rules.ts"
 import { linkThreads } from "./ThreadLinks.rules.ts"
 import { Shown, beginningOf, makeShownIn, signsOf } from "./ThreadSigns.rules.ts"
@@ -62,6 +63,8 @@ interface SessionFile {
 interface FileRead {
   readonly shown: Shown
   readonly beginning: O.Option<Beginning>
+  /** Whether a line names a private model. Then nothing else that the file holds is looked into. */
+  readonly isPrivate: boolean
 }
 
 /** What a file showed, or the doubt alone where it could not be read. */
@@ -316,6 +319,8 @@ export interface ReadParts {
   readonly places: ReadonlyArray<PlaceRead>
   /** The sessions whose own transcript was read, and not a sub-agent's alone. */
   readonly transcripts: HashSet.HashSet<string>
+  /** How many sessions were left out because a private model ran in them. */
+  readonly withheld: number
   readonly unreadFiles: number
   readonly unreadLines: number
   readonly unreadRepositories: number
@@ -379,20 +384,26 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     const pieces = Stream.paginate(0, piece).pipe(
       Stream.mapAccum(
         () => !isMain,
-        (isSettled, lines) => {
+        (isSettled, lines): readonly [boolean, ReadonlyArray<FileRead>] => {
+          if (namesPrivateModel(lines)) return [true, [{ shown: Shown.sum([]), beginning: O.none(), isPrivate: true }]]
           const beginning = isSettled ? O.none<Beginning>() : beginningOf(lines)
-          return [isSettled || O.isSome(beginning), [{ shown: shownIn({ lines, isMain }), beginning }]] as const
+          return [
+            isSettled || O.isSome(beginning),
+            [{ shown: shownIn({ lines, isMain }), beginning, isPrivate: false }]
+          ]
         }
-      )
+      ),
+      Stream.takeUntil(({ isPrivate }) => isPrivate)
     )
     const read = yield* Stream.runCollect(pieces)
     return {
       shown: Shown.sum(A.map(read, ({ shown }) => shown)),
-      beginning: A.findFirst(read, ({ beginning }) => beginning)
+      beginning: A.findFirst(read, ({ beginning }) => beginning),
+      isPrivate: A.some(read, ({ isPrivate }) => isPrivate)
     }
   })
 
-  const read = yield* Effect.forEach(
+  const looked = yield* Effect.forEach(
     files,
     (one) =>
       Effect.all(
@@ -401,6 +412,14 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
       ).pipe(Effect.map(({ info, got }) => ({ ...one, info, got }))),
     { concurrency: 1 }
   )
+  // One file is enough: a session goes with its sub-agents, and with its copies in the other places.
+  const withheld = HashSet.fromIterable(
+    A.map(
+      A.filter(looked, ({ got }) => O.exists(got, ({ isPrivate }) => isPrivate)),
+      ({ session }) => session
+    )
+  )
+  const read = A.filter(looked, ({ session }) => !HashSet.has(withheld, session))
   const holders = holdersOf(read)
   const holding = (mark: string) =>
     holders.pipe(
@@ -447,14 +466,14 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
   })
 
   const ownersOf = yield* makeFolderOwners({ list, home })
-  const looked = yield* Effect.forEach(
+  const asked = yield* Effect.forEach(
     HashSet.fromIterable(
       A.flatMap(sessions, ({ all }) => [...A.map(all.ran, ({ folder }) => folder), ...all.opened, ...all.named])
     ),
     (at) => Effect.map(ownersOf(at), (found) => [at, found] as const),
     { concurrency: 16 }
   )
-  const found = HashMap.fromIterable(looked)
+  const found = HashMap.fromIterable(asked)
   const signs = signsOf((at) => HashMap.get(found, at).pipe(O.getOrElse(() => ({ owners: [], unread: [] }))))
   /**
    * A session's own transcripts can hold the same lines, so they count as copies do. Its children's are added, each once.
@@ -519,11 +538,12 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
     })),
     transcripts: HashSet.fromIterable(
       A.map(
-        A.filter(read, ({ isMain, got }) => isMain && O.isSome(got)),
+        A.filter(looked, ({ isMain, got }) => isMain && O.isSome(got)),
         ({ session }) => session
       )
     ),
-    unreadFiles: A.countBy(read, ({ got }) => O.isNone(got)),
+    withheld: HashSet.size(withheld),
+    unreadFiles: A.countBy(looked, ({ got }) => O.isNone(got)),
     unreadLines: Num.sumAll(
       A.flatMap(sessions, ({ own }) =>
         A.map(byCopy(own), (copies) =>
@@ -534,6 +554,6 @@ export const readClaudeParts = Effect.fn("ClaudeThreads.readClaudeParts")(functi
         )
       )
     ),
-    unreadRepositories: A.dedupe(A.flatMap(looked, ([, { unread }]) => unread)).length
+    unreadRepositories: A.dedupe(A.flatMap(asked, ([, { unread }]) => unread)).length
   }
 })

@@ -46,6 +46,7 @@ import { enrollCommand, sendCommand } from "../src/Transfer.command.ts"
 import type { OnTheWay } from "./support/EraseStore.fixture.ts"
 import { conflicting, eraseStore, onRoute, sessionsBuilt, turnOf, unavailable } from "./support/EraseStore.fixture.ts"
 import { withLines } from "./support/Lines.fixture.ts"
+import { modelLine } from "./support/ModelLines.fixture.ts"
 import { printed } from "./support/Processes.fixture.ts"
 import { editsList, listOn, opOver, refusedText } from "./support/Refused.fixture.ts"
 
@@ -117,7 +118,7 @@ layer(services)("an erase and the list of erased sessions", (it) => {
       const append = (session: string) =>
         fs.writeFileString(
           `${projects}/${session}.jsonl`,
-          Str.replace('"type":"user"', '"type":"user","cwd":"/invented/widgets"')(turnOf(session)),
+          Str.replace('"type":"user"', '"type":"user","cwd":"/invented/widgets"')(turnOf(session)) + modelLine(),
           { flag: "a" }
         )
       const appendBoth = Effect.forEach(["session", "keep"], append, { concurrency: 1, discard: true })

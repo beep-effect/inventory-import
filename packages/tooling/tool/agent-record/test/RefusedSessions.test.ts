@@ -51,6 +51,7 @@ import { RefusedSession, RefusedSessions } from "../src/RefusedSessions.schema.t
 import { heldRefusals, pullRefusals, writeRefusals } from "../src/RefusedSessions.task.ts"
 import { unheldStore } from "../src/SharedRebuild.task.ts"
 import { withLines } from "./support/Lines.fixture.ts"
+import { modelLine } from "./support/ModelLines.fixture.ts"
 import { printed as answered, effectfulSpawner, saidFailure } from "./support/Processes.fixture.ts"
 import type { OpCommand } from "./support/Refused.fixture.ts"
 import {
@@ -500,7 +501,11 @@ layer(Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto))("the list of er
       yield* fs.makeDirectory(projects, { recursive: true })
       yield* Effect.forEach(
         ["first", "stays"],
-        (session) => fs.writeFileString(`${projects}/${session}.jsonl`, '{"type":"user","cwd":"/invented/widgets"}\n'),
+        (session) =>
+          fs.writeFileString(
+            `${projects}/${session}.jsonl`,
+            '{"type":"user","cwd":"/invented/widgets"}\n' + modelLine()
+          ),
         { concurrency: 1, discard: true }
       )
       yield* machine.refused(setUpArgs)

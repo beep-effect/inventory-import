@@ -153,7 +153,11 @@ export const ownersCommand = Command.make(
     )
     const isChosen = A.isReadonlyArrayNonEmpty(args.projects)
     const projects = isChosen ? args.projects : yield* claudePlaces({ home, listed: list.otherProjects })
-    const { parts, places, transcripts, starters, ...unread } = yield* readClaudeParts({ projects, list, home })
+    const { parts, places, transcripts, starters, withheld, ...unread } = yield* readClaudeParts({
+      projects,
+      list,
+      home
+    })
     const others = isChosen
       ? O.none()
       : yield* unreadPlaces({ home, projects, sessions: transcripts }).pipe(Effect.asSome)
@@ -164,6 +168,7 @@ export const ownersCommand = Command.make(
     const now = yield* DateTime.now
     yield* Console.log(`${parts.length} sessions are ${threads.length} threads. Nothing was written or sent.`)
     yield* sayAll(countLines(storeCounts({ threads, now })))
+    yield* Console.log(`Sessions of the private launcher, which go to no store: ${withheld}.`)
     yield* Console.log(
       `Could not be read: ${unread.unreadFiles} files, ${unread.unreadLines} lines and ${unread.unreadRepositories} repositories.`
     )
