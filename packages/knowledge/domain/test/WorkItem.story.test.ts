@@ -8,6 +8,8 @@ import { expect, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import type * as Scope from "effect/Scope"
 
+import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
+
 import { accept, approve, clear, openStory, published, reject, submit, withdraw } from "./commandStory.ts"
 
 const withPublication = Effect.gen(function* () {
@@ -129,7 +131,12 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
     const send = yield* openStory
     yield* send(submit)
-    yield* send({ ...submit, id: "compete", proposalId: "other", pullRequest: 705 })
+    yield* send({
+      ...submit,
+      id: "compete",
+      proposalId: "other",
+      reason: Reason.cases.WaitsOnPullRequest.make({ number: 705 })
+    })
     yield* send(accept)
     for (const request of [submit, accept, reject, withdraw]) {
       expect((yield* send({ ...request, id: `late-${request.id}`, proposalId: "other", head: 0 })).result).toBe(
@@ -275,7 +282,12 @@ it.effect(
     const send = yield* openStory
     yield* send(submit)
     for (const id of ["same", "same2", "same3"]) yield* send({ ...submit, id, proposalId: id })
-    yield* send({ ...submit, id: "other", proposalId: "other", pullRequest: 705 })
+    yield* send({
+      ...submit,
+      id: "other",
+      proposalId: "other",
+      reason: Reason.cases.WaitsOnPullRequest.make({ number: 705 })
+    })
     yield* send({ ...submit, id: "opposite", proposalId: "opposite", state: "Cleared", probe: "Holds" })
     const result = yield* send(accept)
     expect(result.events).toEqual(["ProposalAccepted", "PublicationVersionPublished", "ProposalRejected"])

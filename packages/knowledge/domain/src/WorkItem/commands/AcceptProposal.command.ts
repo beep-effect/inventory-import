@@ -21,6 +21,7 @@ import { Revision } from "@inventory/knowledge-contract/values/Revision.value"
 import type { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
+import { eligibleClearance } from "../Correction.rules.ts"
 import { nextHead, proposalField, recorded, review, reviewOf } from "../Ruling.rules.ts"
 import * as Rejection from "../WorkItem.rejection.ts"
 import type { Published, WorkItemState } from "../WorkItem.state.ts"
@@ -141,6 +142,8 @@ export const decide = Effect.fn("WorkItem.AcceptProposal")(function* ({
   CurrentActor
 > {
   const { keyId, proposal } = yield* review({ state, cmd, commandId: ctx.commandId, ruling: "Accept" })
+  if (!eligibleClearance({ state, claim: proposal, reviewer: O.some(cmd.ruler.memberId) }))
+    return yield* Rejection.NotPermitted.make({})
   if (!probesStillHold({ submitted: proposalField({ proposal, key: "probes" }), fresh: cmd.probes }))
     return yield* Rejection.ProbeDoesNotHold.make({})
   const version = Version.make({

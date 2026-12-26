@@ -2,7 +2,8 @@
  * The knowledge CLI as an agent runs it: `propose`, `get-work-item` and `list-my-proposals` reach the site's knowledge
  * routes with the grant read from the environment and print what the site answered. No run writes a file or starts a
  * process, so no hook, memory file or start-up list is left behind, and a call that cannot reach the site fails
- * "Not sent: no connection." and writes nothing. A missing setting is named, and nothing is sent.
+ * "Not sent: no connection." and writes nothing. A missing setting is named, and nothing is sent. With `--sign-in` a
+ * run waits for a device approval first, and neither the device code nor the token is ever printed.
  *
  * @packageDocumentation
  */
@@ -13,7 +14,9 @@ import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -22,16 +25,24 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stdio from "effect/Stdio"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Terminal from "effect/Terminal"
 import * as Command from "effect/cli/Command"
 import * as HttpClient from "effect/http/HttpClient"
+import type * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as TestClock from "effect/testing/TestClock"
 import * as TestConsole from "effect/testing/TestConsole"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 import { ProposePayload, ProposedSource } from "@inventory/knowledge-contract/Propose.payload"
 import { BlockerState } from "@inventory/knowledge-contract/values/BlockerState.value"
+import { Correction } from "@inventory/knowledge-contract/values/Correction.value"
 import type { KnowledgeNeed } from "@inventory/knowledge-contract/values/KnowledgeNeed.value"
+import { Probe } from "@inventory/knowledge-contract/values/Probe.value"
 import { ProposalId } from "@inventory/knowledge-contract/values/ProposalId.id"
 import { Reason } from "@inventory/knowledge-contract/values/Reason.value"
 import { WorkItemAnswer } from "@inventory/knowledge-contract/values/WorkItemAnswer.value"
@@ -40,6 +51,7 @@ import { MyProposalPage } from "@inventory/knowledge-domain/WorkItem/values/MyPr
 import { knowledgeCommand } from "@inventory/knowledge-host/KnowledgeCli"
 import { KnowledgeRoutes } from "@inventory/knowledge-host/KnowledgeRoutes"
 
+import { KnowledgeNotGranted } from "../src/internal/deviceGrant.ts"
 import {
   citedPullRequest,
   emptyPage,
@@ -52,23 +64,29 @@ import {
 
 const step = WorkItemRef.make("goals/knowledge-surfaces#5")
 
-/** The claim the agent proposes, as the `--json` flag carries it. */
-const claimJson = S.encodeEffect(S.fromJsonString(ProposePayload))(
-  ProposePayload.make({
-    item: step,
-    proposalId: ProposalId.make("p-cli"),
-    state: BlockerState.Enum.Blocked,
-    reason: Reason.cases.WaitsOnBenjamin.make({}),
-    validFrom: DateTime.makeUnsafe("2026-12-01T00:00:00.000Z"),
-    correction: O.none(),
-    support: [ProposedSource.make({ pointer: citedPullRequest })],
-    probes: [],
-    head: 0,
-    note: O.none(),
-    session: O.none(),
-    model: O.none()
-  })
-)
+/** The time every run happens at, after the claims start. */
+const today = DateTime.toEpochMillis(DateTime.makeUnsafe("2026-12-26T00:00:00.000Z"))
+
+const encodeClaim = S.encodeEffect(S.fromJsonString(ProposePayload))
+
+/** The claim the agent proposes. */
+const claimed = ProposePayload.make({
+  item: step,
+  proposalId: ProposalId.make("p-cli"),
+  state: BlockerState.Enum.Blocked,
+  reason: Reason.cases.WaitsOnBenjamin.make({}),
+  validFrom: DateTime.makeUnsafe("2026-12-01T00:00:00.000Z"),
+  correction: O.none(),
+  support: [ProposedSource.make({ pointer: citedPullRequest })],
+  probes: [],
+  head: 0,
+  note: O.none(),
+  session: O.none(),
+  model: O.none()
+})
+
+/** The same claim, as the `--json` flag carries it. */
+const claimJson = encodeClaim(claimed)
 
 const stopped = (what: string) => Effect.die(Invariant.make({ message: `The knowledge CLI ${what}` }))
 
@@ -162,11 +180,115 @@ const ranAgainstSite = Effect.fnUntraced(function* (run: {
   const asked = yield* Ref.make<ReadonlyArray<KnowledgeNeed>>([])
   const writes = yield* Ref.make<ReadonlyArray<string>>([])
   const client = yield* siteClient({ routes: KnowledgeRoutes, asked, sent })
+  yield* TestClock.setTime(today)
   const failed = yield* ran({ words: run.words, client, writes, environment: run.environment })
   const sentLines = yield* Ref.get(sent)
   const askedNeeds = yield* Ref.get(asked)
   const written = yield* Ref.get(writes)
   return { failed, sent: sentLines, asked: askedNeeds, writes: written }
+})
+
+/** The secret a run polls with: it must never be printed. */
+const deviceCode = "device-code-secret"
+
+/** The shell of an agent with no grant: the site and the registered client. */
+const ungranted = { KNOWLEDGE_SITE: "https://site.test", KNOWLEDGE_CLIENT: "agents-client" }
+
+/**
+ * The site with its two sign-in routes in front: each poll takes the next answer of `polls`, and a poll after the
+ * last one is still pending. Every request to a sign-in route is recorded, as its path and its body.
+ */
+const signInSite = Effect.fnUntraced(function* (site: {
+  readonly client: HttpClient.HttpClient
+  readonly polls: ReadonlyArray<{ readonly status: number; readonly body: unknown }>
+}): Effect.fn.Return<{
+  readonly client: HttpClient.HttpClient
+  readonly signIns: Ref.Ref<ReadonlyArray<string>>
+  readonly pollsAt: Ref.Ref<ReadonlyArray<number>>
+}> {
+  const signIns = yield* Ref.make<ReadonlyArray<string>>([])
+  const pollsAt = yield* Ref.make<ReadonlyArray<number>>([])
+  const left = yield* Ref.make(site.polls)
+  const pending = { status: 400, body: { error: "authorization_pending" } }
+  const respond = Effect.fnUntraced(function* (
+    request: HttpClientRequest.HttpClientRequest
+  ): Effect.fn.Return<HttpClientResponse.HttpClientResponse> {
+    const { pathname } = new URL(request.url)
+    const body = yield* HttpServerRequest.fromClientRequest(request).text.pipe(Effect.orDie)
+    yield* Ref.update(signIns, A.append(`${pathname} ${body}`))
+    if (pathname === "/api/auth/device/code")
+      return HttpClientResponse.fromWeb(
+        request,
+        Response.json({
+          device_code: deviceCode,
+          user_code: "ABCD-EFGH",
+          verification_uri: "https://elsewhere.test/device",
+          expires_in: 600,
+          interval: 5
+        })
+      )
+    const now = yield* DateTime.now
+    yield* Ref.update(pollsAt, A.append(Duration.toSeconds(DateTime.distance(DateTime.makeUnsafe(today), now))))
+    const answer = yield* Ref.modify(
+      left,
+      A.matchLeft({ onEmpty: () => [pending, []], onNonEmpty: (next, rest) => [next, rest] })
+    )
+    return HttpClientResponse.fromWeb(request, Response.json(answer.body, { status: answer.status }))
+  })
+  const client = HttpClient.make((request) =>
+    Str.startsWith("/api/auth/")(new URL(request.url).pathname) ? respond(request) : site.client.execute(request)
+  )
+  return { client, signIns, pollsAt }
+})
+
+/** A run of `words` with `--sign-in`, the clock moved on until it ends, against a site whose polls answer `polls`. */
+const ranSigningIn = Effect.fnUntraced(function* (run: {
+  readonly words: ReadonlyArray<string>
+  readonly polls: ReadonlyArray<{ readonly status: number; readonly body: unknown }>
+}): Effect.fn.Return<
+  {
+    readonly failed: O.Option<string>
+    readonly sent: ReadonlyArray<string>
+    readonly signIns: ReadonlyArray<string>
+    readonly pollsAt: ReadonlyArray<number>
+    readonly writes: ReadonlyArray<string>
+  },
+  never,
+  Scope.Scope | Machine
+> {
+  const sent = yield* Ref.make<ReadonlyArray<string>>([])
+  const asked = yield* Ref.make<ReadonlyArray<KnowledgeNeed>>([])
+  const writes = yield* Ref.make<ReadonlyArray<string>>([])
+  const inner = yield* siteClient({ routes: KnowledgeRoutes, asked, sent })
+  const site = yield* signInSite({ client: inner, polls: run.polls })
+  yield* TestClock.setTime(today)
+  const ended = yield* Ref.make(false)
+  const running = yield* Effect.forkScoped(
+    ran({ words: [...run.words, "--sign-in"], client: site.client, writes, environment: ungranted }).pipe(
+      Effect.ensuring(Ref.set(ended, true))
+    )
+  )
+  // Yield to the request fiber before advancing the simulated polling interval.
+  yield* Effect.yieldNow.pipe(
+    Effect.andThen(TestClock.adjust(Duration.seconds(5))),
+    Effect.andThen(Ref.get(ended)),
+    Effect.repeat({ until: (over) => over, times: 1000 })
+  )
+  const failed = yield* Fiber.join(running)
+  return {
+    failed,
+    sent: yield* Ref.get(sent),
+    signIns: yield* Ref.get(site.signIns),
+    pollsAt: yield* Ref.get(site.pollsAt),
+    writes: yield* Ref.get(writes)
+  }
+})
+
+/** Everything a run printed, on either stream, as one text. */
+const everythingPrinted = Effect.gen(function* () {
+  const out = yield* TestConsole.logLines
+  const err = yield* TestConsole.errorLines
+  return A.join(A.map([...out, ...err], String), "\n")
 })
 
 layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
@@ -228,6 +350,7 @@ layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Machine> {
       const writes = yield* Ref.make<ReadonlyArray<string>>([])
       const claim = yield* claimJson
+      yield* TestClock.setTime(today)
       const failed = yield* ran({ words: ["propose", "--json", claim], client: offline, writes, environment: granted })
       assertSome(failed, "Not sent: no connection.")
       const written = yield* Ref.get(writes)
@@ -243,7 +366,10 @@ layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
         words: ["propose", "--json", claim],
         environment: { KNOWLEDGE_SITE: "https://site.test" }
       })
-      assertSome(run.failed, "Not sent: KNOWLEDGE_TOKEN is not set or cannot be read.")
+      assertSome(
+        run.failed,
+        "Not sent: KNOWLEDGE_TOKEN is not set or cannot be read. Run the command again with --sign-in to ask Benjamin for a grant."
+      )
       expect(run.asked).toEqual([])
       expect(run.sent).toEqual([])
       expect(run.writes).toEqual([])
@@ -258,10 +384,193 @@ layer(machine, { buildPerTest: true })("the knowledge CLI", (it) => {
         words: ["propose", "--json", claim],
         environment: { KNOWLEDGE_SITE: "http://site.test", KNOWLEDGE_TOKEN: grantToken }
       })
-      assertSome(run.failed, "Not sent: KNOWLEDGE_SITE is not set or cannot be read.")
+      expect(O.exists(run.failed, Str.startsWith("Not sent: KNOWLEDGE_SITE is not set or cannot be read."))).toBe(true)
       expect(run.asked).toEqual([])
       expect(run.sent).toEqual([])
       expect(run.writes).toEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "with --sign-in, a proposal waits for the approval, slows down when told and is sent with the grant",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
+      const claim = yield* claimJson
+      const run = yield* ranSigningIn({
+        words: ["propose", "--json", claim],
+        polls: [
+          { status: 400, body: { error: "authorization_pending" } },
+          { status: 400, body: { error: "slow_down" } },
+          { status: 200, body: { access_token: grantToken, token_type: "Bearer", expires_in: 3600 } }
+        ]
+      })
+      assertNone(run.failed)
+      expect(run.sent).toEqual(["submit p-cli"])
+      expect(run.writes).toEqual([])
+      expect(A.length(run.signIns)).toBe(4)
+      const gaps = A.zipWith(run.pollsAt, [0, ...run.pollsAt], (at, before) => at - before)
+      expect(A.zipWith(gaps, [5, 5, 10], (gap, least) => gap >= least)).toEqual([true, true, true])
+      const asked = A.join(run.signIns, "\n")
+      expect(asked).toContain('"scope":"knowledge:propose"')
+      expect(asked).not.toContain("knowledge:read")
+      const out = yield* TestConsole.logLines
+      expect(out).toEqual([`{"proposalId":"p-cli","digest":"${receiptDigest}"}`])
+      const printed = yield* everythingPrinted
+      expect(printed).toContain("https://site.test/device?user_code=ABCD-EFGH")
+      expect(printed).toContain("https://site.test/knowledge/sign/p-cli")
+      expect(printed).not.toContain("elsewhere.test")
+      expect(printed).not.toContain(deviceCode)
+      expect(printed).not.toContain(grantToken)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "with --sign-in, a read asks for the read scope alone",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope | Machine> {
+      const run = yield* ranSigningIn({
+        words: ["list-my-proposals"],
+        polls: [{ status: 200, body: { access_token: grantToken } }]
+      })
+      assertNone(run.failed)
+      expect(run.sent).toEqual(["my-proposals"])
+      const asked = A.join(run.signIns, "\n")
+      expect(asked).toContain('"scope":"knowledge:read"')
+      expect(asked).not.toContain("knowledge:propose")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a grant failure encodes only its tag and reason",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const denied = KnowledgeNotGranted.make({ end: "Denied" })
+      const encoded: KnowledgeNotGranted.Encoded = yield* KnowledgeNotGranted.encodeEffect(denied)
+      expect(encoded).toEqual(Struct.pick(denied, ["_tag", "end"]))
+    })
+  )
+
+  it.effect(
+    "a denied request sends nothing and says to ask why",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
+      const claim = yield* claimJson
+      const run = yield* ranSigningIn({
+        words: ["propose", "--json", claim],
+        polls: [{ status: 400, body: { error: "access_denied" } }]
+      })
+      assertSome(run.failed, "Not sent: Benjamin denied the request. Ask him why before you ask for another grant.")
+      expect(run.sent).toEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a code nobody approves stops the run when it expires",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
+      const claim = yield* claimJson
+      const run = yield* ranSigningIn({
+        words: ["propose", "--json", claim],
+        polls: []
+      })
+      assertSome(
+        run.failed,
+        "Not sent: the code expired before it was approved. Run the command again when Benjamin is there to approve it."
+      )
+      expect(run.sent).toEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "an expired grant says how to ask for a new one",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope | Machine> {
+      const run = yield* ranAgainstSite({
+        words: ["list-my-proposals"],
+        environment: { ...granted, KNOWLEDGE_TOKEN: "an-expired-token" }
+      })
+      const said = yield* Effect.fromOption(run.failed).pipe(Effect.orDie)
+      expect(said).toContain("(401)")
+      expect(said).toContain("UnreadableGrant")
+      expect(said).toContain("run the command again with --sign-in")
+      expect(said).not.toContain("an-expired-token")
+      expect(run.sent).toEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "example-proposal prints a claim the route's schema reads and check-proposal passes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
+      const printed = yield* ranAgainstSite({ words: ["example-proposal"], environment: {} })
+      assertNone(printed.failed)
+      const lines = yield* TestConsole.logLines
+      const [claim] = yield* S.decodeUnknownEffect(ProposePayload.pipe(S.fromJsonString, S.Array))(lines)
+      expect(claim?.item).toBe("goals/knowledge-app#3")
+      const checked = yield* ranAgainstSite({
+        words: ["check-proposal", "--json", A.join(A.map(lines, String), "\n")],
+        environment: {}
+      })
+      assertNone(checked.failed)
+      expect(checked.sent).toEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "revision zero is never a published refutation target",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
+      const claim = yield* encodeClaim(
+        ProposePayload.make(
+          Struct.assign(claimed, {
+            head: 1,
+            correction: O.some(Correction.cases.Refuted.make({ refutes: 0 })),
+            probes: [Probe.cases.GoalDone.make({ goal: "forms" })]
+          })
+        )
+      )
+      const run = yield* ranSigningIn({ words: ["propose", "--json", claim], polls: [] })
+      const said = yield* Effect.fromOption(run.failed).pipe(Effect.orDie)
+      expect(said).toContain("from 1 through head")
+      expect(run.signIns).toEqual([])
+      expect(run.sent).toEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a goal probe cannot clear a step and costs no device approval",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
+      const claim = yield* encodeClaim(
+        ProposePayload.make(
+          Struct.assign(claimed, {
+            state: BlockerState.Enum.Cleared,
+            reason: Reason.cases.WaitsOnStep.make({ goal: "forms", step: 2 }),
+            probes: [Probe.cases.GoalDone.make({ goal: "forms" })]
+          })
+        )
+      )
+      const run = yield* ranSigningIn({ words: ["propose", "--json", claim], polls: [] })
+      const said = yield* Effect.fromOption(run.failed).pipe(Effect.orDie)
+      expect(said).toContain("leave it to Benjamin")
+      expect(run.signIns).toEqual([])
+      expect(run.sent).toEqual([])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "a claim with problems names them all, is not sent and asks nobody for a grant",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope | Machine> {
+      const claim = yield* encodeClaim(
+        ProposePayload.make(
+          Struct.assign(claimed, {
+            state: BlockerState.Enum.Cleared,
+            validFrom: DateTime.makeUnsafe("2027-01-01T00:00:00.000Z"),
+            head: 1
+          })
+        )
+      )
+      const run = yield* ranSigningIn({
+        words: ["propose", "--json", claim],
+        polls: []
+      })
+      const said = yield* Effect.fromOption(run.failed).pipe(Effect.orDie)
+      expect(said).toContain("validFrom is in the future")
+      expect(said).toContain("Add correction")
+      expect(said).toContain("needs a probe")
+      expect(run.signIns).toEqual([])
+      expect(run.sent).toEqual([])
     }, Effect.scoped)
   )
 })
