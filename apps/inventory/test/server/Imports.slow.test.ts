@@ -32,6 +32,8 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as SqlClient from "effect/sql/SqlClient"
+import type * as SqlError from "effect/sql/SqlError"
 
 import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { UnknownValue } from "@beep/schema/Wire"
@@ -39,13 +41,8 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
-import type {
-  AlreadyImported,
-  DraftBusy,
-  ImportKept,
-  UploadNotFound
-} from "@inventory/catalog-contract/Import/Import.rejection"
-import { DraftMoved, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import type { AlreadyImported, DraftBusy, UploadNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
+import { DraftMoved, ImportKept, ImportNotFound } from "@inventory/catalog-contract/Import/Import.rejection"
 import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ReviewFailure } from "@inventory/catalog-contract/Import/values/ReviewFailure.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -112,9 +109,14 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       | InternalServerErrorProblem
       | CrossSiteRequest
       | HttpClientError
-      | StorageUnavailable,
+      | SqlError.SqlError,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports"> | Models | ImportStore | ChildProcessSpawner.ChildProcessSpawner | Path.Path
+      | TestApiNeeds<"activity" | "imports">
+      | Models
+      | ImportStore
+      | ChildProcessSpawner.ChildProcessSpawner
+      | Path.Path
+      | SqlClient.SqlClient
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const marcus = as("mem_marcus")
@@ -169,7 +171,7 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         ])
       )
 
-      // The ontology export names the original D1 rows by their own ids.
+      // The ontology export names the stored items by their own ids.
       const legacy = yield* storedItems("org_prairie")
       // Gate 11 consumes the read before another import or edit, without loading ontology code in the app.
       const confirmations = A.filter(confirmed.history, ImportEvent.guards.Confirmed)
@@ -351,10 +353,10 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
         2,
         ["fragile"]
       ])
-      // D1's legacy row has an id of its own; its SKU is the one the model's item has.
-      const mirrored = yield* storedItems("org_prairie")
-      const mirroredCrate = yield* Effect.fromOption(A.findFirst(mirrored, (row) => row.sku === crate.sku))
-      expect([mirroredCrate.name, digits(mirroredCrate.unitCost), mirroredCrate.revision, mirroredCrate.tags]).toEqual([
+      // The edit's answer is what is stored.
+      const rows = yield* storedItems("org_prairie")
+      const storedCrate = yield* Effect.fromOption(A.findFirst(rows, (row) => row.sku === crate.sku))
+      expect([storedCrate.name, digits(storedCrate.unitCost), storedCrate.revision, storedCrate.tags]).toEqual([
         edited.name,
         "4.6",
         2,
@@ -362,6 +364,17 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       ])
       const before = yield* client.imports.get({ query: { row: [] }, params: { id: first.id } }).pipe(marcus)
       expect([before.takeBack.removable, before.takeBack.changedCount]).toEqual([24, 1])
+      // A confirmed import is never removed: it is refused in words, and every item stays.
+      const kept = yield* client.imports
+        .remove({ params: { id: first.id }, payload: removeOf(before) })
+        .pipe(marcus, Effect.result)
+      expect(kept).toEqual(
+        Result.fail(
+          ImportKept.make({ detail: ReviewFailure.cases.KeptConfirmed.make({ fileName: "items_clean.csv" }) })
+        )
+      )
+      const afterRefusal = yield* itemsAs("mem_marcus")
+      expect(afterRefusal).toHaveLength(181)
       const taken = yield* client.imports
         .takeBack({ params: { id: first.id }, payload: takeBackOf(before) })
         .pipe(marcus)
@@ -370,6 +383,13 @@ layer(Layer.merge(TypedApp, NodeServices.layer))("an import of items", (it) => {
       yield* itemsTakenBack({ importId: first.id, memberId: "mem_marcus" })
       const storedAt403 = yield* itemsAs("mem_marcus")
       expect(storedAt403).toHaveLength(157)
+
+      // Three confirms, a replacement, an edit and a take-back, and the former tables hold nothing of them.
+      const sql = yield* SqlClient.SqlClient
+      const former = yield* sql`SELECT 'item' AS held FROM item UNION ALL SELECT 'batch' FROM importBatch
+        UNION ALL SELECT 'outcome' FROM importOutcome UNION ALL SELECT 'change' FROM importChange
+        UNION ALL SELECT 'replaced' FROM importReplaced`
+      expect(former).toEqual([])
     })
   )
 })

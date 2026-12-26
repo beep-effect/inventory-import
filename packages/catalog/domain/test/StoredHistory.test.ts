@@ -1,7 +1,7 @@
 /**
  * The rule that tells an import's history from the model's rows of its confirms (`storedHistoryOf`), and what of it
- * a screen is told (`toldHistoryOf`), with whether a take-back is still running (`takeBackUnderWay`). The one thing not to break: a take-back of several confirms is told once with its
- * walk's own numbers, never their sum.
+ * a screen is told (`toldHistoryOf`), with whether a take-back is still running (`takeBackUnderWay`). The one thing not
+ * to break: a take-back of several confirms is told once with its walk's own numbers, never their sum.
  *
  * @packageDocumentation
  */

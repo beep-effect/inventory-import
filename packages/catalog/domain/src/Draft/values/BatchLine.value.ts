@@ -53,8 +53,8 @@ export declare namespace BatchAction {
  *
  * **Details**
  *
- * One line of Activity a confirm or a take-back writes: today's `activity` row, with the press it says (`press`), so
- * Activity can leave out a line whose press today's tables refused.
+ * One line of Activity a confirm or a take-back writes: what an `activity` row holds, with the press it says (`press`),
+ * so one press never gives two lines of the same kind.
  *
  * @see {@link BatchLine.Encoded} for fields such as `fact` and `id`
  * @category models
@@ -79,8 +79,7 @@ export class BatchLine extends S.Opaque<BatchLine, { readonly brand: unique symb
     ),
     press: S.String.check(S.isMinLength(1)).pipe(
       S.annotateKey({
-        description:
-          "The press the line says: the confirm's batch id, or the take-back's command id; Activity shows the line once today's tables hold that press"
+        description: "The press the line says: the confirm's batch id, or the take-back's command id"
       })
     ),
     action: BatchAction.pipe(S.annotateKey({ description: "The title shown in Activity" })),

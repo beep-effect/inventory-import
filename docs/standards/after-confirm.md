@@ -28,15 +28,14 @@ what was stored, not from what was meant to be.
   is stored.
 - **A Confirm the app accepted is finished for the person** when one of our own writes then fails (Benjamin,
   2026-12-25): the page says the items are being written, then shows the result, with no second press and no failure
-  line. Check: `apps/inventory/test/server/ConfirmRefusedAfterModel.slow.test.ts`. So is a take-back: the page shows
+  line. Check: `apps/inventory/test/server/ConfirmStillWriting.slow.test.ts`. So is a take-back: the page shows
   the import taken back, and Activity says it once. A take-back whose answer was lost is sent once more under the same
   id: accepted the first time, it is answered as it was then, and one that never arrived is taken now. Where the app
-  still cannot tell whether it accepted the take-back, or its own write fails again, the person reads that nothing
-  could be loaded just now, never that nothing was changed. If the app had accepted it, a later read of the import
-  finishes it; if it had not, the import stands as it was and the person presses again. A take-back that was stored and
-  lost only its answer is not written again: the counts the person reads are the ones first stored. Check:
-  `packages/catalog/domain/test/Endpoints.test.ts`, "a take-back that failed on our side",
-  `apps/inventory/test/server/FailedWrites.slow.test.ts` and `apps/inventory/test/server/WorkerFaults.slow.test.ts`.
+  still cannot tell whether it accepted the take-back, the person reads that nothing
+  could be loaded just now, never that nothing was changed. If the app had accepted it, its records go without another
+  press and the import then reads as taken back; if it had not, the import stands as it was and the person presses
+  again. Check: `packages/catalog/domain/test/Endpoints.test.ts`, "a take-back that failed on our side", and
+  `apps/inventory/test/server/WorkerFaults.slow.test.ts`.
 - **A Confirm that failed before the app accepted it is in Activity too**: "Import failed, nothing was written", with the
   file's name, who tried and the reference, and nothing of it is stored; so is a take-back known not to have been
   accepted, "Take-back failed, nothing was changed" (`docs/standards/errors.md`). Check:

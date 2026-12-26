@@ -1,8 +1,7 @@
 /**
  * Reads the versions of imported items that a take-back can still remove or restore. These versions come
  * from the ItemRows projection's `itemRow` and `itemRowCopy` tables, which the item instances use to decide
- * whether to accept each command. The legacy take-back batch writes separate rows for the Items and Result pages.
- * Each query scopes its rows to the organization first.
+ * whether to accept each command. Each query scopes its rows to the organization first.
  *
  * **Details**
  *

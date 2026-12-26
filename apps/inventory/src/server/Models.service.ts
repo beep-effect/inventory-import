@@ -1444,8 +1444,8 @@ export const ImportCommandsOverCatalog = Layer.effect(
       yield* namesFlow(commandId)
       const receipt = yield* member.ReopenImport({ importId, seen }, { commandId, headers }).pipe(
         Effect.catchIf(ReopenRefusal.is, Effect.fail, workerFailed({ step: "ImportCommands.reopen", during: "Write" })),
-        // A racing reopen may have committed after we read seen. Wait for its own change before allowing
-        // the handler to repair an older reopen. A timeout fails this request without touching the draft.
+        // A racing reopen may have committed after we read seen. Wait for its own change, so the handler answers with
+        // the import as that reopen left it. A timeout fails this request.
         Effect.tapErrorTag("NotClosed", () =>
           waitForDraftRows({
             // A model that just refused NotClosed held this import: a record gone since is still being written, never an

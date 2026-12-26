@@ -90,12 +90,12 @@ export class ImportView extends S.Class<ImportView, { readonly brand: unique sym
       .pipe(emptyWhenLeftOut({ empty: [], isEmpty: A.isReadonlyArrayEmpty })),
     change: S.Int.annotateKey({
       description:
-        "The import's last change this view was read at: goes up with everything done to the import, a decision included. Of two views the one with the later change is the newer, and of two at one change the one with the later revision",
+        "The import's last change this view was read at: goes up with everything done to the import, a decision, a confirm and a take-back included. Of two views the one with the later change is the newer",
       examples: [12]
     }),
     revision: S.Int.annotateKey({
       description:
-        "Goes up when the import is confirmed, reopened or taken back. A decision or a match moves `change` alone",
+        "Stays as it is whatever is done to the import. `change` says whether something was done since a view was read",
       examples: [3]
     }),
     progress: S.Struct({

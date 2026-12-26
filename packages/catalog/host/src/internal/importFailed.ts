@@ -1,8 +1,8 @@
 /**
  * The audit line of a confirm or take-back that died on our side: a part of `ImportStore.adapter.ts`. The one thing
- * not to break: it is written on its own, after the failed batch, and only while nothing that batch would have
- * written is stored, checked in the same statement. A batch is all or nothing, but its answer is decoded after it
- * ran (`D1Shape.batch`), so a write can die after it landed: then its own line is stored and this one is not.
+ * not to break: it is written on its own, after the press failed, and only while nothing of that press is stored,
+ * checked in the same statement. A press can fail for the person after the model took it: then the model's own line is
+ * stored and this one is not.
  *
  * @packageDocumentation
  */

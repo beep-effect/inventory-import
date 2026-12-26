@@ -1,7 +1,7 @@
 /**
- * The lists a confirm carries, the guard that holds it to what its judgement read, the repair of a reopen and the two
- * listings: a part of `ImportStore.adapter.ts`. The one thing not to break: a write's lists are put, read and dropped in
- * that write's own batch.
+ * The two listings of imports, open and past, and the lists the store's own confirm carries: a part of
+ * `ImportStore.adapter.ts`. The one thing not to break: an import whose confirm is still being written is listed as
+ * such, never as one that is done.
  *
  * @packageDocumentation
  */

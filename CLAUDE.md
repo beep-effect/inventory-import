@@ -221,8 +221,8 @@ goes wrong.
 - **After Confirm, the result tells the whole truth**: what was imported, changed and left out, the left-out in named
   parts with counts and reasons that add up to the rows in the file, each number read back from what is stored
   (`docs/standards/after-confirm.md`).
-- **A confirmed import can be taken back** while its records are unchanged: one atomic write, a changed record kept
-  and named, the take-back recorded (`takeBack` in `packages/catalog/host/src/ImportStore.adapter.ts`, the Result step's button).
+- **A confirmed import can be taken back** while its records are unchanged: the press is recorded once, then its
+  records go one by one, a changed one kept and named (`TakeBackItems` in `packages/catalog/domain/src/Item/TakeBackItems.saga.ts`, the Result step's button).
 - **A second import of the same file adds nothing** and says so, counted from what is stored. Keys are normalised
   before comparing (case and spaces; punctuation is kept, so SHH-9574 and SHH9574 are two items: Benjamin,
   2026-11-29). Whether a re-import of a changed row updates it, keeps what is stored or asks is Benjamin's decision
