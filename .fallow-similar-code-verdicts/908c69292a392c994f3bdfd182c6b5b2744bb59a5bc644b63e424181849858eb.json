@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:908c69292a392c994f3bdfd182c6b5b2744bb59a5bc644b63e424181849858eb",
+  "review_key": "similar-code:review:v1:66c177b389a0aa7fb3b189385c440fac7a19b548fa4ed7cd5b6a19948ae06004",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both put one delivery in one line, but of two different unions. Tell's deliveryLine words a red job message to a pull request's owner (skipped, sent, drafted, send failed, unreachable, nobody left), always on standard output because a failed send does not fail the pass. Wake's words the sweep sent to the holder of the role (no holder, released, lapsed, no thread, record unread) and puts a sweep that did not reach a holder on standard error. Only the tags Sent and SendFailed have the same name, with other fields and other words. The Line constructors are shared already."
+}

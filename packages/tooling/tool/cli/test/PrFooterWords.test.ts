@@ -135,6 +135,21 @@ const t3Code = A.join(
   "\n"
 )
 
+/** A footer that a delegated child wrote, by hand: the root owns it, and the helper stands beside it. */
+const withHelper = Str.replace(
+  '      "harness": "Codex",',
+  A.join(
+    [
+      '      "helper": {',
+      '        "threadId": "thread-4",',
+      '        "title": "Red checks to the helper"',
+      "      },",
+      '      "harness": "Codex",'
+    ],
+    "\n"
+  )
+)(Str.replace("T3 thread · `codex`", 'T3 thread · helper "Red checks to the helper" · `codex`')(t3Code))
+
 const read = (footer: string) => findFooter(footer).pipe(O.flatMap(readTwin))
 
 /** The footer read from its twin and rendered again, checked to be the same bytes. */
@@ -160,6 +175,22 @@ describe("the footer's words", () => {
       const session = A.getUnsafe(footer.sessions, 0)
       assertNone(session.entrypoint)
       assertNone(session.model)
+    })
+  )
+
+  it.effect("a footer a delegated child wrote names the root and the helper, and renders to the same bytes", () =>
+    Effect.map(renderedBack(withHelper), (footer) => {
+      const session = A.getUnsafe(footer.sessions, 0)
+      assertSome(session.threadId, "thread-3")
+      const helper = O.getOrThrow(session.helper)
+      expect(helper.threadId).toBe("thread-4")
+      assertSome(helper.title, "Red checks to the helper")
+    })
+  )
+
+  it.effect("a footer written before helpers were named reads as having none", () =>
+    Effect.map(renderedBack(t3Code), (footer) => {
+      assertNone(A.getUnsafe(footer.sessions, 0).helper)
     })
   )
 

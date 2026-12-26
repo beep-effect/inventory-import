@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { dual, pipe } from "effect/Function"
@@ -195,13 +196,20 @@ const groupClones = (pairs: ReadonlyArray<{ readonly repository: string; readonl
     })
   )
 
-/** The store's list for a sending. It is read at most once a minute, since a long queue asks before every run. */
+/**
+ * How long a sending goes by the list that it read. A long queue asks before every run.
+ *
+ * @category constants
+ */
+export const listKeptFor = Duration.minutes(1)
+
+/** The store's list for a sending, read again only when the last reading is too old. */
 const sendingRefusals = (url: string) =>
   pullRefusals(url).pipe(
     Effect.catchTag("RefusalsStopped", ({ reason }) =>
       Effect.fail(TransferStopped.make({ reason: `${reason} The runs not sent yet stay in the outbox.` }))
     ),
-    Effect.cachedWithTTL("1 minute")
+    Effect.cachedWithTTL(listKeptFor)
   )
 
 const quantity = (count: number) => (unit: string) => `${count} ${unit}${count === 1 ? "" : "s"}`

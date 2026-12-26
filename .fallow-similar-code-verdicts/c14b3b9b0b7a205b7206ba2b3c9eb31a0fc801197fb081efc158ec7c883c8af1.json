@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c14b3b9b0b7a205b7206ba2b3c9eb31a0fc801197fb081efc158ec7c883c8af1",
+  "review_key": "similar-code:review:v1:5b48f8704e116c8e337fc8e4c5e051db7eff9e75ac990c801323b8d1299268da",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "leftOutWords (orchestrator tell) says how many red jobs a message to a pull request's owner leaves out and why, and is empty when it names them all. seedVerdict (the app's seed command) says whether every organization and person is as the seed writes them. Both only branch on a count of zero. Their words, readers and packages have nothing in common."
+}

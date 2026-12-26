@@ -11,6 +11,8 @@ options:
 recommended: "Run similar-code-review in ci.yml's night; keep fallow-audit PR-only"
 answer: "Run similar-code-review in ci.yml's night; keep fallow-audit PR-only"
 decides: goals/check-selection#2
+superseded_by:
+  - "explorations/check-selection/decisions/2026-12-26-similar-code-is-reported-at-night-and-blocks-nothing#a missing verdict fails the night and blocks merges"
 ---
 
 Question: When `#1507` moved Fallow into `ci.yml` as plan-gated pull-request jobs, it left a nightly backstop gap

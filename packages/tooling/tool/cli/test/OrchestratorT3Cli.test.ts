@@ -12,7 +12,8 @@ import {
   mountedCli,
   runningServerMount,
   sendSteers,
-  serverOwnsDatabase
+  serverOwnsDatabase,
+  threadIsMissing
 } from "../src/commands/Orchestrator/T3Cli.rules.ts"
 
 /** The process list of a machine whose desktop app runs from one mount while an older CLI run used another. */
@@ -53,6 +54,30 @@ describe("reaching a running T3 server", () => {
       "/tmp/.mount_T3-Live/t3code",
       "/tmp/.mount_T3-Live/resources/app.asar/apps/server/dist/bin.mjs"
     ])
+  })
+})
+
+describe("a thread the T3 CLI says is missing", () => {
+  it("only the CLI's own sentence confirms it, after a warning line too", () => {
+    const sentence =
+      "Thread lane-one is no longer available. Thread ids belong to one environment: for a thread on a linked one, find it with `t3_environment_links`."
+    expect(A.map([sentence, `(node:7) Warning: a flag\n${sentence}\n`], threadIsMissing)).toStrictEqual([true, true])
+  })
+
+  it("no other refusal does, nor a sentence in changed words", () => {
+    expect(
+      A.filter(
+        [
+          "",
+          "The server is restarting",
+          "connect ECONNREFUSED 127.0.0.1:3773",
+          "The server is no longer available.",
+          "Thread lane-one is not available. Thread ids belong to one environment",
+          "Thread lane-one could not be found"
+        ],
+        threadIsMissing
+      )
+    ).toStrictEqual([])
   })
 })
 

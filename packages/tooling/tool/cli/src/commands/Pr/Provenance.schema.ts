@@ -12,6 +12,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -646,6 +647,39 @@ export declare namespace PacketFromPath {
   export type Encoded = string
 }
 
+/**
+ * The T3 thread that did a session's work, when it is not the root
+ *
+ * **Details**
+ *
+ * An orchestrator hands work to a child thread, and that child opens the pull request. The session is still named by
+ * its root thread, which owns the pull request; the helper is where a question about the work is answered.
+ *
+ * @see {@link SessionHelper.Encoded} for its `threadId` and `title`
+ * @category models
+ */
+export class SessionHelper extends S.Opaque<SessionHelper, { readonly brand: unique symbol }>()(
+  S.Struct({
+    threadId: SessionKey.pipe(S.annotateKey({ description: "The T3 thread that did the work" })),
+    title: Title.pipe(S.annotateKey({ description: "That thread's title" }), S.OptionFromOptionalKey)
+  }).pipe(
+    $I.annotate("SessionHelper", { description: "The T3 thread that did a session's work, when it is not the root" })
+  )
+) {}
+
+export declare namespace SessionHelper {
+  /**
+   * The encoded form accepted by the `SessionHelper` schema.
+   *
+   * @see {@link SessionHelper} for the schema that checks its `threadId` and `title`
+   * @category models
+   */
+  export interface Encoded {
+    readonly threadId: string
+    readonly title?: string
+  }
+}
+
 const sessionFacts = {
   threadId: SessionKey.pipe(
     S.annotateKey({ description: "The T3 thread at the root of the session, when it runs under T3" }),
@@ -656,6 +690,10 @@ const sessionFacts = {
     S.OptionFromOptionalKey
   ),
   threadTitle: Title.pipe(S.annotateKey({ description: "The root T3 thread's title" }), S.OptionFromOptionalKey),
+  helper: S.OptionFromOptionalKey(SessionHelper).pipe(
+    S.annotateKey({ description: "The T3 thread that did the work, when it is not the root" }),
+    S.withConstructorDefault(Effect.succeedNone)
+  ),
   sessionName: Title.pipe(
     S.annotateKey({ description: "The harness's own name for the session" }),
     S.OptionFromOptionalKey
@@ -670,7 +708,8 @@ const sessionFacts = {
  *
  * **Details**
  *
- * What detection finds about the session running the command: the owning session, never a sub-agent.
+ * What detection finds about the session running the command: the owning session, and the helper thread it runs in,
+ * when that is not the root.
  *
  * @see {@link SessionFacts.Encoded} for fields such as `threadId` and `sessionId`
  * @category models
@@ -698,6 +737,7 @@ export declare namespace SessionFacts {
     readonly threadId?: string
     readonly sessionId?: string
     readonly threadTitle?: string
+    readonly helper?: SessionHelper.Encoded
     readonly sessionName?: string
     readonly harness: Harness.Encoded | HarnessWritten
     readonly entrypoint: string
@@ -710,7 +750,7 @@ export declare namespace SessionFacts {
  *
  * **Details**
  *
- * One session's line: the owning session that opened or pushed the pull request, never a sub-agent.
+ * One session's line: the owning session that opened or pushed the pull request, and the helper thread that did it.
  *
  * @see {@link Session.Encoded} for fields such as `threadId` and `sessionId`
  * @category models
@@ -736,6 +776,7 @@ export declare namespace Session {
     readonly threadId?: string
     readonly sessionId?: string
     readonly threadTitle?: string
+    readonly helper?: SessionHelper.Encoded
     readonly sessionName?: string
     readonly harness: Harness.Encoded | HarnessWritten
     readonly entrypoint: string

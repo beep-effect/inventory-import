@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5604fff1499f8d84fd3c484bd480645b7f01bb4ff902cca427861c6f6a64cb42",
+  "review_key": "similar-code:review:v1:9e14520d30e72c1c99502c54345e440c726193390a24fcdd5efc62b6c5123888",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sessionWords (Sweep rules) names a session in one table cell: its title and its thread. ownerWords (Route rules) is a whole sentence for orchestrator route: the session's part, title, harness, session id, model, thread and machine, and says why no thread can be reached. What they share is shared already: titleOf and helperWords."
+}
