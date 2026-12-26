@@ -92,10 +92,11 @@ const pullRequestLayers = (loaded: {
     loaded.checkedOut.CheckedOutLive
   ] as const
 
-/** The orchestrator's services: the role's record, what its sweep and its tell ask GitHub, the tell's record, and the T3 CLI. */
+/** The orchestrator's services: the role's record, what its sweep, its ready list and its tell ask GitHub, the tell's record, and the T3 CLI. */
 const orchestratorModules = {
   roleStore: Effect.promise(() => import("./commands/Orchestrator/RoleStore.service.ts")),
   sweepGitHub: Effect.promise(() => import("./commands/Orchestrator/SweepGitHub.service.ts")),
+  readyGitHub: Effect.promise(() => import("./commands/Orchestrator/ReadyGitHub.service.ts")),
   tellGitHub: Effect.promise(() => import("./commands/Orchestrator/TellGitHub.service.ts")),
   toldRecord: Effect.promise(() => import("./commands/Orchestrator/ToldRecord.service.ts")),
   threadSend: Effect.promise(() => import("./commands/Orchestrator/ThreadSend.service.ts")),
@@ -109,6 +110,7 @@ const orchestratorLayers = (loaded: {
   [
     loaded.roleStore.RoleStore.layer,
     loaded.sweepGitHub.SweepGitHubLive,
+    loaded.readyGitHub.ReadyGitHubLive,
     loaded.tellGitHub.TellGitHubLive,
     loaded.toldRecord.ToldRecord.layer,
     loaded.threadSend.ThreadSend.layer,
@@ -467,6 +469,7 @@ const groups = {
           orchestrator: Effect.promise(() => import("./commands/Orchestrator/Orchestrator.command.ts")),
           ...orchestratorModules,
           sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts")),
+          mergeCheck: Effect.promise(() => import("./commands/Pr/MergeCheck.service.ts")),
           mergeGitHub: Effect.promise(() => import("./commands/Pr/MergeGitHub.service.ts")),
           repo
         },
@@ -476,6 +479,7 @@ const groups = {
         given(
           Layer.mergeAll(
             ...orchestratorLayers(loaded),
+            loaded.mergeCheck.MergeCheckLive,
             loaded.sources.SessionSourcesLive,
             loaded.mergeGitHub.MergeGitHubLive
           ).pipe(Layer.provideMerge(loaded.repo.Repo.layer()))

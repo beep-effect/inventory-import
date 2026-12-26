@@ -40,6 +40,8 @@ import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { LeftoverHost } from "../src/commands/Leftovers/LeftoverHost.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
+import type { ReadyGitHub } from "../src/commands/Orchestrator/ReadyGitHub.service.ts"
+import { ReadyGitHubLive } from "../src/commands/Orchestrator/ReadyGitHub.service.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import type { SweepGitHub } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
 import { SweepGitHubLive } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
@@ -95,6 +97,7 @@ const services = Layer.mergeAll(
   // The orchestrator role's record, read and written with git, what its sweep asks GitHub, and the T3 CLI it sends
   // and starts threads with.
   RoleStore.layer,
+  ReadyGitHubLive,
   SweepGitHubLive,
   TellGitHubLive,
   ToldRecord.layer,
@@ -201,6 +204,7 @@ layer(services)("beep, the root command", (it) => {
       | MergeCheck
       | MergeGitHub
       | Path.Path
+      | ReadyGitHub
       | RefusingProxy
       | Repo
       | RoleStore
@@ -249,6 +253,7 @@ layer(services)("beep, the root command", (it) => {
       | MergeCheck
       | MergeGitHub
       | Path.Path
+      | ReadyGitHub
       | RefusingProxy
       | Repo
       | RoleStore
