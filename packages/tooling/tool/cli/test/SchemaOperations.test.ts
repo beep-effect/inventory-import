@@ -73,6 +73,23 @@ it("refuses an operation reached through a renamed re-export", () => {
   expect(A.map(issues, (issue) => issue.message)).toEqual(["Use Wire.decodeEffect for this schema operation."])
 })
 
+it("refuses an operation of the schema module a call returned, and reads the calls inside a chain", () => {
+  const source = [
+    'import * as S from "effect/Schema"',
+    'import { Wire } from "./owner.ts"',
+    "const schemas = () => S",
+    "schemas().decodeEffect(Wire)",
+    "(schemas()).fromJsonString(S.Unknown)",
+    "S.Array(Wire).pipe(S.is).toString.call(S.decodeEffect(Wire))",
+    "S.Array(Wire).pipe(S.fromJsonString)"
+  ]
+  expect(A.map(scan(A.join(source, ";\n")), ({ line, message }) => [line, message])).toEqual([
+    [4, "Use Wire.decodeEffect for this schema operation."],
+    [5, "Use UnknownValue.FromJson for arbitrary JSON."],
+    [6, "Use Wire.decodeEffect for this schema operation."]
+  ])
+})
+
 it("finds the same operations wherever one program ends and the next begins", () => {
   const input = {
     root,

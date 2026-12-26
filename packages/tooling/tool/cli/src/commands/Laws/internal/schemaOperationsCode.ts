@@ -75,13 +75,12 @@ export interface ProgramLimits {
  *
  * **Details**
  *
- * A checker keeps every type it resolved until it is released. Few files make most of the types: a story of an
- * aggregate can make more than all the other files of its program together, so the count of files alone does not bound
- * the memory.
+ * A checker keeps every type it resolved until it is released. Files differ greatly in how many types they make, so the
+ * count of files alone does not bound the memory.
  *
  * @category constants
  */
-export const programLimits: ProgramLimits = { files: 200, types: 250_000 }
+export const programLimits: ProgramLimits = { files: 800, types: 250_000 }
 
 /** A file that can change what a name means in a file that never imports it: an ambient declaration or a script. */
 const reachesEveryFile = ({ file, source }: { readonly file: string; readonly source: string }): boolean =>
@@ -269,6 +268,21 @@ const possibleOperand = (node: ts.CallExpression): boolean => {
     !ts.isArrayLiteralExpression(value) &&
     !ts.isArrowFunction(value) &&
     !ts.isFunctionExpression(value)
+  )
+}
+
+/**
+ * On a call's result only a member that bears a factory's own name is looked up. Asking for any other member, such as
+ * `pipe` or `toBe`, would infer the whole chain before it: most of the types the scan would make. An operation renamed
+ * by a module that a call returns is therefore not seen.
+ */
+const possibleFactory = (callee: ts.Expression): boolean => {
+  const member = memberAccess(callee)
+  return (
+    P.isUndefined(member) ||
+    !ts.isCallExpression(unwrapped(member.object)) ||
+    operations.test(member.key) ||
+    member.key === "fromJsonString"
   )
 }
 
@@ -902,7 +916,7 @@ const reader = ({
     }
     const atCall = (node: ts.CallExpression): void => {
       checkFormRead(node)
-      if (!possibleOperand(node)) return
+      if (!possibleOperand(node) || !possibleFactory(node.expression)) return
       const factory = factoryOf(node.expression)
       if (P.isUndefined(factory)) return
       const [operand] = node.arguments
