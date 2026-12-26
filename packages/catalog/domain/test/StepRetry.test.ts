@@ -1,6 +1,6 @@
 /**
  * The retry schedule of the platform's sagas (`stepSchedule`) and the step that runs it (`retriedStep`). The schedule
- * is read on the test clock over thirty days: tries ever further apart, at most an hour, without an end. The step runs
+ * is read on the test clock over thirty days: every five minutes for two hours, then every hour, without an end. The step runs
  * on the saga engine's in-memory layer: a step that is not ready twice is tried again and succeeds on its third try, a
  * finished run resumed does not try again, a step that is still not ready at its fifth try says so once in the log, and
  * on a schedule that ends a step whose tries are spent fails the run.
@@ -20,6 +20,7 @@ import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as References from "effect/References"
@@ -38,7 +39,7 @@ import { retriedStep, stepSchedule } from "../src/internal/stepRetry.ts"
 
 describe("stepSchedule", () => {
   it.effect(
-    "tries 10 s, 30 s, 90 s and 270 s after the try before and so on, then once an hour, and never gives up",
+    "tries after 10 s, 30 s, 90 s and 270 s, then every 5 minutes for two hours, then once an hour, and never gives up",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const at = yield* Ref.make<ReadonlyArray<number>>([])
       const notReady = Clock.currentTimeMillis.pipe(
@@ -48,9 +49,10 @@ describe("stepSchedule", () => {
       const fiber = yield* Effect.forkChild(notReady.pipe(Effect.retry(stepSchedule), Effect.exit))
       yield* TestClock.adjust("30 days")
       const tries = yield* Ref.get(at)
-      expect(A.take(tries, 9)).toEqual([
-        0, 10_000, 40_000, 130_000, 400_000, 1_210_000, 3_640_000, 7_240_000, 10_840_000
-      ])
+      const waits = A.map(A.zip(tries, A.drop(tries, 1)), ([before, after]) => after - before)
+      expect(A.take(waits, 4)).toEqual([10_000, 30_000, 90_000, 270_000])
+      expect(A.dedupe(A.take(A.drop(waits, 4), 23))).toEqual([300_000])
+      expect(A.dedupe(A.drop(waits, 27))).toEqual([3_600_000])
       expect(tries.length).toBeGreaterThan(700)
       expect(fiber.pollUnsafe()).toBeUndefined()
       yield* Fiber.interrupt(fiber)
@@ -74,6 +76,9 @@ const quick = Schedule.max([Schedule.spaced("10 millis"), Schedule.recurs(3)])
 /** The same with seven more tries: past the fifth, which says it is late. */
 const longer = Schedule.max([Schedule.spaced("10 millis"), Schedule.recurs(7)])
 
+/** Whether the probe's import is gone, and how often a run asked. */
+const departed = MutableRef.make({ gone: false, asked: 0 })
+
 /** Every line the probe's runs logged. */
 const said: Array<{ readonly level: string; readonly annotations: Readonly<Record<string, unknown>> }> = []
 
@@ -93,12 +98,23 @@ const probe = Probe.toLayer(
         tries = tries + 1
         if (tries > failures) return Effect.succeed(tries)
         if (run === "invariant") return Effect.die(Invariant.make({ message: "Invalid command" }))
+        if (run === "plain" || run === "departed") return Effect.die(new TypeError("item SHH-9574 cannot be reached"))
+        if (run === "together")
+          return Effect.all([Effect.die(new Error("lost")), Effect.die(new Error("lost"))], {
+            concurrency: "unbounded",
+            discard: true
+          }).pipe(Effect.as(0))
         if (run === "gate") return Effect.fail(StorageUnavailable.make({ during: "Write" })).pipe(storageInBackground)
         return Effect.fail(StorageUnavailable.make({ during: "Read" }))
       }),
       why: "the probe's store was not reached",
-      schedule: run === "late" ? longer : quick
-    })
+      schedule: run === "late" || run === "plain" ? longer : quick,
+      gone: Effect.sync(() => {
+        const { gone, asked } = MutableRef.get(departed)
+        MutableRef.set(departed, { gone, asked: asked + 1 })
+        return gone
+      })
+    }).pipe(Effect.catchTag("ImportGone", () => Effect.succeed(-1)))
   })
 ).pipe(Layer.provideMerge(Domain.InMemory), Layer.provideMerge(Logger.layer([keeping])))
 
@@ -163,6 +179,54 @@ describe("retriedStep on the saga engine", () => {
             }
           }
         ])
+      })
+    )
+
+    it.effect(
+      "a bare error is waited out, and the late line names its type alone",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, string, WorkflowEngine.WorkflowEngine> {
+        tries = 0
+        said.length = 0
+        const id = yield* Probe.execute({ failures: 6, run: "plain" }, { discard: true })
+        const done = yield* awaitComplete(id)
+        assertExitSuccess(done.exit, 7)
+        const errors = A.filter(said, ({ level }) => level === "Error")
+        expect(A.map(errors, ({ annotations }) => annotations)).toEqual([
+          {
+            "app.saga": "StepRetryProbe",
+            "app.saga.run": id,
+            "app.step": "StepRetryProbe.step",
+            "error.type": "TypeError"
+          }
+        ])
+      })
+    )
+
+    it.effect(
+      "rows sent side by side that die together are waited out as one",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, string, WorkflowEngine.WorkflowEngine> {
+        tries = 0
+        const id = yield* Probe.execute({ failures: 1, run: "together" }, { discard: true })
+        const done = yield* awaitComplete(id)
+        assertExitSuccess(done.exit, 2)
+      })
+    )
+
+    it.effect(
+      "a step whose import is gone ends at once, and one that went through never asks",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, string, WorkflowEngine.WorkflowEngine> {
+        tries = 0
+        MutableRef.set(departed, { gone: true, asked: 0 })
+        const well = yield* Probe.execute({ failures: 0, run: "through" }, { discard: true })
+        const through = yield* awaitComplete(well)
+        assertExitSuccess(through.exit, 1)
+        expect(MutableRef.get(departed).asked).toBe(0)
+        tries = 0
+        const left = yield* Probe.execute({ failures: 9, run: "departed" }, { discard: true })
+        const ended = yield* awaitComplete(left)
+        assertExitSuccess(ended.exit, -1)
+        expect(tries).toBe(1)
+        MutableRef.set(departed, { gone: false, asked: 0 })
       })
     )
 

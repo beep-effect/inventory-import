@@ -36,6 +36,7 @@ import { WriteOutcome } from "../internal/catalogueSteps.ts"
 import { $I } from "../internal/identity.ts"
 import { itemSagaServices } from "../internal/itemSagaServices.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
+import type { ImportGone } from "../internal/stepRetry.ts"
 import { retriedStep, stepSchedule, untilReady } from "../internal/stepRetry.ts"
 import type { ConfirmPlan } from "../values/ConfirmPlan.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
@@ -66,6 +67,11 @@ const result = {
 // Never copy the plan or its item fields into the workflow journal.
 const savedResult = (execute: Effect.Effect<S.Struct.Type<typeof result>>) =>
   Activity.make({ name: "CreateItems.result", success: S.Struct(result), execute })
+
+/** What a run answers whose import went, with its organization, before the run had finished. */
+const nothingWritten = { created: 0, updated: 0, skipped: [], already: 0, notImported: 0 }
+
+const missingPlan = Effect.die(Invariant.make({ message: "The confirmed import has no matching staged plan" }))
 
 const pieceResult = S.Array(WriteOutcome)
 const byPlace = Order.mapInput(Order.Number, ([place]: readonly [number, unknown]) => place)
@@ -99,6 +105,11 @@ export class CreateItems extends Domain.Saga(
 /**
  * Create ready rows, replace update rows and mark completion after their receipts have committed.
  *
+ * **Details**
+ *
+ * Every step is tried again until it goes through; only our own `Invariant` ends the run. A run whose import has gone,
+ * because its organization departed, ends quietly with nothing written.
+ *
  * @category layers
  */
 export const CreateItemsLive = CreateItems.toLayer(
@@ -106,11 +117,12 @@ export const CreateItemsLive = CreateItems.toLayer(
     const { gate, history, imports, items, itemRows, plans } = yield* itemSagaServices
     type Press = { readonly organizationId: string; readonly importId: ImportKey; readonly confirmId: ConfirmId }
     type Steps = RuntimeContext | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
+    const isGone = (importId: ImportKey) => Effect.map(imports.get(Import.ref(importId)), ImportState.guards.Unstaged)
     const acceptedPress = Effect.fn("CreateItems.acceptedPress")(function* ({
       organizationId,
       importId,
       confirmId
-    }: Press): Effect.fn.Return<number, never, Steps> {
+    }: Press): Effect.fn.Return<number, ImportGone, Steps> {
       // Keep the press number across retries. A later reopen, take-back or ordinary Remove may
       // change the import before the Git receipt arrives. The accepted plan itself is immutable.
       const press = imports
@@ -124,9 +136,15 @@ export const CreateItemsLive = CreateItems.toLayer(
               : Effect.die(Invariant.make({ message: "The confirmed import has no matching press" }))
           )
         )
+      const tries = {
+        name: "CreateItems.press",
+        why: "the confirmed import could not be read",
+        schedule: stepSchedule,
+        gone: isGone(importId)
+      }
       return yield* O.isSome(history)
-        ? Activity.make({ name: "CreateItems.press", success: S.Natural, execute: press })
-        : press
+        ? retriedStep({ ...tries, success: S.Natural, execute: press })
+        : press.pipe(untilReady(tries))
     })
     const appendHistory = Effect.fn("CreateItems.appendHistory")(function* ({
       change,
@@ -141,7 +159,7 @@ export const CreateItemsLive = CreateItems.toLayer(
       readonly plan: ConfirmPlan
       readonly outcomes: ReadonlyArray<WriteOutcome>
       readonly final: S.Struct.Type<typeof result>
-    }): Effect.fn.Return<void, never, Steps> {
+    }): Effect.fn.Return<void, ImportGone, Steps> {
       if (O.isSome(history) && change > 0) {
         yield* savedResult(Effect.succeed(final))
         const key = CatalogueKey.make({ organizationId: OrganizationId.make(organizationId), importId, change })
@@ -158,40 +176,37 @@ export const CreateItemsLive = CreateItems.toLayer(
           success: S.Void,
           execute: history.value.write({ entry }).pipe(Effect.asVoid),
           why: "the Git Worker did not acknowledge the confirmation",
-          schedule: stepSchedule
+          schedule: stepSchedule,
+          gone: isGone(importId)
         })
       }
     })
-    return Effect.fn("CreateItems.run")(function* ({
+    const run = Effect.fn("CreateItems.run")(function* ({
       importId,
       organizationId,
       confirmId,
       by
-    }): Effect.fn.Return<
-      S.Struct.Type<typeof result>,
-      never,
-      RuntimeContext | WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
-    > {
+    }: Press & { readonly by: string }): Effect.fn.Return<S.Struct.Type<typeof result>, ImportGone, Steps> {
       const change = yield* acceptedPress({ importId, organizationId, confirmId })
-      // Read outside an activity: the plan and its items never enter the run's journal.
+      const gone = isGone(importId)
+      // Read outside an activity: the plan and its items never enter the run's journal. Departure deletes the import
+      // before it sweeps its plans, so a plan that is missing while the import stands is a broken invariant.
       const staged = yield* plans.get({ organizationId, commandId: confirmId }).pipe(
+        Effect.flatMap(
+          O.match({
+            onNone: () => missingPlan,
+            onSome: (found) => (found.plan.draft === importId ? Effect.succeed(found) : missingPlan)
+          })
+        ),
         untilReady({
           name: "CreateItems.plan",
           why: "the staged plan could not be read",
-          schedule: stepSchedule
+          schedule: stepSchedule,
+          gone
         })
       )
-      const missing = Effect.die(Invariant.make({ message: "The confirmed import has no matching staged plan" }))
-      if (O.isNone(staged)) {
-        // Departure deletes the import before it sweeps its plans. Only an already completed
-        // run has a saved result. A missing plan before completion still fails the invariant.
-        const state = yield* imports.get(Import.ref(importId))
-        if (O.isSome(history) && ImportState.guards.Unstaged(state)) return yield* savedResult(missing)
-        return yield* missing
-      }
-      if (staged.value.plan.draft !== importId) return yield* missing
-      const { rows } = staged.value.plan
-      const versions = R.fromIterableWith(staged.value.replacements, ({ row, version }) => [row, version] as const)
+      const { rows } = staged.plan
+      const versions = R.fromIterableWith(staged.replacements, ({ row, version }) => [row, version] as const)
       const actor = Actor.make({ organizationId, memberId: by, name: "Create items", role: "editor", agent: O.none() })
       const writes = A.filter(rows, PlannedRow.isAnyOf(["Ready", "Update"]))
       type Receipt = Parameters<typeof itemRows.caughtUp>[0]
@@ -294,7 +309,8 @@ export const CreateItemsLive = CreateItems.toLayer(
             success: pieceResult,
             execute: writePiece(rows),
             why: "ItemRows had not written the piece's rows in time",
-            schedule: stepSchedule
+            schedule: stepSchedule,
+            gone
           }),
         { concurrency: 1 }
       )
@@ -310,6 +326,7 @@ export const CreateItemsLive = CreateItems.toLayer(
           name: "CreateItems.finished",
           success: S.Void,
           schedule: stepSchedule,
+          gone,
           why: "the import could not be marked written",
           execute: imports
             .send(MarkItemsWritten.Command.make(Struct.assign({ importId, plan: confirmId }, totals)), {
@@ -330,8 +347,11 @@ export const CreateItemsLive = CreateItems.toLayer(
         already: A.filter(rows, PlannedRow.guards.Already).length + skipped.alreadyThere,
         notImported: A.filter(rows, PlannedRow.guards.NotImported).length + skipped.changedSince
       })
-      yield* appendHistory({ change, organizationId, importId, confirmId, plan: staged.value.plan, outcomes, final })
+      yield* appendHistory({ change, organizationId, importId, confirmId, plan: staged.plan, outcomes, final })
       return final
     })
+    // A replay after the import has gone still answers what the run had saved. Before that nothing is left to finish.
+    return (input: Press & { readonly by: string }) =>
+      run(input).pipe(Effect.catchTag("ImportGone", () => savedResult(Effect.succeed(nothingWritten))))
   })
 )

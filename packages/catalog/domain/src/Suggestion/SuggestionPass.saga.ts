@@ -43,6 +43,7 @@ import { AllowanceAnswer } from "../Answer/values/AllowanceAnswer.value.ts"
 import { reviewDraft } from "../Draft/DraftReview.rules.ts"
 import { DraftStore } from "../Draft/DraftStore.port.ts"
 import { Import } from "../Import/Import.aggregate.ts"
+import * as ImportState from "../Import/Import.state.ts"
 import * as EndSuggestionPass from "../Import/commands/EndSuggestionPass.command.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
@@ -60,10 +61,7 @@ import { SuggestAnswer } from "./values/SuggestAnswer.value.ts"
 
 // A step that did not reach the store is tried three times more, 2 s, 4 s and 8 s apart: the person is watching
 // "Suggesting fixes", so the pass gives up and says so well before a confirm's item writes would.
-const passSchedule: Schedule.Schedule<unknown, NotReady> = Schedule.max([
-  Schedule.exponential("2 seconds"),
-  Schedule.recurs(3)
-])
+const passSchedule: Schedule.Schedule<unknown> = Schedule.max([Schedule.exponential("2 seconds"), Schedule.recurs(3)])
 
 /** What a pass worked out, before it is stored: the suggestions with their ids, and the line's id and time. */
 class Worked extends S.Opaque<Worked, { readonly brand: unique symbol }>()(
@@ -315,6 +313,7 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
         name: "SuggestionPass.ended",
         success: S.Void,
         schedule: passSchedule,
+        gone: Effect.map(imports.get(Import.ref(importId)), ImportState.guards.Unstaged),
         why: "the pass could not record its outcome on the import",
         execute: PassOutcomeText.encodeEffect(outcome).pipe(
           ownValue("SuggestionPass.ended: the pass's outcome did not encode"),
@@ -327,7 +326,8 @@ export const SuggestionPassLive = SuggestionPass.toLayer(
           stepDefect({ step: "SuggestionPass.ended", why: "the import refused the end of its own pass" }),
           Effect.asVoid
         )
-      })
+        // Nobody is left to tell once the import has gone.
+      }).pipe(Effect.catchTag("ImportGone", () => Effect.void))
       return { outcome }
     })
   })
