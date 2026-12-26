@@ -746,7 +746,7 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep agents capture` | Capture the enrolled repositories' Claude Code sessions and optional T3 Code, Codex and Grok Build records into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine |
+| `bun run beep agents capture` | Capture your own Claude Code threads that are due, by the list of owners, and optional T3 Code, Codex and Grok Build records into the local outbox with every secret replaced and counted, and a receipt for each source. Nothing leaves the machine |
 | `bun run beep agents owners` | Read every Claude Code session on this machine and print how many threads would go to each owner's store, and why. Counts only: it names no thread, writes nothing and sends nothing |
 | `bun run beep agents enroll` | Issue a writer credential using AGENT_RECORD_ADMIN (an op:// reference or injected secret) and save this machine's repository list |
 | `bun run beep agents send` | Send queued runs oldest first, archive each acknowledged run, and take erased sessions out of that archive |
@@ -759,7 +759,7 @@ Enroll a machine, schedule capture and delivery, and rebuild the coding-agent re
 | `bun run beep agents mcp` | Serve private briefings and read-only Witness SQL over local MCP for an enrolled repository. |
 | `bun run beep agents briefing-reads` | Print confirmed briefing reads for a session or unread tool-call coverage for a UTC day. |
 | `bun run beep agents build-briefings` | Build private package and skill briefings as part of a new shared Witness generation. |
-| `bun run beep agents schedule` | Install the daily Linux systemd user timer for capture and send, and print its activation command |
+| `bun run beep agents schedule` | Install the hourly Linux systemd user timer for capture and send, and print its activation command |
 | `bun run beep agents outcomes` | Record new first-parent main commits, their pull requests and checks for enrolled repositories |
 | `bun run beep agents links` | Print private session-to-merge coverage first, followed by each link with its evidence and confidence. |
 | `bun run beep agents rates` | Print private coverage and separate thirty-day rework and red-main rates by recorded Claude Code model and effort |
