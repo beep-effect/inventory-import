@@ -1,5 +1,5 @@
 /**
- * Canonical changes encoded as the flat columns importChange already stores.
+ * Canonical changes encoded as the flat columns `importChange` holds. Nothing writes that table now.
  *
  * @packageDocumentation
  */

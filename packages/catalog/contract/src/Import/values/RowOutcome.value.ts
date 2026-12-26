@@ -314,7 +314,7 @@ export declare namespace RowOutcome {
 export const outcomeReasonOf = RowOutcome.outcomeReasonOf
 
 /**
- * The outcome a stored row says, from the columns `importOutcome` keeps: every outcome has every column there, so
+ * The outcome a stored row says, from the columns it is kept in: every outcome has every column there, so
  * the reason and who decided are read only for the outcomes that have them.
  *
  * @category converting

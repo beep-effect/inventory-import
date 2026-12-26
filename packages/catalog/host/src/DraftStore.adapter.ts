@@ -258,7 +258,7 @@ const removedChildren = [
 type ImportChild = (typeof removedChildren)[number]
 
 /**
- * DraftStore over the D1 binding and today's staged-file, item and suggestion readers.
+ * DraftStore over the D1 binding, with the staged-file, item and suggestion readers.
  *
  * @category layers
  */

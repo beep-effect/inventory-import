@@ -295,8 +295,8 @@ const laneOf = (lane: {
  *
  * The model keeps no id of its own for an item: its instance (`<organization>/<SKU key>`) is its identity. A page
  * answers `StoredItem`, whose id is a UUID, so the instance is hashed into one: 128 bits from four lanes, with the
- * version and variant bits a version 4 UUID has. It is not drawn at random, so it is not the id today's `item` table
- * gave the item at its confirm; nothing writes it, and nothing looks an item up by it.
+ * version and variant bits a version 4 UUID has. It is not drawn at random, so it is not the id the older `item` table
+ * gave an item at its confirm; nothing writes it, and nothing looks an item up by it.
  *
  * **Gotchas**
  *

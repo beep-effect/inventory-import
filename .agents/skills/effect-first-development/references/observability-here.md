@@ -381,8 +381,8 @@ export const commit = Effect.fn("Imports.commit")(
 - From inside a body, for what is only known part-way: `yield* Span.note({ "upload.chars": json.length })`. For
   every span beneath (who acts): `handler.pipe(Span.under(who))`.
 - A transform that is more than a line is a named function beside the `Effect.fn`, with a comment saying what the
-  span says and what it never says (`commitSpan` in `packages/catalog/host/src/internal/importConfirm.ts`). Its
-  parameters are the function's own, after the effect.
+  span says and what it never says. Its parameters are the function's own, after the effect. A note made in several
+  bodies is a named function too (`said` in `packages/catalog/host/src/ImportBatchStore.adapter.ts`).
 - A guard as `Span.outcome`'s refusal needs the answer's type named, since a guard takes `unknown`:
   `Span.outcome<AllowanceAnswer>(AllowanceAnswer.guards.usedUp)`.
 - Counts of an import's rows use the five outcome words and add up to `import.rows`; the store's write counts what

@@ -274,7 +274,7 @@ export const changeHowBook = {
 export const sayChangeHow = English.words.say(changeHowBook)
 
 /**
- * A change as the columns of `importChange` store it; `basis` and `confidence` are null for a typed value.
+ * A stored change read as flat fields, one for each part of it; `basis` and `confidence` are null for a typed value.
  *
  * @category models
  */

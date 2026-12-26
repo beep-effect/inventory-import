@@ -373,8 +373,8 @@ export const pastReasonShortened = (reason: string): string => {
  *
  * **Details**
  *
- * A reason as `importOutcome` holds it, written by any version. A confirm today never writes one past `maxReason`
- * (`fitted` holds the plan to it), so it reads as written. One a past version wrote by quoting whole cells, and that
+ * A reason as `importOutcome` holds it, written by any version; nothing writes that table now. A later version never
+ * wrote one past `maxReason`, so it reads as written. One an earlier version wrote by quoting whole cells, and that
  * is longer, reads with its quoted values said again as the review says them, and is cut at its end only if it is
  * still too long, losing the problems past the cut: a past import's Result and download still answer. Encoding writes
  * it as it is.

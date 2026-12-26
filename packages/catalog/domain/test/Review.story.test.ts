@@ -2230,9 +2230,9 @@ it.effect("a confirm reads as being written, with no count and no row; another o
     Story.rejected(ImportNotFound.make({ reason: NoImportThere }))
   )
 )
-// What a take-back would do now, asked of the model after a confirm. A story's store of it reads a state of today's
-// tables that nothing here writes, so every number is 0; `TakeBackPreview.test.ts` and the D1 slow test hold the
-// numbers once today's tables hold the confirm's items. What a story holds is who may ask.
+// What a take-back would do now, asked of the model after a confirm. A story's store of it reads a state
+// that nothing here writes, so every number is 0; `TakeBackPreview.test.ts` and the D1 slow test hold the
+// numbers once the confirm's items are stored. What a story holds is who may ask.
 it.effect("a member reads what a take-back would do now; another organization reads no such import", () =>
   story(
     Story.given(life, staged),
@@ -2248,8 +2248,8 @@ it.effect("a member reads what a take-back would do now; another organization re
   )
 )
 // The confirmed imports and the values imports wrote, asked of the model after a confirm. A story's store of them reads
-// a state of today's tables that nothing here writes, so both lists are empty; `ImportLists.api.test.ts` and the D1
-// slow test hold the lines once today's tables hold a confirm. What a story holds is that a member is answered.
+// a state that nothing here writes, so both lists are empty; `ImportLists.api.test.ts` and the D1
+// slow test hold the lines once a confirm is stored. What a story holds is that a member is answered.
 it.effect("a member reads the organization's confirmed imports and the values its imports wrote", () =>
   story(
     Story.given(life, staged),
