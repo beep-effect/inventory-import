@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: Hold the orchestrator role of this repository, the one session that routes red checks, conflicts and review threads to the session that owns each pull request, fixes an inherited red on main once, keeps merging every pull request that is ready through the gate and relays Benjamin's decisions. Three procedures on `bun run beep orchestrator`, for Claude and Codex alike - take over (who, a send check, claim, the broadcast), run (renew and read the sweep at every wake, the event table, questions for Benjamin, keep merging) and hand off (convert in-process units, handover, the brief). Use on /orchestrate, when asked to take over, run or hand off the orchestrator role, when a thread is started with a lapsed record, or when a sweep arrives in this thread.
+description: Hold the orchestrator role of this repository, the one session that routes red checks, conflicts and review threads to the session that owns each pull request, fixes an inherited red on main once, keeps merging every pull request that is ready through the gate, starts the next planned work when the merge queue is empty and relays Benjamin's decisions. Three procedures on `bun run beep orchestrator`, for Claude and Codex alike - take over (who, a send check, claim, the broadcast), run (renew and read the sweep at every wake, the event table, questions for Benjamin, keep merging, keep work started) and hand off (convert in-process units, handover, the brief). Use on /orchestrate, when asked to take over, run or hand off the orchestrator role, when a thread is started with a lapsed record, or when a sweep arrives in this thread.
 ---
 
 # Orchestrate
@@ -89,6 +89,7 @@ watch, a child's hand-back, an owner's message, the end of a merge):
 | Waiting on review threads | the threads on GitHub | `route <n>`, then send the owner the thread count. The owner answers each one on GitHub |
 | Green, no open threads | the pull request | The holder merges it, by "Keep merging" below. The owner may merge its own first; the fence lets either through and refuses everyone else |
 | A decision of Benjamin's | a decision file: the root's `decisions/` for a product decision, the exploration's or goal's `decisions/` for an architecture one (`CLAUDE.md`, "Decisions by dialog") | Ask him by "Questions for Benjamin" below. Send the owner the file's path, never his words alone. Never a second log |
+| A temporary order for all sessions (local checks off, no deployments) | `AGENTS.md`, "Standing rules": one dated line that says what ends it | Merge that line the same day, then message only the threads now running. When Benjamin lifts it, remove the line and tell the same threads |
 | A new lane, before its pull request | the register: `register add --id <name> --kind thread --address <thread> --machine <machine> --owns "<what>" --orphan-plan "<plan>"` | The first row needs an orphan plan: what to do when nobody can reach the unit |
 | A unit silent past its lease (the sweep lists it) | the register | Read its thread (only after your last message), then follow its orphan plan; `register convert` or `register retire` as it says |
 | A unit moved (a new thread, a new machine, an account spent and moved by account-pool) | the register | `register convert --id <name> --address <thread>` (and `--machine`, `--state`) |
@@ -159,6 +160,20 @@ with a comment that says why and what ends it. The holder takes off only a hold 
 hold of Benjamin's names his decision.
 
 Merging deploys nothing. This section gives no leave for a deployment, a release or a merge by any other command.
+
+### Keep work started
+
+At every wake, when the merge queue is empty (`bun run beep orchestrator ready` prints it), start the next planned work
+without being asked
+([decided](../../../goals/orchestrate/decisions/2026-12-26-the-holder-starts-the-next-planned-work.md)):
+
+1. For each `goals/*/SPEC.md` with `status: active`, read the `todo` rows of its `PLAN.md`. Leave out a step that is
+   blocked, waits for a date, or already has a register row, an open pull request or a live thread.
+2. Start the steps that need no decision of Benjamin's, each in a worktree thread of its own, on the account the
+   [account-pool skill](../account-pool/SKILL.md) gives. Run `machine-load` first and keep to the delegation rules in
+   force. Add a register row for each start.
+3. Put the steps that need him in one round, by "Questions for Benjamin" above.
+4. Say in one line per step: started, asked, or why it waits.
 
 ### When a timer stops
 
