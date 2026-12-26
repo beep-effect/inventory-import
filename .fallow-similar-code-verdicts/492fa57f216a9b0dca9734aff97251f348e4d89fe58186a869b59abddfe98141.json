@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:492fa57f216a9b0dca9734aff97251f348e4d89fe58186a869b59abddfe98141",
+  "review_key": "similar-code:review:v1:2e9f41a9c6ab99ce93155572646c00c08019fad1afaf90a55514537cef23a8b7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readyLines prints the whole report and calls mainLines for the two lines on main's last push and night runs. A part and its whole."
+}

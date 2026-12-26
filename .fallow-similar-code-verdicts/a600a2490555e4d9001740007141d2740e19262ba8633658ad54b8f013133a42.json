@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a600a2490555e4d9001740007141d2740e19262ba8633658ad54b8f013133a42",
+  "review_key": "similar-code:review:v1:125c42a4ab43731125e8a98308779ef46536f14b39e3e91ab7920133563387e9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sweepLines prints each pull request's findings to route, the register, the goals and what could not be read; readyLines prints which pull requests are ready, main's runs and the ended freezes, and sends an unreadable list to standard error. Different reports with different words."
+}
