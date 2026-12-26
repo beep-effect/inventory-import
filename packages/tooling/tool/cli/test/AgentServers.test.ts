@@ -421,11 +421,11 @@ describe("the rule for an agent file's server", () => {
       fault: "names a home folder"
     },
     {
-      entry: { command: "bun", args: ["packages/a/src/bin.main.ts", "/home/alice/tool"] },
+      entry: { command: "bun", args: ["packages/a/src/bin.main.ts", "/home/<account>/tool"] },
       fault: "names a home folder"
     },
     {
-      entry: { command: "bunx", args: ["tool@1.2.3", "--dir=/home/alice/files"] },
+      entry: { command: "bunx", args: ["tool@1.2.3", "--dir=/home/<account>/files"] },
       fault: "names a home folder"
     },
     {
