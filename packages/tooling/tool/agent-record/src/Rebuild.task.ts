@@ -36,9 +36,12 @@ import type { RebuildStopped } from "./AgentRecordTool.errors.ts"
 import type { ObservedFile } from "./Claims.rules.ts"
 import { observeFile, relateFiles } from "./Claims.rules.ts"
 import type { DatedRows, TranscriptPart } from "./ClaudeWitness.task.ts"
-import { parseTranscript } from "./ClaudeWitness.task.ts"
+import { readTranscript, witnessRows } from "./ClaudeWitness.task.ts"
 import { codexThreadOf } from "./CodexCapture.schema.ts"
 import { codexParserVersion, parseCodex } from "./CodexWitness.task.ts"
+import type { CopyCounts } from "./CopiedLines.rules.ts"
+import { addCounts, copiesNotice, noCopies } from "./CopiedLines.rules.ts"
+import { makeCopyReader } from "./CopiedLines.task.ts"
 import { grokParserVersion, grokSessionOf, parseGrok } from "./GrokWitness.task.ts"
 import { openParquet, writePartition } from "./Parquet.task.ts"
 import { refusesEvidence, withoutRefusedName } from "./RefusedSessions.rules.ts"
@@ -521,26 +524,71 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     () => initial,
     (state, batch, index) => write({ state, key: String(index), batch })
   )
-  const loadPart = Effect.fnUntraced(function* (
-    locations: A.NonEmptyReadonlyArray<Located>
-  ): Effect.fn.Return<LoadedPart, PlatformError.PlatformError> {
+  const openPart = Effect.fnUntraced(function* ({
+    locations,
+    keep
+  }: {
+    readonly locations: A.NonEmptyReadonlyArray<Located>
+    readonly keep: RebuildInput["keepSegment"]
+  }): Effect.fn.Return<LoadedPart, PlatformError.PlatformError> {
     const { segment } = A.headNonEmpty(locations)
     const file = path.join("segments", `${segment.sha256}.seg`)
     const replicas = A.flatMap(locations, ({ folder }) => [folder, path.join(data, "sent", path.basename(folder))])
     for (const directory of A.dedupe(replicas)) {
       const bytes = yield* fs.readFile(path.join(directory, file)).pipe(Effect.option)
       if (O.isNone(bytes) || (yield* hash(bytes.value)) !== segment.sha256) continue
-      if (input.keepSegment !== undefined) yield* input.keepSegment({ segment, bytes: bytes.value })
+      if (keep !== undefined) yield* keep({ segment, bytes: bytes.value })
       const opened = unpackSegment({ stored: bytes.value, size: segment.size })
       const text = O.isSome(opened) ? yield* hash(opened.value) : segment.sha256
       return { segment, bytes: opened, text }
     }
     return { segment, bytes: O.none(), text: segment.sha256 }
   })
+  /** The ranges of one place in the order of the file, each once however often it was stored. */
+  const openFile = Effect.fnUntraced(function* ({
+    group,
+    keep
+  }: {
+    readonly group: ReadonlyArray<Located>
+    readonly keep?: RebuildInput["keepSegment"]
+  }): Effect.fn.Return<ReadonlyArray<LoadedPart>, PlatformError.PlatformError> {
+    const replicas = A.groupBy(
+      A.sort(group, byOffset),
+      (location) => `${location.segment.file}:${offset(location)}:${location.segment.sha256}`
+    )
+    const copies = yield* Effect.forEach(R.values(replicas), (locations) => openPart({ locations, keep }), {
+      concurrency: 1
+    })
+    // One range kept plain and compressed, or by two versions of the compressor, is still one range.
+    return withoutRetries(A.map(R.values(A.groupBy(copies, (copy) => `${placeOf(copy)}:${copy.text}`)), A.headNonEmpty))
+  })
+  const transcripts = A.groupBy(
+    A.filter(segments, ({ segment }) => HarnessKind.is.ClaudeCode(segment.source.harness)),
+    ({ segment }) => segment.file
+  )
+  const readCopies = yield* makeCopyReader({
+    refused: input.refused ?? { entries: [] },
+    open: (file) =>
+      Effect.map(
+        Effect.forEach(R.values(A.groupBy(transcripts[file] ?? [], fileKey)), (group) => openFile({ group }), {
+          concurrency: 1
+        }),
+        A.flatten
+      )
+  })
+  /** The rows of one Claude Code transcript, without the copies of lines that another one holds. */
+  const readClaude = Effect.fnUntraced(function* (
+    parts: A.NonEmptyReadonlyArray<LoadedPart>
+  ): Effect.fn.Return<{ readonly batch: DatedRows; readonly copies: CopyCounts }, PlatformError.PlatformError> {
+    const lines = readTranscript(parts)
+    const { leftOut, counts: copies } = yield* readCopies({ segment: A.headNonEmpty(parts).segment, lines })
+    return { batch: witnessRows({ parts, lines, leftOut }), copies }
+  })
   const rebuilt = yield* Effect.reduce(
     R.values(A.groupBy(segments, fileKey)),
     () => ({
       stats: withNotices,
+      copies: noCopies.counts,
       observations: Chunk.empty<ObservedFile>(),
       sessionDays: HashMap.empty<string, string>(),
       unreadFiles: Chunk.empty<{ readonly segment: Segment; readonly batch: DatedRows }>()
@@ -548,30 +596,24 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     Effect.fnUntraced(function* (state, group): Effect.fn.Return<
       {
         readonly stats: typeof initial
+        readonly copies: CopyCounts
         readonly observations: Chunk.Chunk<ObservedFile>
         readonly sessionDays: HashMap.HashMap<string, string>
         readonly unreadFiles: Chunk.Chunk<{ readonly segment: Segment; readonly batch: DatedRows }>
       },
       Failure
     > {
-      const replicas = A.groupBy(
-        A.sort(group, byOffset),
-        (location) => `${location.segment.file}:${offset(location)}:${location.segment.sha256}`
-      )
-      const copies = yield* Effect.forEach(R.values(replicas), loadPart, { concurrency: 1 })
-      // One range kept plain and compressed, or by two versions of the compressor, is still one range.
-      const loaded = withoutRetries(
-        A.map(R.values(A.groupBy(copies, (copy) => `${placeOf(copy)}:${copy.text}`)), A.headNonEmpty)
-      )
-      if (!A.isArrayNonEmpty(loaded)) return state
+      const loaded = yield* openFile({ group, keep: input.keepSegment })
+      if (!A.isReadonlyArrayNonEmpty(loaded)) return state
       const location = A.headNonEmpty(group)
       const key = fileKey(location)
       const { segment } = location
       const adapter = evidenceAdapter(segment.source.harness)
-      const batch = O.match(adapter, {
-        onNone: () => parseTranscript(loaded),
-        onSome: (reader) => reader.parse(loaded)
+      const { batch, copies: met } = yield* O.match(adapter, {
+        onNone: () => readClaude(loaded),
+        onSome: (reader) => Effect.succeed({ batch: reader.parse(loaded), copies: noCopies.counts })
       })
+      const copies = addCounts({ left: state.copies, right: met })
       const observations = O.isNone(adapter)
         ? Chunk.append(
             state.observations,
@@ -579,9 +621,9 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
           )
         : state.observations
       if (!A.some(batch.rows, WitnessRow.guards.session))
-        return { ...state, observations, unreadFiles: Chunk.append(state.unreadFiles, { segment, batch }) }
+        return { ...state, copies, observations, unreadFiles: Chunk.append(state.unreadFiles, { segment, batch }) }
       const stats = yield* write({ state: state.stats, key, batch, repository: segment.source.repository })
-      return { ...state, stats, observations, sessionDays: HashMap.set(state.sessionDays, key, batch.day) }
+      return { ...state, stats, copies, observations, sessionDays: HashMap.set(state.sessionDays, key, batch.day) }
     })
   )
   const { counts, unreadByHarness, witnessedHarnesses } = yield* Effect.reduce(
@@ -638,5 +680,5 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     ", "
   )
   const byHarness = Str.isNonEmpty(unreadTally) ? ` Unread by harness: ${unreadTally}.` : ""
-  return `Read ${counts.session} ${counts.session === 1 ? "session" : "sessions"} (${tally}), with ${counts.unread} unread ${counts.unread === 1 ? "row" : "rows"}. Wrote ${claims.length} claims; ${unmatched} sub-agent or workflow files without a resolved parent.${byHarness}${refusedNotice(stillStored)}`
+  return `Read ${counts.session} ${counts.session === 1 ? "session" : "sessions"} (${tally}), with ${counts.unread} unread ${counts.unread === 1 ? "row" : "rows"}. Wrote ${claims.length} claims; ${unmatched} sub-agent or workflow files without a resolved parent.${byHarness}${copiesNotice(rebuilt.copies)}${refusedNotice(stillStored)}`
 })

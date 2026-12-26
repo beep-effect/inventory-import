@@ -244,7 +244,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
             writer,
             capturedAt,
             sha256,
-            file: "sample.jsonl",
+            file: "invented.jsonl",
             size: bytes.length,
             cursor: { kind: "Bytes", from: 0, to: bytes.length },
             source: {
@@ -425,7 +425,7 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
           const identities = yield* Effect.promise(() =>
             connection.runAndReadAll("SELECT writer.person, writer.machine, parsedBy FROM read_parquet(?)", [physical])
           )
-          deepStrictEqual(identities.getRows(), [["octocat", "studio", "claude-code@2"]])
+          deepStrictEqual(identities.getRows(), [["octocat", "studio", "claude-code@3"]])
         }
       })
       yield* assertSessionPartition()

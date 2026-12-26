@@ -33,6 +33,10 @@ session's too, until the first run more than a day later removes it. After an er
 run is working: the erase names each one it finds. Deleting the whole folder while nothing runs is safe: the next run
 fetches everything.
 
+Claude Code and T3 Code begin some sessions with lines copied from another one. A rebuild counts such a line once, in the
+session it was copied from. Where that session is not in the evidence, the first copy counts instead. The summary of a
+rebuild says how many copied lines it left out and how many it counted for want of their source.
+
 The [weekly service](./systemd/agent-loop.service) requires Bubblewrap at `/usr/bin/bwrap`. On the
 rebuild host, keep the rebuild environment in `~/.config/agent-record/outcomes.env`. The service sees only the
 enrollment in that configuration directory, an empty private cache and a read-only local record. Keep the loop
@@ -180,6 +184,10 @@ it sent in `sent/<run>` under its data folder. An erased session leaves that cop
 the machine has the list. Nothing removes a secret from it, nor a session on a machine with no list, and `agents rebuild
 --data` over that folder reads them again. The machine that builds the briefings keeps a copy of the evidence under
 `tables` in its data folder until `agents build-briefings` runs again.
+
+Another session can begin with lines copied from the erased one. A rebuild on a machine with the list leaves those lines
+out of every table and says how many. The copied words stay in the other session's stored transcript until that session is
+erased too. A summary that repeats the words, or a copy that does not name the session it came from, cannot be found.
 
 When it finishes, it names each file with a hole that it passed: a place where no earlier range is stored for that machine
 and file, often because an earlier erase removed it. A part of the secret at the edge of a hole cannot be found. If the

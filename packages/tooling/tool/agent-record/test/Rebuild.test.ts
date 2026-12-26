@@ -19,11 +19,9 @@ import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
-import { KnownText, MachineName, Sha256, Writer } from "@beep/agent-record-model/Common"
-import { Manifest, Segment } from "@beep/agent-record-model/Evidence"
+import { KnownText } from "@beep/agent-record-model/Common"
 import { WitnessRow, WitnessTable } from "@beep/agent-record-model/Witness"
 import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
 import { parseTranscript } from "@beep/agent-record/ClaudeWitness"
@@ -34,10 +32,10 @@ import { rebuild } from "../src/Rebuild.task.ts"
 import { packSegment } from "../src/SegmentBytes.rules.ts"
 import { queueRun, runNamed } from "./support/Queue.fixture.ts"
 import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
+import { part, store } from "./support/Stored.fixture.ts"
 
 type Needs = Digest.Digest
 type Fails = S.SchemaError
-const writer = { person: "invented", machine: "sample", account: { kind: "Unknown" } } as const
 const lines = [
   '{"type":"user","sessionId":"sample","timestamp":"2031-01-01T23:59:00Z","cwd":"/made/up","message":{"content":"invented"}}',
   '{"type":"assistant","requestedModel":"sample-request","gitBranch":"","timestamp":"2031-01-01T23:59:55Z","message":{"id":"m","model":"sample-model","usage":{"input_tokens":13,"output_tokens":7,"cache_read_input_tokens":3,"cache_creation_input_tokens":5},"content":[{"type":"tool_use","name":"Skill","id":"s","input":{"skill":"made-up"}},{"type":"tool_use","name":"AskUserQuestion","id":"q"},{"type":"tool_use","name":"Agent","id":"a","input":{"subagent_type":"tester"}},{"type":"tool_use","name":"Workflow","id":"w"}]}}',
@@ -49,59 +47,6 @@ const lines = [
   '{"type":"system","subtype":"compact_boundary","timestamp":"2031-01-02T00:00:08Z"}',
   "{broken"
 ]
-const part = Effect.fnUntraced(function* (input: {
-  readonly file: string
-  readonly text: string
-  readonly from: number
-  readonly to?: number
-  readonly capturedAt?: string
-}): Effect.fn.Return<{ readonly segment: Segment; readonly bytes: Uint8Array }, S.SchemaError, Digest.Digest> {
-  const digest = yield* Digest.Digest
-  const bytes = new TextEncoder().encode(input.text)
-  const sha256 = yield* digest.digestHex(Digest.sha256, bytes)
-  const segment = yield* Segment.decodeEffect({
-    source: {
-      harness: "ClaudeCode",
-      repository: "invented/widgets",
-      root: "/sample",
-      capture: { kind: "AppendOnly" }
-    },
-    writer,
-    file: input.file,
-    cursor: { kind: "Bytes", from: input.from, to: input.to ?? input.from + bytes.length },
-    sha256,
-    size: bytes.length,
-    capturedAt: input.capturedAt ?? "2031-01-03T00:00:00Z"
-  })
-  return { segment, bytes }
-})
-/** Leave one range in the outbox as a run of this machine would. */
-const store = Effect.fnUntraced(function* (input: {
-  readonly data: string
-  readonly run: string
-  readonly machine: string
-  readonly segment: Segment
-  readonly stored: Uint8Array
-}): Effect.fn.Return<void, Fails | PlatformError.PlatformError, Digest.Digest | FileSystem.FileSystem | Path.Path> {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const digest = yield* Digest.Digest
-  const { segment, stored } = input
-  const folder = path.join(input.data, "outbox", input.run)
-  const hex = yield* digest.digestHex(Digest.sha256, stored)
-  const owner = Writer.make(Struct.assign(segment.writer, { machine: MachineName.make(input.machine) }))
-  const manifest = yield* Manifest.FromJson.encodeEffect(
-    Manifest.make({
-      writer: owner,
-      createdAt: segment.capturedAt,
-      segments: [Segment.make(Struct.assign(segment, { writer: owner, sha256: Sha256.make(hex) }))],
-      redactions: []
-    })
-  )
-  yield* fs.makeDirectory(path.join(folder, "segments"), { recursive: true })
-  yield* fs.writeFile(path.join(folder, "segments", `${hex}.seg`), stored)
-  yield* fs.writeFileString(path.join(folder, "manifest.json"), manifest)
-})
 const services = Layer.mergeAll(NodeServices.layer, Digest.layerWebCrypto)
 layer(services)("Witness rebuild", (it) => {
   it.effect(
@@ -353,7 +298,7 @@ layer(services)("Witness rebuild", (it) => {
       const { segment, bytes } = yield* part({ file: "sample.jsonl", text: A.join(lines, "\n"), from: 0 })
       const { day, rows } = parseTranscript([{ segment, bytes: O.some(bytes) }])
       assertEquals(day, "2031-01-01")
-      assertTrue(A.every(rows, (row) => row.parsedBy === "claude-code@2"))
+      assertTrue(A.every(rows, (row) => row.parsedBy === "claude-code@3"))
       for (const kind of WitnessTable.literals)
         assertTrue(
           A.some(rows, (row) => row.kind === kind),

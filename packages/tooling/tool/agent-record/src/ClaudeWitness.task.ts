@@ -9,6 +9,7 @@ import * as DateTime from "effect/DateTime"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Iterable from "effect/Iterable"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -36,10 +37,12 @@ import {
   WitnessUnread,
   WitnessWait
 } from "@beep/agent-record-model/Witness"
+import { UnknownValue } from "@beep/schema/Wire"
 
-import type { TranscriptLine as Line, ProgressLine } from "./ClaudeTranscript.schema.ts"
+import type { TranscriptLine as Line, LineName, ProgressLine } from "./ClaudeTranscript.schema.ts"
 import {
   isAssistant,
+  readName,
   readProgress,
   readSpawn,
   readTranscriptLine,
@@ -47,7 +50,7 @@ import {
   roleOf
 } from "./ClaudeTranscript.schema.ts"
 
-const parsedBy = ParserVersion.make("claude-code@2")
+const parsedBy = ParserVersion.make("claude-code@3")
 const unknown = UnknownSetting.make({})
 const text = (value: string | undefined) => (value === undefined ? unknown : KnownText.make({ value }))
 const flag = (value: boolean | undefined) => (value === undefined ? unknown : KnownFlag.make({ value }))
@@ -75,28 +78,55 @@ export interface DatedRows {
 }
 
 type Progress = { readonly line: ProgressLine; readonly segment: Segment }
-type Entry = { readonly line: Line; readonly segment: Segment }
-
-const blocks = (line: Line) => (typeof line.message?.content === "object" ? line.message.content : [])
-const keyOf = (entry: Entry) => {
-  const child = /\/agent-([^/]+)\.jsonl$/.exec(entry.segment.file)?.[1]
-  if (child !== undefined) return child
-  if (entry.line.sessionId !== undefined) return entry.line.sessionId
-  const stem = Str.replace(/\.jsonl$/, "")(entry.segment.file)
-  return Str.isNonEmpty(stem) ? stem : entry.segment.file
+type Entry = {
+  readonly line: Line
+  readonly segment: Segment
+  /** Whether the line counts in this file. A copy of a line that another file holds does not. */
+  readonly isOwn: boolean
+  /** Whether the line names another that it repeats. It can count here all the same, where that one is not to be found. */
+  readonly isCopy: boolean
 }
 
-type ParsedLine = { readonly row: WitnessRow } | { readonly entry: Entry } | { readonly progress: Progress }
+const blocks = (line: Line) => (typeof line.message?.content === "object" ? line.message.content : [])
+const keyOf = ({ line, segment: { file } }: Entry) => {
+  const child = /\/agent-([^/]+)\.jsonl$/.exec(file)?.[1]
+  if (child !== undefined) return child
+  // A copy of another session begins with lines that can name that one, so a session is known by its file.
+  if (Str.includes("/")(file) && line.sessionId !== undefined) return line.sessionId
+  const stem = Str.replace(/\.jsonl$/, "")(file)
+  return Str.isNonEmpty(stem) ? stem : file
+}
 
-const readPart = ({ segment, bytes }: TranscriptPart): ReadonlyArray<ParsedLine> => {
-  const unread = (reason: string): ParsedLine => ({
-    row: WitnessUnread.make({
-      parsedBy,
-      evidence: [segment.sha256],
-      harness: segment.source.harness,
-      file: segment.file,
-      reason
-    })
+type Held =
+  | { readonly row: WitnessRow }
+  | { readonly line: Line }
+  | { readonly progress: ProgressLine }
+  | { readonly nothing: true }
+
+/**
+ * A line of a transcript as it was read, with how it is named
+ *
+ * @category models
+ */
+export interface ReadLine {
+  readonly segment: Segment
+  readonly name: O.Option<LineName>
+  readonly held: Held
+}
+
+const readPart = ({ segment, bytes }: TranscriptPart): ReadonlyArray<ReadLine> => {
+  const unread = (reason: string): ReadLine => ({
+    segment,
+    name: O.none(),
+    held: {
+      row: WitnessUnread.make({
+        parsedBy,
+        evidence: [segment.sha256],
+        harness: segment.source.harness,
+        file: segment.file,
+        reason
+      })
+    }
   })
   if (O.isNone(bytes)) return [unread("segment missing, unreadable or inconsistent with its digest")]
   if (segment.source.harness !== "ClaudeCode" || !Str.endsWith(".jsonl")(segment.file))
@@ -112,28 +142,58 @@ const readPart = ({ segment, bytes }: TranscriptPart): ReadonlyArray<ParsedLine>
     readonly start: number
     readonly end: number
     readonly lineNumber: number
-  }) => {
+  }): ReadLine => {
     const raw = Result.try(() => decoder.decode(buffer.subarray(start, end)))
-    if (Result.isFailure(raw)) return O.some(unread(`line ${lineNumber}: invalid UTF-8`))
-    const line = readTranscriptLine(raw.success)
-    if (O.isSome(line)) return O.some({ entry: { line: line.value, segment } })
-    const update = readProgress(raw.success)
-    if (O.isNone(update)) return O.some(unread(`line ${lineNumber}: invalid or unsupported Claude Code record`))
-    return update.value.data.cached === true ? O.none() : O.some({ progress: { line: update.value, segment } })
+    if (Result.isFailure(raw)) return unread(`line ${lineNumber}: invalid UTF-8`)
+    const record = UnknownValue.FromJson.decodeUnknownOption(raw.success)
+    const named = { segment, name: O.flatMap(record, readName) }
+    const line = O.flatMap(record, readTranscriptLine)
+    if (O.isSome(line)) return { ...named, held: { line: line.value } }
+    return record.pipe(
+      O.flatMap(readProgress),
+      O.match({
+        onNone: () => ({
+          ...unread(`line ${lineNumber}: invalid or unsupported Claude Code record`),
+          name: named.name
+        }),
+        onSome: (progress) => ({ ...named, held: progress.data.cached === true ? { nothing: true } : { progress } })
+      })
+    )
   }
-  const lines = Iterable.unfold({ start: 0, lineNumber: 1 }, ({ start, lineNumber }) => {
-    if (lineNumber > 1 && start >= buffer.length) return O.none()
-    let end = start
-    while (end < buffer.length && buffer[end] !== 10) end += 1
-    return O.some([read({ start, end, lineNumber }), { start: end + 1, lineNumber: lineNumber + 1 }])
-  })
-  return A.fromIterable(Iterable.getSomes(lines))
+  return A.fromIterable(
+    Iterable.unfold({ start: 0, lineNumber: 1 }, ({ start, lineNumber }) => {
+      if (lineNumber > 1 && start >= buffer.length) return O.none()
+      let end = start
+      while (end < buffer.length && buffer[end] !== 10) end += 1
+      return O.some([read({ start, end, lineNumber }), { start: end + 1, lineNumber: lineNumber + 1 }])
+    })
+  )
 }
+
+/**
+ * Read the lines of one transcript, in the order of its parts.
+ *
+ * @category converting
+ */
+export const readTranscript = (parts: ReadonlyArray<TranscriptPart>): ReadonlyArray<ReadLine> =>
+  A.flatMap(parts, readPart)
+
+const isOwnLine = ({ isOwn }: Entry): boolean => isOwn
+
+/** Whether the answer in a copy lost what it cost. T3 Code sets the tokens of a copied answer to zero. */
+const lostItsCost = ({ line, isCopy }: Entry): boolean =>
+  isCopy &&
+  !O.exists(readUsage(line.message?.usage), (usage) =>
+    A.some(
+      [usage.input_tokens, usage.output_tokens, usage.cache_read_input_tokens, usage.cache_creation_input_tokens],
+      Num.isGreaterThan(0)
+    )
+  )
 
 const spawnTools: ReadonlyArray<string> = ["Agent", "Task", "Workflow"]
 const isSpawn = (name: string | undefined) => name !== undefined && A.contains(spawnTools, name)
-const messageIdWithUsage = (line: Line) =>
-  isAssistant(line) && O.isSome(readUsage(line.message?.usage)) ? line.message?.id : undefined
+const messageIdWithUsage = ({ line, isOwn }: Entry) =>
+  isOwn && isAssistant(line) && O.isSome(readUsage(line.message?.usage)) ? line.message?.id : undefined
 
 const indexCalls = (entries: ReadonlyArray<Entry>) =>
   A.reduce(
@@ -144,7 +204,7 @@ const indexCalls = (entries: ReadonlyArray<Entry>) =>
       modelCalls: HashMap.empty<string, number>()
     },
     (index, entry, turn) => {
-      const id = messageIdWithUsage(entry.line)
+      const id = messageIdWithUsage(entry)
       return A.reduce(
         blocks(entry.line),
         id === undefined ? index : { ...index, modelCalls: HashMap.set(index.modelCalls, id, turn) },
@@ -168,7 +228,7 @@ const briefingsRead = (input: {
   readonly complete: boolean
 }) => {
   const calls = A.flatMap(input.entries, (entry: Entry) =>
-    isAssistant(entry.line)
+    entry.isOwn && isAssistant(entry.line)
       ? A.filter(
           blocks(entry.line),
           (block) => block.type === "tool_use" && block.name === "mcp__agent-briefings__get_briefing"
@@ -196,13 +256,15 @@ const describeSession = ({
   readonly parts: A.NonEmptyReadonlyArray<TranscriptPart>
 }) => {
   const first = A.headNonEmpty(parts).segment
-  const head = A.headNonEmpty(entries)
-  const session = SessionKey.make({ harness: "ClaudeCode", sessionId: keyOf(head) })
-  const startedAt = A.reduce(entries, head.line.timestamp, (earliest, { line }) =>
+  const session = SessionKey.make({ harness: "ClaudeCode", sessionId: keyOf(A.headNonEmpty(entries)) })
+  // What a copied line records is another session's. A file of copies alone has nothing else to say.
+  const written = A.filter(entries, isOwnLine)
+  const own = A.isArrayNonEmpty(written) ? written : entries
+  const startedAt = A.reduce(own, A.headNonEmpty(own).line.timestamp, (earliest, { line }) =>
     DateTime.min(earliest, line.timestamp)
   )
   const recorded = <T>(pick: (line: Line) => T | undefined) =>
-    A.findFirst(entries, ({ line }) => O.fromUndefinedOr(pick(line)))
+    A.findFirst(own, ({ line }) => O.fromUndefinedOr(pick(line)))
   const textField = (pick: (line: Line) => string | undefined) =>
     O.match(recorded(pick), { onNone: () => unknown, onSome: text })
   const flagField = (pick: (line: Line) => boolean | undefined) =>
@@ -296,71 +358,102 @@ const skillUse = ({
     onSome: (skill) => WitnessSkillUse.make({ ...base, skill })
   })
 
+/**
+ * The tool uses of a line that count here. One in a copied line counts where the source stopped before its result, and
+ * the result was written here.
+ */
+const usesIn = ({
+  entry,
+  results
+}: {
+  readonly entry: Entry
+  readonly results: ReturnType<typeof indexCalls>["results"]
+}) =>
+  A.filter(
+    blocks(entry.line),
+    ({ type, id }) =>
+      type === "tool_use" &&
+      (entry.isOwn || O.exists(O.fromUndefinedOr(id), (use) => results.pipe(HashMap.get(use), O.exists(isOwnLine))))
+  )
+
 const toolRows = ({
-  line,
-  segment,
+  entry,
   base,
   results,
   children,
   unread
 }: {
-  readonly line: Line
-  readonly segment: Segment
+  readonly entry: Entry
   readonly base: Event
   readonly children: Readonly<R.ReadonlyRecord.GroupByResult<string, A.NonEmptyReadonlyArray<Progress>>>
   readonly results: ReturnType<typeof indexCalls>["results"]
   readonly unread: (reason: string) => WitnessUnread
 }): ReadonlyArray<WitnessRow> =>
-  A.fromIterable(
-    Iterable.flatMap(
-      Iterable.filter(blocks(line), (block) => block.type === "tool_use"),
-      (block): ReadonlyArray<WitnessRow> => {
-        const { name, id } = block
-        if (id === undefined || name === undefined) return [unread(`turn ${base.turn}: tool use lacks name or ID`)]
-        const result = HashMap.get(results, id)
-        const evidence = O.match(result, {
-          onNone: () => base.evidence,
-          onSome: (found) => [segment.sha256, found.segment.sha256] as const
-        })
-        const call = WitnessToolCall.make({
-          ...base,
+  A.flatMap(usesIn({ entry, results }), (block): ReadonlyArray<WitnessRow> => {
+    const { name, id } = block
+    if (id === undefined || name === undefined) return [unread(`turn ${base.turn}: tool use lacks name or ID`)]
+    const result = HashMap.get(results, id)
+    const evidence = O.match(result, {
+      onNone: () => base.evidence,
+      onSome: (found) => [entry.segment.sha256, found.segment.sha256] as const
+    })
+    const call = WitnessToolCall.make({
+      ...base,
+      evidence,
+      tool: name,
+      failed: O.match(result, { onNone: () => unknown, onSome: (found) => flag(found.failed) })
+    })
+    if (name === "Skill") return [call, skillUse({ block, base, unread })]
+    if (isSpawn(name))
+      return [
+        call,
+        ...spawnRows({
+          base,
           evidence,
-          tool: name,
-          failed: O.match(result, { onNone: () => unknown, onSome: (found) => flag(found.failed) })
+          updates: children[id],
+          result,
+          agentType: block.input?.subagent_type,
+          unread
         })
-        if (name === "Skill") return [call, skillUse({ block, base, unread })]
-        if (isSpawn(name))
-          return [
-            call,
-            ...spawnRows({
-              base,
-              evidence,
-              updates: children[id],
-              result,
-              agentType: block.input?.subagent_type,
-              unread
-            })
-          ]
-        if (name === "AskUserQuestion") return [call, waitRow({ base, evidence, result, unread })]
-        return [call]
-      }
-    )
-  )
+      ]
+    if (name === "AskUserQuestion") return [call, waitRow({ base, evidence, result, unread })]
+    return [call]
+  })
 
 /**
- * Parse one transcript in capture offset order, resolving tool results by the harness call ID.
+ * The rows of one transcript whose lines were read in capture offset order, with tool results found by the harness's
+ * call ID.
+ *
+ * **Details**
+ *
+ * A line that is left out gives no row, but keeps its number, so a turn is found under the same one as before.
  *
  * @category converting
  */
-export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRows => {
+export const witnessRows = ({
+  parts,
+  lines,
+  leftOut
+}: {
+  readonly parts: A.NonEmptyReadonlyArray<TranscriptPart>
+  readonly lines: ReadonlyArray<ReadLine>
+  /** The places in `lines` of those that are copies of a line that another file holds. */
+  readonly leftOut: HashSet.HashSet<number>
+}): DatedRows => {
   const first = A.headNonEmpty(parts).segment
-  const parsed = A.flatMap(parts, readPart)
-  const unreadParts = A.flatMap(parsed, (line) => ("row" in line ? [line.row] : []))
-  const entries = A.flatMap(parsed, (line) => ("entry" in line ? [line.entry] : []))
-  const updates = A.flatMap(parsed, (line) => ("progress" in line ? [line.progress] : []))
+  const own = A.filter(lines, (_, place) => !HashSet.has(leftOut, place))
+  const unreadParts = A.flatMap(own, ({ held }) => ("row" in held ? [held.row] : []))
+  const entries = A.flatMap(lines, ({ held, name, segment }, place): ReadonlyArray<Entry> => {
+    if (!("line" in held)) return []
+    const isCopy = O.exists(name, ({ forkedFrom }) => O.isSome(forkedFrom))
+    return [{ line: held.line, segment, isOwn: !HashSet.has(leftOut, place), isCopy }]
+  })
+  const updatesIn = A.flatMap(({ held, segment }: ReadLine): ReadonlyArray<Progress> =>
+    "progress" in held ? [{ line: held.progress, segment }] : []
+  )
   const { results, modelCalls, calls } = indexCalls(entries)
   const orphanRows = A.map(
-    A.filter(updates, (entry) => !HashSet.has(calls, entry.line.parentToolUseID)),
+    A.filter(updatesIn(own), (entry) => !HashSet.has(calls, entry.line.parentToolUseID)),
     (update) =>
       WitnessUnread.make({
         file: update.segment.file,
@@ -370,7 +463,7 @@ export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>):
         reason: "child progress has no matching parent tool call"
       })
   )
-  const children = A.groupBy(updates, (update) => update.line.parentToolUseID)
+  const children = A.groupBy(updatesIn(lines), (update) => update.line.parentToolUseID)
   if (!A.isArrayNonEmpty(entries))
     return { day: DateTime.formatIsoDateUtc(first.capturedAt), rows: [...unreadParts, ...orphanRows] }
   const gap = A.reduce(parts, O.some(0), (next, { segment }) =>
@@ -388,10 +481,13 @@ export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>):
     })
   )
   const { session, startedAt } = sessionRow
-  const turns = A.flatMap(entries, ({ line, segment }, turn): ReadonlyArray<WitnessRow> => {
+  const turns = A.flatMap(entries, (entry, turn): ReadonlyArray<WitnessRow> => {
+    const { line, segment } = entry
     const base = { session, turn, parsedBy, evidence: [segment.sha256] as const, at: line.timestamp }
     const unread = (reason: string) =>
       WitnessUnread.make({ ...base, harness: session.harness, file: segment.file, reason })
+    const tools = toolRows({ entry, base, results, children, unread })
+    if (!entry.isOwn) return tools
     const turnRow = WitnessTurn.make({ ...base, role: roleOf(line) })
     const compaction = line.subtype === "compact_boundary" ? [WitnessCompaction.make(base)] : []
     const model = (): ReadonlyArray<WitnessRow> => {
@@ -414,7 +510,7 @@ export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>):
         })
       ]
     }
-    return [turnRow, ...compaction, ...model(), ...toolRows({ line, segment, base, results, children, unread })]
+    return [turnRow, ...compaction, ...(lostItsCost(entry) ? [] : model()), ...tools]
   })
   return {
     day: DateTime.formatIsoDateUtc(startedAt),
@@ -425,3 +521,11 @@ export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>):
     )
   }
 }
+
+/**
+ * Parse one transcript by itself, with every line in it taken as its own.
+ *
+ * @category converting
+ */
+export const parseTranscript = (parts: A.NonEmptyReadonlyArray<TranscriptPart>): DatedRows =>
+  witnessRows({ parts, lines: readTranscript(parts), leftOut: HashSet.empty() })
