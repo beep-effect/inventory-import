@@ -122,7 +122,6 @@ import { FoundingAccounts } from "../../../src/server/FoundingAccounts.service.t
 import { KnowledgeOverModel } from "../../../src/server/Knowledge.layer.ts"
 import {
   HostedViewReader,
-  ImportCommandsOverCatalog,
   MemberCommandsOverAccess,
   ModelAllowanceOverUsage,
   Models,
@@ -132,7 +131,7 @@ import * as Observability from "../../../src/server/Observability.layer.ts"
 import { SameOriginLive } from "../../../src/server/SameOrigin.layer.ts"
 import { devToolsSettings } from "../../../src/server/Settings.config.ts"
 import { UsernameDirectoryMemory } from "../../../src/server/UsernameDirectory.layer.ts"
-import { StageUploadOverTwins } from "./twinModel.ts"
+import { ImportCommandsOverTwins, StageUploadOverTwins } from "./twinModel.ts"
 
 const migrations = new URL("../../../migrations/", import.meta.url)
 // The two test organizations and their people: a seed, not a migration, so a production database starts empty.
@@ -351,7 +350,7 @@ const InMemoryStorage = Layer.mergeAll(
   PeopleFoundingLive.pipe(Layer.provide(MemberCommandsOverAccess)),
   McpItemsFromImports.pipe(Layer.provide(InMemoryStores)),
   KnowledgeOverModel,
-  ImportCommandsOverCatalog.pipe(
+  ImportCommandsOverTwins.pipe(
     Layer.provide(VersionedItemsMemory),
     Layer.provide(Layer.mergeAll(InMemoryStores, CatalogTwins, ItemOriginsNone, CutOffConfirmsNone))
   ),

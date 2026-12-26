@@ -33,6 +33,7 @@ import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { ImportNotFound } from "@inventory/catalog-domain/Import/Import.rejection"
 import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
+import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
 import * as ItemsWritten from "@inventory/catalog-domain/Import/events/ItemsWritten.event"
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -120,6 +121,24 @@ export const itemsWritten = Effect.fn("test.itemsWritten")(function* (
   assertTrue(complete(state), "expected the model item writer to finish")
 })
 
+/** Wait until the row of the import's last press holds the counts of the last event `counts` picks. */
+const countedAt = Effect.fnUntraced(function* (input: {
+  readonly asked: Parameters<typeof statusOf>[0]
+  readonly counts: (event: unknown) => boolean
+}): Effect.fn.Return<void, never, Models | Scope.Scope> {
+  const { asked, counts } = input
+  const models = yield* Models
+  const member = yield* models.catalogMember
+  const headers = R.singleton(actingAsHeader, asked.memberId)
+  const history = yield* member.ImportStatus.list(asked.importId, { headers }).pipe(Effect.orDie)
+  const last = A.findLast(history.entries, ({ event }) => counts(event))
+  const counted = yield* Effect.fromOption(last).pipe(Effect.orDie)
+  const receipt = { stream: Aggregate.streamOf(Import.ref(asked.importId)), version: counted.envelope.seq }
+  yield* member
+    .ImportResultCounts({ importId: asked.importId }, { headers, atLeast: receipt })
+    .pipe(Effect.orDie, Effect.asVoid)
+})
+
 /**
  * Wait until the import's items are written and the confirm's own row (`ImportBatches`) holds their counts, which is
  * when the import's view says what a take-back would do. `itemsWritten` alone reads only the import, and the row comes a
@@ -129,16 +148,7 @@ export const resultWritten = Effect.fn("test.resultWritten")(function* (
   input: Parameters<typeof statusOf>[0]
 ): Effect.fn.Return<void, never, Models | Scope.Scope> {
   yield* itemsWritten(input)
-  const models = yield* Models
-  const member = yield* models.catalogMember
-  const headers = R.singleton(actingAsHeader, input.memberId)
-  const history = yield* member.ImportStatus.list(input.importId, { headers }).pipe(Effect.orDie)
-  const last = A.findLast(history.entries, ({ event }) => ItemsWritten.Event.is(event))
-  const written = yield* Effect.fromOption(last).pipe(Effect.orDie)
-  const receipt = { stream: Aggregate.streamOf(Import.ref(input.importId)), version: written.envelope.seq }
-  yield* member
-    .ImportResultCounts({ importId: input.importId }, { headers, atLeast: receipt })
-    .pipe(Effect.orDie, Effect.asVoid)
+  yield* countedAt({ asked: input, counts: ItemsWritten.Event.is })
 }, Effect.scoped)
 
 /**
@@ -176,6 +186,14 @@ export const itemsTakenBack = Effect.fn("test.itemsTakenBack")(function* (
     }),
     TestClock.withLive
   )
+}, Effect.scoped)
+
+/** Wait until the import's last take-back is walked and its own row (`ImportBatches`) holds what it removed and kept. */
+export const takeBackCounted = Effect.fn("test.takeBackCounted")(function* (
+  input: Parameters<typeof statusOf>[0]
+): Effect.fn.Return<void, never, Models | Scope.Scope> {
+  yield* itemsTakenBack(input)
+  yield* countedAt({ asked: input, counts: ItemsTakenBack.Event.is })
 }, Effect.scoped)
 
 /**
