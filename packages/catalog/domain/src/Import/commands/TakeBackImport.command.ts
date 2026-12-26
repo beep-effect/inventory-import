@@ -71,7 +71,8 @@ export class MoreKeptThanInForce extends Domain.Rejection(
  * **Details**
  *
  * `kept` is how many of the items its confirms created are kept, because someone changed them; `keptReplaced` is
- * the same count of the replacements they made. `seen` is the last change the sender's screen received.
+ * the same count of the replacements they made. An item an earlier take-back kept is in neither: it stays in force, and
+ * this take-back does not reach it. `seen` is the last change the sender's screen received.
  *
  * @category models
  */
@@ -89,15 +90,15 @@ export class Command extends Domain.Command(
 ) {}
 
 /**
- * Refuses `MoreKeptThanInForce` when a take-back keeps more items than are in force, or more replaced items than were
- * replaced.
+ * Refuses `MoreKeptThanInForce` when a take-back keeps more items than are in force beside those earlier take-backs
+ * kept, or more replaced items than were replaced.
  */
 const keptFits = Effect.fnUntraced(function* (act: {
   readonly s: ImportState.Imported | ImportState.Open
   readonly cmd: Command
 }): Effect.fn.Return<void, MoreKeptThanInForce> {
   const { s, cmd } = act
-  if (cmd.kept > s.inForce || cmd.keptReplaced > s.replaced) return yield* MoreKeptThanInForce.make({})
+  if (s.keptEarlier + cmd.kept > s.inForce || cmd.keptReplaced > s.replaced) return yield* MoreKeptThanInForce.make({})
 })
 
 /**
@@ -110,10 +111,10 @@ const keptFits = Effect.fnUntraced(function* (act: {
  * for an import never staged or another organization's; `NotImported` for an import that
  * is neither confirmed nor open, and when no confirm stands; `ReviewMovedOn` when `seen` is not the last change;
  * `ItemsStillBeingWritten` while the last confirm is writing; `MoreKeptThanInForce` when `kept` is more than
- * is in force or `keptReplaced` more than was replaced.
+ * is in force beside what earlier take-backs kept, or `keptReplaced` more than was replaced.
  *
  * The event names the import's take-back before this one (`since`, 0 for none), so the walk of this one's items leaves
- * alone the replacements an earlier take-back already walked.
+ * alone the items and replacements an earlier take-back already walked. `removed` counts none of those items either.
  *
  * @category combinators
  */
@@ -211,7 +212,7 @@ export const decide: {
     return [
       ImportTakenBack.Event.make({
         change: s.changes + 1,
-        removed: s.inForce - cmd.kept,
+        removed: s.inForce - s.keptEarlier - cmd.kept,
         kept: cmd.kept,
         restored: s.replaced - cmd.keptReplaced,
         keptReplaced: cmd.keptReplaced,

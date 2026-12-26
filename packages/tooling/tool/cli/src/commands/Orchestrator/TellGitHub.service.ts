@@ -102,8 +102,13 @@ class CheckRunOnWire extends S.Opaque<CheckRunOnWire, { readonly brand: unique s
   }).pipe($I.annotate("CheckRunOnWire", { description: "A red check run, as the tell's query gives it" }))
 ) {}
 
-/** The workflow run behind a check suite. */
-class WorkflowRunOnWire extends S.Opaque<WorkflowRunOnWire, { readonly brand: unique symbol }>()(
+/**
+ * The workflow run behind a check suite
+ *
+ * @see {@link WorkflowRunOnWire.Encoded} for fields such as `file` and `workflow`
+ * @category models
+ */
+export class WorkflowRunOnWire extends S.Opaque<WorkflowRunOnWire, { readonly brand: unique symbol }>()(
   S.Struct({
     databaseId: S.Int.pipe(S.annotateKey({ description: "The workflow run's id" })),
     file: S.Struct({ path: S.String.pipe(S.annotateKey({ description: "The workflow's file" })) }).pipe(
@@ -115,6 +120,20 @@ class WorkflowRunOnWire extends S.Opaque<WorkflowRunOnWire, { readonly brand: un
     )
   }).pipe($I.annotate("WorkflowRunOnWire", { description: "The workflow run behind a check suite" }))
 ) {}
+
+export declare namespace WorkflowRunOnWire {
+  /**
+   * `WorkflowRunOnWire` on the wire.
+   *
+   * @see {@link WorkflowRunOnWire} for the schema that checks fields such as `file` and `workflow`
+   * @category models
+   */
+  export interface Encoded {
+    readonly databaseId: number
+    readonly file: { readonly path: string } | null
+    readonly workflow: { readonly name: string }
+  }
+}
 
 /** A check suite of a head: its workflow run, when an Actions workflow made it, and its red check runs. */
 class SuiteOnWire extends S.Opaque<SuiteOnWire, { readonly brand: unique symbol }>()(

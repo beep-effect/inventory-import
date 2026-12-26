@@ -66,11 +66,12 @@ const endedState = Conclusion.match({
 })
 
 /**
- * Where a workflow run stands: running until its latest attempt completed, then by how it ended.
+ * Where a workflow run, a check suite or a check stands: running until its latest attempt completed, then by how it
+ * ended.
  *
  * @category getters
  */
-export const runStateOf = (run: SweepRun): SweepRunState =>
+export const runStateOf = (run: Pick<SweepRun, "status" | "conclusion">): SweepRunState =>
   isCompleted(run.status)
     ? O.match(run.conclusion, { onNone: (): SweepRunState => "Running", onSome: endedState })
     : "Running"
@@ -86,14 +87,14 @@ const jobIsRed = (job: WorkflowJob): boolean =>
   O.exists(job.conclusion, (ended) => SweepRunState.is.Red(endedState(ended)))
 
 /** Newest run first: a run's id grows with each run made. */
-const newestFirst = Order.flip(Order.mapInput(Order.Number, (run: SweepRun) => run.id))
+const newestFirst = Order.flip(Order.mapInput(Order.Number, (run: Pick<SweepRun, "id">) => run.id))
 
 /**
  * The runs that speak for a head: the newest of each workflow on it. The others were superseded.
  *
  * @category combinators
  */
-export const latestRuns = (runs: ReadonlyArray<SweepRun>): ReadonlyArray<SweepRun> =>
+export const latestRuns = <Run extends Pick<SweepRun, "id" | "name">>(runs: ReadonlyArray<Run>): ReadonlyArray<Run> =>
   A.dedupeWith(A.sort(runs, newestFirst), (one, other) => Str.Equivalence(one.name, other.name))
 
 /**
@@ -113,8 +114,12 @@ export const mainRedJobs = (run: MainRun): HashSet.HashSet<string> =>
       )
   })
 
-/** Whether a run is one of `ci.yml`, the workflow `main`'s push run is a run of. */
-const isCiRun = (run: SweepRun): boolean => Str.startsWith(".github/workflows/ci.yml")(run.path)
+/**
+ * Whether a run is one of `ci.yml`, the workflow `main`'s push run is a run of.
+ *
+ * @category predicates
+ */
+export const isCiRun = (run: Pick<SweepRun, "path">): boolean => Str.startsWith(".github/workflows/ci.yml")(run.path)
 
 /**
  * The red runs whose jobs a sweep wants, in the pull requests' order: the latest red runs of `ci.yml`, and only while

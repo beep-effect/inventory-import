@@ -16,16 +16,30 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Tuple from "effect/Tuple"
 
 import { MergeGitHub } from "../Pr/MergeGitHub.service.ts"
 import { MainRun } from "../Pr/PrMerge.schema.ts"
+import type { RoleRecord } from "./Role.schema.ts"
 import { RoleStore } from "./RoleStore.service.ts"
 import { SWEEP_JOB_READS, jobReadsOf, mainRedJobs, sweepOf } from "./Sweep.rules.ts"
 import type { OrchestratorSweep } from "./Sweep.schema.ts"
 import { SweepHead } from "./Sweep.schema.ts"
 import { SweepGitHub } from "./SweepGitHub.service.ts"
+
+/**
+ * The role's record as a report weighs it: what the store holds, or why it could not be read, which never fails the
+ * report.
+ *
+ * @category programs
+ */
+export const recordRead: Effect.Effect<Result.Result<O.Option<RoleRecord>, string>, never, RoleStore> = RoleStore.pipe(
+  Effect.flatMap((store) => store.read),
+  Effect.mapBoth({ onSuccess: (tip) => tip.record, onFailure: (failed) => failed.said }),
+  Effect.result
+)
 
 /**
  * `orchestrator sweep`: every open pull request as green, red introduced, red inherited, cancelled and superseded,
@@ -41,7 +55,6 @@ export const orchestratorSweep = Effect.fn("Orchestrator.sweep")(function* (): E
 > {
   const github = yield* SweepGitHub
   const merge = yield* MergeGitHub
-  const store = yield* RoleStore
   const at = yield* DateTime.now
   const pulls = yield* Effect.result(github.openPulls)
   const threads = yield* Effect.result(github.pullThreads)
@@ -76,11 +89,7 @@ export const orchestratorSweep = Effect.fn("Orchestrator.sweep")(function* (): E
     { concurrency: 1 }
   )
   const foundJobs = A.getSuccesses(jobs)
-  const tip = yield* Effect.result(store.read)
-  const record = tip.pipe(
-    Result.map((done) => done.record),
-    Result.mapError((failed) => failed.said)
-  )
+  const record = yield* recordRead
   return sweepOf({
     at,
     heads,

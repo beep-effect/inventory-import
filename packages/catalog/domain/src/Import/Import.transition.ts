@@ -187,8 +187,8 @@ export const NothingReopensOrConfirmsWhileItemsAreTakenBack: Rule = ({ before, c
   || before.tookBackAt === before.walkedAt
 
 /**
- * A take-back is of everything in force: what was removed and what was kept add up to it, what stays in force is
- * what was kept, and nothing stands or stays replaced after.
+ * A take-back is of everything in force that no earlier take-back kept: what was removed and what was kept add up to
+ * it, what stays in force is what was kept, now and earlier, and nothing stands or stays replaced after.
  *
  * @category properties
  */
@@ -200,8 +200,11 @@ export const ATakeBackIsOfEverythingInForce: Rule = ({ before, after, command, e
   || ImportState.guards.Removed(after)
   || (after.standing === 0
     && after.replaced === 0
-    && after.inForce === command.kept
-    && A.every(events, (e) => !ImportEvent.guards.ImportTakenBack(e) || e.removed + e.kept === before.inForce))
+    && after.inForce === before.keptEarlier + command.kept
+    && A.every(
+      events,
+      (e) => !ImportEvent.guards.ImportTakenBack(e) || before.keptEarlier + e.removed + e.kept === before.inForce
+    ))
 
 /**
  * A take-back is of everything replaced too: what its confirms replaced is put back or kept, and nothing is left

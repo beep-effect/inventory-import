@@ -1,0 +1,1 @@
+CREATE INDEX `importDraft_standing` ON `importDraft` (`organizationId`,`draftStanding`,"createdAt" desc);

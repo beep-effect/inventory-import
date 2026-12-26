@@ -24,7 +24,7 @@ import * as Digest from "effect/crypto/Digest"
 import { Manifest, Receipt } from "@beep/agent-record-model/Evidence"
 import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
 
-import { trimRun } from "../src/TrimRun.task.ts"
+import { clearCopy, trimRun } from "../src/TrimRun.task.ts"
 import { queueRun, runNamed } from "./support/Queue.fixture.ts"
 import { refusedList, refusedSession } from "./support/Refused.fixture.ts"
 
@@ -39,6 +39,8 @@ const setUp = Effect.fnUntraced(function* (found: Parameters<typeof queueRun>[0]
     readonly dir: string
     readonly names: ReadonlyArray<string>
     readonly trim: Effect.Effect<number, Fails, FileSystem.FileSystem | Path.Path>
+    /** Clear the run as if it had been sent. */
+    readonly clear: Effect.Effect<number, Fails, FileSystem.FileSystem | Path.Path>
   },
   Fails,
   Needs
@@ -49,7 +51,8 @@ const setUp = Effect.fnUntraced(function* (found: Parameters<typeof queueRun>[0]
   const names = yield* queueRun({ data, run, found })
   const dir = path.join(data, "outbox", run)
   const refused = yield* refusedList({ entries: [refusedSession({ sessionId: "gone" })] })
-  return { dir, names, trim: trimRun({ dir, staging: data, refused }) }
+  const input = { dir, staging: data, refused }
+  return { dir, names, trim: trimRun(input), clear: clearCopy(input) }
 })
 
 const coverageAt = Effect.fnUntraced(function* (
@@ -160,6 +163,44 @@ layer(services)("taking an erased session out of a queued run", (it) => {
       assertTrue(!Str.includes("gone")(receipts))
       assertTrue(Str.includes("A file could not be read.")(receipts))
       assertTrue(Str.includes("Could not read /b/stays.jsonl")(receipts))
+    })
+  )
+
+  it.effect(
+    "clears a sent run that an earlier clearing left halfway, and takes what no manifest names from any other",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Fails, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const half = yield* setUp([{ root: "/a", files: ["stays.jsonl", "gone.jsonl", "gone/subagents/agent-a.jsonl"] }])
+      const manifestFile = `${half.dir}/manifest.json`
+      const off = PlatformError.badArgument({ module: "FileSystem", method: "rename" })
+      const stopping = FileSystem.FileSystem.of(Struct.assign(fs, { rename: () => Effect.fail(off) }))
+      const stopped = yield* half.clear.pipe(Effect.provideService(FileSystem.FileSystem, stopping), Effect.result)
+      assertFailure(stopped, off)
+      // The erased text is gone already, and the manifest still tells the next clearing what is left to do.
+      const between = yield* fs.readDirectory(`${half.dir}/segments`)
+      deepStrictEqual(between, A.take(half.names, 1))
+      const unfinished = yield* fs.readFileString(manifestFile)
+      assertTrue(Str.includes("gone.jsonl")(unfinished))
+      yield* half.clear
+      const finished = yield* fs.readFileString(manifestFile)
+      assertTrue(!Str.includes("gone")(finished))
+      const kept = yield* fs.readDirectory(`${half.dir}/segments`)
+      deepStrictEqual(kept, A.take(half.names, 1))
+
+      const whole = yield* setUp([
+        { root: "/a", files: ["stays.jsonl"] },
+        { root: "/b", reason: "Could not read /b/gone.jsonl" }
+      ])
+      const manifest = yield* fs.readFileString(`${whole.dir}/manifest.json`)
+      yield* fs.writeFileString(`${whole.dir}/segments/stray.seg`, "left by a read that failed")
+      const removed = yield* whole.clear
+      strictEqual(removed, 0)
+      const named = yield* fs.readDirectory(`${whole.dir}/segments`)
+      deepStrictEqual(named, whole.names)
+      const receipts = yield* fs.readFileString(`${whole.dir}/receipts.json`)
+      assertTrue(!Str.includes("gone")(receipts))
+      const same = yield* fs.readFileString(`${whole.dir}/manifest.json`)
+      strictEqual(same, manifest)
     })
   )
 })

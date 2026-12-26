@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:27c2c8f5fcb81923fc4d684234335e3c66b5ecd0b6ebbfafadde93c565bcc4db",
+  "review_key": "similar-code:review:v1:de228dd2eed4cd5fd7462f1eac74357c2dd558bfdbc72696c98d663d62536758",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pullLines prints the ready and blocked pull requests and the merge queue; sweepLines prints each pull request's findings to route, the register, the goals and what could not be read. Different reports over different rows."
+}

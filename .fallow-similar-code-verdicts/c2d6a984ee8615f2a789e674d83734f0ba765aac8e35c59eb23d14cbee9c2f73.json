@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c2d6a984ee8615f2a789e674d83734f0ba765aac8e35c59eb23d14cbee9c2f73",
+  "review_key": "similar-code:review:v1:6b1ef87bf6eff578cc9ac1c41119fef53d375153f64cb723e94a23b43f01f166",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sessionWords (Role.rules) words a session for a person to read; senderKey (agent-record RefusedSessions) builds the key a set of senders is looked up by. A changed sentence must not change a key."
+}

@@ -426,8 +426,9 @@ layer(services)("the erase command", (it) => {
       assertTrue(
         Str.endsWith(
           " Their next lines are left out on each machine where `bun run beep agents refused` was run for this store." +
-            " Each capturing machine still keeps what it sent under `sent/` in its data folder, and nothing removes " +
-            "that copy: a rebuild with `--data` over that folder reads it again. The machine that builds the " +
+            " At its next `bun run beep agents send`, such a machine also removes them from its copies of what it " +
+            "sent, under `sent/` in its data folder. Any other machine keeps its copies, and a rebuild with `--data` " +
+            "over that folder reads them again. The machine that builds the " +
             "briefings keeps a copy of the evidence under `tables` in its data folder until `bun run beep agents " +
             "build-briefings` runs again." +
             ` Other runs' folders are still in ${store.kept} and may hold copies of what was erased: .run-abandoned. ` +

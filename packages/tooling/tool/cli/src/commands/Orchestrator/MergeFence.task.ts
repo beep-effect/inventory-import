@@ -17,7 +17,9 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
 import { RepoError } from "../../Cli.errors.ts"
+import type { MergeCheck } from "../Pr/MergeCheck.service.ts"
 import { MergeGitHub } from "../Pr/MergeGitHub.service.ts"
+import { mergeThroughGate } from "../Pr/PrMerge.task.ts"
 import { findFooter, readTwin } from "../Pr/Provenance.rules.ts"
 import type { PrNumber } from "../Pr/Provenance.schema.ts"
 import { detectSession } from "../Pr/Session.task.ts"
@@ -53,4 +55,19 @@ export const mergeFence = Effect.fn("Orchestrator.mergeFence")(function* (
   yield* Console.log(
     `pr merge: #${number} is another session's; this session holds generation ${leave.success} of the orchestrator role, so it may merge it.`
   )
+})
+
+/**
+ * The fence, then the merge gate: what `pr merge` runs, and what `orchestrator ready --queue` runs for each ready pull
+ * request. It answers with the gate's sentence, and fails with the fence's or the gate's refusal.
+ *
+ * @category programs
+ */
+export const fencedMerge = Effect.fn("Orchestrator.fencedMerge")(function* (request: {
+  readonly number: PrNumber
+  readonly wait: boolean
+  readonly head: O.Option<string>
+}): Effect.fn.Return<string, RepoError, MergeGitHub | MergeCheck | RoleStore | SessionSources> {
+  yield* mergeFence(request.number)
+  return yield* mergeThroughGate(request)
 })

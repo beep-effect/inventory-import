@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b18eac8e906c1e350eed5e12b7bb2b0af79e5561598bd29162b566489386e73d",
+  "review_key": "similar-code:review:v1:1714c8a9e12a82c66f75e44a8da9fe10df795b28904272b8fd6ddc50b0b154ab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "checkBlockers reads the checks of the head and names those red, cancelled or running, or that there are none; standingBlockers reads what the pull request itself says (closed, fork, draft, hold label, base branch). Both list blockers with the shared `when`; no condition is common."
+}

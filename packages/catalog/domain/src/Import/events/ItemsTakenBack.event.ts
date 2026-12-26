@@ -62,10 +62,11 @@ export declare namespace Event {
  *
  * **Details**
  *
- * A taken-back import holds what the walk removed and kept, and what it kept stays in force. An import opened again
- * with no confirm since holds what the walk kept in force. An import confirmed again since only marks the walk
- * recorded: its count in force now holds that confirm's items too, and stays as it is (that case needs a confirm sent
- * while the walk runs). Any other state is left as it was.
+ * A taken-back import holds what the walk removed and kept. What the walk kept stays in force, with what the
+ * take-backs before it kept, which this walk did not reach. An import opened again with no confirm since holds the
+ * same count in force. An import confirmed again since only marks the walk recorded: its count in force now holds
+ * that confirm's items too, and stays as it is (that case needs a confirm sent while the walk runs). Any other state is
+ * left as it was.
  *
  * **Example** (The walk kept one more item than the press counted)
  *
@@ -87,6 +88,7 @@ export declare namespace Event {
  *   tookBackAt: 2,
  *   walkedAt: 0,
  *   inForce: 0,
+ *   keptEarlier: 0,
  *   replaced: 0,
  *   standing: 0,
  *   lastGroup: 0,
@@ -124,12 +126,15 @@ export const evolve = evolveBy((s: ImportState.State, e: Event): ImportState.Sta
           walkedAt: e.takeBack,
           removed: e.removed,
           kept: e.kept,
-          inForce: e.kept
+          inForce: s.keptEarlier + e.kept
         })
       )
     : ImportState.guards.Open(s)
       ? ImportState.Open.make(
-          Struct.assign(s, { walkedAt: e.takeBack, inForce: s.confirmedAt === 0 ? e.kept : s.inForce })
+          Struct.assign(s, {
+            walkedAt: e.takeBack,
+            inForce: s.confirmedAt === 0 ? s.keptEarlier + e.kept : s.inForce
+          })
         )
       : ImportState.guards.Imported(s)
         ? ImportState.Imported.make(Struct.assign(s, { walkedAt: e.takeBack }))

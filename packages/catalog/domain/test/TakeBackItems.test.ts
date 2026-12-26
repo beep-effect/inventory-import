@@ -59,6 +59,7 @@ import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import * as ImportConfirmed from "@inventory/catalog-domain/Import/events/ImportConfirmed.event"
+import * as ImportReopened from "@inventory/catalog-domain/Import/events/ImportReopened.event"
 import * as ImportStaged from "@inventory/catalog-domain/Import/events/ImportStaged.event"
 import * as ImportTakenBack from "@inventory/catalog-domain/Import/events/ImportTakenBack.event"
 import * as ItemsTakenBack from "@inventory/catalog-domain/Import/events/ItemsTakenBack.event"
@@ -76,9 +77,14 @@ import { ItemRowsMemory, itemRowsMemory } from "@inventory/catalog-domain/Item/I
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import * as CreateItem from "@inventory/catalog-domain/Item/commands/CreateItem.command"
 import * as ReplaceItem from "@inventory/catalog-domain/Item/commands/ReplaceItem.command"
+import * as ItemCreated from "@inventory/catalog-domain/Item/events/ItemCreated.event"
+import * as ItemRemoved from "@inventory/catalog-domain/Item/events/ItemRemoved.event"
+import * as ItemReplaced from "@inventory/catalog-domain/Item/events/ItemReplaced.event"
+import * as ItemRestored from "@inventory/catalog-domain/Item/events/ItemRestored.event"
 import type { ItemRowWrite } from "@inventory/catalog-domain/Item/values/ItemRowWrite.value"
 import type { ItemRowsState } from "@inventory/catalog-domain/Item/values/ItemRowsState.value"
 import { itemsOfRow, review } from "@inventory/catalog-domain/Review/Review.rules"
+import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { OrganizationId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -89,7 +95,7 @@ import { ItemRows, ItemRowsLive } from "../src/Item/ItemRows.projection.ts"
 import { TakeBackItems, TakeBackItemsLive } from "../src/Item/TakeBackItems.saga.ts"
 import { TakeBackItemsOnTakenBack, TakeBackItemsOnTakenBackLive } from "../src/Item/TakeBackItemsOnTakenBack.policy.ts"
 import { WriteOnConfirm, WriteOnConfirmLive } from "../src/Item/WriteOnConfirm.policy.ts"
-import { confirmStock, confirmTable, reviewForConfirm } from "./confirmFixture.ts"
+import { confirmStock, confirmTable, reviewForConfirm, unstocked } from "./confirmFixture.ts"
 import { EveryoneStillIn } from "./session.ts"
 import { heldItemRows, nudgeOf, stagedTableOf } from "./support.ts"
 
@@ -383,6 +389,153 @@ it.effect(
     )
   })
 )
+
+/**
+ * An import taken back a second time. Its first confirm created the crate and the bolt, and another import replaced the
+ * bolt, so the first take-back removed the crate and kept the bolt. The other import was then taken back, which put the
+ * bolt on its create's version again. The import was opened and confirmed again: the crate was created again, and the
+ * bolt was already there, or was replaced when `replaces`. The second take-back is of that second confirm alone, so the
+ * bolt stays stored on its create's version.
+ */
+const secondTakeBack = Effect.fnUntraced(function* (input: {
+  readonly replaces: boolean
+}): Effect.fn.Return<void, StoryFailure> {
+  const secondConfirm = ConfirmId.make("00000000-0000-4000-8000-000000000224")
+  const crate = yield* A.findFirst(plan.rows, PlannedRow.guards.Ready).pipe(Effect.fromOption, Effect.orDie)
+  const bolt = yield* A.findFirst(plan.rows, PlannedRow.guards.Update).pipe(Effect.fromOption, Effect.orDie)
+  const older = yield* A.findFirst(confirmStock, (item) => item.sku === bolt.sku).pipe(Effect.fromOption, Effect.orDie)
+  const crateText = yield* itemText.encodeEffect(crate.item).pipe(Effect.orDie)
+  const boltText = yield* itemText.encodeEffect(bolt.item).pipe(Effect.orDie)
+  const olderText = yield* itemText.encodeEffect(fieldsOf(older)).pipe(Effect.orDie)
+  const boltVersion = `${confirmId}/${bolt.rowNumber}/0`
+  const firstPlan = confirmPlan({ draft: importId, review: unstocked, authors: {} })
+  const secondRows = A.filter(
+    plan.rows,
+    (row) => PlannedRow.guards.Ready(row) || (input.replaces && PlannedRow.guards.Update(row))
+  )
+  const staged = (of: { readonly commandId: ConfirmId; readonly seen: number; readonly plan: ConfirmPlan }) => ({
+    organizationId,
+    plan: StagedConfirmPlan.make({
+      commandId: of.commandId,
+      seen: of.seen,
+      planAt: 0,
+      shown: "reviewed",
+      digest: "reviewed",
+      plan: of.plan,
+      replacements: []
+    })
+  })
+  const plans = ConfirmPlanStoreMemory.pipe(
+    Layer.tap((context) =>
+      Effect.forEach(
+        [
+          staged({ commandId: confirmId, seen: 0, plan: firstPlan }),
+          staged({ commandId: secondConfirm, seen: 3, plan: ConfirmPlan.make({ draft: importId, rows: secondRows }) })
+        ],
+        (one) => Context.get(context, ConfirmPlanStore).stage(one),
+        { concurrency: 1, discard: true }
+      ).pipe(Effect.orDie)
+    )
+  )
+  const story = Story.make(HistoryAfterCutover, {
+    layer: Layer.mergeAll(TakeBackItemsLive, ItemRowsLive, TakeBackItemsOnTakenBackLive).pipe(
+      Layer.provide(Layer.provideMerge(HeldItemsMemory, itemRowsMemory)),
+      Layer.provide(plans)
+    )
+  })
+  const life = Import.ref(importId)
+  const crateLife = Item.ref(`${organizationId}/${crate.sku}`)
+  const boltLife = Item.ref(`${organizationId}/${bolt.sku}`)
+  const createdBy = (of: { readonly confirm: ConfirmId; readonly row: number; readonly fields: string }) =>
+    ItemCreated.Event.make(
+      Struct.assign(of, { organizationId, createdBy: by, importId, part: 0, version: `${of.confirm}/${of.row}/0` })
+    )
+  const replacedBy = (of: { readonly importId: ImportId; readonly confirm: string; readonly version: string }) =>
+    ItemReplaced.Event.make(Struct.assign(of, { fields: olderText, was: boltText, wasVersion: boltVersion, by }))
+  const restoredOf = (importOf: ImportId) =>
+    ItemRestored.Event.make({ importId: importOf, fields: boltText, version: boltVersion })
+  const updated = input.replaces ? 1 : 0
+  const walk = { removed: 1, restored: updated, kept: 0, keptReplaced: 0 }
+  yield* story(
+    Story.given(
+      crateLife,
+      createdBy({ confirm: confirmId, row: crate.rowNumber, fields: crateText }),
+      ItemRemoved.Event.make({ importId }),
+      createdBy({ confirm: secondConfirm, row: crate.rowNumber, fields: crateText })
+    ),
+    Story.given(
+      boltLife,
+      createdBy({ confirm: confirmId, row: bolt.rowNumber, fields: boltText }),
+      replacedBy({ importId: seedImport, confirm: "other", version: "other" }),
+      restoredOf(seedImport),
+      ...(input.replaces
+        ? [replacedBy({ importId, confirm: secondConfirm, version: `${secondConfirm}/${bolt.rowNumber}/0` })]
+        : [])
+    ),
+    Story.given(
+      life,
+      ImportStaged.Event.make({ organizationId, by, rows: 2, fileName: "twice.csv", columns: "by heading" }),
+      ImportConfirmed.Event.make({
+        change: 1,
+        plan: confirmId,
+        by,
+        created: 2,
+        updated: 0,
+        already: 0,
+        notImported: 0
+      }),
+      ItemsWritten.Event.make({ plan: confirmId, created: 2, updated: 0, skipped: [] }),
+      ImportTakenBack.Event.make({ by, change: 2, since: 0, removed: 1, restored: 0, kept: 1, keptReplaced: 0 }),
+      ItemsTakenBack.Event.make({
+        by,
+        takeBack: 2,
+        removed: 1,
+        restored: 0,
+        kept: 1,
+        keptReplaced: 0,
+        keptRows: [{ row: RowId.make(`row-${bolt.rowNumber}`), why: "CreatedChangedSince" }]
+      }),
+      ImportReopened.Event.make({ change: 3, by }),
+      ImportConfirmed.Event.make({
+        change: 4,
+        plan: secondConfirm,
+        by,
+        created: 1,
+        updated,
+        already: 1 - updated,
+        notImported: 0
+      }),
+      ItemsWritten.Event.make({ plan: secondConfirm, created: 1, updated, skipped: [] })
+    ),
+    Story.provide(CurrentActor, owner),
+    Story.when(TakeBackImport.Command.make({ importId, seen: 4, kept: 0, keptReplaced: 0 })),
+    Story.then(
+      life,
+      ImportTakenBack.Event.make(Struct.assign(walk, { by, change: 5, since: 2 })),
+      ItemsTakenBack.Event.make(Struct.assign(walk, { by, takeBack: 5, keptRows: [] }))
+    ),
+    // The bolt the first take-back kept is still stored, so it is still counted.
+    Story.state(life, { status: "TakenBack", inForce: 1, removed: 1, kept: 0 }),
+    Story.then(crateLife, ItemRemoved.Event.make({ importId })),
+    Story.then(boltLife, ...(input.replaces ? [restoredOf(importId)] : [])),
+    Story.state(boltLife, { status: "Stored", version: boltVersion }),
+    Story.saga(
+      TakeBackItems,
+      `takeback:${importId}:5`,
+      WalkStatus.Completed({ result: TakeBackWalk.make(Struct.assign(walk, { keptRows: [] })) })
+    )
+  )
+})
+
+describe("TakeBackItems, an import taken back a second time", () => {
+  it.effect("an item the first take-back kept, already there at the second confirm, stays stored", () =>
+    secondTakeBack({ replaces: false })
+  )
+
+  it.effect("an item the first take-back kept, replaced by the second confirm, is put back and stays stored", () =>
+    secondTakeBack({ replaces: true })
+  )
+})
 
 describe("TakeBackItems, started by TakeBackItemsOnTakenBack", () => {
   it.effect(
