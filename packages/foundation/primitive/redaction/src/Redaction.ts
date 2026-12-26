@@ -48,6 +48,18 @@ interface SecretFormat {
   readonly pattern: RegExp
 }
 
+/** What follows the backslash of an escape in a JSON string, but for a quote and a backslash, which no secret begins with. */
+const escaped = "(?:[bfnrt/]|u[0-9A-Fa-f]{4})"
+
+/**
+ * The place right after such an escape. A line break in a JSON string is the letter `n` behind a backslash, so a secret
+ * at the start of a line has a letter in front of it that is no part of a word.
+ */
+const afterEscape = `(?<=\\\\${escaped})`
+
+/** Find a known form where a word begins, which is also right after an escape. */
+const startingWord = (form: RegExp): RegExp => new RegExp(`(?:(?<![A-Za-z0-9])|${afterEscape})${form.source}`, "g")
+
 /**
  * The known formats, most specific first, each starting where a word does (`task-` holds `sk-`): a 1Password token holds a JSON web token's prefix and an Anthropic key an
  * OpenAI key's, so each is replaced before the wider pattern sees it.
@@ -57,20 +69,23 @@ const formats: ReadonlyArray<SecretFormat> = [
     kind: "PrivateKey",
     pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g
   },
-  { kind: "AnthropicKey", pattern: /(?<![A-Za-z0-9])sk-ant-[A-Za-z0-9_-]{20,}/g },
-  { kind: "OnePasswordToken", pattern: /(?<![A-Za-z0-9])ops_[A-Za-z0-9_-]{20,}/g },
-  { kind: "OpenAiKey", pattern: /(?<![A-Za-z0-9])sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}/g },
-  { kind: "GitHubToken", pattern: /(?<![A-Za-z0-9])(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{22,})/g },
-  { kind: "AwsAccessKey", pattern: /(?<![A-Za-z0-9])(?:AKIA|ASIA)[A-Z0-9]{16}/g },
-  { kind: "SlackToken", pattern: /(?<![A-Za-z0-9])xox[abprs]-[A-Za-z0-9-]{10,}/g },
-  { kind: "Jwt", pattern: /(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g }
+  { kind: "AnthropicKey", pattern: startingWord(/sk-ant-[A-Za-z0-9_-]{20,}/) },
+  { kind: "OnePasswordToken", pattern: startingWord(/ops_[A-Za-z0-9_-]{20,}/) },
+  { kind: "OpenAiKey", pattern: startingWord(/sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}/) },
+  { kind: "GitHubToken", pattern: startingWord(/(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{22,})/) },
+  { kind: "AwsAccessKey", pattern: startingWord(/(?:AKIA|ASIA)[A-Z0-9]{16}/) },
+  { kind: "SlackToken", pattern: startingWord(/xox[abprs]-[A-Za-z0-9-]{10,}/) },
+  { kind: "Jwt", pattern: startingWord(/eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/) }
 ]
 
 /**
  * A run of token characters standing alone, 32 to 256 long: a longer run (an image in base64) is data, not a secret,
  * and is left whole.
  */
-const candidate = /(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/=_-]{32,256}(?![A-Za-z0-9+/=_-])/g
+const candidate = new RegExp(
+  `(?:(?<![A-Za-z0-9+/=_\\\\-])|(?<=\\\\)(?!${escaped})|${afterEscape})[A-Za-z0-9+/=_-]{32,256}(?![A-Za-z0-9+/=_-])`,
+  "g"
+)
 
 /** Bits a character above which a candidate with a digit, an upper and a lower case letter is taken as a secret. */
 const entropyFloor = 4.2

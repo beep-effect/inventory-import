@@ -123,6 +123,26 @@ describe("the redactor", () => {
     })
   )
 
+  it.effect(
+    "replaces a secret that begins right after an escape, and leaves the escape and the line's JSON whole",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { redact } = makeRedactor({ machineSecrets: [machineValue] })
+      const escapes = ["\\n", "\\t", "\\r", "\\/", "\\u000a", "\\\\", "\\\\n"]
+      const lines = A.flatMap(plants, (plant) =>
+        A.map(escapes, (escape) => ({
+          given: `{"content":"first${escape}${plant.value}${escape}last"}`,
+          hoped: `{"content":"first${escape}${placeholder(plant.kind)}${escape}last"}`
+        }))
+      )
+      const texts = yield* Effect.forEach(
+        lines,
+        ({ given }) => Effect.map(redact(encode(given)), ({ bytes }) => decode(bytes)),
+        { concurrency: 1 }
+      )
+      expect(texts).toStrictEqual(A.map(lines, ({ hoped }) => hoped))
+    })
+  )
+
   it("reads a hexadecimal hash as below the entropy floor and a random token as above it", () => {
     assertTrue(entropy("0f3c2a9e5b7d1c4a8e6f2b9d0c3a5e7f1b2d4c6a") <= 4)
     assertFalse(isHighEntropy("0f3c2a9e5b7d1c4a8e6f2b9d0c3a5e7f1b2d4c6a"))
