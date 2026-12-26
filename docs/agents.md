@@ -246,12 +246,31 @@ Then run `git config --local --unset beep.editHookRoot`. This leaves the detache
 checkout available for reuse. To restore automatic setup, run
 `git config --local --unset beep.autoShareHooks` and install again.
 
+## What a committed MCP server may need
+
+The committed agent files start their servers in every checkout on every machine, so an entry is a remote `https`
+address, a package run through `bunx` or `npx` at an exact version (the root catalog's, where it pins one), or this
+repository's own code started through `bun`. A server that needs the vault, installed dependencies or the local
+telemetry container has a row with its reason in
+[`AgentServers.test.ts`](../packages/tooling/tool/cli/test/AgentServers.test.ts), which refuses anything else, and one
+that needs the telemetry container is also off by default for Claude Code and Codex.
+
 ## Query local telemetry from an agent
 
 Start the local Grafana stack with `bun run beep app telemetry up`. Before the first session, run
 `docker pull grafana/mcp-grafana:2.5.0` so fetching the image finishes before MCP initialization begins. Open a
 fresh session in this checkout. Reconnect the harness after recreating the telemetry container.
-Trust the checkout or approve its `grafana` server when the harness asks. The project registrations start
+Trust the checkout or approve its `grafana` server when the harness asks.
+
+Claude Code and Codex keep the server off until you turn it on, because it fails on a machine without the container:
+
+- **Claude Code**: add it once for this project on your machine, from the checkout:
+  `claude mcp add-json -s local grafana "$(jq -c .mcpServers.grafana .mcp.json)"`. A setting cannot turn the committed
+  entry back on: the project's `disabledMcpjsonServers` wins over your own `enabledMcpjsonServers`.
+- **Codex**: start it with `codex -c mcp_servers.grafana.enabled=true`. The project's file wins over your own
+  `~/.codex/config.toml`.
+
+The project registrations start
 `grafana/mcp-grafana:2.5.0` in the `inventory-telemetry` container's network namespace. The MCP connection uses
 stdio, and Grafana is reached at loopback inside that namespace. The server exposes read-only tools for dashboards,
 datasources, Prometheus, Loki and Tempo. It uses the local stack's development access and carries no credentials.

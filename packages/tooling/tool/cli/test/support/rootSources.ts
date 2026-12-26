@@ -7,11 +7,28 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
+import * as Str from "effect/String"
+
 import { catalogDomainConfigFile } from "../../src/commands/Lint/BoundaryOverrides.schema.ts"
 import { SCHEMA_INDEX_DIRECTORY } from "../../src/commands/SchemaIdioms/SchemaIdiomsRender.rules.ts"
 
 /** Claude Code's settings, where each hook is registered. */
 export const claudeSettingsSource = ".claude/settings.json"
+
+/** Every committed file that names MCP servers for an agent. Agent profiles are here only where they name one. */
+export const agentServerSources = [
+  ".mcp.json",
+  ".codex/config.toml",
+  ".codex/agents/qa.toml",
+  ".claude/agents/qa.md",
+  ".cursor/mcp.json",
+  ".grok/config.toml",
+  ".junie/mcp/mcp.json",
+  ".gemini/settings.json",
+  ".agents/mcp_config.json",
+  "opencode.jsonc"
+] as const
 
 /** The compiler profile copied by the Effect project and scratch integration suites. */
 export const compilerProfileSource = "tsconfig.base.json"
@@ -119,5 +136,11 @@ export const rootSources = [
   { path: stateWholeReaders[2], folder: false },
   { path: workflowsFolder, folder: true },
   { path: claudeSettingsSource, folder: false },
+  { path: ".claude/agents", folder: true },
+  { path: ".codex/agents", folder: true },
+  ...A.map(
+    A.filter(agentServerSources, (path) => !Str.includes("/agents/")(path)),
+    (path) => ({ path, folder: false })
+  ),
   { path: SCHEMA_INDEX_DIRECTORY, folder: true }
 ] as const

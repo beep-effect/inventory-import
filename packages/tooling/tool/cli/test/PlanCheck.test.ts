@@ -120,10 +120,11 @@ const matchesArgs =
   (actual: unknown): boolean =>
     A.isArray(actual) && actual.length === expected.length && A.every(actual, (arg, index) => arg === expected[index])
 
+/** The launch and nothing else, but for the switch that keeps it off by default in Codex. */
 const matchesStdio = (entry: unknown): boolean =>
   P.hasProperty(entry, "command") &&
   P.hasProperty(entry, "args") &&
-  R.size(entry) === 2 &&
+  R.size(entry) === (P.hasProperty(entry, "enabled") ? 3 : 2) &&
   entry.command === "docker" &&
   matchesArgs(grafanaArgs)(entry.args)
 
