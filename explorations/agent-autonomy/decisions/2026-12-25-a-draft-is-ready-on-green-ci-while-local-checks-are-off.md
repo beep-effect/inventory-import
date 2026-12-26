@@ -13,6 +13,7 @@ recommended: "Accept green CI instead"
 answer: "Accept green CI instead"
 superseded_by:
   - "explorations/agent-autonomy/decisions/2026-12-26-small-checks-and-screens-run-here-again"
+  - "explorations/agent-autonomy/decisions/2026-12-26-a-draft-of-ours-is-ready-on-green-github-checks"
 ---
 
 # A draft is marked ready on green CI while local checks are off
