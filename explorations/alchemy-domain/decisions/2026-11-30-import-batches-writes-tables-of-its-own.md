@@ -6,6 +6,8 @@ state: answered
 governs:
   - packages/catalog/host/src/ImportBatchStore.adapter.ts
   - packages/catalog/host/src/ImportResultStore.adapter.ts
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-26-confirm-and-take-back-are-answered-by-the-model-alone#today's confirm and take-back keep writing today's tables, and the Result step reads them"
 ---
 
 | Asked | Options (recommended first) | Answer |

@@ -2,9 +2,11 @@
 type: Decision
 title: "When the model's counts and D1's disagree at Confirm or Take back, D1 wins and the disagreement is logged"
 date: 2026-11-30
-state: answered
+state: superseded
 governs:
   - apps/inventory/src/server/Models.service.ts#ImportCommandsOverCatalog
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-26-confirm-and-take-back-are-answered-by-the-model-alone"
 ---
 
 **Decision:** Until the review's own acts move to the model, decisions and matches made in the review are saved only

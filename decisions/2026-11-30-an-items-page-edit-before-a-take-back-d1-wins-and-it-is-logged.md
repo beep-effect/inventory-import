@@ -2,7 +2,9 @@
 type: Decision
 title: "An item edited on the Items page before a take-back: D1 keeps it, the model's walk removes it, and the disagreement is logged until EditItem"
 date: 2026-11-30
-state: answered
+state: superseded
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-26-confirm-and-take-back-are-answered-by-the-model-alone"
 ---
 
 **Decision:** Until `EditItem` (catalog-31, move 4), an edit made on the Items page is saved only in D1. When the

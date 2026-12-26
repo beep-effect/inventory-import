@@ -18,6 +18,7 @@ governs:
   - apps/inventory/test/server/WorkerFaults.slow.test.ts
 superseded_by:
   - "decisions/2026-12-25-finished-late-means-over-a-minute-after-the-press#a take-back is said to be finished late only where its request was cut off, however soon it was finished"
+  - "decisions/2026-12-26-a-late-take-back-is-said-in-the-words-of-a-late-import#the server finishes D1's take-back itself, and the words say it was interrupted"
 ---
 
 # A cut-off take-back is finished for the person, and said

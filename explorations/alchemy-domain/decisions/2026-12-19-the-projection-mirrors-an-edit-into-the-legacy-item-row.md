@@ -2,7 +2,7 @@
 type: Decision
 title: The projection mirrors an edit into the legacy item row until confirm and take-back read the model
 date: 2026-12-19
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-domain-uptake#4
@@ -11,6 +11,8 @@ options:
   - "Move them to the model now"
 recommended: "Mirror edits into `item`"
 answer: "Mirror edits into `item`"
+superseded_by:
+  - "explorations/alchemy-domain/decisions/2026-12-26-confirm-and-take-back-are-answered-by-the-model-alone"
 ---
 
 # The projection mirrors an edit into the legacy item row until confirm and take-back read the model
