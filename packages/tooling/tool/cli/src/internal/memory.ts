@@ -14,7 +14,7 @@ import * as P from "effect/Predicate"
  * Bun collects late while memory is free, so the programs of a scan would pile up although each was released.
  * Node.js needs no help here and has no such call.
  *
- * @category utilities
+ * @category programs
  */
 export const collectReleased = (): void => {
   const runtime: unknown = globalThis
