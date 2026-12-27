@@ -321,12 +321,30 @@ const pathInsideDir = (input: { readonly dir: string; readonly path: string }): 
   return Str.startsWith(prefix)(input.path) ? O.some(Str.slice(prefix.length)(input.path)) : O.none()
 }
 
-const ruleMatches = (input: { readonly rule: TaskInputRule; readonly dir: string; readonly path: string }): boolean =>
-  TaskInputScope.match(input.rule.scope, {
-    Root: () => globFits(input.rule.glob)(input.path),
-    Default: () => O.isSome(pathInsideDir(input)),
-    Package: () => O.exists(pathInsideDir(input), globFits(input.rule.glob))
+/** What one rule asks of a path, its glob made an expression once for every path it is asked about. */
+const ruleFits = (input: { readonly rule: TaskInputRule; readonly dir: string }): ((path: string) => boolean) => {
+  const { rule, dir } = input
+  const inside = (path: string) => pathInsideDir({ dir, path })
+  return TaskInputScope.match(rule.scope, {
+    Root: () => globFits(rule.glob),
+    Default: () => (path: string) => O.isSome(inside(path)),
+    Package: () => {
+      const fits = globFits(rule.glob)
+      return (path: string) => O.exists(inside(path), fits)
+    }
   })
+}
+
+/** Whether the rules take a path: one that includes it, and none that excludes it. */
+const rulesTake = (input: {
+  readonly rules: ReadonlyArray<TaskInputRule>
+  readonly dir: string
+}): ((path: string) => boolean) => {
+  const fitsOf = (rules: ReadonlyArray<TaskInputRule>) => A.map(rules, (rule) => ruleFits({ rule, dir: input.dir }))
+  const included = fitsOf(A.filter(input.rules, (rule) => TaskInputMode.is.Include(rule.mode)))
+  const excluded = fitsOf(A.filter(input.rules, (rule) => TaskInputMode.is.Exclude(rule.mode)))
+  return (path) => A.some(included, (fits) => fits(path)) && !A.some(excluded, (fits) => fits(path))
+}
 
 /**
  * Evaluates include and exclude input rules for a file path relative to a workspace directory: matching Turborepo's
@@ -338,13 +356,7 @@ export const matchesInputRules = (input: {
   readonly rules: ReadonlyArray<TaskInputRule>
   readonly dir: string
   readonly path: string
-}): boolean => {
-  const fits = (rule: TaskInputRule): boolean => ruleMatches({ rule, dir: input.dir, path: input.path })
-  return (
-    A.some(input.rules, (rule) => TaskInputMode.is.Include(rule.mode) && fits(rule)) &&
-    !A.some(input.rules, (rule) => TaskInputMode.is.Exclude(rule.mode) && fits(rule))
-  )
-}
+}): boolean => rulesTake(input)(input.path)
 
 const directWorkspaceHit = (input: {
   readonly workspace: string
@@ -358,7 +370,7 @@ const directWorkspaceHit = (input: {
     const manifest = pkg.dir === "." ? "package.json" : `${pkg.dir}/package.json`
     if (A.contains(input.changedFiles, manifest)) return true
     return A.some(input.resolved, ({ inputs }) =>
-      A.some(input.changedFiles, (path) => matchesInputRules({ rules: inputs, dir: pkg.dir, path }))
+      A.some(input.changedFiles, rulesTake({ rules: inputs, dir: pkg.dir }))
     )
   })
 }

@@ -494,8 +494,8 @@ export const planFor = (input: {
 const held = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.allocated, (entry) => entry.partition)
 
 /**
- * The check an allocated job runs before its work: the plan derived again from the same event and change, compared
- * with the plan the job was given. A gap is the asking partition missing from the given plan, a partition the plan
+ * The check an allocated job runs before its work: the plan it derived again from its own event and change (`derived`),
+ * compared with the plan it was given (`plan`). A gap is the asking partition missing from the given plan, a partition the plan
  * derived again allocates and the given one does not, or a task the derived plan requires inside an allocated
  * partition that the given plan left out. None when the plan holds.
  *
@@ -503,18 +503,12 @@ const held = (plan: CiPlan): ReadonlyArray<PartitionId> => A.map(plan.allocated,
  */
 export const leftOut = (input: {
   readonly plan: CiPlan
+  readonly derived: CiPlan
   readonly partition: PartitionId
-  readonly change: ChangeRead
   readonly table: ReadonlyArray<Partition>
-  readonly selectPush?: boolean
 }): ReadonlyArray<PlanGap> => {
   const given = held(input.plan)
-  const derivedPlan = planFor(
-    input.selectPush === undefined
-      ? { event: input.plan.event, change: input.change, table: input.table }
-      : { event: input.plan.event, change: input.change, table: input.table, selectPush: input.selectPush }
-  )
-  const derived = held(derivedPlan)
+  const derived = held(input.derived)
   const missing = A.contains(given, input.partition)
     ? A.empty<PlanGap>()
     : A.of<PlanGap>(PlanGap.cases.NotHeld.make({ partition: input.partition }))
@@ -524,7 +518,7 @@ export const leftOut = (input: {
   )
   const tasksOf = (alloc: Allocation): O.Option<ReadonlyArray<string>> =>
     O.orElse(alloc.tasks, () => partitionIn(input.table)(alloc.partition).pipe(O.map(partitionTasks)))
-  const missingTasks = A.flatMap(derivedPlan.allocated, (want): ReadonlyArray<PlanGap> =>
+  const missingTasks = A.flatMap(input.derived.allocated, (want): ReadonlyArray<PlanGap> =>
     O.match(
       A.findFirst(input.plan.allocated, (have) => have.partition === want.partition),
       {
