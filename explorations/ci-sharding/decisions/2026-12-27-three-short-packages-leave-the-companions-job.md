@@ -40,5 +40,7 @@ three packages move until Benjamin or the orchestrator says otherwise.
 
 ## Reversing it
 
-Move the three names back in `CiPartitions.data.ts`, with the two weights. The measurements are in
+Move the three names back in `CiPartitions.data.ts`, with the two weights. Then change the tests that name them: the
+package filters in `PrePushPlan.test.ts`, and the packing in `CiPlan.test.ts` if a weight moves a part to another
+runner. The measurements are in
 [the record](../../../goals/five-minute-jobs/history/2026-12-27-two-test-workers-for-the-companions.md).
