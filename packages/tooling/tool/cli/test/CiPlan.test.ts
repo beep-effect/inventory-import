@@ -1090,7 +1090,14 @@ describe("the check an allocated job runs on its plan", () => {
 
   it("passes the plan it was given, derived again from the same event and change", () => {
     const plan = planFor({ event: "pull_request", change, table: partitions })
-    expect(leftOut({ plan, partition: "rest-longest", change, table: partitions })).toEqual([])
+    expect(
+      leftOut({
+        plan,
+        derived: planFor({ event: "pull_request", change, table: partitions }),
+        partition: "rest-longest",
+        table: partitions
+      })
+    ).toEqual([])
   })
 
   it("fails a plan with a partition removed, naming it", () => {
@@ -1100,13 +1107,13 @@ describe("the check an allocated job runs on its plan", () => {
         allocated: A.filter(plan.allocated, (entry) => entry.partition !== "slow-app-first")
       })
     )
-    const gaps = leftOut({ plan: removed, partition: "rest-longest", change, table: partitions })
+    const gaps = leftOut({ plan: removed, derived: plan, partition: "rest-longest", table: partitions })
     expect(A.map(gaps, (gap) => `${gap._tag} ${gap.partition}`)).toEqual(["LeftOutWithWork slow-app-first"])
   })
 
   it("fails a job whose partition the plan does not hold", () => {
     const plan = planFor({ event: "pull_request", change, table: partitions })
-    const gaps = leftOut({ plan, partition: "web", change, table: partitions })
+    const gaps = leftOut({ plan, derived: plan, partition: "web", table: partitions })
     expect(A.map(gaps, (gap) => `${gap._tag} ${gap.partition}`)).toEqual(["NotHeld web"])
   })
 
@@ -1170,8 +1177,8 @@ describe("the check an allocated job runs on its plan", () => {
       A.map(
         leftOut({
           plan: droppedTask,
+          derived: lintPlan,
           partition: "rest-longest",
-          change: changeOf([".oxlintrc.json"]),
           table: partitions
         }),
         PlanGap.match({

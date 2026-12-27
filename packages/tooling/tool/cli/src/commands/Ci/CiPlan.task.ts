@@ -198,17 +198,10 @@ const syncMarks = Effect.fn("Ci.plan.marks")(function* (input: {
 /** The gaps the plan a job was given has for one of its partitions, each printed with its sentence. */
 const gapsOf = Effect.fn("Ci.plan.gaps")(function* (input: {
   readonly plan: CiPlan
+  readonly derived: CiPlan
   readonly partition: PartitionId
-  readonly change: ChangeRead
-  readonly selectPush: boolean
 }): Effect.fn.Return<ReadonlyArray<PlanGap>> {
-  const gaps = leftOut({
-    plan: input.plan,
-    partition: input.partition,
-    change: input.change,
-    table: partitions,
-    selectPush: input.selectPush
-  })
+  const gaps = leftOut({ plan: input.plan, derived: input.derived, partition: input.partition, table: partitions })
   yield* Effect.forEach(
     gaps,
     (gap) => Console.error(`ci plan --verify ${input.partition}: ${PlanGap.gapSentence(gap)}`),
@@ -228,8 +221,6 @@ const gapsOf = Effect.fn("Ci.plan.gaps")(function* (input: {
 const verifyPlan = Effect.fn("Ci.plan.verify")(function* (input: {
   readonly derived: CiPlan
   readonly partitions: ReadonlyArray<PartitionId>
-  readonly change: ChangeRead
-  readonly selectPush: boolean
 }): Effect.fn.Return<void, RepoError | CheckFailed, Repo> {
   const repo = yield* Repo
   const ref = yield* Config.String("GITHUB_REF").pipe(Config.withDefault(""), Effect.mapError(unreadSetting))
@@ -253,7 +244,7 @@ const verifyPlan = Effect.fn("Ci.plan.verify")(function* (input: {
   const plan = O.getOrElse(published, () => input.derived)
   const gaps = yield* Effect.forEach(
     input.partitions,
-    (partition) => gapsOf({ plan, partition, change: input.change, selectPush: input.selectPush }),
+    (partition) => gapsOf({ plan, derived: input.derived, partition }),
     {
       concurrency: 1
     }
@@ -294,6 +285,5 @@ export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
       yield* syncMarks({ plan, pr: options.pr.value })
     }
   }
-  if (A.isReadonlyArrayNonEmpty(options.verify))
-    yield* verifyPlan({ derived: plan, partitions: options.verify, change, selectPush })
+  if (A.isReadonlyArrayNonEmpty(options.verify)) yield* verifyPlan({ derived: plan, partitions: options.verify })
 })
