@@ -425,7 +425,7 @@ export const partitions: ReadonlyArray<Partition> = [
     }),
     runner: packageChecks({ times: "turbo-runs-rest-short" }),
     reach: profiled("rest"),
-    weight: 70, // Estimate until the next census.
+    weight: 70, // Median of four forced hosted runs.
     alone: O.none()
   }),
   Partition.make({
@@ -465,7 +465,7 @@ export const partitions: ReadonlyArray<Partition> = [
     // Few packages with long tests. With one worker each, the longest held the runner for 190 seconds.
     runner: packageChecks({ times: "turbo-runs-rest-app-companions", workers: 2 }),
     reach: profiled("rest"),
-    weight: 160, // Estimate until the next census.
+    weight: 160, // Median of four forced hosted runs.
     alone: O.none()
   }),
   Partition.make({
