@@ -13,6 +13,7 @@ import type * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as React from "react"
 
 import type { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { readerWording } from "@inventory/client/Reader.atoms"
 import { sayError } from "@inventory/client/SayError.rules"
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
@@ -24,13 +25,14 @@ import { ResultAnswer } from "./ResultRead.atoms.ts"
 import { ResultWriting } from "./ResultWriting.component.tsx"
 
 /**
- * The import's Result read (`resultAnswerOf`), the file's name, the step's skeleton, and how the step is drawn for a
- * result.
+ * The import and its Result read (`resultAnswerOf`), the file's name, the step's skeleton, and how the step is drawn
+ * for a result.
  *
  * @category models
  */
 export type ResultShownProps = {
   readonly read: AsyncResult.AsyncResult<ResultAnswer, unknown>
+  readonly importId: ImportId
   readonly fileName: string
   readonly skeleton: React.ReactNode
   readonly drawResult: (result: ImportResult) => React.ReactNode
@@ -69,7 +71,9 @@ export function ResultShown(props: ResultShownProps) {
     onSome: (answer) =>
       ResultAnswer.$match(answer, {
         Counted: ({ result }) => props.drawResult(result),
-        Writing: ({ confirmed }) => <ResultWriting fileName={props.fileName} confirmed={confirmed} />,
+        Writing: ({ confirmed }) => (
+          <ResultWriting importId={props.importId} fileName={props.fileName} confirmed={confirmed} />
+        ),
         // An import with no confirm in force shows the result its view keeps; one with none draws nothing.
         Stored: ({ result }) => O.match(result, { onNone: () => null, onSome: props.drawResult })
       })

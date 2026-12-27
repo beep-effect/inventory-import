@@ -8,9 +8,9 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import type * as Data from "effect/Data"
-import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { PageHeader, PageHeaderContent, PageHeaderLine, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
 import { Spinner } from "@inventory/ui/components/spinner"
 
@@ -20,24 +20,25 @@ import { writingLongSentence, writingTitle } from "./ResultWords.data.ts"
 import { writingLine, writingSentence } from "./ResultWords.rules.ts"
 
 /**
- * The file the items come from, and who confirmed it and when, when the model said so.
+ * The import and the file its items come from, and who confirmed it and when, when the model said so.
  *
  * @category models
  */
 export type ResultWritingProps = {
+  readonly importId: ImportId
   readonly fileName: string
   readonly confirmed: Data.TaggedEnum.Value<ResultAnswer, "Writing">["confirmed"]
 }
 
 /**
- * When the items being written were confirmed.
+ * The import whose items are being written.
  *
  * @category models
  */
-type WritingLongProps = { readonly confirmedAt: DateTime.Utc }
+type WritingLongProps = { readonly importId: ImportId }
 
 function WritingLong(props: WritingLongProps) {
-  const long = useAtomValue(props.confirmedAt.pipe(DateTime.toEpochMillis, writingLongOf))
+  const long = useAtomValue(writingLongOf(props.importId))
   // Under the sentence above it, past the spinner.
   return long ? <p className="ps-6">{writingLongSentence}</p> : null
 }
@@ -66,7 +67,7 @@ export function ResultWriting(props: ResultWritingProps) {
         </div>
         {O.match(props.confirmed, {
           onNone: () => null,
-          onSome: ({ importedAt }) => <WritingLong confirmedAt={importedAt} />
+          onSome: () => <WritingLong importId={props.importId} />
         })}
       </div>
     </div>

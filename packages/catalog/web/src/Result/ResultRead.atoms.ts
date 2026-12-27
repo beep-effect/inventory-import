@@ -13,11 +13,11 @@ import * as Data from "effect/Data"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { perKey } from "@beep/browser/PerKey"
 
@@ -30,7 +30,7 @@ import type { RowOutcome } from "@inventory/catalog-contract/Import/values/RowOu
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import { ResultCounts } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
-import { apiNow, apiRuntime } from "@inventory/client/Api.runtime"
+import { apiRuntime } from "@inventory/client/Api.runtime"
 import { ConsistencyTimeout } from "@inventory/client/ConsistencyTimeout.schema"
 import type { Commit } from "@inventory/client/Receipt.schema"
 import { failureOf } from "@inventory/client/SayError.rules"
@@ -137,22 +137,6 @@ const modelAnswer = Effect.fnUntraced(function* (input: {
   })
 })
 
-/**
- * The model's answer for one import, asked no older than the import's status the page shows and any confirm this page
- * sent; asked again by itself after a wait for the projection ran out (`back`).
- */
-const modelAnswerOf = perKey((id: ImportId) =>
-  catalogModel.queried(
-    (client, get, atLeast) => modelAnswer({ client, importId: id, atLeast: atLeastShown({ id, get, atLeast }) }),
-    { reactivityKeys: catalogKeys.import(id), keep: "Page" }
-  )
-)
-
-/** One import as the page read it last, kept for the page: what tells a change it has not seen. */
-const lastReadOf = perKey((_id: ImportId) =>
-  Atom.make(O.none<Pick<ImportView, "change" | "revision" | "status">>()).pipe(Atom.keepAlive)
-)
-
 /** Who confirmed the items being written and when, as the model said last; none before it said so. */
 const confirmedOnLast = (answer: O.Option<O.Option<ResultAnswer>>) =>
   answer.pipe(
@@ -161,11 +145,73 @@ const confirmedOnLast = (answer: O.Option<O.Option<ResultAnswer>>) =>
     O.flatMap(({ confirmed }) => confirmed)
   )
 
+/** When the model last said that the items of a confirm are still being written, and the moment of that confirm. */
+type SaidWriting = { readonly confirmedAt: DateTime.Utc; readonly at: DateTime.Utc }
+
+/** What the model last said of a write of the import that it knows the confirm of, kept for the page. */
+const saidWritingOf = perKey((_id: ImportId) => Atom.make(O.none<SaidWriting>()).pipe(Atom.keepAlive))
+
+/** Keeps that the model said now that the items of this confirm are being written; none forgets what it said before. */
+const keepSaidWriting = Effect.fnUntraced(function* (input: {
+  readonly registry: AtomRegistry.AtomRegistry
+  readonly importId: ImportId
+  readonly confirmedAt: O.Option<DateTime.Utc>
+}): Effect.fn.Return<void> {
+  const at = yield* DateTime.now
+  const said = O.map(input.confirmedAt, (confirmedAt): SaidWriting => ({ confirmedAt, at }))
+  input.registry.set(saidWritingOf(input.importId), said)
+})
+
+/**
+ * The model's answer for one import, asked no older than the import's status the page shows and any confirm this page
+ * sent; asked again by itself after a wait for the projection ran out (`back`).
+ */
+const modelAnswerOf = perKey((id: ImportId) =>
+  catalogModel.queried(
+    (client, get, atLeast) => {
+      const { registry } = get
+      return modelAnswer({ client, importId: id, atLeast: atLeastShown({ id, get, atLeast }) }).pipe(
+        Effect.tap((answer) => {
+          const confirmedAt = O.some(answer).pipe(
+            confirmedOnLast,
+            O.map(({ importedAt }) => importedAt)
+          )
+          return keepSaidWriting({ registry, importId: id, confirmedAt })
+        }),
+        // A wait that ran out says it too, of the confirm the model named last.
+        Effect.tapErrorTag("ConsistencyTimeout", () => {
+          const confirmedAt = O.map(registry.get(saidWritingOf(id)), (said) => said.confirmedAt)
+          return keepSaidWriting({ registry, importId: id, confirmedAt })
+        })
+      )
+    },
+    { reactivityKeys: catalogKeys.import(id), keep: "Page" }
+  )
+)
+
+/** What the page keeps of a read of an import: enough to tell whether the import moved on since. */
+type LastRead = Pick<ImportView, "change" | "revision" | "status">
+
+/** One import as the page read it last, kept for the page: what tells a change it has not seen. */
+const lastReadOf = perKey((_id: ImportId) => Atom.make(O.none<LastRead>()).pipe(Atom.keepAlive))
+
+/**
+ * Whether the model's answer is of a confirm before the one the page reads now: the import was open when the page read
+ * it last, or it moved on while the answer was of a write.
+ */
+const answerEnds = (input: {
+  readonly last: LastRead
+  readonly movedOn: boolean
+  readonly before: O.Option<O.Option<ResultAnswer>>
+}): boolean =>
+  ImportStatus.is.Open(input.last.status) || (input.movedOn && input.before.pipe(confirmedOnLast, O.isSome))
+
 /**
  * Mounted by the import page, whatever step it draws: what the model answered of a confirm is let go when an open
  * import turns out confirmed, so a confirm never shows the counts and rows of the one before a reopen, and is asked
  * again when the import moved on without the page seeing it open (a take-back, or a reopen and a confirm in another
- * tab). An import that moved on and is being written again was confirmed again: who and when of the confirm before go.
+ * tab). An import that moved on while the page held an answer of a write lets that answer go: who confirmed it and when
+ * may be of a confirm before.
  *
  * @category constructors
  */
@@ -184,9 +230,10 @@ export const followAnswerOf = perKey((id: ImportId) =>
           if (O.isNone(last) || ImportStatus.is.Open(now.value.status)) return
           const before = answer.peek(registry)
           const movedOn = !ImportPlace.same(last.value, now.value)
-          const confirmedAgain = movedOn && unwritten(now.value) && before.pipe(confirmedOnLast, O.isSome)
-          if (ImportStatus.is.Open(last.value.status) || confirmedAgain) answer.letGo(registry)
-          else if (movedOn && O.isSome(before)) registry.refresh(answer)
+          if (answerEnds({ last: last.value, movedOn, before })) {
+            registry.set(saidWritingOf(id), O.none())
+            answer.letGo(registry)
+          } else if (movedOn && O.isSome(before)) registry.refresh(answer)
         },
         { immediate: true }
       )
@@ -372,34 +419,22 @@ export const resultAnswerOf = perKey((id: ImportId) =>
   })
 )
 
-/** Looks at the clock each minute until the items of a confirm are being written for an hour, and then ends. */
-const hourAwaitedOf = perKey((confirmedMillis: number) => {
-  const confirmedAt = DateTime.makeUnsafe(confirmedMillis)
-  return apiRuntime.atom(
-    DateTime.now.pipe(
-      Effect.map((now) => writingTakesLong({ confirmedAt, now })),
-      Effect.repeat({ until: (passed: boolean) => passed, schedule: Schedule.spaced("1 minute") })
-    )
-  )
-})
-
 /**
- * Whether the items of the confirm made at this moment, in milliseconds, are being written for an hour or more.
+ * Whether the model said, an hour or more after the confirm, that the items are still being written.
  *
  * **Details**
  *
- * It turns true while the step is open, with no new answer of the server, within a minute of the hour. It goes by the
- * confirm's moment alone, so the same answer read again changes nothing. The clock is looked at each minute, and not
- * waited on for the whole hour, because a computer that slept meanwhile would end one long wait late.
+ * The model is asked again every two seconds while the step is open, so this turns true by itself on an open page. A
+ * wait of the model that ran out counts as saying so. It goes by when the model said it, never by the time now: an
+ * answer held from before the hour says nothing of the write since, which may have ended long ago.
  *
  * @category constructors
  */
-export const writingLongOf = perKey((confirmedMillis: number) =>
-  Atom.readable((get): boolean => {
-    const passed = get(hourAwaitedOf(confirmedMillis))
-    const confirmedAt = DateTime.makeUnsafe(confirmedMillis)
-    return AsyncResult.isSuccess(passed) || writingTakesLong({ confirmedAt, now: apiNow(get.registry) })
-  })
+export const writingLongOf = perKey((id: ImportId) =>
+  Atom.map(
+    saidWritingOf(id),
+    O.exists(({ confirmedAt, at }) => writingTakesLong({ confirmedAt, now: at }))
+  )
 )
 
 /**
