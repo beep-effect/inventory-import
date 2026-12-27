@@ -59,6 +59,8 @@ import { KindEnding } from "@beep/doc-model/KindEnding.schema"
 
 import { endingOf } from "../Laws/Kinds.schema.ts"
 import { readScopedBlock } from "./DocBlock.rules.ts"
+import type { ValueForm } from "./DocForm.rules.ts"
+import { formOfType, madeForm } from "./DocForm.rules.ts"
 import { docBlocksOf } from "./DocInstalled.rules.ts"
 
 /**
@@ -295,14 +297,6 @@ const constRole =
     })
   }
 
-/**
- * Whether a type is a schema's: it holds the members every schema of Effect holds.
- *
- * @category predicates
- */
-export const isSchemaType = (type: ts.Type): boolean =>
-  A.every(["ast", "Rebuild", "DecodingServices", "EncodingServices"], (name) => type.getProperty(name) !== undefined)
-
 const isAlias = (symbol: ts.Symbol | undefined): symbol is ts.Symbol =>
   symbol !== undefined && (symbol.flags & ts.SymbolFlags.Alias) !== 0
 
@@ -401,11 +395,12 @@ export interface DeclarationFacets {
   readonly role: O.Option<DocCategory.Encoded>
 }
 
-const valueType =
+// The form of the value a name declares, from its type.
+const valueForm =
   (checker: ts.TypeChecker) =>
-  (name: ts.Node): O.Option<ts.Type> =>
+  (name: ts.Node): O.Option<ValueForm> =>
     O.map(O.fromNullishOr(checker.getSymbolAtLocation(name)), (symbol) =>
-      checker.getTypeOfSymbolAtLocation(symbol, name)
+      formOfType(checker.getTypeOfSymbolAtLocation(symbol, name))
     )
 
 type FacetReader = (context: FacetContext) => (declaration: ts.Node) => O.Option<DeclarationFacets>
@@ -418,21 +413,34 @@ const classFacets: FacetReader = (context) => (declaration) => {
     (clause) => clause.token === ts.SyntaxKind.ExtendsKeyword
   )
   const base = O.flatMap(heritage, (clause) => O.map(A.head(clause.types), (type) => type.expression))
-  const decided = classRole(context.imports)(base)
-  const schema = O.fromNullishOr(declaration.name).pipe(O.flatMap(valueType(context.checker)), O.exists(isSchemaType))
-  return O.some({ form: "Class", role: O.isSome(decided) ? decided : schema ? O.some("models") : O.none() })
+  const role = base.pipe(
+    classRole(context.imports),
+    O.orElse(() =>
+      base.pipe(
+        O.flatMap(madeForm(context.checker)),
+        O.orElse(() => O.flatMap(O.fromNullishOr(declaration.name), valueForm(context.checker))),
+        O.filter((form) => form === "Schema"),
+        O.as("models" as const)
+      )
+    )
+  )
+  return O.some({ form: "Class", role })
 }
 
-// A `const` is a dual by the call that makes it, a schema or a function by its type, and otherwise a constant.
+// A `const` is a dual by the call that makes it, a schema or a function by what makes it or by its type, and otherwise
+// a constant.
 const constFacets: FacetReader = (context) => (declaration) => {
   if (!ts.isVariableDeclaration(declaration)) return O.none()
   const { imports, checker } = context
   const role = constRole(context)(declaration)
   if (O.isSome(dualCall({ imports, checker })(declaration.initializer))) return O.some({ form: "Dual", role })
-  const type = valueType(checker)(declaration.name)
-  if (O.exists(type, isSchemaType)) return O.some({ form: "Schema", role: O.orElse(role, () => O.some("models")) })
-  const callable = O.exists(type, (found) => A.isReadonlyArrayNonEmpty(found.getCallSignatures()))
-  return O.some({ form: callable ? "Function" : "Constant", role })
+  const made = declaration.type === undefined ? O.fromNullishOr(declaration.initializer) : O.none()
+  const form = made.pipe(
+    O.flatMap(madeForm(checker)),
+    O.orElse(() => valueForm(checker)(declaration.name)),
+    O.getOrElse(() => "Constant" as const)
+  )
+  return O.some({ form, role: form === "Schema" ? O.orElse(role, () => O.some("models")) : role })
 }
 
 // A function, an interface and a namespace, whose syntax alone says their form and role.
