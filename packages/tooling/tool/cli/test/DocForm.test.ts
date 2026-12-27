@@ -57,13 +57,15 @@ export declare const narrow: <A extends string>(value: A) => A
 export declare const pair: <A, B>(one: A, two: B) => [A, B]
 export declare const factory: { pipe(): () => number }
 export declare const maker: { pipe(one: (value: string) => string): Layer<string> }
+export declare const either: Schema<string> | { pipe(one: unknown): Layer<string> }
+export declare const reader: (value: unknown) => (text: string) => number
 export declare const parts: readonly [string, number]
 export declare const lengthOf: (text: string) => number
 `
 
 const values = `
 import * as F from "./Declared"
-import { annotate, decode, factory, holder, hooks, later, layer, lengthOf, maker, narrow, orElse, pair, parts, same, text, union, units, which, widen } from "./Declared"
+import { annotate, decode, either, factory, holder, hooks, later, layer, lengthOf, maker, narrow, orElse, pair, parts, reader, same, text, union, units, which, widen } from "./Declared"
 import type { Described } from "./Declared"
 
 export const arrow = (count: number) => count
@@ -76,6 +78,7 @@ export const given = layer("Store", 1)
 export const waiting = layer("Store")
 export const ownPipe = factory.pipe()
 export const ownPipeOfOne = maker.pipe(same)
+export const eitherPipe = either.pipe(reader)
 export const eitherLayer = which ? layer("Store", 1) : layer("Other", 2)
 export const widened = text.pipe(widen)
 
@@ -133,6 +136,7 @@ describe("the form of a value", () => {
       // A `pipe` that is not Effect's returns what its own type says.
       ["ownPipe", "Function", "Function"],
       ["ownPipeOfOne", "Constant", "Constant"],
+      ["eitherPipe", null, "Constant"],
       ["eitherLayer", "Constant", "Constant"],
       ["widened", "Constant", "Constant"],
       // Most of these are left open, so the whole type is asked for: a reading of how they are written gave another form.
