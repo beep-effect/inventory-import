@@ -292,6 +292,17 @@ describe("what a job is to a change", () => {
   it("maps split historical job names to every target partition for verdict while keeping one primary artifact", () => {
     const cases: ReadonlyArray<readonly [string, PartitionId, O.Option<string>]> = [
       ["Check, test and build of the app and the longest tests", "rest-app-companions", O.some("turbo-runs-rest-app")],
+      ["Check, test and build of the app and the longest tests", "rest-short", O.some("turbo-runs-rest-app")],
+      [
+        "Check, test and build of the app's companions and github-actions",
+        "rest-short",
+        O.some("turbo-runs-rest-app-companions")
+      ],
+      [
+        "Check, test and build of the data table and the config file reader",
+        "rest-short",
+        O.some("turbo-runs-rest-short")
+      ],
       [
         "Check, test and build of the CLI and the catalog's domain",
         "rest-catalog-domain",

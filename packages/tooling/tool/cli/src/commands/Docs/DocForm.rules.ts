@@ -142,17 +142,34 @@ const stepForm =
     )
   }
 
-// The value a call pipes through its own `pipe`: none for another call, the function of that name in a module imported
-// whole among them.
+// Whether a symbol is the `pipe` Effect gives its values, in each type the value may have. Any other of that name
+// returns what its own type says.
+const isEffectPipe = (symbol: ts.Symbol | undefined): boolean => {
+  const declarations = symbol?.declarations ?? []
+  return (
+    A.isReadonlyArrayNonEmpty(declarations) &&
+    A.every(declarations, ({ parent }) => ts.isInterfaceDeclaration(parent) && parent.name.text === "Pipeable")
+  )
+}
+
+// Whether every function a call may name declares to return a value with Effect's `pipe`.
+const returnsPipeable =
+  (checker: ts.TypeChecker) =>
+  (node: ts.Expression): boolean => {
+    const returned = isCertainCall(node) ? declaredReturns(checker)(node) : []
+    return A.isReadonlyArrayNonEmpty(returned) && A.every(returned, (type) => isEffectPipe(type.getProperty("pipe")))
+  }
+
+// The value a call pipes through its own `pipe`: none for another call, a function of that name among them. What makes
+// the value is asked first, since the compiler works the whole value out to find the member itself.
 const pipedValue =
   (checker: ts.TypeChecker) =>
-  ({ expression: callee }: ts.CallExpression): O.Option<ts.Expression> => {
-    if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== "pipe") return O.none()
-    const value = callee.expression
-    const isModule =
-      ts.isIdentifier(value) && A.some(checker.getSymbolAtLocation(value)?.declarations ?? [], ts.isNamespaceImport)
-    return isModule ? O.none() : O.some(value)
-  }
+  ({ expression: callee }: ts.CallExpression): O.Option<ts.Expression> =>
+    ts.isPropertyAccessExpression(callee) &&
+    callee.name.text === "pipe" &&
+    (returnsPipeable(checker)(callee.expression) || isEffectPipe(checker.getSymbolAtLocation(callee)))
+      ? O.some(callee.expression)
+      : O.none()
 
 /**
  * The form of the value an expression makes, where the way it is written and the functions it calls decide it.

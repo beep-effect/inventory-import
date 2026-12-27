@@ -64,11 +64,11 @@ taken from a cache:
 
 | | Main's code | The change, at `b07714657f` |
 | --- | ---: | ---: |
-| Runs | 9 | 9 |
-| Median of the job | 249 s | 174 s |
-| Slowest | 284 s | 189 s |
-| Median of the laws alone | 175 s | 116 s |
-| Median of the setup and the rest | 58 s | 50 s |
+| Runs | 10 | 9 |
+| Median of the job | 254 s | 174 s |
+| Slowest | 293 s | 189 s |
+| Median of the laws alone | 181 s | 116 s |
+| Median of the setup and the rest | 60 s | 50 s |
 
 The bar to land it was a median of 219 seconds.
 
@@ -78,7 +78,8 @@ The census lists a run by the time it was created and reads each of its attempts
 that began on 26 December. They were made to measure and are not to be read as its answers:
 
 - run 52035413092, attempts 2 to 5, and run 52035854303, attempts 2 to 5: main's code;
-- run 52044980998, attempts 2 to 9: the change. Its later runs on pull request 2477 are listed there.
+- run 52044980998, attempts 2 to 9, and run 52050752012, attempts 2 and 3: the change. The second is of its last
+  version, which took 185, 135 and 153 seconds.
 
 That week ends early. The job above passed 300 seconds in it, and a second one, the checks of the app's companions and
 github-actions, came to 296 in a merge group with more tests on the way. A new week begins when both are mended and

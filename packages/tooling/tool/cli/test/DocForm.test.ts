@@ -14,14 +14,16 @@ import { Project } from "ts-morph"
 import { formOfType, madeForm } from "../src/commands/Docs/DocForm.rules.ts"
 
 const declared = `
-export interface Schema<T> {
+export interface Pipeable {
+  pipe<A, B>(this: A, one: (self: A) => B): B
+  pipe<A, B, C>(this: A, one: (self: A) => B, two: (self: B) => C): C
+}
+export interface Schema<T> extends Pipeable {
   readonly ast: unknown
   readonly Rebuild: Schema<T>
   readonly DecodingServices: never
   readonly EncodingServices: never
   readonly Type: T
-  pipe<B>(one: (self: this) => B): B
-  pipe<B, C>(one: (self: this) => B, two: (self: B) => C): C
 }
 export interface Described {
   readonly ast: unknown
@@ -53,13 +55,17 @@ export declare const holder: { readonly one: Schema<string> } | undefined
 export declare const which: boolean
 export declare const narrow: <A extends string>(value: A) => A
 export declare const pair: <A, B>(one: A, two: B) => [A, B]
+export declare const factory: { pipe(): () => number }
+export declare const maker: { pipe(one: (value: string) => string): Layer<string> }
+export declare const either: Schema<string> | { pipe(one: unknown): Layer<string> }
+export declare const reader: (value: unknown) => (text: string) => number
 export declare const parts: readonly [string, number]
 export declare const lengthOf: (text: string) => number
 `
 
 const values = `
 import * as F from "./Declared"
-import { annotate, decode, holder, hooks, later, layer, lengthOf, narrow, orElse, pair, parts, same, text, union, units, which, widen } from "./Declared"
+import { annotate, decode, either, factory, holder, hooks, later, layer, lengthOf, maker, narrow, orElse, pair, parts, reader, same, text, union, units, which, widen } from "./Declared"
 import type { Described } from "./Declared"
 
 export const arrow = (count: number) => count
@@ -70,6 +76,9 @@ export const kept = union(text).pipe(same)
 export const decoder = text.pipe(annotate("Words"), decode)
 export const given = layer("Store", 1)
 export const waiting = layer("Store")
+export const ownPipe = factory.pipe()
+export const ownPipeOfOne = maker.pipe(same)
+export const eitherPipe = either.pipe(reader)
 export const eitherLayer = which ? layer("Store", 1) : layer("Other", 2)
 export const widened = text.pipe(widen)
 
@@ -124,6 +133,10 @@ describe("the form of a value", () => {
       ["decoder", "Function", "Function"],
       ["given", "Constant", "Constant"],
       ["waiting", "Function", "Function"],
+      // A `pipe` that is not Effect's returns what its own type says.
+      ["ownPipe", "Function", "Function"],
+      ["ownPipeOfOne", "Constant", "Constant"],
+      ["eitherPipe", null, "Constant"],
       ["eitherLayer", "Constant", "Constant"],
       ["widened", "Constant", "Constant"],
       // Most of these are left open, so the whole type is asked for: a reading of how they are written gave another form.
