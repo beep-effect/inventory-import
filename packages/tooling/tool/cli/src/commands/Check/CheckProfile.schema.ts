@@ -1879,6 +1879,9 @@ const codeProfile = ({ input, placed, since, answer }: PlacedProfileInput): Chan
   })
 }
 
+/** Every changed file placed, in the order listed. No job is asked, so the answer is the same for each. */
+const placedFiles = (input: ProfileInput): ReadonlyArray<Placed> => A.map(input.changedFiles, place(input))
+
 /**
  * The profile of a change for one job. The always-run list first, then an unknown path, each of which runs every
  * job; then documents only, which runs `rest` alone, for the root laws; then code, which runs a job when a changed
@@ -1887,7 +1890,17 @@ const codeProfile = ({ input, placed, since, answer }: PlacedProfileInput): Chan
  *
  * @category converting
  */
-export const changeProfile = (input: ProfileInput): ChangeProfile => {
+export const changeProfile = (input: ProfileInput): ChangeProfile =>
+  profileOfPlaced({ input, placed: placedFiles(input) })
+
+/** The profile of a change for one job, its files placed before. */
+const profileOfPlaced = ({
+  input,
+  placed
+}: {
+  readonly input: ProfileInput
+  readonly placed: ReadonlyArray<Placed>
+}): ChangeProfile => {
   const since = `since ${Str.slice(0, 8)(input.base)}`
   const answer: {
     (run: boolean, sentence: string): (change: ChangeKind) => ChangeProfile
@@ -1906,7 +1919,6 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
     const { rule, why } = listed.value
     return answer(rule, true, `runs: ${rule.file} changed ${since}, and ${why}.`)
   }
-  const placed = A.map(input.changedFiles, place(input))
   const unknown = A.findFirst(placed, Placed.guards.Unknown)
   if (O.isSome(unknown))
     return answer(
@@ -2032,19 +2044,29 @@ export declare namespace ChangeRead {
 }
 
 /**
- * The profile of a change that was read, or of one that was not, for one job: the same answer `check profile` gives
- * the job, from a change read once.
+ * The profile of a change that was read, or of one that was not, for each job asked: the same answer `check profile`
+ * gives the job. The change comes first: its files are placed once, and each job is judged once however often it is
+ * asked.
  *
  * @category converting
  */
-export const profileOfRead =
-  (job: ProfileJob) =>
-  (read: ChangeRead): ChangeProfile =>
-    ChangeRead.match({
-      Read: ({ base, packages, taskReads, taskSpecs, changedFiles, lock }) =>
-        changeProfile(ProfileInput.make({ job, base, packages, taskReads, taskSpecs, changedFiles, lock })),
-      Unread: ({ why }) => unreadableProfile({ job, why })
-    })(read)
+export const profileOfRead: (read: ChangeRead) => (job: ProfileJob) => ChangeProfile = ChangeRead.match({
+  Read: (read) => {
+    const placed = placedFiles(restProfileOfRead(read))
+    const { base, packages, taskReads, taskSpecs, changedFiles, lock } = read
+    const profiles = R.map(jobs, (_, job) =>
+      profileOfPlaced({
+        input: ProfileInput.make({ job, base, packages, taskReads, taskSpecs, changedFiles, lock }),
+        placed
+      })
+    )
+    return (job: ProfileJob) => profiles[job]
+  },
+  Unread:
+    ({ why }) =>
+    (job: ProfileJob) =>
+      unreadableProfile({ job, why })
+})
 
 /**
  * The task scope of a change as the partition planner reads it
@@ -2180,7 +2202,7 @@ export const savedCallersReached = (read: ChangeRead): boolean => {
   if (O.isSome(runsEverything(input)) || !A.some(read.packages, (pkg) => pkg.name === "@inventory/app")) return true
   const reached = reachedFrom(read.packages)(["@inventory/app"])
   return A.some(
-    A.map(read.changedFiles, place(input)),
+    placedFiles(input),
     Placed.match({
       Unknown: () => true,
       Document: () => false,
@@ -2206,7 +2228,7 @@ const summarizeSettings = (
 export const changedSettingReach = (
   read: ChangeRead.Read
 ): { readonly kinds: ReadonlyArray<TaskKind>; readonly touches: ReadonlyArray<SettingTouch> } =>
-  summarizeSettings(A.filter(A.map(read.changedFiles, place(restProfileOfRead(read))), Placed.guards.Setting))
+  summarizeSettings(A.filter(placedFiles(restProfileOfRead(read)), Placed.guards.Setting))
 
 /**
  * Classifies a read change into `All`, `DocumentsOnly`, or `SettingsOnly` for partition-level task narrowing.
@@ -2218,7 +2240,7 @@ export const changeTaskScope = (read: ChangeRead): ChangeTaskScope => {
   if (!A.isReadonlyArrayNonEmpty(read.changedFiles)) return ChangeTaskScope.cases.All.make({})
   const input = restProfileOfRead(read)
   if (O.isSome(runsEverything(input))) return ChangeTaskScope.cases.All.make({})
-  const placed: ReadonlyArray<Placed> = A.map(read.changedFiles, place(input))
+  const placed = placedFiles(input)
   if (O.isSome(A.findFirst(placed, (entry) => Placed.guards.Unknown(entry) || Placed.guards.Code(entry)))) {
     return ChangeTaskScope.cases.All.make({})
   }

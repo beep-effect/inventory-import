@@ -47,6 +47,7 @@ import {
   isDocumentIn,
   jobs,
   lockfile,
+  profileOfRead,
   rootSettings,
   unionPackages,
   unmappedRootFiles,
@@ -236,6 +237,25 @@ const profile: {
 const every: ReadonlyArray<ProfileJob> = ProfileJob.literals
 
 describe("the profile of a change", () => {
+  it("answers each job from a change read once as it answers the job alone", () => {
+    const changes: ReadonlyArray<ReadonlyArray<string>> = [
+      [],
+      ["docs/ci.md"],
+      ["docs/ci.md", ".oxlintrc.json"],
+      ["packages/ontology/src/Stack.ts", "docs/ci.md"],
+      ["vitest.shared.ts"],
+      ["an-unknown-file.bin"],
+      [lockfile]
+    ]
+    for (const changedFiles of changes) {
+      const answer = profileOfRead(
+        ChangeRead.cases.Read.make({ base: "1234567890abcdef", packages: graph, taskReads: reads, changedFiles })
+      )
+      for (const job of every)
+        expect(answer(job), `${job}: ${A.join(changedFiles, ", ")}`).toEqual(profile(job, changedFiles))
+    }
+  })
+
   it("runs every job when the always-run list is touched, and names the file and the entry", () => {
     for (const job of every) {
       const answer = profile(job, ["docs/ui.md", "bun.lock", "packages/review/src/A.ts"])

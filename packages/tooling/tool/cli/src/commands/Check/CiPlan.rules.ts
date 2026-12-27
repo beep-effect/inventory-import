@@ -13,7 +13,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { isDocLedgerTask, lawPackage } from "../../Turbo.schema.ts"
-import type { ProfileJob, ProfilePackage, SettingTouch, TaskKind } from "./CheckProfile.schema.ts"
+import type { ChangeProfile, ProfileJob, ProfilePackage, SettingTouch, TaskKind } from "./CheckProfile.schema.ts"
 import {
   ChangeKind,
   ChangeRead,
@@ -175,18 +175,31 @@ const partitionTaskReached = (input: {
   )
 }
 
+/** What a plan asks of its change once, for every partition: each job's profile, and what its settings reach. */
+interface ChangeAnswers {
+  readonly profileOf: (job: ProfileJob) => ChangeProfile
+  readonly settingReach: ReturnType<typeof changedSettingReach>
+}
+
+const answersOf = (change: ChangeRead): ChangeAnswers => ({
+  profileOf: profileOfRead(change),
+  settingReach: ChangeRead.guards.Read(change)
+    ? changedSettingReach(change)
+    : { kinds: A.empty<TaskKind>(), touches: A.empty<SettingTouch>() }
+})
+
 const codeTaskPartition = (input: {
   readonly change: ChangeRead.Read
+  readonly settingReach: ChangeAnswers["settingReach"]
   readonly partition: Partition
   readonly allocation: Allocation
 }): Result.Result<Allocation, LeftOut> => {
-  const { change, partition, allocation } = input
+  const { change, settingReach, partition, allocation } = input
   const selection = workSelection(partition.work)
   if (O.isNone(selection)) return Result.succeed(allocation)
   const allTasks = partitionTasks(partition)
   const workspaces = partitionWorkspaces({ packages: change.packages, selection: selection.value })
   const lockNames = LockReach.guards.Workspaces(change.lock) ? change.lock.names : A.empty<string>()
-  const settingReach = changedSettingReach(change)
   const kept = A.filter(allTasks, (task) =>
     partitionTaskReached({
       partitionId: partition.id,
@@ -204,15 +217,20 @@ const codeTaskPartition = (input: {
 
 /** The allocation of one partition by a job's profile rule, or its leaving out with the profile's reason. */
 const byProfile =
-  (input: { readonly change: ChangeRead; readonly partition: Partition }) =>
+  (input: { readonly change: ChangeRead; readonly answers: ChangeAnswers; readonly partition: Partition }) =>
   (job: ProfileJob): Result.Result<Allocation, LeftOut> => {
-    const profile = profileOfRead(job)(input.change)
+    const profile = input.answers.profileOf(job)
     if (!skipsWork(profile)) {
       const allocation = Allocation.make({ partition: input.partition.id, why: profile.sentence })
       return ChangeKind.guards.Code(profile.change) &&
         ChangeRead.guards.Read(input.change) &&
         A.isReadonlyArrayNonEmpty(input.change.taskSpecs)
-        ? codeTaskPartition({ change: input.change, partition: input.partition, allocation })
+        ? codeTaskPartition({
+            change: input.change,
+            settingReach: input.answers.settingReach,
+            partition: input.partition,
+            allocation
+          })
         : Result.succeed(allocation)
     }
     const reason = ChangeKind.guards.Documents(profile.change)
@@ -392,7 +410,12 @@ const settingsPartition = (input: {
 
 /** The allocation of one partition on a selected event (`pull_request`, `merge_group`, or queue `push`). */
 const onSelectedEvent =
-  (input: { readonly event: PlanEvent; readonly change: ChangeRead; readonly scope: ChangeTaskScope }) =>
+  (input: {
+    readonly event: PlanEvent
+    readonly change: ChangeRead
+    readonly answers: ChangeAnswers
+    readonly scope: ChangeTaskScope
+  }) =>
   (partition: Partition): Result.Result<Allocation, LeftOut> => {
     if (PartitionReach.guards.PullRequests(partition.reach) && input.event !== "pull_request") {
       return Result.fail(
@@ -405,12 +428,13 @@ const onSelectedEvent =
     if (ChangeTaskScope.guards.SettingsOnly(input.scope) && ChangeRead.guards.Read(input.change)) {
       return settingsPartition({ scope: input.scope, change: input.change, partition })
     }
+    const reached = byProfile({ change: input.change, answers: input.answers, partition })
     return PartitionReach.match({
       Every: (): Result.Result<Allocation, LeftOut> =>
         Result.succeed(Allocation.make({ partition: partition.id, why: "every change runs it, documents included" })),
-      Profiled: ({ job }) => byProfile({ change: input.change, partition })(job),
-      PullRequests: ({ job }) => byProfile({ change: input.change, partition })(job),
-      GroupChange: ({ job }) => byProfile({ change: input.change, partition })(job)
+      Profiled: ({ job }) => reached(job),
+      PullRequests: ({ job }) => reached(job),
+      GroupChange: ({ job }) => reached(job)
     })(partition.reach)
   }
 
@@ -483,7 +507,7 @@ export const planFor = (input: {
   const selects = eventSelectsByProfile(selectPush === undefined ? { event } : { event, selectPush })
   const scope = selects ? changeTaskScope(change) : ChangeTaskScope.cases.All.make({})
   const entries: ReadonlyArray<Result.Result<Allocation, LeftOut>> = selects
-    ? A.map(table, onSelectedEvent({ event, change, scope }))
+    ? A.map(table, onSelectedEvent({ event, change, scope, answers: answersOf(change) }))
     : A.map(table, onOtherEvent({ event }))
   const allocated = A.flatMap(entries, (entry) => entry.pipe(Result.getSuccess, O.toArray))
   const leftOut = A.flatMap(entries, (entry) => entry.pipe(Result.getFailure, O.toArray))
