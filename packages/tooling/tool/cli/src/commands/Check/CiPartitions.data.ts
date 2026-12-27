@@ -26,8 +26,8 @@ import {
 /**
  * The package checks and the catalog's screens: three tasks at a time by default (the app runs two tasks with three
  * test workers), one test worker each except the CLI, the catalog's domain, the CLI's second and third test sets, the
- * app, and the catalog's screens, which take three. Thirty minutes, since a limit close to a job's own time cancels it
- * on a slow day.
+ * app, and the catalog's screens, which take three, and the slowest modeling packages and the app's companions, which
+ * take two. Thirty minutes, since a limit close to a job's own time cancels it on a slow day.
  */
 const packageChecks = ({
   times,
@@ -449,7 +449,8 @@ export const partitions: ReadonlyArray<Partition> = [
       selection: PackageSelection.cases.Named.make({ packages: appCompanions }),
       extras: []
     }),
-    runner: packageChecks({ times: "turbo-runs-rest-app-companions" }),
+    // Few packages with long tests. With one worker each, the longest held the runner for 190 seconds.
+    runner: packageChecks({ times: "turbo-runs-rest-app-companions", workers: 2 }),
     reach: profiled("rest"),
     weight: 160, // Estimate until the next census.
     alone: O.none()

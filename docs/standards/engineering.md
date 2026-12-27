@@ -139,7 +139,9 @@ experiment has run. CI keeps its checks and the orchestrator sends red job lines
 - **Package checks run three tasks at a time by default.** The CLI (`rest-longest`), the catalog's domain
   (`rest-catalog-domain`), the CLI's second and third test sets (`cli-tests-second`, `cli-tests-third`), and the
   catalog's screens (`web`) run three tasks and three test workers.
-  The app (`rest-app`) runs two tasks and three test workers. Other package checks use one test worker. The entry point
+  The app (`rest-app`) runs two tasks and three test workers. The slowest modeling packages (`rest-modeling-heavy`) run
+  two tasks and two test workers, and the app's companions (`rest-app-companions`) three tasks and two test workers.
+  Other package checks use one test worker. The entry point
   `.github/workflows/ci.yml` calls `.github/workflows/fleet-ci.yml` on `main`, and a release branch calls its own
   copy. The latter reads each partition's width and worker count from the partition table and sets `--continue` so a
   failed task leaves the others running.
